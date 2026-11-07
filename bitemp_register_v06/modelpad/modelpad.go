@@ -203,9 +203,34 @@ func (ix *Index) kinderen(meta model.TypeMeta, entiteit, prefix string, o Opties
 	}
 }
 
+var (
+	veldenMu    sync.Mutex
+	veldenCache = map[string][]Veldpad{} // typenaam + "|afgeleid" → velden (reflectie is duur)
+)
+
 // veldenVan: de JSON-velden van het type (via Factory, zoals de schema-API), zonder
 // technische sleutels, formele en materiële tijd en collectie-velden; plus afgeleide velden.
+// Het resultaat wordt per type gecachet; aanroepers krijgen waarden (geen gedeelde slice om in
+// te schrijven) via range-kopieën.
 func veldenVan(meta model.TypeMeta, metAfgeleid bool) []Veldpad {
+	sleutel := meta.Typenaam
+	if metAfgeleid {
+		sleutel += "|afgeleid"
+	}
+	veldenMu.Lock()
+	if v, ok := veldenCache[sleutel]; ok {
+		veldenMu.Unlock()
+		return v
+	}
+	veldenMu.Unlock()
+	uit := reflecteerVelden(meta, metAfgeleid)
+	veldenMu.Lock()
+	veldenCache[sleutel] = uit
+	veldenMu.Unlock()
+	return uit
+}
+
+func reflecteerVelden(meta model.TypeMeta, metAfgeleid bool) []Veldpad {
 	var uit []Veldpad
 	if meta.Factory != nil {
 		if rep := meta.Factory(); rep != nil {
@@ -368,8 +393,8 @@ func (ix *Index) resterend(prefix string, o Opties) int {
 // ── per type: prefix en afbeelding van een veldnaam ───────────────────────────
 
 var (
-	prefixOnce sync.Once
-	prefixen   map[string]string // typenaam → pad waaronder de velden van dat type vallen
+	prefixMu sync.Mutex
+	prefixen = map[string]string{} // typenaam → pad waaronder de velden van dat type vallen
 )
 
 // PrefixVanType geeft het registerpad waaronder de velden van een type vallen, of "" als
@@ -380,7 +405,8 @@ var (
 //   - NatuurlijkPersoon_Naam       → "NatuurlijkPersoon.namen"
 //   - NatuurlijkPersoon_Naam_Data  → "NatuurlijkPersoon.namen"
 func PrefixVanType(typenaam string) string {
-	prefixOnce.Do(func() { prefixen = map[string]string{} })
+	prefixMu.Lock()
+	defer prefixMu.Unlock()
 	if p, ok := prefixen[typenaam]; ok {
 		return p
 	}
@@ -493,18 +519,38 @@ func VanType(typenaam, naam string) (pad string, rol Rol) {
 		}
 	}
 	// Velden van het type en (bij een hub) van zijn _Data. GraphQL maakt van een naam met een
-	// koppelteken een identifier (nl-titel → nl_titel); vergelijk daarom ook in die vorm.
-	kandidaten := veldenVan(meta, true)
+	// koppelteken een identifier (nl-titel → nl_titel); vergelijk daarom als tweede ronde ook
+	// in die vorm (zelden nodig, en identifier() alloceert).
+	lijsten := [][]Veldpad{veldenVan(meta, true)}
 	var dm model.TypeMeta
 	if meta.DataTypenaam != "" {
 		if d, ok := model.MetaRegistry.GetTypeMeta(meta.DataTypenaam); ok {
 			dm = d
-			kandidaten = append(kandidaten, veldenVan(d, true)...)
+			lijsten = append(lijsten, veldenVan(d, true))
 		}
 	}
-	for _, v := range kandidaten {
-		if strings.EqualFold(v.Veld, naam) || strings.EqualFold(identifier(v.Veld), identifier(naam)) {
-			return pre + Scheider + v.Veld, RolVeld
+	for _, l := range lijsten {
+		for _, v := range l {
+			if strings.EqualFold(v.Veld, naam) {
+				return pre + Scheider + v.Veld, RolVeld
+			}
+		}
+	}
+	if id := identifier(naam); id != naam {
+		for _, l := range lijsten {
+			for _, v := range l {
+				if strings.EqualFold(identifier(v.Veld), id) {
+					return pre + Scheider + v.Veld, RolVeld
+				}
+			}
+		}
+	} else {
+		for _, l := range lijsten {
+			for _, v := range l {
+				if strings.ContainsAny(v.Veld, "-. ") && strings.EqualFold(identifier(v.Veld), naam) {
+					return pre + Scheider + v.Veld, RolVeld
+				}
+			}
 		}
 	}
 	// Een veld dat zelf een registertype is (bun rel:belongs-to, bv. C_sub.parent_c → C) is

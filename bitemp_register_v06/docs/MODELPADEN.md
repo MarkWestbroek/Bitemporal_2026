@@ -57,9 +57,15 @@ pad, ok  := modelpad.VanCEL("NatuurlijkPersoon", "Naam.roepnaam")
 prefix   := modelpad.PrefixVanType("NatuurlijkPersoon_Naam_Data")    // "NatuurlijkPersoon.namen"
 ```
 
-`pep.Prefix` en `pep.IsTechnisch` zijn sinds 07-11 dunne doorgeefluiken naar dit package. De
-afbeelders voor het verzoek (GraphQL-selectieset, OAS-route; plan 2026-11-07 stap A) bouwen op
-`VanType` en de index.
+`pep.Prefix` en `pep.IsTechnisch` zijn sinds 07-11 dunne doorgeefluiken naar dit package.
+
+**Van verzoek naar paden** (`toegang/afbeelder/`, plan 2026-11-07 stap A): `afbeelder.GraphQL`
+loopt een GraphQL-document langs het schema en levert per geraakt veld een `Pad` met twee
+schrijfwijzen — `Pad` is het contextpad in de notatie hierboven (doorkijk loopt door:
+`NatuurlijkPersoon.woonlocatie.adressen.straatnaam`), `Eigen` het pad van het veld in zijn eigen
+entiteit (`Locatie.adressen.straatnaam`); ze zijn gelijk zolang er geen relatie doorgekeken is.
+`Gebruik` zegt of het veld gelezen wordt, de selectie stuurt (filter-zijkanaal) of een groep is
+waarin het verzoek afdaalt. Wat niet afbeeldt staat in `Onbekend` (fail-closed voor de PEP).
 
 ## 4. Bekende verschillen en open punten
 

@@ -98,7 +98,7 @@ staat (b) uit; de kosten van (a) zijn evenredig met het residu, niet met het ant
 
 ## 3. Stappen
 
-**A. Verzoekafbeelder (Go)** — `toegang/afbeelder/` met twee implementaties achter één
+**A. Verzoekafbeelder (Go)** — *GraphQL gedaan 07-11: `toegang/afbeelder/` (`GraphQL(schema, document, variabelen, operationName)` → `Verzoekbeeld{Handeling, Wortels, Paden{Pad, Eigen, Gebruik, Plek}, Onbekend}`): aliassen, fragmenten, variabelen, filter-zijkanaal, doorkijk (contextpad in Studio-notatie náást het eigen pad van het veld), introspectie en mutaties herkend. OAS/REST (A') volgt.* — `toegang/afbeelder/` met twee implementaties achter één
 interface `Afbeelden(ctx, verzoek) (Verzoekbeeld, error)`; `Verzoekbeeld = { Handeling, Paden
 []string, Aanvraag map[string]any }`.
 - GraphQL: loop over het gevalideerde document (graphql-go `ast`), per veld het ouderpad +
@@ -136,7 +136,11 @@ OAS-afbeelder — alle drie gelijk. Patroon als `testdata/cel-pariteit.json`.
 `/full`-handlers vervangen door: afbeelden → beslissen → herschrijven (+ residu) → lezen →
 vangnet alleen als er niet-vertaalbaar residu was. Schakelaar per route om terug te kunnen.
 
-**F. Meten** — benchmarks per stap, met vaste doelen: verzoekbeslissing voor een query met 50
+**F. Meten** — *eerste meting 07-11 (`go test ./toegang/afbeelder/ -bench .`): afbeelding van een
+brede query (45 paden, met filter en doorkijk) 34 µs, waarvan 8 µs het parsen van het document;
+PDP-beslissing per pad 0,44 µs. Het parsen gebeurt nu drie keer per verzoek (`BevatMutatie`,
+`IsIntrospectieDocument`, `graphql.Do`); in stap E één keer parsen en de AST aan
+`graphql.Execute` geven.* — benchmarks per stap, met vaste doelen: verzoekbeslissing voor een query met 50
 paden < 20 µs (cache warm), nul per-recordkosten zonder residu, residu-query niet trager dan
 de huidige query zonder beleid (de WHERE snoeit juist). Plus een E2E-vergelijking oud (snoeien)
 versus nieuw (herschrijven) op dezelfde fixtures: identieke antwoorden.

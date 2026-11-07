@@ -2091,8 +2091,11 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   Te doen: in `bouwKinderen` de kinderen van een GE/relatie met `ge_subtype` aanvang/einde als groep
   `rol.aanvang`/`rol.einde` meenemen; fixture `testdata/toegang/np-loc-velden.json` opnieuw maken; de
   uitzondering `materieleTijdVanHub` in `modelpad_test.go` dan weghalen.
-- [ ] **Stap A — afbeelders** (GraphQL-selectieset, OAS-route → paden) op `modelpad.VanType`; daarna
-  B (subschema-cache), E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
+- [x] **Stap A — GraphQL-afbeelder** (`toegang/afbeelder/`, 07-11). Nog: A' OAS/REST-route → paden.
+- [ ] Daarna B (subschema-cache), E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
+  Open ontwerpvraag voor E: bij doorkijk levert de afbeelder twee paden per veld (context in
+  Studio-notatie én het eigen pad van de entiteit); de PDP moet beslissen hoe die samen wegen
+  (voorstel: beide moeten toestaan — een verbod op `Locatie.adressen` geldt ook via een persoon).
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
 
