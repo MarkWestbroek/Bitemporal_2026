@@ -20,10 +20,14 @@
 package toegang
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // BundelFormaat is het formaat dat bundel.js schrijft.
@@ -37,8 +41,19 @@ type Bundel struct {
 	Conflict  string     `json:"conflict"`
 	Regels    []Regel    `json:"regels"`
 
+	// Hash van de geladen bundeltekst (sha256, hex, 16 tekens): identificeert de versie van
+	// het beleid in logregels en maakt caches buiten dit package invalideerbaar.
+	Hash string `json:"-"`
+
 	// afgeleid bij het laden: handeling → registerpad → regels
 	index map[string]map[string][]*Regel
+	// kenmerken die het beleid noemt (subjecteisen en aanvrager-termen), genormaliseerd;
+	// alleen die bepalen het subjectprofiel van een Subschema.
+	kenmerken []string
+	// subschema's per profiel (subschema.go); leeft met de bundel, dus een nieuwe bundel is
+	// vanzelf een lege cache.
+	subschemas sync.Map
+	aantalSub  atomic.Int64
 }
 
 // BeleidMeta draagt naam, geldigheid, grondslag en doel van het beleid.
@@ -118,6 +133,8 @@ func LaadBundel(data []byte) (*Bundel, error) {
 	if err := json.Unmarshal(data, &b); err != nil {
 		return nil, fmt.Errorf("beleidsbundel is geen geldige JSON: %w", err)
 	}
+	som := sha256.Sum256(data)
+	b.Hash = hex.EncodeToString(som[:8])
 	if b.Formaat != BundelFormaat {
 		return nil, fmt.Errorf("onbekend bundelformaat %q (verwacht %q)", b.Formaat, BundelFormaat)
 	}
@@ -165,7 +182,58 @@ func LaadBundel(data []byte) (*Bundel, error) {
 			perPad[g.Pad] = append(perPad[g.Pad], r)
 		}
 	}
+	b.kenmerken = kenmerkenIn(&b)
 	return &b, nil
+}
+
+// kenmerkenIn verzamelt de kenmerken die het beleid noemt: in subjecteisen en in termen met
+// anker "aanvrager". Gesorteerd en genormaliseerd.
+func kenmerkenIn(b *Bundel) []string {
+	gezien := map[string]bool{}
+	term := func(t *Term) {
+		if t != nil && t.Anker == "aanvrager" && t.Pad != "" {
+			gezien[normaliseer(t.Pad)] = true
+		}
+	}
+	var loop func(vw *Voorwaarde)
+	loop = func(vw *Voorwaarde) {
+		if vw == nil {
+			return
+		}
+		for i := range vw.En {
+			loop(&vw.En[i])
+		}
+		for i := range vw.Of {
+			loop(&vw.Of[i])
+		}
+		for i := range vw.Xof {
+			loop(&vw.Xof[i])
+		}
+		term(vw.Links)
+		term(vw.Rechts)
+		term(vw.Rechts2)
+		for i := range vw.Lijst {
+			term(&vw.Lijst[i])
+		}
+		if vw.Bestaat != nil {
+			term(vw.Bestaat.Voor)
+		}
+	}
+	for i := range b.Regels {
+		r := &b.Regels[i]
+		if r.Subject != nil {
+			for _, k := range r.Subject.Kenmerken {
+				gezien[normaliseer(k.Kenmerk)] = true
+			}
+		}
+		loop(r.Voorwaarden)
+	}
+	uit := make([]string, 0, len(gezien))
+	for k := range gezien {
+		uit = append(uit, k)
+	}
+	sort.Strings(uit)
+	return uit
 }
 
 // regelsVoor geeft de regels voor deze handeling die pad dekken: de regels op het pad zelf,

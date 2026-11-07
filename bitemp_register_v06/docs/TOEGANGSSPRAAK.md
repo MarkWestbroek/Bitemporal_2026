@@ -172,8 +172,10 @@ activity-diagram.
 
 Plan: `docs/plans/2026-10-12 Toegang op beleid — PAP, PDP en PEP (plan).md`. De Studio is de
 PAP: zij parseert en resolveert het beleid en compileert het met `bundel.js`. De PDP is het
-Go-package `toegang/` in de API (`LaadBundel`, `Beslis`, `ToegestanePaden`); het parseert geen
-Toegangsspraak maar evalueert de bundel. ODRL blijft het uitwisselformaat.
+Go-package `toegang/` in de API (`LaadBundel`, `Beslis`, `ToegestanePaden`, en sinds 07-11
+`Subschema`: per subjectprofiel een cache van wat zonder verzoekcontext al vaststaat — toegestaan,
+geweigerd of voorwaardelijk; plan 2026-11-07 stap B); het parseert geen Toegangsspraak maar
+evalueert de bundel. ODRL blijft het uitwisselformaat.
 
 | Semantiek | |
 |---|---|
@@ -185,7 +187,8 @@ Toegangsspraak maar evalueert de bundel. ODRL blijft het uitwisselformaat.
 | geldigheid | `geldigVanaf` (inclusief) en `geldigTot` (exclusief) van het beleid tegen het peilmoment |
 
 Tests: `node --test src/toegangsspraak/bundel.test.js` (compiler; `BIJWERKEN=1` schrijft de
-bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing).
+bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing,
+17 ns uit het subschema).
 **PEP op het leespad (fase 1b):** met `TOEGANG_BUNDEL=<bundel.json>` snoeit de API de
 antwoorden van `/full`, de platte routes en GraphQL per veld (package `pep/`; zie
 `docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio (notatie: [`MODELPADEN.md`](MODELPADEN.md), Go-package `modelpad/`); in

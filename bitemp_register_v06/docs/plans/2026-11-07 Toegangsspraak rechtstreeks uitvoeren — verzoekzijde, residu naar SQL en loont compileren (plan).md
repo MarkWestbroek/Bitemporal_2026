@@ -111,7 +111,21 @@ interface `Afbeelden(ctx, verzoek) (Verzoekbeeld, error)`; `Verzoekbeeld = { Han
   `ParentType.field`; de bindingssleutel is het canonieke pad. Ons antwoord op §1 en §4 van de
   analyse van 30-09: nesting is geen probleem omdat het pad de nesting *is*.
 
-**B. Subschema-cache** — `ToegestanePaden` cachen op sleutel (bundel-hash, handeling,
+**B. Subschema-cache** — *gedaan 07-11: `toegang/subschema.go`. `Bundel.Subschema(subject,
+handeling, peildatum)` geeft per profiel een cache; `Subschema.Beslis(pad)` → `PadBesluit{Uitkomst
+toegestaan | geweigerd | voorwaardelijk, Regel, Plichten, AfhankelijkVan}`; `Verdeel(paden)` splitst
+een padenlijst; `BeslisMet(verzoek, pad)` combineert cache en context. "Voorwaardelijk" wordt
+bepaald door te meten, niet te raden: `beslis` registreert welke regels de aanvraag of de
+betrokkene raadpleegden (`Verzoek.afhankelijk`), en alleen paden zonder zo'n regel zijn definitief.
+Het profiel bevat uitsluitend de kenmerken die het beleid noemt (`kenmerkenIn`), dus gebruikers met
+dezelfde rollen delen één subschema. De cache leeft op de `Bundel` (nieuwe bundel = lege cache);
+`Bundel.Hash` (sha256 van de bundeltekst) is er voor logregels en caches buiten het package — de
+Studio hoeft geen hash in de bundel te zetten. Gemeten: cache-hit 17 ns / 0 allocaties (was 444 ns
+per `Beslis`), subschema opzoeken 360 ns per verzoek. De PEP van fase 1b gebruikt hem al
+(`recordFilter.mag`, `MagKolom`, `MagPadCtx`): per record worden alleen nog voorwaardelijke paden
+geëvalueerd. Conservatief: een pad is al voorwaardelijk als een dekkende regel de context
+raadpleegde, ook als de uitkomst er niet van afhing; dat kost één `Beslis`, nooit een fout.*
+— `ToegestanePaden` cachen op sleutel (bundel-hash, handeling,
 genormaliseerd subjectprofiel = gesorteerde kenmerken). Alleen de *onvoorwaardelijke* uitkomsten
 komen in de cache; voorwaardelijke paden blijven per verzoek met de context. Invalideren bij een
 nieuwe bundel (hash in de sleutel, dus vanzelf). Verwachte kosten per verzoek: één map-lookup per
@@ -155,17 +169,17 @@ door een ODRL-evaluator op de export).
 
 | Stap | Afhankelijk van | Omvang (schatting) |
 |---|---|---|
-| D padnotatie + conformiteitstoets | — | klein; eerst, want A en C bouwen erop |
-| A afbeelder GraphQL | D | middel |
-| B subschema-cache | — | klein |
+| D padnotatie + conformiteitstoets | — | klein; eerst, want A en C bouwen erop — *gedaan 07-11* |
+| A afbeelder GraphQL | D | middel — *gedaan 07-11* |
+| B subschema-cache | — | klein — *gedaan 07-11* |
 | E PEP-ombouw GraphQL (herschrijven selectieset, 403 vooraf) | A, B | middel |
 | C residu naar SQL (scalaire operatoren) | A | middel; de winst zit hier |
 | A' afbeelder OAS/REST + E' ombouw `/full` en platte routes | D | middel |
 | F metingen + E2E-vergelijking | alles | klein, doorlopend |
 
 Alles in Go, binnen de API; geen nieuwe afhankelijkheden. De bundel blijft het contract tussen
-Studio en API, dus de Studio-kant verandert niet (hooguit een bundelversie-hash in de bundel
-voor de cache-sleutel).
+Studio en API, dus de Studio-kant verandert niet (de hash voor de cache berekent de API zelf
+bij het laden: `Bundel.Hash`).
 
 ## 5. Open vragen voor Mark
 

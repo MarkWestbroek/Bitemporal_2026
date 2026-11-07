@@ -2092,7 +2092,9 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   `rol.aanvang`/`rol.einde` meenemen; fixture `testdata/toegang/np-loc-velden.json` opnieuw maken; de
   uitzondering `materieleTijdVanHub` in `modelpad_test.go` dan weghalen.
 - [x] **Stap A — GraphQL-afbeelder** (`toegang/afbeelder/`, 07-11). Nog: A' OAS/REST-route → paden.
-- [ ] Daarna B (subschema-cache), E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
+- [x] **Stap B — subschema-cache** (`toegang/subschema.go`, 07-11): definitief/voorwaardelijk per
+  profiel, 17 ns per gecachte beslissing; de PEP van fase 1b gebruikt hem al.
+- [ ] Daarna E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
   Open ontwerpvraag voor E: bij doorkijk levert de afbeelder twee paden per veld (context in
   Studio-notatie én het eigen pad van de entiteit); de PDP moet beslissen hoe die samen wegen
   (voorstel: beide moeten toestaan — een verbod op `Locatie.adressen` geldt ook via een persoon).

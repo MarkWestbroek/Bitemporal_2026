@@ -37,12 +37,14 @@ func naarJSON(x any) (any, error) {
 	return uit, nil
 }
 
-// recordFilter beslist voor één record; de beslissingen per pad worden gecachet omdat
-// meervoudige GE's hetzelfde pad vaak herhalen.
+// recordFilter beslist voor één record. Wat voor dit subject vaststaat komt uit het
+// subschema van de bundel (toegang.Subschema, gedeeld over verzoeken en records); alleen
+// voorwaardelijke paden worden met de gegevens van het record beslist, en die per record
+// gecachet omdat meervoudige GE's hetzelfde pad vaak herhalen.
 type recordFilter struct {
-	bundel *toegang.Bundel
-	v      toegang.Verzoek
-	cache  map[string]bool
+	sub   *toegang.Subschema
+	v     toegang.Verzoek
+	cache map[string]bool
 }
 
 func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any) *recordFilter {
@@ -56,14 +58,18 @@ func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, 
 		}
 		return w, true
 	}
-	return &recordFilter{bundel: b, v: v, cache: map[string]bool{}}
+	return &recordFilter{sub: b.Subschema(basis.Subject, basis.Handeling, basis.Peilmoment), v: v, cache: map[string]bool{}}
 }
 
 func (f *recordFilter) mag(pad string) bool {
+	pb := f.sub.Beslis(pad)
+	if pb.Uitkomst != toegang.Voorwaardelijk {
+		return pb.Uitkomst == toegang.Toegestaan
+	}
 	if m, ok := f.cache[pad]; ok {
 		return m
 	}
-	m := f.bundel.Beslis(f.v, pad).Toegestaan
+	m := f.sub.BeslisMet(f.v, pad).Toegestaan
 	f.cache[pad] = m
 	return m
 }
@@ -233,7 +239,8 @@ func MagKolom(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, kolom stri
 	if pre == "" {
 		return b.Standaard == "toestaan"
 	}
-	return b.Beslis(verzoekUit(c), pre+"."+kolom).Toegestaan
+	v := verzoekUit(c)
+	return b.Subschema(v.Subject, v.Handeling, v.Peilmoment).BeslisMet(v, pre+"."+kolom).Toegestaan
 }
 
 // ToegestaneKolommen beperkt een lijst kolommen tot wat het subject mag bekijken.
@@ -290,5 +297,6 @@ func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, r
 
 // MagPadCtx: mag het subject dit registerpad bekijken (voor filterargumenten)?
 func MagPadCtx(ctx context.Context, b *toegang.Bundel, pad string) bool {
-	return b.Beslis(verzoekUitContext(ctx), pad).Toegestaan
+	v := verzoekUitContext(ctx)
+	return b.Subschema(v.Subject, v.Handeling, v.Peilmoment).BeslisMet(v, pad).Toegestaan
 }

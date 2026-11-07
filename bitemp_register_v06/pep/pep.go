@@ -62,7 +62,6 @@ func Actief() *toegang.Bundel { return actief.Load() }
 // de Studio zonder herstart.
 func ZetBundel(b *toegang.Bundel) { actief.Store(b) }
 
-
 // SubjectUit leidt het subject af uit de JWT-claims. Voorlopig (besluit Mark 12-10) alleen
 // gebruiker of anoniem; kenmerken: rol (met hiërarchie) en gebruikersnaam.
 func SubjectUit(c *gin.Context) toegang.Subject {

@@ -24,6 +24,17 @@ type Verzoek struct {
 	// Betrokkene geeft een veldwaarde van het record waarover beslist wordt (absoluut
 	// registerpad). Nil of ok=false = onbekend → voorwaarden erover zijn onbepaald.
 	Betrokkene func(pad string) (waarde any, ok bool)
+
+	// afhankelijk wordt gezet zodra een voorwaarde de aanvraag of de betrokkene raadpleegt;
+	// alleen het subschema (subschema.go) zet de pointer, om te weten welke beslissingen
+	// zonder verzoekcontext definitief zijn.
+	afhankelijk *bool
+}
+
+func (v Verzoek) meldAfhankelijk() {
+	if v.afhankelijk != nil {
+		*v.afhankelijk = true
+	}
 }
 
 // Besluit is de uitkomst voor één registerpad.
@@ -39,6 +50,16 @@ type Besluit struct {
 
 // Beslis bepaalt of het subject deze handeling op dit registerpad mag uitvoeren.
 func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
+	besluit, _ := b.beslis(v, pad)
+	return besluit
+}
+
+// beslis is Beslis met als tweede uitkomst de regels waarvan de evaluatie de aanvraag of de
+// betrokkene raadpleegde (alleen bijgehouden als v.afhankelijk gezet is). Leeg = de uitkomst
+// hangt alleen van subject, handeling, pad en peildatum af, en is dus per subjectprofiel te
+// cachen (Subschema).
+func (b *Bundel) beslis(v Verzoek, pad string) (Besluit, []string) {
+	var afhankelijkVan []string
 	moment := v.Peilmoment
 	if moment.IsZero() {
 		moment = time.Now()
@@ -46,7 +67,7 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 	if !b.isGeldigOp(moment.Format("2006-01-02")) {
 		// Buiten de geldigheid geldt het beleid niet: dan geldt ook de standaard niet, en
 		// weigert de PDP (fail-closed).
-		return Besluit{}
+		return Besluit{}, nil
 	}
 	var toe, verbod *Regel
 	var voorwaardelijk []string
@@ -56,13 +77,19 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 		}
 		uitkomst := waar
 		if r.Voorwaarden != nil {
+			if v.afhankelijk != nil {
+				*v.afhankelijk = false
+			}
 			uitkomst = evalueer(*r.Voorwaarden, v)
+			if v.afhankelijk != nil && *v.afhankelijk {
+				afhankelijkVan = append(afhankelijkVan, r.ID)
+			}
 		}
 		if r.Effect == "verbieden" {
 			// Fail-closed: een verbod met een onbepaalde voorwaarde geldt.
 			if uitkomst != onwaar {
 				if b.Conflict == "eerste-geldt" {
-					return Besluit{Regel: r.ID}
+					return Besluit{Regel: r.ID}, afhankelijkVan
 				}
 				if verbod == nil {
 					verbod = r
@@ -73,7 +100,7 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 		switch uitkomst {
 		case waar:
 			if b.Conflict == "eerste-geldt" {
-				return Besluit{Toegestaan: true, Regel: r.ID, Plichten: r.Plichten}
+				return Besluit{Toegestaan: true, Regel: r.ID, Plichten: r.Plichten}, afhankelijkVan
 			}
 			if toe == nil {
 				toe = r
@@ -85,15 +112,15 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 		}
 	}
 	if b.Conflict == "toestemming-wint" && toe != nil {
-		return Besluit{Toegestaan: true, Regel: toe.ID, Plichten: toe.Plichten}
+		return Besluit{Toegestaan: true, Regel: toe.ID, Plichten: toe.Plichten}, afhankelijkVan
 	}
 	if verbod != nil {
-		return Besluit{Regel: verbod.ID}
+		return Besluit{Regel: verbod.ID}, afhankelijkVan
 	}
 	if toe != nil {
-		return Besluit{Toegestaan: true, Regel: toe.ID, Plichten: toe.Plichten}
+		return Besluit{Toegestaan: true, Regel: toe.ID, Plichten: toe.Plichten}, afhankelijkVan
 	}
-	return Besluit{Toegestaan: b.Standaard == "toestaan", Voorwaardelijk: voorwaardelijk}
+	return Besluit{Toegestaan: b.Standaard == "toestaan", Voorwaardelijk: voorwaardelijk}, afhankelijkVan
 }
 
 // ToegestanePaden beslist voor een lijst registerpaden tegelijk (bv. alle veldpaden van een
@@ -235,6 +262,8 @@ func waarden(t *Term, v Verzoek) ([]any, bool) {
 		}
 		return uit, true
 	case "aanvraag":
+		// Alles uit de aanvraag (ook het tijdstip) is verzoekcontext: niet cachebaar.
+		v.meldAfhankelijk()
 		sleutel := t.Pad
 		if sleutel == "" {
 			return nil, false
@@ -257,6 +286,9 @@ func waarden(t *Term, v Verzoek) ([]any, bool) {
 }
 
 func betrokkeneWaarde(pad string, v Verzoek) ([]any, bool) {
+	if pad != "" {
+		v.meldAfhankelijk()
+	}
 	if v.Betrokkene == nil || pad == "" {
 		return nil, false
 	}
