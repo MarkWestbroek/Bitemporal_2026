@@ -2094,10 +2094,13 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
 - [x] **Stap A — GraphQL-afbeelder** (`toegang/afbeelder/`, 07-11). Nog: A' OAS/REST-route → paden.
 - [x] **Stap B — subschema-cache** (`toegang/subschema.go`, 07-11): definitief/voorwaardelijk per
   profiel, 17 ns per gecachte beslissing; de PEP van fase 1b gebruikt hem al.
-- [ ] Daarna E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
-  Open ontwerpvraag voor E: bij doorkijk levert de afbeelder twee paden per veld (context in
-  Studio-notatie én het eigen pad van de entiteit); de PDP moet beslissen hoe die samen wegen
-  (voorstel: beide moeten toestaan — een verbod op `Locatie.adressen` geldt ook via een persoon).
+- [x] **Stap E — PEP vóór de database (GraphQL)** (`pep/graphql.go`, `toegang/afbeelder/snoei.go`,
+  `dynql/handler.go`, 07-11): document één keer geparsed, selectieset herschreven tot het toegestane
+  deel, 403 bij niets toegestaan of een filter op een verboden veld, vangnet alleen nog onder
+  voorwaardelijke paden. Besloten (Mark 07-11): bij doorkijk moeten **beide** paden toestaan (context
+  in Studio-notatie én het eigen pad van de entiteit). Schakelaar `TOEGANG_VOORAF=uit`.
+- [ ] Daarna C (residu naar SQL), A' + E' (OAS/REST: afbeelder en `/full`/platte routes vooraf).
+  Zie het plan §3–4.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
 

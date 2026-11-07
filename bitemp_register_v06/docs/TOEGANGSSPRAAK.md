@@ -193,7 +193,12 @@ bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs pe
 antwoorden van `/full`, de platte routes en GraphQL per veld (package `pep/`; zie
 `docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio (notatie: [`MODELPADEN.md`](MODELPADEN.md), Go-package `modelpad/`); in
 een `/full`-antwoord valt het Hub+_Data-niveau `data` weg en zijn technische sleutels (`id`,
-`opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`) geen beleidspad. Nog niet: de bundel als
+`opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`) geen beleidspad. **Verzoekzijde (07-11, plan
+"Toegangsspraak rechtstreeks uitvoeren" stap E):** voor GraphQL beslist de PEP vóór de query —
+`toegang/afbeelder/` zet het document om in modelpaden, het subschema beslist per pad en de
+selectieset wordt herschreven tot het toegestane deel (403 bij niets toegestaan of een filter op
+een verboden veld); per record wordt alleen nog gesnoeid waar een voorwaarde over de betrokkene
+speelt. `TOEGANG_VOORAF=uit` schakelt terug. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).
 
 ### Studio-activiteit — `web/vite/src/studio/activities/toegangActivity.jsx`

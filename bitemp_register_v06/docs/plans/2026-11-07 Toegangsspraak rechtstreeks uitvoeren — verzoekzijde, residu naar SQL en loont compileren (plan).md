@@ -146,7 +146,25 @@ dekt, en hoe GraphQL-veld, OAS-property en CEL ernaar afbeelden. Toets `testdata
 elk veld in de MetaRegistry het pad via (1) veldenlijst.js, (2) de GraphQL-afbeelder, (3) de
 OAS-afbeelder — alle drie gelijk. Patroon als `testdata/cel-pariteit.json`.
 
-**E. PEP ombouwen** — `pep.FilterMapsCtx`-aanroepen in `dynql/query_resolvers.go` en de
+**E. PEP ombouwen** — *GraphQL gedaan 07-11.* `dynql/handler.go` parset het document nu één
+keer (`parseDocument`) en gebruikt dezelfde AST voor de guards (`bevatMutatie`, `isIntrospectie`),
+de PEP en `graphql.Execute` (validatie apart, zoals `graphql.Do` het doet; parsen was 3× per
+verzoek). `pep.BeoordeelGraphQL(ctx, bundel, schema, doc, variabelen, operationName)` (pep/graphql.go):
+afbeelder (`GraphQLAST`) → per leespad een besluit uit het subschema → `Verzoekbeeld.SnoeiGraphQL`
+herschrijft de selectieset ter plekke (`toegang/afbeelder/snoei.go`): geweigerde velden weg, een
+groep zonder overgebleven inhoud weg (zoals het antwoordsnoeien een record zonder zichtbare inhoud
+weglaat), een groep met alleen technische velden blijft als `KanIetsZien`, leeggesnoeide fragmenten
+weg; velden in een fragment tellen in elke context (geweigerd in één = weg). Uitkomsten: een filter
+op een niet-toegestaan veld of niets toegestaan → `*pep.Weigering` → **403**; rootvelden die
+helemaal verdwenen → `Oordeel.Weggelaten` → als fout in het GraphQL-antwoord (lezen = snoeien,
+besluit Mark); de rest wordt uitgevoerd. Het `Oordeel` hangt aan de context; `FilterMapsCtx`/
+`FilterMapCtx` slaan het snoeien per record over als `!VangnetNodig(prefix)`: alles afgebeeld en
+geen voorwaardelijk pad onder het prefix. **Doorkijk: beide paden moeten toestaan** (context én
+eigen pad; geweigerd als één geweigerd is, toegestaan als beide, anders voorwaardelijk).
+Schakelaar `TOEGANG_VOORAF=uit` → alleen antwoordsnoeien (fase 1b). Mutaties en introspectie gaan
+ongewijzigd door (schrijfpad fase 2). Meting: brede query (45 paden, filter, doorkijk) afbeelden +
+beslissen + herschrijven incl. parsen ≈ 53 µs. Nog niet: E' (`/full` en platte routes, na A').* —
+`pep.FilterMapsCtx`-aanroepen in `dynql/query_resolvers.go` en de
 `/full`-handlers vervangen door: afbeelden → beslissen → herschrijven (+ residu) → lezen →
 vangnet alleen als er niet-vertaalbaar residu was. Schakelaar per route om terug te kunnen.
 
@@ -172,7 +190,7 @@ door een ODRL-evaluator op de export).
 | D padnotatie + conformiteitstoets | — | klein; eerst, want A en C bouwen erop — *gedaan 07-11* |
 | A afbeelder GraphQL | D | middel — *gedaan 07-11* |
 | B subschema-cache | — | klein — *gedaan 07-11* |
-| E PEP-ombouw GraphQL (herschrijven selectieset, 403 vooraf) | A, B | middel |
+| E PEP-ombouw GraphQL (herschrijven selectieset, 403 vooraf) | A, B | middel — *gedaan 07-11* |
 | C residu naar SQL (scalaire operatoren) | A | middel; de winst zit hier |
 | A' afbeelder OAS/REST + E' ombouw `/full` en platte routes | D | middel |
 | F metingen + E2E-vergelijking | alles | klein, doorlopend |

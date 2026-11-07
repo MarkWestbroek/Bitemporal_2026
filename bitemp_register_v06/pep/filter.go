@@ -266,8 +266,11 @@ func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, pre string) bool {
 // FilterMapsCtx snoeit records die al als JSON-map voorliggen (vóór het flatten van hub+data
 // in GraphQL). ok=false: het subject mag van dit type zeker niets zien.
 func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, records []map[string]any) ([]map[string]any, bool) {
-	basis := verzoekUitContext(ctx)
 	pre := Prefix(meta)
+	if o := oordeelUit(ctx); o != nil && !o.VangnetNodig(pre) {
+		return records, true // verzoekzijde (stap E) heeft al alles beslist en het document herschreven
+	}
+	basis := verzoekUitContext(ctx)
 	magType := magTypeVoor(b, basis, pre)
 	if !magType {
 		return nil, false
@@ -285,8 +288,11 @@ func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, 
 
 // FilterMapCtx snoeit één record. magType=false → geen toegang; zichtbaar=false → niet gevonden.
 func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, record map[string]any) (map[string]any, bool, bool) {
-	basis := verzoekUitContext(ctx)
 	pre := Prefix(meta)
+	if o := oordeelUit(ctx); o != nil && !o.VangnetNodig(pre) {
+		return record, true, record != nil
+	}
+	basis := verzoekUitContext(ctx)
 	if !magTypeVoor(b, basis, pre) {
 		return nil, false, false
 	}

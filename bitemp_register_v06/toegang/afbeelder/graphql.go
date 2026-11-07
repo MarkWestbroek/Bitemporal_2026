@@ -32,6 +32,21 @@ func GraphQL(schema *graphql.Schema, document string, variabelen map[string]any,
 	if err != nil {
 		return nil, err
 	}
+	return GraphQLAST(schema, doc, variabelen, operationName)
+}
+
+// gqlStaat bewaart wat SnoeiGraphQL nodig heeft om het document te herschrijven: de gekozen
+// operatie, de fragmenten en per AST-veld de paden die het in zijn context(en) kreeg.
+type gqlStaat struct {
+	doc        *ast.Document
+	operatie   *ast.OperationDefinition
+	fragmenten map[string]*ast.FragmentDefinition
+	knopen     map[*ast.Field][]Pad
+}
+
+// GraphQLAST is GraphQL op een al geparsed document (de handler parset één keer en geeft
+// dezelfde AST daarna aan graphql.Execute).
+func GraphQLAST(schema *graphql.Schema, doc *ast.Document, variabelen map[string]any, operationName string) (*Verzoekbeeld, error) {
 	fragmenten := map[string]*ast.FragmentDefinition{}
 	var operaties []*ast.OperationDefinition
 	for _, def := range doc.Definitions {
@@ -63,7 +78,9 @@ func GraphQL(schema *graphql.Schema, document string, variabelen map[string]any,
 		return nil, fmt.Errorf("meerdere operaties zonder operationName")
 	}
 
-	w := &wandelaar{schema: schema, fragmenten: fragmenten, variabelen: variabelen, beeld: &Verzoekbeeld{}}
+	w := &wandelaar{schema: schema, fragmenten: fragmenten, variabelen: variabelen, beeld: &Verzoekbeeld{
+		gql: &gqlStaat{doc: doc, operatie: op, fragmenten: fragmenten, knopen: map[*ast.Field][]Pad{}},
+	}}
 	var wortel *graphql.Object
 	switch op.Operation {
 	case ast.OperationTypeMutation:
@@ -87,6 +104,12 @@ type wandelaar struct {
 	fragmenten map[string]*ast.FragmentDefinition
 	variabelen map[string]any
 	beeld      *Verzoekbeeld
+}
+
+// noteer voegt het pad toe aan het beeld én onthoudt bij welk AST-veld het hoort.
+func (w *wandelaar) noteer(f *ast.Field, p Pad) {
+	w.beeld.voeg(p)
+	w.beeld.gql.knopen[f] = append(w.beeld.gql.knopen[f], p)
 }
 
 // selecties vlakt fragment spreads en inline fragments uit tot velden.
@@ -156,7 +179,7 @@ func (w *wandelaar) wortel(f *ast.Field, root *graphql.Object) {
 		return
 	}
 	pre := modelpad.PrefixVanType(typenaam)
-	w.beeld.voeg(Pad{Pad: pre, Eigen: pre, Gebruik: GebruikGroep, Plek: plek("", f)})
+	w.noteer(f, Pad{Pad: pre, Eigen: pre, Gebruik: GebruikGroep, Plek: plek("", f)})
 	if filter, ok := args["filter"]; ok {
 		w.filter(filter, typenaam, pre, plek("", f)+".filter")
 	}
@@ -183,7 +206,7 @@ func (w *wandelaar) afdalen(f *ast.Field, obj *graphql.Object, typenaam, context
 			if sub != nil {
 				if tn := typenaamVan(sub); tn != "" {
 					pre := modelpad.PrefixVanType(tn)
-					w.beeld.voeg(Pad{Pad: pre, Eigen: pre, Gebruik: GebruikGroep, Plek: hier})
+					w.noteer(sel, Pad{Pad: pre, Eigen: pre, Gebruik: GebruikGroep, Plek: hier})
 					w.afdalen(sel, sub, tn, pre, hier)
 				} else {
 					w.afdalen(sel, sub, "", "", hier)
@@ -196,14 +219,14 @@ func (w *wandelaar) afdalen(f *ast.Field, obj *graphql.Object, typenaam, context
 		case modelpad.RolTechnisch:
 			continue
 		case modelpad.RolVeld:
-			w.beeld.voeg(Pad{Pad: context + "." + laatsteSegment(eigenPad), Eigen: eigenPad, Gebruik: GebruikLezen, Plek: hier})
+			w.noteer(sel, Pad{Pad: context + "." + laatsteSegment(eigenPad), Eigen: eigenPad, Gebruik: GebruikLezen, Plek: hier})
 		case modelpad.RolGroep:
 			// "data" valt samen met het hubpad: zelfde context, zelfde type-prefix.
 			ctx := context
 			if staart := strings.TrimPrefix(eigenPad, modelpad.PrefixVanType(typenaam)); staart != "" {
 				ctx = context + staart
 			}
-			w.beeld.voeg(Pad{Pad: ctx, Eigen: eigenPad, Gebruik: GebruikGroep, Plek: hier})
+			w.noteer(sel, Pad{Pad: ctx, Eigen: eigenPad, Gebruik: GebruikGroep, Plek: hier})
 			if sub != nil {
 				w.afdalen(sel, sub, typenaamVan(sub), ctx, hier)
 			}
@@ -221,7 +244,7 @@ func (w *wandelaar) afdalen(f *ast.Field, obj *graphql.Object, typenaam, context
 			if meta.Metatype == model.MetatypeRelatie {
 				ctx = context // doorkijk: het contextpad loopt door, zonder segment voor de entiteit
 			}
-			w.beeld.voeg(Pad{Pad: ctx, Eigen: eigen, Gebruik: GebruikGroep, Plek: hier})
+			w.noteer(sel, Pad{Pad: ctx, Eigen: eigen, Gebruik: GebruikGroep, Plek: hier})
 			w.afdalen(sel, sub, doel, ctx, hier)
 		default:
 			w.beeld.Onbekend = append(w.beeld.Onbekend, hier)

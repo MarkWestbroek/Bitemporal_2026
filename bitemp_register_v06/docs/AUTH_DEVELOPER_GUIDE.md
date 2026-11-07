@@ -664,7 +664,7 @@ Toegangsspraak-beleidsbundel** (`omnium-toegangsbundel/1`, zie `docs/TOEGANGSSPR
 |---|---|
 | `/full/{padnaam}`, `/full/{padnaam}/:id` | per record gesnoeid tot de velden die het subject mag bekijken (voorwaarden over de betrokkene met de gegevens van het record zelf); records zonder zichtbare inhoud vallen weg (detail: 404); van dit type zeker niets mogen zien → 403 |
 | `/{padnaam}`, `/{padnaam}/:id` (ook GE-/data-typen) | idem; `?q=` zoekt alleen in toegestane kolommen, `filter.<kolom>` en `sort=` op een niet-toegestane kolom → 403 (geen zijkanaal) |
-| GraphQL (entiteit, lijst, volledige lijst, relaties heen/terug) | idem, als laatste stap ná afgeleide velden en relaties; `filter` op een niet-toegestaan veld → fout |
+| GraphQL (entiteit, lijst, volledige lijst, relaties heen/terug) | **vóór de query** (sinds 07-11): het document wordt afgebeeld op modelpaden en herschreven tot de toegestane velden; niets toegestaan of `filter` op een niet-toegestaan veld → 403; een rootveld zonder iets zichtbaars verdwijnt en staat als fout in het antwoord. Per record wordt alleen nog gesnoeid onder paden met een voorwaarde over de betrokkene. `TOEGANG_VOORAF=uit` → alleen snoeien op het antwoord, als laatste stap ná afgeleide velden en relaties |
 | `/registraties`, `/wijzigingen`, `/full/registraties`, bestanden, `max-id`, `secondaire-ids` | alleen ingelogd (tussenstap; nog geen beleid per veld) |
 
 Subject: anoniem zonder geldige cookie; anders kenmerk `rol` (met hiërarchie: admin ⊃ editor ⊃

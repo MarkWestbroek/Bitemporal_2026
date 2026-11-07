@@ -46,6 +46,8 @@ type Verzoekbeeld struct {
 	// in het model). De PEP behandelt ze fail-closed; de lijst is voor de foutmelding.
 	Onbekend []string
 	gezien   map[string]bool
+	gql      *gqlStaat // GraphQL-specifiek: de AST-knopen achter de paden, voor SnoeiGraphQL
+	gesnoeid []string  // door SnoeiGraphQL verwijderde selecties (plek)
 }
 
 func (b *Verzoekbeeld) voeg(p Pad) {
