@@ -4,92 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
-	"sync"
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/modelpad"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/toegang"
 	"github.com/gin-gonic/gin"
 )
 
 // IsTechnisch: sleutels die geen beleidspad zijn maar plumbing (identiteit en formele tijd).
-// Gelijk aan isTechnischVeldnaam in web/vite/src/modelpicker/modelTree.js, plus de formele
-// tijdvelden die de Studio niet als veld toont.
-func IsTechnisch(sleutel string) bool {
-	s := strings.ToLower(sleutel)
-	switch s {
-	case "id", "rel_id", "versie", "opvoer", "afvoer":
-		return true
-	}
-	return strings.HasSuffix(s, "_id")
-}
+// De regel staat in modelpad (één plek voor de padnotatie, docs/MODELPADEN.md).
+func IsTechnisch(sleutel string) bool { return modelpad.IsTechnisch(sleutel) }
 
 // Prefix geeft het registerpad waaronder de velden van een type vallen, of "" als dat niet
-// eenduidig af te leiden is (dan weigert de PEP, behalve bij standaard toestaan):
-// het pad van de ouder + "." + de JSON-rolnaam waaronder het type daar hangt — precies de
-// sleutel in een /full-antwoord. De rol "data" (Hub+_Data) telt niet mee.
-//   - NatuurlijkPersoon            → "NatuurlijkPersoon"
-//   - NatuurlijkPersoon_Naam       → "NatuurlijkPersoon.namen"
-//   - NatuurlijkPersoon_Naam_Data  → "NatuurlijkPersoon.namen"
+// eenduidig af te leiden is (dan weigert de PEP, behalve bij standaard toestaan). De afleiding
+// staat in modelpad.PrefixVanType: het pad van de ouder + "." + de JSON-rolnaam waaronder het
+// type daar hangt — precies de sleutel in een /full-antwoord; de rol "data" telt niet mee.
 func Prefix(meta model.TypeMeta) string {
-	return prefix(meta.Typenaam, 0)
-}
-
-type ouderRol struct{ ouder, rol string }
-
-var (
-	oudersOnce sync.Once
-	ouders     map[string][]ouderRol // doeltype → waar het onder hangt
-)
-
-func ouderIndex() map[string][]ouderRol {
-	oudersOnce.Do(func() {
-		ouders = map[string][]ouderRol{}
-		for naam, meta := range model.MetaRegistry {
-			for _, o := range meta.OnderliggendeGegevenselementen {
-				rol := o.JSONRolnaam
-				if rol == "" {
-					rol = o.Rolnaam
-				}
-				ouders[o.Doeltype] = append(ouders[o.Doeltype], ouderRol{ouder: naam, rol: rol})
-			}
-		}
-	})
-	return ouders
-}
-
-func prefix(typenaam string, diepte int) string {
-	meta, ok := model.MetaRegistry.GetTypeMeta(typenaam)
-	if !ok || diepte > 8 {
-		return ""
-	}
-	if meta.Metatype == model.MetatypeEntiteit {
-		return meta.Typenaam
-	}
-	kandidaten := map[string]bool{}
-	for _, or := range ouderIndex()[typenaam] {
-		basis := prefix(or.ouder, diepte+1)
-		if basis == "" || or.rol == "" {
-			continue
-		}
-		if strings.EqualFold(or.rol, "data") {
-			kandidaten[basis] = true
-		} else {
-			kandidaten[basis+"."+or.rol] = true
-		}
-	}
-	if len(kandidaten) == 0 && meta.BovenliggendTypenaam != "" {
-		if basis := prefix(meta.BovenliggendTypenaam, diepte+1); basis != "" {
-			kandidaten[basis] = true
-		}
-	}
-	if len(kandidaten) != 1 {
-		return "" // onbekend of dubbelzinnig: fail-closed
-	}
-	for k := range kandidaten {
-		return k
-	}
-	return ""
+	return modelpad.PrefixVanType(meta.Typenaam)
 }
 
 // naarJSON zet structs (zoals de handlers ze teruggeven) om naar generieke JSON-waarden, zodat

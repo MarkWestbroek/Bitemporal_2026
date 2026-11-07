@@ -188,7 +188,7 @@ Tests: `node --test src/toegangsspraak/bundel.test.js` (compiler; `BIJWERKEN=1` 
 bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing).
 **PEP op het leespad (fase 1b):** met `TOEGANG_BUNDEL=<bundel.json>` snoeit de API de
 antwoorden van `/full`, de platte routes en GraphQL per veld (package `pep/`; zie
-`docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio; in
+`docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio (notatie: [`MODELPADEN.md`](MODELPADEN.md), Go-package `modelpad/`); in
 een `/full`-antwoord valt het Hub+_Data-niveau `data` weg en zijn technische sleutels (`id`,
 `opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`) geen beleidspad. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).

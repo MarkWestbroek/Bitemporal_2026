@@ -2078,3 +2078,21 @@ uuid's met dezelfde namen (versies, probeersels en kopieën: nog open).
 DMN-artefact (`aanvraag-ontvankelijk`). De exportstap kan het DMN-model al kiezen (optie "BPMN- en
 DMN-modellen" neemt meerdere bestanden), maar e2e 37 gaf alleen het BPMN-bestand mee ("9 van 10
 artefacten gemaakt, 1 mislukt"). De test geeft nu ook `gpk-beslissingen.dmn-model.json` mee.
+
+## 41. Modelpaden: één notatie, en wat de Studio nog niet kent (2026-11-07)
+
+Plan: `docs/plans/2026-11-07 Toegangsspraak rechtstreeks uitvoeren — verzoekzijde, residu naar SQL en
+loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met conformiteitstoets.
+
+- [ ] **Studio-veldenlijst: materiële tijd van GE's en relaties.** Een materiële hub heeft
+  `_Aanvang`/`_Einde` als eigen onderliggende; GraphQL en OAS tonen `burgerschappen[].aanvang.datum`,
+  de Go-index kent `NatuurlijkPersoon.burgerschappen.aanvang.datum`, maar `modelTree.js` daalt niet in
+  hub-kinderen af. Gevolg: Toegangsspraak kan niet naar de aanvang van een burgerschap verwijzen.
+  Te doen: in `bouwKinderen` de kinderen van een GE/relatie met `ge_subtype` aanvang/einde als groep
+  `rol.aanvang`/`rol.einde` meenemen; fixture `testdata/toegang/np-loc-velden.json` opnieuw maken; de
+  uitzondering `materieleTijdVanHub` in `modelpad_test.go` dan weghalen.
+- [ ] **Stap A — afbeelders** (GraphQL-selectieset, OAS-route → paden) op `modelpad.VanType`; daarna
+  B (subschema-cache), E (PEP vóór de database), C (residu naar SQL). Zie het plan §3–4.
+- [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
+  eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
+
