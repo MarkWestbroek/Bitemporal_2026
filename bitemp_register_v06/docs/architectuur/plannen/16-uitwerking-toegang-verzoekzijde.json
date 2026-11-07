@@ -1,0 +1,473 @@
+{
+  "uitleg": "Drie use case-realisaties (sequence) van de toegangsbeslissing op de verzoekzijde voor GraphQL (plan 2026-11-07 'Toegangsspraak rechtstreeks uitvoeren', stappen A, B en E; 07-11 gebouwd): 1 alles definitief — beslissen en herschrijven vóór de query, geen snoeien per record; 2 voorwaardelijk pad — vangnet per record, later residu naar SQL (stap C); 3 geweigerd vóór de query — 403 zonder databasequery. Toegepast op app 07-11 via de MCP (model_wijzigen, map '3 Use cases').",
+  "diagrammen": [
+    {
+      "sleutel": "d1",
+      "taal": "sequence05",
+      "naam": "GraphQL met toegangsbeleid: beslissen vóór de query (alles definitief)",
+      "map": "mcp_bevraag_het_register_via_graphql"
+    },
+    {
+      "sleutel": "d2",
+      "taal": "sequence05",
+      "naam": "GraphQL met toegangsbeleid: voorwaardelijk pad (vangnet per record, later residu naar SQL)",
+      "map": "mcp_bevraag_het_register_via_graphql"
+    },
+    {
+      "sleutel": "d3",
+      "taal": "sequence05",
+      "naam": "GraphQL met toegangsbeleid: geweigerd vóór de query (403)",
+      "map": "mcp_bevraag_het_register_via_graphql"
+    }
+  ],
+  "elementen": [
+    {
+      "sleutel": "a1",
+      "type": "levenslijn",
+      "naam": "Afnemer (GraphQL-client)",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "h1",
+      "type": "levenslijn",
+      "naam": "Go-API / dynql-handler",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "p1",
+      "type": "levenslijn",
+      "naam": "PEP (verzoekzijde)",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "f1",
+      "type": "levenslijn",
+      "naam": "Afbeelder (toegang/afbeelder)",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "q1",
+      "type": "levenslijn",
+      "naam": "PDP (subschema van de beleidsbundel)",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "r1",
+      "type": "levenslijn",
+      "naam": "Resolvers (dynql)",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "db1",
+      "type": "levenslijn",
+      "naam": "PostgreSQL",
+      "diagram": "d1"
+    },
+    {
+      "sleutel": "a2",
+      "type": "levenslijn",
+      "naam": "Afnemer (GraphQL-client)",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "h2",
+      "type": "levenslijn",
+      "naam": "Go-API / dynql-handler",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "p2",
+      "type": "levenslijn",
+      "naam": "PEP (verzoekzijde + vangnet)",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "q2",
+      "type": "levenslijn",
+      "naam": "PDP (subschema van de beleidsbundel)",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "r2",
+      "type": "levenslijn",
+      "naam": "Resolvers (dynql)",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "db2",
+      "type": "levenslijn",
+      "naam": "PostgreSQL",
+      "diagram": "d2"
+    },
+    {
+      "sleutel": "a3",
+      "type": "levenslijn",
+      "naam": "Afnemer (GraphQL-client)",
+      "diagram": "d3"
+    },
+    {
+      "sleutel": "h3",
+      "type": "levenslijn",
+      "naam": "Go-API / dynql-handler",
+      "diagram": "d3"
+    },
+    {
+      "sleutel": "p3",
+      "type": "levenslijn",
+      "naam": "PEP (verzoekzijde)",
+      "diagram": "d3"
+    },
+    {
+      "sleutel": "f3",
+      "type": "levenslijn",
+      "naam": "Afbeelder (toegang/afbeelder)",
+      "diagram": "d3"
+    },
+    {
+      "sleutel": "q3",
+      "type": "levenslijn",
+      "naam": "PDP (subschema van de beleidsbundel)",
+      "diagram": "d3"
+    },
+    {
+      "sleutel": "db3",
+      "type": "levenslijn",
+      "naam": "PostgreSQL",
+      "diagram": "d3"
+    }
+  ],
+  "connectoren": [
+    {
+      "type": "synchroon",
+      "bron": "a1",
+      "doel": "h1",
+      "naam": "POST /graphql (document, variabelen, operationName)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "h1",
+      "doel": "p1",
+      "naam": "parse één keer, guards, valideer → BeoordeelGraphQL(AST, variabelen, subject uit JWT)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p1",
+      "doel": "f1",
+      "naam": "GraphQLAST(schema, document) → verzoekbeeld"
+    },
+    {
+      "type": "retour",
+      "bron": "f1",
+      "doel": "p1",
+      "naam": "paden per veld (contextpad + eigen pad), filter-zijkanaal, onbekend"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p1",
+      "doel": "q1",
+      "naam": "Subschema(subject, bekijken, datum).Beslis(pad) — per pad, uit de cache"
+    },
+    {
+      "type": "retour",
+      "bron": "q1",
+      "doel": "p1",
+      "naam": "toegestaan | geweigerd (beide paden moeten toestaan bij doorkijk)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p1",
+      "doel": "f1",
+      "naam": "SnoeiGraphQL: geweigerde velden en leeggesnoeide groepen uit de selectieset"
+    },
+    {
+      "type": "retour",
+      "bron": "f1",
+      "doel": "p1",
+      "naam": "herschreven document, weggelaten rootvelden"
+    },
+    {
+      "type": "retour",
+      "bron": "p1",
+      "doel": "h1",
+      "naam": "oordeel: alles definitief → vangnet niet nodig"
+    },
+    {
+      "type": "synchroon",
+      "bron": "h1",
+      "doel": "r1",
+      "naam": "graphql.Execute(herschreven AST, context met oordeel)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "r1",
+      "doel": "db1",
+      "naam": "SELECT … (formele tijd, filter-argument, paginering)"
+    },
+    {
+      "type": "retour",
+      "bron": "db1",
+      "doel": "r1",
+      "naam": "records"
+    },
+    {
+      "type": "retour",
+      "bron": "r1",
+      "doel": "h1",
+      "naam": "data — zonder snoeien per record"
+    },
+    {
+      "type": "retour",
+      "bron": "h1",
+      "doel": "a1",
+      "naam": "200: data (+ fout per weggelaten rootveld)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "a2",
+      "doel": "h2",
+      "naam": "POST /graphql { natuurlijk_personen { namen { achternaam } } }"
+    },
+    {
+      "type": "synchroon",
+      "bron": "h2",
+      "doel": "p2",
+      "naam": "BeoordeelGraphQL(AST, variabelen, subject)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p2",
+      "doel": "q2",
+      "naam": "Subschema.Beslis(NatuurlijkPersoon.namen.achternaam)"
+    },
+    {
+      "type": "retour",
+      "bron": "q2",
+      "doel": "p2",
+      "naam": "voorwaardelijk: regel 'inzage eigen stadsdeel' hangt af van de wijk van de betrokkene"
+    },
+    {
+      "type": "retour",
+      "bron": "p2",
+      "doel": "h2",
+      "naam": "oordeel: veld blijft in het document; vangnet nodig onder NatuurlijkPersoon"
+    },
+    {
+      "type": "synchroon",
+      "bron": "h2",
+      "doel": "r2",
+      "naam": "graphql.Execute(AST, context met oordeel)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "r2",
+      "doel": "db2",
+      "naam": "SELECT … (stap C, gepland: residu als WHERE op de _Data-kolom, bv. wijk = 'Stadsdeel West')"
+    },
+    {
+      "type": "retour",
+      "bron": "db2",
+      "doel": "r2",
+      "naam": "records"
+    },
+    {
+      "type": "synchroon",
+      "bron": "r2",
+      "doel": "p2",
+      "naam": "FilterMapsCtx(records): VangnetNodig → per record snoeien"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p2",
+      "doel": "q2",
+      "naam": "BeslisMet(verzoek met betrokkene = waarden van het record, pad)"
+    },
+    {
+      "type": "retour",
+      "bron": "q2",
+      "doel": "p2",
+      "naam": "toegestaan (wijk = Stadsdeel West) | geweigerd"
+    },
+    {
+      "type": "retour",
+      "bron": "p2",
+      "doel": "r2",
+      "naam": "gesnoeide records; zonder zichtbare inhoud → weggelaten"
+    },
+    {
+      "type": "retour",
+      "bron": "r2",
+      "doel": "h2",
+      "naam": "data"
+    },
+    {
+      "type": "retour",
+      "bron": "h2",
+      "doel": "a2",
+      "naam": "200: data"
+    },
+    {
+      "type": "synchroon",
+      "bron": "a3",
+      "doel": "h3",
+      "naam": "POST /graphql { natuurlijk_personen(filter: { geslacht: … }) { namen { achternaam } } }"
+    },
+    {
+      "type": "synchroon",
+      "bron": "h3",
+      "doel": "p3",
+      "naam": "BeoordeelGraphQL(AST, variabelen, subject)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p3",
+      "doel": "f3",
+      "naam": "GraphQLAST(schema, document) → verzoekbeeld"
+    },
+    {
+      "type": "retour",
+      "bron": "f3",
+      "doel": "p3",
+      "naam": "leespaden + filterpad NatuurlijkPersoon.geslacht.geslacht (zijkanaal)"
+    },
+    {
+      "type": "synchroon",
+      "bron": "p3",
+      "doel": "q3",
+      "naam": "BeslisMet(filterpad) — filteren op wat je niet mag zien is een vraag over die waarde"
+    },
+    {
+      "type": "retour",
+      "bron": "q3",
+      "doel": "p3",
+      "naam": "geweigerd"
+    },
+    {
+      "type": "retour",
+      "bron": "p3",
+      "doel": "h3",
+      "naam": "Weigering: 'filter op …' (ook bij: niets van het gevraagde toegestaan)"
+    },
+    {
+      "type": "retour",
+      "bron": "h3",
+      "doel": "a3",
+      "naam": "403 geen toegang volgens het actieve toegangsbeleid — geen query naar PostgreSQL"
+    }
+  ],
+  "posities": [
+    {
+      "diagram": "d1",
+      "element": "a1",
+      "x": 40,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "h1",
+      "x": 300,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "p1",
+      "x": 560,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "f1",
+      "x": 820,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "q1",
+      "x": 1080,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "r1",
+      "x": 1340,
+      "y": 40
+    },
+    {
+      "diagram": "d1",
+      "element": "db1",
+      "x": 1600,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "a2",
+      "x": 40,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "h2",
+      "x": 300,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "p2",
+      "x": 560,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "q2",
+      "x": 820,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "r2",
+      "x": 1080,
+      "y": 40
+    },
+    {
+      "diagram": "d2",
+      "element": "db2",
+      "x": 1340,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "a3",
+      "x": 40,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "h3",
+      "x": 300,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "p3",
+      "x": 560,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "f3",
+      "x": 820,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "q3",
+      "x": 1080,
+      "y": 40
+    },
+    {
+      "diagram": "d3",
+      "element": "db3",
+      "x": 1340,
+      "y": 40
+    }
+  ]
+}
