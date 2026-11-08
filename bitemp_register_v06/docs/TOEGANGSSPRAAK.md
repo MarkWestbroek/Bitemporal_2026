@@ -186,6 +186,29 @@ evalueert de bundel. ODRL blijft het uitwisselformaat.
 | voorwaarden | drieweg: waar / onwaar / onbepaald. Kenmerken van de **aanvrager** zijn een gesloten wereld (ontbreken = leeg). Gegevens van de **betrokkene** en PIP-vragen (`bestaat`) zijn onbepaald zolang de PDP ze niet kent. Fail-closed: een toestemming met een onbepaalde voorwaarde geldt níet (staat dan in `Voorwaardelijk`), een verbod met een onbepaalde voorwaarde geldt wél |
 | geldigheid | `geldigVanaf` (inclusief) en `geldigTot` (exclusief) van het beleid tegen het peilmoment |
 
+**Een bundel maken** (er is nog geen PAP die publiceert; de API laadt bij het starten één
+bundel uit `TOEGANG_BUNDEL`, een andere bundel = herstarten):
+
+- *Studio:* activiteit Toegang › menu **Beleid › Exporteer beleidsbundel voor de API
+  (TOEGANG_BUNDEL)…** — compileert tegen het schema van de API waarmee de Studio praat.
+- *Terminal* (08-11, zelfde parser/resolver/compiler, kale Node, vanuit `web/vite`):
+
+  ```
+  node scripts/toegangsbundel.mjs beleid.toegangsspraak --api http://localhost:8080
+  node scripts/toegangsbundel.mjs beleid.toegangsspraak --velden ../../testdata/toegang/np-loc-velden.json -o beleid.bundel.json
+  ```
+
+  Exitcode 1 bij parseer- of controle-meldingen (bv. een onbekend veld). Voor de vijf
+  testbeleiden geeft het script exact de contractbundels in `testdata/toegang/`.
+
+**Lokaal proberen:** start de API met `TOEGANG_BUNDEL=<pad>` (en `PORT`), bv. met
+`testdata/toegang/openbaar.bundel.json`, en vraag `/full/<padnaam>`, een platte route of
+`/graphql/playground`. Met `AUTH_ENABLED=false` is iedereen anoniem: dan werken alleen regels
+voor iedereen. Regels per rol vragen `AUTH_ENABLED=true` + `JWT_SECRET` en een ingelogde
+gebruiker; de PEP kent uit de JWT alleen `rol` (met rangorde) en `gebruikersnaam` — andere
+kenmerken (afdeling, dienst, kanaal) komen er nog niet in. `TOEGANG_VOORAF=uit` vergelijkt met
+het snoeien achteraf.
+
 Tests: `node --test src/toegangsspraak/bundel.test.js` (compiler; `BIJWERKEN=1` schrijft de
 bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing,
 17 ns uit het subschema).
