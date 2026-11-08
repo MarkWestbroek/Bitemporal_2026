@@ -63,6 +63,49 @@ func REST(meta model.TypeMeta, vol bool, query url.Values) *Verzoekbeeld {
 	ent, _, _ := modelpad.Ontleed(pre)
 	b.Wortels = []Wortel{{Naam: route, Typenaam: ent}}
 
+	// De paden van de route zelf hangen alleen van het type af: één keer bepalen, daarna
+	// kopiëren (de index doorlopen kost ~30 µs en 100 kB per aanroep).
+	sleutel := meta.Typenaam
+	if vol {
+		sleutel += "|vol"
+	}
+	if basis, ok := restBasis.Load(sleutel); ok {
+		for _, p := range basis.([]Pad) {
+			b.voeg(p)
+		}
+	} else {
+		restPaden(b, meta, vol, pre, route)
+		restBasis.Store(sleutel, append([]Pad(nil), b.Paden...))
+	}
+
+	// Zijkanaal: filteren of sorteren op een kolom raakt die kolom.
+	kolommen := []string{}
+	for sleutel := range query {
+		if strings.HasPrefix(sleutel, "filter.") {
+			kolommen = append(kolommen, strings.TrimPrefix(sleutel, "filter."))
+		}
+	}
+	if s := strings.TrimSpace(query.Get("sort")); s != "" {
+		kolommen = append(kolommen, s)
+	}
+	for _, naam := range kolommen {
+		pad, rol := modelpad.VanType(meta.Typenaam, naam)
+		switch rol {
+		case modelpad.RolVeld:
+			b.voeg(Pad{Pad: pad, Eigen: pad, Gebruik: GebruikFilter, Plek: route + "?" + naam})
+		case modelpad.RolTechnisch:
+		default:
+			b.Onbekend = append(b.Onbekend, route+"?"+naam)
+		}
+	}
+	return b
+}
+
+// restBasis: per type (en vol/plat) de paden van de route, zonder querystring.
+var restBasis sync.Map
+
+// restPaden vult het beeld met de paden van de route (zie REST).
+func restPaden(b *Verzoekbeeld, meta model.TypeMeta, vol bool, pre, route string) {
 	if vol {
 		for _, v := range modelIndex(meta.Typenaam).Alle() {
 			if v.Entiteit != meta.Typenaam || v.Doorkijk {
@@ -104,28 +147,6 @@ func REST(meta model.TypeMeta, vol bool, query url.Values) *Verzoekbeeld {
 			}
 		}
 	}
-
-	// Zijkanaal: filteren of sorteren op een kolom raakt die kolom.
-	kolommen := []string{}
-	for sleutel := range query {
-		if strings.HasPrefix(sleutel, "filter.") {
-			kolommen = append(kolommen, strings.TrimPrefix(sleutel, "filter."))
-		}
-	}
-	if s := strings.TrimSpace(query.Get("sort")); s != "" {
-		kolommen = append(kolommen, s)
-	}
-	for _, naam := range kolommen {
-		pad, rol := modelpad.VanType(meta.Typenaam, naam)
-		switch rol {
-		case modelpad.RolVeld:
-			b.voeg(Pad{Pad: pad, Eigen: pad, Gebruik: GebruikFilter, Plek: route + "?" + naam})
-		case modelpad.RolTechnisch:
-		default:
-			b.Onbekend = append(b.Onbekend, route+"?"+naam)
-		}
-	}
-	return b
 }
 
 var (
