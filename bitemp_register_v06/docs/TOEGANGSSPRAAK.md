@@ -198,7 +198,10 @@ een `/full`-antwoord valt het Hub+_Data-niveau `data` weg en zijn technische sle
 `toegang/afbeelder/` zet het document om in modelpaden, het subschema beslist per pad en de
 selectieset wordt herschreven tot het toegestane deel (403 bij niets toegestaan of een filter op
 een verboden veld); per record wordt alleen nog gesnoeid waar een voorwaarde over de betrokkene
-speelt. `TOEGANG_VOORAF=uit` schakelt terug. Nog niet: de bundel als
+speelt. **Residu naar SQL (08-11, stap C):** die voorwaarde over de betrokkene gaat als WHERE
+mee in de lijst-query (`Bundel.Residu` → `dynql/residu.go`, één `EXISTS` per vergelijking, ook
+door relaties heen), zodat telling en paginering kloppen en het snoeien per record alleen nog
+nodig is als velden verschillende voorwaarden hebben. `TOEGANG_VOORAF=uit` schakelt terug. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).
 
 ### Studio-activiteit — `web/vite/src/studio/activities/toegangActivity.jsx`

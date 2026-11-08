@@ -2099,7 +2099,12 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   deel, 403 bij niets toegestaan of een filter op een verboden veld, vangnet alleen nog onder
   voorwaardelijke paden. Besloten (Mark 07-11): bij doorkijk moeten **beide** paden toestaan (context
   in Studio-notatie én het eigen pad van de entiteit). Schakelaar `TOEGANG_VOORAF=uit`.
-- [ ] Daarna C (residu naar SQL), A' + E' (OAS/REST: afbeelder en `/full`/platte routes vooraf).
+- [x] **Stap C — residu naar SQL** (`toegang/residu.go`, `dynql/residu.go`, 08-11): de voorwaarde
+  over de betrokkene wordt symbolisch uitgerekend (drieweg in de polariteit van de atomen) en als
+  `EXISTS`-keten op de lijst-query gezet, ook door relaties heen; telling en paginering kloppen, het
+  vangnet per record valt weg als het residu alle voorwaardelijke velden dekt. Conformiteitstoets
+  tegen `Beslis`. Open: twee velden van de betrokkene in één vergelijking, tekstoperatoren.
+- [ ] Daarna A' + E' (OAS/REST: afbeelder en `/full`/platte routes vooraf, residu op relatie-resolvers).
   Zie het plan §3–4.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.

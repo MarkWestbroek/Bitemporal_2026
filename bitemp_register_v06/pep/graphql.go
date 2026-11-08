@@ -40,6 +40,52 @@ type Oordeel struct {
 	voorwaardelijk []string
 	// volledig: alles in het verzoek was af te beelden; anders blijft het vangnet overal aan.
 	volledig bool
+	// residu per entiteit (rootveld): de voorwaarde waaronder een record iets zichtbaars
+	// heeft, voor de lijst-query als WHERE (stap C). dekt: na die WHERE is elk record
+	// volledig toegestaan, dus het vangnet kan uit zodra de resolver hem toegepast heeft.
+	residu map[string]residuInfo
+}
+
+type residuInfo struct {
+	formule toegang.Formule
+	dekt    bool
+}
+
+// Residu geeft de formule die de lijst-query van deze entiteit als WHERE moet toevoegen
+// (ok=false: niets toe te voegen). Waar met ok=true komt voor als alle voorwaardelijke paden
+// voor dit verzoek toch vaststaan (bv. een voorwaarde over de aanvraag): dan is er geen
+// WHERE, maar wel een toepassing te melden (MetResiduToegepast) zodat het vangnet uit kan.
+func (o *Oordeel) Residu(typenaam string) (toegang.Formule, bool) {
+	r, ok := o.residu[typenaam]
+	if !ok {
+		return toegang.Waar, false
+	}
+	return r.formule, true
+}
+
+// ResiduVoor is Residu voor de resolver, die alleen de context heeft.
+func ResiduVoor(ctx context.Context, typenaam string) (toegang.Formule, bool) {
+	o := oordeelUit(ctx)
+	if o == nil {
+		return toegang.Waar, false
+	}
+	return o.Residu(typenaam)
+}
+
+type residuToegepastSleutel struct{}
+
+// MetResiduToegepast meldt dat de lijst-query van deze entiteit het residu als WHERE heeft
+// meegekregen; VangnetNodigCtx houdt daar rekening mee.
+func MetResiduToegepast(ctx context.Context, typenaam string) context.Context {
+	return context.WithValue(ctx, residuToegepastSleutel{}, typenaam)
+}
+
+func residuToegepast(ctx context.Context, typenaam string) bool {
+	if ctx == nil {
+		return false
+	}
+	t, _ := ctx.Value(residuToegepastSleutel{}).(string)
+	return t == typenaam
 }
 
 // Gesnoeid: alle selecties die uit het document verdwenen (plek), voor logregels en tests.
@@ -54,13 +100,28 @@ func (o *Oordeel) Gesnoeid() []string {
 // alles afgebeeld is en geen pad onder het prefix voorwaardelijk is — dan heeft het
 // herschreven document alleen nog toegestane velden.
 func (o *Oordeel) VangnetNodig(prefix string) bool {
+	return o.VangnetNodigCtx(context.Background(), prefix)
+}
+
+// VangnetNodigCtx is VangnetNodig met de context van de resolver: een voorwaardelijk pad
+// telt niet mee als het residu van zijn entiteit alles dekt én de resolver dat residu als
+// WHERE heeft toegepast (MetResiduToegepast) — dan voldoet elk teruggekomen record.
+func (o *Oordeel) VangnetNodigCtx(ctx context.Context, prefix string) bool {
 	if !o.volledig {
 		return true
 	}
 	for _, p := range o.voorwaardelijk {
-		if p == prefix || strings.HasPrefix(p, prefix+".") {
-			return true
+		if p != prefix && !strings.HasPrefix(p, prefix+".") {
+			continue
 		}
+		ent := p
+		if i := strings.IndexByte(p, '.'); i > 0 {
+			ent = p[:i]
+		}
+		if r, ok := o.residu[ent]; ok && r.dekt && residuToegepast(ctx, ent) {
+			continue
+		}
+		return true
 	}
 	return false
 }
@@ -160,5 +221,59 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 	}
 	o.Weggelaten = weggelaten
 	o.volledig = len(beeld.Onbekend) == 0
+	o.berekenResidu(b, v, beeld, besluiten)
 	return o, nil
+}
+
+// berekenResidu bepaalt per entiteit (rootveld) het residu voor de lijst-query (stap C): een
+// record heeft iets zichtbaars als ten minste één gevraagd eigen veld toegestaan is, dus de
+// WHERE is de of-combinatie van de residu's van die velden (toegestaan = waar; geweigerd is
+// al uit het document). Alleen eigen paden tellen: velden achter een relatie horen bij het
+// record van de andere entiteit, en relaties staan niet in de recordmap van de resolver.
+// Het residu dekt alles als elk eigen veld hetzelfde residu heeft: dan is na de WHERE elk
+// record volledig toegestaan en kan het vangnet uit. Onvertaalbaar of constant waar zonder
+// dekking: geen WHERE, het vangnet blijft.
+func (o *Oordeel) berekenResidu(b *toegang.Bundel, v toegang.Verzoek, beeld *afbeelder.Verzoekbeeld, besluiten map[string]toegang.Uitkomst) {
+	for _, w := range beeld.Wortels {
+		if w.Typenaam == "" {
+			continue
+		}
+		if _, al := o.residu[w.Typenaam]; al {
+			continue
+		}
+		var delen []toegang.Formule
+		eerste, dekt, voorwaardelijk := "", true, false
+		for _, p := range beeld.Paden {
+			if p.Gebruik != afbeelder.GebruikLezen || p.Eigen != p.Pad || !strings.HasPrefix(p.Pad, w.Typenaam+".") {
+				continue
+			}
+			var f toegang.Formule
+			switch besluiten[p.Pad+"|"+p.Eigen] {
+			case toegang.Geweigerd:
+				continue
+			case toegang.Toegestaan:
+				f = toegang.Waar
+			default:
+				f = b.Residu(v, p.Pad)
+				voorwaardelijk = true
+			}
+			if eerste == "" {
+				eerste = f.String()
+			} else if f.String() != eerste {
+				dekt = false
+			}
+			delen = append(delen, f)
+		}
+		if len(delen) == 0 || !voorwaardelijk {
+			continue
+		}
+		f := toegang.Of(delen...)
+		if f.IsOnvertaalbaar() || (f.Soort == toegang.FormuleWaar && !dekt) {
+			continue
+		}
+		if o.residu == nil {
+			o.residu = map[string]residuInfo{}
+		}
+		o.residu[w.Typenaam] = residuInfo{formule: f, dekt: dekt}
+	}
 }

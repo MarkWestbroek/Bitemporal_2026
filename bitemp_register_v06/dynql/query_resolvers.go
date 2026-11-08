@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"reflect"
 	"time"
 
@@ -159,9 +160,11 @@ func peiltijdstipUitArgs(args map[string]interface{}) *time.Time {
 }
 
 // lijstQuery bouwt de gemeenschappelijke basis van de lijst-queries: formele tijd op
-// de entiteit, het filter-argument, een vaste volgorde en paginering.
-// Zonder vaste volgorde levert paginering met limit/offset willekeurige pagina's op.
-func lijstQuery(p graphql.ResolveParams, meta model.TypeMeta, entities interface{}, peil *time.Time) (*bun.SelectQuery, error) {
+// de entiteit, het filter-argument, het residu van het toegangsbeleid (stap C), een vaste
+// volgorde en paginering. Zonder vaste volgorde levert paginering met limit/offset
+// willekeurige pagina's op. De teruggegeven context is p.Context, met daarin gemeld of het
+// residu als WHERE is toegepast; de aanroeper geeft die door aan pep.FilterMapsCtx.
+func lijstQuery(p graphql.ResolveParams, meta model.TypeMeta, entities interface{}, peil *time.Time) (context.Context, *bun.SelectQuery, error) {
 	limit := 20
 	offset := 0
 	if l, ok := p.Args["limit"]; ok && l != nil {
@@ -179,20 +182,33 @@ func lijstQuery(p graphql.ResolveParams, meta model.TypeMeta, entities interface
 		}
 	}
 
+	ctx := p.Context
 	moment := actueelOfPeil(peil)
 	query := applyFormeleTijdFilter(db.NewSelect().Model(entities), meta.Typenaam, moment)
 	var mag func(string) bool
 	if bundel := pep.Actief(); bundel != nil {
-		mag = func(pad string) bool { return pep.MagPadCtx(p.Context, bundel, pad) }
+		mag = func(pad string) bool { return pep.MagPadCtx(ctx, bundel, pad) }
 	}
 	query, err := pasFilterToeMetToegang(query, meta, p.Args["filter"], &moment, mag)
 	if err != nil {
-		return nil, err
+		return ctx, nil, err
+	}
+	// Residu van het toegangsbeleid (plan 2026-11-07 stap C): de voorwaarde waaronder een
+	// record iets zichtbaars heeft, als WHERE — dan kloppen telling en paginering, en het
+	// vangnet per record kan uit als het residu alles dekt. Niet te vertalen: vangnet blijft.
+	if f, ok := pep.ResiduVoor(ctx, meta.Typenaam); ok {
+		metResidu, err := pasResiduToe(query, meta, f, &moment)
+		if err != nil {
+			log.Printf("toegang: residu voor %s niet naar SQL (%v); snoeien per record blijft", meta.Typenaam, err)
+		} else {
+			query = metResidu
+			ctx = pep.MetResiduToegepast(ctx, meta.Typenaam)
+		}
 	}
 	if meta.IDKolom != "" {
 		query = query.OrderExpr("?TableAlias.? ASC", bun.Ident(meta.IDKolom))
 	}
-	return query.Limit(limit).Offset(offset), nil
+	return ctx, query.Limit(limit).Offset(offset), nil
 }
 
 // makeListResolver maakt een resolver voor een lijst van entiteiten/representaties met paginering.
@@ -206,11 +222,11 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		}
 
 		entities := meta.SliceFactory()
-		query, err := lijstQuery(p, meta, entities, peiltijdstipUitArgs(p.Args))
+		ctx, query, err := lijstQuery(p, meta, entities, peiltijdstipUitArgs(p.Args))
 		if err != nil {
 			return nil, err
 		}
-		if err := query.Scan(p.Context); err != nil {
+		if err := query.Scan(ctx); err != nil {
 			return nil, fmt.Errorf("lijst query fout voor %s: %v", meta.Typenaam, err)
 		}
 
@@ -219,7 +235,7 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 			return nil, err
 		}
 		if bundel := pep.Actief(); bundel != nil {
-			gefilterd, magType := pep.FilterMapsCtx(p.Context, bundel, meta, maps)
+			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
 			}
@@ -248,7 +264,7 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 			return nil, err
 		}
 		entities := meta.SliceFactory()
-		query, err := lijstQuery(p, meta, entities, peil)
+		ctx, query, err := lijstQuery(p, meta, entities, peil)
 		if err != nil {
 			return nil, err
 		}
@@ -256,7 +272,7 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		// Onderliggende relaties laden
 		query = addOnderliggendeRelations(query, meta, peil)
 
-		if err := query.Scan(p.Context); err != nil {
+		if err := query.Scan(ctx); err != nil {
 			return nil, fmt.Errorf("full lijst query fout voor %s: %v", meta.Typenaam, err)
 		}
 
@@ -284,7 +300,7 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		voegAfgeleideRelatiesToe(p.Context, p, maps, meta, moment)
 		// Toegangsbeleid (fase 1b): als laatste, zie makeFullEntityResolver.
 		if bundel := pep.Actief(); bundel != nil {
-			gefilterd, magType := pep.FilterMapsCtx(p.Context, bundel, meta, maps)
+			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
 			}

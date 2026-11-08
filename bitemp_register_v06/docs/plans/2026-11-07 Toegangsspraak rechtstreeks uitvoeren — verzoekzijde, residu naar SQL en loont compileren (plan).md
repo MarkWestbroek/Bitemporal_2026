@@ -131,7 +131,26 @@ komen in de cache; voorwaardelijke paden blijven per verzoek met de context. Inv
 nieuwe bundel (hash in de sleutel, dus vanzelf). Verwachte kosten per verzoek: één map-lookup per
 pad → tientallen ns.
 
-**C. Residu naar SQL** — `toegang/residu.go`: een `Voorwaarde` uit de bundel met anker
+**C. Residu naar SQL** — *gedaan 08-11.* `toegang.Bundel.Residu(verzoek, pad)` evalueert de
+regels voor een pad gedeeltelijk: subject, aanvraag en peilmoment worden uitgerekend, wat van de
+betrokkene afhangt blijft een `Formule` (en/of/niet over atomen `pad op waarden [zeker waar|onwaar]`,
+of een constante, of onvertaalbaar). De drieweg van de PDP zit in de polariteit van de atomen:
+een toestemming telt alleen als haar voorwaarde *zeker waar* is, een verbod geldt tenzij *zeker
+onwaar* — zo klopt de conflictregel (verbod-wint, toestemming-wint, eerste-geldt) ook symbolisch,
+en een ontbrekende of NULL-waarde valt aan geen van beide kanten. `dynql/residu.go` maakt van elk
+atoom één `EXISTS` over de keten van tabellen van de entiteit naar het veld, ook door relaties heen
+(woonlocatie → locatie → gebiedsligging → gemeentedeel → wijkaanduiding + data), met de formele
+tijd per schakel; *zeker onwaar* = `EXISTS(bekende waarde) AND NOT EXISTS(waarde die voldoet)`.
+Tekst vergelijkt als de PDP (`LOWER(TRIM(kolom))`, enum op eigen schrijfwijze), ordening alleen op
+getal/datum/tijdstip. De PEP (`pep.Oordeel.Residu`) legt per rootentiteit de *of* van de residu's
+van de gevraagde eigen velden klaar ("het record heeft iets zichtbaars"); `lijstQuery` zet die als
+WHERE en meldt dat (`MetResiduToegepast`), waarna `VangnetNodigCtx` het snoeien per record
+overslaat als het residu alles dekt (alle voorwaardelijke velden hetzelfde residu). Constant
+geworden voorwaarden (Bestaat zonder PIP, onbekende aanvraagsleutel, pad van een andere entiteit)
+hoeven ook geen vangnet meer. Conformiteitstoets `TestResiduConformBeslis`: over vier bundels,
+vijf subjecten, drie paden en 45 records is het residu nooit ruimer dan `Beslis`, en bij complete
+gegevens gelijk (2700 beslissingen). Meting: één residu ≈ 1,8 µs / 48 allocaties. Nog niet: twee velden van de betrokkene in één vergelijking, tekstoperatoren,
+residu op relatie-resolvers en `/full` (E').* — oorspronkelijk: een `Voorwaarde` uit de bundel met anker
 `betrokkene`/`gegevens` → bun-predicaat op de `_Data`-kolom van het pad, met de aanvrager- en
 aanvraagwaarden als parameters. Dekking in volgorde: `is`, `is niet`, `is een van`, `<`/`>`/
 `tussen` op scalaire kolommen; `En`/`Of` → `AND`/`OR`; meervoudige velden en `Bestaat` →
@@ -191,7 +210,7 @@ door een ODRL-evaluator op de export).
 | A afbeelder GraphQL | D | middel — *gedaan 07-11* |
 | B subschema-cache | — | klein — *gedaan 07-11* |
 | E PEP-ombouw GraphQL (herschrijven selectieset, 403 vooraf) | A, B | middel — *gedaan 07-11* |
-| C residu naar SQL (scalaire operatoren) | A | middel; de winst zit hier |
+| C residu naar SQL (scalaire operatoren) | A | middel; de winst zit hier — *gedaan 08-11* |
 | A' afbeelder OAS/REST + E' ombouw `/full` en platte routes | D | middel |
 | F metingen + E2E-vergelijking | alles | klein, doorlopend |
 
