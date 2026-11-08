@@ -58,12 +58,24 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		query := db.NewSelect().Model(entity)
 		query = applyFormeleTijdFilter(query, meta.Typenaam, peil)
 
+		// Residu van het toegangsbeleid (stap C) ook op één record: voldoet het niet, dan
+		// "niet gevonden"; komt het terug, dan hoeft het vangnet er niet meer over te beslissen.
+		ctx := p.Context
+		if f, ok := pep.ResiduVoor(ctx, meta.Typenaam); ok {
+			if metResidu, err := pasResiduToe(query, meta, f, &peil); err != nil {
+				log.Printf("toegang: residu voor %s niet naar SQL (%v); snoeien per record blijft", meta.Typenaam, err)
+			} else {
+				query = metResidu
+				ctx = pep.MetResiduToegepast(ctx, meta.Typenaam)
+			}
+		}
+
 		// Onderliggende relaties laden (zelfde patroon als addOnderliggendeRelations)
 		query = addOnderliggendeRelations(query, meta, peiltijdstip)
 
 		err = query.
 			Where(meta.IDKolom+" = ?", id).
-			Scan(p.Context)
+			Scan(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("query fout voor %s: %v", meta.Typenaam, err)
 		}
@@ -97,7 +109,7 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		// relaties onder het beleid vallen. Na het flatten zijn de paden dezelfde als in REST
 		// (alleen het data-niveau is al weg).
 		if bundel := pep.Actief(); bundel != nil {
-			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(p.Context, bundel, meta, flat)
+			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(ctx, bundel, meta, flat)
 			if !magType {
 				return nil, errGeenToegang
 			}

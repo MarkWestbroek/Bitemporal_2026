@@ -662,8 +662,8 @@ Toegangsspraak-beleidsbundel** (`omnium-toegangsbundel/1`, zie `docs/TOEGANGSSPR
 
 | Oppervlak | Gedrag met bundel |
 |---|---|
-| `/full/{padnaam}`, `/full/{padnaam}/:id` | per record gesnoeid tot de velden die het subject mag bekijken (voorwaarden over de betrokkene met de gegevens van het record zelf); records zonder zichtbare inhoud vallen weg (detail: 404); van dit type zeker niets mogen zien → 403 |
-| `/{padnaam}`, `/{padnaam}/:id` (ook GE-/data-typen) | idem; `?q=` zoekt alleen in toegestane kolommen, `filter.<kolom>` en `sort=` op een niet-toegestane kolom → 403 (geen zijkanaal) |
+| `/full/{padnaam}`, `/full/{padnaam}/:id` | **vóór de query** (sinds 08-11): niets van de route toegestaan → 403; een voorwaarde over de betrokkene gaat als WHERE mee in lijst, telling (`total_count`/`has_more` kloppen) en detail (voldoet het record niet: 404). Daarna per record gesnoeid tot de velden die het subject mag bekijken; records zonder zichtbare inhoud vallen weg (detail: 404) |
+| `/{padnaam}`, `/{padnaam}/:id` (ook GE-/data-typen) | idem, zonder residu op GE-/data-tabellen (geen entiteitstabel; telling vóór het snoeien); `?q=` zoekt alleen in toegestane kolommen, `filter.<kolom>` en `sort=` op een niet-toegestane kolom → 403 (geen zijkanaal) |
 | GraphQL (entiteit, lijst, volledige lijst, relaties heen/terug) | **vóór de query** (sinds 07-11): het document wordt afgebeeld op modelpaden en herschreven tot de toegestane velden; niets toegestaan of `filter` op een niet-toegestaan veld → 403; een rootveld zonder iets zichtbaars verdwijnt en staat als fout in het antwoord. Een voorwaarde over de betrokkene gaat bij lijsten als WHERE mee (residu, sinds 08-11), zodat telling en paginering kloppen; per record wordt alleen nog gesnoeid als velden verschillende voorwaarden hebben of een voorwaarde niet naar SQL kan (logregel `toegang: residu … niet naar SQL`). `TOEGANG_VOORAF=uit` → alleen snoeien op het antwoord, als laatste stap ná afgeleide velden en relaties |
 | `/registraties`, `/wijzigingen`, `/full/registraties`, bestanden, `max-id`, `secondaire-ids` | alleen ingelogd (tussenstap; nog geen beleid per veld) |
 

@@ -59,7 +59,7 @@ func paden(x any) []string {
 }
 
 func TestAnoniemZietAlleenNamen(t *testing.T) {
-	uit, zichtbaar := filterRecord(bundel(t, "openbaar"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", voorbeeldRecord(t), true)
+	uit, zichtbaar := filterRecord(bundel(t, "openbaar"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", voorbeeldRecord(t), true, nil, false)
 	if !zichtbaar {
 		t.Fatal("record hoort zichtbaar te blijven (namen zijn openbaar)")
 	}
@@ -82,7 +82,7 @@ func TestAnoniemZietAlleenNamen(t *testing.T) {
 
 func TestMedewerkerZietAllesBehalveBsn(t *testing.T) {
 	s := toegang.Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}}}
-	uit, _ := filterRecord(bundel(t, "openbaar"), verzoek(s), "NatuurlijkPersoon", voorbeeldRecord(t), true)
+	uit, _ := filterRecord(bundel(t, "openbaar"), verzoek(s), "NatuurlijkPersoon", voorbeeldRecord(t), true, nil, false)
 	got := paden(uit)
 	if contains(got, "NatuurlijkPersoon.persoonsidentificaties.bsn") {
 		t.Fatal("bsn hoort verborgen te zijn (verbod)")
@@ -98,7 +98,7 @@ func TestVoorwaardeOverBetrokkeneGebruiktHetRecord(t *testing.T) {
 	// "aanspreken zonder geslacht": een telefoonmedewerker ziet de aanspreektitel als die
 	// bekend is (in het record); "geen geslacht aan de telefoon": geslacht verboden.
 	s := toegang.Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "kanaal": {"telefoon"}}}
-	uit, zichtbaar := filterRecord(bundel(t, "np-loc-demo"), verzoek(s), "NatuurlijkPersoon", voorbeeldRecord(t), true)
+	uit, zichtbaar := filterRecord(bundel(t, "np-loc-demo"), verzoek(s), "NatuurlijkPersoon", voorbeeldRecord(t), true, nil, false)
 	if !zichtbaar {
 		t.Fatal("record hoort zichtbaar te zijn via de aanspreektitel")
 	}
@@ -109,7 +109,7 @@ func TestVoorwaardeOverBetrokkeneGebruiktHetRecord(t *testing.T) {
 }
 
 func TestNietsZichtbaarRecordValtWeg(t *testing.T) {
-	_, zichtbaar := filterRecord(bundel(t, "np-loc-demo"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", voorbeeldRecord(t), false)
+	_, zichtbaar := filterRecord(bundel(t, "np-loc-demo"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", voorbeeldRecord(t), false, nil, false)
 	if zichtbaar {
 		t.Fatal("anoniem ziet in het np-loc-beleid niets; het record hoort weg te vallen")
 	}
@@ -201,7 +201,7 @@ func TestLiveRespons(t *testing.T) {
 			zichtbaar := 0
 			var gesnoeid []any
 			for _, r := range lijst {
-				if uit, z := filterRecord(b, verzoek(s), prefix, r, true); z {
+				if uit, z := filterRecord(b, verzoek(s), prefix, r, true, nil, false); z {
 					zichtbaar++
 					gesnoeid = append(gesnoeid, uit)
 				}
@@ -255,7 +255,7 @@ func TestSnoeiNaFlatten(t *testing.T) {
 			map[string]any{"rel_id": float64(1), "nationaliteit": "NL"},
 		},
 	}
-	uit, zichtbaar := filterRecord(bundel(t, "openbaar"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", geflattend, true)
+	uit, zichtbaar := filterRecord(bundel(t, "openbaar"), verzoek(toegang.Subject{Anoniem: true}), "NatuurlijkPersoon", geflattend, true, nil, false)
 	if !zichtbaar {
 		t.Fatal("namen zijn openbaar")
 	}

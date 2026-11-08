@@ -45,9 +45,15 @@ type recordFilter struct {
 	sub   *toegang.Subschema
 	v     toegang.Verzoek
 	cache map[string]bool
+	// oordeel van de verzoekzijde (stap E/E'), als dat er is: geweigerde contextpaden
+	// (doorkijk waarvan het eigen pad weigert) blijven geweigerd.
+	oordeel *Oordeel
+	// dekt: de lijst-query droeg een dekkend residu als WHERE (stap C/E'), dus elk record
+	// voldoet op de voorwaardelijke paden; die tellen dan als toegestaan zonder beslissing.
+	dekt bool
 }
 
-func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any) *recordFilter {
+func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, o *Oordeel, dekt bool) *recordFilter {
 	waarden := map[string][]any{}
 	verzamel(record, prefix, waarden)
 	v := basis
@@ -58,13 +64,19 @@ func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, 
 		}
 		return w, true
 	}
-	return &recordFilter{sub: b.Subschema(basis.Subject, basis.Handeling, basis.Peilmoment), v: v, cache: map[string]bool{}}
+	return &recordFilter{sub: b.Subschema(basis.Subject, basis.Handeling, basis.Peilmoment), v: v, cache: map[string]bool{}, oordeel: o, dekt: dekt}
 }
 
 func (f *recordFilter) mag(pad string) bool {
+	if f.oordeel != nil && f.oordeel.geweigerd[pad] {
+		return false
+	}
 	pb := f.sub.Beslis(pad)
 	if pb.Uitkomst != toegang.Voorwaardelijk {
 		return pb.Uitkomst == toegang.Toegestaan
+	}
+	if f.dekt {
+		return true
 	}
 	if m, ok := f.cache[pad]; ok {
 		return m
@@ -173,8 +185,8 @@ func (f *recordFilter) snoei(x any, pad string) (uit any, zichtbaar, inhoud bool
 
 // filterRecord: het gesnoeide record en of het zichtbaar blijft. Een record zonder enige
 // inhoud (alleen technische velden) is zichtbaar als het subject van dit type iets mag zien.
-func filterRecord(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, magType bool) (any, bool) {
-	f := nieuwRecordFilter(b, basis, prefix, record)
+func filterRecord(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, magType bool, o *Oordeel, dekt bool) (any, bool) {
+	f := nieuwRecordFilter(b, basis, prefix, record, o, dekt)
 	uit, zichtbaar, inhoud := f.snoei(record, prefix)
 	if !inhoud {
 		if !magType {
@@ -204,8 +216,9 @@ func FilterLijst(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, records
 	}
 	lijst, _ := j.([]any)
 	uit := make([]any, 0, len(lijst))
+	o, dekt := oordeelUitGin(c), residuDekt(c, meta)
 	for _, r := range lijst {
-		if nv, z := filterRecord(b, basis, pre, r, magType); z {
+		if nv, z := filterRecord(b, basis, pre, r, magType, o, dekt); z {
 			uit = append(uit, nv)
 		}
 	}
@@ -227,7 +240,7 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 	if err != nil {
 		return nil, true, false, fmt.Errorf("pep: antwoord omzetten: %w", err)
 	}
-	uit, zichtbaar = filterRecord(b, basis, pre, j, magType)
+	uit, zichtbaar = filterRecord(b, basis, pre, j, magType, oordeelUitGin(c), residuDekt(c, meta))
 	return uit, true, zichtbaar, nil
 }
 
@@ -277,7 +290,7 @@ func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, 
 	}
 	uit := make([]map[string]any, 0, len(records))
 	for _, r := range records {
-		if nv, z := filterRecord(b, basis, pre, map[string]any(r), magType); z {
+		if nv, z := filterRecord(b, basis, pre, map[string]any(r), magType, oordeelUit(ctx), false); z {
 			if m, ok := nv.(map[string]any); ok {
 				uit = append(uit, m)
 			}
@@ -296,7 +309,7 @@ func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, r
 	if !magTypeVoor(b, basis, pre) {
 		return nil, false, false
 	}
-	nv, z := filterRecord(b, basis, pre, record, true)
+	nv, z := filterRecord(b, basis, pre, record, true, oordeelUit(ctx), false)
 	m, _ := nv.(map[string]any)
 	return m, true, z && m != nil
 }

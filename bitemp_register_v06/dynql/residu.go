@@ -24,9 +24,14 @@ import (
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/modelpad"
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/pep"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/toegang"
 	"github.com/uptrace/bun"
 )
+
+// De REST-handlers (package handlers) kunnen dynql niet importeren; zij krijgen de vertaling
+// via pep.ResiduNaarSQL (stap E').
+func init() { pep.ResiduNaarSQL = pasResiduToe }
 
 // pasResiduToe voegt de formule als WHERE aan de lijst-query toe. Een fout betekent: niet
 // naar SQL te vertalen; de aanroeper laat dan het vangnet per record aan.

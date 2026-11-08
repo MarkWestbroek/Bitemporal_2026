@@ -2104,8 +2104,12 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   `EXISTS`-keten op de lijst-query gezet, ook door relaties heen; telling en paginering kloppen, het
   vangnet per record valt weg als het residu alle voorwaardelijke velden dekt. Conformiteitstoets
   tegen `Beslis`. Open: twee velden van de betrokkene in één vergelijking, tekstoperatoren.
-- [ ] Daarna A' + E' (OAS/REST: afbeelder en `/full`/platte routes vooraf, residu op relatie-resolvers).
-  Zie het plan §3–4.
+- [x] **Stap A' + E' — REST vóór de query** (`toegang/afbeelder/rest.go`, `pep/rest.go`, 08-11): route → modelpaden,
+  403 als niets van de route mag of filter/sort een verboden kolom raakt, residu als WHERE op lijst én telling
+  (`total_count` klopt) en op het detail; na een dekkend residu beslist het snoeien niet meer per record.
+  Gedragsverandering: `/full`-detail zonder iets toegestaans is 403 (was 404).
+- [ ] Nog open uit het plan: residu op de relatie-resolvers van GraphQL (heen/terug) en op de platte GE-/data-routes
+  (geen entiteitstabel); twee velden van de betrokkene in één vergelijking; tekstoperatoren naar SQL. Zie het plan §3–4.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
 

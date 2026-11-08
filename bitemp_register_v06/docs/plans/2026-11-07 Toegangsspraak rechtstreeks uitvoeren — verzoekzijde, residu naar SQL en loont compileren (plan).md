@@ -98,7 +98,7 @@ staat (b) uit; de kosten van (a) zijn evenredig met het residu, niet met het ant
 
 ## 3. Stappen
 
-**A. Verzoekafbeelder (Go)** — *GraphQL gedaan 07-11: `toegang/afbeelder/` (`GraphQL(schema, document, variabelen, operationName)` → `Verzoekbeeld{Handeling, Wortels, Paden{Pad, Eigen, Gebruik, Plek}, Onbekend}`): aliassen, fragmenten, variabelen, filter-zijkanaal, doorkijk (contextpad in Studio-notatie náást het eigen pad van het veld), introspectie en mutaties herkend. OAS/REST (A') volgt.* — `toegang/afbeelder/` met twee implementaties achter één
+**A. Verzoekafbeelder (Go)** — *GraphQL gedaan 07-11: `toegang/afbeelder/` (`GraphQL(schema, document, variabelen, operationName)` → `Verzoekbeeld{Handeling, Wortels, Paden{Pad, Eigen, Gebruik, Plek}, Onbekend}`): aliassen, fragmenten, variabelen, filter-zijkanaal, doorkijk (contextpad in Studio-notatie náást het eigen pad van het veld), introspectie en mutaties herkend. **A' (REST) gedaan 08-11:** `afbeelder.REST(meta, vol, query)` — `/full/<padnaam>`: alle eigen paden van de entiteit uit de modelpad-index (velden, GE's en relaties met hun velden en materiële tijd, geen doorkijk) plus per relatie de `weergavenaam` van de doel-entiteit die de API in relatie-items zet (contextpad `Entiteit.rol.weergavenaam`, eigen pad `Doel.weergavenaam`); de platte route: de JSON-kolommen van de rij via `modelpad.VanType` (ook hub, _Data, _Aanvang/_Einde); `filter.<kolom>` en `sort` → gebruik filter; onbekende kolommen → Onbekend.* — `toegang/afbeelder/` met twee implementaties achter één
 interface `Afbeelden(ctx, verzoek) (Verzoekbeeld, error)`; `Verzoekbeeld = { Handeling, Paden
 []string, Aanvraag map[string]any }`.
 - GraphQL: loop over het gevalideerde document (graphql-go `ast`), per veld het ouderpad +
@@ -182,7 +182,7 @@ geen voorwaardelijk pad onder het prefix. **Doorkijk: beide paden moeten toestaa
 eigen pad; geweigerd als één geweigerd is, toegestaan als beide, anders voorwaardelijk).
 Schakelaar `TOEGANG_VOORAF=uit` → alleen antwoordsnoeien (fase 1b). Mutaties en introspectie gaan
 ongewijzigd door (schrijfpad fase 2). Meting: brede query (45 paden, filter, doorkijk) afbeelden +
-beslissen + herschrijven incl. parsen ≈ 53 µs. Nog niet: E' (`/full` en platte routes, na A').* —
+beslissen + herschrijven incl. parsen ≈ 53 µs. **E' (REST) gedaan 08-11:** `pep.BeoordeelREST(c, bundel, meta, vol)` vóór de query in de vier leeshandlers (plat en `/full`, lijst en detail): 403 als niets van de route toegestaan is (ook als alleen technische kolommen overblijven en het subject van het type niets mag zien) of als `filter.`/`sort` een verboden kolom raakt; het oordeel in de gin-context. De lijst-handlers zetten het residu (stap C) via `pep.PasResiduToe` als WHERE op de data- én de telquery (`total_count`/`has_more` kloppen), de detail-handlers en de enkelvoudige GraphQL-resolver op de query van het ene record (voldoet het niet: 404). REST heeft geen selectieset om te herschrijven: het snoeien per record blijft de vorm waarin geweigerde velden verdwijnen, maar na een dekkend residu beslist het niet meer per record over de voorwaardelijke paden (`recordFilter.dekt`), en geweigerde doorkijkpaden uit het oordeel (de weergavenaam van een doel-entiteit die het subject niet mag zien) blijven geweigerd (`Oordeel.geweigerd`). De SQL-vertaling bereikt handlers via `pep.ResiduNaarSQL`, gezet door dynql (handlers kan dynql niet importeren). Gedragsverandering: een `/full`-detail waarvan niets toegestaan is, was 404 (gesnoeid) en is nu 403 zoals bij GraphQL. E2E 08-11 (lokale API, bundel met één regel op de entiteit met een doorkijkvoorwaarde op de straatnaam van de woonlocatie): `/full/natuurlijk_personen` geeft `total_count` 1 en alleen de Domplein-bewoner met al haar gegevens, de weergavenaam van de locatie weggelaten; het detail van die persoon 200, van een ander 404; de GraphQL-lijst geeft hetzelfde record.* —
 `pep.FilterMapsCtx`-aanroepen in `dynql/query_resolvers.go` en de
 `/full`-handlers vervangen door: afbeelden → beslissen → herschrijven (+ residu) → lezen →
 vangnet alleen als er niet-vertaalbaar residu was. Schakelaar per route om terug te kunnen.
@@ -211,7 +211,7 @@ door een ODRL-evaluator op de export).
 | B subschema-cache | — | klein — *gedaan 07-11* |
 | E PEP-ombouw GraphQL (herschrijven selectieset, 403 vooraf) | A, B | middel — *gedaan 07-11* |
 | C residu naar SQL (scalaire operatoren) | A | middel; de winst zit hier — *gedaan 08-11* |
-| A' afbeelder OAS/REST + E' ombouw `/full` en platte routes | D | middel |
+| A' afbeelder OAS/REST + E' ombouw `/full` en platte routes | D | middel — *gedaan 08-11* |
 | F metingen + E2E-vergelijking | alles | klein, doorlopend |
 
 Alles in Go, binnen de API; geen nieuwe afhankelijkheden. De bundel blijft het contract tussen

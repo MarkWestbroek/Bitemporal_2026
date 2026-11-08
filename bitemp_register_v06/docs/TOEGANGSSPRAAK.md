@@ -201,7 +201,7 @@ een verboden veld); per record wordt alleen nog gesnoeid waar een voorwaarde ove
 speelt. **Residu naar SQL (08-11, stap C):** die voorwaarde over de betrokkene gaat als WHERE
 mee in de lijst-query (`Bundel.Residu` → `dynql/residu.go`, één `EXISTS` per vergelijking, ook
 door relaties heen), zodat telling en paginering kloppen en het snoeien per record alleen nog
-nodig is als velden verschillende voorwaarden hebben. `TOEGANG_VOORAF=uit` schakelt terug. Nog niet: de bundel als
+nodig is als velden verschillende voorwaarden hebben. **REST (08-11, stap A'+E'):** dezelfde beoordeling vóór de query voor `/full` en de platte routes (403 als niets van de route mag; residu op lijst, telling en detail). `TOEGANG_VOORAF=uit` schakelt de GraphQL-herschrijving terug. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).
 
 ### Studio-activiteit — `web/vite/src/studio/activities/toegangActivity.jsx`

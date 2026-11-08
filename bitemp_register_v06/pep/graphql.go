@@ -44,6 +44,10 @@ type Oordeel struct {
 	// heeft, voor de lijst-query als WHERE (stap C). dekt: na die WHERE is elk record
 	// volledig toegestaan, dus het vangnet kan uit zodra de resolver hem toegepast heeft.
 	residu map[string]residuInfo
+	// geweigerd: contextpaden waarvan de uitkomst geweigerd is, ook als het contextpad zelf
+	// het zou toestaan (doorkijk: het eigen pad weigert). Het snoeien per record kent alleen
+	// het contextpad en volgt hier het oordeel (REST; in GraphQL zijn ze al uit het document).
+	geweigerd map[string]bool
 }
 
 type residuInfo struct {
@@ -173,20 +177,7 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 		}
 	}
 
-	uitkomst := func(p afbeelder.Pad) toegang.Uitkomst {
-		u := ss.Beslis(p.Pad).Uitkomst
-		if p.Eigen == "" || p.Eigen == p.Pad {
-			return u
-		}
-		e := ss.Beslis(p.Eigen).Uitkomst
-		switch {
-		case u == toegang.Geweigerd || e == toegang.Geweigerd:
-			return toegang.Geweigerd
-		case u == toegang.Toegestaan && e == toegang.Toegestaan:
-			return toegang.Toegestaan
-		}
-		return toegang.Voorwaardelijk
-	}
+	uitkomst := func(p afbeelder.Pad) toegang.Uitkomst { return uitkomstVan(ss, p) }
 	besluiten := make(map[string]toegang.Uitkomst, len(beeld.Paden))
 	for _, p := range beeld.Paden {
 		if p.Gebruik != afbeelder.GebruikLezen {
@@ -225,6 +216,24 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 	return o, nil
 }
 
+// uitkomstVan combineert de besluiten over het contextpad en het eigen pad van een veld:
+// geweigerd als één van beide geweigerd is, toegestaan als beide toegestaan zijn, anders
+// voorwaardelijk (beide paden moeten toestaan, besluit Mark 07-11).
+func uitkomstVan(ss *toegang.Subschema, p afbeelder.Pad) toegang.Uitkomst {
+	u := ss.Beslis(p.Pad).Uitkomst
+	if p.Eigen == "" || p.Eigen == p.Pad {
+		return u
+	}
+	e := ss.Beslis(p.Eigen).Uitkomst
+	switch {
+	case u == toegang.Geweigerd || e == toegang.Geweigerd:
+		return toegang.Geweigerd
+	case u == toegang.Toegestaan && e == toegang.Toegestaan:
+		return toegang.Toegestaan
+	}
+	return toegang.Voorwaardelijk
+}
+
 // berekenResidu bepaalt per entiteit (rootveld) het residu voor de lijst-query (stap C): een
 // record heeft iets zichtbaars als ten minste één gevraagd eigen veld toegestaan is, dus de
 // WHERE is de of-combinatie van de residu's van die velden (toegestaan = waar; geweigerd is
@@ -244,7 +253,15 @@ func (o *Oordeel) berekenResidu(b *toegang.Bundel, v toegang.Verzoek, beeld *afb
 		var delen []toegang.Formule
 		eerste, dekt, voorwaardelijk := "", true, false
 		for _, p := range beeld.Paden {
-			if p.Gebruik != afbeelder.GebruikLezen || p.Eigen != p.Pad || !strings.HasPrefix(p.Pad, w.Typenaam+".") {
+			if p.Gebruik != afbeelder.GebruikLezen || !strings.HasPrefix(p.Pad, w.Typenaam+".") {
+				continue
+			}
+			if p.Eigen != p.Pad {
+				// Doorkijk: het veld hoort bij het record van de andere entiteit; het residu
+				// kan het niet dekken, dus een voorwaardelijk doorkijkpad houdt het vangnet aan.
+				if besluiten[p.Pad+"|"+p.Eigen] == toegang.Voorwaardelijk {
+					dekt = false
+				}
 				continue
 			}
 			var f toegang.Formule
