@@ -9,6 +9,652 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Profiel-ontwerp: de taal is het M3** (Mark 19-11). Wat je van een elementtype, compartiment, veldtype, eigenschap
+  of verbindingsregel kunt instellen, komt nu rechtstreeks uit het M3: alle eigenschappen staan in de inspector, met de
+  M3-naam (bijvoorbeeld `m3:kleur`, `m3:isAbstract`). Getallen hebben een getalveld, samengestelde waarden een
+  JSON-veld dat alleen geldige JSON opslaat. Een geladen profiel komt bij *Activeer profiel* letterlijk terug; alleen
+  code (hooks, resolvers) blijft achter.
+- **Transformaties bekijken en proefdraaien** (Mark 18-11, TRANS-1 stap 1): een nieuwe activiteit *Transformaties*
+  toont de regelsets die tot nu toe alleen in de code stonden. Per regelset zie je de regels in volgorde, in
+  woorden (bij, als, dan), en of hij geldig is. *Proefdraaien* past hem toe op geplakte tekst (Mermaid, BPMN-XML,
+  DMN-XML) of op een map uit je project (use case-model) en laat per regel zien welke bron-items hij pakte, welke
+  regels niets raakten en welke items bij geen regel landden. Er wordt niets in je model geschreven. Bewerken
+  kan nog niet. De lijst is ingedeeld in *Import*, *Export* en *Inrichting*.
+- **Profiel Transformatie: een regelset als model** (Mark 18/19-11, TRANS-1). Een nieuw profiel in Modelleren, de
+  taal waarin je een regelset schrijft: een element «transformatie» met zijn regels in volgorde, tussen een bron en
+  een doel (een taal of een formaat). *Transformatie → Laad de ingebouwde regelsets* zet de elf regelsets op een
+  diagram; *Meld de transformaties van dit diagram aan* geeft je getekende versie aan *Transformaties*, waar je haar
+  ziet en proefdraait. Een regelset in dit profiel bewaart de Studio als elk ander model. De transformaties zelf
+  draaien nog op de regelset uit de code.
+- **ODRL importeren in Toegangverlening** (Mark 18-11): *Beleid → Importeer ODRL (Turtle)…* leest een beleid in
+  ODRL-AP-NL terug als klare taal, en *Exporteer ODRL (Turtle, ODRL-AP-NL)…* schrijft het zo weg (tot nu toe kon dat
+  alleen met een script). Een export uit de Studio komt letterlijk terug: het bestand draagt de klare taal mee, en
+  de import neemt die over zolang ze hetzelfde zegt als de ODRL. Is het bestand elders bewerkt, dan bouwt de import
+  het beleid uit de ODRL zelf en meldt dat onder de editor; woordkeus en volgorde kunnen dan afwijken. Wat
+  Toegangsspraak niet kent (een andere handeling, een plicht met gevolgen) wordt gemeld en weggelaten. De regelset
+  staat in *Transformaties* onder Import en is proef te draaien op geplakte Turtle.
+- **ODRL van anderen importeren** (Mark 18-11): *Importeer ODRL (Turtle)…* leest nu ook beleid dat een ander
+  volgens ODRL-AP-NL schreef, zoals de voorbeelden van de werkgroep FTV. Staan er meer beleiden in het bestand, dan
+  kies je er één. Je krijgt een concept in klare taal met onder de editor wat er is overgenomen, hoe een eigen
+  operand, handeling of partij is gelezen, en wat is weggelaten. Het concept wordt nooit ongemerkt ruimer dan de
+  ODRL: een toestemming met iets dat Toegangsspraak niet kan zeggen valt weg, tenzij je kiest haar toch over te
+  nemen; dan staat erbij dat ze ruimer is. Een verbod blijft staan. Wat op het beleid zelf staat (partij, gegevens,
+  handeling) geldt voor elke regel; een afbakening van de gegevens wordt een voorwaarde over de gegevens; een verbod
+  op elk gebruik wordt uitgeschreven per handeling; een aanbod of verzoek wordt gelezen met de waarschuwing dat het
+  geen geldend beleid is.
+- **ODRL-export (Turtle) vollediger** (Mark 19-11): de export naar ODRL-AP-NL schrijft nu ook de kopregels
+  *Bij conflict* en *Standaard*, `waarvan` bij een begrip (de afbakening van de populatie), voor wie een
+  bestaansvraag geldt, en een verwijzing als rechterterm. Dat stond tot nu toe alleen in de oudere JSON-LD-export.
+  De import leest het terug.
+- **Eén ODRL-export in Toegangverlening** (Mark 19-11): het paneel rechts toont de ODRL volgens ODRL-AP-NL,
+  met de keuze *Turtle* of *JSON-LD*. Beide zeggen altijd hetzelfde: ze komen uit dezelfde inhoud en verschillen
+  alleen in schrijfwijze.
+- **Instellingen van een schrijver als paneel** (Mark 18-11): *BPMN voor GZAC* is geen lijst regels maar de stand
+  van de BPMN-schrijver. Die toont de activiteit nu als paneel in groepen (engine, wachtpunten, taken, berichten,
+  proceskoppeling), met uitleg per instelling, schakelaars voor ja/nee en gekleurde placeholders. Alleen-lezen.
+  Ook de *GZAC-dossierbundel* (ingedeeld per onderdeel van de bundel) en het *zaaktype* (afleidingen en
+  volgnummers) tonen hun instellingen zo.
+
+### Gewijzigd
+- **Bewaar in het project: als boom opgesteld** (Mark 20-11): de diagrammen die *Bewaar in het project* maakt,
+  staan als boom: de simulatie of het scenario gecentreerd bovenaan met boomlijnen; op een scenariodiagram tot
+  vier stubs in één rij en meer verspringend over twee rijen; de startgegevens links naast het scenario met een
+  rechte lijn.
+- **Toegangverlening: een voorbeeld dat past op het register** (Mark 20-11). De starttekst en *Voorbeeldbeleid
+  laden* geven nu "Inzage naam bij schuldhulp": dat past op het canonieke model (de namen van een natuurlijk persoon),
+  geeft geen controle-meldingen en levert een beleidsbundel. Het vorige voorbeeld (inkomen) paste niet op het model.
+- **Simulatie: de Waterstede-scenario's staan in het demo-project** (16-11): ze zijn uit de ingebakken keuzelijst;
+  in het demo-project *Omnium demo — gemeente Waterstede* staan ze onder *Uit het project*.
+- **Toegangverlening: hulp bij groepen gegevens** (Mark 20-11). *Kies* bij een gegevenselement in de modelboom
+  (bijvoorbeeld *namen*) zet nu "alle gegevens van de namen van een natuurlijk persoon" in de tekst, niet "de namen
+  van …": dat las de taal als één veld. Schrijf je het toch zo, dan zegt de controle wat er moet staan. De meldingen
+  spreken van het *canonieke model* in plaats van het "metamodel", en bij de beleidsbundel zonder model staat wat je
+  moet doen.
+- **ArchiMate 1.1.0: de relaties staan op een abstract basistype** (Mark 19-11). Wat je mag verbinden is niet
+  veranderd. In het *Profiel-ontwerp* zie je nu elf verbindingsregels naar *ArchiMate-element* in plaats van ruim
+  veertigduizend lijnen (één per paar typen). Een project dat je met deze
+  versie bewaart, meldt in een oudere Studio dat het profiel nieuwer is.
+- **Exporteer ODRL (JSON-LD)** schrijft nu ODRL-AP-NL, dezelfde inhoud als de Turtle-export, en het bestand heet
+  `.odrl.jsonld`. De oude vorm met NLGov-termen (`nlgov:`) bestaat niet meer. Wie die vorm inlas, moet over op
+  ODRL-AP-NL.
+
+## [studio/v0.47.0] — 2026-11-18
+
+Samen met render 0.5.1, in dezelfde ronde als api 0.30.0 (devloop 0.33.0, van BACKEND).
+
+### Toegevoegd
+- **Marks: beheer in het menu Project**: *Project → Marks: lagen en soorten…* opent het beheer, ook in een model
+  zonder lagen of marks en zonder dat er een element geselecteerd is.
+- **Marks: eigen lagen** (Mark 18-11): een laag kan alleen van jou zijn (*＋ eigen laag*), om iets te proberen. Hij
+  staat in je werkruimte en reist mee naar een ander apparaat, maar niet naar het project of de export van de
+  server. Met *Deel* wordt hij van het project, met zijn marks.
+- **Marks: kiezen op label**: *Kies op label…* laat de lagen met dat label meedoen, plus de lagen zonder label.
+
+## [studio/v0.46.0] — 2026-11-18
+
+Samen met render 0.5.0. De api (0.29.0: sorteren en indexen uit marks) en de devloop volgen van BACKEND.
+
+### Toegevoegd
+- **Marks in Eigenschappen en op het canvas** (Mark 18-11): de sectie *Marks* toont per element en per veld welke
+  marks gelden en laat je ze zetten in een laag; *Lagen…* beheert de lagen en welke meedoen, in welke volgorde.
+  Op het canvas: een ruitje rechtsboven voor een mark op het element zelf, en achter de veldnaam voor een mark op
+  een veld; vanaf twee marks met het aantal erbij. Eerste soorten: zoeksleutel, sorteerbaar en tekstzoeken op een
+  veld van het canonieke model (voor de indexen van het register).
+- **Marks in de V3-export** (18-11): *Exporteer V3* zet de marks die gelden als bijlage `marks` naast het model
+  (niet op het veld); de serverexport (`/export/v3`) kan dat ook, met `marks` en `markContext`.
+- **Eigen marksoorten van het project** (Mark 18-11): onder *Lagen…* maak je zelf marksoorten (naam; ja/nee, tekst,
+  getal of keuze; op een element, veld of relatie). Ze gelden in elke taal en reizen mee met het project. Zo zet je
+  ook een mark op een entiteit, gegevenselement of relatie als geheel.
+- **Kaartje bij een mark-teken**: hang je boven het ruitje, dan zie je welke marks gelden en uit welke laag; een
+  klik zet het kaartje vast.
+- **Marks op een lijn**: een verbinding, of een relatie die als lijn getekend is, toont het ruitje in het label;
+  een klik selecteert de verbinding en toont haar marks.
+- **Lagen…** toont ook de soorten die een transformatie meebrengt (alleen-lezen) en legt de lagen uit.
+- **Marks zonder doel**: het lagenbeheer toont marks waarvan het element of veld niet meer bestaat en ruimt ze op
+  verzoek op.
+- **Marks, de onderlaag** (plan 2026-11-18, stap 2 en 3): marks (MDA) zijn aanwijzingen op een
+  modelelement voor een transformatie, los van het model. Lagen met labels, contexten (een keuze van lagen in een
+  volgorde), effectieve marks, marksoorten per transformatie (`register.zoeksleutel`, `register.sorteerbaar`). Ze
+  staan in het werkbestand (`marks`), lopen mee in de projectsync (`marks/patchMarks`) en in het vergelijken en
+  samenvoegen van een branch.
+
+### Gewijzigd
+- **Rondleiding: scenario's uit het project** (16-11): de stap over de Labs-activiteiten wijst nu naar de
+  scenario's van het demo-project (*Scenario kiezen… → Uit het project*, map *9 Simulatie*) en naar *Alle
+  scenario's toetsen*, in plaats van naar de ingebakken keuzelijst.
+
+### Opgelost
+- **E2e-tests 02 en 17** slaagden al langer niet: de rondleidingtest kende de vier nieuwe stappen niet, en de test
+  van de oude IDE zette zijn model voordat de IDE haar eigen begin had geladen. Alleen de tests zijn aangepast.
+
+## [studio/v0.45.0] — 2026-11-16
+
+Samen met render 0.4.9 (api blijft 0.27.0; devloop door FUNDAMENT).
+
+### Gewijzigd
+- **Projectboom: root in plaats van "Niet ingedeeld"** (Mark 16-11): een diagram zonder map staat in de root, onder
+  de mappen, met zijn taal-icoon. Een nieuw diagram van de startpagina of via de ＋ bij "Mappen" komt daar. De
+  klassieke editors (Canoniek model IDE (v1), DMN-model, BPMN-proces, Berichtdefinities) lopen niet mee in het
+  project en staan alleen nog voor een beheerder in de boom, op de startpagina en in *Nieuw diagram*
+  (`studio/beheerZicht.js`). Het elementenvak onderaan heet "<taal> — niet op een diagram" en verdwijnt zolang
+  er geen wezen zijn. De grote knop "＋ Nieuwe map" is weg; de ＋ bij "Mappen" doet hetzelfde.
+
+### Toegevoegd
+- **DMN: de invoer van een beslistabel volgt uit het diagram** (Mark 16-11): elke pijl (information requirement)
+  naar een beslissing is een invoerkolom. Een *invoergegeven* levert één kolom; het veld kies je op het
+  invoergegeven zelf (eigenschap *gegeven (veld)*: taal → element → veld), niet meer op de kolom. Een *beslissing*
+  als bron levert haar uitvoer als kolom ("resultaat van de beslissing"), met de keuzelijst van die uitvoer.
+  *+ input* is weg uit de dialoog; een kolom van vóór deze regel gaat over op het invoergegeven met dezelfde naam
+  of hetzelfde veld en houdt haar cellen, en is anders weg te halen. Verdwijnt een pijl, dan blijft de kolom staan
+  met een melding. Het gekozen veld geeft ook een afgeleide lijn «traceert naar» het element.
+  *Tabel wissen…* in de dialoog haalt een (oude) beslistabel helemaal weg, met bevestiging; Ctrl+Z zet hem terug.
+  Een getekende lijn «traceert naar» van een invoergegeven naar een element wordt het *gegeven*: heeft het element
+  één veld, dan is dat het veld; bij meer velden blijft het veld open om te kiezen. De getekende lijn verdwijnt, de
+  lijn uit het gegeven neemt haar plaats in (ook voor lijnen die er al lagen).
+- **DMN: keten in export en simulatie** (16-11): leest een kolom het resultaat van een andere beslissing, dan gaat
+  die beslissing (en wat zij weer nodig heeft) mee in hetzelfde DMN-bestand als `requiredDecision`; de procesinvoer
+  bevat de dossierwaarden van de hele keten. De simulatie leest de uitvoer waar de kolom naar wijst.
+- **Profiel DMN DRD 1.1.0** (16-11): eigenschappen `beslistabel` (beslissing) en `gegeven` (invoergegeven).
+- **M3: datatype `veld-verwijzing`** (16-11): een eigenschap die naar één veld van een element in een andere taal
+  wijst, waarde `{profielId, elementId, veldNaam, uuid?}`; met `koppelsoort` volgt er een kruisverband uit, net als
+  bij `element-verwijzing`.
+- **DMN: de beslistabel in het project** (Mark 16-11): op een beslissing in een DMN DRD staat in Eigenschappen de
+  regel *beslistabel* met *＋ Maken…* / *✎ Bewerken…*. De dialoog toont links het canonieke model van het project en
+  rechts de tabel (dezelfde tabeleditor als in de klassieke DMN-activiteit): kolommen binden door slepen of *bind…*,
+  keuzelijsten uit het model. *Opslaan* schrijft de tabel in één keer naar `data.beslistabel` van de beslissing, zodat
+  hij meeloopt met sync, branches, de DMN-XML-export en de simulatie (`studio/BeslistabelEditor.jsx`).
+- **Simulatie: alle scenario's toetsen, en de run op de subjecten** (16-11): *Alle scenario's toetsen* draait elk
+  scenario van het project en zet erbij of de afloop klopt met de verwachting. Een scenario uit het project
+  draait alleen op de subjecten (processen) van zijn simulatie.
+- **Simulatie: cm-vorm zonder e-dienstmodel** (16-11): de boom en de kaart van een object komen dan rechtstreeks
+  uit het canonieke model van het project, elk veld op zijn veldnaam.
+- **Simulatie: het object als objectdiagram in de tekening** (Mark 16-11): een klik op een data-object zet het
+  object ernaast in de vormen van het cm: het hoofdobject «entiteit» met kop `naam : Type` en de enkelvoudige
+  gegevenselementen genest als `veld = waarde`; meervoudige gegevenselementen en relaties (met hun doel) als
+  losse objecten met lijnen. Te verslepen, meer dan één tegelijk; rechtsklik sluit het of wijst het aan in het
+  objectenpaneel.
+- **Simulatie: wat er niet is, staat er niet** (Mark 16-11): afwezige gegevenselementen en lege alternatieven
+  komen niet meer in de cm-vorm en de kaart; met *lege velden verbergen* ook de lege optionele velden niet.
+- **Simulatiemodel in een eigen map** (16-11): de diagrammen van een bewaard scenario komen in de projectboom in
+  een map met de naam van de simulatie.
+- **Gebruikers → Projecten…** (Mark 16-11): achteraf een gebruiker aan Studio-projecten toewijzen, niet alleen bij
+  het uitnodigen. Per project geen toegang / lezen / schrijven, met de eigenaar en een open `*`-rij erbij; alleen
+  de gewijzigde projecten worden geschreven. In *Van server ophalen → Toegang…* kies je de gebruiker nu uit een
+  lijst (voor beheerders), met een waarschuwing bij een naam die niet bestaat.
+- **Scenario's in het project: het profiel Simulatiemodel** (Mark 16-11): een nieuwe modeltaal `simulatie`
+  (profiel `simulatiemodel05`) met Simulatie, Simulatiesubject, Scenario, Instantie, Stub en Verwachting. In
+  de activiteit Simulatie zet *Bewaar in het project* het scenario als model in het project; de keuzelijst
+  toont die scenario's onder *Uit het project*. Staat de run stil, dan staat erbij of de afloop klopt met de
+  verwachting van het scenario (einde of gat, via, waarden). *GPK-voorbeeld laden* zet de vijf GPK-scenario’s
+  als voorbeeld in het project.
+- **M3-aard `instantie`**: voor een elementtype dat de gegevens van één instantie draagt (de Instantie in het
+  simulatiemodel, het object in het object-profiel; profiel Object 1.1.0).
+- **Rondleiding: vier stappen erbij** (Mark 16-11): *Projecten op de server* (Project → Van server ophalen,
+  parkeren, Naar server sturen, Live synchroniseren), *De AI-assistent* (rechtsklik op een map; eigen API-sleutel of
+  toegangscode), *Experimenteel: Toegangverlening en Simulatie* (en Labs) en *Iets melden* (Alt+M, F8, Mijn
+  meldingen). Wie de rondleiding al zag, vindt hem terug onder Help → Rondleiding. Daarna (16-11): de stappen wijzen op het
+  demo-project *Omnium demo — gemeente Waterstede* en op de Waterstede-scenario's in de simulatie.
+- **Simulatie: Waterstede-scenario's in de keuzelijst** (16-11, voor het demo-project): buurtfeest, jaarmarkt en
+  festival, in een eigen groep naast de GPK-scenario's. Ze draaien op het BPMN en DMN van het project zelf en
+  brengen geen GPK-beslistabel of -e-dienstmodel mee.
+- **Simulatie: het data-object toont het object van de run** (Mark 15-11): bij een data-object met een type (ook
+  via een subtype) een kenmerk met de versie, geel als het object net veranderde, rood gestippeld als de
+  toestand niet klopt met die op het model; een klik toont het object onder het diagram.
+- **GPK-voorbeeld: layout van Mark** (15-11): *GPK-voorbeeld laden* geeft nu Marks uitlijning van Zaak behandelen
+  (bogen) en data-objecten in alle processen: Aanvraag [ingediend] (invoer, type cm-Aanvraag) bij
+  Ontvankelijkheid toetsen en Documenten koppelen, Zaak en Zaak [Ontvangen] (uitvoer) bij de servicetaken,
+  Aanvraag bij Beoordeel aanvraag en Aanvraag beoordelen, Beschikking (uitvoer) bij opstellen en afwijzen.
+  Zaak en Beschikking nog zonder type: dat komt met het Zaak/Beslissing-model. De losse berichtenlijn van
+  Vraag aanvulling bij klant naar de pool Klantportaal (per ongeluk ontstaan) is eruit.
+- **M3 als gegevens** (plan 2026-11-15, stap 1): `diagramcore/types/m3.js` beschrijft het M3 per pakket
+  (Definitie, Stijl, Implementatie) met typen, kardinaliteit en enumeraties uit de code; controletests
+  tegen `schema.js` (`m3.test.js`) en tegen alle profielen (`render-svc/m3Dekking.test.mjs`). In `schema.js`
+  zijn de gaten beschreven die de tests vonden (o.a. `DiagramType.hooks`, `shapeSets`, `PropertyType.aard`);
+  vier hooks erbij in `handlerCatalogus.js`.
+- **Signaalfilter: alleen voor deze zaak** (Mark 16-11): een vangend tussen- of boundary event dat al loopt ziet in
+  zijn filter ook zichzelf als `ontvanger` (`ontvanger.zaakUrl`, `ontvanger.variabelen`). In het GPK-voorbeeld
+  heeft het boundary event op *Kies zaak om te behandelen* `url == ontvanger.zaakUrl`; het staat nu op de rand
+  van de taak. *Kies zaak* krijgt het data-object Zaak [in werkbak] als invoer.
+- **Simulatie met de pijltjestoetsen** (Mark 16-11): → een stap, ← een regel terug.
+- **Simulatie: lijnen en objecten** (Mark 16-11, ontwerp §11.8 stap 4): de run toetst de data-associaties (leest
+  wat er nog niet is, schrijft niet, schrijft zonder lijn); rode stippellijn en uitroepteken in de tekening, met de
+  reden, en een lijst onder het diagram.
+- **Simulatie: startobject getoetst** (Mark 16-11): past het type van het startobject bij het invoer-data-object van
+  het startproces? Onder het scenario, ook voor subtypen.
+- **Simulatie: het object als kaart** (Mark 15/16-11): de entiteit met haar GE's erin en de waarden, zoals de ENT in
+  het cm-diagram; derde weergave naast cm-vorm en JSON.
+- **Simulatie: log op maat** (Mark 16-11): de log is met een greep groter of kleiner te maken en schuift mee naar de
+  nieuwste regel. *Lijnen en objecten* boven de tekening, met een rood getal op de procesknop.
+- **GPK-voorbeeld: Marks layout van 16-11** voor alle vier processen, met de doorklik naar het cm-diagram op de
+  Aanvraag-objecten.
+- **BPMN-XML: data-objecten** (16-11): de schrijver schrijft data-objecten, data stores, invoer/uitvoer van het
+  proces (ioSpecification), type (itemDefinition), toestand (dataState) en de data-lijnen; de lezer leest rol en
+  toestand terug. Met een engine-regelset alleen bij `data: true` (de GZAC-uitrol verandert niet).
+- **BPMN-import: het type terug** (16-11): de naam van het type uit de XML wordt weer gekoppeld aan het element in het
+  project (aard gegevens); niet gevonden of dubbel geeft een melding.
+- **Gerelateerde elementen: plaatsing in de vrije ruimte** (16-11): nieuwe elementen komen rechts van de start, per
+  niveau een kolom, naar beneden en niet over bestaande elementen; niet meer in een kring die onder de werkbalken viel.
+
+### Opgelost
+- **Lijnen naast het vak na vergroten en terugzetten** (Mark 16-11): na een resize met de muis hield React Flow
+  de gesleepte maat op zijn node vast. Kwam de maat daarna langs een andere weg terug (ongedaan maken, een
+  wijziging van een ander, uitlijnen), dan tekende het vak klein, maar bleven omhulling en aanhechtpunten groot
+  en eindigden de lijnen in het niets. Buiten een lopende resize beslist nu de bewaarde maat
+  (`DiagramCanvas.jsx`; e2e `65-studio-resize-terug`). E2e-verwachtingen bijgewerkt voor projectformaat 4
+  (een kopie krijgt een eigen afgeleide uuid) en canoniek-uml 1.1.0.
+- **M3 als model** (plan 2026-11-15, stap 3): `npm run metamodellen` maakt
+  `docs/metamodel/omnium-m3.studio-project.json` (puur-uml, drie pakketten met elk een diagram) uit `m3.js`;
+  de layout in het bestand blijft bij opnieuw genereren staan. Test "actueel" en e2e 65.
+- **Projectmetamodel** (plan 2026-11-15, stap 2): `studio/projectMetamodel.js` beschrijft het werkbestand
+  (formaat 4, met de uuid-eis) en apart de werkruimte; model in `docs/metamodel/omnium-projectmetamodel.studio-project.json`;
+  controletest tegen de code en echte werkbestanden.
+- **Indeling van metamodel-eigenschappen** (`studio/metamodellen/indeling.js`): `indelingVan` en `typeSoortVan`,
+  één regel (attribuut / associatie / samenstelling / operatie) voor het puur-uml-model en straks de ontwerptaal
+  van het Profiel-ontwerp; `metamodelWerkbestand.js` gebruikt hem, de gegenereerde modellen veranderen niet.
+
+## [studio/v0.44.0] — 2026-11-15
+
+Samen met render 0.4.8 en devloop 0.30.2 (api 0.27.0).
+
+### Toegevoegd
+- **Simulatie: het object in de cm-vorm** (POC, Mark 14-11): de GPK-aanvraag in het objectenpaneel als entiteit
+  met GE's en relaties, met de toets op de state (verplicht ingevuld, relatie met bekend doel) en wat buiten het cm
+  staat. **Versies per object**: elke stap die een object raakt is een versie; gewijzigde velden geel; oude
+  versies bekijken.
+
+- **BPMN-data-object met een type** (Mark 15-11): het type wijst naar een element in een taal die gegevens draagt
+  (M3-aard `gegevens`: cm-entiteit, UML-klasse, MIM-objecttype, ERD-entiteit); rol invoer/uitvoer (Data Input /
+  Data Output, met pijltje), toestand (dataState, onder de naam als *[ingediend]*); op de data-associatie
+  "lezen en schrijven" (pijl aan beide kanten). Profielversies: BPMN 1.2.0; canoniek, puur-UML, MIM, ERD 1.1.0.
+- **Het type is ook de tracering** (Mark 15-11): uit het type volgt een afgeleide koppeling «traceert naar»
+  (M3 `koppelsoort` op een element-verwijzing; niet los bewaard). **Gerelateerde elementen toevoegen** volgt nu ook
+  kruisverbanden naar een andere taal: zo zet je de cm-Aanvraag naast het data-object, met de lijn erbij.
+  En daar verder: vanaf de cm-Aanvraag komen ook de andere cm-entiteiten erbij. Een dubbelklik op het data-object
+  zonder eigen *verwijst naar* opent het cm-diagram waarop zijn type staat. De titel van het venster noemt de naam.
+- **Samenvoegen naar MAIN per veld** (Mark 14-11). Wijzigen de branch en MAIN verschillende velden van hetzelfde
+  element (bv. de naam in de branch, de beschrijving op MAIN), dan gaan beide mee; alleen hetzelfde veld aan
+  beide kanten is nog een conflict. Een element met twee of meer gewijzigde velden krijgt in de boom een regel
+  per veld met een eigen schuifje (naam, eigenschappen met hun label, map, en elk veld in een compartiment, zoals
+  `veld1`). Velden worden gekoppeld op hun uuid, anders op naam; een hernoemd veld zonder
+  uuid op dezelfde plek telt als hernoeming, niet als weg + nieuw. Vraagt render-svc 0.4.8 (api ongewijzigd: de
+  sleutel `…#veld` reist mee in `keuze`).
+- **Uuid's tonen (beheer)** (Mark 15-11): Studio-instellingen → Modelleren → "Uuid's tonen in de eigenschappen",
+  alleen voor een beheerder (of als de login uit staat). Dan staat de uuid van het element en van elk veld in de
+  eigenschappen, alleen-lezen en te kopiëren. `studio/uuidZichtbaar.js`; e2e-spec 64.
+- **Projectformaat 4: uuid's altijd aanwezig** (Mark 15-11). Elk modelelement en elk veld van het canonieke model
+  krijgt een uuid zodra het een naam heeft, en een ouder project bij het openen; niet meer pas bij de V3-export.
+  De uuid is afgeleid (uuid v5) uit het project en het element (een veld: element, compartiment en naam), zodat
+  twee mensen die tegelijk een oud project openen dezelfde uuid's krijgen, en een branch dezelfde als zijn MAIN.
+  Eenmaal gezet blijft hij, ook bij hernoemen. Geen undo-stap; met alleen leesrecht niet. Voor alle projecten op
+  een server in één keer: `scripts/projecten-uuids-aanvullen.mjs` (beheerder; eerst zonder `--toepassen` kijken).
+  `studio/uuidAanvulling.js`, `canoniek-uml/uuids.js` (`uuidV5`, `afgeleideUuidMaker`).
+
+### Opgelost
+- **Donker thema** (Mark 15-11): de naam onder een BPMN-data-object of -data store (en de band van een pool of
+  lane) was op het donkere canvas niet te lezen. Tekst op het canvas zelf gebruikt nu het token
+  `--diagram-canvastekst` (tekenaar `inktOpCanvas`, terugval de gewone tekstkleur). De tekening in Simulatie volgt
+  het thema (dezelfde tokens als het canvas). Raakt de tekenaar, dus ook de render-API.
+
+## [studio/v0.43.0] — 2026-11-14
+
+Samen met render 0.4.7 en devloop 0.30.1 (api 0.27.0).
+
+### Gewijzigd
+- **Samenvoegen naar MAIN: schuifje met drie standen** (voorstel Mark 14-11) in plaats van vinkje plus ↶.
+  Per regel: ↶ MAIN overnemen in de branch, – niets doen (blijft in de branch), → naar MAIN (bij een
+  conflict: MAIN overschrijven, in rood). Achter de regel staat wat de stand doet, passend bij de status
+  (nieuw: "toevoegen aan MAIN", weg: "ook uit MAIN verwijderen", …). Op een map geldt het schuifje voor
+  alles eronder; verschillen de kinderen, dan staat het op "gemengd".
+
+### Opgelost
+- **Samenvoegen naar MAIN: diagrammen onder een package stonden "buiten de map"** (gemeld door Mark 14-11 op
+  Fundament). Een plaatsing onder een element (element als ouder in de boom) volgt nu de keten tot de map;
+  de keuzeboom toont het package als ouder, zoals de projectboom. Vraagt render-svc (`/vergelijk`, `/samenvoegen`).
+- **Samenvoegen naar MAIN: diagrambundels** gingen onzichtbaar mee, ook zonder hun diagrammen. Nu staan ze in de
+  boom (groep "Diagrambundels") met een eigen schuifje, en een bundel zonder haar diagrammen wordt geweigerd.
+- **Samenvoegen naar MAIN: het type uit het profiel** (Entiteit, Gegevenselement, Package (domein), …) in plaats van
+  "element" (Mark 14-11).
+- **De automatische plaatsing van een element in de map van zijn diagram ging niet naar de server** (gemeld door
+  Mark 14-11). De projectboom toonde het element in de map, maar alleen lokaal: de sync legde de plaatsing niet vast,
+  omdat ze binnen de actie "element op diagram" (of "diagram in map") gebeurde. Anderen, de server en *Verschil met
+  MAIN* zagen het element "zonder map". Nu is het een eigen operatie; bestaande projecten herstellen bij het openen.
+- **Startnaam met het goede lidwoord:** NieuweEntiteit, NieuweEnumeratie, NieuwGegevenselement (Mark 14-11). Het
+  elementtype (M3) heeft een optioneel `lidwoord` ("de"/"het"); canoniek model, MIM, OAS, GraphQL en het
+  superprofiel (notitie, constraint, diagramverwijzing) vullen het in.
+
+## [studio/v0.42.0] — 2026-11-14
+
+Samen met render 0.4.6, api 0.27.0 en devloop 0.30.0.
+
+### Toegevoegd
+- **Samenvoegen naar MAIN: kiezen met vinkjes** (branch terugmergen, stap 2a; Mark 14-11). *Verschil met
+  MAIN…* toont het verschil als boom: map → submap → diagram of element → relatie onder haar bron. Een
+  vinkje op een ouder zet alles eronder; half gekozen staat half. Gekozen gaat naar MAIN, niet gekozen
+  blijft in de branch en komt bij de volgende vergelijking terug. Een conflict blokkeert niet meer: uit =
+  MAIN houdt de zijne, aan = de versie van de branch. Wat buiten de map ligt staat standaard uit. Een
+  keuze die een verwijzing stuk maakt (relatie zonder haar bron, …) weigert de server met een melding.
+  Per regel zet **↶** een wijziging in de branch terug naar de versie van MAIN (ook "geen kleur").
+  Vraagt api en render-svc met `keuze` op `…/samenvoegen`.
+
+## [studio/v0.41.0] — 2026-11-14
+
+Samen met render 0.4.5, api 0.26.0 en devloop 0.29.0.
+
+### Toegevoegd
+- **Samenvoegen naar MAIN** (branch terugmergen, stap 1; Mark 14-11): in *Verschil met MAIN…* van een
+  branch. Alles uit de branch gaat naar MAIN, een conflict blokkeert, en daarna haalt de branch MAIN
+  op, zodat beide gelijk zijn. Wijzigingen buiten de afgesplitste map gaan alleen na bevestiging mee.
+  Vraagt api met `POST …/samenvoegen` en render-svc met `/samenvoegen`. Kiezen per wijziging volgt
+  (plan "Branch terugmergen").
+
+## [studio/v0.40.0] — 2026-11-14
+
+Samen met render 0.4.4 (api 0.25.0).
+
+### Toegevoegd
+- **Simulatie van BPMN en DMN met cm-objecten** (activiteit *Simulatie*, ontwerp
+  `docs/plans/2026-11-12 Simulatie van BPMN en DMN met cm-objecten (ontwerp).md`). Een token loopt door de
+  processen van het project; beslistabellen (DMN) worden uitgevoerd; waar gegevens nodig zijn staat een gat dat je
+  met de hand, willekeurig of uit een fixture vult. Rechts de objecten met hun state, de procesvariabelen en wat
+  buiten het cm gebeurde. Bediening: Stap, Afspelen (langzaam/gewoon/snel), Doorlopen, Terug (of klik op een
+  logregel), Stop. De sprong naar een ander proces staat boven het diagram. Scenario's hebben een naam en een
+  beschrijving. Het token staat alleen op het modeldiagram als je *ook op het modeldiagram* aanvinkt; het model
+  verandert nooit.
+- **GPK-voorbeeld in vier processen** (Mark 13-11): Aanvraag oppakken → signaal *zaak-in-werkbak* → Kies zaak om te
+  behandelen (kandidaatgroep, claim via een onderbrekend boundary event) → signaal *medewerker-gekoppeld* → Zaak
+  behandelen, met Gehandicaptenparkeerkaart beoordelen als call activity.
+- **Signalen** in de simulatie: een omroep met een filter (CEL) over de lading, en de lading is de zaak. Ontvangers
+  zijn een wachtend tussen-event, een boundary event of een signaalstart met *één lopende instantie per zaak*.
+- **BPMN-profiel 1.1.0** (minor): signaalnaam, filter en *één lopende instantie per zaak* op events, kandidaatgroep
+  op gebruikerstaken. De BPMN-export neemt ze nog niet mee (BACKLOG §41).
+- **JUEL naar CEL** (CEL is de expressietaal in het model): de BPMN-import zet condities om; voor bestaande
+  projecten de knop *Naar CEL* in Simulatie (één stap ongedaan te maken).
+
+### Gewijzigd
+- **Modelleren, Koppelingen en Profielontwerp zijn geen preview meer** (Mark 13-11): geen oranje stip in de
+  activiteitenbalk, en ze staan er ook als Labs uit staat.
+- **Rondleiding, stap "Het project" noemt de bundels** (Mark 14-11): de diagrambundels staan bovenaan de
+  projectboom maar kwamen in de uitleg niet voor. De stap zegt nu wat een bundel is en hoe je er een maakt.
+
+## [studio/v0.39.0] — 2026-11-12
+
+Samen met render 0.4.3 en devloop 0.28.4 (api 0.25.0).
+
+### Toegevoegd
+- **Kopiëren in het ene project, plakken in het andere** (KLEM-1, Mark 11-11). Het Studio-klembord (Ctrl+C / Ctrl+V
+  op het canvas, *Kopieer diagram* in de boom) draagt nu de inhoud van wat je kopieerde en staat in localStorage.
+  Het overleeft dus een projectwissel en is te lezen in een andere tab. Plakken in een ander project vraagt hoe:
+  **als hetzelfde element** (id en uuid blijven; wat er al staat wordt hergebruikt en niet overschreven) of **als
+  kopie** (nieuwe id's, geen uuid's; Ctrl+Shift+V kiest dit meteen). Zelfde id met een andere uuid is een conflict
+  en wordt niet geplakt. In de boom: *Plak diagram "…" uit "…"* met dezelfde twee keuzes. Binnen één project
+  verandert er niets. `studio/klembord.js`; e2e-spec 61.
+- **Versie per profiel, genoteerd in het project** (Mark 11-11: "moet een M1 niet noteren op welke M2-versie het
+  leunt?"). Elk profiel (M2) heeft een eigen `versie` (M3: `DiagramType.versie`, semver; alle ingebouwde profielen
+  beginnen op 1.0.0). Het werkbestand krijgt `profielVersies`: per profiel de versie waarmee het project is
+  bewaard. Opent een oudere Studio een project met een nieuwere profielversie, dan meldt hij dat (andere
+  hoofdversie: niet bewerken; nieuwere uitbreiding: hier kan iets ontbreken), en bij het bewaren blijft de nieuwere
+  notitie staan. Verwijzen, niet insluiten: het project bevat geen kopie van het profiel.
+  `diagramcore/types/profielVersie.js`; e2e-spec 60.
+- **Bewaking van de profielversies.** `render-svc/profielVersies.vast.json` legt per profiel de versie en een
+  vingerafdruk van de structuur vast (typen, eigenschappen, vakken, verbindingsregels; geen weergave). De test in
+  render-svc faalt als de structuur van een profiel verandert terwijl zijn versie gelijk blijft; na een
+  versieverhoging leg je vast met `npm run profielversies`.
+
+### Opgelost
+- **Twee tabs met twee projecten haalden elkaars werk door elkaar** (TAB-1, nagespeeld 11-11). De werkkopie in de
+  browser was er één per browser: na herladen had een tab de naam van het ene project met de inhoud van het
+  andere, en een snapshot stuurde dat mengsel naar de server. De werkkopie is nu **per project**: elke bewaarde
+  sleutel heeft het project-id erachter (modellen in IndexedDB, projectlaag, kruisverbanden en de wachtrij met
+  onverstuurde wijzigingen in localStorage), en een tab onthoudt zelf welk project hij open heeft. De bestaande
+  werkkopie verhuist één keer mee naar haar project. Een nieuwe tab opent het project van de tab die je het
+  laatst gebruikte. Werkkopieën die 30 dagen niet zijn aangeraakt worden opgeruimd.
+  `diagramcore/model/opslagRuimte.js`, `studio/werkkopie.js`; e2e-spec 62.
+- **Plakken als kopie verving de naam** als die gelijk was aan het id (een entiteit "Aanvraag" met id "Aanvraag"
+  heette daarna naar zijn nieuwe id). Bij *Plak diagram ▸ Elementen kopiëren naar deze plek* houden het element
+  en zijn velden nu hun naam.
+
+## [studio/v0.38.3] — 2026-11-10
+
+Patch, samen met devloop 0.28.3 (api 0.25.0). render blijft 0.4.2.
+
+### Toegevoegd
+- **Projectnaam in de menubalk** (Mark 10-11): achter *Project* staat de naam van het open project; een branch
+  krijgt "⑂ naam (van MAIN)" met de herkomstregel als tooltip.
+
+### Opgelost
+- **Lijnen eindigden naast een vak in het niets na een diagramwissel** (Mark 10-11, evenementen-branch). Het canvas
+  hergebruikte bij het wisselen van diagram de React Flow-node met dezelfde id (het elementId), met de maat die je
+  hem op het vorige diagram met de muis gaf. Het vak tekende op zijn eigen maat, maar de omhulling en de
+  aanhechtpunten bleven op de oude. Bij een ander diagram worden de nodes nu vers opgebouwd. e2e-spec 59.
+- **Projectwissel tijdens het ophalen.** Een poll of SSE-event dat nog onderweg was voor het vorige project
+  (MAIN ↔ branch) kon zijn operaties en volgnummer in het nieuwe project zetten. Dat antwoord wordt nu genegeerd.
+
+## [studio/v0.38.2] — 2026-11-10
+
+Patch, samen met devloop 0.28.2 (api 0.25.0). render blijft 0.4.2.
+
+### Opgelost
+- **`erft` ook zonder diagram** (melding AI-INRICHTEN 10-11). Bracht de V3 eigen diagrammen mee (bv. de export van
+  een project), dan kreeg een nieuwe subklasse die op geen van die diagrammen stond nog steeds geen generalisatie.
+  De delta-import leidt ze nu rechtstreeks af uit `erft`.
+
+## [studio/v0.38.1] — 2026-11-10
+
+Patch, samen met devloop 0.28.1 (api 0.25.0). render blijft 0.4.2.
+
+### Opgelost
+- **V3-delta-import verloor `erft`** (melding AI-INRICHTEN 10-11). Overerving kwam alleen als presentatie-edge op
+  het afgeleide Overzicht, en dat valt weg zodra het project al iets bevat. Nu wordt `erft` een
+  `generalisatie`-connector in de review en het project, en geeft de export hem terug. Een volgende import ziet
+  dezelfde overerving niet als gewijzigd.
+- **Een V3.1-veld zonder `goType` en zonder `verplicht` werd verplicht.** Het is nu optioneel, zoals
+  `docs/v3_1_runtime.md` zegt; met een goType blijft de regel "geen `*` = verplicht".
+
+## [studio/v0.38.0] — 2026-11-10
+
+Samen met render 0.4.2 en devloop 0.27.3 (api 0.24.0).
+
+### Toegevoegd
+- **Branch maken op een map** (Mark 10-11): rechtsklik op een map in de projectboom → *Branch maken…*. De map
+  wordt de context van de branch (`POST …/afsplitsen {naam, mapId}`). Bestaat er al een niet-gearchiveerde branch
+  voor die map (ook een van de werkplaats), dan biedt de Studio die aan in plaats van een tweede te maken. Eigen
+  wijzigingen gaan eerst naar de server; daarna kun je de branch meteen openen.
+- **Het e-dienstformulier als FormulierDefinitie (TRANSFORMATIES §11.19, besluit Mark 10-11).** Een
+  formulier in de e-dienst kan met `formulierDefinitie: {code}` naar een FD in het Studio-profiel `formulierdiagram` van het
+  project wijzen; CLI en Studio-activiteit lezen de stappen en vragen daaruit (sjablonen via `invoegen`
+  opgelost). `stappenNaarFd` zet de stappen van een bestaande e-dienst om; voor GPK geeft de export uit de FD
+  dezelfde payloads als uit de JSON.
+
+### Gewijzigd
+- **Kortere kop voor een conditioneel blok** (Mark 10-11): `als eerdereKaart = ja` in plaats van het hele veldpad
+  met `== true`. Alleen het laatste stuk van het pad; `=`/`≠`, *is ingevuld*/*is leeg*, ja/nee
+  (`shared/formulierConditie.js`). Geldt voor een nieuw element in het formulier-profiel en voor de boom van de
+  formuliereditor; een bestaande naam in een project blijft staan (vrije tekst).
+
+## [studio/v0.37.1] — 2026-11-10
+
+Patch, samen met render 0.4.1 en devloop 0.27.2 (api 0.24.0).
+
+### Opgelost
+- **Mapvolgorde hangt niet meer van de klok af.** Een nieuwe of verplaatste map kreeg `volgorde: Date.now()`,
+  ook bij het naspelen van operaties. Elke client en elke naspeling kwam daardoor op een andere volgorde uit, en
+  *Verschil met MAIN* meldde direct na het afsplitsen schijnconflicten op mappen (9 in het architectuurproject).
+  Nu: achteraan = hoogste volgorde in het project + 1 (`volgendeMapVolgorde`, browser-store en sidecar-kern gelijk;
+  de kern zet bij verplaatsen nu ook de volgorde, zoals de browser).
+
+## [studio/v0.37.0] — 2026-11-10
+
+Samen met render 0.4.0 en devloop 0.27.1 (api 0.24.0). Branch stap 1 (verschil met MAIN), de
+FormulierDefinitie voor e-diensten en de werkplaats-herkomst.
+
+### Toegevoegd
+- **Branch = afgeleid project, stap 1 (Mark 09-11, werkplaats-plan §4B).** Het Project-menu toont bij een
+  branch waar hij vandaan komt (MAIN, map, basisvolgnummer, wie en wanneer) en heeft *Verschil met MAIN…*:
+  nieuw, gewijzigd, weg, conflict en wat alleen op MAIN veranderde, met de velden en het merk *buiten de map*.
+  *Van server ophalen…* noemt "branch van …". De vergelijking is een drieweg (`studio/takken/verschilMetMain.js`)
+  die de render-sidecar draait (`POST /vergelijk`); de API (`GET …/vergelijk`, BACKEND) haalt de drie standen
+  op. Mergen gaat nog met de hand.
+- **FormulierDefinitie voor e-diensten (FORMULIERDEFINITIES.md §2.6).** Nieuw, allemaal optioneel:
+  - `stap` (pagina, alleen onder de wortel);
+  - op een veld: `verplicht` (alleen strenger dan het model), `key` (stabiele sleutel) en `elementId` (GE in het Studio-model);
+  - de vorm `bestand` (`accept`, `maxBytes`, `resizeTo`, `documentTitle`);
+  - `invoegen {formulier}`: een sjabloon, opgelost bij het lezen (`shared/formulierInvoegen.js`; een cyclus is een fout);
+  - een conditiewaarde met een type (`true` blijft boolean).
+
+  Het profiel `formulier` en de formuliereditor kennen ze; de editor controleert stappen, verplicht en dubbele sleutels. In de profiel-round-trip gaat niets meer verloren: onbekende eigenschappen reizen mee in `overig`.
+- **Werkplaats (TRANSFORMATIES §11.18).** Een levering is aanwijsbaar: `artefactHerkomst` noemt `generatie`
+  (CLI `--generatie`, standaard de naam van de uitvoermap), `studioProjectId` en `totVolgnummer`. De bron
+  `edienstmodel` krijgt per veld van het model een traceregel `gekozen`/`weggelaten`. Bij elk formulier komt
+  een neutrale formulierbeschrijving mee (soort `formulier-neutraal`, formaat `omnium-formulier-json`,
+  contract 0.1), niet uitgerold. Bestaande payloads en hun hash blijven gelijk.
+
+## [studio/v0.36.0] — 2026-11-09
+
+Samen met render 0.3.9 en devloop 0.25.7 (api 0.22.3). Dossierlijst en widget-tabblad als artefact,
+portaaltaak naar `zaakInitiator` (bpmn-naar-gzac 0.8.1), tandwiel en smallere BPMN-taken.
+
+### Gewijzigd
+- Traceregels van de inrichtingsartefacten: `bronElementId` is nu het Studio-id van het modelelement (zoals
+  `data-element-id` in de tekening; een veld wijst naar zijn gegevenselement), ook na hernoemen; de uuid gaat
+  apart mee als `bronUuid` (besluit Mark 08-11). Payload en payloadHash blijven gelijk.
+- **Samenvatting van het dossier met aanvraagtype, partijen en bijlagen.** Een dossierformulier
+  kan een veld in een object tonen (`aanvraagtype.omschrijving`, als container) en een lijst van
+  objecten als alleen-lezen tabel met gekozen kolommen (regelset canoniek-naar-gzac-dossier 0.5.0).
+- **Tabblad met widgets in het GZAC-dossier.** Nieuwe artefactsoort `dossierwidgettabbladen`
+  (`case/widget-tab/<dossier>.case-widget-tab.json`): fields- en collection-widgets uit de
+  dossierinhoud, met het weergavetype uit het model. De GPK krijgt het tabblad "Aanvraag" na de
+  samenvatting.
+
+### Toegevoegd
+- Dossierlijst als artefact (`dossierlijstkolommen`, `gzac-case-list-json`, regelset dossier 0.7.0): kolommen uit de
+  dossierinhoud (`doc:`) en van GZAC (`case:`, status als tags). GPK-e-dienst: aanvraagnummer, ingediend op
+  (nieuwste eerst), soort kaart, behandelaar, status, aangemaakt op.
+- Open Formulieren: elk bestandsveld krijgt een `registration`-blok met als titel het label (de pasfoto heet
+  "Pasfoto" in Open Zaak en GZAC, niet de formuliernaam); optioneel `bestand.registratie` in de e-dienst.
+- Regelset dossier-naar-gzac 0.6.0: een widgetveld kiest zelf zijn weergave (`weergave`);
+  een custom widget noemt met `bron` de collection-widget op hetzelfde tabblad waar het uit leest
+  (GZAC 13 geeft de dossierinhoud niet aan de frontend), getoetst als DOS-WIDGET.
+- **Generiek behandelen in de GPK-e-dienst.** Het proces "Aanvraag behandelen" (uit het project
+  Inrichten) start op `behandeling-gevraagd`, gooit het beoordelingsbericht van het aanvraagtype,
+  wacht op `beoordeling-afgerond` en kiest op de uitkomst: beschikken, afwijzen of een portaaltaak
+  voor de klant. Nieuwe taakformulieren voor beschikken en afwijzen; de beoordeling kent ook
+  "aanvulling".
+- **BPMN uit het project.** Een bpmn-artefact kan `bron.model: "project:<profiel>"` noemen; het
+  script en de Studio nemen dan het BPMN-profiel van het project (een gekozen bestand met die naam
+  gaat voor).
+
+### Opgelost
+- **Portaaltaak: ontvanger `zaakInitiator`.** De Portaaltaak-plugin verwacht de JSON-waarde van
+  TaakReceiver (`zaakInitiator` of `other`), niet `ZAAK_INITIATOR`; GZAC weigerde de taak (uitrol 26).
+  Regelset bpmn-naar-gzac 0.8.1.
+- **Proceskoppeling: geen waarschuwing PL-ACTIE meer bij een servicetaak die alleen procesvariabelen
+  zet** (*zet procesvariabelen*); die taak doet zijn werk in de XML.
+- **BPMN-servicetaak: een tandwiel in plaats van een zonnetje.** Eén omtrek met acht tanden en een as.
+- **Smallere BPMN-taken.** Het minimum van een taak is 90 px in plaats van 180: met de hand kun je hem
+  nu even smal maken als de MCP of een import. Een nieuwe taak is zo breed als zijn naam. Het
+  selectiekader volgt een bewaarde maat onder het minimum; het stak eerst ver buiten de taak uit.
+
+## [studio/v0.35.0] — 2026-11-08
+
+Samen met render 0.3.8 en devloop 0.25.6 (api 0.22.3). Voor de demo van 10-11: het generieke
+beoordelen met berichten (GZAC-regelset bpmn-naar-gzac 0.8.0).
+
+### Gewijzigd
+- **Referentielijsten als instantie (na de rebuild van 08-11).** Een e-dienst noemt per lijst de
+  bron, de `instantie` en het `lidmaatschap`; uit het inrichting-register komen alleen de leden van
+  die instantie, op de peildatum. De e-diensten GPK en aanvraag-voorbeeld volgen de hernoemde
+  GE's en entiteiten uit het project Inrichten; de property `bijlagen` blijft gelijk
+  (docs/TRANSFORMATIES.md §11.16).
+- **Domein uit het package, overal hetzelfde.** De inspector toont bij entiteit, gegevenselement,
+  relatie, enumeratie, gegevenstype en referentielijstinstantie een alleen-lezen regel *domein*
+  met de herkomst (het package in de boom; bij een GE de entiteit, bij een relatie de bron). Het
+  invulveld *domein* bij GE en relatie is weg; de V3-export en SHACL gebruiken dezelfde afleiding.
+- **Geen "0.5 preview"-strook meer boven het canvas.** De tekst "Bewerkbare sandbox — wijzigingen
+  blijven lokaal" klopte niet meer (een project op de server synchroniseert). De korte beschrijving
+  van een taal staat nu in de tooltip van het tabblad in Modelleren.
+
+### Toegevoegd
+- **BPMN: berichten tussen generiek en specifiek proces (GZAC-regelset 0.8.0).** Een werpend
+  bericht-event wekt een lopend proces dat er in een vangend tussen-event op wacht (`correlate()`),
+  en start anders een proces. De berichtnaam mag een variabele zijn (`${beoordelingsbericht}`). Een
+  taak kan vaste procesvariabelen zetten (*zet procesvariabelen*, "naam=waarde"). Een pool die
+  een deelnemer buiten het proces is (bv. Klantportaal) valt met zijn inhoud weg, met een
+  info-melding. Een actie kan een eigen plugin hebben, ook op een gebruikerstaak: nieuwe actie *portaaltaak
+  aanmaken* (de klant doet de taak in het portaal, met het formulier van de taak).
+- **BPMN: call activity zichtbaar, met variabelen erheen en terug.** Een taak met een aangeroepen
+  proces heeft een dikke rand en ⊞ onderaan. Nieuwe velden *variabelen erheen* (leeg = alle) en
+  *variabelen terug* (bv. `uitkomst`); de GZAC-regelset 0.7.0 schrijft ze als
+  `camunda:in`/`camunda:out`, naast de vaste `camunda:in businessKey` (docs/TRANSFORMATIES.md).
+- **Tabnaam cursief zolang er iets niet is opgeslagen.** Heeft de server een wijziging aan een
+  diagram (of aan een element dat erop staat) nog niet bevestigd, dan staat de naam van het tabblad
+  in Modelleren cursief; de tooltip zegt "nog niet op de server opgeslagen". Alleen met live-sync.
+
+## [studio/v0.34.1] — 2026-11-08
+
+Patch, samen met render 0.3.7 en devloop 0.25.3 (api 0.22.1).
+
+### Opgelost
+- **V3-export: `doelEntiteit` van een relatie is de naam van het doel**, niet zijn element-id.
+  Na het hernoemen van een entiteit wees de relatie naar een entiteit die niet bestaat en faalde de
+  rebuild (FUNDAMENT 08-11, project Inrichten). Geldt ook voor `/export/v3` in de render-sidecar
+  en dus `GET /api/studio/projecten/:id/v3`.
+
+### Toegevoegd
+- **Inrichting: export uit een Studio-project** (Mark 08-11: de Studio is de bron, rechtstreeks gelezen, alleen de
+  relevante stukken naar het register). `scripts/maak_inrichtingsexport.mjs` maakt de hele levering
+  van een e-dienst uit het Studio-project (via de API met een token, of een export) plus
+  mappen/domeinen (`--map Domeinen`), met de ops na de snapshot; `transformatie/studioProject.js` kiest de elementen en diagrammen. De bron
+  logisch-model van de GPK krijgt zo alleen Aanvraag, GPK, Zorg en Partij
+  (docs/TRANSFORMATIES.md §11.16).
+
+### Gewijzigd
+- **Inrichting: referentielijst als veldtype** in de lezer: een `$ref` naar de items-relatie wijst
+  naar het item, als code of ingebed (`aanvraagtype: {code, omschrijving}`); het formulier vindt de
+  items ook onder de naam van de items-relatie. `verplicht` volgt goType als de V3.1-sleutel
+  ontbreekt (V3 uit een opgeslagen project).
+- **Inrichting: e-diensten op het model uit het project** (Mark 08-11): AanvraagAanvraagtype.type
+  en Verzoekpartijrol; testmodel `fixtures/cg-test/inrichten-domeinen-v3.json` (project Inrichten,
+  map Domeinen). Payloads gelijk aan 07-11, op de beschrijving van `aanvraagtype` na.
+
+## [studio/v0.34.0] — 2026-11-08
+
+Samen met api 0.22.0, render 0.3.6 en devloop 0.25.1.
+
+### Toegevoegd
+- **SHACL-profiel (preview, via M2)**: SHACL (Turtle) importeren en exporteren in het
+  transformatiepaneel; SHACL-shapes → canoniek model (UML) met een rondgang terug (canoniek →
+  SHACL geeft dezelfde graaf). Staat niet in de standaardlijst: aanzetten in de instellingen, net
+  als GraphQL. Let op, ook buiten SHACL: canoniek → SHACL maakt van een veld met type URL nu
+  `sh:nodeKind sh:IRI` (als er geen gegevenstype of catalogus-type URL is; was `xsd:string` met
+  een waarschuwing). Docs: TRANSFORMATIES.md, model-exchange/linked-data/README.md.
+- **Transformatie "Layout overnemen in de doelmap"** (elke taal, via M2); de tekenaar geeft ook
+  `maten` terug.
+- **Sequence via de assistent en de MCP** (AI-3, 08-11): berichten tussen hetzelfde paar en
+  berichten naar zichzelf blijven staan (eerder vielen ze weg); elders ontdubbelt het plan op
+  type, paar én naam. De MCP zegt welke code hij draait en waarschuwt als hij herstart moet.
+- **Een referentielijst als veldtype** (08-11, plan Referentielijst-instanties §8): de type-keuze
+  van een veld in het canonieke model biedt de items-relaties aan (groep *Referentielijsten*,
+  voorkeur) naast de item-entiteiten (overgang). Een `$ref`-veld toont zijn verwijzing in plaats
+  van "integer" en blijft heel bij de export, ook in bestaande projecten; «gebruikt» loopt dan
+  naar de REL; een items-relatie in de verkeerde richting (lijst → item) geeft een waarschuwing.
+- **Assistent: velden wijzigen** (08-11): verplicht/optioneel, type en naam van bestaande velden
+  (ook via de MCP). Het voorstel zegt per element wat erbij komt, wat verandert en wat al zo was;
+  de knop *Aanpassen* heet nu *Bijsturen* (stuurt je reactie, verandert nog niets).
+- **Koppelingen als lijnen op het diagram** (Mark, 07-11; stap 2 van het koppeldiagram): een
+  koppeling uit de matrix staat als violette dependency (gestippeld, open pijl, de soort als
+  «stereotype»; realiseert als realisatie) op elk diagram waar beide uiteinden staan. Een lijn
+  trekken tussen twee talen biedt de koppelsoorten aan en legt de koppeling in de matrix. Eigen
+  inspector (soort, omdraaien, van diagram halen, verwijderen); Delete verbergt, Ctrl+Delete
+  verwijdert. Soorten uitgebreid met traceert naar, verfijnt, is afgeleid van en voldoet aan, plus
+  een vrije soort (*Andere soort…*). De matrix toont het elementtype bij elke rij en kolom.
+  `diagramcore/model/koppellijnen.js`.
+- **Soortenlijst per project** (Mark, 07-11): de soorten van koppelingen zijn per project te
+  bewerken in de zijbalk van *Koppelingen*: toevoegen, hernoemen (ook in alle koppelingen),
+  stijl (dependency/realisatie), default-richting, volgorde, verwijderen (als geen koppeling hem
+  gebruikt) en terug naar de standaardlijst. Een nieuw getypte soort komt er vanzelf in en staat
+  in alle keuzelijsten, ook de grafische weergave (die had eerst alleen de vaste lijst). Reist
+  mee als `koppelsoorten` in de project-JSON en via de projectsync (`kruis/zetSoorten`).
+  `studio/activities/koppelsoorten.js`.
 - **Elementen uit een andere taal op een diagram** (Mark, 07-11; stap 1 van het koppeldiagram):
   sleep een element uit de projectboom van een andere taal op een diagram. Het staat er als
   verwijzing (`<taal>::<id>`), in de notatie van zijn eigen taal en met de taal als label;
@@ -35,6 +681,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   neemt generalisaties mee en de kanten staan niet meer omgekeerd; de lat ligt bij de ouder.
 
 ### Opgelost
+- **Toegangsspraak → ODRL** (via M2): een registerpad met delen eronder wordt
+  `odrl:AssetCollection`.
+- **Leesrichtingspijl draait mee met de lijn** (Mark, 07-11: "horizontaal goed, verticaal draait
+  niet, diagonaal ook niet"): de dikke driehoek vóór "label heen"/"label terug" bij een relatie
+  in het canonieke model wijst nu langs de lijn (heen = bron → doel), op het canvas én in de
+  SVG van de render-API; bij een hoekige lijn in stappen van 90°.
+  `diagramcore/canvas/leesrichting.js`; e2e `56-studio-leesrichting`.
+- **Slepen in de grafische kruisverbanden-weergave** (Mark, 07-11: "waarom slepen de elementen zo
+  traag?"): een knoop bleef tijdens het slepen staan en sprong pas bij loslaten naar zijn plek
+  (gecontroleerde React Flow-knopen zonder `onNodesChange`). Nu volgt hij de muis; de positie gaat
+  nog steeds pas bij loslaten naar de store.
 - **Delete is één undo-stap** (Mark, 07-11: "A–B, A van het diagram halen; Ctrl+Z geeft alleen A
   terug, pas een tweede Ctrl+Z de associatie"). React Flow meldde de lijnen van een weggehaalde node
   apart als verwijderd, en het canvas verborg ze dan op het diagram: een tweede wijziging. Nu is

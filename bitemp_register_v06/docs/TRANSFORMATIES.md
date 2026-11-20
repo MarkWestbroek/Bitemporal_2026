@@ -46,6 +46,11 @@ bron- en doelelement.
 | import | **BPMN 2.0 XML → BPMN-model** (bpmn-motor) | **lezer + regelset + toepasser** (§10) — mét BPMNDI-diagramlaag |
 | import | **DMN XML → DMN DRD-model** | **lezer + regelset + toepasser** (§10) — mét DMNDI |
 | transform | Kopieer map-inhoud naar een map | code |
+| transform | **Layout overnemen in de doelmap** (elke taal): diagrammen in de doelmap geschikt zoals die in de bronmap, via kruisverbanden (anders op naam), geschaald naar de doosmaten van de tekenaar, overlap weg | code (`studio/activities/layoutOvernemen.js`), aanleiding: SHACL-diagram zoals het geordende ODRL-CM (plan *Linked data als M2* §12 fase 3b) |
+| import | **SHACL (Turtle) → SHACL-model** | code: eigen Turtle-lezer + adapter met lint (`shacl/shaclRegistry.js`); ook in het menu van de SHACL-activiteit |
+| export | **SHACL-model → Turtle** | code: schrijver (`shacl/schrijver.js`), semantische rondreis |
+| transform | **Canoniek model → SHACL-shapes** (met kruisverbanden "genereert"); komt het model uit SHACL, dan gaat wat ongewijzigd is letterlijk terug (rondgang, `shacl/herkomst.js`) | code (`shacl/vanCanoniek.js`), zie plan *Linked data als M2* §12 fase 3 en 3b |
+| transform | **SHACL-shapes → canoniek model (UML)** (met kruisverbanden "genereert") | code (`shacl/naarCanoniek.js`), zie plan *Linked data als M2* §12 fase 3b |
 | export | Map → JSON, Map → Markdown-overzicht | code |
 | export | Map → document (per documentsjabloon één transformatie, `document-<id>`) | sjabloon-renderer (`transformatie/sjabloon/`), zie *plans/2026-10-09 Documentsjablonen* |
 | export | **Use case-model → Mermaid flowchart** | **graafbeeld + regelset + toepasser + schrijver** (§3, §6) — de terugweg van de import, roundtrip getest |
@@ -74,7 +79,8 @@ bron- en doelelement.
 - Codegen (canoniek model → code en API-schema's): eigen pijplijn, zie
   [CODEGEN.md](CODEGEN.md).
 - **Toegangsspraak → ODRL (ODRL-AP-NL)**, een export in de vorm van §3 mét
-  schrijver (§8). Nog niet in de registry: een beleid leeft in de
+  schrijver (§8), en de terugweg **ODRL → Toegangsspraak** als import met een
+  bouwer (§8.1). Nog niet in de registry: een beleid leeft in de
   Toegangverlening-activiteit, niet in een Modelleren-map.
 - **Canoniek model + e-dienst → objecttype (JSON Schema)**, een artefact voor
   de inrichting van e-diensten op Fundament (§11): samengestelde bron, regelset,
@@ -99,8 +105,8 @@ experimenteren met regelsets als JS-data, dan pas vastleggen (§9).
 
 **Wat ontbreekt:** de oudere transformaties (map-JSON, ArchiMate Exchange,
 OpenAPI → canoniek, de IDE-importen) zijn nog specifieke code zonder regelset;
-het bereik is alleen "een map"; de trace wordt niet bewaard; er is geen viewer of
-editor voor regelsets (§9) en geen runner buiten de browser. Proefdraaien met een
+het bereik is alleen "een map"; de trace wordt niet bewaard; er is een viewer voor
+regelsets met proefdraaien (§9.6, 18-11) maar nog geen editor (§9) en geen runner buiten de browser. Proefdraaien met een
 verschil-overzicht bestaat voor de EA-import (*plans/2026-10-07 Sparx EA-sync*),
 nog niet generiek.
 
@@ -336,8 +342,8 @@ element-id's als Mermaid-id's.
    validatie (`valideerRegelset`) is daar al op voorbereid.
 6. **Schrijver** voor export met tekstsjablonen (vrije tekst: code, DDL), en
    dezelfde runner in een CLI. De RDF-schrijver (§3, §8) en de Mermaid-schrijver
-   (§6) bestaan; een JSON-LD-serialisatie hoeft alleen `triplesNaarTurtle` te
-   vervangen.
+   (§6) bestaan; de JSON-LD-serialisatie is er sinds 19-11 (`jsonldSchrijver.js`,
+   naast `triplesNaarTurtle`).
 7. **Bronnen samenvoegen en regelsets stapelen.** Een transformatie heeft vaak
    méér dan één bron, en dan is één regelset niet genoeg. Het speelt nu op drie
    plekken, telkens anders opgelost:
@@ -415,9 +421,210 @@ in de ODRL. De tests eisen dat op alle voorbeelden niets verloren gaat, en legge
 de Turtle van het voorbeeldbeleid vast als gouden bestand.
 
 Voorbeelden, de runner en hoe je ze in de viewer bekijkt:
-`authz/odrl-viewer-voorbeelden/`. De bestaande JSON-LD-export uit de editor
-(`toegangsspraak/odrl.js`) blijft ernaast bestaan; het verschil staat in
-[TOEGANGSSPRAAK.md](TOEGANGSSPRAAK.md).
+`authz/odrl-viewer-voorbeelden/`.
+
+**Twee schrijfvormen, één inhoud (19-11).** De export geeft de ODRL als Turtle én als JSON-LD
+(`uit.turtle`, `uit.jsonld`). Beide komen uit dezelfde triples: `planNaarTriples` maakt ze,
+`triplesNaarTurtle` en `triplesNaarJsonLd` (`transformatie/jsonldSchrijver.js`) schrijven ze.
+De schrijfvorm is een keuze van de aanroeper, geen tweede regelset. De JSON-LD is vlak: een
+`@context` met de prefixen en een `@graph` met per subject één knoop.
+
+De oudere, losse JSON-LD-export `toegangsspraak/odrl.js` (NLGov-termen, gewone code zonder
+regelset) is hierin opgegaan en verwijderd. Wat hij meer zei dan de Turtle staat sinds
+regelset v3 ook in de Turtle (§8.1). De enige afnemer van de NLGov-vorm was het GBO-voorbeeld
+(`authz/gbo-voorbeeld`); dat werkt verder op zijn vastgelegde ODRL-bestand en is als bevroren
+gemarkeerd.
+
+### 8.1 De terugweg: ODRL → Toegangsspraak (2026-11-18)
+
+De import, in dezelfde vorm, met de export als spiegel. Bron is de **Turtle volgens
+ODRL-AP-NL** (niet de oudere JSON-LD): daarin heeft elke regel en voorwaarde een eigen
+naam en draagt elk onderdeel de zinsnede uit de klare taal.
+
+| Deel | Waar | Wat |
+|---|---|---|
+| lezer | `transformatie/turtleLezer.js` | Turtle → triples (dezelfde als bij SHACL) |
+| graaflaag | `transformatie/rdfBrongraaf.js` | triples → brongraaf: elk subject een knoop met `klassen` (rdf:type), per predicaat de waarde (plat om op te toetsen, getypeerd voor een sjabloon), een RDF-lijst als leden met `positie`; elk triple naar een andere knoop een verbinding. Kent geen vocabulaire |
+| regelset | `toegangsspraak/odrlNaarToegangsspraakRegels.js` | het spiegelbeeld van `odrlApNlRegels.js`: het doel-`type` is de `aard` uit het graafbeeld (regel, handeling, partij, voorwaarde …); `odrl:read` wordt weer bekijken, `odrl:purpose` het doel van de aanvraag |
+| toepasser | `transformatie/regels.js` | ongewijzigd, op het filter `lokaal` na (`"{rdf.value\|lokaal}"`: `ts:exporteren` → exporteren) |
+| bouwer | `toegangsspraak/odrlNaarBeleid.js` | plan → beleid (de AST van de parser). Nieuw in deze vorm: het doel is een boom met zinnen, geen graaf |
+| aansluiting | `toegangsspraak/odrlImport.js` | `odrlNaarToegangsspraak(turtle)` → tekst, beleid, weg, trace, verschil, meldingen |
+
+**De bouwer** is het omgekeerde van het graafbeeld en kent dus de keuzes van `graaf.js`:
+de kenmerken van een groep staan ook als verfijning op de handeling (die horen bij
+"wie"), de doelbinding van het beleid staat op elke toestemming (die hoort bij
+`Doel:`), en verfijningen op de handeling en voorwaarden op de regel zijn samen de
+voorwaarden van de regel.
+
+**Structuur is leidend, tekst geeft de woorden.** De ODRL draagt op veel plekken een
+zinsnede (het label van een voorwaarde, een operand, een registerdeel; de omschrijving
+van een begrip). De bouwer leest zo'n zinsnede met de parser van de taal en neemt haar
+over als ze hetzelfde zegt als de structuur; dat toetst hij met `beleidNaarGraaf` zelf,
+zodat de export de enige plek blijft die weet hoe een zin een knoop wordt. Anders bouwt
+hij de woorden uit de structuur (lidwoorden uit `lidwoordVoor`: een benadering).
+
+**Twee wegen.** De export geeft sinds regelset v2 drie dingen extra mee:
+
+| In de ODRL | Waarom |
+|---|---|
+| `ts:brontekst` op het beleid | de canonieke klare taal, als `"""…"""` |
+| `ts:volgorde` op elke regel | RDF kent geen volgorde tussen toestemmingen en verboden |
+| `dpv:hasPurpose` op het beleid | de kopregel `Doel:`, los van de voorwaarde die eruit volgt |
+
+De import gebruikt de brontekst **alleen als ze aantoonbaar hetzelfde zegt als de ODRL**:
+hij exporteert de tekst opnieuw en vergelijkt de triples met het bestand. Klopt dat, dan
+is het resultaat de brontekst (`weg: "brontekst"`) en is de rondreis letterlijk. Klopt
+het niet (de ODRL is elders bewerkt, of er is geen brontekst), dan komt het beleid uit de
+structuur (`weg: "structuur"`) met een melding. Bij de vergelijking tellen `b:` en
+`reg:` los van de plek waar het beleid staat, telt van een voorwaarde de inhoud en niet
+haar naam (die is afgeleid van de zin), en telt niet mee wat het bestand zegt over
+dingen buiten het beleid (een realisatie, velden uit het model).
+
+Is de ODRL geëxporteerd met paden uit een model (`resolveerPad`, of in de Studio het
+metamodel), geef de import dan dezelfde resolver (of `bereidVoor`); anders wijst de
+tekst een ander pad aan dan de ODRL en wint de structuur.
+
+**Verliesrapport**, in twee lagen: de trace van de regelset (wat `geen-regel` of
+`overgeslagen` is, zit niet in het beleid), en `verschil`: de triples van het bestand
+naast die van een nieuwe export van het resultaat, gesplitst in `structuur` (het beleid
+regelt iets anders of mist iets) en `woorden` (alleen anders geschreven).
+
+**Wat alleen via de tekst terugkomt** (de structuur draagt het niet): de volgorde van
+voorwaarden over verzoek en gegevens door elkaar; een doelbinding die ook nog eens in de
+regel stond; de kop van een begrip ("Het dossier is"); begrippen die geen regel gebruikt.
+
+**Sinds regelset v3 van de export (19-11) draagt de structuur ook** wat tot dan alleen de
+oude JSON-LD-export (`odrl.js`) zei. Dat was stap 1 van het uitfaseren van die export
+(stap 2, de JSON-LD als tweede schrijfvorm, staat in §8):
+
+| In de taal | In de ODRL |
+|---|---|
+| `Bij conflict: toestemming gaat voor` / `de eerste regel geldt` | `odrl:conflict odrl:perm` / `ts:eersteRegel` (een `odrl:ConflictTerm`); zonder kopregel `odrl:prohibit` |
+| `Standaard: toestaan` | `ts:standaard "toestaan"` op het beleid (ODRL weigert zelf wat niet is toegestaan, dus alleen toestaan hoeft gezegd) |
+| `waarvan …` bij een begrip | `odrl:refinement` op de gegevensverzameling: de afbakening van de populatie |
+| `er is een … voor de betrokkene` | `ts:voor` op de voorwaarde, naar de operand van wie het geldt |
+| een verwijzing als rechterterm ("… is de afdeling van de aanvrager") | `odrl:rightOperandReference` naar die operand, in plaats van de zin als tekst |
+
+De import leest ze alle vijf terug uit de structuur, ook zonder de zinsneden (getest met
+het beleid `VOLLEDIG_BELEID`).
+
+**ODRL van anderen** leest de import sinds regelset v2 ook, als concept: zie §8.2.
+
+**In de Studio:** *Toegangverlening → Beleid → Exporteer ODRL (Turtle, ODRL-AP-NL)…* en
+*Importeer ODRL (Turtle)…* (vervangt de tekst, Ctrl+Z kan; meldingen onder de editor).
+De regelset staat in *Transformaties* onder Import en is proef te draaien op geplakte
+Turtle; daar zie je het beleid zoals de bouwer het uit de structuur maakt.
+
+Tests: `toegangsspraak/odrlImport.test.js` (rondreis op vijf beleiden via beide wegen,
+bewerkte ODRL, model erbij, andere prefixen, ODRL van elders: §8.2) en e2e 68 en 69.
+
+### 8.2 ODRL van anderen lezen (2026-11-18)
+
+De import leest ook ODRL die een ander volgens ODRL-AP-NL schreef (regelset v2 van
+`odrl-ap-nl-naar-toegangsspraak`; v3 na een toets door de sessie die ODRL uitvoert, zie onderaan). Het resultaat is een **concept**: iemand loopt het na.
+Proefmateriaal waren de twee voorbeelden van de werkgroep FTV (Vlierdam en Breda); die
+staan niet in de repo. De fixture `toegangsspraak/fixtures/odrl-van-elders.ttl` is een
+eigen, verzonnen beleid in dezelfde stijl.
+
+**Eén regel gaat voor alles: het beleid in klare taal wordt nooit ongemerkt ruimer dan de
+ODRL.** Wat de taal niet kan zeggen leidt tot een van deze uitkomsten:
+
+| In de ODRL | Uitkomst | Melding |
+|---|---|---|
+| toestemming met een voorwaarde, plicht of kenmerk dat niet te vertalen is | de toestemming valt weg (het beleid wordt strenger) | `ODRL-REGEL-WEG`, met de reden |
+| hetzelfde, met `bijOnvertaalbaar: "ruimer"` | de toestemming blijft, zonder dat onderdeel | `ODRL-RUIMER` |
+| verbod met een onvertaalbare voorwaarde | het verbod blijft zonder die voorwaarde (het geldt vaker) | `ODRL-STRENGER` |
+| verbod op elk gebruik (`odrl:use`) | uitgeschreven: één verbod per handeling die de taal kent | `ODRL-INTERPRETATIE` |
+| een begrip (IRI) als waarde in een verbod | het verbod blijft, met de naam van het begrip als waarde; vergelijkt de uitvoering op een code, dan slaat het niet aan | `ODRL-WAARDE-NAAM` (waarschuwing) |
+| `odrl:Offer` of `odrl:Request` | gelezen, maar het is geen geldend beleid | `ODRL-GEEN-OVEREENKOMST` |
+| `odrl:conflict odrl:invalid` | bij een conflict gaat hier het verbod voor | `ODRL-CONFLICT` |
+| regel waarvan de handeling of de gegevens niet te lezen zijn | de regel valt weg | `ODRL-REGEL-WEG`, of `ODRL-VERBOD-WEG` (ruimer) |
+| plicht op het beleid (`odrl:obligation`), overerving (`odrl:inheritFrom`) | niet overgenomen | `ODRL-PLICHT-BELEID`, `ODRL-ERFT` |
+
+Is er iets ruimer geworden, dan sluit de import af met `ODRL-RUIMER-DAN-BRON`. In een
+of-groep valt bij één onvertaalbaar lid de hele groep weg, in een en-groep alleen dat lid:
+zo blijft de richting (strenger of ruimer) eenduidig.
+
+**Wat de regelset en de bouwer erbij lezen:**
+
+| In de ODRL | In Toegangsspraak | |
+|---|---|---|
+| `odrl:Agreement`, `odrl:Offer`, `odrl:Request` | een beleid | |
+| meer beleiden in één bestand | één tegelijk: `beleiden` somt ze op, `opties.beleid` kiest; standaard het eerste met regels | `ODRL-MEER-BELEID` |
+| een handeling of voorwaarde als lege knoop zonder `rdf:type` | gewoon gelezen | |
+| `odrl:action odrl:read` zonder eigen knoop; meer handelingen op één regel | per woord van de taal een regel | |
+| `odrl:display`, `odrl:present` → bekijken; `odrl:distribute`, `odrl:extract`, `odrl:reproduce` → exporteren | het naaste woord | `ODRL-INTERPRETATIE` |
+| `odrl:use` → bekijken (toestemming) | het woord omvat minder: de toestemming is strenger. Een verbod wordt uitgeschreven, zie boven | `ODRL-STRENGER` |
+| een eigen handeling met `odrl:includedIn` naar een bekende | een bijzondere vorm van dat woord: het woord is breder | weg, of `ODRL-RUIMER` |
+| een operand uit een ander vocabulaire (`vlierdam:zoektype`) | de plek zegt waar hij over gaat: verfijning op de groep = de **aanvrager**, verfijning op de gegevens = de **gegevens** (de populatie: "als de wijk van de gegevens …"), verfijning op de handeling of voorwaarde op de regel = de **aanvraag** | `ODRL-INTERPRETATIE` |
+| een vergelijking uit een ander vocabulaire | niet te vertalen (alleen die van ODRL, van `ts:` en van het NLGov-profiel `nlgov:` zijn dezelfde als die van de taal) | zie boven |
+| een begrip of partij als rechterterm (ook een lijst) | de naam als tekst; de IRI of code gaat verloren | `ODRL-WAARDE-NAAM` |
+| `odrl:Party` als assignee | een begrip: iemand met organisatie "…" | `ODRL-INTERPRETATIE` |
+| `odrl:assignee`, `odrl:target` en `odrl:action` op het beleid | gelden voor elke regel zonder eigen (ODRL 2.2 §2.7.1) | |
+| `odrl:conflict odrl:perm` | `Bij conflict: toestemming gaat voor` (de eigen export schrijft altijd `odrl:prohibit`; daar wordt het niet gelezen) | |
+| een asset zonder pad in een register | gelezen naar zijn naam en zijn `odrl:partOf`-keten ("het kenteken van een voertuiggegevens") | `ODRL-INTERPRETATIE` |
+| het anker naar de uitvoering (`apnl:verwerkingsverzoek` met `apnl:conformsToPolicy`) | bewust genegeerd: realisatie, geen norm. Elke andere voorwaarde op het verwerkingsverzoek is een gewone voorwaarde | |
+| tekst in meer talen | de Nederlandse (graaflaag, optie `taal`) | |
+
+Namen van elders worden woorden die de parser als naam leest: leestekens vallen weg, en in
+een gegeven of operand ook de structuurwoorden van de taal (*van*, *is*, *mag* …). Als
+vangnet parseert de import zijn eigen resultaat; lukt dat niet, dan volgt `ODRL-TEKST`.
+
+Bij ODRL van elders is er geen vergelijking met een nieuwe export (`verschil` is leeg): de
+namen van de knopen zijn dan niet dezelfde, dus het getal zou niets zeggen. Of ODRL "eigen"
+is, leest de import af aan het profiel `ts:profiel` op het beleid. Het verliesrapport
+(`verliesrapport`, `importMeldingen`) telt wat geen regel had per soort als het veel is.
+
+Meting op de FTV-voorbeelden (18-11), aantal regels dat overkomt:
+
+| Bestand | beleiden | regels | standaard | met "ruimer" |
+|---|---|---|---|---|
+| Vlierdam | 5 | 5 | 4 | 5 |
+| Breda (BRP-autorisaties) | 24 | 152 | 12 | 118 |
+
+Elke opgebouwde tekst is geldige Toegangsspraak. Bij Breda valt standaard bijna alles weg
+omdat de regels eigen handelingen gebruiken (ad hoc verstrekking, spontane verstrekking)
+die onder `odrl:distribute` vallen; de rest gebruikt handelingen zonder zo'n verwijzing.
+
+**In de Studio** vraagt *Importeer ODRL (Turtle)…* bij meer beleiden welk je wilt, en bij
+weggelaten regels of je ze toch (ruimer) wilt overnemen.
+
+**Niet gedaan:** JSON-LD als bron; een toets op de ODRL zelf (SHACL van ODRL-AP-NL); het
+terugschrijven van de oorspronkelijke IRI's bij een nieuwe export (een operand van elders
+wordt dan `ts:aanvraag.zoektype`).
+
+**Getoetst door de uitvoering (QGL-ODRL-EXEC, 18-11).** De eerste versie had vier plekken waar
+het concept toch stil ruimer werd; die zijn dicht (regelset v3): een verfijning op de gegevens
+ging verloren, het anker werd op de linkerterm alleen herkend, een aanbod of verzoek telde als
+geldend beleid, en gegevens of handeling op het beleid werden niet naar de regels gebracht.
+
+**Wat de uitvoering vandaag kan** (de PDP en PEP in de Go-API; dit zit niet in de import, maar
+bepaalt wat een geïmporteerd beleid doet als je het uitvoert):
+
+- De PEP vraagt alleen om *bekijken*. Een verbod of toestemming voor exporteren, veranderen of
+  afvoeren komt in de bundel, maar wordt nog niet afgedwongen.
+- De PEP vult de kenmerken van de aanvraag niet (geen doel, geen zoektype) en kent van de
+  aanvrager alleen rol en gebruikersnaam. Een voorwaarde daarover is in de uitvoering onbekend:
+  zo'n toestemming telt nooit en zo'n verbod geldt altijd. Dat is veilig, maar een beleid met
+  doelbinding (bijna elk FTV-beleid) doet dan in de praktijk niets.
+- `is onderdeel van` (`odrl:isPartOf`) kent de taal, maar de PDP geeft er *onbepaald* op. Dat werkt als een
+  onbekend gegeven: zo'n toestemming telt nooit, zo'n verbod geldt altijd.
+- Een voorwaarde over de gegevens (de afbakening van een populatie) leest de PDP als veldwaarde van het
+  record. Het pad wordt alleen opgelost als de gegevens een pad in het register hebben. Bij gegevens van
+  elders die alleen een naam hebben weigert de controle op het metamodel het beleid, of de PDP vindt de
+  waarde nooit. Het wordt dus niet ruimer, maar zo'n voorwaarde doet pas iets als de gegevens op een
+  registerpad zijn gelegd.
+
+**Waar het heengaat (werkgroep ODRL NL, Mark 18-11).** Het profiel is in beweging; de
+import leest nu wat er vandaag in de voorbeelden staat. Vier punten waar hij op moet
+aansluiten zodra het profiel ze vastlegt:
+
+| Punt in het profiel | Wat het voor de import betekent | Nu |
+|---|---|---|
+| Een `odrl:Party` krijgt een **soort** volgens DCAT.NL: natuurlijk persoon, niet-natuurlijk persoon, vestiging (HR), maatschappelijke activiteit of onderneming (HR), overheidsinstelling met een OIN. Sluit aan op DiDo en op het logisch model Partij | het kenmerk waaraan de taal de partij herkent volgt uit die soort (bsn, kvk-nummer, vestigingsnummer, OIN) in plaats van het verzonnen kenmerk `organisatie` | elke benoemde partij is "iemand met organisatie …" |
+| Een partij kan ook een **interne actor** zijn: een medewerker, een afdeling of een geautomatiseerde medewerker | een afdeling is een kenmerk van de aanvrager; een geautomatiseerde medewerker een eigen soort aanvrager | niet onderscheiden |
+| Een **asset** is een gegevenstype of een gegeven; een **asset collection** een populatie of een dataset. Open vraag (Mark): een verzameling en een type kunnen over hetzelfde gaan | een gegevenstype is een deel van het register (entiteit, gegevenselement, veld); een populatie is "alle gegevens van … waarvan …", dus een begrip met `waarvan` | naar naam en `odrl:partOf`-keten, zonder onderscheid tussen type en populatie |
+| Het profiel gaat **vergelijkingen** benoemen (niet uitputtend). Staat er een in het profiel, gebruik die; heb je een andere nodig, gebruik die en stel hem eventueel voor | de import herkent de vergelijkingen van het profiel naast die van ODRL; de export schrijft de naam van het profiel waar die er is, en houdt `ts:` voor de rest (kandidaten voor een voorstel: begint met, eindigt op, bevat, ligt tussen, is bekend, bestaat) | alleen `odrl:` en `ts:` zijn bekend; een vergelijking uit een ander vocabulaire is niet te vertalen |
 
 ## 9. Viewer, editor en de Transformatie-entiteit (ontwerp, 2026-10-06)
 
@@ -425,7 +632,30 @@ Regelsets zijn nu `.js`-bestanden in de broncode. Dit is het ontwerp om ze te
 bekijken, te testen en te bewerken, en om ze later vast te leggen. Het zijn
 **twee verschillende dingen** die elkaar op één punt raken.
 
-### 9.0 Een transformatie is M2, geen M1 (aanscherping 2026-10-20)
+### 9.0 De niveaus van een transformatie (aanscherping 2026-10-20, rechtgezet 2026-11-19)
+
+**Rechtgezet (Mark 19-11).** De tekst hieronder zei "een regelset is M2". Dat haalt twee dingen
+door elkaar: waar een regelset *over gaat* en waar hij *in geschreven* is.
+
+| Wat | Niveau | Waar |
+|---|---|---|
+| de taal waarin je een regelset schrijft (Transformatie, Regel, Instelling, Taal, Formaat) | **M2**: een profiel, zoals elk ander | `diagramprofielen/transformatie/` |
+| een concrete regelset (Mermaid → use case) | een **model** in die taal; hij verwijst naar elementtypen van andere profielen | het sidecar-project, als kruisverband naar die profielen |
+| wat hij omzet | een M1 naar een M1, of een M0 naar een M0; de regels toetsen op "een knoop met deze eigenschappen" | de proefbron, de map waarop je hem toepast |
+
+Het metamodel van een transformatie hoort dus **niet in het M3**. Het M3 beschrijft talen; dit
+*is* een taal. QVT doet hetzelfde: het QVT-metamodel is een model in MOF, geen onderdeel van MOF.
+Dat het profiel veel haken naar de code heeft (lezers, schrijvers, de toepasser) verandert het
+niveau niet: canoniek-uml heeft er ook veel.
+
+Het profiel Transformatie is **optioneel**. Zonder een modelleerprofiel kun je niets modelleren;
+zonder dit profiel kun je niet transformeren, maar wel modelleren. Een eenvoudige inrichting van
+de tool laat het weg, een inrichting voor de Common Ground-stack neemt het mee met al zijn
+regelsets.
+
+Wat hieronder staat blijft gelden: een regelset leunt op de profielen waartussen hij afbeeldt en
+leeft daarom op dezelfde plek.
+
 
 Een regelset is een afbeelding tussen twee **talen** — profiel ↔ profiel, of
 profiel ↔ extern formaat. Ze zegt niets over een concreet model, maar hoe *elk*
@@ -529,9 +759,12 @@ is de kale ingang, de live view de ingang met zicht op het effect.
 
 ### 9.5 Volgorde
 
+**Prioriteit (Mark 10-11): hoog** — transformaties horen in de UI en het register als
+configuratie, niet in code of bestanden. Op de backlog als **TRANS-1**.
+
 1. **Live view als lezer** over de ingebouwde regelsets, met de proefbron als
    geplakte tekst of gekozen map. Dwingt de laadroute (9.1) en het bereik (§4)
-   uit.
+   uit. **Gebouwd 18-11, zie §9.6.**
 2. **Regelsets als overdraagbaar JSON-bestand** naast de ingebouwde: inlezen,
    valideren, exporteren.
 3. **Bewerken in de live view**, met bewaren naar dat bestand — of als
@@ -540,6 +773,198 @@ is de kale ingang, de live view de ingang met zicht op het effect.
    formulier-widget, 9.1–9.2).
 4. **Stapelen** als relatie tussen regelsets (§7.7), zodra het bereik `map` met
    meerdere profielen er is.
+
+**Bijgesteld 18-11 (Mark): de plek is het sidecar-project.** Zo noemt Mark het project waarin de
+M2's en de transformaties vastliggen (in PROF-1 tot nu toe "profielenproject"): het zit half
+vastgegroeid aan de tool. Zonder geladen profielen valt de tool om; zonder transformaties werkt
+hij wel, maar beperkt. Het is dus de essentie van de tool plus een belangrijk aanvullend deel, in
+projectvorm. Profielen en transformaties leunen op elkaar en staan er daarom samen in. Stap 2 en 3 hierboven gingen uit
+van een bestand als bewaarplek. Mark: transformaties worden **modelelementen** in het project met
+de M2's (het profielenproject van PROF-1), naast de profielen waartussen ze afbeelden. Het
+JSON-bestand blijft de uitwisselvorm, niet de bewaarplek. De volgorde wordt daarmee:
+
+1. Live view als lezer. **Gebouwd, §9.6.**
+2. Een M2 voor transformaties (het profiel Transformatie) en de omzetting regelset ↔ model. **Gebouwd, §9.8.**
+3. Het profielenproject (PROF-1 stap 1): de ingebouwde profielen en hun regelsets daarheen
+   exporteren.
+4. De catalogus laadt uit dat project; de transformaties halen hun regelset uit de catalogus in
+   plaats van uit de code.
+5. Bewerken in de view (regeltabel en instellingenpaneel) als modeloperaties: sync, historie en
+   branches komen dan mee. Een branch is een conceptversie van een regelset.
+6. Stapelen als relatie tussen regelsets (§7.7).
+
+### 9.6 Stap 1 gebouwd: de view Transformaties (2026-11-18)
+
+De Studio heeft een activiteit **Transformaties** (groep beheer, preview). Links de regelsets,
+rechts één regelset: de kop (id, versie, van, naar, vindplaats), de uitkomst van de validator, de
+regels in volgorde als tabel (*bij*, *als*, *dan*, in woorden) en **Proefdraaien**.
+
+| Deel | Bestand |
+|---|---|
+| Catalogus: de laadroute van §9.1, puur | `transformatie/regelsetCatalogus.js` |
+| Aanmelden van de ingebouwde regelsets, met hun proef | `studio/activities/regelsetsIngebouwd.js` |
+| De view | `studio/activities/transformatiesActivity.jsx` |
+| Tests | `regelsetCatalogus.test.js`, e2e `68-studio-transformaties.spec.js` |
+
+**De catalogus** is de ene plek waar de Studio regelsets vindt. Een vermelding heeft de regelset,
+de **vindplaats** (nu alleen `ingebouwd`), het bestand in de code en eventueel een **proef**.
+Dezelfde id opnieuw aanmelden vervangt de vorige: zo overschrijft een bestand of het register
+later een ingebouwde regelset (stap 2). De transformaties zelf importeren hun regelset nog
+rechtstreeks; ze via de catalogus laten lopen hoort bij stap 2, want pas dan kan er een andere
+regelset zijn dan de ingebouwde.
+
+**Drie richtingen** (Mark 18-11: "kan dat duidelijker of ingedeeld?"). De lijst is ingedeeld op
+`richting`, een veld van de vermelding. Het model staat in het midden:
+
+| Richting | Betekenis | Regelsets |
+|---|---|---|
+| import | extern formaat → model | Mermaid flowchart, BPMN 2.0 XML, DMN XML, ODRL (ODRL-AP-NL) → Toegangsspraak |
+| export | model → extern formaat | use case → Mermaid, Toegangsspraak → ODRL (ODRL-AP-NL) |
+| inrichting | model → artefact voor een component | objecttype, formulier, zaaktype, GZAC-dossierbundel, BPMN voor GZAC |
+
+Toegangsspraak → ODRL is een export: het beleid is het model, ODRL het formaat. De omgekeerde
+richting is er sinds 18-11 als import (§8.1). De export schrijft Turtle en JSON-LD uit
+dezelfde triples (§8); de oudere, losse JSON-LD-export `odrl.js` is daarin opgegaan (19-11).
+
+**Twee vormen.** Van de elf regelsets hebben er acht **regels** voor de generieke toepasser
+(Mermaid ↔ use case, BPMN-XML, DMN-XML, objecttype, formulier, ODRL heen en terug). Drie bestaan uit
+**instellingen** die een schrijver leest: BPMN voor GZAC, de dossierbundel en het zaaktype. Die
+toont de view zoals ze zijn (JSON); ze hebben geen validator en geen proefdraai. Of die drie naar
+de regelvorm moeten, of een eigen vorm met een eigen validator krijgen, is een open vraag voor
+stap 3 (bewerken).
+
+**Proefdraaien** (`proefdraai`) past de regelset toe op een proefbron en legt het spoor per regel
+neer: welke bron-items elke regel pakte, welke regels niets raakten, en welke items bij geen regel
+landden. Er wordt niets in het model geschreven. De proefbron is:
+
+| Regelset | Proefbron | Uitkomst |
+|---|---|---|
+| Mermaid flowchart → use case | geplakte tekst | lijst van wat er gemaakt zou worden |
+| BPMN 2.0 XML → BPMN | geplakte tekst | lijst |
+| DMN XML → DRD | geplakte tekst | lijst |
+| Use case → Mermaid flowchart | een map met een use case-model, of het hele model van het profiel | de Mermaid-tekst |
+| ODRL (ODRL-AP-NL) → Toegangsspraak | geplakte Turtle | het beleid in klare taal, uit de structuur |
+| objecttype, formulier, Toegangsspraak → ODRL | nog geen | — |
+
+**Nog niet in stap 1:** een proefbron voor de regelsets met een samengestelde bron (canoniek model
++ e-dienst + referentielijst) en voor Toegangsspraak → ODRL (de bron is een beleid uit Toegangverlening); een
+bestand als proefbron; een voorvertoning als diagram (nu een lijst); en alles van stap 2 en 3
+(regelset als JSON-bestand, bewerken, bewaren).
+
+### 9.7 Een schrijver is een motor met instellingen (2026-11-18)
+
+Mark, 18-11: "BPMN voor GZAC vraagt eigenlijk een instellingenpaneel voor de schrijver. Het ziet
+eruit alsof de schrijver een motor is met allerlei parameters, die je met knopjes moet instellen",
+met de modules van MusicBrain als vergelijking. Dat klopt met wat er in de code staat: de drie
+"regelsets" zonder regels zijn geen afbeelding van bron op doel, maar de **stand van een schrijver**.
+De bron is het model in de map waarop je de transformatie draait.
+
+Uitgangspunten, overgenomen uit de antwoorden van MODULES (MusicBrain) en FORMULIER-WIDGET:
+
+- **Eén beschrijving per schrijver**: een JSON Schema van zijn instellingen. Het schema hoort bij
+  de motor, niet bij een engine. `BPMN_SCHRIJVER_SCHEMA`
+  (`diagramprofielen/bpmn/bpmnSchrijverSchema.js`) beschrijft de BPMN-schrijver.
+- **De waarden apart**: `BPMN_NAAR_GZAC` is een stand (een preset) van die schrijver. Een andere
+  engine is een andere stand van dezelfde schrijver.
+- **De vorm in een eigen laag**: het schema zegt de soort (ja/nee, keuze, getal, tekst, sjabloon,
+  tabel, lijst, groep); `x-vorm` kiest hooguit een andere bediening. Zelfde scheiding als
+  *Invoersoort en vorm* (plan 2026-09-26). Groep is een echt veld (`x-groep`), geen tekening.
+- **Eén paneel, generiek**: `vormen/schemaPaneel.js` (puur: schema + waarde → boom) en
+  `vormen/SchemaPaneel.jsx` (tekenaar, met de bestaande vormen SwitchKeuze en ButtonGroupKeuze).
+  Ook bedoeld voor de vormConfig in de formuliereditor.
+- **Geen FormulierDefinitie**: die werkt op een entiteit in het register (M0); deze instellingen
+  horen bij het profiel (M2). Met het schema als bron blijft de weg naar het register open.
+
+Wat het schema extra kent: `x-titel`, `x-omschrijving`, `x-groep`, `x-vorm` en `x-placeholders`
+(de namen die in een **sjabloonwaarde** mogen staan, `{naam}` of `{naam|filter}`; `${…}` is een
+expressie voor de engine en geen placeholder). `controleer` houdt een stand tegen het schema en
+meldt een onbekende placeholder. Een instelling die niet in het schema staat, toont het paneel
+als *onbeschreven*; de test `schemaPaneel.test.js` eist dat de GZAC-stand geldig en volledig
+beschreven is, zodat een nieuwe instelling in de code niet ongemerkt buiten de beschrijving valt.
+
+**Stand 18-11:** het paneel is **alleen-lezen**. Alle drie de standen hebben een schema:
+
+| Stand | Schema | Groepen in het paneel |
+|---|---|---|
+| BPMN voor GZAC | `bpmn/bpmnSchrijverSchema.js` | engine, wachtpunten en lussen, taken, variabelen en berichten, proceskoppeling |
+| GZAC-dossierbundel | `canoniek-uml/inrichtingSchemas.js` (`DOSSIER_SCHRIJVER_SCHEMA`) | per onderdeel van de bundel: dossierdefinitie, documentdefinitie, dossierformulier, tabbladen, dossierlijst, statussen, processen, documentkolommen, zaaktypekoppeling |
+| Zaaktype | `canoniek-uml/inrichtingSchemas.js` (`ZAAKTYPE_SCHRIJVER_SCHEMA`) | afleidingen, volgnummers |
+
+De dossierbundel is één schrijver die de bestanden van één GZAC-bundel maakt; de groepen laten
+per bestand zien wat de schrijver zelf invult (de rest komt uit de e-dienst en het objecttype).
+Een lijst van objecten met `x-vorm: "tabel"` wordt een tabel met een regel per object (component
+per veld, weergave per veld, tabbladen, afleidingen); een lijst van enkelvoudige waarden een rij
+blokjes. In de dossierbundel zitten ook kleine regellijsten ("de eerste regel die past"): die
+blijven instellingen van de schrijver, geen regelset voor de toepasser.
+
+Nog te doen: bewerken (één schrijfpad, een stand als
+gedeeltelijke set waarden bovenop de standaard van de schrijver), de vorm "sjabloon" als invoer,
+en het paneel in de formuliereditor (`VormEditor.jsx`, met JSON
+als terugval; afspraak met FORMULIER-WIDGET).
+
+**Brongedreven en doelgedreven.** Het zaaktype en grotendeels de dossierbundel zijn geen regels
+over de bron, maar een doel met gaten die uit de bron gevuld worden (Mark: "van achter naar
+voor"). Dat is een derde soort naast regels en schrijverinstellingen: een **sjabloon**. Kandidaat
+voor de gaten is JSONata (JSON → JSON, draait in de browser); nog niet geprobeerd.
+
+### 9.8 Een regelset als model in het profiel Transformatie (2026-11-18, omgezet 2026-11-19)
+
+Besluit Mark 18-11: een regelset is een modelelement in het sidecar-project. Besluit Mark 19-11:
+de taal daarvoor is een eigen profiel (M2), niet een elementtype in het Profiel-ontwerp (dat is
+de M3-taal; zie §9.0). De eerste versie van 18-11 had het type in het Profiel-ontwerp gezet; dat
+is teruggedraaid.
+
+Het profiel **Transformatie** (`diagramprofielen/transformatie/`, activiteit `transformatie05`):
+
+| Elementtype | Wat |
+|---|---|
+| «transformatie» | de regelset: compartiment **regels** (in volgorde) en **instellingen** |
+| «taal» | een profiel als bron of doel; de naam is het id van het profiel |
+| «formaat» | een extern formaat als bron of doel (Mermaid, XML, Turtle, JSON) |
+| *van*, *naar* | bron → transformatie → doel |
+
+De omzetting staat in `transformatie/regelsetModel.js` (puur):
+
+| Deel van de regelset | In het model |
+|---|---|
+| titel | de naam van het element «transformatie» |
+| id, versie | eigenschappen `code`, `versie` (+ `versieIsGetal`) |
+| richting, schrijver (uit de catalogus) | eigenschappen `richting`, `schrijver` |
+| bron, doel | een eigen element «taal» of «formaat» met een connector *van* of *naar*; twee regelsets met dezelfde bron delen dat element |
+| `regels` | compartiment **regels**: één veld per regel, in volgorde. Per veld `bij`, `als` (JSON), `actie` (maak/zet/negeer), `dan` (JSON van de maak of zet), `meld` |
+| elke andere sleutel (de stand van een schrijver, `enveloppen`) | compartiment **instellingen**: één veld per sleutel, met de waarde als JSON |
+
+- **Een regel is een veld, geen element** (§9.1): zijn plaats in het compartiment is zijn
+  prioriteit. Het samenvoegen per veld van een branch werkt daarmee per regel.
+- **`als` en `dan` blijven JSON** in een tekstveld: dezelfde JSON als in het bestand, met
+  dezelfde validator. Ze verder uitsplitsen naar velden is een latere stap van de bewerker.
+- **Taal of formaat**: een bron of doel waarvan de naam het id van een geregistreerd profiel is,
+  wordt een «taal»; de rest een «formaat». Een samengestelde bron ("canoniek-uml (V3) +
+  e-dienst") is nu één formaat met die naam; uitsplitsen naar meerdere bronnen volgt met het
+  bereik van §4.
+- **Heen en terug zonder verlies**: `regelsetsNaarModel` en `modelNaarRegelset`. De test
+  `regelsetModel.test.js` eist dat voor alle ingebouwde regelsets, ook na een gang door JSON.
+  Wat niet te lezen is (kapotte JSON, een regel zonder actie, twee bronnen) komt als fout terug
+  en levert geen regelset op; er wordt niets stil weggelaten.
+- **Code blijft code**: lezers, schrijvers en de toepasser. Het element wijst de schrijver aan op
+  naam; het schema van zijn instellingen hoort bij de schrijver (§9.7) en reist niet mee.
+
+In de Studio (profiel *Transformatie* in Modelleren, menu *Transformatie*):
+
+- **Laad de ingebouwde regelsets** zet alle regelsets uit de catalogus op een nieuw diagram, per
+  richting een rij, met de bronnen links en de doelen rechts.
+- **Meld de transformaties van dit diagram aan** leest de elementen terug en meldt ze aan bij de
+  catalogus met vindplaats `model`. De activiteit *Transformaties* toont en proefdraait dan de
+  getekende versie; de proefbron en het schema van de ingebouwde regelset met dezelfde code
+  blijven staan. De aanmelding geldt tot een herlaad.
+
+Omdat het een gewoon modelleerprofiel is, **bewaart** de Studio een regelset nu als elk ander
+model: in het project, met sync, historie en branches.
+
+**Nog niet:** een «taal» is een element met de naam van het profiel, nog geen kruisverband naar
+het profiel zelf; dat komt met het sidecar-project (PROF-1), waar een profiel ook een model is.
+De transformaties zelf draaien nog op de regelset uit de code (§9.5 stap 4); aanmelden verandert
+dus alleen wat de view toont en proefdraait.
 
 ## 10. BPMN 2.0 XML en DMN XML → eigen model (2026-10-10)
 
@@ -901,6 +1326,13 @@ Formulieren zelf in. Per veld kan de e-dienst `bestand` opgeven: `typen`
 voor foto's: de Documenten API van Open Zaak 1.31 weigert een request-body
 boven 2,5 MB (`RequestDataTooBig`), en het bestand gaat base64 in de body.
 
+Elk bestandsveld krijgt een `registration`-blok (tab Registratie in de
+formulierbouwer) met als `titel` het label van het veld. Zonder dat blok noemt
+Open Formulieren elk document naar het formulier, zodat het rapport en de
+pasfoto in Open Zaak en GZAC hetzelfde heten (GZAC-WIDGET 08-11). `bestand.registratie`
+kan `titel` en `informatieobjecttype` (de waarde die Open Formulieren daar
+verwacht) zelf geven; lege velden laten de standaard van het formulier staan.
+
 **Nog niet:** formulierlogica anders dan tonen-als, machtigen en eHerkenning.
 
 ### 11.7 Zaaktype: aanvraagtype + e-dienst → Catalogi API (2026-10-27)
@@ -1016,6 +1448,8 @@ FUNDAMENT leidt het pad in de bundel af uit soort + identifier:
 | `dossierprocessen` | `gzac-process-document-link-json` | `process-document-link/<id>.process-document-link.json` | `gehandicaptenparkeerkaart` |
 | `dossierdocumentkolommen` | `gzac-zgw-document-list-column-json` | `zgw/document-list-column/<id>.zgw-document-list-column.json` | `gehandicaptenparkeerkaart` |
 | `dossierstatussen` | `gzac-internal-case-status-json` | `case/internal-status/<id>.internal-case-status.json` | `gehandicaptenparkeerkaart` |
+| `dossierwidgettabbladen` (08-11) | `gzac-case-widget-tab-json` | `case/widget-tab/<id>.case-widget-tab.json` | `gehandicaptenparkeerkaart` |
+| `dossierlijstkolommen` (08-11) | `gzac-case-list-json` | `case/list/<id>.case-list.json` | `gehandicaptenparkeerkaart` |
 
 Op het formulier na dragen de dossierdelen de key van het dossier als
 identifier; de soort onderscheidt ze. Daarom kan een afhankelijkheid in de
@@ -1165,6 +1599,84 @@ met het taakformulier. Het model kent geen labels: zonder label uit de
 e-dienst maakt de regelset er een uit de veldnaam (`ingediendOp` → "Ingediend
 op").
 
+**Velden in een object en lijsten (08-11, regelset 0.5.0).** Mark wilde dat de
+behandelaar ook het aanvraagtype, de partijen en de bijlagen ziet. Twee
+uitbreidingen:
+- Een pad met een punt kiest een veld in een object:
+  `{"key": "aanvraagtype.omschrijving", "label": "Aanvraagtype"}`. In het
+  formulier wordt dat een `container` per stap (`aanvraagtype` → `omschrijving`),
+  zodat de data genest blijft zoals in het dossierschema. Een object zelf als
+  veld geeft `DOS-VELD` met een voorbeeld van een veld daarin.
+- Een lijst van objecten wordt een `datagrid`, alleen-lezen zonder rijen
+  toevoegen of weghalen. `kolommen` kiest de velden van het item, ook met een
+  punt (`partij.bsn`, als container met het kolomlabel); zonder keuze de
+  enkelvoudige velden van het item.
+
+De GPK-samenvatting heeft zo drie panelen: Aanvraag (met het aanvraagtype),
+Partijen (rol, BSN) en Bijlagen (naam). Het taakformulier aanvraag-beoordelen
+neemt ze over. De `documentUrl` staat er niet in: die wijst naar de
+Documenten-API, en de browser van de behandelaar heeft daar geen token voor
+(proef INRICHTEN_VIZ op cg-test, 08-11).
+
+**Tabbladen met widgets (08-11, regelset 0.5.0).** Een eigen tabblad
+"Aanvraag" in GZAC 13: soort `dossierwidgettabbladen`, één bestand per dossier
+(`case/widget-tab/<id>.case-widget-tab.json`) met per tabblad
+`{caseDefinitionKey, caseDefinitionVersionTag, key, widgets, widgetLayout}`. De
+vorm komt uit de export van een met de hand ingericht proeftabblad op cg-test
+(`gzac-handwerk/gehandicaptenparkeerkaart.case-widget-tab.json`). De e-dienst
+noemt per tabblad de widgets:
+- `fields`: `velden` over `kolommen` kolommen, kolom voor kolom gevuld, met
+  waarde `doc:/pad` (een veld in een object: `doc:/aanvraagtype/omschrijving`);
+- `collection`: een lijst van objecten (`veld`), met `titelVeld` als kop van elk
+  item en `velden` eronder, relatief (`partij/bsn`).
+- `custom`: een eigen widget in de GZAC-frontend, met `component` (componentKey)
+  en `waarden` (componentValue, letterlijk als inputs; een waarde met `/` vooraan
+  wordt getoetst als pad in de dossierinhoud). Voor de pasfoto bouwde GZAC-WIDGET
+  (08-11) het component `documentAfbeeldingen` met `{bijlagen: "/bijlagen", naam:
+  "pasfoto", bron: "bijlagen"}`, in een eigen frontend-image
+  (markwestbroek/gzac-frontend, 13.50.0-omnium.4 of later). GZAC 13 geeft de dossierinhoud
+  niet aan de frontend (`valtimo.includeDocumentContentInResponse=false`); het widget
+  leest daarom de gegevens van een collection-widget op hetzelfde tabblad, die de
+  backend oplost en op rechten toetst. `bron` noemt die widget; de regelset toetst
+  dat het een collection op hetzelfde tabblad is (DOS-WIDGET). Die collection heeft
+  `titelVeld: "naam"` (het widget vergelijkt `naam` hoofdletterongevoelig met de titel)
+  en het veld `documentUrl`, als tekst: `link` toont GZAC 13.50 in een collection als
+  ruwe HTML, en het widget leest toch de kale URL. Zonder `bron` valt het widget terug op de
+  bestandsnaam. De GPK-e-dienst krijgt het widget pas als dat image is uitgerold.
+
+Een veld in `fields` of `collection` mag zelf een weergave kiezen (`weergave`,
+uit `widgets.toegestaan` van de regelset, 0.6.0); anders geldt de regel hieronder.
+
+Het weergavetype komt uit het schema: boolean, number, date (format date),
+datetime (format date-time), anders text. Een enum blijft text (het type enum
+vraagt labels; niet getest), en een documentUrl wordt geen link. De versie is
+die van de dossierdefinitie (`DOS-VERSIE` zonder). De tabbladen van het dossier
+krijgen het tabblad erbij, type `widgets`, na de samenvatting (`na`). Toetsen:
+`DOS-VELD` (veld onbekend of niet enkelvoudig, geen lijst bij een collection),
+`DOS-WIDGET` (soort die de regelset niet kent).
+
+**Dossierlijst** (`dossierlijstkolommen`, regelset 0.7.0, op verzoek van Mark en
+FUNDAMENT 08-11): de kolommen van de lijst met dossiers in GZAC 13
+(`case/list/<id>.case-list.json`, de vorm van Valtimo's CaseListExporter:
+`{key, title, path, displayType {type, displayTypeParameters}, sortable,
+defaultSort, order}`). Bestaat de lijst, dan vervangt hij de standaardkolommen
+helemaal, dus de e-dienst noemt ook behandelaar, status en aanmaakdatum. Per kolom
+óf `veld` (dossierinhoud, `doc:<veld>`, alleen een veld bovenaan; weergave uit het
+schema: boolean, date bij format date/date-time, anders text) óf `dossier` (een
+gegeven van GZAC: `createdOn`, `modifiedOn`, `createdBy`, `assigneeFullName`,
+`internalStatus` als tags; `case:<naam>`). `sorteerbaar`, `sortering` (ASC/DESC,
+hooguit één). Toetsen: `DOS-VELD` (geen enkelvoudig veld bovenaan), `DOS-LIJST`
+(geen kolommen, onbekend dossiergegeven, sortering). Genest (`aanvraagtype/omschrijving`)
+en de BSN uit de partijen nog niet: of GZAC 13.50 een pad na `doc:` kent, is niet getest.
+
+De pasfoto als afbeelding kan niet met het image-widget van GZAC: dat leest
+alleen bestanden uit de eigen tijdelijke opslag van Valtimo, niet uit de
+Documenten-API (proef 08-11). Het download-endpoint van GZAC
+(`/api/v1/documenten-api/{plugin}/files/{document}/download`) werkt wel met het
+token van de gebruiker; een eigen widget (Angular, eigen frontend-image) of de
+Documenten API Preview-plugin zijn de routes. Dat is een besluit voor Mark en
+FUNDAMENT.
+
 **Tabbladen.** Generiek: de vijf standaardtabbladen (samenvatting, documenten,
 voortgang, historie, notities) staan in de regelset; een lijst `tabbladen` in de
 e-dienst vervangt ze.
@@ -1176,7 +1688,10 @@ e-dienst vervangt ze.
 
 **Harde test.** In de test zijn de handgemaakte bestanden uit de Fundament-repo
 de referentie (`fixtures/cg-test/gzac-handwerk`). De uitkomst:
-- samenvatting en taakformulier zijn gelijk op de labels na;
+- samenvatting en taakformulier zijn gelijk op de labels na, met de velden
+  van het handwerk (zonder de panelen Partijen en Bijlagen van 08-11);
+- de tabbladen zijn gelijk zonder het tabblad met widgets; dat tabblad heeft
+  per widget dezelfde sleutels als het proeftabblad;
 - de tabbladen zijn gelijk;
 - de documentdefinitie heeft dezelfde properties en typen, maar is strenger
   (beperkingen en beschrijvingen uit het model).
@@ -1248,7 +1763,7 @@ een token als `Authorization: Bearer`; zonder token stuurt hij de sessiecookie
 mee. CORS staat (30-10) open voor `http://localhost:5176`, niet voor de
 app-host. Schrijven (registreren) vanuit de browser kan nog niet: daarvoor zijn
 een service-account en CORS voor de app-origin nodig, en dat ligt bij BACKEND.
-Tot dan registreert FUNDAMENT met de zip, of draait een server-runner (§11.16).
+Tot dan registreert FUNDAMENT met de zip, of draait een server-runner (§11.17).
 
 **Model uit de map (beperking opgelost 30-10, BACKLOG §39).** Sinds 30-10
 bewaart de omzetting `verplicht`, `uniek`, `type` en `format`. Model uit de map
@@ -1286,7 +1801,7 @@ De engine-regelset:
 | userTask | `camunda:candidateGroups="ROLE_USER"` |
 | serviceTask | `camunda:expression="${true}"` + `camunda:asyncAfter`; de actie zelf zit in de process-link |
 | multi-instance | `camunda:collection` / `camunda:elementVariable` uit het model; asyncAfter per instantie op de lus |
-| callActivity | `calledElement` uit het model, `camunda:in businessKey` + `camunda:in variables="all"`, asyncAfter |
+| callActivity | `calledElement` uit het model, `camunda:in businessKey`, variabelen erheen (`camunda:in`, standaard `variables="all"`) en terug (`camunda:out`) uit het model (0.7.0), asyncAfter |
 
 Een andere engine is een andere regelset. Plugin-acties en taakformulieren
 horen niet in de XML: die binden de process-links van de dossierbundel op de
@@ -1350,12 +1865,99 @@ De call activity blijft ondersteund, voor een specifiek deel dat de aanroeper
 wél afwacht (generiek beoordelen → specifiek beoordelen; bezwaar en herziening
 roepen hetzelfde deel aan, besluit Mark).
 
+**Regelset 0.7.0: variabelen van een call activity (FUNDAMENT 08-11).** Een taak
+met een aangeroepen proces tekent nu als call activity: dikke rand en ⊞ onderaan
+(BPMN 2.0; `bpmn/vormen.js`). Twee velden zeggen welke procesvariabelen meegaan:
+- `aangeroepenIn`, *variabelen erheen*: namen met komma's, `naam:andere` voor
+  een andere naam aan de overkant, of `alle`. Leeg = alle (zoals vóór 0.7.0).
+- `aangeroepenUit`, *variabelen terug*: hetzelfde. Leeg = niets; voor het
+  generieke beoordelen minimaal `uitkomst`.
+
+De regelset (`taken.callActivity.variabelen`) maakt er `camunda:in`/`camunda:out`
+met `source`/`target` van, of `variables="all"`. `camunda:in businessKey` blijft
+altijd staan: zonder hangt het aangeroepen proces niet aan het dossier. Het
+aangeroepen proces moet een vaste proces-id zijn (`BPMN-AANGEROEPEN`, 0.2.0),
+dus geen `${expressie}`. Het generieke proces noemt dan één specifiek proces;
+een generiek proces dat per aanvraagtype iets anders aanroept, vraagt een eigen
+oplossing: zie 0.8.0.
+
+**Regelset 0.8.0: generiek en specifiek met berichten (besluit Mark 08-11).** Mark
+kiest voor het generieke beoordelen de berichtaanpak in plaats van een dynamische
+call activity (die de dossierexport van Valtimo niet aankan). De keten:
+1. Aanvraag oppakken zet met een taak de vaste procesvariabele
+   `beoordelingsbericht` en werpt "behandeling-gevraagd": dat start Aanvraag
+   behandelen.
+2. Aanvraag behandelen werpt `${beoordelingsbericht}`: dat start het specifieke
+   beoordelen (bv. gehandicaptenparkeerkaart-beoordelen). Daarna wacht het op een
+   vangend tussen-event "beoordeling-afgerond".
+3. Het specifieke proces werpt "beoordeling-afgerond". Dat wekt het wachtende
+   generieke proces van hetzelfde dossier; `uitkomst` gaat mee met alle
+   procesvariabelen.
+
+Wat de schrijver en de regelset daarvoor doen:
+- **Starten of wekken.** `maakBpmnArtefact` kijkt in alle bpmn-artefacten van de
+  e-dienst. Wacht een vangend tussen-event op de berichtnaam, dan krijgt het
+  werpende event `berichten.wekken`: `…correlate()` in plaats van
+  `…correlateStartMessage()`. Het gewekte proces staat in `gewekt`. Heeft een naam
+  zowel een message start event als een wachtend event, dan wekt hij, met een
+  melding `BPMN-BERICHT`.
+- **Variabele berichtnaam.** `${naam}` als berichtnaam van een werpend event wordt
+  `createMessageCorrelation(execution.getVariable('naam'))` (`berichten.variabel`);
+  een andere expressie gaat letterlijk mee. Welk proces start, blijkt pas bij
+  uitvoeren: een melding `BPMN-BERICHT`, geen fout. Een variabele naam start altijd,
+  hij wekt niet.
+- **Vaste procesvariabelen.** Een taak heeft het veld `zetVariabelen`
+  ("naam=waarde, …"; een komma zonder nieuwe `naam=` hoort bij de waarde). De
+  regelset (`variabelenZetten`) maakt er `camunda:outputParameter`s van, in
+  hetzelfde `camunda:inputOutput` als de invoer van een beslistabel.
+- **Pools als deelnemer.** Een pool als "Klantportaal" (met start, taak en einde
+  erin via `bevat`) is documentatie. Staan er stroomelementen buiten elke pool, dan
+  is dát het proces; anders de pool met de meeste stroomelementen. Een andere pool
+  valt met zijn leden weg, ook uit de toetsen op berichten en de proceskoppeling.
+  Pools, lanes en message flows geven een info-melding `BPMN-SCHRIJVER`.
+- **Een actie met een eigen plugin.** Een actie in `proceskoppeling.plugin.acties`
+  mag `definitie`, `configuratie` en `voor` (bv. `activityType`
+  `bpmn:UserTask:create`) noemen; anders geldt die van de Zaken API-plugin. Ook een
+  gebruikerstaak mag een `actie` hebben: dan krijgt hij een plugin-koppeling in
+  plaats van een formulier.
+- **Portaaltaak** (actie `portaaltaakAanmaken`, op een gebruikerstaak): plugin
+  `portaaltaak`, `create-portaaltaak`, `bpmn:UserTask:create`. Eigenschappen uit
+  PortaaltaakPlugin.kt (FUNDAMENT): `formType` "id", `formTypeId` = het `formulier`
+  van de taak (zonder formulier: fout `PL-FORMULIER`), `receiver` "zaakInitiator" (de JSON-waarde; 0.8.1),
+  `sendData`/`receiveData` leeg, `verloopDurationInDays` 14. FUNDAMENT controleert
+  ze na de eerste uitrol.
+
 **Hash.** De payload is de XML-tekst; payloadHash = sha256 over de UTF-8-tekst
 (niet JCS, afspraak FUNDAMENT). bronmodelHash = sha256 over JCS van het
 BPMN-model.
 
-Nog niet in de schrijver: pools/lanes, message flows, data-objecten, notities,
-boundary events en de inhoud van subprocessen (melding `BPMN-SCHRIJVER`).
+Nog niet in de schrijver: notities, boundary events en de inhoud van subprocessen
+(melding `BPMN-SCHRIJVER`). Pools, lanes en message flows zijn notatie (info).
+
+**Data-objecten (16-11, ontwerp Simulatie §11.8).** De schrijver schrijft data in de
+vorm die bpmn.io ook schrijft:
+
+| Omnium | BPMN 2.0 |
+|---|---|
+| data-object (intern) | `dataObject` + `dataObjectReference` |
+| data-object met rol invoer / uitvoer | `dataInput` / `dataOutput` in de `ioSpecification` van het proces (met `inputSet`/`outputSet`) |
+| data store | `dataStore` (definitions) + `dataStoreReference` |
+| type (`{profielId, elementId}`) | `itemDefinition` met `structureRef` = de naam van het type (`typeNaam`, standaard het elementId), via `itemSubjectRef` |
+| toestand | `dataState` |
+| lijn data → taak | `dataInputAssociation`, doel een property `__targetRef_placeholder` op de taak |
+| lijn taak → data | `dataOutputAssociation` |
+| lezen en schrijven | allebei |
+
+Met een **engine-regelset** alleen als die `data: true` zet; anders blijft data notatie
+(info-melding). Operaton maakt van een `dataObject` met een type procesvariabelen, en
+de GZAC-uitrol mag daar niet ongemerkt door veranderen. De **lezer** leest de invoer
+en uitvoer van het proces terug als data-object met rol, en `dataState` als toestand;
+het type komt terug als naam (`typeNaam` op de knoop). De import (`bpmnXmlImport.js`,
+`typeZoeker`) koppelt die naam weer aan een element in het project met M3-aard
+`gegevens` (cm-entiteit, UML-klasse, MIM-objecttype, ERD-entiteit; hoofdletters tellen
+niet). Eén treffer wordt het type; geen treffer geeft een info-melding, meer treffers
+een waarschuwing (kies het type dan in de inspector). Melding `BPMN-DATATYPE`. Tests: `bpmnXmlSchrijverData.test.js`
+(ook tegen het schema van bpmn-moddle, zonder waarschuwingen).
 
 ### 11.12 Ontvankelijkheid: beslistabel (DMN) in het oppakproces (2026-10-30)
 
@@ -1434,9 +2036,31 @@ FUNDAMENT probeerde de constructie op cg-test (30-10). De FEEL-engine van
 Operaton leest de dossierwaarden als Map en List, dus de toets op de bijlagen
 werkt. Een dossier zonder pasfoto kreeg de status niet-opgepakt.
 
-Nog niet: de beslistabel bewerken in de Studio (de tabeleditor
-`dmn/DmnTableEditor.jsx` hangt nog niet aan het element), en de reden in het
-dossier bewaren (vraagt een veld in het dossierschema).
+Sinds 16-11 is de beslistabel in de Studio te bewerken (`studio/BeslistabelEditor.jsx`, STUDIO.md
+"Beslistabel in het project"). Nog niet: de reden in het dossier bewaren (vraagt een veld in het
+dossierschema).
+
+**Keten van beslissingen (16-11).** De invoerkolommen volgen uit het DRD; een kolom kan het resultaat
+van een andere beslissing lezen (`bron.soort === "beslissing"`). `maakDmnArtefact` loopt die keten
+af (ook verder terug) en zet alle beslissingen in één `dmn:definitions`: de hoofdbeslissing met de
+identifier van het artefact, de vereiste beslissingen met een id uit hun naam. Elke beslissing krijgt
+per vereiste een `informationRequirement` met `requiredDecision`. De engine rekent de vereiste eerst
+uit en biedt haar uitvoer aan onder de naam van de uitvoerkolom; de invoerexpressie van de kolom is
+die naam (het label blijft de naam van de beslissing). `invoer` (de procesvariabelen op de
+businessRuleTask) bevat de dossierwaarden van de hele keten, niet de tussenresultaten. Een vereiste
+beslissing zonder tabel is een fout (`DMN-KETEN`). Nog niet op cg-test geprobeerd.
+
+**CEL in het model, JUEL en FEEL als uitvoer (besluit Mark 12-11).** De conditie op een sequence flow en de
+invoerexpressie van een beslistabel staan in het model in CEL, net als de afgeleide velden van het canonieke model.
+De schrijvers zetten om met `transformatie/celOmzetting.js`: `bpmnXmlSchrijver` schrijft `${…}` (`celNaarJuel`),
+`dmnXmlSchrijver` schrijft FEEL (`celNaarFeel`: `==` wordt `=`, `&&`/`||`/`!` worden `and`/`or`/`not()`,
+`l.exists(x, p)` wordt `some x in l satisfies p`, `l.all` wordt `every`, `size` wordt `count`, `? :` wordt
+`if then else`). Wat de doeltaal niet kan uitdrukken is een fout op het element (`BPMN-CONDITIE`, `DMN-EXPRESSIE`):
+een lambda of functie in een conditie kan JUEL hier niet. Overgang: een conditie die al met `${` begint gaat
+ongewijzigd door; een invoerexpressie die geen geldige CEL is gaat door als FEEL, met een waarschuwing. De cellen van
+een beslistabel blijven een waarde of een lijst van waarden. De GPK-fixtures zijn omgezet; de XML is gelijk gebleven.
+Nog JUEL in het model: `zetVariabelen` en een berichtnaam als variabele, en wat `bpmnXmlImport` uit XML leest.
+Ontwerp: `docs/plans/2026-11-12 Simulatie van BPMN en DMN met cm-objecten (ontwerp).md` §3.6.
 
 ### 11.13 Proceskoppeling: wat de engine aan een taak hangt (2026-11-05)
 
@@ -1567,11 +2191,27 @@ vooraan:
   regelset die las (V3, of het BPMN-/DMN-model). Bestaande herkomst verandert
   dus niet.
 - Elke traceregel krijgt waar het kan `bronElementId` naast `bronGE`: het
-  element-id in het BPMN- of DMN-model, of de uuid van het modelelement in het
-  canonieke model. Een naampad dat over een relatie loopt
-  (`Aanvraag.AanvraagPartij.Partij.PartijNaam`) wijst naar het element aan het
-  eind. Een model dat niet uit de Studio komt, heeft geen uuid's; dan blijft
-  het bij de naam.
+  id van het element zoals de Studio en de tekeningen het kennen
+  (`data-element-id`). Bij BPMN en DMN is dat het element-id in dat model, bij
+  het canonieke model het Studio-id van het modelelement (gegevenselement
+  bijvoorbeeld `GehandicaptenparkeerkaartAanvraag_GpkAanvraagKaart`). Een veld
+  krijgt het id van zijn gegevenselement (de tekening heeft geen element per
+  veld), een enumwaarde dat van haar enumeratie. Een naampad dat over een
+  relatie loopt (`Aanvraag.AanvraagPartij.Partij.PartijNaam`) wijst naar het
+  element aan het eind. Een pad met een naam van vóór een hernoeming (een ouder
+  e-dienstbestand noemt nog `Aanvraag.AanvraagPartij`, nu `Aanvraagpartij`) vindt
+  het element via zijn id; eerst gelden de huidige namen (`studioIdIndex`).
+  De uuid van het modelelement gaat apart mee als
+  `bronUuid`, als het model uuid's heeft (die krijgt het pas bij een V3-export
+  uit de Studio).
+  **Contractwijziging 08-11 (besluit Mark, keuze b):** tot 08-11 was
+  `bronElementId` bij het canonieke model de uuid. Dat bleef leeg in project
+  Inrichten (geen uuid's), en na een hernoeming (GehandicaptenparkeerkaartAanvraag
+  → Gehandicaptenparkeerkaartaanvraag) vond Imprint de elementen niet meer op
+  naam. Een element houdt zijn Studio-id bij hernoemen. Het besluit van 31-10
+  (uuid = identiteit) blijft voor de delta-import en codegen; voor de link naar
+  de tekening telt het Studio-id. Alleen de traceregels veranderen: payload,
+  payloadHash, paden en bestandsnamen blijven gelijk, dus er is geen uitrol nodig.
 
 **Nog niet (uitgesteld, besluit ligt later bij Mark).**
 
@@ -1650,7 +2290,161 @@ artefact overschrijven met `doelVersieRange`; onbekend doel = `*` (geen eis).
 Bronnen (§11.14) krijgen geen bereik, ze worden niet uitgerold. Het
 `OVERZICHT.md` toont per artefact de kolom *Doel* (component + bereik).
 
-### 11.16 Vervolg
+### 11.16 Export uit een Studio-project, en de referentielijst als veldtype (2026-11-08)
+
+**Studio-project als bron.** Besluit Mark 07-11/08-11: de Studio is de bron,
+V3 wordt afgeleid; in het register komen alleen de relevante stukken. Het
+script `scripts/maak_inrichtingsexport.mjs` maakt de hele levering van een
+e-dienst (artefacten, bronnen, OVERZICHT.md; dezelfde stap als de zip uit het
+transformatiepaneel, `voerInrichtingsExportUit`) uit het Studio-project:
+
+```
+OMNIUM_TOKEN=omt_… node scripts/maak_inrichtingsexport.mjs --edienst gpk-edienst.json \
+  --omnium https://omnium.fundament.common-ground-lab.nl --project Inrichten --map Domeinen \
+  --referentielijst aanvraag-aanvraagtypen.json --referentielijst relatiebeheer-partijrollen.json \
+  --bpmn gpk-processen.bpmn-model.json --bpmn gpk-beslissingen.dmn-model.json --uit <map>
+```
+
+- **Rechtstreeks uit Omnium** (Mark 08-11: "het best kijken ze in het model
+  zelf, niet via een export"): het script leest de snapshot en de ops met een
+  persoonlijk API-token (`OMNIUM_TOKEN`, of de naam in `--token-env`; Studio →
+  Gebruikers → Mijn API-tokens), zoals de MCP. Op schijf kan ook:
+  `--project <studio-project.json> [--ops <ops.json>]`.
+
+- **Wat meegaat** (`transformatie/studioProject.js`): de genoemde mappen en
+  domeinen (packages; `--map Domeinen`, `--map Overig/org-geo`, ook een pad),
+  recursief door submappen en door wat onder een element hangt (het diagram
+  GPK onder Gehandicaptenparkeerkaart). Daarbij wat die elementen nodig
+  hebben, langs `bevat`, `compositie`, `generalisatie`, `gebruik` en
+  `relatie`: GE's, ouders, gebruikte gegevenstypen en enumeraties, doelen van
+  relaties. Een connector komt mee als beide uiteinden er zijn. De diagrammen
+  zijn die in de genoemde mappen: met `--map Domeinen` krijgt de bron
+  `logisch-model` van de GPK precies Aanvraag, GPK, Zorg en Partij (geen
+  inrichting, Artefact, Component of het overzicht); 317 kB in plaats van
+  551 kB. De tekening maakt het registratiescript met de render-API.
+- **Snapshot + ops.** Het veld `inhoud` van GET /api/studio/projecten/<id> is
+  een snapshot tot `tot_volgnummer`; latere wijzigingen staan alleen in het
+  ops-log (`…/ops?vanaf=<tot_volgnummer>`, vanaf is exclusief, per pagina
+  zolang `meer`). Het script speelt ze na met `ea/sidecarImport.js`
+  (maakStand → speelOpsNa → bouwWerkbestand), zoals de MCP; met een
+  projectbestand alleen als je `--ops` meegeeft.
+- **`verplicht` uit goType.** Een V3 uit een opgeslagen project mist soms de
+  V3.1-sleutels (`v31Sleutels` ontbreekt in `data.bron`; gemeld aan
+  OMNIUM-UI). De lezer valt dan terug op de V3-regel van de adapter: een
+  goType zonder `*` is verplicht.
+- Met `--model <V3>` werkt het script ook op een V3-bestand (zoals de oude
+  route). De tests lezen een kopie van het project als V3:
+  `fixtures/cg-test/inrichten-domeinen-v3.json` (project Inrichten t/m op
+  3113, map Domeinen); de e-diensten noemen die als `bronmodel` met de hash
+  ervan. Het oude samengestelde model (`omnium-model-cg-test-v3.json`) blijft
+  voor de tests van terugreis, delta-import en binding.
+
+**Referentielijst als veldtype.** Sinds studio 0.34.0 kiest een veld de
+items-relatie van een referentielijst als type (plan Referentielijst-
+instanties §8): `Aanvraag.Aanvraagtype.type` met `$ref: "Aanvraagtype"`, de
+items-relatie AanvraagtypeDefinitie → Referentielijst. De lezer (`v3Graaf`):
+
+- een `$ref` noemt een entiteit of een items-relatie; bij een items-relatie is
+  het doel het item (AanvraagtypeDefinitie). De projectie in de e-dienst mag
+  de relatie of het item noemen;
+- `als: "code"`: zoals een `$ref` naar een entiteit (Partijrol);
+- `als: "ingebed"` (of de e-dienst kiest velden onder het veld): een object
+  met de gekozen velden van het item, onder `naam` uit de projectie; dezelfde
+  vorm als de relatie van §11.15, dus `aanvraagtype: {code, omschrijving}`.
+  Paden: `Aanvraag.Aanvraagtype.type.AanvraagtypeDefinitie.AanvraagtypeGegevens.code`;
+- het formulier zoekt de items onder de naam van de lijst, het item of de
+  items-relatie (`Aanvraagtype` bij AanvraagtypeDefinitie).
+
+**E-diensten (08-11).** Mark zette ook Partijrol om: item PartijrolDefinitie,
+items-relatie Verzoekpartijrol, instantie Verzoekpartijrollen (later ook
+Zaak- en Taakpartijrollen); het aanvraagtype is de GE AanvraagAanvraagtype met
+het veld `type`. De e-diensten volgen: paden
+`Aanvraag.AanvraagAanvraagtype.type.AanvraagtypeDefinitie.AanvraagtypeGegevens.code`
+en `.omschrijving`, projectie `referentielijsten.Aanvraagtype: {als:
+"ingebed", naam: "aanvraagtype"}` en `Verzoekpartijrol: {als: "code"}`; de
+lijst heet in de e-dienst Verzoekpartijrol (testbestand
+`relatiebeheer-verzoekpartijrollen.json`). ZTT-AANVRAAGTYPE herkent het nieuwe
+pad.
+
+Proef 08-11, live uit Omnium op Fundament: formulieren, zaaktype en
+GZAC-bundel gelijk aan de levering van 07-11; objecttypen en dossierschema
+alleen met de nieuwe beschrijving van `aanvraagtype` uit het model.
+
+**Na de rebuild (08-11, schema-versie 6).** FUNDAMENT bouwde het register op
+cg-test opnieuw uit het project Inrichten (versie 28, t/m op 3426). Mark
+hernoemde daarbij ook GE's en entiteiten, en de e-diensten volgen:
+
+| Was | Nu |
+|---|---|
+| AanvraagtypeDefinitie / AanvraagtypeGegevens | Aanvraagtypedefinitie / Aanvraagtypegegevens |
+| PartijrolDefinitie / PartijrolGegevens | Partijroldefinitie / Partijrolgegevens |
+| AanvraagIdentificatie, AanvraagIndiening, AanvraagBijlage | Aanvraagidentificatie, Aanvraagindiening, Aanvraagbijlage |
+| GE AanvraagStatus, enum AanvraagStatus | GE AanvraagAanvraagstatus, enum Aanvraagstatus |
+| GehandicaptenparkeerkaartAanvraag | Gehandicaptenparkeerkaartaanvraag |
+| GpkKaartGegevens / GpkKaartStatus | GpkGegevens / GpkStatus (enum Parkeerkaartstatus) |
+
+- **Referentielijst = instantie.** De e-dienst noemt per lijst de bron (het
+  pad van de item-entiteit), de `instantie` en het `lidmaatschap` (de meervoud
+  van de items-REL):
+  `"Verzoekpartijrol": {"bron": "register: /full/partijroldefinities",
+  "instantie": "Verzoekpartijrollen", "lidmaatschap": "verzoekpartijrollen"}`.
+  `leesReferentielijst` (inrichtingsRegister.js) zoekt het id van de instantie
+  op in `/full/referentielijsten/referentielijsten` (naam onder
+  `referentielijstnamen`) en houdt alleen de items met een voorkomen met dat
+  `referentielijst_id`: zonder afvoer, aanvang uiterlijk op de peildatum, geen
+  einde vóór de peildatum (einde = laatste geldige dag, inclusief; een
+  afgevoerde aanvang of einde telt niet). De opties-route van de API filtert
+  een `$ref` naar een items-REL (nog) niet (400). Een meegegeven bestand is al
+  de lijst en wordt niet gefilterd.
+- **Gegevens-GE.** Het item heeft nu `aanvraagtypegegevens` in plaats van
+  `aanvraagtype_gegevens`; de lader neemt de sleutel die op `gegevens` eindigt.
+- **De property `bijlagen` blijft.** De GE Aanvraagbijlage kreeg het meervoud
+  `aanvraagbijlagen`; zonder meer zou de lijst in objecttype, formulier,
+  documentdefinitie en de BPMN/DMN-pointers `aanvraagbijlagen` heten. De
+  projectie zet `namen: {"Aanvraag.Aanvraagbijlage": "bijlagen"}`, zodat het
+  contract met Open Formulieren, Objecten-API en GZAC gelijk blijft.
+- ZTT-AANVRAAGTYPE herkent ook `…Aanvraagtypedefinitie.Aanvraagtypegegevens.code`.
+
+Proef 08-11, live uit Omnium t/m op 3441 (op 3441 kreeg de relatie
+GpkKaartAanvraag het hernoemde doel; de rebuild t/m 3426 had nog de oude
+naam): formulieren, zaaktype, BPMN, DMN en GZAC-configuratie gelijk aan de
+levering van 08-11 ochtend. De objecttypen en het dossierschema verschillen
+alleen in de beschrijving van `partijen` en de titel van het GPK-schema.
+
+Open: de instantie Aanvraagtypen heeft in het project nog geen domein
+(Verzoekpartijrollen wel: relatiebeheer). De levering haalt de lijsten nog uit
+bestanden; uit het register lezen kan de Studio (haalJson), het script nog niet.
+
+**Generiek behandelen met berichten (08-11, voor de demo).** Mark koos berichten
+in plaats van een call activity (die maakt het dossier in GZAC onexporteerbaar)
+en vroeg de processen direct in het project te zetten. In het project Inrichten
+(ops 4409–4412, via POST …/ops, nooit PUT) staan nu:
+- **Aanvraag oppakken**: na Status Ontvangen zet "Beoordelingsproces bepalen"
+  (`zetVariabelen`) `beoordelingsbericht = gehandicaptenparkeerkaart-beoordelen-gevraagd`,
+  daarna werpt het `behandeling-gevraagd`.
+- **Aanvraag behandelen** (Marks tekening, omgezet): start op
+  `behandeling-gevraagd`, werpt `${beoordelingsbericht}`, wacht op
+  `beoordeling-afgerond` en kiest op `uitkomst`: Stel beschikking op, Wijs af, of
+  "Vraag aanvulling bij klant" (portaaltaak, formulier `aanvulling-gpk`) en terug
+  naar het beoordelen. De pool Klantportaal blijft notatie; de dubbele verborgen
+  verbindingen en het vangende "Taak uitgevoerd (klant)" zijn weg.
+- **Gehandicaptenparkeerkaart beoordelen**: na Aanvraag beoordelen zet
+  "Uitkomst vastleggen" `uitkomst` uit het behandelveld `beoordeling`
+  (toegekend, afgewezen, aanvulling); het einde werpt `beoordeling-afgerond`
+  (correlate op de business key).
+
+De e-dienst noemt de processen als `bron.model: "project:bpmnMotor05"`; het
+script biedt elk niet-canoniek profiel van het project zo aan, de Studio neemt het
+uit de geladen store, en een gekozen bestand met die naam gaat voor (de tests
+gebruiken de kopie `inrichten-bpmn.bpmn-model.json`). Nieuw in de e-dienst: het
+bpmn-artefact en de proceskoppeling `aanvraag-behandelen`, de taakformulieren
+`beschikking-opstellen` en `afwijzing-opstellen` met de behandelvelden
+`beschikkingToelichting` en `afwijzingReden`. De schrijver (regelset bpmn-naar-gzac
+0.8.0, berichten, `zetVariabelen`, pools, portaaltaak) is van OMNIUM-UI. Open: de
+portaaltaak vraagt op cg-test het objecttype taak, objectbeheer en de
+pluginconfiguratie (FUNDAMENT); er is nog geen klantportaal.
+
+### 11.17 Vervolg
 
 1. Formulier: machtigen (gemachtigde + subject) en eHerkenning; de documenttitel
    van een bestandscomponent uit het label (FUNDAMENT 30-10).
@@ -1676,3 +2470,117 @@ Bronnen (§11.14) krijgen geen bereik, ze worden niet uitgerold. Het
    status- en roltypen van het zaaktype als model, zodat een taak er via de
    uuid naar verwijst en de statussen van de zaak uit dezelfde lijst komen als
    die van de aanvraag (Mark 05-11: later).
+
+### 11.18 Werkplaats: generatie, modelvelden en neutraal formulier (2026-11-09)
+
+Drie aanvullingen voor de werkplaats per dienst (Fundament `docs/werkplaats-plan.md` §4A, §5.3, §5.6, §5.8;
+akkoord Mark 09-11). Geen payload van een bestaand artefact verandert; de payloadHash blijft gelijk.
+
+**Generatie aanwijsbaar (§5.6).** `voerInrichtingsExportUit({…, generatie})` zet in `artefactHerkomst` van
+elk artefact en elke bron:
+
+| Veld | Register (ArtefactHerkomst) | Waarde |
+|---|---|---|
+| `generatie` | AN40 | label van de levering; de CLI neemt `--generatie`, anders de naam van de `--uit`-map (bv. `2026-11-08g`) |
+| `studioProjectId` | AN200 | het Studio-project waaruit gelezen is (bij een branch: het afgeleide project) |
+| `totVolgnummer` | Geheel | het volgnummer t/m waar de ops gelezen zijn |
+
+Alleen bekende velden komen mee (een export uit een V3-bestand heeft geen project). OVERZICHT.md noemt ze ook.
+Het register kent de drie velden pas na een modelwijziging plus rebuild (FUNDAMENT); tot dan negeert de
+registratie ze. Twee generaties vergelijk je op `bronElementId` en payloadHash, niet op tijdstippen.
+
+**Modelvelden: gekozen of weggelaten (§5.3).** De bron `edienstmodel` krijgt traceregels (zijn payload blijft de
+e-dienst): per veld van elk gegevenselement, elke relatie en entiteit `regel: "modelveld"`, per enumwaarde
+`regel: "modelwaarde"`, met
+
+- `bronGE` = naampad (`Eigenaar.GE.veld`, `Enumeratie.waarde`), `bronElementId` = Studio-id van het element (een
+  veld heeft geen eigen id);
+- `actie` = `gekozen` als een gegenereerd artefact het leest (een traceregel met dat `bronElementId` en die
+  veldnaam als laatste deel van `bronGE`), anders `weggelaten`. Een enumwaarde is gekozen als een gekozen veld de
+  enumeratie als type heeft (`enumNaam`);
+- `doelPad` = de soorten artefacten die het lezen (`dossierschema, formulier, objecttype`), `-` als geen. Wélk
+  artefact staat in diens eigen traceregels.
+
+Per e-dienst, niet per artefact (INRICHTEN_VIZ: genoeg voor Fase A).
+
+**Neutrale formulierbeschrijving (§5.8, contract 0.1).** Bij elk formulier van de e-dienst maakt de bundel een
+artefact `formulier-neutraal` met dezelfde identifier (`<id>.formulier-neutraal.artefact.json`), formaat
+`omnium-formulier-json`, `doelcomponent: null` (niet uitgerold), `doelVersieRange: "^0.1"`, bronnen
+`edienstmodel` + `logisch-model`. Het komt uit hetzelfde plan als de Open Formulieren-export
+(`transformatie/neutraalFormulier.js`, naast `openformsSchrijver.js`); WordPress/OWC en Nextcloud Forms kunnen er
+later uit volgen. De voorbeeldweergave van de werkplaats (IMPRINT-CORE, `fromNeutraal()`) leest het.
+
+```jsonc
+{
+  "versie": "0.1",
+  "formulier": { "key": "<slug>", "naam": "…", "inloggen": ["digid"], "inleiding": "…", "verzendtekst": "…" },
+  "stappen": [
+    { "key": "<slug>", "titel": "…", "vragen": [
+      { "key": "soort", "label": "…", "hulptekst": "…",
+        "type": "tekst|tekstvak|email|telefoon|getal|datum|datumtijd|vinkje|keuze|bestand|anders",
+        "verplicht": true,
+        "keuzes": [{ "waarde": "bestuurder", "label": "Bestuurder" }],   // keuze
+        "keuzeWeergave": "rondjes|lijst",                                // keuze: enum → rondjes, referentielijst → lijst
+        "voorwaarde": { "vraag": "<key>", "gelijkAan": true, "toon": false }, // toon ontbreekt = tonen als …
+        "tekst": { "maxLengte": 200, "patroon": "…" },
+        "getal": { "decimalen": 0 },
+        "bestand": { "typen": ["image/jpeg"], "verkleinTot": { "breedte": 600, "hoogte": 800 }, "titel": "Pasfoto" },
+        "bron": { "pad": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.soort", "elementId": "<Studio-id>" },
+        "formio": "<type>"                                               // alleen bij type anders
+      } ] }
+  ]
+}
+```
+
+Regels: optionele eigenschappen ontbreken, nooit `null`; de volgorde is die van de inwoner; `gelijkAan` houdt het
+type uit de e-dienst (een vinkje: `true`); `inleiding` en `verzendtekst` komen uit `inleiding`/`verzendtekst` van
+het formulier in de e-dienst. De traceregels hebben `doelPad` = `/stappen/i/vragen/j`, en `bron.elementId` is
+altijd gelijk aan het `bronElementId` van die traceregel. Een groep met geneste vragen (`type: "groep"`,
+`vragen[]`) volgt als de GZAC-schermen neutraal worden.
+
+### 11.19 Het e-dienstformulier als FormulierDefinitie (2026-11-10)
+
+Besluit Mark 10-11 (Fundament `docs/werkplaats-plan.md` §5.11): de stappen en vragen van een
+e-dienstformulier staan niet meer in de e-dienst-JSON (`formulier.stappen`) maar in een Omnium
+**FormulierDefinitie** (FD) in het Studio-project, Studio-profiel `formulierdiagram` (het diagramtype heet `formulier`, het profiel in het project `formulierdiagram`; ops gaan naar store `model:formulierdiagram`), in een map per e-dienst
+(`E-diensten/<dienst>`). De werkplaats bewerkt die FD per vraag (op de branch van de dienst); de
+generator leest hem. Het FD-formaat met de uitbreidingen voor e-diensten (stap, key, verplicht,
+elementId, vorm `bestand`, invoegen) staat in `FORMULIERDEFINITIES.md` §2.6 (OMNIUM-UI, studio 0.37.0).
+
+**In de e-dienst** wijst het formulier naar de FD in plaats van stappen te noemen:
+
+```json
+{ "identifier": "gehandicaptenparkeerkaart-aanvragen", "soort": "formulier", …,
+  "formulierDefinitie": { "model": "project:formulierdiagram", "code": "gehandicaptenparkeerkaart-aanvragen" },
+  "inloggen": ["digid"], "registratie": { … } }
+```
+
+Naam, inloggen en registratie (vaste waarden, uit de inlog, bij afronden, variabelen van Open
+Formulieren) blijven in de e-dienst: dat zijn instellingen van het doel, geen vorm van het formulier.
+
+**Lezen** (`transformatie/fdFormulier.js`): `fdsUitProfiel` splitst het profiel per formulier
+(op `code`), `formulierModelNaarLayout` (profiel-adapter) geeft de layout, `losInvoegingenOp`
+(`shared/formulierInvoegen.js`) voegt sjablonen in, en `fdNaarStappen` maakt er de stappen van die
+formulierGraaf al kent. `voerInrichtingsExportUit({…, formulierDefinities})` vervangt de stappen
+vóór het genereren; het e-dienstmodel (de bron) is dan de e-dienst mét die stappen. CLI en
+Studio-activiteit lezen de FD's uit het project, net als de processen (`project:<profiel>`).
+
+| FD | e-dienst (stappen) |
+|---|---|
+| `stap {key, label}` | stap `{slug, naam}`; zonder stappen is het hele formulier één stap |
+| `veld {key, label, beschrijving, verplicht, elementId, veld}` | vraag `{key, label, toelichting, verplicht, veld}`; `veld` = naampad uit **elementId** + veldnaam |
+| `conditioneel {conditie: {veld, op: "==", waarde}, dan}` | `toonAls {<key van dat veld>: waarde}` op elke vraag erin |
+| `lijst {bron, min: 1, max: 1}` met vaste rij-waarden | de vragen erin op rij 0 (zo wijst de FD de bijlage "pasfoto" aan) |
+| vorm `bestand` + `vormConfig {accept, resizeTo, documentTitle}` | `component: "file"`, `bestand {typen, verkleinTot, registratie.titel}` |
+| vorm `text-area` / `radio-group` / `combobox` | `component` textarea / radio / select |
+
+Wat het e-dienstformulier nog niet kent, meldt de lezer: een voorwaarde met een andere operator dan
+`==` (FD-CONDITIE), een lijst met meer dan één rij (FD-LIJST, herhaalbare groep), een vaste waarde
+buiten een lijst (FD-VAST), een element zonder elementId (FD-ELEMENT); een FD die de e-dienst noemt
+maar die er niet is, is een fout (FD-ONTBREEKT). Het veldpad in de FD (`ENT.rol.veld`, rol =
+JSON-rolnaam = meervoud van het GE) is leesbaarheid; een geërfd GE staat onder zijn eigenaar
+(`Aanvraag.aanvraagbijlagen.documentUrl`, BACKEND 10-11). De identiteit is `elementId`.
+
+**Omzetten** (eenmalig, en de toets): `stappenNaarFd(keuzes, {core, studioIds})` maakt van de
+stappen van een e-dienst een FD-layout. Voor GPK geldt: stappen → FD → stappen is gelijk, en de
+export uit de FD geeft voor elk artefact dezelfde payloadHash als uit de JSON (`fdFormulier.test.js`).

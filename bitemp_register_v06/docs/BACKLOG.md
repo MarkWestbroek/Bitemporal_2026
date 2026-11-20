@@ -3,12 +3,19 @@
 ## Hoge prioriteit (Mark, 14-10-2026)
 
 Bovenaan op verzoek van Mark. Volgorde van bouwen: help → kennismakingstour → meldingen; AI
-daarna (of tussendoor).
+daarna (of tussendoor). **10-11: LIJN-1 (lijnen tekenen) en TRANS-1 (transformaties als
+configuratie) erbij, met hogere prioriteit** (Mark).
 
 | Id | Onderwerp | Stand |
 |---|---|---|
+| LIJN-1 | **Het tekenen van lijnen** (Mark 10-11, hoge prioriteit). Eerst kijken wat er misgaat en waar, dan kiezen. Bekend: (a) rechte lijnen lopen dwars door kaarten (§36, "Lijnen die door kaarten lopen"); (b) lijnen in dezelfde kolom gaan door een element heen (LAYOUT-2b); (c) aanhechtpunten en lijnvorm verschillen tussen het canvas en de server-tekenaar, terwijl het plan "Eén tekenaar" één weergave vraagt; (d) orthogonaal routeren met omwegen om elementen heen is een kandidaat, per profiel of diagramtype aan of uit (M2), zodat een sequence- of DMN-diagram zijn eigen lijnen houdt. Stap 1: een rondgang met Mark over de diagrammen waar het nu lelijk is (architectuur-project, BPMN, canoniek), met schermafbeeldingen; daarna een plan | open, hoge prioriteit |
+| TRANS-1 | **Transformaties als configuratie, niet als code** (Mark 10-11, hoge prioriteit): regelsets (Mermaid, BPMN-/DMN-XML, ODRL, de inrichtingsartefacten objecttype/zaaktype/formulier/dossier, …) staan nu als `.js`-bestanden in de broncode (`*Regels.js`), en een nieuwe of gewijzigde afbeelding vraagt een release. Doel: bekijken, proefdraaien en bewerken in de UI, en bewaren in het register als configuratie — bitemporeel, met historie en replay. Ontwerp ligt er: `TRANSFORMATIES.md` §9 (regelset als JSON-drager, de entiteit `Transformatie` in het configuratiedomein, de live view "Transformaties" in de Studio, volgorde in §9.5). Open beslissing uit §9.0: regelsets leven waar de profielen (M2) leven, dus dit hangt samen met profielen in het register. Code blijven de lezers, schrijvers en de generieke toepasser | **stap 1 gebouwd 18-11** (activiteit *Transformaties*: tien regelsets bekijken, zeven met regels in woorden, vier proef te draaien; `TRANSFORMATIES.md` §9.6). **Bijgesteld 18-11 (Mark): transformaties worden modelelementen in het profielenproject (PROF-1), geen bestanden; nieuwe volgorde in §9.5.** **Stap 2 gebouwd 18/19-11**: het profiel *Transformatie* (een M2, geen deel van het M3; Mark 19-11, §9.0) en de omzetting regelset ↔ model zonder verlies (`diagramprofielen/transformatie/`, `transformatie/regelsetModel.js`, §9.8); ingebouwde regelsets laden en aanmelden bij de catalogus (vindplaats model). Open, hoge prioriteit: stap 3 (profielenproject, = PROF-1 stap 1), stap 4 (catalogus laadt uit het project, transformaties laden via de catalogus), stap 5 (bewerken als modeloperaties), en de proefbron voor de samengestelde regelsets. Was: eerste stap: §9.5 stap 1 (live view als lezer over de ingebouwde regelsets) en stap 2 (regelset als JSON-bestand) |
+| PROF-1 | **Profielen (M2) als project** (Mark 10-11). **Naam (Mark 18-11): het sidecar-project** — het project met de M2's en de transformaties, half vastgegroeid aan de tool: zonder profielen valt de tool om, zonder transformaties werkt hij beperkt. Een profiel is ook gewoon een model: de Profiel-ontwerper tekent het al (ElementType ◆ CompartmentType ◆ FieldType, verbindingsregels; `profielOntwerp.js`, heen en terug), maar een eigen profiel staat nu alleen in de browser (localStorage). Doel: een **profielenproject** met een map per profiel, zodat serveropslag, live samenwerken, historie, kopiëren/plakken en branches er vanzelf bij komen; een branch is dan een conceptversie van een profiel en mergen het uitbrengen (modellen veranderen niet mee met elk concept). Hooks, resolvers en adapters blijven code, op id aangewezen (zelfde scheiding als TRANS-1; **besluit Mark 18/19-11: de regelsets komen in dit project als modellen in het profiel Transformatie**, een optioneel M2, met bron en doel als kruisverbanden naar de profielen — `TRANSFORMATIES.md` §9.0 en §9.8). Het echte werk: de Studio laadt één project tegelijk (één set stores, één sync, één outbox); een tweede project ernaast vraagt een eigen set. Tussenstap: de profielenmap alleen-lezen mee laden (past bij "profielen alleen-lezen voor de modelleur", besluit Mark 16-10). **Gemeten 19-11:** alle 27 profielen als ontwerp waren 42.584 elementen (14 MB), waarvan 40.996 van ArchiMate: elke relatie tussen elk paar typen, één verbindingsregel per paar. ArchiMate heeft daarom een abstract basistype `archimate-element` gekregen met de elf relaties daarop (Mark 19-11; profiel 1.1.0); nu 1.726 elementen en 574 kB voor alles samen, dus het past in een project. Mocht ooit "alles mag, behalve" nodig zijn: een constraint "mag niet" op een regel (Mark 19-11; nu nergens nodig). **Volgorde (akkoord Mark 19-11, na overleg met M3-MOF):** de ontwerptaal ís het M3 (een M2 is een model in M3, zoals een M1 een model in M2 is), dus (a) de tekentaal van het Profiel-ontwerp wordt uit `types/m3.js` gegenereerd, met de profielwaarden in een eigen naamruimte en de M3-namen (nu 16 van de 51 eigenschappen van ElementType, deels omgedoopt); M3-MOF levert de indeling (`studio/metamodellen/indeling.js`) en het pakket Transformatie in het M3; (b) de rondreis descriptor → ontwerp-model → descriptor wordt **exact** voor alle 27 profielen, met code op id; (c) export naar het sidecar-project: profielen, transformaties, daarna de weergaven (vormen, iconen als SVG, shape-sets); (d) de tool laadt uit het project in plaats van uit `.js`-bestanden, met een duidelijke fout als een code-id ontbreekt; (e) een projectbrowser op het sidecar-project in de activiteiten Profielen en Transformaties (de tweede boom). Doel: een hele profielinrichting kan naar een instantie van de tool. **(a) en het gegevensdeel van (b) gebouwd 20-11:** de ontwerptaal wordt uit `m3.js` gegenereerd (`studio/activities/ontwerptaal.js`, M3-namen achter `m3:`, dekkingstest), en de rondreis is voor alle gegevens van de 28 profielen exact; wat overblijft is code (115: hooks als functie, resolvers, eigen layouts), de stap "code op id". STUDIO.md "De ontwerptaal is het M3". **Meetlat voor (b), gebouwd 19-11:** `studio/activities/profielRondreis.js` + `render-svc/profielRondreis.*` (`npm run profielrondreis`); stand 19-11: 76 soorten verschil, 1.713 in totaal. De test faalt als het ontwerp meer verliest dan vastgelegd, en vraagt bijwerken als het beter wordt. Code die code blijft: hooks (ca. 150 in 14 soorten, ruim de helft `edgeLabels`), eigen invoervelden, resolvers, vormtekenaars, lezers en schrijvers. Eerdere stappen: (1) ingebouwde profielen als ontwerpdiagram exporteren naar een profielenproject; (2) eigen profielen uit dat project laden in plaats van uit localStorage; (3) het tweede project als parallelle view in de boom. **Gedaan 11-11 (stap 0):** elk profiel heeft een `versie` en het project noteert per profiel de versie waarmee het is bewaard (`profielVersies`; melding bij een nieuwer project, bewaking in render-svc; STUDIO.md "Profielversie in het project"). Met het profielenproject wordt die verwijzing "profiel X, versie N uit dat project": een uitgebrachte versie is een vast punt dat het register altijd kan teruggeven, beter dan insluiten. Keuze Mark 11-11: M1 en M2 blijven apart (één actief project; het profielenproject open je als gewoon project, eventueel in een tweede tab); stap 3 alleen als twee tabs te krap blijken | open (stap 0 gedaan 11-11); hangt samen met TRANS-1 en KLEM-1 |
+| KLEM-1 | **Klembord over tabs en projecten** (Mark 11-11). Kopiëren en plakken van elementen (`_klembord` in `maakDiagramActiviteit.jsx`) en van hele diagrammen (`_diagramKlembord` in `modellerenActivity.jsx`) leeft nu in het geheugen van één tab. Zet de inhoud (elementen, relaties, posities, profiel-id, profielversie, bronproject) op een gedeelde plek voor dezelfde Studio (localStorage of BroadcastChannel; het systeemklembord vraagt toestemming), zodat je van project 1 in de ene tab naar project 2 in de andere plakt. Dat is de goedkope vorm van "meer projecten tegelijk"; een tweede project in de boom (zoals Archi) vraagt een tweede set stores, sync en outbox. **De uuid-keuze bij het plakken:** *als hetzelfde ding* (uuid blijft; bestaat hij al in het doelproject, dan bijwerken of conflict, zoals de V3-delta-import) voor de gedeelde kern die in beide projecten hetzelfde element moet zijn, of *als kopie* (nieuwe uuid's, zoals "plakken met kopieën" nu). Regel: dezelfde uuid betekent hetzelfde ding (uuid = identiteit, 31-10). Plakken blijft binnen dezelfde taal; verschilt de profielversie van bron en doel in major, dan weigeren **Gebouwd 11-11:** `studio/klembord.js` (klembord in localStorage met inhoud; keuze "zelfde element" of "kopie" voor elementen en diagrammen; conflict bij zelfde id met andere uuid; STUDIO.md "Klembord over projecten en tabs"). Niet gebouwd: bijwerken van een bestaand element vanuit het klembord (bestaande blijven staan), en kruisverbanden reizen niet mee | gebouwd 11-11 |
+| TAB-1 | **Werkkopie per tab of per project** (gevonden 11-11 bij KLEM-1). De werkkopie van de Studio is per browser: de modellen staan in IndexedDB onder `studio05-<profiel>` en de projectidentiteit in localStorage onder `studio-modelleren`, zonder project-id in de sleutel. Twee tabs met twee verschillende projecten schrijven dus naar dezelfde plek; na herladen kan een tab de identiteit van het ene project met modellen van het andere krijgen, en een snapshot stuurt dat mengsel naar de server. Niet nagelopen hoe de Studio zich dan precies gedraagt; wel dat er geen bewaking is. Opties: (a) de opslagsleutels per project-id; (b) bij het laden en vóór een snapshot controleren dat de bewaarde projectidentiteit die van deze tab is, en anders eerst van de server ophalen; (c) een tweede tab met een ander project waarschuwen (BroadcastChannel). Nodig voordat "twee tabs, twee projecten" een aanbevolen werkwijze wordt **Nagespeeld en opgelost 11-11 met (a):** na herladen had tab 1 de naam van project twee met de inhoud van project één, ook in wat een snapshot stuurt. De werkkopie is nu per project (`<basis>::<projectId>`), een tab onthoudt zijn project in sessionStorage, de oude werkkopie verhuist één keer mee, en werkkopieën ouder dan 30 dagen worden opgeruimd (STUDIO.md "Werkkopie per project"; e2e 62). Open: twee tabs op hetzelfde project delen één werkkopie; een lijst "lokale werkkopieën" om er zelf een te openen of weg te gooien; een projectwissel terwijl de stores nog laden is niet afgedekt | opgelost 11-11 (a); rest open |
 | AI-1 | **MCP-API voor Omnium** | in uitvoering: stap 1 gebouwd 14-10 (persoonlijke API-tokens + `tools/omnium-mcp` met meldingen en projecten, `.mcp.json`); stap 2 gebouwd 14-10: modellen lezen en wijzigen (`modeltalen`, `project_bekijken`, `model_wijzigen` — zelfde regelset en toepasser als de assistent, als projectsync-operaties); volgende: MCP op afstand (HTTP) |
 | AI-2 | **AI-assistent in context (rechtsklik in de projectboom)** | in uitvoering: stap 1 + 1b gebouwd 14-10 (rechtsklik op map of element → gesprek over de map: meerdere talen, submappen, bestaande elementen, doorpraten na Toepassen; velden); stap 2 gebouwd 16-10: vanaf het canvas (rechtsklik op een element of het lege vlak — nieuwe elementen komen op het open diagram) en weghalen (`verwijderen`: element met relaties uit model, diagrammen en boom; ook via de MCP); volgende: bestaande elementen verplaatsen, nieuw diagram passend in beeld; zie `plans/2026-10-14 AI-hulp …` |
+| AI-3 | **Sequence via `model_wijzigen`: berichten vouwen samen** (wens ARCHITECTUUR via GQL-ODRL-EXEC, akkoord Mark 08-11) | gebouwd 08-11: `controleerPlan` ontdubbelt op type, paar én naam; een taal met `assistent.herhaling` ontdubbelt niet en met `assistent.zelfVerbindingen` mag een verbinding naar zichzelf (sequence: beide; `profielen.json` opnieuw gegenereerd). Punten en activaties voor berichten uit een plan bestonden al (06-11, `sequence/plaatsUitPlan.js`); de MCP zegt nu welke code hij draait (`tools/omnium-mcp/codestand.mjs`: commit bij het starten vs. nu, in `omnium_wie_ben_ik` en als waarschuwing boven `model_wijzigen`). Zelf herladen doet hij niet: herstarten. |
 | BOOM-1 | **Elementen leven in de projectboom** (geen losse elementenlijst meer; Mark 14-10: "vanzelf waar de context is: het diagram") | stap 1 + 2 gebouwd 14-10: boomregel `volgDiagram` — een niet-ingedeeld element volgt het eerste geplaatste diagram waarop het staat; bij lokale wijzigingen (tekenen, slepen, import), bij het plaatsen van een diagram en bij het laden (migratie). Stap 3 gebouwd 15-10: M3 `ElementType.uitwerking` — een use case (collaboratie, actie/aanroep, subproces, toestand, requirement) is ouder in de boom: diagrammen en elementen hangen eronder (slepen, assistent/MCP via `map`, dubbelklik opent de eerste uitwerking). Stap 4 gebouwd 16-10: de elementenlijst onderin toont alleen wezen (anders "alle elementen staan in de boom"), onder "Niet ingedeeld" alleen profielen met zwervende diagrammen plus één ＋, `uitwerking`/`gedragsVerwijzing` als vinkje in de profiel-ontwerper. Open: de elementenlijst helemaal weg zodra ook importen en de EA-lezer alles plaatsen |
 | ERFT-1 | **Overerving als modelgegeven na een V3-import** (FUNDAMENT/Mark 06-11, project Inrichten op cg-test: `GehandicaptenparkeerkaartAanvraag.erft = "Aanvraag"` stond na de import alleen als diagramlijn `gen-…` met `bron.isGeneralization` op de twee import-diagrammen; een nieuw diagram met beide entiteiten toont geen overerving, en de export verliest hem zodra die diagrammen weg zijn). Oorzaak: de heenreis (`store/adapters.js` → `canoniek-uml/adapter.js`) maakt van `erft` een presentatie-edge per diagram, niet een connector `generalisatie`, net als composities vóór 15-09. Voorstel: heenreis → `generalisatie`-connector (één per `erft`, getekend op elk diagram waar beide staan), plus een migratie die oude `isGeneralization`-edges vouwt tot connectoren (zoals `vouwOudeComposities`); de terugreis leest connectoren al | gebouwd 06-11 (`afgeleideConnectoren.js`, branch feat/erft-gebruik) |
 | GEBR-1 | **«gebruikt» naar een referentielijst-item (RLI)** (Mark/FUNDAMENT 06-11, doorloop model: AanvraagPartij.partijrol is van type RLI Partijrol). (a) **Automatisch**: de Studio legt nu nergens vanzelf een «gebruikt»-lijn bij het kiezen van een veldtype — ook niet voor enumeratie of gegevenstype; zulke lijnen komen alleen uit de V3-heenreis (`store/adapters.js`, incl. ref-items). Voorstel: een veldtype naar een enumeratie/gegevenstype/RLI legt (of hergebruikt) een `gebruik`-connector van het element naar dat type, en haalt hem weg als geen veld het type meer gebruikt; getekend op elk diagram waar beide staan. (b) **Handmatig**: `gebruik` staat RLI als doel al toe; vanaf een **relatie die als lijn met anker** getekend is (AanvraagPartij) weigert het canvas een nieuwe lijn — bron moet het anker/de doos van de relatie kunnen zijn. V3-export ongewijzigd (integer met `$ref`) | gebouwd 06-11 (`synchroniseerGebruik`, hook `magVerbinden`; branch feat/erft-gebruik) |
@@ -1890,7 +1897,8 @@ tekenkeuzes: `docs/RENDER_API.md`.
     vormfamilies; zie RENDER_API). **Vormtrouw komt later**, via vormen als SVG-sjablonen in het M2
     (plan OMNIUM-UI). Open: de CORS-lijst (`routes/addroutes.go`) staat vast, dus een los scherm op
     een ander adres kan de route nog niet vanuit de browser aanroepen; eigen profielen uit de ontwerper.
-  - **Lijnen die door kaarten lopen** (rechte lijnen). Eventueel orthogonaal routeren.
+  - **Lijnen die door kaarten lopen** (rechte lijnen). Eventueel orthogonaal routeren. Opgepakt
+    als **LIJN-1** (hoge prioriteit, bovenaan).
 
 ## 37. GraphQL-schema-profiel (M2) op de diagram-motor (2026-10-02)
 
@@ -2030,7 +2038,9 @@ referentielijstinstantie (niet `id`: dat is op GE/relatie al een edge-id).
 - Identiteit binnen de tool (zandbakken, experimenten, voorstellen naast elkaar; delta, merge);
   besluit Mark 31-10. Artefacten verwijzen **niet** naar de uuid, maar op naampad.
 - Bedacht bij een V3-export uit de Studio (`uuids.js`, `vulUuids`), nooit bij een import;
-  daarna stabiel. De delta matcht eerst op uuid (een hernoeming wordt "gewijzigd · naam"),
+  daarna stabiel. **Sinds projectformaat 4 (15-11)** vult de Studio ze zelf aan, na het openen en na
+  elke eigen wijziging, afgeleid (uuid v5; `studio/uuidAanvulling.js`); voor bestaande projecten op
+  een server: `scripts/projecten-uuids-aanvullen.mjs`. De delta matcht eerst op uuid (een hernoeming wordt "gewijzigd · naam"),
   dan op het uit de namen afgeleide id.
 - ✅ **BACKEND (31-10):** `UUID string json:"uuid,omitempty"` op V3Entiteit, V3Gegevenselement,
   V3Relatie, V3Veld, V3Enum, V3Datatype en V3ReferentielijstInstantie (`model/v3_format.go`); de
@@ -2079,7 +2089,67 @@ DMN-artefact (`aanvraag-ontvankelijk`). De exportstap kan het DMN-model al kieze
 DMN-modellen" neemt meerdere bestanden), maar e2e 37 gaf alleen het BPMN-bestand mee ("9 van 10
 artefacten gemaakt, 1 mislukt"). De test geeft nu ook `gpk-beslissingen.dmn-model.json` mee.
 
-## 41. Modelpaden: één notatie, en wat de Studio nog niet kent (2026-11-07)
+## 41. Simulatie van BPMN en DMN met cm-objecten (2026-11-13)
+
+Ontwerp en stand: `docs/plans/2026-11-12 Simulatie van BPMN en DMN met cm-objecten (ontwerp).md` (§8 vragen, §10
+stand, §11 vervolg). Fase 1 (de kern zonder scherm, `web/vite/src/simulatie/`) en fase 2 (de activiteit
+Simulatie, STUDIO.md) zijn gebouwd op de branch
+`claude/simulatie-bpmn-dmn-cm`; de vijf GPK-scenario's van FUNDAMENT slagen als test. Daarbij: CEL is de
+expressietaal in het BPMN- en DMN-model, JUEL en FEEL zijn uitvoer (`transformatie/celOmzetting.js`,
+TRANSFORMATIES §11.12).
+
+Open:
+
+- Het scherm: een startformulier naar het cm-type (nu JSON), de vulwijze met knoppen, twee open gaten tegelijk,
+  en op het BPMN-canvas een verwijzing naar de lopende run.
+- Objecten van een run als objectdiagram in plaats van JSON (ontwerp §11.2; hangt aan vraag 14, de cm-vorm).
+- GPK in vier processen (ontwerp §11.6, besloten en in de simulatie gebouwd 13-11): de BPMN-export van
+  signaalnaam (`signalRef`), filter en kandidaatgroep (`candidateGroups`), en een signaal of een
+  zaken-notificatie als trigger in GZAC (regelset bpmn → GZAC; TRANSFORMATIES via FUNSIM). Een router-proces als
+  tweede luisteraar in het voorbeeld. De nieuwe velden brachten het profiel bpmnMotor05 naar versie 1.1.0
+  (minor, alleen uitbreiding; `render-svc/profielVersies.vast.json` bijgewerkt).
+- "Naar CEL" (JUEL-condities omzetten) zit nu in Simulatie; een vaste plek bij de BPMN-eigenschappen of de
+  modelcontrole ligt meer voor de hand (Mark 14-11: "zit een beetje verstopt, goed voor nu").
+- Een run als sequence diagram, en daarna een sequence diagram naspelen en vergelijken (ontwerp §11.3).
+- De vragen 1, 3 tot 6 en 8 tot 14 uit het ontwerp; vraag 12 (Beslissing en beschikking als cm-objecten) na het
+  binnenhalen van main.
+- Het Studio-project Inrichten op omnium.fundament omzetten naar CEL (afspraak met FUNDAMENT).
+- `zetVariabelen` en de berichtnaam naar CEL, met de aanroep van de GZAC-bean in de regelset (`bpmnGzacRegels.js`).
+- FEEL → CEL bij de DMN-import. (JUEL → CEL bij de BPMN-import en de knop Naar CEL: gedaan 13-11.)
+- Fase 3: ketens met een andere partij (kopie, Berichttype en Procescontract), de semi-permanente store.
+
+## 42. Referentielijst-instanties: richting van de items-relatie, binding en domein (2026-11-07)
+
+Bij het indelen in domeinen bleek `register` aan `np-loc` te hangen via `AdellijkeTitelsTitel`
+(CODEGEN §12). Oorzaak: de items-relatie is een kind van `Referentielijst` (sleutel
+`referentielijst_id + rel_id`) en krijgt diens domein, zodat de pijl omlaag wijst;
+`VoegOnderliggendGEToe` compenseert dat maar vuurt niet (de codegen leest `V3Relatie.Domein` niet).
+Daarnaast bestaat de referentielijst-instantie alleen op M1: geen systeemnaam op de tabel, geen
+seed, geen afgedwongen binding (D5/R4). **Besluit Mark 07-11:** richting omdraaien (item → lijst,
+REL in het domein van het item), instantie echt maken (seed via de registratieflow, systeemnaam ↔
+id, 422 bij verkeerde `referentielijst_id`, `domein` in V3), meerdere lijsten per item-type als
+meerdere RELs. Plan met zeven stappen:
+`plans/2026-11-07 Referentielijst-instanties — richting, binding en domein (plan).md`. Na de demo
+van 09-11, vóór de rebuild uit het Studio-project (stap 1 raakt de Studio).
+
+## 43. Kolomnaam van datumvelden wijkt af van andere velden (2026-11-18)
+
+De codegen geeft een veld van type `Date` een expliciete bun-tag met de veldnaam zoals hij in JSON
+staat (`cmd/codegen/conventions.go`, `bun:"<naam>,type:date"`). Andere velden hebben geen tag en
+krijgen van bun de snake_case-naam. Een veld `uitgebrachtOp` heet als datum dus `"uitgebrachtOp"`
+(met hoofdletter, altijd tussen aanhalingstekens in SQL) en als tekst of tijdstip
+`uitgebracht_op`. Gevonden op cg-test door FUNDAMENT: toen zulke velden van tekst naar datum
+gingen, kwam er een tweede kolom naast de oude te staan.
+
+Het werkt wel: de API leest en schrijft de datumkolom. De gevolgen zijn een inconsistente
+naamgeving en een vervallen tekstkolom na een typewijziging.
+
+**Besluit Mark 18-11: nu laten staan.** Rechtzetten betekent in elk bestaand register kolommen
+hernoemen (alle datumvelden met een naam van meer dan één woord), in één stap met de codegen.
+Open: of en wanneer; een nieuw register zou het zonder migratie goed kunnen krijgen. Zie ook
+`docs/KOLOMTYPEN.md`.
+
+## 44. Modelpaden: één notatie, en wat de Studio nog niet kent (2026-11-07)
 
 Plan: `docs/plans/2026-11-07 Toegangsspraak rechtstreeks uitvoeren — verzoekzijde, residu naar SQL en
 loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met conformiteitstoets.
@@ -2112,4 +2182,3 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   (geen entiteitstabel); twee velden van de betrokkene in één vergelijking; tekstoperatoren naar SQL. Zie het plan §3–4.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
-

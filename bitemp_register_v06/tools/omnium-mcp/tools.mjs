@@ -7,6 +7,7 @@
 //
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
+import { codeStand, codeStandTekst } from "./codestand.mjs";
 import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
@@ -44,11 +45,12 @@ function meldingLang(m) {
 export const TOOLS = [
   {
     name: "omnium_wie_ben_ik",
-    description: "Met welke Omnium-gebruiker en rol deze MCP-server werkt, en tegen welke instantie.",
+    description: "Met welke Omnium-gebruiker en rol deze MCP-server werkt, tegen welke instantie, en welke code hij draait (met een waarschuwing als de repo verder is: dan herstarten).",
     inputSchema: { type: "object", properties: {} },
     async run(api) {
       const me = await api.get("/api/auth/me");
-      return tekst(`Ingelogd als ${me.gebruikersnaam} (rol ${me.rol}) op ${api.basis}.`);
+      return tekst(`Ingelogd als ${me.gebruikersnaam} (rol ${me.rol}) op ${api.basis}.
+${codeStandTekst()}`);
     },
   },
   {
@@ -175,7 +177,7 @@ export const TOOLS = [
       "Maak of wijzig modellen in een map van een Studio-project met een plan (JSON), gecontroleerd tegen de modeltalen. " +
       "Standaard alleen een voorstel; met toepassen: true gaat het als projectsync-operaties naar de server en zien open Studio's het live. " +
       "Plan: {uitleg, diagrammen: [{sleutel, taal, naam, map?} | {sleutel, bestaand: <diagram-id>, naam?}] (naam bij bestaand = diagram hernoemen), " +
-      "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?}], verwijstNaar?: <diagram-id of sleutel>}] (velden = attributen of enumeratiewaarden; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
+      "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?, verplicht?, nieuweNaam?}], verwijstNaar?: <diagram-id of sleutel>}] (velden = attributen of enumeratiewaarden; een veld met een bestaande naam wordt gewijzigd: geef dan alleen wat verandert — verplicht true/false, type, nieuweNaam; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
       "connectoren: [{type, bron, doel, naam?, eigenschappen?}] (bron/doel = sleutel van een nieuw element of id van een bestaand), " +
       "verbanden: [{van, naar, soort: komt voort uit|heeft te maken met|genereert|realiseert}] (tussen talen), " +
       "opstelling: [{diagram, actie: naast-elkaar|boven-elkaar|verdeel-horizontaal|verdeel-verticaal|links|rechts|boven|onder|automatisch, of een layout van de taal (modeltalen; bv. canoniek: gelaagd, gelaagd-lr, hierarchisch), elementen?}], " +
@@ -197,7 +199,11 @@ export const TOOLS = [
     },
     async run(api, { project, map, plan, toepassen = false }) {
       const uit = await wijzigModel(api, { project, map, plan: typeof plan === "string" ? JSON.parse(plan) : plan, toepassen });
-      return tekst(wijzigingTekst(uit, toepassen));
+      // AI-3 (08-11): draait deze server oude code, zeg dat erbij (07-11 gaf dat lege sequence-diagrammen).
+      const stand = codeStand();
+      return tekst(`${stand.verouderd ? `${codeStandTekst(stand)}
+
+` : ""}${wijzigingTekst(uit, toepassen)}`);
     },
   },
 ];

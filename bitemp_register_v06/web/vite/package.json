@@ -1,7 +1,7 @@
 {
   "name": "bitemporal-viz-react",
   "private": true,
-  "version": "0.33.0",
+  "version": "0.47.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/ensure-local-deps.mjs",
@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --import ./test/register-aliases.mjs --test 'src/**/*.test.js'",
+    "metamodellen": "node --import ./test/register-aliases.mjs scripts/genereer-metamodellen.mjs",
     "importeer-qea": "node --import ./test/register-aliases.mjs scripts/importeer-qea.mjs",
     "test:e2e": "playwright test",
     "test:e2e:studio": "playwright test tests/e2e/[12]*-studio-*.spec.js",

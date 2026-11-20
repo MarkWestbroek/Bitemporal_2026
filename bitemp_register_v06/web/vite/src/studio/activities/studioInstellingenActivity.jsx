@@ -32,6 +32,7 @@ import ExportInstellingen from "../ExportInstellingen.jsx";
 import SamenwerkenInstellingen from "../SamenwerkenInstellingen.jsx";
 import SneltoetsenInstellingen from "../SneltoetsenInstellingen.jsx";
 import useStudioStore from "../useStudioStore";
+import { useMagUuidsZien } from "../uuidZichtbaar.js";
 
 /** Taakbalk-voorkeuren: eigen tooltips (naam + uitleg) aan/uit. */
 function TaakbalkInstellingen() {
@@ -49,18 +50,22 @@ function TaakbalkInstellingen() {
     </label>
   );
 }
-import { TRACE_TYPEN, TraceGlyph } from "./koppelingenActivity.jsx";
+import { useKoppelsoorten, TraceGlyph } from "./koppelingenActivity.jsx";
 import { vraagNaam, vraagBevestiging } from "../naamDialog.jsx";
 
-/** Legenda van de trace-relatiesymbolen (beide richtingen). Nu vast; later bewerkbaar. */
+/**
+ * Legenda van de trace-relatiesymbolen (beide richtingen), voor de soorten van het huidige
+ * project. Bewerken: zijbalk van Koppelingen (soortenlijst per project, 07-11).
+ */
 function KruisverbandSymbolen() {
+  const soorten = useKoppelsoorten();
   const cel = { display: "flex", alignItems: "center", justifyContent: "center", width: 46, height: 30, border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 6, color: "var(--s-fg)" };
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: "6px 14px", alignItems: "center", fontSize: 13, maxWidth: 420 }}>
       <div style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)" }}>soort</div>
       <div style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)", textAlign: "center" }}>rij → kolom</div>
       <div style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)", textAlign: "center" }}>kolom → rij</div>
-      {TRACE_TYPEN.map((t) => (
+      {soorten.map((t) => (
         <React.Fragment key={t.soort}>
           <div>
             {t.soort}
@@ -671,6 +676,8 @@ function ModelleerVoorkeuren() {
   const relatiesMeeTerug = useStudioStore((s) => s.relatiesMeeTerug);
   const relatiesPaneelOpen = useStudioStore((s) => s.relatiesPaneelOpen);
   const opRaster = useStudioStore((s) => s.opRaster);
+  const toonUuids = useStudioStore((s) => s.toonUuids);
+  const magUuids = useMagUuidsZien();
   const zet = useStudioStore((s) => s.zetVoorkeur);
   const rij = { display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 8, padding: "4px 0", fontSize: 13 };
   const uitleg = { display: "block", color: "var(--s-fg-muted, #64748b)", fontSize: 12 };
@@ -697,6 +704,15 @@ function ModelleerVoorkeuren() {
           <span style={uitleg}>Ook aan/uit met de knop # in de taakbalk Uitlijnen of via rechtsklik op het canvas.</span>
         </span>
       </label>
+      {magUuids && (
+        <label style={rij}>
+          <input type="checkbox" checked={toonUuids} onChange={(e) => zet("toonUuids", e.target.checked)} data-testid="voorkeur-toon-uuids" />
+          <span>
+            Uuid's tonen in de eigenschappen (beheer)
+            <span style={uitleg}>De vaste identiteit van elementen en velden, alleen-lezen. De Studio kent hem toe zodra er een naam is (projectformaat 4); samenvoegen en toegangsregels koppelen erop.</span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }

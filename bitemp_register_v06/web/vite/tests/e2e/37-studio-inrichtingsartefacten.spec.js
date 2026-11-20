@@ -9,6 +9,9 @@ import { openStudio, zetModel, inModelleren } from "./helpers/studio.js";
 
 const FIX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/diagramprofielen/canoniek-uml/fixtures/cg-test");
 const fix = (naam) => path.join(FIX, naam);
+// De processen staan in het project (bron.model "project:bpmnMotor05"); de test kiest de kopie onder die naam.
+const PROJECT_BPMN = { name: "project:bpmnMotor05", mimeType: "application/json", buffer: fs.readFileSync(path.join(FIX, "inrichten-bpmn.bpmn-model.json")) };
+const DMN = { name: "gpk-beslissingen.dmn-model.json", mimeType: "application/json", buffer: fs.readFileSync(path.join(FIX, "gpk-beslissingen.dmn-model.json")) };
 const REGISTER = "https://omnium.fundament.common-ground-lab.nl";
 const GPK = JSON.parse(fs.readFileSync(fix("gpk-edienst.json"), "utf8"));
 
@@ -42,15 +45,16 @@ test("zip met alle artefacten van de GPK-e-dienst", async ({ page }) => {
   const uitvoeren = page.getByRole("button", { name: "Uitvoeren" });
   await expect(uitvoeren).toBeDisabled(); // e-dienst is verplicht
   await kies(page, "edienst", fix("gpk-edienst.json"));
-  await kies(page, "model", fix("omnium-model-cg-test-v3.json"));
-  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-partijrollen.json")]);
-  await kies(page, "bpmn", [fix("gpk-processen.bpmn-model.json"), fix("gpk-beslissingen.dmn-model.json")]);
-  await expect(page.locator('[data-optie="referentielijsten"]')).toContainText("relatiebeheer-partijrollen.json");
+  await kies(page, "model", fix("inrichten-domeinen-v3.json"));
+  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-verzoekpartijrollen.json")]);
+  await kies(page, "bpmn", [PROJECT_BPMN, DMN]);
+  await expect(page.locator('[data-optie="referentielijsten"]')).toContainText("relatiebeheer-verzoekpartijrollen.json");
 
   const download = page.waitForEvent("download");
   await uitvoeren.click();
   expect((await download).suggestedFilename()).toBe(`inrichting-gehandicaptenparkeerkaart-aanvragen-${GPK.edienst.versienummer}.zip`);
-  const n = GPK.artefacten.length;
+  // Plus de neutrale formulierbeschrijving bij het ene formulier (werkplaats §5.8, 09-11).
+  const n = GPK.artefacten.length + 1;
   await expect(page.getByText(`${n} van ${n} artefacten gemaakt`)).toBeVisible();
   await expect(page.locator("table[data-rapport] tbody tr")).toHaveCount(n);
   await expect(page.locator("table[data-rapport]")).toContainText("niet vergeleken");
@@ -60,9 +64,9 @@ test("vergelijken met het register: ongewijzigd, gewijzigd, nieuw", async ({ pag
   // Eerst de echte hashes ophalen via een run zonder register, dan het register nabootsen.
   await openPaneel(page);
   await kies(page, "edienst", fix("gpk-edienst.json"));
-  await kies(page, "model", fix("omnium-model-cg-test-v3.json"));
-  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-partijrollen.json")]);
-  await kies(page, "bpmn", [fix("gpk-processen.bpmn-model.json"), fix("gpk-beslissingen.dmn-model.json")]);
+  await kies(page, "model", fix("inrichten-domeinen-v3.json"));
+  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-verzoekpartijrollen.json")]);
+  await kies(page, "bpmn", [PROJECT_BPMN, DMN]);
   const eerste = page.waitForEvent("download");
   await page.getByRole("button", { name: "Uitvoeren" }).click();
   const zip = fs.readFileSync(await (await eerste).path(), "latin1");
@@ -104,7 +108,7 @@ test("vergelijken met het register: ongewijzigd, gewijzigd, nieuw", async ({ pag
 // de rondreis V3 ↔ canoniek profiel houdt verplicht/uniek/type/format vast (BACKLOG §39).
 test("zonder V3-bestand: zelfde payloads als uit het bestand", async ({ page }) => {
   await openPaneel(page);
-  const v3 = JSON.parse(fs.readFileSync(fix("omnium-model-cg-test-v3.json"), "utf8"));
+  const v3 = JSON.parse(fs.readFileSync(fix("inrichten-domeinen-v3.json"), "utf8"));
   await page.evaluate(async (v3) => {
     const { importeerV3 } = await import(location.origin + "/viz/react/src/diagramprofielen/canoniek-uml/serialisatie.js");
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
@@ -123,16 +127,17 @@ test("zonder V3-bestand: zelfde payloads als uit het bestand", async ({ page }) 
   }, v3);
   await page.getByText("Inrichtingsartefacten (e-dienst → register op Fundament)").click();
   await kies(page, "edienst", fix("gpk-edienst.json"));
-  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-partijrollen.json")]);
-  await kies(page, "bpmn", [fix("gpk-processen.bpmn-model.json"), fix("gpk-beslissingen.dmn-model.json")]);
-  const n = GPK.artefacten.length;
+  await kies(page, "referentielijsten", [fix("aanvraag-aanvraagtypen.json"), fix("relatiebeheer-verzoekpartijrollen.json")]);
+  await kies(page, "bpmn", [PROJECT_BPMN, DMN]);
+  // Plus de neutrale formulierbeschrijving bij het ene formulier (werkplaats §5.8, 09-11).
+  const n = GPK.artefacten.length + 1;
   const uitMap = page.waitForEvent("download");
   await page.getByRole("button", { name: "Uitvoeren" }).click();
   await uitMap;
   const hashes = async () => page.locator("table[data-rapport] tbody tr td:nth-child(3)").allTextContents();
   const vanMap = await hashes();
 
-  await kies(page, "model", fix("omnium-model-cg-test-v3.json"));
+  await kies(page, "model", fix("inrichten-domeinen-v3.json"));
   const uitBestand = page.waitForEvent("download");
   await page.getByRole("button", { name: "Uitvoeren" }).click();
   await uitBestand;

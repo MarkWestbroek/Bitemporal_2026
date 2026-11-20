@@ -56,7 +56,12 @@ func prefixVoorRun(d RebuildDomeinSpec) string {
 // backup van model/, codegen per domein, go build -tags devtools, baseline bijwerken, en de
 // marker met de modelhash. Bij een fout is model/ teruggedraaid naar de backup; stappen bevat
 // dan wat er tot dan toe gebeurd is en buildOutput de uitvoer van codegen of go build.
-func voerCodegenEnBuildUit(appDir string, modelBytes []byte, domeinRuns []RebuildDomeinSpec) (stappen []string, buildOutput []byte, err error) {
+//
+// houden != nil: "precies" (rebuild_domeinen.go) — het register krijgt alleen de domeinen met
+// deze prefixen, die van domeinRuns en het standaardpakket; de gegenereerde bestanden van alle
+// andere domeinen gaan eruit vóór codegen, en na codegen controleert de pijplijn dat geen
+// overgebleven domein naar een weggelaten type verwijst. houden == nil: additief, zoals vroeger.
+func voerCodegenEnBuildUit(appDir string, modelBytes []byte, domeinRuns []RebuildDomeinSpec, houden []string) (stappen []string, buildOutput []byte, err error) {
 	// Stap 0a: handmatige plumbing-bestanden eerst naar de baseline, zodat een rebuild geen
 	// recente codewijzigingen terugdraait.
 	meldingen, err := syncBaselineKernModelBestanden(appDir)
@@ -94,6 +99,25 @@ func voerCodegenEnBuildUit(appDir string, modelBytes []byte, domeinRuns []Rebuil
 		stappen = append(stappen, melding)
 	}
 
+	// Stap 0d (precies): domeinen die niet in het register horen weglaten.
+	var weg weggelatenDomeinen
+	if houden != nil {
+		alles := append(append([]string{}, houden...), prefixen...)
+		weg, err = laatDomeinenWeg(filepath.Join(appDir, "model"), alles)
+		if err != nil {
+			if rbMsg, rbErr := rollbackModelDirectory(appDir); rbErr == nil {
+				stappen = append(stappen, rbMsg)
+			}
+			return stappen, nil, err
+		}
+		if len(weg.prefixen) > 0 {
+			stappen = append(stappen, fmt.Sprintf("Precies: %d domein(en) weggelaten: %s (%d tabellen niet meer in het register)",
+				len(weg.prefixen), strings.Join(weg.prefixen, ", "), len(weg.tabellen)))
+		} else {
+			stappen = append(stappen, "Precies: geen domeinen weg te laten")
+		}
+	}
+
 	// Stap 1: het model tijdelijk wegschrijven voor codegen.
 	modelPath := filepath.Join(appDir, "_devloop_model.json")
 	if err := os.WriteFile(modelPath, modelBytes, 0644); err != nil {
@@ -103,6 +127,9 @@ func voerCodegenEnBuildUit(appDir string, modelBytes []byte, domeinRuns []Rebuil
 	stappen = append(stappen, fmt.Sprintf("Model opgeslagen als %s", modelPath))
 
 	// Stap 2: codegen per domein (altijd additive).
+	// Een domein dat een gedeelde enum genereert gaat vóór de domeinen die hem alleen gebruiken
+	// (model/v3_enum_domein.go); anders breekt `go run ./cmd/codegen` op een ontbrekend type.
+	domeinRuns = sorteerRunsOpEnumEigenaar(modelBytes, domeinRuns)
 	stappen = append(stappen, fmt.Sprintf("Codegen voor %d domein(en)", len(domeinRuns)))
 	for i, run := range domeinRuns {
 		runPrefix := prefixVoorRun(run)
@@ -131,6 +158,15 @@ func voerCodegenEnBuildUit(appDir string, modelBytes []byte, domeinRuns []Rebuil
 			return stappen, codegenOutput, fmt.Errorf("codegen [%d/%d] mislukt (domein=%s): %v\nOutput: %s", i+1, len(domeinRuns), run.Domein, err, string(codegenOutput))
 		}
 		stappen = append(stappen, fmt.Sprintf("[%d/%d] Codegen domein=%s succesvol", i+1, len(domeinRuns), run.Domein))
+	}
+
+	// Stap 2b (precies): geen verwijzingen van overgebleven naar weggelaten domeinen.
+	if fouten := verwijzingenNaarWeggelaten(filepath.Join(appDir, "model"), weg); len(fouten) > 0 {
+		stappen = append(stappen, "Verwijzingen naar weggelaten domeinen gevonden")
+		if rbMsg, rbErr := rollbackModelDirectory(appDir); rbErr == nil {
+			stappen = append(stappen, rbMsg)
+		}
+		return stappen, []byte(strings.Join(fouten, "\n")), &verwijzingenFout{plekken: fouten}
 	}
 
 	// Stap 3: go build naar een tijdelijk pad. -tags devtools: de devloop-binary moet zijn eigen
@@ -340,12 +376,30 @@ func VoerStartupRebuildUit() (herbouwd bool, stappen []string, err error) {
 
 	runs, melding := domeinRunsUitModel(modelBytes, appDir)
 	stappen = append(stappen, melding)
+
+	// Heeft de actieve versie een domeinenlijst (07-11-2026), dan bouwen we precies die: de
+	// domeinen van de lijst die in het model staan, en de rest van het image gaat eruit
+	// (behalve het standaardpakket). Zonder lijst (oudere versie) blijft het additief.
+	var houden []string
+	gebouwd, err := laadGebouwdeDomeinenVanActieveVersie(context.Background())
+	if err != nil {
+		stappen = append(stappen, "Waarschuwing: domeinenlijst van de actieve versie niet leesbaar ("+err.Error()+"); alle domeinen van het model bouwen")
+	}
+	if len(gebouwd) > 0 {
+		for _, g := range gebouwd {
+			houden = append(houden, g.Prefix)
+		}
+		// Het standaardpakket alleen als het bij die rebuild expliciet gegenereerd is
+		// (startupRuns, rebuild_domeinen.go; cg-test 08-11-2026).
+		runs = startupRuns(runs, gebouwd)
+		stappen = append(stappen, fmt.Sprintf("Domeinenlijst van de actieve versie: %s; gebouwd uit het model: %s", gebouwdeNamen(gebouwd), runNamen(runs)))
+	}
 	if len(runs) == 0 {
-		stappen = append(stappen, "Geen domeinen in het model; niets te doen")
+		stappen = append(stappen, "Geen domeinen in het model (of geen van de lijst); niets te doen")
 		return false, stappen, nil
 	}
 
-	s2, uit, err := voerCodegenEnBuildUit(appDir, modelBytes, runs)
+	s2, uit, err := voerCodegenEnBuildUit(appDir, modelBytes, runs, houden)
 	stappen = append(stappen, s2...)
 	if err != nil {
 		_ = os.WriteFile(mislukteSchemaMarkerPad(appDir), []byte(hash+"\n"), 0644)
@@ -353,4 +407,27 @@ func VoerStartupRebuildUit() (herbouwd bool, stappen []string, err error) {
 	}
 	os.Remove(mislukteSchemaMarkerPad(appDir))
 	return true, stappen, nil
+}
+
+// sorteerRunsOpEnumEigenaar zet de codegen-runs in de volgorde van model.EnumDomeinVolgorde.
+// Een model dat niet te lezen is laat de volgorde ongemoeid (de codegen meldt de fout zelf).
+func sorteerRunsOpEnumEigenaar(modelBytes []byte, runs []RebuildDomeinSpec) []RebuildDomeinSpec {
+	var v3 model.V3Model
+	if err := json.Unmarshal(modelBytes, &v3); err != nil || len(runs) < 2 {
+		return runs
+	}
+	namen := make([]string, len(runs))
+	perNaam := map[string]RebuildDomeinSpec{}
+	for i, r := range runs {
+		namen[i] = r.Domein
+		perNaam[r.Domein] = r
+	}
+	if len(perNaam) != len(runs) { // dubbele domeinnaam: niet aankomen
+		return runs
+	}
+	uit := make([]RebuildDomeinSpec, 0, len(runs))
+	for _, n := range model.EnumDomeinVolgorde(v3, namen) {
+		uit = append(uit, perNaam[n])
+	}
+	return uit
 }

@@ -54,6 +54,51 @@ Beleid "Inzage inkomen bij schuldhulp".
     Een schuldhulpverlener mag de inkomensgegevens niet exporteren.
 ```
 
+Dit is het voorbeeld uit de whitepaper (`VOORBEELD_BELEID`, het anker van de tests). Het
+past niet op het canonieke model van het register: daar is geen "inkomen" onder een
+natuurlijk persoon.
+
+**Het voorbeeld in de Studio** (`VOORBEELD_STUDIO`, sinds 20-11 de starttekst en *Beleid →
+Voorbeeldbeleid laden*) past er wel op (np-loc: `NatuurlijkPersoon.namen`). Het geeft geen
+controle-meldingen en levert een beleidsbundel zonder meldingen:
+
+```
+Beleid "Inzage naam bij schuldhulp".
+  Geldig vanaf 1 mei 2026.
+  Grondslag: de Wet gemeentelijke schuldhulpverlening.
+  Doel: "schuldhulpverlening".
+
+  Begrippen.
+    Een schuldhulpverlener is: iemand met rol "schuldhulpverlener".
+    Naamgegevens zijn: alle gegevens van de namen van een natuurlijk persoon.
+
+  Regel "inzage naam".
+    Een schuldhulpverlener mag de naamgegevens bekijken
+    als de achternaam van de namen van de betrokkene met "A" begint
+    waarbij: elke raadpleging wordt vastgelegd in het logboek.
+
+  Regel "geen export".
+    Een schuldhulpverlener mag de naamgegevens niet exporteren.
+```
+
+Wat de API er vandaag mee doet (de bundel draait als proef, alleen met `TOEGANG_BUNDEL` bij
+het starten): wie de rol *schuldhulpverlener* in zijn inlogtoken heeft, ziet bij het lezen de
+namen van personen van wie de achternaam met A begint; de andere namen worden weggesnoeid.
+Het verbod op exporteren en de plicht om te loggen staan in de bundel, maar de API dwingt ze
+nog niet af. Het doel staat alleen als kopregel en niet als voorwaarde in de regel: de API
+geeft het doel van de aanvraag nog niet door, dus een voorwaarde erop zou nooit waar zijn.
+
+> **`Doel:` in de kop is een binding** (besluit Mark 20-11). Elke toestemming van het beleid
+> geldt alleen voor een aanvraag met dat doel (AVG-doelbinding); een verbod geldt ongeacht het
+> doel. `Grondslag:` is daarentegen een vermelding. De ODRL-export schrijft de binding zo
+> (`odrl:purpose` als verfijning op elke toestemming).
+>
+> **De API toetst het nog niet.** Het doel van de aanvraag komt binnen als **header** (besluit
+> Mark 20-11); dat bouwt de sessie die de uitvoering doet, samen met de verzoekzijde. Daarbij
+> schrijft de bundel het doel uit als `aanvraag.doel eq <doel>` op elke toestemming, zonder
+> dubbeling als de regel dezelfde voorwaarde al heeft. Tot dan meldt *Exporteer beleidsbundel*
+> dat de bundel op dit punt ruimer is, en werkt dit voorbeeld in de API zonder doeltoets.
+
 ### Taaleigenschappen (voor de auteur)
 
 - **Van-vorm**: naar gegevens verwijs je in woorden — "de achternaam van de
@@ -91,7 +136,9 @@ Beleid "Inzage inkomen bij schuldhulp".
   statusregel; tab "Canonieke vorm" toont de geherformatteerde tekst (met
   dezelfde ontleding); tab "Diagram" toont de regels als read-only
   regelkaarten (toegangsregel-profiel, zelfde kleuren);
-  menu Beleid: voorbeeld laden, herformatteren, ODRL-export.
+  menu Beleid: voorbeeld laden, herformatteren, ODRL-export (ODRL-AP-NL, als Turtle of
+  JSON-LD) en ODRL-import (Turtle). Het paneel rechts toont dezelfde export, met de keuze
+  Turtle of JSON-LD.
 - **Zinsontleding** (schakelaar): zinsdelen krijgen kleur — subject groen,
   gegevens geel, waarde blauw, vergelijking paars, handeling oranje, plicht
   zeegroen, mag/niet vet.
@@ -102,12 +149,17 @@ Beleid "Inzage inkomen bij schuldhulp".
   bestaande keten vervangt een suggestie de héle keten. **Ctrl+Z** werkt op
   alle invoegingen.
 - **Modelboom-koppeling**: velden klikken/slepen uit de ModelPicker voegt de
-  van-vorm in; dubbelklik op een gegevens-keten in de tekst kadert hem,
+  van-vorm in; een groep gegevens (entiteit of gegevenselement) wordt
+  "alle gegevens van …" (sinds 20-11; "de namen van een natuurlijk persoon"
+  zou de taal als één veld lezen); dubbelklik op een gegevens-keten in de tekst kadert hem,
   toont het registerpad en focust het exacte element in de boom (boom blijft
   staan; context zichtbaar).
-- **Metamodel-controle** (schema-API): keten-resolutie met verkorting,
+- **Controle tegen het canonieke model** (M1 van het register, uit de schema-API; in de
+  code nog `metamodel.js`): keten-resolutie met verkorting,
   typebewaking ("begint met" kan alleen met tekst; enum-waarden bewaakt) als
-  niet-blokkerende "Controle"-meldingen; de ODRL-uitvoer gebruikt de
+  niet-blokkerende "Controle"-meldingen. Wijst een tekst een groep aan waar een veld hoort,
+  dan zegt de melding wat er moet staan: "alle gegevens van …" bij gegevens, een veld eronder
+  bij een voorwaarde; de ODRL-uitvoer gebruikt de
   geresolvede registerpaden.
 
 ### Wat het (nog) niet is
@@ -125,7 +177,7 @@ lopend dossier") en een nette plicht-subgrammatica staan op de rol (ontwerpdoc
 ### Plaats in de architectuur
 
 ```
-klare tekst ──parser──▶ AST (+ spans) ──validatie/resolutie──▶ ODRL JSON-LD (NLGov)
+klare tekst ──parser──▶ AST (+ spans) ──validatie/resolutie──▶ ODRL (ODRL-AP-NL)   
    ▲                          │   (metamodel: schema-API)          │
    └────── renderer ◀─────────┘                     vertalers → Rego/Cedar (fase 3)
 ```
@@ -142,8 +194,8 @@ projecties van dezelfde AST. Round-trip is een geteste wet:
 | `operatoren.js` | registers: vergelijkingen (met `typen` voor typebewaking), handelingen, plichten; `registreer*()` voor domeinprofielen (geo meegeleverd) |
 | `parser.js` | tokenizer + recursive-descent parser → AST + `spans` (bronposities per element-soort); accepteert stelling- én bijzinsvolgorde; pad-shorthand; `padNaarVerwijzing`/`verwijzingNaarPad` |
 | `renderer.js` | AST → canonieke tekst; bijzinsvorm na als/waarvan, stellingsvorm in opsommingen |
-| `odrl.js` | AST → ODRL JSON-LD (Permission/Prohibition/Duty, LogicalConstraint, Party-/AssetCollection, `conflict: prohibit`); gebruikt geresolvede paden waar aanwezig |
-| `graaf.js` · `odrlApNlRegels.js` · `odrlExport.js` | AST → ODRL in **Turtle volgens ODRL-AP-NL** en de ODRL Visualisation Note, in de transformatievorm graafbeeld → regelset → schrijver (zie `TRANSFORMATIES.md` §8). Verschil met `odrl.js`: elke regel, voorwaarde en plicht heeft een eigen IRI en een naam; elk label is de zinsnede uit de klare taal; rol en doel zijn verfijningen op de handeling (`apnl:rolAanvrager`, `odrl:purpose`); het register is een `partOf`-hiërarchie; geldigheid met `schema:validFrom`. De trace is het verliesrapport. Voorbeelden voor de ODRL-viewer van de werkgroep FTV: `authz/odrl-viewer-voorbeelden/` |
+| `graaf.js` · `odrlApNlRegels.js` · `odrlExport.js` | De ene ODRL-export, met twee schrijfvormen uit dezelfde triples: Turtle en JSON-LD (`transformatie/jsonldSchrijver.js`). De oudere losse JSON-LD-export `odrl.js` (NLGov-termen) is hierin opgegaan (19-11). AST → ODRL in **Turtle volgens ODRL-AP-NL** en de ODRL Visualisation Note, in de transformatievorm graafbeeld → regelset → schrijver (zie `TRANSFORMATIES.md` §8). Verschil met `odrl.js`: elke regel, voorwaarde en plicht heeft een eigen IRI en een naam; elk label is de zinsnede uit de klare taal; rol en doel zijn verfijningen op de handeling (`apnl:rolAanvrager`, `odrl:purpose`); het register is een `partOf`-hiërarchie (een pad met delen eronder is `odrl:AssetCollection`, een blad `odrl:Asset`); geldigheid met `schema:validFrom`. De trace is het verliesrapport. Voorbeelden voor de ODRL-viewer van de werkgroep FTV: `authz/odrl-viewer-voorbeelden/` |
+| `odrlNaarToegangsspraakRegels.js` · `odrlNaarBeleid.js` · `odrlImport.js` | De terugweg: **ODRL in Turtle (ODRL-AP-NL) → beleid in klare taal** (zie `TRANSFORMATIES.md` §8.1). Lezer, graaflaag en regelset geven een plan; de bouwer maakt daar de AST van. De export geeft de klare taal mee (`ts:brontekst`); de import neemt die over als ze hetzelfde zegt als de ODRL, en bouwt anders uit de structuur. Wat niet overkomt staat in het verliesrapport. Leest ook **ODRL van anderen** als concept (§8.2): eigen operanden, handelingen en partijen worden naar de taal gelezen, en het resultaat wordt nooit ongemerkt ruimer dan de ODRL |
 | `bundel.js` | AST (geresolved) → **uitvoerbare beleidsbundel** (`omnium-toegangsbundel/1`) voor de PDP in de Go-API (`toegang/`): regels als data, gedekte registerpaden, voorwaarden als boom, betrokkene-paden volledig opgelost binnen de entiteit van de regel. Contract met de PDP: `testdata/toegang/*.bundel.json` + `vectoren.json`. Zie hieronder *Uitvoeren* |
 | `metamodel.js` | veldindex over de schema-API-velden; keten-resolutie (verkorting, dubbelzinnigheids-fouten, metamodel-casing); typebewaking; `suggereerVanVormen`/`suggereerBases` |
 | `editorSuggesties.js` | autocomplete-context: binnen-keten (span-vervanging), achterstevoren, vooruit (met lidwoord-meevervanging) |
@@ -180,7 +232,7 @@ evalueert de bundel. ODRL blijft het uitwisselformaat.
 | Semantiek | |
 |---|---|
 | standaard | `weigeren` (default) of `toestaan` — kopregel `Standaard:` |
-| conflict | `verbod-wint` (default), `toestemming-wint` of `eerste-geldt` (volgorde = prioriteit) — kopregel `Bij conflict:`. ODRL JSON-LD: `prohibit`, `perm`, `nlgov:eersteRegel`; standaard-toestaan als `nlgov:standaard`. De Turtle-export (ODRL-AP-NL) schrijft nog vast `odrl:prohibit` |
+| conflict | `verbod-wint` (default), `toestemming-wint` of `eerste-geldt` (volgorde = prioriteit) — kopregel `Bij conflict:`. De ODRL-export (ODRL-AP-NL, Turtle en JSON-LD) schrijft `odrl:prohibit`, `odrl:perm` of `ts:eersteRegel`, en standaard-toestaan als `ts:standaard` (`TRANSFORMATIES.md` §8.1) |
 | dekking | een regel dekt zijn registerpad en alles eronder, per padsegment; `*` dekt alles |
 | subject | `null` = iedereen (ook anoniem); anders moeten alle kenmerken aanwezig zijn (hoofdletterongevoelig) |
 | voorwaarden | drieweg: waar / onwaar / onbepaald. Kenmerken van de **aanvrager** zijn een gesloten wereld (ontbreken = leeg). Gegevens van de **betrokkene** en PIP-vragen (`bestaat`) zijn onbepaald zolang de PDP ze niet kent. Fail-closed: een toestemming met een onbepaalde voorwaarde geldt níet (staat dan in `Voorwaardelijk`), een verbod met een onbepaalde voorwaarde geldt wél |
@@ -260,6 +312,7 @@ toegang-activity zet 2, zowel voor de veldindex als voor de `ModelPicker`.
 
 - Unit tests naast de code (`*.test.js`, Node test runner):
   `toegangsspraak.test.js` (grammatica, round-trip, ODRL),
+  `odrlExport.test.js` en `odrlImport.test.js` (ODRL-AP-NL in Turtle, heen en terug),
   `metamodel.test.js` (resolutie, typebewaking, suggesties),
   `editorSuggesties.test.js` (contexten, span-vervanging, dubbele-de),
   `studio/activities/toegangDemoModel.test.js` (de FTV-demo-beleidstekst tegen

@@ -14,7 +14,7 @@ import { maakObjecttypeArtefact, verschillen } from "./objecttypeArtefact.js";
 const lees = (naam) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${naam}`, import.meta.url), "utf8"));
 const datatypen = JSON.parse(fs.readFileSync(new URL("../../../../../testdata/gegevenstypen.json", import.meta.url), "utf8")).datatypes;
 const sha256Hex = (tekst) => crypto.createHash("sha256").update(tekst, "utf8").digest("hex");
-const modelBestand = lees("cg-test/omnium-model-cg-test-v3.json");
+const modelBestand = lees("cg-test/inrichten-domeinen-v3.json");
 const referentielijsten = { Aanvraagtype: lees("cg-test/aanvraag-aanvraagtypen.json") };
 
 async function maak(edienstBestand, identifier, objecttypeId) {
@@ -78,6 +78,8 @@ test("GPK: de vorm volgt uit de inhoud van het model", async () => {
   assert.equal(per.pasfoto.useConfigFiletypes, false);
   assert.deepEqual(per.pasfoto.of, { image: { resize: { apply: true, width: 2000, height: 2000 } } });
   assert.equal(per.pasfoto.storage, undefined);
+  // Registratie: titel = label, anders heet het document zoals het formulier (GZAC-WIDGET 08-11).
+  assert.deepEqual(per.pasfoto.registration, { informatieobjecttype: "", bronorganisatie: "", docVertrouwelijkheidaanduiding: "", titel: "Pasfoto" });
   // Geen validate zonder keuze en zonder verplicht in het model.
   assert.equal(per.toelichting.validate, undefined);
   // Geheel getal (integer in het schema): geen decimalen in het getalveld.
@@ -166,9 +168,9 @@ test("GPK: registratie naar Open Object met plaatshouders, uit de trace van het 
 
 test("GPK: trace van modelknoop naar component", async () => {
   const { artefact } = await gpk();
-  const spoor = artefact.traceregels.find((t) => t.bronGE === "GehandicaptenparkeerkaartAanvraag.GpkAanvraagKaart.kenteken");
+  const spoor = artefact.traceregels.find((t) => t.bronGE === "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.kenteken");
   assert.deepEqual(spoor, {
-    bronGE: "GehandicaptenparkeerkaartAanvraag.GpkAanvraagKaart.kenteken",
+    bronGE: "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.kenteken",
     regel: "Overig → tekstveld",
     doelPad: "/formDefinitions.json/0/configuration/components/1",
     actie: "aangemaakt",
@@ -182,7 +184,7 @@ test("GPK: trace van modelknoop naar component", async () => {
     doelPad: "/forms.json/0/registration_backends/0/options/variables_mapping/6",
     actie: "aangemaakt",
   });
-  const nummer = artefact.traceregels.find((t) => t.bronGE === "Aanvraag.AanvraagIdentificatie.aanvraagnummer");
+  const nummer = artefact.traceregels.find((t) => t.bronGE === "Aanvraag.Aanvraagidentificatie.aanvraagnummer");
   assert.equal(nummer.regel, "Registratie: variabele van Open Formulieren (e-dienstmodel)");
   assert.equal(nummer.doelPad, "/forms.json/0/registration_backends/0/options/variables_mapping/16");
   // De envelop in de trace.
@@ -203,7 +205,7 @@ test("deterministisch: twee keer genereren geeft dezelfde hash", async () => {
 
 test("aanvraagformulier: de toelichting bij de indiening zit niet in objecttype aanvraag", async () => {
   const { diagnostics, artefact } = await maak("aanvraag-edienst.json", "aanvraag-voorbeeld", "aanvraag");
-  assert.deepEqual(diagnostics.map((d) => `${d.code} ${d.sourceId}`), ["FRM-AANSLUITING Aanvraag.AanvraagIndiening.toelichting"]);
+  assert.deepEqual(diagnostics.map((d) => `${d.code} ${d.sourceId}`), ["FRM-AANSLUITING Aanvraag.Aanvraagindiening.toelichting"]);
   // Zonder property geen mapping: het gegeven gaat bij de registratie verloren.
   const mapping = artefact.artefactInhoud.payload["forms.json"][0].registration_backends[0].options.variables_mapping;
   assert.equal(mapping.find((m) => m.variable_key === "toelichting"), undefined);

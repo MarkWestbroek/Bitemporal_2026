@@ -203,6 +203,37 @@ zonder effect. Sindsdien:
 - De MCP doet hetzelfde voor een AI-client: grenzen in de server-instructies en de
   toolbeschrijving, en *NIET GEDAAN* in het antwoord.
 
+## Velden wijzigen en bijsturen (08-11)
+
+Mark vroeg "maak alle velden in TestGEGegevenstypen optioneel". Het voorstel noemde alle bestaande
+velden "erbij": de AI zag van een element alleen de veldnamen, en het plan kende alleen velden
+toevoegen (bestaande namen werden stil overgeslagen, dus het voorstel deed niets). Sindsdien:
+- **De AI ziet per veld type en verplicht** (`bestaandInMap`: `bsn: BSN (verplicht)`, tot 80
+  velden per element).
+- **Een veld met een bestaande naam is een wijziging**, geen nieuw veld: in het plan `velden` met de
+  huidige naam en alleen wat verandert: `verplicht` (true/false), `type`, `nieuweNaam`
+  (`werkVeldenBij` in `studio/assistent/wijziging.js`). Een veld weghalen kan niet.
+- **Het voorstel is eerlijk over het effect** (`wijziging.veldenEffect`): per element *erbij*,
+  *gewijzigd* (bv. `bsn (optioneel)`, `type string → int`) en *al zo, niets veranderd*; de
+  samenvatting telt "n velden gewijzigd". Doet het voorstel niets, dan zegt de Studio dat.
+- **De knop heet *Bijsturen*** (was *Aanpassen*): hij stuurt je reactie als vervolgbericht en
+  levert een nieuw voorstel; er verandert pas iets bij *Toepassen*.
+- De MCP (`model_wijzigen`) kent hetzelfde: de toolbeschrijving noemt `verplicht`/`nieuweNaam`, en
+  het antwoord meldt erbij / gewijzigd / al zo.
+
+## Sequence-berichten en de code van de MCP (AI-3, 08-11)
+
+Drie sequence-diagrammen die ARCHITECTUUR op 07-11 via `model_wijzigen` maakte, misten punten en
+activaties, en 4 van de 36 berichten. De punten maakte de MCP al sinds 06-11 (`plaatsUitPlan.js`),
+maar het MCP-proces draaide nog oudere code. De berichten vielen weg in `controleerPlan`: een
+tweede verbinding van hetzelfde type tussen hetzelfde paar werd ontdubbeld, en een verbinding naar
+zichzelf overgeslagen. Sindsdien:
+- ontdubbelen gebeurt op type, paar **en naam**;
+- een taal kan in `descriptor.assistent` zeggen dat dezelfde verbinding vaker mag (`herhaling`) en
+  dat een verbinding naar zichzelf mag (`zelfVerbindingen`); sequence doet beide;
+- de MCP zegt welke code hij draait (`codestand.mjs`): in `omnium_wie_ben_ik`, en boven het
+  antwoord van `model_wijzigen` als de repo inmiddels verder is. Dan: server herstarten.
+
 ## Nog niet
 
 - **Claude via de proxy.** Die komt met de Go-SDK, niet via een OpenAI-compatibele omweg.

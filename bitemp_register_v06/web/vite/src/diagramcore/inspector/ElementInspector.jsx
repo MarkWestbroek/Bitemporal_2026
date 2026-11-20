@@ -81,6 +81,29 @@ function focusNaarRij(plek, rijIndex) {
   });
 }
 
+/**
+ * Uuid, alleen-lezen (beheer, `editorContext.toonUuids`; Mark 15-11): ingekort, voluit in de
+ * tooltip, met kopiëren. Zonder uuid: wanneer hij ontstaat.
+ */
+function UuidRegel({ uuid, klein = false }) {
+  const stijl = { fontSize: klein ? 10 : 11, color: "var(--s-fg-muted, #64748b)", fontFamily: "ui-monospace, monospace" };
+  if (!uuid) return <div style={stijl} data-testid="uuid-regel" title="Een uuid komt zodra het element of veld een naam heeft en het project bewerkt mag worden">uuid: nog geen</div>;
+  const kort = String(uuid).length > 13 ? `${String(uuid).slice(0, 8)}…${String(uuid).slice(-4)}` : String(uuid);
+  return (
+    <div style={{ ...stijl, display: "flex", alignItems: "center", gap: 6 }} data-testid="uuid-regel">
+      <span title={String(uuid)}>uuid: {kort}</span>
+      <button
+        type="button"
+        title="Kopieer de uuid"
+        onClick={() => globalThis.navigator?.clipboard?.writeText?.(String(uuid))}
+        style={{ font: "inherit", fontSize: 10, padding: "0 4px", border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 4, background: "transparent", color: "inherit", cursor: "pointer" }}
+      >
+        kopieer
+      </button>
+    </div>
+  );
+}
+
 function VeldRij({ veld, fieldType, bewerkbaar, element, kandidatenVoor, editorContext, onChange, onVerwijder, onSchuif, eerste, laatste }) {
   // Vaste M3-beschrijving (2026-10-12): elk veld heeft er een, in het detail.
   const regels = metBeschrijving(fieldType?.properties || [{ key: "naam", datatype: "string" }], fieldType);
@@ -154,6 +177,7 @@ function VeldRij({ veld, fieldType, bewerkbaar, element, kandidatenVoor, editorC
           </button>
         )}
       </div>
+      {editorContext?.toonUuids && <div style={{ margin: "-2px 0 4px 10px" }}><UuidRegel uuid={veld.data?.uuid} klein /></div>}
       {detailOpen && (
         <div
           style={{
@@ -223,6 +247,12 @@ export default function ElementInspector({
   // use case zonder primaire actor en zonder trigger. Zie diagramcore/model/validatie.js.
   const meldingen = valideerElement(elementType, element, { elements: editorContext?.elements || {} });
 
+  // Afgeleide eigenschappen (M3-hook, 08-11): alleen-lezen regels die het profiel uitrekent, bv.
+  // het domein uit het package in de boom. Eén met inOndertitel staat ook in de ondertitel.
+  const afgeleid = elementType?.hooks?.afgeleideEigenschappen?.(element, { elements: editorContext?.elements || {} }) || [];
+  const inOndertitel = afgeleid.find((r) => r.inOndertitel);
+  const ondertitel = inOndertitel ? inOndertitel.waarde : element.data?.domein;
+
   /** Vervang de velden van één compartiment (maakt het aan als het ontbreekt). */
   const zetCompartiment = useCallback(
     (compartmentTypeId, velden) => {
@@ -240,8 +270,9 @@ export default function ElementInspector({
       <h3>{element.naam || "(naamloos)"}</h3>
       <p className="dc-inspector-sub">
         {elementType?.label || element.elementType}
-        {element.data?.domein ? ` · ${element.data.domein}` : ""}
+        {ondertitel ? ` · ${ondertitel}` : ""}
       </p>
+      {editorContext?.toonUuids && <UuidRegel uuid={element.data?.uuid} />}
       {/* Tussen welke elementen loopt deze verbinding? (Mark, 06-11: "ik kan op een REL niet
           zien wie A en B zijn"). Voor elke connector, in elke taal: bron → doel. */}
       {element.source && element.target && (
@@ -272,6 +303,16 @@ export default function ElementInspector({
           onChange={(e) => bewerkbaar && onUpdate({ naam: e.target.value })}
         />
       </div>
+
+      {afgeleid.map((r) => (
+        <div className="dc-inspector-rij is-afgeleid" key={`afg-${r.key}`} data-testid={`inspector-afgeleid-${r.key}`} title={r.uitleg || undefined}>
+          <label className="dc-veldlabel">{r.label || r.key}</label>
+          <span className="dc-inspector-afgeleid">
+            {r.waarde || "—"}
+            {r.uitleg && <span className="dc-inspector-uit"> · {r.uitleg}</span>}
+          </span>
+        </div>
+      ))}
 
       {/* PropertyTypes van het ElementType (tekst, expressie, kleur, …), met
           vooraan de vaste M3-beschrijving (diagramcore/model/beschrijving.js)

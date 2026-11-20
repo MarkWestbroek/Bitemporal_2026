@@ -33,6 +33,9 @@
   --diagram-text: #0f172a;
   --diagram-muted: #64748b;
   --diagram-accent: var(--dc-selectie);
+  /* Tekst op het canvas zelf, niet op een kaart: de naam onder een data-object, de band van een
+     pool of lane, de buitenlabels in een tekening (tekenaar `inktOpCanvas`, 15-11). */
+  --diagram-canvastekst: var(--s-fg, #0f172a);
 }
 [data-studio-theme="dark"] .dc-canvas,
 [data-studio-theme="dark"] .dc-canvasvlak {
@@ -840,6 +843,8 @@
 /* Eigenschap uit (hook eigenschapUit, 06-11): grijs, met de reden ernaast. */
 .dc-inspector-rij.is-uit { opacity: 0.6; }
 .dc-inspector-uit { font-size: 11px; color: var(--s-fg-muted, #64748b); font-style: italic; }
+/* Afgeleide eigenschap (hooks.afgeleideEigenschappen, 08-11): tekst, geen invoer. */
+.dc-inspector-afgeleid { flex: 1; min-width: 0; font-size: 13px; padding: 4px 0; }
 .dc-inspector-uiteinden { margin: -4px 0 8px; font-size: 12px; color: var(--s-fg-muted, #64748b); }
 .dc-inspector-uiteinde strong { color: var(--s-fg, inherit); font-weight: 600; }
 
@@ -1213,3 +1218,22 @@
 .dc-inspector-melding { padding: 3px 8px; margin: 2px 0; border-left: 3px solid #f59e0b; color: #b45309; font-size: 12px; }
 .dc-inspector-melding--fout { border-left-color: #dc2626; color: #b91c1c; }
 .dc-inspector-melding--info { border-left-color: #3b82f6; color: var(--s-fg-muted, #475569); }
+
+/* Marks (MDA, 18-11): teken rechtsboven op een element met marks op het element zelf; klikbaar. */
+.dc-mark-badge.is-naast-fout { right: 18px; }
+.dc-mark-badge {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  font-size: 9px;
+  line-height: 1.2;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #92400e;
+  background: #fde68a;
+  cursor: pointer;
+  user-select: none;
+  z-index: 2;
+}
+.dc-mark-teken { cursor: pointer; }
+.dc-edge-mark { color: #b45309; cursor: pointer; font-size: 0.85em; }

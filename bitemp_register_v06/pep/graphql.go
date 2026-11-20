@@ -154,7 +154,7 @@ func oordeelUit(ctx context.Context) *Oordeel {
 // Bij doorkijk over een relatie heeft een veld twee paden: het contextpad
 // (NatuurlijkPersoon.woonlocatie.adressen.straatnaam) en het eigen pad (Locatie.adressen.
 // straatnaam). Beide moeten toestaan: een verbod op Locatie.adressen geldt ook via een
-// persoon, en een regel op de context kan het daar verder beperken (BACKLOG §41).
+// persoon, en een regel op de context kan het daar verder beperken (BACKLOG §44).
 func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Schema, doc *ast.Document, variabelen map[string]any, operationName string) (*Oordeel, error) {
 	beeld, err := afbeelder.GraphQLAST(schema, doc, variabelen, operationName)
 	if err != nil {

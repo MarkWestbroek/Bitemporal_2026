@@ -28,6 +28,8 @@
  *   het dossier horen: elk bpmn-artefact van de e-dienst.
  * - `dossierdocumentkolommen` (gzac-zgw-document-list-column-json): de kolommen
  *   van het documentenoverzicht; generiek, een sjabloon uit deze regelset.
+ * - `dossierlijstkolommen` (gzac-case-list-json, 0.7.0): de kolommen van de
+ *   dossierlijst; velden uit de dossierinhoud en gegevens van GZAC zelf.
  * - `dossierstatussen` (gzac-internal-case-status-json): de statussen van het
  *   dossier. Dat zijn waarden uit een statuslijst van het canonieke model (de
  *   e-dienst noemt de lijst): standaard de waarden die een taak in een proces
@@ -42,7 +44,7 @@
 
 export const CANONIEK_NAAR_DOSSIER = {
   id: "canoniek-naar-gzac-dossier",
-  versie: "0.4.0",
+  versie: "0.7.0",
   titel: "Canoniek model + e-dienst → GZAC-dossierbundel (definitie, documentdefinitie, form.io, tabbladen, zaaktypekoppeling, processen, documentkolommen, statussen)",
   bron: "objecttype-artefact (uit canoniek-uml V3) + e-dienst",
   doel: "gzac-dossierbundel",
@@ -53,7 +55,9 @@ export const CANONIEK_NAAR_DOSSIER = {
   // zgw/zaak-type-link/<id>.zaak-type-link.json, case/definition/<id>.
   // case-definition.json, process-document-link/<id>.process-document-link.json,
   // zgw/document-list-column/<id>.zgw-document-list-column.json,
-  // case/internal-status/<id>.internal-case-status.json. De identifier
+  // case/internal-status/<id>.internal-case-status.json,
+  // case/widget-tab/<id>.case-widget-tab.json (dossierwidgettabbladen, 08-11),
+  // case/list/<id>.case-list.json (dossierlijstkolommen, 08-11). De identifier
   // van die delen is dus de key van het dossier; alleen een dossierformulier
   // heeft een eigen identifier.
 
@@ -79,6 +83,24 @@ export const CANONIEK_NAAR_DOSSIER = {
    * meldt (FUNDAMENT 05-11).
    */
   statussen: { zichtbaarInLijst: true, kleur: "WARMGRAY", vast: { retentionPeriodInDays: -1, label: null } },
+
+  /**
+   * Dossierlijst (0.7.0, vorm van Valtimo's CaseListExporter, FUNDAMENT 08-11).
+   * `dossier`: de gegevens die GZAC zelf bij een dossier bijhoudt (`case:<naam>`)
+   * met hun weergave; de status als tags. Een veld uit de dossierinhoud krijgt
+   * de eerste weergave die past. `parameters`: displayTypeParameters per type
+   * (een datum in het standaardformaat).
+   */
+  lijst: {
+    dossier: { createdOn: "date", modifiedOn: "date", createdBy: "text", assigneeFullName: "text", internalStatus: "tags" },
+    weergave: [
+      { naam: "Ja/nee", als: { type: "boolean" }, type: "boolean" },
+      { naam: "Datum", als: { format: "date" }, type: "date" },
+      { naam: "Tijdstip", als: { format: "date-time" }, type: "date" },
+      { naam: "Overige: tekst", als: {}, type: "text" },
+    ],
+    parameters: { date: { dateFormat: null } },
+  },
 
   /** De kolommen van het documentenoverzicht (ZGW-documenten), nieuwste bovenaan. */
   documentkolommen: [
@@ -113,6 +135,36 @@ export const CANONIEK_NAAR_DOSSIER = {
     { naam: "Vrije tekst zonder lengte: textarea", als: { type: "string", vrijeTekst: true }, type: "textarea" },
     { naam: "Overige tekst (ook keuzes en tijdstippen alleen-lezen): textfield", als: {}, type: "textfield" },
   ],
+
+  /** Een lijst van objecten (partijen, bijlagen) in een dossierformulier: een tabel, alleen-lezen zonder rijen toevoegen of weghalen (0.5.0). */
+  tabel: { naam: "Lijst van objecten: datagrid", type: "datagrid" },
+
+  /**
+   * Tabbladen met widgets (0.5.0, vorm uit de handmatige proef op cg-test,
+   * INRICHTEN_VIZ 08-11). Het tabblad komt in de tabbladen na `na`. Weergave
+   * per veld: de eerste regel die past. Een enum toont de waarde als tekst
+   * (het weergavetype enum vraagt labels; niet getest). Een documentUrl wordt
+   * niet vanzelf een link (die wijst naar de Documenten-API zonder token); een
+   * veld kiest zelf een weergave uit `toegestaan` (0.6.0: de collection waar
+   * het pasfoto-widget uit leest, toont documentUrl als tekst: "link" toont
+   * GZAC 13.50 in een collection als ruwe HTML, GZAC-WIDGET 08-11).
+   */
+  widgets: {
+    na: "samenvatting",
+    kleur: "WHITE",
+    layout: "MUURI_GAP_FREE",
+    kolommen: 2,
+    paginagrootte: 4,
+    breedte: { fields: 2, collection: 2 },
+    toegestaan: ["text", "date", "datetime", "boolean", "number", "link"],
+    weergave: [
+      { naam: "Ja/nee", als: { type: "boolean" }, type: "boolean" },
+      { naam: "Getal", als: { type: ["integer", "number"] }, type: "number" },
+      { naam: "Datum", als: { format: "date" }, type: "date" },
+      { naam: "Tijdstip", als: { format: "date-time" }, type: "datetime" },
+      { naam: "Overige: tekst", als: {}, type: "text" },
+    ],
+  },
 
   formulier: { kolommen: 2, rijen: { alleenLezen: 3, invoer: 4 }, verzendLabel: "Opslaan" },
 

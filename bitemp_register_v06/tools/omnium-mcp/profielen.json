@@ -2234,13 +2234,19 @@
    },
    "layoutTypen": [
     {
+     "id": "archimate-element",
+     "isAbstract": true
+    },
+    {
      "id": "resource",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "strategie"
      }
     },
     {
      "id": "capability",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "strategie",
       "aspect": "gedrag"
@@ -2248,6 +2254,7 @@
     },
     {
      "id": "koers",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "strategie",
       "aspect": "gedrag"
@@ -2255,6 +2262,7 @@
     },
     {
      "id": "waardestroom",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "strategie",
       "aspect": "gedrag"
@@ -2262,6 +2270,7 @@
     },
     {
      "id": "business-actor",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "actief"
@@ -2269,6 +2278,7 @@
     },
     {
      "id": "business-rol",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "actief"
@@ -2276,6 +2286,7 @@
     },
     {
      "id": "business-collaboratie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "actief"
@@ -2283,6 +2294,7 @@
     },
     {
      "id": "business-interface",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "actief"
@@ -2290,6 +2302,7 @@
     },
     {
      "id": "business-proces",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "gedrag"
@@ -2297,6 +2310,7 @@
     },
     {
      "id": "business-functie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "gedrag"
@@ -2304,6 +2318,7 @@
     },
     {
      "id": "business-interactie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "gedrag"
@@ -2311,6 +2326,7 @@
     },
     {
      "id": "business-service",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "gedrag"
@@ -2318,6 +2334,7 @@
     },
     {
      "id": "business-event",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "gedrag"
@@ -2325,6 +2342,7 @@
     },
     {
      "id": "business-object",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "passief"
@@ -2332,6 +2350,7 @@
     },
     {
      "id": "contract",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "passief"
@@ -2339,6 +2358,7 @@
     },
     {
      "id": "representatie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "passief"
@@ -2346,6 +2366,7 @@
     },
     {
      "id": "product",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "business",
       "aspect": "samengesteld"
@@ -2353,6 +2374,7 @@
     },
     {
      "id": "app-component",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "actief"
@@ -2360,6 +2382,7 @@
     },
     {
      "id": "app-collaboratie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "actief"
@@ -2367,6 +2390,7 @@
     },
     {
      "id": "app-interface",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "actief"
@@ -2374,6 +2398,7 @@
     },
     {
      "id": "app-functie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "gedrag"
@@ -2381,6 +2406,7 @@
     },
     {
      "id": "app-interactie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "gedrag"
@@ -2388,6 +2414,7 @@
     },
     {
      "id": "app-proces",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "gedrag"
@@ -2395,6 +2422,7 @@
     },
     {
      "id": "app-event",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "gedrag"
@@ -2402,6 +2430,7 @@
     },
     {
      "id": "app-service",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "gedrag"
@@ -2409,6 +2438,7 @@
     },
     {
      "id": "data-object",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "applicatie",
       "aspect": "passief"
@@ -2416,6 +2446,7 @@
     },
     {
      "id": "node",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2423,6 +2454,7 @@
     },
     {
      "id": "device",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2430,6 +2462,7 @@
     },
     {
      "id": "systeemsoftware",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2437,6 +2470,7 @@
     },
     {
      "id": "tech-collaboratie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2444,6 +2478,7 @@
     },
     {
      "id": "tech-interface",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2451,6 +2486,7 @@
     },
     {
      "id": "pad",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2458,6 +2494,7 @@
     },
     {
      "id": "communicatienetwerk",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "actief"
@@ -2465,6 +2502,7 @@
     },
     {
      "id": "tech-functie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "gedrag"
@@ -2472,6 +2510,7 @@
     },
     {
      "id": "tech-proces",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "gedrag"
@@ -2479,6 +2518,7 @@
     },
     {
      "id": "tech-interactie",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "gedrag"
@@ -2486,6 +2526,7 @@
     },
     {
      "id": "tech-event",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "gedrag"
@@ -2493,6 +2534,7 @@
     },
     {
      "id": "tech-service",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "gedrag"
@@ -2500,6 +2542,7 @@
     },
     {
      "id": "artifact",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "technologie",
       "aspect": "passief"
@@ -2507,6 +2550,7 @@
     },
     {
      "id": "equipment",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "fysiek",
       "aspect": "actief"
@@ -2514,6 +2558,7 @@
     },
     {
      "id": "facility",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "fysiek",
       "aspect": "actief"
@@ -2521,6 +2566,7 @@
     },
     {
      "id": "distributienetwerk",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "fysiek",
       "aspect": "actief"
@@ -2528,6 +2574,7 @@
     },
     {
      "id": "materiaal",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "fysiek",
       "aspect": "passief"
@@ -2535,66 +2582,77 @@
     },
     {
      "id": "stakeholder",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "driver",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "assessment",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "goal",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "outcome",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "principle",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "requirement",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "constraint",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "betekenis",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "waarde",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "motivatie"
      }
     },
     {
      "id": "werkpakket",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "implementatie",
       "aspect": "gedrag"
@@ -2602,6 +2660,7 @@
     },
     {
      "id": "deliverable",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "implementatie",
       "aspect": "passief"
@@ -2609,6 +2668,7 @@
     },
     {
      "id": "implementatie-event",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "implementatie",
       "aspect": "gedrag"
@@ -2616,6 +2676,7 @@
     },
     {
      "id": "plateau",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "implementatie",
       "aspect": "samengesteld"
@@ -2623,12 +2684,14 @@
     },
     {
      "id": "gap",
+     "erft": "archimate-element",
      "facetten": {
       "laag": "implementatie"
      }
     },
     {
      "id": "locatie",
+     "erft": "archimate-element",
      "facetten": {
       "aspect": "samengesteld"
      },
@@ -2639,6 +2702,7 @@
     },
     {
      "id": "grouping",
+     "erft": "archimate-element",
      "facetten": {
       "aspect": "samengesteld"
      },
@@ -2650,7 +2714,8 @@
      "minHoogte": 90
     },
     {
-     "id": "junction"
+     "id": "junction",
+     "erft": "archimate-element"
     },
     {
      "id": "kader"
@@ -2739,13 +2804,16 @@
      "vast": true,
      "eigenschappen": [
       "soort",
-      "bericht"
+      "bericht",
+      "signaal",
+      "filter",
+      "eenPerZaak"
      ]
     },
     {
      "id": "taak",
      "label": "Task",
-     "omschrijving": "Eén stap werk in het proces; het taaktype tekent een icoontje linksboven.",
+     "omschrijving": "Eén stap werk in het proces; het taaktype tekent een icoontje linksboven. Met een aangeroepen proces is het een call activity (dikke rand, ⊞ onderaan).",
      "eigenschappen": [
       "taakSoort",
       "bpmnId",
@@ -2753,13 +2821,17 @@
       "lusVerzameling",
       "lusElement",
       "aangeroepenProces",
+      "aangeroepenIn",
+      "aangeroepenUit",
       "beslissing",
       "resultaat",
       "formulier",
+      "kandidaatgroep",
       "actie",
       "actieDoel",
       "actieToelichting",
-      "dossierstatus"
+      "dossierstatus",
+      "zetVariabelen"
      ]
     },
     {
@@ -2778,6 +2850,9 @@
      "vast": true,
      "eigenschappen": [
       "soort",
+      "bericht",
+      "signaal",
+      "filter",
       "onderbrekend"
      ]
     },
@@ -2789,7 +2864,9 @@
      "eigenschappen": [
       "soort",
       "richting",
-      "bericht"
+      "bericht",
+      "signaal",
+      "filter"
      ]
     },
     {
@@ -2828,14 +2905,21 @@
      "omschrijving": "Gegevens die het proces in- of uitgaan (koppel met een data-associatie). Verzameling = drie streepjes.",
      "vast": true,
      "eigenschappen": [
-      "verzameling"
+      "verzameling",
+      "type",
+      "rol",
+      "toestand"
      ]
     },
     {
      "id": "data-store",
      "label": "Data store",
      "omschrijving": "Register, database of archief dat het proces overleeft (cilinder).",
-     "vast": true
+     "vast": true,
+     "eigenschappen": [
+      "type",
+      "toestand"
+     ]
     },
     {
      "id": "pool",
@@ -2886,7 +2970,8 @@
      "vast": true,
      "eigenschappen": [
       "soort",
-      "bericht"
+      "bericht",
+      "signaal"
      ]
     },
     {
@@ -2993,7 +3078,8 @@
       }
      ],
      "eigenschappen": [
-      "stereotype"
+      "stereotype",
+      "richting"
      ]
     },
     {
@@ -3673,7 +3759,6 @@
       "materieel",
       "tijdprecisie",
       "typenaam",
-      "domein",
       "meervoud",
       "naamLabelHeen",
       "naamLabelTerug"
@@ -3773,7 +3858,6 @@
       "materieel",
       "tijdprecisie",
       "typenaam",
-      "domein",
       "meervoud",
       "relatieSubtype",
       "bronKardinaliteit",
@@ -3896,7 +3980,8 @@
     },
     {
      "id": "entiteit",
-     "erft": "representatie"
+     "erft": "representatie",
+     "aard": "gegevens"
     },
     {
      "id": "gegevenselement",
@@ -5351,12 +5436,16 @@
      "id": "decision",
      "label": "Beslissing",
      "eigenschappen": [
-      "vraag"
+      "vraag",
+      "beslistabel"
      ]
     },
     {
      "id": "inputData",
-     "label": "Invoergegeven"
+     "label": "Invoergegeven",
+     "eigenschappen": [
+      "gegeven"
+     ]
     },
     {
      "id": "bkm",
@@ -5637,7 +5726,8 @@
    ],
    "layoutTypen": [
     {
-     "id": "entiteit"
+     "id": "entiteit",
+     "aard": "gegevens"
     },
     {
      "id": "domein",
@@ -5686,10 +5776,27 @@
      "id": "formulier",
      "label": "Formulier",
      "eigenschappen": [
+      "code",
       "doeltype",
       "status",
       "isStandaard",
       "definitieVersie"
+     ],
+     "velden": [
+      {
+       "id": "velden",
+       "soort": "attribuut",
+       "fieldType": "veld"
+      }
+     ]
+    },
+    {
+     "id": "stap",
+     "label": "Stap",
+     "eigenschappen": [
+      "key",
+      "beschrijving",
+      "overig"
      ],
      "velden": [
       {
@@ -5754,7 +5861,8 @@
      "eigenschappen": [
       "conditieVeld",
       "conditieOp",
-      "conditieWaarde"
+      "conditieWaarde",
+      "conditieWaardeType"
      ],
      "velden": [
       {
@@ -5762,6 +5870,14 @@
        "soort": "attribuut",
        "fieldType": "veld"
       }
+     ]
+    },
+    {
+     "id": "invoegen",
+     "label": "Invoegen",
+     "eigenschappen": [
+      "formulier",
+      "overig"
      ]
     },
     {
@@ -5787,16 +5903,19 @@
       {
        "bron": [
         "formulier",
+        "stap",
         "groep",
         "rij",
         "lijst",
         "conditioneel"
        ],
        "doel": [
+        "stap",
         "groep",
         "rij",
         "lijst",
-        "conditioneel"
+        "conditioneel",
+        "invoegen"
        ]
       }
      ],
@@ -5815,10 +5934,12 @@
        ],
        "doel": [
         "formulier",
+        "stap",
         "groep",
         "rij",
         "lijst",
         "conditioneel",
+        "invoegen",
         "constraint",
         "diagramverwijzing"
        ]
@@ -5832,6 +5953,9 @@
      "id": "formulier"
     },
     {
+     "id": "stap"
+    },
+    {
      "id": "groep"
     },
     {
@@ -5842,6 +5966,9 @@
     },
     {
      "id": "conditioneel"
+    },
+    {
+     "id": "invoegen"
     },
     {
      "id": "notitie",
@@ -6532,10 +6659,12 @@
    ],
    "layoutTypen": [
     {
-     "id": "objecttype"
+     "id": "objecttype",
+     "aard": "gegevens"
     },
     {
-     "id": "gegevensgroeptype"
+     "id": "gegevensgroeptype",
+     "aard": "gegevens"
     },
     {
      "id": "enumeratie"
@@ -7086,11 +7215,13 @@
    ],
    "layoutTypen": [
     {
-     "id": "object"
+     "id": "object",
+     "aard": "instantie"
     },
     {
      "id": "multiobject",
-     "erft": "object"
+     "erft": "object",
+     "aard": "instantie"
     },
     {
      "id": "package",
@@ -7714,6 +7845,8 @@
     "Een bericht van een levenslijn naar zichzelf is een zelf-aanroep.",
     "Stel een sequence-diagram niet opnieuw op met `opstelling`: de hoogte van de berichten is de volgorde."
    ],
+   "zelfVerbindingen": true,
+   "herhaling": true,
    "layoutStijlen": [],
    "layoutTypen": [
     {
@@ -7755,6 +7888,521 @@
     {
      "id": "retour",
      "isConnector": true
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
+   "id": "shacl05",
+   "naam": "SHACL",
+   "diagramTypeId": "shacl",
+   "elementen": [
+    {
+     "id": "shapesgraaf",
+     "label": "Shapes graph",
+     "omschrijving": "Het SHACL-document: titel, beschrijving, prefixen en sh:declare (owl:Ontology).",
+     "eigenschappen": [
+      "iri",
+      "titel",
+      "beschrijving",
+      "prefixen",
+      "declaraties",
+      "overig",
+      "losseTriples"
+     ]
+    },
+    {
+     "id": "nodeshape",
+     "label": "Node shape",
+     "omschrijving": "Een sh:NodeShape: voorwaarden voor de knopen die hij als doel heeft; de property shapes zijn de regels.",
+     "eigenschappen": [
+      "iri",
+      "doelklassen",
+      "ookKlasse",
+      "doelknopen",
+      "doelSubjectenVan",
+      "doelObjectenVan",
+      "gesloten",
+      "genegeerd",
+      "nodeKind",
+      "severity",
+      "message",
+      "gedeactiveerd",
+      "beschrijving",
+      "overig"
+     ],
+     "velden": [
+      {
+       "id": "eigenschappen",
+       "soort": "attribuut",
+       "fieldType": "eigenschap"
+      }
+     ]
+    },
+    {
+     "id": "propertyshape",
+     "label": "Property shape (los)",
+     "omschrijving": "Een sh:PropertyShape met eigen doelen, niet binnen een node shape.",
+     "eigenschappen": [
+      "iri",
+      "doelklassen",
+      "doelknopen",
+      "doelSubjectenVan",
+      "doelObjectenVan",
+      "nodeKind",
+      "severity",
+      "message",
+      "gedeactiveerd",
+      "beschrijving",
+      "overig"
+     ],
+     "velden": [
+      {
+       "id": "eigenschappen",
+       "soort": "attribuut",
+       "fieldType": "eigenschap"
+      }
+     ]
+    },
+    {
+     "id": "klasse",
+     "label": "Klasse",
+     "omschrijving": "Een klasse uit sh:class waar geen shape op richt; alleen het doel van een pijl.",
+     "eigenschappen": [
+      "iri",
+      "beschrijving"
+     ]
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "SHACL-constraint die niet in een regel past (sh:or, sh:xone, sh:and, sh:not, sh:sparql); de body is het fragment zelf.",
+     "eigenschappen": [
+      "specificatie",
+      "taal",
+      "message",
+      "severity",
+      "prefixen",
+      "overig"
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader"
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "verwijzing",
+     "label": "eigenschap → shape/klasse",
+     "regels": [
+      {
+       "bron": [
+        "nodeshape",
+        "propertyshape"
+       ],
+       "doel": [
+        "nodeshape",
+        "propertyshape",
+        "klasse"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "rolnaam",
+      "kardinaliteit",
+      "soort"
+     ]
+    },
+    {
+     "id": "node",
+     "label": "sh:node",
+     "regels": [
+      {
+       "bron": [
+        "nodeshape",
+        "propertyshape"
+       ],
+       "doel": [
+        "nodeshape",
+        "propertyshape"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "subklasse",
+     "label": "rdfs:subClassOf",
+     "regels": [
+      {
+       "bron": [
+        "nodeshape",
+        "klasse"
+       ],
+       "doel": [
+        "nodeshape",
+        "klasse"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "shapesgraaf",
+        "nodeshape",
+        "propertyshape",
+        "klasse",
+        "constraint",
+        "boundary",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "shacl-lagen",
+     "label": "Auto-layout"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "shapesgraaf"
+    },
+    {
+     "id": "nodeshape",
+     "minBreedte": 340
+    },
+    {
+     "id": "propertyshape",
+     "minBreedte": 340
+    },
+    {
+     "id": "klasse"
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary"
+    },
+    {
+     "id": "verwijzing",
+     "isConnector": true
+    },
+    {
+     "id": "node",
+     "isConnector": true
+    },
+    {
+     "id": "subklasse",
+     "isConnector": true
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
+   "id": "simulatiemodel05",
+   "naam": "Simulatiemodel",
+   "diagramTypeId": "simulatie",
+   "elementen": [
+    {
+     "id": "simulatie",
+     "label": "Simulatie",
+     "omschrijving": "Wat er samen gesimuleerd wordt: een of meer subjecten (processen) met een of meer scenario's."
+    },
+    {
+     "id": "subject",
+     "label": "Simulatiesubject",
+     "omschrijving": "Een dynamisch modelonderdeel dat de simulatie naspeelt: nu een BPMN-diagram (een proces); later een activity- of sequencediagram of een use case-realisatie.",
+     "eigenschappen": [
+      "verwijstNaar"
+     ]
+    },
+    {
+     "id": "scenario",
+     "label": "Scenario",
+     "omschrijving": "Eén doorloop: waar hij start, met welke gegevens, hoe de gaten gevuld worden en wat de verwachte uitkomst is.",
+     "eigenschappen": [
+      "startBij",
+      "startProces",
+      "vulwijze",
+      "vulwijze_taak",
+      "vulwijze_dienst",
+      "vulwijze_expressie",
+      "vulwijze_partner",
+      "toevalsgetal"
+     ],
+     "velden": [
+      {
+       "id": "variabelen",
+       "soort": "attribuut",
+       "fieldType": "variabele"
+      }
+     ]
+    },
+    {
+     "id": "instantie",
+     "label": "Instantie",
+     "omschrijving": "De gegevens van één instantie van een type uit het model, als json: de startgegevens van een scenario of de waarde van een stub.",
+     "eigenschappen": [
+      "instantieVan",
+      "typeLabel",
+      "sleutel",
+      "json"
+     ]
+    },
+    {
+     "id": "stub",
+     "label": "Stub",
+     "omschrijving": "Het antwoord bij een gat: wat een taak, dienst of partner teruggeeft. Het volgnummer zegt bij welk bezoek van de taak het geldt.",
+     "eigenschappen": [
+      "bij",
+      "plek",
+      "bezoek",
+      "wijze",
+      "json"
+     ]
+    },
+    {
+     "id": "verwachting",
+     "label": "Verwachting",
+     "omschrijving": "Waar de run hoort uit te komen: een einde of een gat, met de waarden die dan moeten gelden. Maakt van het scenario een test.",
+     "eigenschappen": [
+      "soort",
+      "bij",
+      "plek",
+      "via",
+      "waarden",
+      "reden"
+     ]
+    },
+    {
+     "id": "package",
+     "label": "Package",
+     "omschrijving": "Groepeert elementen; erin slepen legt het lidmaatschap.",
+     "container": "bevat",
+     "uitwerking": true,
+     "leden": [
+      "simulatie",
+      "subject",
+      "scenario",
+      "instantie",
+      "stub",
+      "verwachting",
+      "package"
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader",
+     "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "heeft",
+     "label": "Heeft",
+     "omschrijving": "De simulatie heeft subjecten en scenario's; een scenario heeft stubs en een verwachting.",
+     "regels": [
+      {
+       "bron": [
+        "simulatie",
+        "scenario"
+       ],
+       "doel": [
+        "subject",
+        "scenario",
+        "stub",
+        "verwachting"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "start-met",
+     "label": "Start met",
+     "omschrijving": "Het scenario start met deze instantie als startobject.",
+     "regels": [
+      {
+       "bron": [
+        "scenario"
+       ],
+       "doel": [
+        "instantie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "waarde",
+     "label": "Waarde",
+     "omschrijving": "De stub geeft deze instantie terug (in plaats van de json op de stub zelf).",
+     "regels": [
+      {
+       "bron": [
+        "stub"
+       ],
+       "doel": [
+        "instantie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "simulatie",
+        "subject",
+        "scenario",
+        "instantie",
+        "stub",
+        "verwachting",
+        "package",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "simulatie"
+    },
+    {
+     "id": "subject"
+    },
+    {
+     "id": "scenario"
+    },
+    {
+     "id": "instantie",
+     "aard": "instantie"
+    },
+    {
+     "id": "stub"
+    },
+    {
+     "id": "verwachting"
+    },
+    {
+     "id": "package",
+     "containerVoor": "bevat"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "heeft",
+     "isConnector": true,
+     "aard": "associatie"
+    },
+    {
+     "id": "start-met",
+     "isConnector": true,
+     "aard": "afhankelijkheid"
+    },
+    {
+     "id": "waarde",
+     "isConnector": true,
+     "aard": "afhankelijkheid"
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "bevat",
+     "isConnector": true,
+     "aard": "insluiting"
     },
     {
      "id": "constraint",
@@ -8878,6 +9526,171 @@
    ]
   },
   {
+   "id": "transformatie05",
+   "naam": "Transformatie",
+   "diagramTypeId": "transformatie",
+   "elementen": [
+    {
+     "id": "transformatie",
+     "label": "Transformatie",
+     "omschrijving": "Een regelset: hoe een model in de ene taal of het ene formaat in het andere uitkomt. De regels staan in volgorde; de eerste die past wint.",
+     "eigenschappen": [
+      "code",
+      "versie",
+      "versieIsGetal",
+      "richting",
+      "schrijver"
+     ],
+     "velden": [
+      {
+       "id": "regels",
+       "soort": "attribuut",
+       "fieldType": "regel"
+      },
+      {
+       "id": "instellingen",
+       "soort": "attribuut",
+       "fieldType": "instelling"
+      }
+     ]
+    },
+    {
+     "id": "taal",
+     "label": "Taal",
+     "omschrijving": "Een profiel als bron of doel van een transformatie. De naam is het id van het profiel."
+    },
+    {
+     "id": "formaat",
+     "label": "Formaat",
+     "omschrijving": "Een extern formaat als bron of doel (Mermaid, XML, Turtle, JSON). Een lezer of schrijver in de code leest of schrijft het."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "van",
+     "label": "Van (bron)",
+     "omschrijving": "De bron van een transformatie: een taal of een formaat.",
+     "regels": [
+      {
+       "bron": [
+        "taal",
+        "formaat"
+       ],
+       "doel": [
+        "transformatie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "naar",
+     "label": "Naar (doel)",
+     "omschrijving": "Het doel van een transformatie: een taal of een formaat.",
+     "regels": [
+      {
+       "bron": [
+        "transformatie"
+       ],
+       "doel": [
+        "taal",
+        "formaat"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "transformatie",
+        "taal",
+        "formaat",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "transformatie"
+    },
+    {
+     "id": "taal"
+    },
+    {
+     "id": "formaat"
+    },
+    {
+     "id": "van",
+     "isConnector": true
+    },
+    {
+     "id": "naar",
+     "isConnector": true
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
    "id": "puurUml05",
    "naam": "UML",
    "diagramTypeId": "puur-uml",
@@ -9156,7 +9969,8 @@
    ],
    "layoutTypen": [
     {
-     "id": "klasse"
+     "id": "klasse",
+     "aard": "gegevens"
     },
     {
      "id": "interface"

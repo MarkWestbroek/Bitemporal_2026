@@ -19,6 +19,10 @@ import React, { Fragment, useEffect, useState, useSyncExternalStore } from "reac
 import { create } from "zustand";
 import { menuBus } from "../menuBus";
 import { registreerMeldContext } from "../meldContext.js";
+import { zetUuidContext, planUuidAanvulling } from "../uuidAanvulling.js";
+import { useBeheerZicht, zetBeheerZicht, zichtbareProfielen } from "../beheerZicht.js";
+import { useMarksStore, marksVanProject, marksVoorWerkruimte, laadMarksUitWerkruimte, opEigenWijziging } from "../marksStore.js";
+import { heeftMarks } from "../../marks/marks.js";
 import { veldCompartimenten } from "../assistent/assistentKern.js";
 import { vraagNaam, vraagBevestiging, vraagKeuze, toonMelding } from "../naamDialog.jsx";
 import { ELEMENT_REF_MIME } from "../../diagramcore/canvas/externDrop.js";
@@ -29,6 +33,9 @@ import useStudioStore from "../useStudioStore";
 import { useKruisStore } from "./koppelingenActivity.jsx";
 import TransformatiePaneel, { useTransformStore } from "./TransformatiePaneel.jsx";
 import ProjectServerDialoog, { useProjectServerStore } from "./ProjectServerDialoog.jsx";
+import VerschilMetMainDialoog, { useVerschilMetMainStore } from "../takken/VerschilMetMainDialoog.jsx";
+import { herkomstRegel, isBranch, projectKop } from "../takken/herkomst.js";
+import { bestaandeBranch, standaardBranchNaam, waaromGeenBranch } from "../takken/branchMaken.js";
 import { koppelStore, zonderVastleggen, rebaseStand, herschikOpVolgorde, structuurNet, STRUCTUUR_OPS, STRUCTUUR_VELDEN, isStil } from "../sync/operaties.js";
 import { volgDiagram, bouwHierarchie } from "../boomRegels.js";
 import { waaromNietOnder, boomRelatieVoor, boomRelatiesVan, REDEN_NIET_OMHANGEN } from "../../diagramcore/model/omhangen.js";
@@ -36,7 +43,8 @@ import VerwezenDoorPaneel from "../VerwezenDoorPaneel.jsx";
 import { startBeeldWachter } from "../gedeeldeBeelden.js";
 import { gebruikVan } from "../../diagramcore/model/gebruik.js";
 import { useOutboxStore } from "../sync/outbox.js";
-import { zonderWeesPlaatsingen, mappenMetBeschrijving } from "../sync/structuurKern.js";
+import { diagramHeeftOnverzonden } from "../sync/onverzonden.js";
+import { zonderWeesPlaatsingen, mappenMetBeschrijving, volgendeMapVolgorde } from "../sync/structuurKern.js";
 import { configureerWerkruimte, werkruimteGewijzigd, haalWerkruimteOp as haalWerkruimteVanServer, nieuwste as nieuwsteWerkruimte } from "../sync/werkruimte.js";
 import { registerBouwenBeschikbaar, bouwRegister } from "../registerBouwen.js";
 import { configureer as configureerVerzender, verzend, haalBinnen, startPoll, stopPoll, startKanaal, stopKanaal, useSyncStore, aanwezigSamengevat } from "../sync/verzender.js";
@@ -48,6 +56,8 @@ import {
   normaliseerProjectData,
   bestandsstamVoor,
   haalProjectOp,
+  lijstProjecten,
+  afsplitsen,
   maakProjectAan,
   slaProjectOp,
   haalStudioInstellingenOp,
@@ -57,6 +67,10 @@ import {
   startEaImport,
   eaImportTaak,
 } from "./projectSync.js";
+import { versieVan, noteerProfielVersies, beoordeelProfielVersies, profielVersieMelding } from "../../diagramcore/types/profielVersie.js";
+import { opslagRuimte, sleutelIn, neemtOudeOver, zetOpslagRuimte, markeerLaatsteProject } from "../../diagramcore/model/opslagRuimte.js";
+import { LS_PROJECT, noteerWerkkopie, ruimOudeWerkkopieenOp } from "../werkkopie.js";
+import { zetKlembord, leesKlembord, uitAnderProject, zetKlembordProject, vervangIds, vervangIdsInElement, verzamelInhoud, bereidPlakVoor, plakSamenvatting } from "../klembord.js";
 import { IconModelleren } from "../icons";
 import {
   getProfieltypen,
@@ -115,13 +129,22 @@ const isElementKey = (key) => key.startsWith("el::");
 //  - `studio-werkruimte:<projectId>`: de werkruimte-laag (open tabs, actieve tab,
 //    open/dicht mappen) — van jou, per project; wisselen van project bewaart hem.
 // Apparaat-instellingen (paneelbreedtes, taakbalken) staan in studio-shell e.d.
+//
+// Werkkopie per project (TAB-1, 11-11): de project-laag staat onder
+// `studio-project::<projectId>`, en een tab onthoudt zelf welk project hij open heeft
+// (diagramcore/model/opslagRuimte.js). `studio-modelleren` is de oude, gedeelde sleutel: die
+// wordt alleen nog gelezen, door het project dat erin stond, en niet meer geschreven.
 const LS_KEY = "studio-modelleren";
 const werkruimteSleutel = (projectId) => `studio-werkruimte:${projectId}`;
 
 function leesOpslag() {
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw);
+    const eigen = localStorage.getItem(sleutelIn(LS_PROJECT));
+    if (eigen) return JSON.parse(eigen);
+    if (neemtOudeOver()) {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return JSON.parse(raw);
+    }
   } catch { /* ignore */ }
   return {};
 }
@@ -144,8 +167,11 @@ let _werkruimteLaatst = "";
 
 function schrijfOpslag(state) {
   try {
+    // Onder de sleutel van het project zelf: een tab schrijft nooit in andermans werkkopie.
+    if (state.project?.id) noteerWerkkopie(state.project);
+    markeerLaatsteProject();
     localStorage.setItem(
-      LS_KEY,
+      sleutelIn(LS_PROJECT, state.project?.id || opslagRuimte()),
       JSON.stringify({
         mappen: state.mappen,
         plaatsing: state.plaatsing,
@@ -154,7 +180,9 @@ function schrijfOpslag(state) {
       })
     );
     if (state.project?.id) {
-      const inhoud = { tabs: state.tabs, actieveTab: state.actieveTab, mapOpen: state.mapOpen, bundels: state.mijnBundels || [] };
+      // `marks`: wat van de gebruiker is (eigen lagen, welke lagen meedoen); alleen als er iets is.
+      const eigenMarks = marksVoorWerkruimte();
+      const inhoud = { tabs: state.tabs, actieveTab: state.actieveTab, mapOpen: state.mapOpen, bundels: state.mijnBundels || [], ...(eigenMarks ? { marks: eigenMarks } : {}) };
       const tekst = JSON.stringify(inhoud);
       const sleutel = werkruimteSleutel(state.project.id);
       if (tekst !== _werkruimteLaatst) {
@@ -188,15 +216,22 @@ async function haalWerkruimteBinnen() {
   const actieveTab = tabs.some((t) => t.id === inhoud.actieveTab) ? inhoud.actieveTab : tabs[0]?.id || null;
   // Overnemen zonder nieuwe PUT: wat we schrijven is precies wat de server heeft.
   const mijnBundels = Array.isArray(inhoud.bundels) ? inhoud.bundels : [];
-  _werkruimteLaatst = JSON.stringify({ tabs, actieveTab, mapOpen: inhoud.mapOpen || {}, bundels: mijnBundels });
+  // De eigen marks van de server overnemen (vóór het vastleggen van "laatst", zodat het geen PUT geeft).
+  laadMarksUitWerkruimte(inhoud.marks || null);
+  const eigenMarks = marksVoorWerkruimte();
+  const overgenomen = { tabs, actieveTab, mapOpen: inhoud.mapOpen || {}, bundels: mijnBundels, ...(eigenMarks ? { marks: eigenMarks } : {}) };
+  _werkruimteLaatst = JSON.stringify(overgenomen);
   try {
-    localStorage.setItem(werkruimteSleutel(projectId), JSON.stringify({ tabs, actieveTab, mapOpen: inhoud.mapOpen || {}, bundels: mijnBundels, bijgewerkt: server.bijgewerkt }));
+    localStorage.setItem(werkruimteSleutel(projectId), JSON.stringify({ ...overgenomen, bijgewerkt: server.bijgewerkt }));
   } catch { /* ignore */ }
   useModellerenStore.setState({ tabs, actieveTab, mapOpen: inhoud.mapOpen || {}, mijnBundels });
   if (actieveTab) useModellerenStore.getState().activeer(actieveTab);
   menuBus.emit("menu:ververs");
   return true;
 }
+
+// Een wijziging in de eigen marks (eigen laag, welke lagen meedoen) schrijft de werkruimte weg.
+opEigenWijziging(() => schrijfOpslag(useModellerenStore.getState()));
 
 const tabId = (profielId, diagramId) => `${profielId}::${diagramId}`;
 
@@ -220,9 +255,18 @@ function rijenInLijst(el) {
 }
 
 const opgeslagen = leesOpslag();
+// Zonder bewaarde projectlaag: een leeg project op het id van deze tab (de modelstores zijn
+// al onder dat id gemaakt).
 const projectBegin = opgeslagen.project?.id
   ? { serverVersie: null, ...opgeslagen.project }
-  : { id: nieuwProjectId(), naam: STANDAARD_PROJECTNAAM, serverVersie: null };
+  : { id: opslagRuimte() || nieuwProjectId(), naam: STANDAARD_PROJECTNAAM, serverVersie: null };
+// Werkkopieën die lang niet zijn aangeraakt mogen weg (studio/werkkopie.js); na het opstarten.
+if (typeof window !== "undefined") setTimeout(() => ruimOudeWerkkopieenOp(opslagRuimte()), 15_000);
+// Een nieuwe tab opent het project van de tab die je het laatst gebruikte (focus), of bewerkte.
+if (typeof window !== "undefined") {
+  window.addEventListener("focus", () => markeerLaatsteProject());
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") markeerLaatsteProject(); });
+}
 // Werkruimte van dit project; een oude `studio-modelleren` met tabs erin
 // (vóór 2026-10-07) wordt eenmalig als werkruimte overgenomen.
 const werkruimteBegin = (() => {
@@ -386,6 +430,9 @@ export const useModellerenStore = create((set, get) => ({
     set((s) => {
       const project = { ...s.project, ...patch };
       const wissel = patch.id && patch.id !== s.project.id;
+      // Ander project: de tab en al zijn bewaarde stores verhuizen naar de werkkopie van dát
+      // project (TAB-1). De werkkopie van het vorige project blijft staan.
+      if (wissel) zetOpslagRuimte(project.id);
       const wr = wissel ? leesWerkruimte(project.id) : null;
       const next = wissel
         ? { ...s, project, tabs: wr.tabs, actieveTab: wr.actieveTab, mapOpen: wr.mapOpen, mijnBundels: wr.mijnBundels, mapSelectie: null, diagramSelectie: null, elementSelectie: null, multiSelectie: [] }
@@ -496,7 +543,7 @@ export const useModellerenStore = create((set, get) => ({
   // ── Projectstructuur (fase 3 v0): vrije mappen, Sparx-principe ────
   // De boom is van de gebruiker: mappen mogen vrij nesten en diagrammen
   // van álle profieltypen door elkaar bevatten. Wat nergens geplaatst is
-  // staat onder "Niet ingedeeld" (per profieltype).
+  // staat in de root van de boom (16-11; was "Niet ingedeeld").
   /** @type {Record<string,{id:string,naam:string,ouderId:string|null}>} */
   mappen: mappenMetBeschrijving(opgeslagen.mappen) || {},
   /** open/dicht per map (default open) — werkruimte-laag */
@@ -513,7 +560,8 @@ export const useModellerenStore = create((set, get) => ({
     set((s) => {
       legStructuurVast(s);
       // volgorde = handmatige sortering per niveau; nieuw komt achteraan.
-      const mappen = { ...s.mappen, [id]: { id, naam, ouderId, volgorde: Date.now() } };
+      // Uit de stand, niet de klok: elke client komt zo op dezelfde volgorde (10-11).
+      const mappen = { ...s.mappen, [id]: { id, naam, ouderId, volgorde: volgendeMapVolgorde(s.mappen) } };
       const next = { ...s, mappen };
       schrijfOpslag(next);
       return { mappen };
@@ -536,7 +584,7 @@ export const useModellerenStore = create((set, get) => ({
     set((s) => {
       legStructuurVast(s);
       const mappen = { ...s.mappen };
-      const basis = Date.now();
+      const basis = volgendeMapVolgorde(mappen);
       (lijst || []).forEach((m, i) => {
         mappen[ids[i]] = { id: ids[i], naam: m.naam, ouderId: m.ouderId || null, volgorde: basis + i };
       });
@@ -740,7 +788,7 @@ export const useModellerenStore = create((set, get) => ({
       }
       // Van niveau gewisseld → achteraan in de nieuwe ouder.
       legStructuurVast(s);
-      const mappen = { ...s.mappen, [id]: { ...m, ouderId: ouderId || null, volgorde: Date.now() } };
+      const mappen = { ...s.mappen, [id]: { ...m, ouderId: ouderId || null, volgorde: volgendeMapVolgorde(s.mappen) } };
       const next = { ...s, mappen };
       schrijfOpslag(next);
       return { mappen };
@@ -932,6 +980,14 @@ registreerMeldContext("modelleren", () => {
   return uit;
 });
 
+// Projectformaat 4 (15-11): de uuid-aanvulling werkt in het open project. Stam = MAIN van een
+// branch (zelfde afgeleide uuid's), anders het project zelf; met alleen leesrecht niets aanvullen.
+const uuidContextVan = (p) => ({ stam: p?.herkomst?.ouderProject || p?.id || null, magSchrijven: p?.recht !== "lezen" });
+zetUuidContext(uuidContextVan(useModellerenStore.getState().project));
+useModellerenStore.subscribe((s, vorige) => {
+  if (s.project !== vorige.project) zetUuidContext(uuidContextVan(s.project));
+});
+
 // Projectsync (plan 2026-10-07, stap 2): structuuracties als operaties; de
 // structuur-undo/redo en laadStructuur vangt het diff-vangnet.
 koppelStore("structuur", useModellerenStore, {
@@ -1027,7 +1083,7 @@ function useHernoemDoel(sleutel, start) {
   }, [hernoemDoel, sleutel]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function DiagramRegel({ profiel, diagram, inMap = false }) {
+function DiagramRegel({ profiel, diagram, inMap = false, metIcoon = inMap }) {
   const actieveTab = useModellerenStore((s) => s.actieveTab);
   const openTab = useModellerenStore((s) => s.openTab);
   const plaatsDiagram = useModellerenStore((s) => s.plaatsDiagram);
@@ -1082,10 +1138,10 @@ function DiagramRegel({ profiel, diagram, inMap = false }) {
       {
         label: "Verplaats naar",
         items: verplaatsNaarItems(verplaats, {
-          bovenaan: inMap ? { label: "(Niet ingedeeld)" } : null,
+          bovenaan: inMap ? { label: "(Root van het project)" } : null,
         }),
       },
-      ...(inMap ? [{ sep: true }, { label: "Uit de map halen", onClick: () => verplaats(null) }] : []),
+      ...(inMap ? [{ sep: true }, { label: "Uit de map halen (naar de root)", onClick: () => verplaats(null) }] : []),
       ...meldItems({ pad: meldPad(useModellerenStore.getState().plaatsing[id], diagram.naam), onderwerpid: `${profiel.id}/${diagram.id}` }),
       // Diagram weggooien — voor elk profiel (gemeld 2026-10-07: in de
       // Modelleren-host was er buiten documentenbeheer-editors geen weg).
@@ -1162,7 +1218,7 @@ function DiagramRegel({ profiel, diagram, inMap = false }) {
         e.dataTransfer.effectAllowed = "move";
       }}
     >
-      {inMap && (
+      {metIcoon && (
         <span className="studio-project__regel-profiel" style={{ color: stijl.kleur || "inherit" }}>
           <ProfielIcoon profiel={profiel} />
         </span>
@@ -1251,6 +1307,14 @@ function topVoorouder(ouderVan, elementId) {
  * profiel in de map van het eerste geplaatste diagram waarop ze staan.
  * `diagramIds` = alleen elementen op die (gewijzigde) diagrammen; null = alles.
  * plaatsPerMap is gesynct: anderen zien dezelfde plaatsing.
+ *
+ * Ná de lopende actie, niet erbinnen (gemeld door Mark 14-11: een nieuw element stond lokaal in
+ * de map van zijn diagram, maar niet op de server, en dus niet in *Verschil met MAIN*). De
+ * triggers zijn store-abonnementen die vuren tíjdens een omwikkelde actie (addElementToDiagram,
+ * plaatsDiagram). De sync legt alleen de buitenste actie vast (`actieDiepte` in operaties.js geldt
+ * voor alle stores samen), dus plaatsPerMap binnen die actie werd nooit een operatie. Als
+ * microtaak is het een eigen, buitenste actie; die draait direct na de lopende actie, vóór er
+ * iets anders kan gebeuren, dus de berekende indeling is nog actueel.
  */
 function plaatsBijDiagrammen(profiel, diagramIds = null) {
   const st = profiel.useStore?.getState?.();
@@ -1258,7 +1322,7 @@ function plaatsBijDiagrammen(profiel, diagramIds = null) {
   const ms = useModellerenStore.getState();
   const { ouderVan } = bepaalHierarchie(profiel, st.elements);
   const perMap = volgDiagram({ profielId: profiel.id, elements: st.elements, diagrams: st.diagrams, plaatsing: ms.plaatsing, ouderVan, diagramIds });
-  if (Object.keys(perMap).length) ms.plaatsPerMap(perMap);
+  if (Object.keys(perMap).length) queueMicrotask(() => useModellerenStore.getState().plaatsPerMap(perMap));
 }
 
 /** Alle profielen opruimen (project geladen): wat op een geplaatst diagram staat, in die map. */
@@ -1374,20 +1438,87 @@ function verplaatsNaarItems(doe, { bovenaan = null, uitgesloten = new Set() } = 
 // "Dupliceren" in dezelfde map werd een puinhoop; je kopieert een diagram en plakt het elders:
 // met dezelfde elementen, of met kopieën van de elementen op die plek.
 
-/** Het gekopieerde diagram: {profielId, diagramId}, of null. */
-let _diagramKlembord = null;
+// Het klembord staat in ../klembord.js en is sinds 11-11 (KLEM-1) gedeeld over de tabs van deze
+// Studio, mét de inhoud: zo plak je een diagram ook in een ander project. Het klembord weet
+// daarvoor welk project in deze tab open is.
+zetKlembordProject(useModellerenStore.getState().project);
+useModellerenStore.subscribe((s) => zetKlembordProject(s.project));
 
 /** Rechtsklik op een diagram → Kopiëren. */
 function kopieerDiagram(profiel, diagramId) {
-  _diagramKlembord = { profielId: profiel.id, diagramId };
+  const st = profiel.useStore.getState();
+  const diagram = st.diagrams[diagramId];
+  const opDiagram = [...new Set((diagram?.nodes || []).map((n) => n.elementId))];
+  const { kinderenVan } = bepaalHierarchie(profiel, st.elements);
+  zetKlembord("diagram", {
+    profielId: profiel.id,
+    profielVersie: versieVan(profiel.descriptor),
+    diagramId,
+    inhoud: { diagram: diagram ? JSON.parse(JSON.stringify(diagram)) : null, elements: verzamelInhoud(st.elements, opDiagram, kinderenVan) },
+  });
 }
 
-/** Vervang ids (als heel woord) in een JSON-waarde: voor het diagram en de gekopieerde elementen. */
-function vervangIds(waarde, nieuwId) {
-  if (!nieuwId.size) return JSON.parse(JSON.stringify(waarde));
-  const oud = [...nieuwId.keys()].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`(?<![A-Za-z0-9_\\-])(${oud.join("|")})(?![A-Za-z0-9_\\-])`, "g");
-  return JSON.parse(JSON.stringify(waarde).replace(re, (m) => nieuwId.get(m) || m));
+/**
+ * Plak een diagram dat in een ander project is gekopieerd (andere tab; KLEM-1, 11-11).
+ *   - `metKopieen` false: met **dezelfde** elementen: id en uuid blijven; wat hier al staat
+ *     wordt hergebruikt en niet overschreven, de rest komt erbij;
+ *   - `metKopieen` true: alle elementen als kopie (nieuwe id's, geen uuid).
+ * Regels: ../klembord.js. Het diagram zelf is altijd een nieuw diagram.
+ * @returns {string|null} het nieuwe diagram-id
+ */
+function plakDiagramUitAnderProject(kb, ouderSleutel, { metKopieen = false } = {}) {
+  const profiel = getProfieltype(kb.profielId);
+  const bron = kb.inhoud?.diagram;
+  if (!profiel || profiel.klassiek || !bron) {
+    toonMelding({ tekst: "Het gekopieerde diagram is hier niet te plakken (onbekende taal)." });
+    return null;
+  }
+  const hoofd = (v) => String(v || "").split(".")[0];
+  if (kb.profielVersie && hoofd(kb.profielVersie) !== hoofd(versieVan(profiel.descriptor))) {
+    toonMelding({ tekst: `Het klembord komt uit een Studio met een andere hoofdversie van dit profiel (${kb.profielVersie}, hier ${versieVan(profiel.descriptor)}). Werk beide tabs bij en kopieer opnieuw.` });
+    return null;
+  }
+  const st = profiel.useStore.getState();
+  let n = 0;
+  const plan = bereidPlakVoor({
+    inhoud: kb.inhoud.elements || {},
+    doelElements: st.elements,
+    wijze: metKopieen ? "kopie" : "zelfde",
+    maakId: (el) => (el.source ? `conn_${Date.now()}_${(n += 1)}` : profiel.maakElement?.(el.elementType)?.id || `${el.elementType}_${Date.now()}_${(n += 1)}`),
+  });
+  const nietMee = new Set(plan.conflicten.map((c) => c.id));
+  const diagram = vervangIds({ ...bron, nodes: (bron.nodes || []).filter((x) => !nietMee.has(x.elementId)) }, plan.idMap);
+  const nieuweDiagramId = `${profiel.menuPrefix}_${Date.now()}`;
+  diagram.id = nieuweDiagramId;
+  delete diagram.uuid;
+  // Nieuwe elementen zonder (mee geplakte) ouder krijgen een eigen plek in de boom.
+  const extra = profiel.descriptor.hierarchie ? profiel.descriptor.hooks?.hierarchieParen?.({ elements: kb.inhoud.elements, diagrams: {} }) || [] : [];
+  const { ouderVan } = bouwHierarchie(kb.inhoud.elements || {}, profiel.descriptor.hierarchie, extra);
+  const bronIdVan = new Map([...plan.idMap].map(([oud, nieuw]) => [nieuw, oud]));
+  const los = plan.toevoegen.filter((e) => !e.source && !plan.idMap.has(ouderVan.get(bronIdVan.get(e.id)))).map((e) => e.id);
+  // Eén Ctrl+Z voor model én diagram: de rest met de historie gepauzeerd.
+  if (plan.toevoegen.length) {
+    st.zetElementen({ ...st.elements, ...Object.fromEntries(plan.toevoegen.map((e) => [e.id, e])) });
+    const temporal = profiel.useStore.temporal?.getState?.();
+    temporal?.pause?.();
+    try {
+      profiel.useStore.getState().addDiagram(diagram);
+    } finally {
+      temporal?.resume?.();
+    }
+  } else {
+    st.addDiagram(diagram);
+  }
+  const ms = useModellerenStore.getState();
+  if (ouderSleutel) {
+    ms.plaatsDiagram(tabId(profiel.id, nieuweDiagramId), ouderSleutel);
+    if (los.length) ms.plaatsPerMap({ [ouderSleutel]: los.map((id) => elementKey(profiel.id, id)) });
+  }
+  ms.openTab(profiel.id, nieuweDiagramId);
+  ms.flits("diag:" + tabId(profiel.id, nieuweDiagramId));
+  const samenvatting = plakSamenvatting(plan);
+  if (samenvatting) toonMelding({ titel: "Geplakt uit een ander project", tekst: samenvatting });
+  return nieuweDiagramId;
 }
 
 /**
@@ -1400,7 +1531,8 @@ function vervangIds(waarde, nieuwId) {
  * @returns {string|null} het nieuwe diagram-id
  */
 function plakDiagram(ouderSleutel, { metKopieen = false } = {}) {
-  const kb = _diagramKlembord;
+  const kb = leesKlembord("diagram");
+  if (kb && uitAnderProject(kb)) return plakDiagramUitAnderProject(kb, ouderSleutel, { metKopieen });
   const profiel = kb ? getProfieltype(kb.profielId) : null;
   const st = profiel?.useStore.getState();
   const bron = st?.diagrams[kb?.diagramId];
@@ -1435,7 +1567,8 @@ function plakDiagram(ouderSleutel, { metKopieen = false } = {}) {
       if (c.source && c.target && nieuwId.has(c.source) && nieuwId.has(c.target)) nieuwId.set(c.id, `conn_${Date.now()}_${(n += 1)}`);
     }
     for (const [oudId, nid] of nieuwId) {
-      const kopie = vervangIds(st.elements[oudId], nieuwId);
+      // Met zijn eigen namen: een id is vaak ook de naam (11-11).
+      const kopie = vervangIdsInElement(st.elements[oudId], nieuwId);
       kopie.id = nid;
       if (!kopie.source) kopie.naam = metKopie(kopie.naam);
       if (kopie.data) delete kopie.data.uuid; // een kopie is een ander ding (besluit Mark 31-10)
@@ -1472,9 +1605,21 @@ function plakDiagram(ouderSleutel, { metKopieen = false } = {}) {
 
 /** Menu-item "Plak diagram ▸" voor een map of element-ouder (alleen met een gekopieerd diagram). */
 function plakDiagramItems(ouderSleutel) {
-  if (!_diagramKlembord) return [];
-  const p = getProfieltype(_diagramKlembord.profielId);
-  const d = p?.useStore.getState().diagrams[_diagramKlembord.diagramId];
+  const kb = leesKlembord("diagram");
+  if (!kb) return [];
+  const p = getProfieltype(kb.profielId);
+  if (uitAnderProject(kb)) {
+    const bron = kb.inhoud?.diagram;
+    if (!p || p.klassiek || !bron) return [];
+    return [{
+      label: `Plak diagram "${bron.naam || bron.id}" uit ${kb.projectNaam ? `"${kb.projectNaam}"` : "een ander project"}`,
+      items: [
+        { label: "Met dezelfde elementen (zelfde identiteit; bestaande blijven staan)", onClick: () => plakDiagram(ouderSleutel, { metKopieen: false }) },
+        { label: "Elementen kopiëren naar deze plek", onClick: () => plakDiagram(ouderSleutel, { metKopieen: true }) },
+      ],
+    }];
+  }
+  const d = p?.useStore.getState().diagrams[kb.diagramId];
   if (!d) return [];
   return [{
     label: `Plak diagram "${d.naam || d.id}"`,
@@ -1490,7 +1635,8 @@ function plakDiagramItems(ouderSleutel) {
  * aanmaken; het nieuwe diagram landt meteen in de gegeven map (of los).
  */
 function nieuwDiagramItems(mapId) {
-  return getProfieltypen()
+  // Klassieke editors (dmn-js, bpmn.io) alleen voor een beheerder (beheerZicht.js, 16-11).
+  return zichtbareProfielen(getProfieltypen())
     .filter((p) => !p.vasteDocumenten)
     .map((p) => ({
       label: p.label,
@@ -2305,6 +2451,8 @@ function Map_({ map, diepte }) {
       ...nieuwMenu("", nieuwElementItems({ doe: (p, et) => maakElementInBoom(p, et, { ouderSleutel: map.id }) })),
       { label: "Nieuwe submap…", onClick: nieuweSubmap },
       { label: "Hernoemen", onClick: () => setBewerk(true) },
+      // Branch van deze map (10-11): een afgeleid project met deze map als context.
+      { label: "Branch maken…", onClick: () => maakBranchVanMap(map) },
       { label: "Eigenschappen", onClick: () => selecteerMap(map.id) },
       { sep: true },
       {
@@ -2430,59 +2578,18 @@ function Map_({ map, diepte }) {
   );
 }
 
-function ProfielSectie({ profiel }) {
+/**
+ * Diagrammen van één profiel die in geen map staan: die staan in de root van de projectboom, onder
+ * de mappen (Mark 16-11; was de kop "Niet ingedeeld"). Het projectformaat verandert niet: geen
+ * plaatsing = root. Een nieuw diagram van de startpagina of de ＋ bij "Mappen" komt dus hier.
+ */
+function RootDiagrammen({ profiel }) {
   const diagrams = profiel.useStore((s) => s.diagrams);
   const plaatsing = useModellerenStore((s) => s.plaatsing);
-  const openTab = useModellerenStore((s) => s.openTab);
-
-  // Alleen wat nog niet in een map is geplaatst.
-  const entries = Object.values(diagrams).filter((d) => isWees(plaatsing, tabId(profiel.id, d.id)));
-  const nieuw = async () => {
-    const naam = await vraagNaam({
-      titel: `Nieuw ${profiel.diagramTerm}`,
-      waarde: `Nieuw ${profiel.diagramTerm}`,
-      bevestig: "Aanmaken",
-    });
-    if (!naam) return;
-    const id = `${profiel.menuPrefix}_${Date.now()}`;
-    profiel.useStore.getState().addDiagram({ id, naam, diagramType: profiel.descriptor.id });
-    openTab(profiel.id, id);
-  };
-
-  const stijl = effectieveStijl(profiel);
-  // Zonder niet-ingedeelde diagrammen zwijgt dit profiel (BOOM-1, 16-10: twaalf regels
-  // "geen diagrammen" zeiden niets); nieuw maken kan via de ＋ in de kop "Niet ingedeeld".
-  if (entries.length === 0) return null;
-  return (
-    <div className="studio-project__sectie" data-lijst>
-      <div className="studio-project__kop">
-        <span className="studio-project__stip" style={{ background: stijl.kleur || "var(--s-fg-muted)" }} />
-        <span className="studio-project__icoon"><ProfielIcoon profiel={profiel} /></span>
-        <span className="studio-project__naam">{profiel.label}</span>
-        {!profiel.vasteDocumenten && (
-          <button type="button" className="studio-project__nieuw" onClick={nieuw} title={`Nieuw ${profiel.diagramTerm}`}>
-            ＋
-          </button>
-        )}
-      </div>
-      {entries.map((d) => (
-        <DiagramRegel key={d.id} profiel={profiel} diagram={d} />
-      ))}
-    </div>
-  );
-}
-
-/** Onder "Niet ingedeeld" staat niets meer: zeg dat, in plaats van per profiel "geen diagrammen". */
-function NietIngedeeldLeeg({ profielen }) {
-  const plaatsing = useModellerenStore((s) => s.plaatsing);
-  // Abonneren op elke profielstore zou hooks in een lus zijn; de boom hertekent toch bij elke
-  // plaatsing- of diagramwijziging, dus lezen volstaat.
-  const leeg = profielen.every((p) => {
-    const diagrams = p.useStore?.getState?.().diagrams || {};
-    return !Object.values(diagrams).some((d) => isWees(plaatsing, tabId(p.id, d.id)));
-  });
-  if (!leeg) return null;
-  return <div className="studio-project__leeg" data-testid="niet-ingedeeld-leeg">alle diagrammen staan in een map</div>;
+  const entries = Object.values(diagrams)
+    .filter((d) => isWees(plaatsing, tabId(profiel.id, d.id)))
+    .sort((a, b) => (a.naam || "").localeCompare(b.naam || "", "nl"));
+  return entries.map((d) => <DiagramRegel key={d.id} profiel={profiel} diagram={d} metIcoon />);
 }
 
 // Scrollpositie van de projectboom, buiten React: de boom is je navigatie
@@ -2593,7 +2700,9 @@ function BundelSectie() {
 
 function Sidebar() {
   useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
-  const profielen = getProfieltypen();
+  const beheer = useBeheerZicht();
+  zetBeheerZicht(beheer);
+  const profielen = zichtbareProfielen(getProfieltypen(), beheer);
   const scrollRef = React.useRef(null);
   useEffect(() => {
     const el = scrollRef.current;
@@ -2612,17 +2721,15 @@ function Sidebar() {
   const tabs = useModellerenStore((s) => s.tabs);
   const verplaatsMap = useModellerenStore((s) => s.verplaatsMap);
   const rootMappen = Object.values(mappen).filter((m) => !m.ouderId).sort(opVolgorde);
-  // Droppen op "Niet ingedeeld" haalt diagrammen uit hun map. Elementen
-  // niet: die hebben geen "niet ingedeeld"-plek (verwijderen kan wél, via
-  // het contextmenu — met bevestiging).
-  const drop = useDrop({
-    [PLAATSING_MIME]: (data) =>
-      data.split("\n").forEach((key) => {
-        if (!isElementKey(key)) plaatsDiagram(key, null);
-      }),
-  });
-  // Droppen op de "Mappen"-kop hangt een map terug aan de wortel.
-  const dropWortel = useDrop({ [MAP_MIME]: (id) => verplaatsMap(id, null) });
+  // Droppen op de "Mappen"-kop (of het vlak eronder): een map hangt terug aan de root, een diagram
+  // gaat uit zijn map naar de root. Elementen niet: die hebben geen plek in de root (verwijderen
+  // kan wél, via het contextmenu — met bevestiging).
+  const naarRoot = (data) =>
+    data.split("\n").forEach((key) => {
+      if (!isElementKey(key)) plaatsDiagram(key, null);
+    });
+  const drop = useDrop({ [PLAATSING_MIME]: naarRoot });
+  const dropWortel = useDrop({ [MAP_MIME]: (id) => verplaatsMap(id, null), [PLAATSING_MIME]: naarRoot });
 
   // Auto-scroll tijdens slepen: met "iets in de hand" tegen de boven- of
   // onderrand duwen scrollt de boom mee (anders zijn hoger gelegen mappen
@@ -2960,55 +3067,38 @@ function Sidebar() {
           {...dropWortel.props}
         >
           <span className="studio-project__naam">Mappen</span>
-          <button type="button" className="studio-project__nieuw" title="Nieuwe map" onClick={maakMap}>
-            ＋
-          </button>
-        </div>
-        <button type="button" className="studio-project__grote-knop" onClick={maakMap}>
-          ＋ Nieuwe map
-        </button>
-        {rootMappen.map((m) => (
-          <Map_ key={m.id} map={m} diepte={0} />
-        ))}
-
-        <div
-          className={"studio-project__kop studio-project__kop--los" + (drop.over ? " is-dropdoel" : "")}
-          {...drop.props}
-        >
-          <span className="studio-project__naam">Niet ingedeeld</span>
-          {/* Eén ＋ voor alle talen (BOOM-1, 16-10): de lege profielregels zijn weg. */}
+          {/* Eén ＋: een map, of een diagram in de root (16-11; was de ＋ bij "Niet ingedeeld"). */}
           <button
             type="button"
             className="studio-project__nieuw"
-            title="Nieuw diagram (los; sleep het daarna in een map)"
+            title="Nieuwe map, of een nieuw diagram in de root"
             data-testid="nieuw-diagram-los"
-            onClick={(e) => openCtxMenu(e, nieuwDiagramItems(null))}
+            onClick={(e) =>
+              openCtxMenu(e, [
+                { label: "Nieuwe map", onClick: maakMap },
+                { label: "Nieuw diagram (in de root)", items: nieuwDiagramItems(null) },
+              ])
+            }
           >
             ＋
           </button>
         </div>
-        {/* Alleen profielen met diagrammen die nergens staan; de rest zwijgt (BOOM-1, 16-10). */}
-        {profielen.map((p) => (
-          <ProfielSectie key={p.id} profiel={p} />
+        {/* De grote knop "＋ Nieuwe map" is weg (Mark 16-11): de ＋ hierboven doet hetzelfde. */}
+        {rootMappen.map((m) => (
+          <Map_ key={m.id} map={m} diepte={0} />
         ))}
-        <NietIngedeeldLeeg profielen={profielen} />
+
+        {/* Diagrammen zonder map staan in de root, onder de mappen (16-11; was "Niet ingedeeld").
+            Het vlak is ook een sleepdoel: een diagram hierheen slepen haalt het uit zijn map. */}
+        <div className={"studio-project__root" + (drop.over ? " is-dropdoel" : "")} data-testid="boom-root" {...drop.props}>
+          {profielen.map((p) => (
+            <RootDiagrammen key={p.id} profiel={p} />
+          ))}
+        </div>
       </div>
 
       {Browser && (
-        <div className="studio-project__splitter" title="Sleep om de verdeling boom/elementen te wijzigen" onPointerDown={startSplitter} />
-      )}
-      {Browser && (
-        <div className="studio-project__elementen" style={{ flex: `0 0 ${elementenHoogte}px` }}>
-          <div className="studio-project__elementen-kop" title="Elementen van dit profiel die nergens in de boom staan en op geen enkel geplaatst diagram (wezen). Sleep ze in een map of op een diagram.">
-            <span
-              className="studio-project__stip"
-              style={{ background: effectieveStijl(profiel).kleur || "var(--s-fg-muted)" }}
-            />
-            <ProfielIcoon profiel={profiel} />
-            <span className="studio-project__naam">{profiel.label} — niet ingedeeld</span>
-          </div>
-          <ElementenBrowserMetFilter profiel={profiel} Browser={Browser} />
-        </div>
+        <ElementenVak profiel={profiel} Browser={Browser} hoogte={elementenHoogte} startSplitter={startSplitter} />
       )}
       <BoomContextMenu />
     </div>
@@ -3022,7 +3112,31 @@ function Sidebar() {
  * Eigen component (met stabiele hooks per profiel) zodat de filter meebeweegt
  * met zowel de plaatsing als het model.
  */
-function ElementenBrowserMetFilter({ profiel, Browser }) {
+function ElementenVak({ profiel, Browser, hoogte, startSplitter }) {
+  const { verbergIds, wezen } = useWezen(profiel);
+  const naarMapItems = React.useMemo(() => naarMapItemsVoor(profiel), [profiel]);
+  // Geen wezen? Dan geen vak (Mark 16-11: het laatste restje "niet ingedeeld" in de zijbalk). Het
+  // komt vanzelf terug zodra een element nergens meer staat.
+  if (wezen === 0) return null;
+  return (
+    <>
+      <div className="studio-project__splitter" title="Sleep om de verdeling boom/elementen te wijzigen" onPointerDown={startSplitter} />
+      <div className="studio-project__elementen" style={{ flex: `0 0 ${hoogte}px` }} data-testid="elementen-wezen">
+        <div className="studio-project__elementen-kop" title="Elementen van dit profiel die nergens in de boom staan en op geen enkel geplaatst diagram (wezen). Sleep ze in een map of op een diagram.">
+          <span
+            className="studio-project__stip"
+            style={{ background: effectieveStijl(profiel).kleur || "var(--s-fg-muted)" }}
+          />
+          <ProfielIcoon profiel={profiel} />
+          <span className="studio-project__naam">{profiel.label} — niet op een diagram</span>
+        </div>
+        <Browser verbergIds={verbergIds} naarMapItems={naarMapItems} />
+      </div>
+    </>
+  );
+}
+
+function useWezen(profiel) {
   const elements = profiel.useStore((s) => s.elements);
   const plaatsing = useModellerenStore((s) => s.plaatsing);
   const verbergIds = React.useMemo(() => {
@@ -3039,21 +3153,15 @@ function ElementenBrowserMetFilter({ profiel, Browser }) {
     }
     return set;
   }, [profiel, elements, plaatsing]);
-  // "Verplaats naar map ▸" in de browser (per regel, per multiselectie en
-  // per typegroep "alle N …") — de boom is de eigenaar van de mappen.
-  const naarMapItems = React.useMemo(() => naarMapItemsVoor(profiel), [profiel]);
   // BOOM-1 (16-10): alleen wezen. Sinds de boomregel staat alles wat op een geplaatst diagram
-  // staat in de boom; wat hier overblijft is echt zwervend. Niets over? Dan één regel.
+  // staat in de boom; wat hier overblijft is echt zwervend. Niets over? Dan geen vak (16-11).
   const ets = profiel.descriptor?.elementTypes || [];
   const wezen = Object.values(elements).filter((el) => {
     if (verbergIds.has(el.id) || el.source) return false;
     const et = ets.find((t) => t.id === el.elementType);
     return !et?.isConnector;
   }).length;
-  if (wezen === 0) {
-    return <div className="studio-project__leeg" data-testid="elementen-geen-wezen">alle elementen staan in de boom</div>;
-  }
-  return <Browser verbergIds={verbergIds} naarMapItems={naarMapItems} />;
+  return { verbergIds, wezen };
 }
 
 function BoomContextMenu() {
@@ -3166,6 +3274,10 @@ function Tab({ tab, actief, index, sleep, setSleep }) {
   useEffect(() => {
     if (!profiel || !diagram) sluitTab(tab.id);
   }, [profiel, diagram, sluitTab, tab.id]);
+  // Cursief zolang de server een wijziging aan dit diagram nog niet heeft (Mark 08-11). Alleen
+  // met live-sync: een lokaal project heeft niets "op te slaan" bij de server.
+  const syncAan = useSyncStore((s) => s.stand !== "uit");
+  const onverzonden = useOutboxStore((s) => syncAan && diagramHeeftOnverzonden(s.ops, tab.profielId, diagram));
   if (!profiel || !diagram) return null;
 
   const stijl = effectieveStijl(profiel);
@@ -3174,11 +3286,13 @@ function Tab({ tab, actief, index, sleep, setSleep }) {
       className={
         "studio-tab" +
         (actief ? " is-actief" : "") +
+        (onverzonden ? " is-onverzonden" : "") +
         (sleep?.id === tab.id ? " is-gesleept" : "") +
         (sleep && sleep.id !== tab.id && sleep.boven === index ? ` is-doel-${sleep.kant}` : "")
       }
       style={actief ? { borderTopColor: stijl.kleur || "var(--s-accent)" } : undefined}
-      title={`${diagram.naam} — ${profiel.label}`}
+      title={`${diagram.naam} — ${profiel.label}${onverzonden ? " · nog niet op de server opgeslagen" : ""}${profiel.omschrijving ? `
+${profiel.omschrijving}` : ""}`}
       data-tab-id={tab.id}
       // Slepen naar een andere plek in de tabbalk (Mark, 06-11).
       draggable
@@ -3233,7 +3347,8 @@ function Tab({ tab, actief, index, sleep, setSleep }) {
 function LegeStaat() {
   useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
   const openTab = useModellerenStore((s) => s.openTab);
-  const profielen = getProfieltypen();
+  // Klassieke editors alleen voor een beheerder (beheerZicht.js). Een nieuw diagram komt in de root.
+  const profielen = zichtbareProfielen(getProfieltypen(), useBeheerZicht());
   return (
     <div className="studio-modelleren__leeg">
       <p>
@@ -3293,6 +3408,7 @@ function Main() {
       <TabContextMenu />
       <TransformatiePaneel />
       <ProjectServerDialoog />
+      <VerschilMetMainDialoog />
     </div>
   );
 }
@@ -3577,6 +3693,29 @@ function Provider({ children }) {
  * snapshot na 200 operaties) hun inhoud op de server (10-10).
  */
 let _onbekendeProfielen = {};
+/**
+ * De notitie `profielVersies` uit het laatst geladen werkbestand (11-11): per profiel de versie
+ * waarmee het project is bewaard. Was dat nieuwer dan deze Studio, dan blijft het staan.
+ */
+let _geladenProfielVersies = {};
+
+/** Profiel-id → versie van het profiel in deze Studio. */
+function beschikbareProfielVersies() {
+  return Object.fromEntries(
+    getProfieltypen()
+      .filter((p) => !p.klassiek && p.descriptor)
+      .map((p) => [p.id, versieVan(p.descriptor)]),
+  );
+}
+
+/** Meld het als het project met een nieuwere profielversie is bewaard dan deze Studio heeft. */
+function meldProfielVersies(data) {
+  const tekst = profielVersieMelding(
+    beoordeelProfielVersies(data?.profielVersies, beschikbareProfielVersies()),
+    (pid) => getProfieltype(pid)?.label || pid,
+  );
+  if (tekst) toonMelding({ titel: "Nieuwere profielversie", tekst });
+}
 
 function bouwProjectData() {
   const s = useModellerenStore.getState();
@@ -3609,6 +3748,12 @@ function bouwProjectData() {
     // de sleutelvolgorde van `plaatsing` niet (gemeld 2026-10-08).
     structuur: { mappen: s.mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing), ...(Object.keys(s.bundels || {}).length ? { bundels: s.bundels } : {}) },
     kruisverbanden: useKruisStore.getState().links,
+    // De soortenlijst van het project (07-11); ontbreekt = de standaardlijst.
+    ...(useKruisStore.getState().soorten ? { koppelsoorten: useKruisStore.getState().soorten } : {}),
+    // Marks (18-11): lagen, contexten en marks, los van het model; alleen als er iets is.
+    ...(heeftMarks(marksVanProject()) ? { marks: marksVanProject() } : {}),
+    // Per profiel de versie waarmee dit is bewaard (M1 leunt op M2; types/profielVersie.js).
+    profielVersies: noteerProfielVersies(Object.keys(profielen), beschikbareProfielVersies(), _geladenProfielVersies),
     profielen,
   };
 }
@@ -3630,7 +3775,7 @@ function exporteerProject() {
  * Gedeeld door JSON-import en "Van server ophalen". Onbekende profielen worden
  * overgeslagen (de aanroeper heeft dat al gemeld).
  */
-function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0 } = {}) {
+function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herkomst = null, recht = null } = {}) {
   // Projectwissel eerst: zetProject laadt de werkruimte (tabs, open mappen) van
   // dit project uit zijn eigen sleutel. Bestaat die nog niet, dan zijn de tabs
   // uit een v1/v2-werkbestand de eerste werkruimte.
@@ -3643,10 +3788,16 @@ function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0 } = {}
     totVolgnummer: laatsteVolgnummer,
     liveSync: true,
     laatsteSync: null,
+    // Branch (afgeleid project, 09-11): {ouderProject, basisVolgnummer, mapId, …} of null.
+    herkomst,
+    // Jouw recht op het serverproject ("lezen" | "schrijven" | "beheren"; null = lokaal/onbekend).
+    recht,
+    ouderNaam: null,
   });
   // Een snapshot laden is geen reeks handelingen: niets in de outbox, en de
   // outbox van het vorige project vervalt (de snapshot is de nieuwe basis).
   _onbekendeProfielen = Object.fromEntries(Object.entries(data.profielen || {}).filter(([pid]) => !getProfieltype(pid)));
+  _geladenProfielVersies = data.profielVersies && typeof data.profielVersies === "object" ? { ...data.profielVersies } : {};
   zonderVastleggen(() => {
     for (const [pid, inhoud] of Object.entries(data.profielen || {})) {
       const p = getProfieltype(pid);
@@ -3679,17 +3830,24 @@ function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0 } = {}
       tabs,
       actieveTab: tabs.some((t) => t.id === gewenstActief) ? gewenstActief : tabs[0]?.id || null,
     });
-    useKruisStore.getState().laadLinks(Array.isArray(data.kruisverbanden) ? data.kruisverbanden : []);
+    useKruisStore.getState().laadLinks(Array.isArray(data.kruisverbanden) ? data.kruisverbanden : [], data.koppelsoorten ?? null);
+    useMarksStore.getState().laadMarks(data.marks);
   });
   useOutboxStore.getState().wis();
   // Boomregel (BOOM-1): wat op een geplaatst diagram staat, in die map (migratie van
   // bestaande projecten; idempotent, dus bij een tweede client niets te doen).
   ruimNietIngedeeldOp();
+  // Projectformaat 4: ontbrekende uuid's aanvullen (afgeleid, dus ook idempotent).
+  planUuidAanvulling();
 }
 
 /** Alles leeg en een nieuwe projectidentiteit (na "parkeren"). */
 function leegProject({ naam = STANDAARD_PROJECTNAAM } = {}) {
   _onbekendeProfielen = {}; // nieuw project: niets van het vorige mee
+  _geladenProfielVersies = {};
+  // Eerst naar het nieuwe project, dan leegmaken: andersom zou het leegmaken in de werkkopie
+  // van het vorige project landen (TAB-1, 11-11).
+  useModellerenStore.getState().zetProject({ id: nieuwProjectId(), naam, serverVersie: null, laatsteVolgnummer: 0, totVolgnummer: 0, liveSync: true, laatsteSync: null, herkomst: null, ouderNaam: null, recht: null });
   zonderVastleggen(() => {
     for (const p of getProfieltypen()) {
       if (p.klassiek) continue;
@@ -3697,10 +3855,9 @@ function leegProject({ naam = STANDAARD_PROJECTNAAM } = {}) {
       p.useStore.temporal?.getState().clear();
     }
     useModellerenStore.getState().laadStructuur({});
-    useKruisStore.getState().laadLinks([]);
+    useKruisStore.getState().laadLinks([], null);
   });
   useOutboxStore.getState().wis();
-  useModellerenStore.getState().zetProject({ id: nieuwProjectId(), naam, serverVersie: null, laatsteVolgnummer: 0, totVolgnummer: 0, liveSync: true, laatsteSync: null });
 }
 
 async function importeerProjectTekst(tekst, bestandsnaam = "") {
@@ -3730,6 +3887,7 @@ async function importeerProjectTekst(tekst, bestandsnaam = "") {
   if (!ok) {
     return;
   }
+  meldProfielVersies(data);
   pasProjectToe(data);
 }
 
@@ -4179,7 +4337,7 @@ async function herlaadSnapshotStil() {
     const uit = normaliseerProjectData(rec.inhoud);
     if (!uit.ok) return;
     const data = { ...uit.data, project: { id: rec.id, naam: rec.naam } };
-    pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0 });
+    pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0, herkomst: rec.herkomst ?? null, recht: rec.recht ?? null });
     await haalBinnen({ inclusiefEigen: true });
     useModellerenStore.getState().zetProject({ laatsteSync: new Date().toISOString() });
     menuBus.emit("menu:ververs");
@@ -4205,33 +4363,142 @@ function haalVanServer() {
       if (!ok) {
         return;
       }
-      try {
-        const rec = await haalProjectOp(meta.id);
-        const uit = normaliseerProjectData(rec.inhoud);
-        if (!uit.ok) {
-          toonMelding({ tekst: `Serverproject onbruikbaar: ${uit.fout}` });
-          return;
-        }
-        // Naam en id van de server zijn leidend (hernoemd op de server telt).
-        const data = { ...uit.data, project: { id: rec.id, naam: rec.naam } };
-        const onbekend = Object.keys(data.profielen || {}).filter((pid) => !getProfieltype(pid));
-        if (onbekend.length) toonMelding({ tekst: `Profielen onbekend in deze Studio: ${onbekend.join(", ")}.
-Niet te zien of te bewerken hier, maar ze blijven bewaard en gaan ongewijzigd mee terug naar de server.` });
-        pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0 });
-        // Snapshot + wat er daarna in het operatielog kwam (ook eigen oude operaties).
-        const n = await haalBinnen({ inclusiefEigen: true });
-        useModellerenStore.getState().zetProject({ laatsteSync: new Date().toISOString() });
-        if (n) menuBus.emit("menu:ververs");
-      } catch (e) {
-        toonMelding({ tekst: `Ophalen mislukt: ${e?.message || e}` });
-      }
+      await openServerProject(meta.id);
     },
   });
+}
+
+/**
+ * Een project van de server in deze browser zetten (vervangt het huidige). Gedeeld door
+ * "Van server ophalen…" en "Branch maken…" (10-11). → true als het gelukt is.
+ */
+async function openServerProject(id) {
+  try {
+    const rec = await haalProjectOp(id);
+    const uit = normaliseerProjectData(rec.inhoud);
+    if (!uit.ok) {
+      toonMelding({ tekst: `Serverproject onbruikbaar: ${uit.fout}` });
+      return false;
+    }
+    // Naam en id van de server zijn leidend (hernoemd op de server telt).
+    const data = { ...uit.data, project: { id: rec.id, naam: rec.naam } };
+    const onbekend = Object.keys(data.profielen || {}).filter((pid) => !getProfieltype(pid));
+    if (onbekend.length) toonMelding({ tekst: `Profielen onbekend in deze Studio: ${onbekend.join(", ")}.
+Niet te zien of te bewerken hier, maar ze blijven bewaard en gaan ongewijzigd mee terug naar de server.` });
+    meldProfielVersies(data);
+    pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0, herkomst: rec.herkomst ?? null, recht: rec.recht ?? null });
+    // Snapshot + wat er daarna in het operatielog kwam (ook eigen oude operaties).
+    const n = await haalBinnen({ inclusiefEigen: true });
+    useModellerenStore.getState().zetProject({ laatsteSync: new Date().toISOString() });
+    // Ook wat er ná de snapshot in het log kwam (van een oudere Studio) krijgt zijn uuid's.
+    planUuidAanvulling();
+    if (n) menuBus.emit("menu:ververs");
+    return true;
+  } catch (e) {
+    toonMelding({ tekst: `Ophalen mislukt: ${e?.message || e}` });
+    return false;
+  }
+}
+
+/** Biedt een bestaande branch aan; → true als die geopend is (of de gebruiker koos niets te doen). */
+async function biedBestaandeBranchAan(branch, map) {
+  const wie = branch.bijgewerkt_door || branch.eigenaar;
+  const ok = await vraagBevestiging({
+    titel: "Er is al een branch voor deze map",
+    tekst: `Voor map "${map.naam}" bestaat al een branch: "${branch.naam || branch.id}"${wie ? ` (${wie})` : ""}.\n\nEén map heeft één branch; de werkplaats vindt hem ook terug. Openen? Dit vervangt het huidige project in deze browser.`,
+    bevestig: "Openen",
+  });
+  if (ok) await openServerProject(branch.id);
+}
+
+/**
+ * "Branch maken…" op een map (10-11, Mark): afsplitsen met deze map als context. Bestaat er al
+ * een niet-gearchiveerde branch voor de map (ook een van de werkplaats), dan die openen in plaats
+ * van een tweede maken. Eigen wijzigingen gaan eerst naar de server, anders mist de branch ze.
+ */
+async function maakBranchVanMap(map) {
+  const { project } = useModellerenStore.getState();
+  const reden = waaromGeenBranch(project);
+  if (reden) {
+    toonMelding({ titel: "Branch maken", tekst: reden });
+    return;
+  }
+  try {
+    const bestaand = bestaandeBranch(await lijstProjecten(), project.id, map.id);
+    if (bestaand) {
+      await biedBestaandeBranchAan(bestaand, map);
+      return;
+    }
+    if (useOutboxStore.getState().ops.length) {
+      await verzend();
+      if (useOutboxStore.getState().ops.length) {
+        toonMelding({ titel: "Branch maken", tekst: "Je laatste wijzigingen staan nog niet op de server, dus de branch zou ze missen. Probeer het zo opnieuw." });
+        return;
+      }
+    }
+    const naam = await vraagNaam({
+      titel: `Branch maken van map "${map.naam}"`,
+      label: "Naam van de branch",
+      waarde: standaardBranchNaam(project.naam, map.naam),
+      bevestig: "Maken",
+    });
+    if (!naam) return;
+    let meta;
+    try {
+      meta = await afsplitsen(project.id, { naam, mapId: map.id });
+    } catch (e) {
+      if (e?.status === 409 && e.reden === "branch_bestaat" && e.projectId) {
+        // Net tegelijk gemaakt (bv. door de werkplaats): dezelfde branch gebruiken.
+        await biedBestaandeBranchAan({ id: e.projectId, naam: "" }, map);
+        return;
+      }
+      throw e;
+    }
+    const open = await vraagBevestiging({
+      titel: "Branch gemaakt",
+      tekst: `"${meta?.naam || naam}" staat op de server, met map "${map.naam}" als context.\n\nNu openen? Dit vervangt "${project.naam}" in deze browser; MAIN blijft op de server.`,
+      bevestig: "Openen",
+      annuleer: "Hier blijven",
+    });
+    if (open) await openServerProject(meta.id);
+  } catch (e) {
+    toonMelding({ titel: "Branch maken", tekst: `Mislukt: ${e?.message || e}` });
+  }
+}
+
+/**
+ * Herkomst van het open serverproject bijwerken (branch, 09-11): een project dat vóór deze
+ * Studio-versie geladen werd, kent `herkomst` nog niet (undefined). Eenmalig per project-id; de
+ * naam van MAIN komt uit de projectenlijst.
+ */
+let _herkomstGevraagd = null;
+function zorgVoorHerkomst(project) {
+  if (project.serverVersie == null || _herkomstGevraagd === project.id) return;
+  if (project.herkomst !== undefined && (!isBranch(project.herkomst) || project.ouderNaam)) return;
+  _herkomstGevraagd = project.id;
+  (async () => {
+    try {
+      const herkomst = project.herkomst !== undefined ? project.herkomst : ((await haalProjectOp(project.id))?.herkomst ?? null);
+      let ouderNaam = null;
+      if (isBranch(herkomst)) {
+        const lijst = await lijstProjecten().catch(() => []);
+        ouderNaam = (lijst || []).find((m) => m.id === herkomst.ouderProject)?.naam || null;
+      }
+      if (useModellerenStore.getState().project.id === project.id) useModellerenStore.getState().zetProject({ herkomst, ouderNaam });
+    } catch {
+      _herkomstGevraagd = null; // offline: later opnieuw
+    }
+  })();
 }
 
 /** Menubalk = eigen Project-menu + de menu's van het profiel van de actieve tab. */
 function menus(ctx) {
   const { project } = useModellerenStore.getState();
+  zorgVoorHerkomst(project);
+  const branch = isBranch(project.herkomst);
+  const branchRegel = branch
+    ? herkomstRegel(project.herkomst, { ouderNaam: project.ouderNaam, mapNaam: useModellerenStore.getState().mappen?.[project.herkomst.mapId]?.naam })
+    : "";
   const sync = useSyncStore.getState();
   const liveAan = project.serverVersie != null && (project.liveSync ?? true);
   const syncStand =
@@ -4258,8 +4525,11 @@ function menus(ctx) {
   const projectMenu = {
     id: "project",
     label: "Project",
+    // Naam (en branch) van het open project naast de titel (10-11).
+    ...projectKop(project, { mapNaam: branch ? useModellerenStore.getState().mappen?.[project.herkomst.mapId]?.naam : null }),
     items: [
       { type: "kop", label: `${project.naam} — ${syncStand}` },
+      ...(branch ? [{ type: "kop", label: branchRegel }] : []),
       ...(liveAan && sync.kanaal === "verbonden" && aanwezigSamengevat().anderen
         ? [
             {
@@ -4277,6 +4547,17 @@ function menus(ctx) {
       { type: "separator" },
       { id: "proj-push", label: "Naar server sturen (snapshot)", uitleg: "Zet het project op de server, zodat anderen erin kunnen meewerken.", onClick: stuurNaarServer },
       { id: "proj-pull", label: "Van server ophalen…", uitleg: "Open een project van de server; daar regel je ook wie toegang heeft.", onClick: haalVanServer },
+      // Marks (18-11): het beheer is ook bereikbaar zonder dat er al een laag of mark is.
+      { id: "proj-marks", label: "Marks: lagen en soorten…", uitleg: "Lagen maken en kiezen, en eigen marksoorten van dit project.", onClick: () => window.dispatchEvent(new CustomEvent("omnium:marks-beheer")) },
+      // Branch (afgeleid project, 09-11, stap 1): het verschil met MAIN; mergen nog met de hand.
+      ...(branch
+        ? [{
+            id: "proj-verschil-main",
+            label: "Verschil met MAIN…",
+            uitleg: "Wat deze branch en MAIN sinds het afsplitsen veranderden: nieuw, gewijzigd, weg, conflict.",
+            onClick: () => useVerschilMetMainStore.getState().openen({ projectId: project.id, regel: branchRegel, teVerzenden: useSyncStore.getState().teVerzenden || 0 }),
+          }]
+        : []),
       // Register bouwen uit dit project (07-11): alleen waar de server een devloop is.
       ...(registerBouwenBeschikbaar()
         ? [{ id: "proj-register", label: "Register bouwen…", uitleg: "De server bouwt het register uit dit project (beheerwachtwoord nodig).", disabled: project.serverVersie == null, onClick: () => bouwRegister(project) }]
@@ -4372,7 +4653,7 @@ export default {
   label: "Modelleren",
   icon: <IconModelleren />,
   groep: "modelleren",
-  status: "preview",
+  // Geen status meer (Mark 13-11): uit preview, dus geen stip en ook zichtbaar met Labs uit.
   Provider,
   Sidebar,
   Main,

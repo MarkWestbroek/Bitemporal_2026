@@ -18,7 +18,7 @@
  * @param {Object} [opties.taakbalkDefaults]
  * @param {string} opties.menuPrefix        - menuBus-eventprefix ("d05")
  * @param {string} opties.menuLabel         - hoofdmenu-label ("Diagram (0.5)")
- * @param {string} [opties.previewTekst]
+ * @param {string} [opties.previewTekst]    - korte beschrijving van de taal (tooltip op het tabblad)
  * @param {string} [opties.status]          - "preview" (default)
  * @param {string} [opties.devHookNaam]     - window-hook voor e2e (alleen dev)
  * @param {Object} [opties.koppeling]       - optionele model-koppeling:
@@ -44,6 +44,7 @@ import React, {
 } from "react";
 import { menuBus } from "../menuBus";
 import useStudioStore from "../useStudioStore";
+import { useToonUuids } from "../uuidZichtbaar.js";
 import { vraagNaam, vraagBevestiging, vraagKeuze, vraagReview, toonMelding } from "../naamDialog.jsx";
 import { useBeeldenStore, kopieerDiagramAlsLink, kopieerDiagramAlsSvgLink } from "../gedeeldeBeelden.js";
 
@@ -76,7 +77,16 @@ import { registreerProfieltype, getProfieltype, getProfieltypen } from "../profi
 import { metVreemdeElementen, ontleedVreemdeId, vreemdeId, vreemdeProfielen } from "../../diagramcore/model/vreemd.js";
 import { useVreemdeSelectie, zetVreemdeSelectie, LosGetoondContext } from "../vreemdeSelectie.js";
 import { gebruikInHetProject } from "../gebruikInProject.js";
-import { openVerwijzing, alleDiagrammen, naamVanVerwijzing } from "../doorklik.js";
+import { metKoppelingen, isKoppelingId, isKoppelType, linkIdVan, refVanCanvasId } from "../../diagramcore/model/koppellijnen.js";
+import { afgeleideKoppelingen, isAfgeleideLink } from "../../diagramcore/model/afgeleideKoppelingen.js";
+import MarksPaneel from "../MarksPaneel.jsx";
+import MarksPopup from "../MarksPopup.jsx";
+import { useMarksStore } from "../marksStore.js";
+import { markRegels, markTeken, schermContext } from "../../marks/marksPaneel.js";
+import { metMarksBijlage } from "../../marks/v3Bijlage.js";
+import { effectieveMarks } from "../../marks/marks.js";
+import { useKruisStore, useKoppelsoorten } from "./koppelingenActivity.jsx";
+import { openVerwijzing, alleDiagrammen, naamVanVerwijzing, diagrammenViaType } from "../doorklik.js";
 import VerwezenDoorPaneel from "../VerwezenDoorPaneel.jsx";
 import { doorklikVan } from "../../diagramcore/model/verwijstNaar.js";
 import { lidConnectoren } from "../../diagramcore/types/containerVoor.js";
@@ -94,6 +104,7 @@ const leesExportOpties = () => {
   return { achtergrondModus: s.achtergrond, schaal: s.schaal, marge: s.marge };
 };
 import { koppelModelStore } from "../sync/operaties.js";
+import { startUuidAanvulling } from "../uuidAanvulling.js";
 import { createDiagramStore, inEenUndoStap } from "../../diagramcore/model/createDiagramStore.js";
 import { UITLIJN_MODES } from "../../diagramcore/layout/uitlijnen.js";
 import { ANKER_PREFIX } from "../../diagramcore/canvas/materialiseerConnectoren.js";
@@ -104,7 +115,7 @@ import RelatiesPaneel from "../../diagramcore/inspector/RelatiesPaneel.jsx";
 import GebruikPaneel from "../../diagramcore/inspector/GebruikPaneel.jsx";
 import { gebruikteIds } from "../../diagramcore/model/gebruik.js";
 import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relaties.js";
-import { gerelateerdeElementen, ringPosities } from "../../diagramcore/model/gerelateerd.js";
+import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { boomLijn, boomKinderen } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
@@ -117,6 +128,9 @@ import { schuifVeld } from "../../diagramcore/model/velden.js";
 import { vindShapeSet } from "../../diagramcore/model/shapeSet.js";
 import LegeCanvas from "./LegeCanvas.jsx";
 import { toonHint, hintEersteElement, hintEersteRelatie } from "../hints.js";
+import { zetKlembord, leesKlembord, uitAnderProject, verzamelInhoud, bereidPlakVoor, plakSamenvatting } from "../klembord.js";
+import { bouwHierarchie } from "../boomRegels.js";
+import { versieVan } from "../../diagramcore/types/profielVersie.js";
 
 /**
  * Inline naamveld voor lijstregels (elementenbrowser, diagramlijst): Enter
@@ -182,13 +196,9 @@ const STANDAARD_TAAKBALK_DEFAULTS = {
   "auto-layout": { zichtbaar: true, auto: true, positie: { x: 12, y: 174 } },
 };
 
-/**
- * Het Studio-klembord voor elementen (Ctrl+C / Ctrl+V op het canvas, Mark 06-11): gedeeld door
- * alle diagram-activiteiten, maar plakken kan alleen in dezelfde taal. Bewust niet het
- * systeemklembord: dat draagt al de "Kopieer als afbeelding/link"-acties.
- * @type {{profielId: string, diagramId: string, elementIds: string[], posities: Record<string, {x: number, y: number}>}|null}
- */
-let _klembord = null;
+// Het Studio-klembord voor elementen (Ctrl+C / Ctrl+V op het canvas, Mark 06-11) staat in
+// ../klembord.js: gedeeld door alle diagram-activiteiten én, sinds 11-11 (KLEM-1), door alle
+// tabs van deze Studio. Plakken kan alleen in dezelfde taal.
 
 export function maakDiagramActiviteit(opties) {
   const {
@@ -202,7 +212,9 @@ export function maakDiagramActiviteit(opties) {
     taakbalkDefaults = STANDAARD_TAAKBALK_DEFAULTS,
     menuPrefix,
     menuLabel,
-    previewTekst = "Bewerkbare sandbox — wijzigingen blijven lokaal.",
+    // Korte beschrijving van de taal: tooltip op het tabblad in Modelleren (08-11; was de
+    // "0.5 preview"-strook boven het canvas, Mark: "klopt die wel?").
+    previewTekst = null,
     status = "preview",
     groep = "modelleren",
     // true → niet in de activity bar; alleen bereikbaar via menu Ga naar
@@ -264,6 +276,8 @@ export function maakDiagramActiviteit(opties) {
   // Projectsync (plan 2026-10-07, stap 2): elke modelactie wordt een benoemde
   // operatie in de outbox; undo/redo en migraties vangt het diff-vangnet.
   koppelModelStore(id, useStore);
+  // Projectformaat 4 (15-11): ontbrekende uuid's aanvullen, afgeleid (uuid v5; studio/uuidAanvulling.js).
+  if (koppeling?.vulUuids) startUuidAanvulling(id, useStore, koppeling.vulUuids);
   // Model-migratie (DiagramType.hooks.migreerModel): een persistente sandbox
   // bewaart de vorm van het moment van inladen. Breng hem bij — direct na het
   // hydrateren én na elke latere laad (project-import, herlaad). Buiten de
@@ -373,7 +387,14 @@ export function maakDiagramActiviteit(opties) {
   function haalConnectorVanDiagram(diagramId, connectorId) {
     const s = useStore.getState();
     const d = s.diagrams[diagramId];
-    if (!d || !s.elements[connectorId]) return;
+    if (!d) return;
+    // Een koppeling (koppellijnen.js) of een relatie van een andere taal (vreemd.js) is geen
+    // element van deze taal: alleen op dit diagram verbergen.
+    if (!s.elements[connectorId] && (isKoppelingId(connectorId) || ontleedVreemdeId(connectorId))) {
+      s.verbergConnectorOpDiagram(diagramId, connectorId);
+      return;
+    }
+    if (!s.elements[connectorId]) return;
     // M3 `verwijderen: "model"` (sequence-bericht): Delete haalt hem uit het model.
     if (descriptor.elementTypes.find((t) => t.id === s.elements[connectorId].elementType)?.verwijderen === "model") {
       verwijderUitModel(connectorId);
@@ -394,6 +415,16 @@ export function maakDiagramActiviteit(opties) {
       setSelectieIdState(elementId);
       setSelectieVoorkomenId(voorkomenId || null);
     }, []);
+    // Een klik op een mark-teken selecteert het element erbij (op een lijn is dat de verbinding:
+    // het label hangt los van de lijn, dus de gewone klik selecteert daar niet).
+    useEffect(() => {
+      const toon = (e) => {
+        const eid = e.detail?.elementId;
+        if (eid && useStore.getState().elements[eid]) setSelectieId(eid);
+      };
+      window.addEventListener("omnium:marks-toon", toon);
+      return () => window.removeEventListener("omnium:marks-toon", toon);
+    }, [setSelectieId]);
     const [verbindingsType, setVerbindingsType] = useState(null);
     // Werkbestand-import met keuze: het gelezen bestand wacht hier tot de
     // gebruiker kiest (over huidig diagram / ernaast / alles vervangen).
@@ -451,6 +482,13 @@ export function maakDiagramActiviteit(opties) {
     useEffect(() => {
       // Een element uit een andere taal (vreemd.js): de host toont het in de inspector van die
       // taal (LosElementInspector) en de boom selecteert het daar.
+      // Een koppeling (koppellijnen.js) is geen element: de inspector van deze taal toont haar zelf.
+      // (Met deze taal als profielId: dan toont de host de inspector van dit diagram.)
+      if (isKoppelingId(selectieId)) {
+        zetVreemdeSelectie(null);
+        menuBus.emit("studio:element-geselecteerd", { profielId: id, elementId: selectieId });
+        return;
+      }
       const vreemd = ontleedVreemdeId(selectieId);
       if (vreemd) {
         // Eerst de context (vreemdeSelectie.js), dan de selectie: de inspector van die taal
@@ -537,7 +575,10 @@ export function maakDiagramActiviteit(opties) {
         af.push(
           menuBus.on(ev("exporteer-v3"), () => {
             koppeling.vulUuids?.(useStore);
-            const { v3, overgeslagen } = koppeling.exporteerV3(useStore.getState());
+            const { v3: kaal, overgeslagen } = koppeling.exporteerV3(useStore.getState());
+            // Marks als bijlage naast het model (18-11), voor de lagen die jij nu toepast.
+            const ms = useMarksStore.getState();
+            const v3 = metMarksBijlage(kaal, { lagen: ms.lagen, contexten: ms.contexten, marks: ms.marks }, ms.actieveContext);
             const naam = (v3.model?.naam || "model").toLowerCase().replace(/[^a-z0-9]+/g, "-");
             const blob = new Blob([JSON.stringify(v3, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
@@ -955,6 +996,22 @@ export function maakDiagramActiviteit(opties) {
 
     /** Nieuwe connector (edge-drag op de canvas, regels al gecheckt). */
     const verbind = useCallback(({ connectorType, source, target, sourceHandle, targetHandle, van = null, naar = null }) => {
+      // Een koppeling tussen twee talen (koppellijnen.js) is geen element van deze taal: ze komt in
+      // de koppelingen-store, dezelfde als die van de matrix. Was ze hier verborgen, dan weer tonen.
+      if (isKoppelType(connectorType?.id)) {
+        const leg = (soort) => {
+          const vanRef = refVanCanvasId(source, id);
+          const naarRef = refVanCanvasId(target, id);
+          useKruisStore.getState().legLink(vanRef, naarRef, soort);
+          const s = useStore.getState();
+          const linkId = `${vanRef.profielId}::${vanRef.elementId}##${naarRef.profielId}::${naarRef.elementId}`;
+          if (s.actiefDiagramId) s.toonConnectorOpDiagram(s.actiefDiagramId, `koppeling:${linkId}`);
+        };
+        // "Andere soort…": een vrije soort (stereotype), Mark 07-11.
+        if (connectorType.koppelSoort) leg(connectorType.koppelSoort);
+        else vraagNaam({ titel: "Soort koppeling", label: "Soort (stereotype), bv. «gebruikt»" }).then((s) => s?.trim() && leg(s.trim()));
+        return;
+      }
       _connTeller += 1;
       const conn = {
         id: `conn_${Date.now()}_${_connTeller}`,
@@ -2119,7 +2176,6 @@ export function maakDiagramActiviteit(opties) {
     const diagrams = useStore((s) => s.diagrams);
     const viewports = useStore((s) => s.viewports);
     const actief = useStore((s) => s.actiefDiagramId);
-    const isDirty = useStore((s) => s.isDirty);
     // Fallback: na undo van "nieuw diagram" kan het actieve id verdwenen zijn.
     const diagram = (actief && diagrams[actief]) || Object.values(diagrams)[0] || null;
 
@@ -2137,11 +2193,51 @@ export function maakDiagramActiviteit(opties) {
       );
       return () => af.forEach((f) => typeof f === "function" && f());
     }, [vreemdeTalen]);
-    const canvasModel = useMemo(
-      () => metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron }),
+    // Koppelingen (kruisverbanden) als lijnen: wat in de matrix staat, staat ook hier zodra beide
+    // uiteinden op het diagram staan (diagramcore/model/koppellijnen.js; Mark 07-11, stap 2).
+    const kruisLinks = useKruisStore((s) => s.links);
+    // De soortenlijst van het project (bewerkbaar in Koppelingen): de lijntypen en hun stijl.
+    const koppelsoorten = useKoppelsoorten();
+    // Marks van het project en de context van deze gebruiker (voor het teken op het canvas).
+    const markLagen = useMarksStore((s) => s.lagen);
+    const markContexten = useMarksStore((s) => s.contexten);
+    const markLijst = useMarksStore((s) => s.marks);
+    const markContext = useMarksStore((s) => s.actieveContext);
+    const markSoorten = useMarksStore((s) => s.soorten);
+    const markStand = useMemo(() => ({ lagen: markLagen, contexten: markContexten, marks: markLijst }), [markLagen, markContexten, markLijst]);
+    const canvasModel = useMemo(() => {
+      const v = metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron });
+      // Plus de afgeleide koppelingen (15-11): een eigenschap met een koppelsoort (het type van
+      // een BPMN-data-object «traceert naar» het cm-element) tekent als koppellijn.
+      const links = [...kruisLinks, ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes })];
+      const model = metKoppelingen({ elements: v.elements, descriptor: v.descriptor, diagram, eigenProfielId: id, links, soorten: koppelsoorten });
+      // Marks (18-11): een teken rechtsboven op een element met marks op het element zelf, en
+      // achter de veldnaam bij een veld met marks. Afgeleide gegevens (`data._marks`, veld
+      // `data._mark`), zoals `vreemd`; ze worden niet bewaard.
+      if (!markStand.marks.length) return model;
+      const context = schermContext(markStand, markContext);
+      const eff = effectieveMarks(markStand, context);
+      if (!eff.size) return model;
+      let metMarks = null;
+      // Alle eigen elementen: ook een verbinding, en een relatie die als lijn getekend is.
+      for (const el of Object.values(elements)) {
+        if (!model.elements[el.id]) continue;
+        const regels = markRegels({ st: markStand, context, profielId: id, descriptorId: descriptor.id, element: el, eff });
+        if (!regels) continue;
+        metMarks = metMarks || { ...model.elements };
+        const bron = model.elements[el.id];
+        // Op het veld zelf: het teken achter de veldnaam (de tekenaar leest `data._mark`).
+        const compartimenten = Object.keys(regels.velden).length
+          ? (bron.compartimenten || []).map((c) => ({
+              ...c,
+              velden: (c.velden || []).map((v) => (regels.velden[v.naam] ? { ...v, data: { ...v.data, _mark: markTeken(regels.velden[v.naam].length) } } : v)),
+            }))
+          : bron.compartimenten;
+        metMarks[el.id] = { ...bron, compartimenten, data: { ...bron.data, _marks: regels } };
+      }
+      return metMarks ? { ...model, elements: metMarks } : model;
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [elements, diagram, vreemdTik]
-    );
+    }, [elements, diagram, vreemdTik, kruisLinks, koppelsoorten, markStand, markContext, markSoorten]);
 
     // Tips na een toestandsovergang (hints.js): het eerste element op een diagram, en de
     // eerste relatie in dit profiel. Alleen bij een toename tijdens de sessie, niet bij laden.
@@ -2351,7 +2447,15 @@ export function maakDiagramActiviteit(opties) {
                   const elDk = s.elements[voorkomenRef?.elementId || nodeId];
                   const verw = doorklikVan(elDk, elementTypesById[elDk?.elementType], id);
                   const naam = verw ? naamVanVerwijzing(verw) : null;
-                  return naam ? [{ id: "open-verwijzing", label: `Open ${naam}`, icoon: "⧉", onClick: () => openVerwijzing(verw) }] : [];
+                  if (naam) return [{ id: "open-verwijzing", label: `Open ${naam}`, icoon: "⧉", onClick: () => openVerwijzing(verw) }];
+                  // Zonder eigen doorklik: de diagrammen waarop het type staat (15-11).
+                  if (verw) return [];
+                  return diagrammenViaType(elDk, elementTypesById[elDk?.elementType]).map((d) => ({
+                    id: `open-via-type-${d.profielId}-${d.diagramId}`,
+                    label: `Open ${d.naam}`,
+                    icoon: "⧉",
+                    onClick: () => openVerwijzing(d),
+                  }));
                 })(),
                 {
                   id: "zoek-in-boom",
@@ -2815,10 +2919,10 @@ export function maakDiagramActiviteit(opties) {
         const canvasDeel = (!nodeId && !connectorId
           ? [
               // Plakken (Mark 06-11: "rechtsklik ook graag"); alleen met iets van deze taal op het klembord.
-              ...(_klembord?.profielId === id
+              ...(leesKlembord("elementen")?.profielId === id
                 ? [
                     { sep: true },
-                    { id: "plak", label: `Plakken (${_klembord.elementIds.length})`, shortcut: "Ctrl+V", onClick: () => plakKlembord() },
+                    { id: "plak", label: `Plakken (${leesKlembord("elementen").elementIds.length})`, shortcut: "Ctrl+V", onClick: () => plakKlembord() },
                     { id: "plak-kopie", label: "Plakken als kopie…", shortcut: "Ctrl+Shift+V", onClick: () => plakKlembord({ alsKopie: true }) },
                   ]
                 : []),
@@ -2897,9 +3001,18 @@ export function maakDiagramActiviteit(opties) {
       const dId = s0.actiefDiagramId;
       if (!dId || !startIds.length) return;
       const opDiagram = new Set((s0.diagrams[dId]?.nodes || []).map((n) => n.elementId));
+      // Kruisverbanden (de matrix én de afgeleide, 15-11) doen mee, en ook de verbindingen binnen
+      // die andere taal (Mark: "mag ook in een vreemde taal verder gaan"): een element daar komt
+      // als verwijzing (vreemd element) op dit diagram.
+      const { koppelingen, vreemdeKnopen } = kruisGraaf({
+        eigenProfielId: id,
+        startIds,
+        links: [...useKruisStore.getState().links, ...afgeleideKoppelingen({ profielId: id, elements: s0.elements, elementTypes: descriptor.elementTypes })],
+        bronVan: vreemdeBron,
+      });
       const kandidatenVoor = (diepte) =>
-        gerelateerdeElementen({ startIds, elements: s0.elements, opDiagram, elementTypesById, diepte });
-      const startNaam = startIds.length === 1 ? s0.elements[startIds[0]]?.naam || startIds[0] : `${startIds.length} elementen`;
+        gerelateerdeElementen({ startIds, elements: s0.elements, opDiagram, elementTypesById, diepte, koppelingen, vreemdeKnopen });
+      const startNaam = startIds.length === 1 ? s0.elements[startIds[0]]?.naam || vreemdeKnopen[startIds[0]]?.naam || startIds[0] : `${startIds.length} elementen`;
       const heeftLayout = (descriptor.layouts || []).length > 0;
       const uitkomst = await vraagReview({
         titel: `Gerelateerde elementen van ${startNaam}`,
@@ -2941,8 +3054,13 @@ export function maakDiagramActiviteit(opties) {
       if (!gekozen.length) return;
       const s = useStore.getState();
       const nodes = s.diagrams[dId]?.nodes || [];
-      const anker = nodes.find((n) => n.elementId === startIds[0])?.position || layoutApiRef.current?.viewportMidden?.() || { x: 200, y: 200 };
-      const posities = ringPosities(anker, gekozen);
+      // In de vrije ruimte rechts van het startelement, naar beneden (Mark 15-11: de kring zette
+      // elementen boven het startpunt, onder de werkbalken).
+      const maatVan = (n) => ({ width: n.size?.width || 160, height: n.size?.height || 80 });
+      const startNode = nodes.find((n) => n.elementId === startIds[0]);
+      const anker = startNode ? { ...startNode.position, width: maatVan(startNode).width } : layoutApiRef.current?.viewportMidden?.() || { x: 200, y: 200 };
+      const bezet = nodes.filter((n) => n.position).map((n) => ({ x: n.position.x, y: n.position.y, ...maatVan(n) }));
+      const posities = vrijePosities(anker, gekozen, bezet);
       const [eerste, ...rest] = gekozen;
       metHookInEenStap(
         () => { useStore.getState().addElementToDiagram(dId, eerste.id, posities[eerste.id]); naTerugzetten(dId, eerste.id); },
@@ -2972,8 +3090,19 @@ export function maakDiagramActiviteit(opties) {
         const n = nodes.find((x) => x.elementId === eid);
         if (n) posities[eid] = { ...n.position, ...(n.size ? { size: n.size } : {}) };
       }
+      // De inhoud reist mee (KLEM-1, 11-11): de elementen, hun kinderen in de boom en de
+      // connectoren ertussen. Daarmee kan een andere tab ze in een ander project plakken.
+      const extra = descriptor.hierarchie ? descriptor.hooks?.hierarchieParen?.({ elements: s.elements, diagrams: s.diagrams }) || [] : [];
+      const { kinderenVan } = bouwHierarchie(s.elements, descriptor.hierarchie, extra);
       // Stil: een melding met OK zou bij elke Ctrl+C in de weg zitten (de Studio heeft geen toast).
-      _klembord = { profielId: id, diagramId: dId, elementIds: sel, posities };
+      zetKlembord("elementen", {
+        profielId: id,
+        profielVersie: versieVan(descriptor),
+        diagramId: dId,
+        elementIds: sel,
+        posities,
+        inhoud: { elements: verzamelInhoud(s.elements, sel, kinderenVan) },
+      });
       return true;
     };
     const kopieerSelectie = () => kopieerElementen(null);
@@ -2988,8 +3117,70 @@ export function maakDiagramActiviteit(opties) {
      * iets verschoven). Eén Ctrl+Z zet alles terug. Geeft true als de toets is afgehandeld.
      * @param {{alsKopie?: boolean}} [opties]
      */
+    /**
+     * Plakken uit een ander project (andere tab; KLEM-1, 11-11). De elementen bestaan hier nog
+     * niet, dus ze komen uit de inhoud van het klembord. De keuze: *als hetzelfde element* (id
+     * en uuid blijven; wat hier al staat wordt hergebruikt en niet overschreven) of *als kopie*
+     * (nieuwe id's, geen uuid). Ctrl+Shift+V kiest meteen de kopie. Regels: ../klembord.js.
+     */
+    const plakUitAnderProject = async (kb, { alsKopie = false } = {}) => {
+      const dId = useStore.getState().actiefDiagramId;
+      if (!dId) return;
+      const hoofd = (v) => String(v || "").split(".")[0];
+      if (kb.profielVersie && hoofd(kb.profielVersie) !== hoofd(versieVan(descriptor))) {
+        toonMelding({ tekst: `Het klembord komt uit een Studio met een andere hoofdversie van dit profiel (${kb.profielVersie}, hier ${versieVan(descriptor)}). Werk beide tabs bij en kopieer opnieuw.` });
+        return;
+      }
+      const n = kb.elementIds.length;
+      const wijze = alsKopie
+        ? "kopie"
+        : await vraagKeuze({
+            titel: `Plakken uit ${kb.projectNaam ? `"${kb.projectNaam}"` : "een ander project"}`,
+            label: `${n === 1 ? "Dit element komt" : `Deze ${n} elementen komen`} uit een ander project. Hoe wil je plakken?`,
+            opties: [
+              { waarde: "zelfde", label: "Als hetzelfde element (zelfde identiteit; bestaande blijven staan)" },
+              { waarde: "kopie", label: "Als kopie (nieuwe elementen)" },
+            ],
+            waarde: "zelfde",
+            bevestig: "Plak",
+          });
+      if (!wijze) return;
+      const plan = bereidPlakVoor({
+        inhoud: kb.inhoud?.elements || {},
+        doelElements: useStore.getState().elements,
+        wijze,
+        maakId: (el, i) => {
+          if (el.source) {
+            _connTeller += 1;
+            return `conn_${Date.now()}_${_connTeller}_${i}`;
+          }
+          return maakElement(el.elementType)?.id || `${el.elementType}_${Date.now()}_${i}`;
+        },
+      });
+      // Op het diagram: wat geselecteerd was, voor zover het er nog niet staat.
+      const opDiagram = new Set((useStore.getState().diagrams[dId]?.nodes || []).map((x) => x.elementId));
+      const wortels = kb.elementIds.filter((eid) => plan.idMap.has(eid) && !opDiagram.has(plan.idMap.get(eid)));
+      const ps = wortels.map((eid) => kb.posities?.[eid] || { x: 0, y: 0 });
+      const minX = Math.min(...ps.map((q) => q.x));
+      const minY = Math.min(...ps.map((q) => q.y));
+      const midden = layoutApiRef.current?.viewportMidden?.() || { x: 200, y: 200 };
+      const acties = [
+        ...plan.toevoegen.map((el) => () => useStore.getState().addElement(el)),
+        ...wortels.map((eid, i) => () => {
+          const doelId = plan.idMap.get(eid);
+          useStore.getState().addElementToDiagram(dId, doelId, { x: midden.x - 150 + (ps[i].x - minX), y: midden.y - 100 + (ps[i].y - minY) });
+          if (plan.hergebruikt.includes(doelId)) naTerugzetten(dId, doelId);
+        }),
+      ];
+      // Eén Ctrl+Z voor de hele plak.
+      if (acties.length) metHookInEenStap(acties[0], () => acties.slice(1).forEach((f) => f()));
+      const samenvatting = plakSamenvatting(plan);
+      if (!acties.length) toonMelding({ tekst: samenvatting || "Alles van het klembord staat al op dit diagram." });
+      else if (samenvatting) toonMelding({ titel: "Geplakt uit een ander project", tekst: samenvatting });
+    };
+
     const plakKlembord = ({ alsKopie = false } = {}) => {
-      const kb = _klembord;
+      const kb = leesKlembord("elementen");
       if (!kb) return false;
       if (kb.profielId !== id) {
         toonMelding({ tekst: "Het klembord bevat elementen van een andere taal; plakken kan alleen in dezelfde taal." });
@@ -2998,6 +3189,10 @@ export function maakDiagramActiviteit(opties) {
       const s = useStore.getState();
       const dId = s.actiefDiagramId;
       if (!dId) return false;
+      if (uitAnderProject(kb)) {
+        plakUitAnderProject(kb, { alsKopie });
+        return true;
+      }
       const opDiagram = new Set((s.diagrams[dId]?.nodes || []).map((n) => n.elementId));
       const zelfdeDiagram = kb.diagramId === dId;
       const bestaand = kb.elementIds.filter((eid) => s.elements[eid]);
@@ -3124,16 +3319,29 @@ export function maakDiagramActiviteit(opties) {
             const knopen = api?.selectieIds?.() || [];
             const gezien = new Set(knopen.map((x) => x.elementId));
             const lijnen = (api?.selectieConnectorIds?.() || []).filter((cid) => !gezien.has(cid)).map((cid) => ({ nodeId: cid, elementId: cid }));
-            const sel = [...knopen, ...lijnen];
-            if (!sel.length) return;
-            const naam = useStore.getState().elements[sel[0].elementId]?.naam || sel[0].elementId;
+            const alles = [...knopen, ...lijnen];
+            // Koppelingen (koppellijnen.js) gaan uit de koppelingen-store (ook uit de matrix).
+            // Elementen en relaties van een andere taal (vreemd.js) horen daar: overslaan.
+            const koppelingen = alles.filter((x) => isKoppelingId(x.elementId));
+            const sel = alles.filter((x) => !isKoppelingId(x.elementId) && !ontleedVreemdeId(x.elementId));
+            if (!sel.length && !koppelingen.length) {
+              if (alles.length) toonMelding({ tekst: "Dit hoort bij een andere taal; hier staat alleen een verwijzing. Verwijder het in een diagram van die taal of in de projectboom." });
+              return;
+            }
+            const naam = sel.length ? useStore.getState().elements[sel[0].elementId]?.naam || sel[0].elementId : "deze koppeling";
+            const aantal = sel.length + koppelingen.length;
             vraagBevestiging({
               titel: "Uit het model verwijderen",
-              tekst: sel.length === 1 ? `"${naam}" uit het model verwijderen?` : `${sel.length} elementen uit het model verwijderen?`,
+              tekst: aantal === 1
+                ? (sel.length ? `"${naam}" uit het model verwijderen?` : "Deze koppeling verwijderen? Ze verdwijnt ook uit de matrix.")
+                : `${aantal} elementen${koppelingen.length ? " en koppelingen" : ""} uit het model verwijderen?`,
               bevestig: "Verwijder",
               gevaar: true,
             }).then((ok) => {
               if (!ok) return;
+              const kruis = useKruisStore.getState();
+              for (const k of koppelingen) kruis.verwijderLink(linkIdVan(k.elementId));
+              if (!sel.length) return;
               const s = useStore.getState();
               for (const { elementId } of sel) s.deleteElement(elementId);
               // Ook de plek in de projectboom weg, zoals het boommenu (Mark, 10-10).
@@ -3240,14 +3448,6 @@ export function maakDiagramActiviteit(opties) {
 
     return (
       <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-        <div className="dc-preview-strook">
-          <span className="dc-preview-badge">0.5 preview</span>
-          <span>
-            {previewTekst}
-            {isDirty ? " ●" : ""}
-          </span>
-          <span style={{ marginLeft: "auto" }}>{diagram?.naam || ""}</span>
-        </div>
         {/* Eigen canvas (geen third-party zoals bpmn/dmn-js) → volgt het
             studio-thema via dc-canvasvlak, i.p.v. het vaste witte papier. */}
         <div
@@ -3407,6 +3607,11 @@ export function maakDiagramActiviteit(opties) {
                     const etDk = element && (descriptor.elementTypes || []).find((t) => t.id === element.elementType);
                     const verw = doorklikVan(element, etDk, id);
                     if (verw && openVerwijzing(verw)) return true;
+                    // Zonder eigen doorklik: via het type (15-11) het eerste diagram waarop dat staat.
+                    if (!verw) {
+                      const viaType = diagrammenViaType(element, etDk)[0];
+                      if (viaType && openVerwijzing(viaType)) return true;
+                    }
                     const doelId = element?.data?.gedragDiagramId;
                     if (!doelId || !useStore.getState().diagrams[doelId]) {
                       // Uitwerking (M3 `uitwerking`, 15-10): de projectboom weet welke
@@ -3542,6 +3747,8 @@ export function maakDiagramActiviteit(opties) {
                   onViewport={(vp) => useStore.getState().updateDiagramViewport(diagram.id, vp)}
                 />
               </Suspense>
+              {/* De inhoud van een mark-teken: bij erboven hangen, vast na een klik (18-11). */}
+              <MarksPopup profielId={id} descriptorId={descriptor.id} elements={elements} diagram={diagram} />
               {aantalNodes === 0 && (
                 <LegeCanvas
                   descriptor={descriptor}
@@ -3666,6 +3873,93 @@ export function maakDiagramActiviteit(opties) {
     );
   }
 
+  /**
+   * Een koppeling (kruisverband) die als lijn op dit diagram staat (koppellijnen.js): van → naar,
+   * de soort, omdraaien, van dit diagram halen (verbergen) of de koppeling verwijderen (ook uit de
+   * matrix). Mark 07-11, stap 2 van het koppeldiagram.
+   */
+  function KoppelingInspector({ linkId, diagramId, onKlaar }) {
+    const link = useKruisStore((s) => s.links.find((l) => l.id === linkId));
+    const soorten = useKoppelsoorten();
+    if (isAfgeleideLink(linkId)) {
+      // Afgeleid uit een eigenschap (15-11): hier niets te wijzigen.
+      return (
+        <div className="studio-inspector-pad dc-inspector" data-testid="koppeling-afgeleid">
+          <h3>Koppeling (afgeleid)</h3>
+          <div className="dc-inspector-type">
+            Volgt uit een eigenschap van het element (bv. het type van een data-object). Wijzig of wis die eigenschap om de koppeling te veranderen.
+          </div>
+        </div>
+      );
+    }
+    if (!link) {
+      return <div className="studio-inspector-pad" style={{ color: "var(--s-fg-muted)" }}>Deze koppeling bestaat niet meer.</div>;
+    }
+    const naamVan = (ref) => {
+      const p = getProfieltype(ref.profielId);
+      const el = p?.useStore?.getState().elements[ref.elementId];
+      return { naam: el?.naam || ref.elementId, taal: p?.label || ref.profielId };
+    };
+    const van = naamVan(link.omgekeerd ? link.kolom : link.rij);
+    const naar = naamVan(link.omgekeerd ? link.rij : link.kolom);
+    const kruis = useKruisStore.getState();
+    return (
+      <div className="studio-inspector-pad dc-inspector" data-testid="koppeling-inspector">
+        <h3>Koppeling</h3>
+        <div className="dc-inspector-type">Kruisverband tussen twee talen; staat ook in de matrix (Koppelingen).</div>
+        <p data-testid="koppeling-uiteinden">
+          <strong>{van.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({van.taal})</span>
+          {" → "}
+          <strong>{naar.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({naar.taal})</span>
+        </p>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
+          soort
+          {/* Kies uit de lijst of typ een eigen soort (stereotype); vastgelegd bij Enter of verlaten. */}
+          <input
+            key={link.soort}
+            defaultValue={link.soort}
+            list="koppel-soorten"
+            data-testid="koppeling-soort"
+            onBlur={(e) => {
+              const v = e.target.value.trim();
+              if (v && v !== link.soort) kruis.zetSoort(link.rij, link.kolom, v);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            style={{ flex: 1 }}
+          />
+          <datalist id="koppel-soorten">
+            {soorten.map((t) => (
+              <option key={t.soort} value={t.soort} />
+            ))}
+          </datalist>
+        </label>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+          <button className="dc-mini-knop" onClick={() => kruis.draaiOm(link.id)}>Richting omdraaien</button>
+          <button
+            className="dc-mini-knop"
+            onClick={() => {
+              if (diagramId) useStore.getState().verbergConnectorOpDiagram(diagramId, `koppeling:${link.id}`);
+              onKlaar();
+            }}
+          >
+            Van diagram halen
+          </button>
+          <button
+            className="dc-mini-knop is-gevaar"
+            onClick={async () => {
+              const ok = await vraagBevestiging({ titel: "Koppeling verwijderen", tekst: "Deze koppeling verwijderen? Ze verdwijnt ook uit de matrix.", bevestig: "Verwijder", gevaar: true });
+              if (!ok) return;
+              kruis.verwijderLink(link.id);
+              onKlaar();
+            }}
+          >
+            Verwijder koppeling
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function Inspector() {
     const { selectieId, setSelectieId, selectieVoorkomenId } = useContext(Ctx);
     const relatiesPaneelOpen = useStudioStore((s) => s.relatiesPaneelOpen);
@@ -3677,9 +3971,11 @@ export function maakDiagramActiviteit(opties) {
     const elements = useStore((s) => s.elements);
     const diagrams = useStore((s) => s.diagrams);
     // Kiezer over alle profielen (verwijst naar, 20-10) en ↗ om het gekozen diagram te openen.
+    // toonUuids: beheer-voorkeur (uuidZichtbaar.js); de inspector toont dan de uuid's.
+    const toonUuids = useToonUuids();
     const editorContext = React.useMemo(
-      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen(), openDiagram: openVerwijzing }),
-      [elements, diagrams]
+      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen(), openDiagram: openVerwijzing, toonUuids }),
+      [elements, diagrams, toonUuids]
     );
 
     // Kandidaten via de ReferenceResolvers van het profiel (plan §4.5b).
@@ -3692,6 +3988,10 @@ export function maakDiagramActiviteit(opties) {
       },
       [elements]
     );
+
+    if (isKoppelingId(selectieId)) {
+      return <KoppelingInspector linkId={linkIdVan(selectieId)} diagramId={actief} onKlaar={() => setSelectieId(null)} />;
+    }
 
     if (!element) {
       return (
@@ -3759,6 +4059,8 @@ export function maakDiagramActiviteit(opties) {
             }
           }}
         />
+        {/* Marks (18-11): aanwijzingen voor transformaties, los van het model. */}
+        <MarksPaneel profielId={id} descriptorId={descriptor.id} element={element} />
         {!elementType?.isConnector && (
           <RelatiesPaneel
             relaties={relatiesVan(element.id, elements, diagrams[actief], elementTypesById)}
@@ -4043,6 +4345,8 @@ export function maakDiagramActiviteit(opties) {
       label,
       icon,
       kleur,
+      // Beschrijving van de taal (tooltip op het tabblad).
+      omschrijving: previewTekst || null,
       useStore,
       descriptor,
       Provider,

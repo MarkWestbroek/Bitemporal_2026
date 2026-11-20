@@ -61,7 +61,50 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.33.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.47.0`**
+  (2026-11-18: marks — eigen lagen met delen, kiezen op label, beheer in het menu Project; samen met
+  render 0.5.1), na **`studio/v0.46.0`**
+  (2026-11-18: marks (MDA) — lagen, sectie in Eigenschappen, tekens op het canvas, eigen marksoorten,
+  V3-bijlage; samen met render 0.5.0), na **`studio/v0.45.0`**
+  (2026-11-16: DMN-beslistabel in het project met invoer uit het DRD en keten, projectboom met root,
+  Gebruikers → Projecten…, simulatie met scenario's in het project; samen met render 0.4.9), na **`studio/v0.44.0`**
+  (2026-11-15: samenvoegen per veld, projectformaat 4 met afgeleide uuid's, uuid's tonen voor de
+  beheerder, BPMN-data-object met een type; samen met render 0.4.8 en devloop 0.30.2), na **`studio/v0.43.0`**
+  (2026-11-14: samenvoegen met schuifje, packages en bundels in de boom; fix automatische
+  plaatsing naar de server; lidwoord; samen met render 0.4.7 en devloop 0.30.1), na **`studio/v0.42.0`**
+  (2026-11-14: branch samenvoegen stap 2a — vinkjes in een boom, terugzetten naar MAIN,
+  samenhang-vangnet; samen met render 0.4.6, api 0.27.0 en devloop 0.30.0), na **`studio/v0.41.0`**
+  (2026-11-14: branch samenvoegen naar MAIN, stap 1; samen met render 0.4.5, api 0.26.0 en
+  devloop 0.29.0), na **`studio/v0.40.0`**
+  (2026-11-14: simulatie van BPMN en DMN met cm-objecten, BPMN-profiel 1.1.0, JUEL naar CEL;
+  samen met render 0.4.4), na **`studio/v0.39.0`**
+  (2026-11-12: versie per profiel genoteerd in het project, klembord over projecten en tabs,
+  werkkopie per project; samen met render 0.4.3 en devloop 0.28.4), na **`studio/v0.38.3`**
+  (2026-11-10, patch: node-maat per diagram — geen lijnen in het niets na een diagramwissel;
+  projectwissel negeert een antwoord van het vorige project; projectnaam in de menubalk; samen met
+  devloop 0.28.3), na **`studio/v0.38.2`**
+  (2026-11-10, patch: `erft` ook voor een entiteit op geen meegebracht diagram; samen met devloop 0.28.2), na **`studio/v0.38.1`**
+  (2026-11-10, patch: V3-delta-import houdt `erft` en maakt een V3.1-veld zonder goType/verplicht
+  niet meer verplicht; samen met devloop 0.28.1), na **`studio/v0.38.0`**
+  (2026-11-10: *Branch maken…* op een map, e-dienstformulier als FormulierDefinitie, korte
+  conditiekop; samen met render 0.4.2 en devloop 0.27.3), na **`studio/v0.37.1`**
+  (2026-11-10, patch: mapvolgorde uit de stand in plaats van de klok — geen schijnconflicten na
+  afsplitsen; samen met render 0.4.1 en devloop 0.27.2), na **`studio/v0.37.0`**
+  (2026-11-10: branch stap 1 — verschil met MAIN —, FormulierDefinitie voor e-diensten,
+  werkplaats-herkomst; samen met render 0.4.0 en devloop 0.27.1), na **`studio/v0.36.0`**
+  (2026-11-09: dossierlijst en widget-tabblad als artefact, portaaltaak naar `zaakInitiator`
+  (bpmn-naar-gzac 0.8.1), tandwiel en smallere BPMN-taken; samen met render 0.3.9 en devloop
+  0.25.7), na **`studio/v0.35.0`**
+  (2026-11-08: BPMN naar GZAC met berichten — wekken of starten, variabele berichtnaam, vaste
+  procesvariabelen, pools als deelnemer, portaaltaak; call activity met variabelen; domein uit het
+  package; samen met render 0.3.8 en devloop 0.25.6), na **`studio/v0.34.1`**
+  (2026-11-08, patch: V3-export zet `doelEntiteit` op de naam van het doel, niet het element-id;
+  inrichtingsexport uit een Studio-project; samen met render 0.3.7 en devloop 0.25.3), na **`studio/v0.34.0`**
+  (2026-11-08: elementen uit een andere taal op een diagram, koppelingen als lijnen met een
+  soortenlijst per project, leesrichtingspijl langs de lijn, een referentielijst (items-relatie)
+  als veldtype, de assistent wijzigt velden, sequence-berichten via plan en MCP, SHACL-profiel
+  (preview) en ODRL AssetCollection; samen met api 0.22.0, render 0.3.6 en devloop 0.25.1), na
+  **`studio/v0.33.0`**
   (2026-11-07: Project → Register bouwen… — het register uit dít project, via de server; samen
   met api 0.21.0 en render 0.3.5), na **`studio/v0.32.0`**
   (2026-11-06: kopiëren en plakken via rechtsklik en als kopie, diagram kopiëren/plakken in de
@@ -115,7 +158,30 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.21.0`** (2026-11-07: rebuild uit een Studio-project — `POST /admin/rebuild
+- Backend: **`api/v0.31.0`** (2026-11-19: zoektabellen — een `ZoekDefinitie` als inrichting laat de API een
+  zoektabel bijhouden voor een lijst binnen één relatie, gesorteerd op één veld; devloop-image 0.34.0).
+  Daarvoor **`api/v0.30.1`** (2026-11-18: herstel sorteren bij veel gelijke waarden — index op (waarde,
+  entiteit-id), de id volgt de sorteerrichting, met een filter eerst filteren; devloop-image 0.33.1).
+  Daarvoor **`api/v0.30.0`** (2026-11-18: zoekprestaties — unieke index niet partieel, GraphQL laadt alleen de
+  geselecteerde groepen, omgekeerde relaties per lijst gebundeld, sorteren via een join op de waarde;
+  devloop-image 0.33.0). Daarvoor **`api/v0.29.0`** (2026-11-18: sorteren van lijsten in GraphQL, REST-lijsten met vaste volgorde,
+  marks zoeksleutel/sorteerbaar naar een index, façade fase 1 en de Lader-naad; devloop-image 0.32.0). Daarvoor **`api/v0.28.0`** (2026-11-18: indexen uit het model, codegen-fix gedeelde enum, validatiefout
+  bij type tegenover gegevenstype, melding bij afwijkend kolomtype; devloop-image 0.31.0). Daarvoor **`api/v0.27.0`** (2026-11-14: `keuze` op `POST …/samenvoegen`, 409 `samenhang`;
+  devloop-image 0.30.0). Daarvoor **`api/v0.26.0`** (2026-11-14: `POST …/samenvoegen` — branch naar main in één
+  transactie, via de render-sidecar; devloop-image 0.29.0). Daarvoor **`api/v0.25.0`** (2026-11-10: `GET …/model/:profiel` via de render-sidecar, één branch
+  per ouder + map; devloop-image 0.28.0; 0.28.1 = dezelfde api met studio 0.38.1; 0.28.2 met studio 0.38.2; 0.28.3 met studio 0.38.3; 0.28.4 met studio 0.39.0). Daarvoor **`api/v0.24.0`** (2026-11-10: `GET …/vergelijk` via de render-sidecar en `namens` op het
+  operatielog; devloop-image 0.27.0; 0.27.1 = dezelfde api met studio 0.37.0; 0.27.2 met studio 0.37.1; 0.27.3 met studio 0.38.0). Daarvoor **`api/v0.23.0`** (2026-11-10: afgeleide projecten — afsplitsen, basis en herkomst;
+  `verwachtLaatsteVolgnummer` op `/ops`; devloop-image 0.26.0). Daarvoor **`api/v0.22.3`** (2026-11-08, patch: de startup-rebuild genereert het
+  standaardpakket alleen als het expliciet gegenereerd was — vlag `gegenereerd` op
+  `gebouwde_domeinen`; devloop-image 0.25.5; devloop-image 0.25.6 = dezelfde api met studio 0.35.0; 0.25.7 met studio 0.36.0). Daarvoor **`api/v0.22.2`** (2026-11-08, patch: meerregelige beschrijvingen breken het
+  gegenereerde Go-commentaar niet meer; devloop-image 0.25.4). Daarvoor **`api/v0.22.1`** (2026-11-08, patch: items-relatie op het item — eigen tabel
+  `<item>_<relatie>` en niet meer onder Referentielijst; devloop-image 0.25.2; devloop-image 0.25.3 = dezelfde api met studio 0.34.1). Daarvoor **`api/v0.22.0`** (2026-11-07: de domeinen van het register expliciet — `domeinen`,
+  `alle_domeinen`, `precies` op `/admin/rebuild`, `schema_versies.gebouwde_domeinen` voor de
+  startup-rebuild, `/admin/wees-tabellen` —, GitAdres naar gegevenstypen, codegen klaar voor
+  gegevenstypen uit het model; devloop-image 0.25.0; devloop-image 0.25.1 = dezelfde api met studio 0.34.0). Daarvoor **`api/v0.21.1`** (2026-11-07, patch: vervallen kolommen breken geen insert meer —
+  `WithDiscardUnknownColumns`, vervallen NOT NULL nullable —, en de startup-rebuild leest
+  `schema_versies` vóór de migratie; devloop-image 0.24.14). Daarvoor **`api/v0.21.0`**
+  (2026-11-07: rebuild uit een Studio-project — `POST /admin/rebuild
   {project_id}` met de V3 van de render-sidecar en de herkomst op `schema_versies` —, `GET
   /api/studio/projecten/:id/v3`, en de codegen-weigering van `isMaterieel`/`tijdprecisie` op een
   subtype; devloop-image 0.24.13). Daarvoor **`api/v0.20.0`** (2026-11-06: een volledige PUT op een Studio-project wordt geweigerd
@@ -140,7 +206,24 @@ dat, en forceert `git branch -D` het (met opzet).
   brekende wijzigingen). Daarvoor **`api/v0.11.0`** (2026-10-07: Studio-projecten op de server,
   tabel `studio_projecten`); zie `RELEASE.md`.
 - Generator: **`codegen/v0.1.0`**; sindsdien geen release.
-- Render-sidecar: **`render/v0.3.5`** (2026-11-07: `POST /export/v3`, V3 uit een Studio-project
+- Render-sidecar: **`render/v0.5.1`** (2026-11-18: de code van studio 0.47.0 — eigen lagen van marks;
+  geen wijziging in de routes; image `bitemp-render-svc:0.5.1`), na **`render/v0.5.0`** (2026-11-18: de code van studio 0.46.0 — marks in
+  `/export/v3` (`marks`, `markContext`) en in het naspelen; image `bitemp-render-svc:0.5.0`), na **`render/v0.4.9`** (2026-11-16: de code van studio 0.45.0 — 27 profielen met
+  Simulatiemodel, DMN DRD 1.1.0, Object 1.1.0; image `bitemp-render-svc:0.4.9`), na **`render/v0.4.8`** (2026-11-15: de code van studio 0.44.0 — samenvoegen per veld,
+  profielversies BPMN 1.2.0 en 1.1.0; image `bitemp-render-svc:0.4.8`), na **`render/v0.4.7`** (2026-11-14: de code van studio 0.43.0 — packages en bundels
+  in vergelijken/samenvoegen; image `bitemp-render-svc:0.4.7`), na **`render/v0.4.6`** (2026-11-14: `keuze` op `/samenvoegen`, samenhang-vangnet,
+  sleutel/map/ouder in `/vergelijk`; image `bitemp-render-svc:0.4.6`), na **`render/v0.4.5`** (2026-11-14: `POST /samenvoegen` met naspeel-controle;
+  image `bitemp-render-svc:0.4.5`), na **`render/v0.4.4`** (2026-11-14: de code van studio 0.40.0 — BPMN-profiel 1.1.0
+  in de bundel; image `bitemp-render-svc:0.4.4`), na **`render/v0.4.3`** (2026-11-12: de code van studio 0.39.0 — profielen met hun
+  versie in de bundel, dezelfde tekenaar; image `bitemp-render-svc:0.4.3`), na **`render/v0.4.2`** (2026-11-10: `POST /materialiseer` — één profiel
+  nagespeeld, voor `GET …/model/:profiel`; image `bitemp-render-svc:0.4.2`), na **`render/v0.4.1`** (2026-11-10, patch: deterministische mapvolgorde bij het
+  naspelen in `/vergelijk` en `/export/v3`; image `bitemp-render-svc:0.4.1`), na **`render/v0.4.0`** (2026-11-10: `POST /vergelijk` voor branch stap 1, eigen
+  grens van 32 MB; de tekenaar van studio 0.37.0; image `bitemp-render-svc:0.4.0`), na **`render/v0.3.9`** (2026-11-09: de tekenaar van studio 0.36.0 — tandwiel,
+  smallere BPMN-taken; image `bitemp-render-svc:0.3.9`), na **`render/v0.3.8`** (2026-11-08: de code van studio 0.35.0, o.a. de
+  domeinafleiding in `/export/v3`; image `bitemp-render-svc:0.3.8`), na **`render/v0.3.7`** (2026-11-08: `/export/v3` met de doelEntiteit-fix van
+  studio 0.34.1; image `bitemp-render-svc:0.3.7`), na **`render/v0.3.6`** (2026-11-08: de tekenaar van studio 0.34.0 — leesrichtingspijl
+  langs de lijn, een `$ref`-veld toont zijn verwijzing, «gebruikt» naar een items-relatie;
+  image `bitemp-render-svc:0.3.6`), na **`render/v0.3.5`** (2026-11-07: `POST /export/v3`, V3 uit een Studio-project
   met de terugreis van de Studio; zustand, zundo en react als devDependencies voor de bundel;
   image `bitemp-render-svc:0.3.5`), na **`render/v0.3.4`** (2026-11-06: de tekenaar van studio 0.32.0 — oude
   generalisaties gevouwen, «gebruikt» uit het veldtype, lijnen spreiden en verschuiven,

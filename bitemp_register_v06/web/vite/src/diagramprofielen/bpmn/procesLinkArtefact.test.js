@@ -101,3 +101,29 @@ test("toetsen: taak zonder formulier, onbekend formulier, geen bpmn-artefact", a
     /geen bpmn-artefact met dezelfde identifier/,
   );
 });
+
+test("een actie met een eigen plugin, ook op een gebruikerstaak (portaaltaak, regelset 0.8.0)", async () => {
+  const modelBestand = lees("gpk-processen.bpmn-model.json");
+  const el = Object.values((modelBestand.model || modelBestand).elements).find((e) => e.id === "bp_aanvraag_beoordelen");
+  Object.assign(el.data, { actie: "portaaltaakAanmaken", formulier: "aanvulling-gpk" });
+  const { artefact, diagnostics } = await maakProcesLinkArtefact({ modelBestand, edienst: lees("gpk-edienst.json"), identifier: "gehandicaptenparkeerkaart-beoordelen", sha256Hex });
+  assert.deepEqual(diagnostics, []);
+  const [k] = artefact.artefactInhoud.payload;
+  assert.deepEqual(
+    [k.activityType, k.processLinkType, k.pluginDefinitionKey, k.pluginConfigurationId, k.pluginActionDefinitionKey, k.formDefinitionName],
+    ["bpmn:UserTask:create", "plugin", "portaaltaak", "${PLUGINCONFIG_ID:portaaltaak}", "create-portaaltaak", undefined],
+  );
+  assert.deepEqual(k.actionProperties, { formType: "id", formTypeId: "aanvulling-gpk", sendData: [], receiveData: [], receiver: "zaakInitiator", verloopDurationInDays: 14 });
+  // Zonder formulier: een fout.
+  delete el.data.formulier;
+  const zonder = await maakProcesLinkArtefact({ modelBestand, edienst: lees("gpk-edienst.json"), identifier: "gehandicaptenparkeerkaart-beoordelen", sha256Hex });
+  assert.deepEqual(zonder.diagnostics.map((d) => [d.code, d.severity]), [["PL-FORMULIER", "error"], ["PL-LEEG", "info"]]);
+});
+
+test("servicetaak die alleen procesvariabelen zet: geen PL-ACTIE (TRANSFORMATIES 08-11)", async () => {
+  const { diagnostics } = await maak("aanvraag-oppakken", (m) => {
+    const el = Object.values(m.elements).find((e) => e.data?.taakSoort === "service" && e.data?.actie);
+    Object.assign(el.data, { actie: "", dossierstatus: "", zetVariabelen: "beoordelingsbericht=x" });
+  });
+  assert.deepEqual(diagnostics.filter((d) => d.code === "PL-ACTIE"), []);
+});

@@ -49,6 +49,7 @@ import {
   useInternalNode,
 } from "@xyflow/react";
 import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten } from "./zwevendeRand.js";
+import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrichting.js";
 import { InlineNaamContext } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
 
@@ -64,6 +65,7 @@ const SOORT_KLASSE = {
   constraint: "dc-edge-constraint",
   naam: "dc-edge-naam",
   staart: "dc-edge-staart",
+  mark: "dc-edge-mark",
 };
 
 /**
@@ -831,12 +833,22 @@ function ConnectorEdge({
               // terug aan zijn lijn voor de afbeeldings-export (exportFilter.js).
               data-edge-id={id}
               onPointerDown={(e) => {
-                klikStartRef.current = { x: e.clientX, y: e.clientY };
+                // Het teken van een mark onthouden bij het indrukken: het slepen van het label vangt
+                // de aanwijzer, waardoor de klik daarna op het hele label valt.
+                const teken = e.target instanceof Element ? e.target.closest("[data-mark-element]") : null;
+                klikStartRef.current = { x: e.clientX, y: e.clientY, mark: teken?.getAttribute("data-mark-element") || null };
                 startLabelSleep(e, i, label);
               }}
               // Klik (geen sleep) op het naamlabel = relatienaam inline
               // bewerken; andere labels (rolnaam, kardinaliteit) nog niet.
               onClick={(e) => {
+                // Het teken van een mark: de verbinding selecteren en de marks tonen, niet hernoemen.
+                const elementId = klikStartRef.current?.mark;
+                if (elementId) {
+                  e.stopPropagation();
+                  window.dispatchEvent(new CustomEvent("omnium:marks-toon", { detail: { elementId } }));
+                  return;
+                }
                 if (!inlineNaam.start || !label.delen?.some((d) => d.veld === "naam")) return;
                 const st = klikStartRef.current;
                 if (st && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 4) return;
@@ -852,16 +864,39 @@ function ConnectorEdge({
                 cursor: magSlepen ? "move" : undefined,
               }}
             >
-              {label.delen.map((deel, j) => (
-                <span
-                  key={j}
-                  className={SOORT_KLASSE[deel.soort] || undefined}
-                  data-dc-naam={deel.veld === "naam" ? "" : undefined}
-                  style={deel.kleur ? { color: deel.kleur } : undefined}
-                >
-                  {deel.tekst}
-                </span>
-              ))}
+              {label.delen.map((deel, j) => {
+                // Leesrichtingspijl ("▶ heen", "◀ terug"): een driehoek die langs de lijn wijst
+                // (leesrichting.js; Mark 07-11: "verticaal draait niet").
+                const { richting, rest } = j === 0 ? splitsLeesrichting(deel.tekst) : { richting: null, rest: deel.tekst };
+                const hoek = richting
+                  ? leesrichtingHoek(richting, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }, { hoekig: p.vorm === "hoekig" && !knikkenRand })
+                  : 0;
+                return (
+                  <span
+                    key={j}
+                    className={SOORT_KLASSE[deel.soort] || undefined}
+                    data-dc-naam={deel.veld === "naam" ? "" : undefined}
+                    data-dc-mark={deel.soort === "mark" ? "element" : undefined}
+                    data-mark-element={deel.soort === "mark" ? deel.elementId : undefined}
+                    style={deel.kleur ? { color: deel.kleur } : undefined}
+                  >
+                    {richting && (
+                      <svg
+                        className="dc-leesrichting"
+                        data-hoek={hoek}
+                        width="0.8em"
+                        height="0.8em"
+                        viewBox="-6 -6 12 12"
+                        aria-label={richting === "heen" ? "leesrichting heen" : "leesrichting terug"}
+                        style={{ display: "inline-block", verticalAlign: "-0.05em", marginRight: "0.3em", overflow: "visible" }}
+                      >
+                        <polygon points={driehoekPunten(0, 0, 11, hoek)} fill="currentColor" />
+                      </svg>
+                    )}
+                    {rest}
+                  </span>
+                );
+              })}
             </div>
           </EdgeLabelRenderer>
         );

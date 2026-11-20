@@ -16,12 +16,13 @@
  *  3. `pasOperatieToe(op)` voert een operatie van een ander uit via dezelfde
  *     acties, met de undo gepauzeerd en zonder opnieuw te melden.
  *
- * Operatie: `{ store: "model:<profielId>" | "structuur" | "kruis", op, args }`.
+ * Operatie: `{ store: "model:<profielId>" | "structuur" | "kruis" | "marks", op, args }`.
  * Het vocabulaire (MODEL_OPS, STRUCTUUR_OPS, de patch-ops) is tegelijk de
  * lijst handelingen die in het modelregister elk één registratie worden.
  *
  * Geen DOM-afhankelijkheden: testbaar met `node --test`.
  */
+import { diffMarks, zonderEigen } from "../../marks/marks.js";
 
 /** @typedef {{store: string, op: string, args: any[]}} Operatie */
 
@@ -410,10 +411,26 @@ export function structuurNet(voor, na) {
 // Geen omwikkelde acties: toggleLink/zetSoort hangen af van UI-keuzes (de
 // actieve soort), dus de netto wijziging (links gezet/gewist) is de operatie.
 
-export const KRUIS_VELDEN = ["links"];
+// `soorten` (07-11): de soortenlijst van het project; klein, dus bij elke wijziging reist de hele
+// lijst mee (zetSoorten, last-writer-wins). Eerst de lijst, dan de links (hernoemen raakt beide).
+export const KRUIS_VELDEN = ["links", "soorten"];
 
 export function kruisNet(voor, na) {
+  const ops = [];
+  if ((voor.soorten ?? null) !== (na.soorten ?? null)) ops.push({ store: "kruis", op: "zetSoorten", args: [na.soorten ?? null] });
   const d = diffLijst(voor.links, na.links);
-  if (d.leeg) return [];
-  return [{ store: "kruis", op: "patchLinks", args: [{ zet: d.zet, wis: d.wis }] }];
+  if (!d.leeg) ops.push({ store: "kruis", op: "patchLinks", args: [{ zet: d.zet, wis: d.wis }] });
+  return ops;
+}
+
+// ── Marks ─────────────────────────────────────────────────────────────
+// Zelfde aanpak als de kruisverbanden: de netto wijziging van lagen, contexten en marks is één
+// operatie `patchMarks` (plan 2026-11-18 Marks, stap 3). `actieveContext` is van de gebruiker en
+// hoort hier niet bij.
+export const MARKS_VELDEN = ["lagen", "contexten", "marks", "soorten"];
+
+export function marksNet(voor, na) {
+  // Eigen lagen (van de gebruiker) reizen niet mee: alleen wat van het project is.
+  const patch = diffMarks(zonderEigen(voor), zonderEigen(na));
+  return patch ? [{ store: "marks", op: "patchMarks", args: [patch] }] : [];
 }

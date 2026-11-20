@@ -24,6 +24,7 @@ import diagramActivity from "./diagramActivity";
 import puurUmlActivity from "./puurUmlActivity";
 import oasActivity from "./oasActivity";
 import graphqlActivity from "./graphqlActivity";
+import shaclActivity from "./shaclActivity";
 import profielActivity from "./profielActivity";
 import profielOntwerpActivity from "./profielOntwerpActivity";
 import dmnActivity from "./dmnActivity";
@@ -32,6 +33,7 @@ import statemachineActivity from "./statemachineActivity";
 import usecaseActivity from "./usecaseActivity";
 import activityActivity from "./activityActivity";
 import bpmnMotorActivity from "./bpmnMotorActivity";
+import simulatieActivity from "./simulatieActivity";
 import archimateActivity from "./archimateActivity";
 import sequenceActivity from "./sequenceActivity";
 import erdActivity from "./erdActivity";
@@ -40,6 +42,7 @@ import cmmnActivity from "./cmmnActivity";
 // EA-aanvulling (2026-10-09): de UML 2-/EA-diagramsoorten die de Sparx EA-import nog miste.
 import componentDeploymentActivity from "./componentDeploymentActivity";
 import objectActivity from "./objectActivity";
+import simulatiemodelActivity from "./simulatiemodelActivity";
 import requirementsActivity from "./requirementsActivity";
 import businessActivity from "./businessActivity";
 import xsdActivity from "./xsdActivity";
@@ -60,6 +63,8 @@ import formulierActivity from "./formulierActivity";
 import formulierDiagramActivity from "./formulierDiagramActivity";
 import toegangActivity from "./toegangActivity";
 import toegangsregelsActivity from "./toegangsregelsActivity";
+import transformatiesActivity from "./transformatiesActivity";
+import transformatieProfielActivity from "./transformatieProfielActivity";
 
 // ── Nog te bouwen functies: uniforme placeholder met de drie-slot-structuur ──
 const apiActivity = maakPlaceholderActiviteit({
@@ -96,6 +101,8 @@ import { registreerActiviteitAlsProfieltype } from "./activiteitAlsProfieltype.j
 // Side-effect: registreert de ingebouwde transformaties (import/export/transform).
 import "./transformaties.js";
 import "./inrichtingsExport.js";
+import "./shaclTransformatie.js"; // canoniek → SHACL (linked data fase 3)
+import "./layoutOvernemenTransformatie.js"; // layout overnemen via kruisverbanden
 import "./archimateTransformaties.js";
 import "./oasCanoniekTransformatie.js";
 import "./usecaseTransformaties.js";
@@ -105,11 +112,13 @@ registreerActiviteiten([
   // modelleren
   modellerenActivity, // fase 2: één ingang — projectbrowser + diagram-tabs over alle profielen
   koppelingenActivity, // fase 4 v0: kruisverbanden tussen profieltypen (matrix)
+  simulatieActivity, // "Simulatie" — een BPMN-proces met beslistabellen doorlopen met cm-objecten (preview)
   umlActivity,
   diagramActivity, // "Canoniek model" — canoniek-uml op de generieke motor (preview)
   puurUmlActivity, // "UML" — tweede profiel (preview)
   oasActivity, // "OAS" — derde profiel, OAS 3.0/3.1 (preview)
   graphqlActivity, // "GraphQL" — schema-profiel (M2): typesysteem, SDL in en uit (preview)
+  shaclActivity, // "SHACL" — linked data (M2): shapes, Turtle in, met lint (preview)
   mimActivity, // "MIM" — vijfde profiel, MIM 1.2 (preview)
   statemachineActivity, // "State machine" — gedragsdiagram-verkenning (preview)
   usecaseActivity, // "Use case" — actoren/use cases/systeemkader (preview)
@@ -117,11 +126,13 @@ registreerActiviteiten([
   bpmnMotorActivity, // "BPMN" — eigen motor: events/gateways/boundary (preview)
   archimateActivity, // "ArchiMate" — vier lagen, elf relaties (preview)
   sequenceActivity, // "Sequence" — levenslijnen op het rand-primitief (preview)
+  transformatieProfielActivity, // "Transformatie" — het profiel (M2) waarin je een regelset schrijft (TRANS-1)
   erdActivity, // "ERD" — kraaienpoten, kardinaliteit per uiteinde (preview)
   sysmlActivity, // "SysML" — bdd + ibd (poorten op de rand) + requirements (preview)
   cmmnActivity, // "CMMN" — casusmodel; sentries op het rand-primitief (preview)
   componentDeploymentActivity, // "Component & deployment" — UML 2 component-/deploymentdiagrammen (preview, niet in de balk)
   objectActivity, // "Object" — instantiediagram: objecten met slots, links (preview, niet in de balk)
+  simulatiemodelActivity, // "Simulatiemodel" — simulatie, subjecten, scenario's, instanties, stubs (preview, niet in de balk)
   requirementsActivity, // "Requirements" — EA-stijl: requirement/feature/issue/change (preview, niet in de balk)
   businessActivity, // "Business (EP)" — Eriksson-Penker (preview, niet in de balk)
   xsdActivity, // "XML Schema" — XSD-stereotypen (preview, niet in de balk)
@@ -145,6 +156,7 @@ registreerActiviteiten([
   // beheer (onderaan de balk)
   profielActivity, // "Profiel-editor" — meta-editor trede 1 (JSON, §8.9)
   profielOntwerpActivity, // "Profiel-ontwerp" — meta-editor trede 2 (tekenen, §8.9)
+  transformatiesActivity, // "Transformaties" — regelsets (M2) bekijken en proefdraaien (TRANS-1 stap 1)
   gebruikersActivity, // "Gebruikers" — accounts, rollen, wachtwoorden (domein beheer, AUTH_DEVELOPER_GUIDE §11)
   aiToegangActivity, // "AI-toegang" — toegangscodes voor de AI-proxy (docs/AI_ASSISTENT.md)
   studioInstellingenActivity, // globale vorm-/icoon-galerij (P07-vervolg)

@@ -16,9 +16,10 @@
  *
  * Kleuren komen overeen met defaultKleur() in umleditor/metamodel/types.js.
  */
-import { naamBotsingen } from "./uniekeNamen.js";
+import { startNaam } from "../../diagramcore/types/startNaam.js";
+import { naamBotsingen, domeinVanElement } from "./uniekeNamen.js";
 import { vouwOudeComposities, hernoemGebruikLabels, GEBRUIKT_LABEL } from "./migratie.js";
-import { vouwOudeGeneralisaties, synchroniseerGebruik } from "./afgeleideConnectoren.js";
+import { vouwOudeGeneralisaties, synchroniseerGebruik, herstelRefTypeLabels } from "./afgeleideConnectoren.js";
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { normaliseerErfenis } from "../../diagramcore/types/erfenis.js";
 import { berekenAutoLayout } from "../../umleditor/metamodel/autoLayout.js";
@@ -30,7 +31,9 @@ export const CANONIEK_UML_ID = "canoniek-uml";
  * {key, datatype, referenceTypes?}; de widget volgt uit de datatype-registry.
  * `TYPE_REFS` = de vier soorten kandidaten voor een attribuuttype.
  */
-const TYPE_REFS = ["basistype", "gegevenstype", "enumeratie", "refitem"];
+// "reflijst" (08-11, plan Referentielijst-instanties §8): de items-relatie (item → Referentielijst)
+// is het pseudo-gegevenstype van een veld; vóór "refitem" (de item-entiteit, overgang).
+const TYPE_REFS = ["basistype", "gegevenstype", "enumeratie", "reflijst", "refitem"];
 
 /** @type {import("../../diagramcore/types/schema.js").FieldType[]} */
 const fieldTypes = [
@@ -139,6 +142,49 @@ export function isRefLijstItem(el) {
     : d.stereotype === "«ref.lijst item»";
 }
 
+/** Referentielijst-entiteit (de lijst zelf). */
+export function isRefLijst(el) {
+  if (el?.elementType !== "entiteit") return false;
+  const d = el.data || {};
+  return "entiteitSubtype" in d ? d.entiteitSubtype === "referentielijst" : d.stereotype === "«referentielijst»";
+}
+
+/**
+ * Items-relatie van een referentielijst (relatieSubtype referentielijst_items), met terugval op
+ * het stereotype. Plan "Referentielijst-instanties" §8 (besluit Mark 07/08-11): loopt van het
+ * item-type naar Referentielijst, en is wat een veld als type kiest (`$ref` = de naam van de REL).
+ */
+export function isRefLijstItems(el) {
+  if (el?.elementType !== "relatie") return false;
+  const d = el.data || {};
+  return "relatieSubtype" in d ? d.relatieSubtype === "referentielijst_items" : d.stereotype === "«ref.lijst items»";
+}
+
+/**
+ * Waarschuwing: een items-relatie hoort van een ref.lijst-item naar een referentielijst te lopen
+ * (plan §8; was andersom). Context: `{elements}`.
+ */
+export function controleerItemsRichting(element, context) {
+  if (element?.elementType !== "relatie" || !context?.elements) return null;
+  const bron = context.elements[element.source];
+  const doel = context.elements[element.target];
+  if (!bron || !doel) return null;
+  // Een relatie tussen een ref.lijst-item en een referentielijst zonder dat subtype (Mark 08-11:
+  // "ModuleType" stond niet in de type-keuze): de Studio en de backend herkennen hem pas met het
+  // subtype als items-relatie.
+  if (!isRefLijstItems(element)) {
+    const tussen = (isRefLijstItem(bron) && isRefLijst(doel)) || (isRefLijst(bron) && isRefLijstItem(doel));
+    return tussen
+      ? `Deze relatie verbindt een ref.lijst-item met een referentielijst. Zet het subtype op referentielijst_items: dan is hij als type van een veld te kiezen (groep Referentielijsten).`
+      : null;
+  }
+  if (isRefLijstItem(bron) && isRefLijst(doel)) return null;
+  if (isRefLijst(bron) && isRefLijstItem(doel)) {
+    return `Een ref.lijst-items-relatie loopt van het item (${doel.naam || "?"}) naar de referentielijst (${bron.naam || "?"}); deze staat andersom. Draai de richting om.`;
+  }
+  return "Een ref.lijst-items-relatie loopt van een ref.lijst-item naar een referentielijst.";
+}
+
 /** Beschrijving en meervoud: zoals "Details" in de oude IDE voor ENT/GE/REL. */
 const MEERVOUD_VELD = { key: "meervoud", label: "meervoud", datatype: "string", placeholder: "bijv. Personen" };
 const MATERIEEL_VELD = { key: "materieel", label: "materieel (tijdlijn)", datatype: "boolean" };
@@ -196,7 +242,28 @@ function controleerSubtypeTijdlijn(element, context) {
 function controleerRepresentatie(element, context) {
   const tijd = controleerTijdprecisie(element);
   const sub = controleerSubtypeTijdlijn(element, context);
-  return [...(tijd ? [tijd] : []), ...(sub ? [sub] : []), ...naamBotsingen(element, context)];
+  const items = controleerItemsRichting(element, context);
+  return [...(tijd ? [tijd] : []), ...(sub ? [sub] : []), ...(items ? [items] : []), ...naamBotsingen(element, context)];
+}
+
+/**
+ * M3-hook afgeleideEigenschappen: het domein als alleen-lezen regel in de inspector (Mark 08-11:
+ * "entiteiten lijken geen domein te hebben"; "wat domineert?"). Eén bron: het package in de boom;
+ * een GE volgt zijn entiteit, een relatie haar bron (zie uniekeNamen.domeinVanElement).
+ */
+function domeinRegel(element, context) {
+  const elements = context?.elements || {};
+  const h = domeinVanElement(element, elements);
+  const eigenaar = h.eigenaarId ? elements[h.eigenaarId] : null;
+  const uitleg =
+    h.via === "package"
+      ? "het package waarin het staat; omhangen doe je in de boom"
+      : h.via === "eigenaar"
+        ? `van ${eigenaar?.naam || "de entiteit"}${element?.elementType === "relatie" ? " (de bron)" : ""}`
+        : h.domein
+          ? "uit de import; hang het in de boom in een package"
+          : "geen package; hang het in de boom in een package";
+  return [{ key: "domein", label: "domein", waarde: h.domein, uitleg, inOndertitel: true }];
 }
 
 /** M3-hook eigenschapUit: materieel en tijdprecisie uit bij een subtype, met de reden. */
@@ -223,11 +290,12 @@ const elementTypes = [
     shape: "class-box",
     // Velden als "Details" in de oude IDE. Typenaam = naam (de oude IDE houdt
     // ze gelijk; de terugreis zet typenaam := naam) en domein = het package
-    // waar de entiteit in staat — daarom geen aparte properties.
+    // waar de entiteit in staat — daarom geen aparte properties (de inspector toont het
+    // via afgeleideEigenschappen; een GE/relatie volgt haar entiteit, 08-11).
     // tijdlijnvoorkomen (LGM): materieel ↔ isMaterieel; formeel = uit.
     properties: [MEERVOUD_VELD, MATERIEEL_VELD, TIJDPRECISIE_VELD, KLEUR_VELD],
     // Geërfd per hook-sleutel (types/erfenis.js): entiteit, GE en relatie.
-    hooks: { valideer: controleerRepresentatie, eigenschapUit: eigenschapUitVoorSubtype },
+    hooks: { valideer: controleerRepresentatie, eigenschapUit: eigenschapUitVoorSubtype, afgeleideEigenschappen: domeinRegel },
     // Afgeleid boven de gewone velden (Mark, 10-10): voor ENT, GE en relatie,
     // ook in een opgenomen GE (opname.js volgt deze volgorde).
     compartments: [
@@ -238,6 +306,9 @@ const elementTypes = [
   {
     id: "entiteit",
     label: "Entiteit",
+    // M3 aard (15-11): draagt gegevens; het type van een BPMN-data-object kan hiernaar wijzen.
+    aard: "gegevens",
+    lidwoord: "de",
     kort: "ENT",
     erft: "representatie",
     stereotype: "«entiteit»",
@@ -299,6 +370,7 @@ const elementTypes = [
   {
     id: "gegevenselement",
     label: "Gegevenselement",
+    lidwoord: "het",
     kort: "GE",
     erft: "representatie",
     stereotype: "«gegevenselement»",
@@ -324,7 +396,8 @@ const elementTypes = [
     // overschrijft de geërfde op key).
     properties: [
       { key: "typenaam", label: "typenaam", datatype: "string", placeholder: "bijv. NatuurlijkPersoon_Naam" },
-      { key: "domein", label: "domein", datatype: "string" },
+      // Geen eigen domein-veld meer (Mark 08-11): een GE hoort bij het domein van zijn entiteit
+      // (afgeleideEigenschappen → domeinRegel); de codegen keek er ook nooit naar.
       { ...MEERVOUD_VELD, placeholder: "bijv. namen" },
       { key: "naamLabelHeen", label: "label heen", datatype: "string", placeholder: "bijv. heeft" },
       { key: "naamLabelTerug", label: "label terug", datatype: "string", placeholder: "bijv. behoort bij" },
@@ -416,6 +489,7 @@ const elementTypes = [
   {
     id: "enumeratie",
     label: "Enumeratie",
+    lidwoord: "de",
     kort: "ENUM",
     stereotype: "«enumeratie»",
     shape: "class-box",
@@ -424,11 +498,12 @@ const elementTypes = [
     properties: [KLEUR_VELD],
     compartments: [{ id: "waarden", label: null, fieldType: "waarde" }],
     // Naam uniek per domein, altijd actief (uniekeNamen.js, Mark 31-10).
-    hooks: { valideer: naamBotsingen },
+    hooks: { valideer: naamBotsingen, afgeleideEigenschappen: domeinRegel },
   },
   {
     id: "gegevenstype",
     label: "Gegevenstype",
+    lidwoord: "het",
     kort: "TYPE",
     stereotype: "«gegevenstype»",
     shape: "class-box",
@@ -453,6 +528,7 @@ const elementTypes = [
     ],
     hooks: {
       valideer: naamBotsingen,
+      afgeleideEigenschappen: domeinRegel,
       /**
        * Validatie- en weergave-compartimenten live uit element.data, zodat de
        * node meebeweegt met wat de inspector wijzigt (voorheen statisch bij
@@ -488,6 +564,7 @@ const elementTypes = [
   {
     id: "referentielijstInstantie",
     label: "Referentielijst-instantie",
+    lidwoord: "de",
     kort: "REF",
     stereotype: "«instantie»",
     shape: "class-box",
@@ -495,7 +572,7 @@ const elementTypes = [
     icoon: "lijst",
     properties: [KLEUR_VELD],
     compartments: [{ id: "eigenschappen", label: null, fieldType: "eigenschap" }],
-    hooks: { valideer: naamBotsingen },
+    hooks: { valideer: naamBotsingen, afgeleideEigenschappen: domeinRegel },
   },
   {
     // Package = het V3-domein als gewoon elementtype (geen core-concept).
@@ -504,6 +581,7 @@ const elementTypes = [
     // hem heen en terug naar het domein-veld van V3.
     id: "package",
     label: "Package (domein)",
+    lidwoord: "het",
     kort: "PKG",
     stereotype: "«package»",
     shape: "package",
@@ -521,6 +599,7 @@ const elementTypes = [
   {
     id: "notitie",
     label: "Notitie",
+    lidwoord: "de",
     kort: "NOT",
     shape: "note",
     icoon: "notitie",
@@ -530,6 +609,7 @@ const elementTypes = [
   {
     id: "constraint",
     label: "Constraint",
+    lidwoord: "de",
     kort: "CON",
     stereotype: "«constraint»",
     shape: "rounded",
@@ -541,6 +621,7 @@ const elementTypes = [
   {
     id: "boundary",
     label: "Kader",
+    lidwoord: "het",
     kort: "KADER",
     shape: "boundary",
     icoon: "kader",
@@ -660,10 +741,12 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: ["entiteit", "gegevenselement", "relatie"] },
     // Een referentielijst-item is een entiteit met dat subtype (GEBR-1, Mark 06-11): `entiteit`
-    // staat erbij, de hook laat alleen die door.
-    doel: { elementTypes: ["enumeratie", "gegevenstype", "referentielijstInstantie", "entiteit"] },
+    // staat erbij, de hook laat alleen die door. Een items-relatie (08-11, plan §8) ook: dat is
+    // het voorkeursdoel van een veld dat een referentielijst gebruikt.
+    doel: { elementTypes: ["enumeratie", "gegevenstype", "referentielijstInstantie", "entiteit", "relatie"] },
     hooks: {
-      magVerbinden: (_bron, doel) => doel?.elementType !== "entiteit" || isRefLijstItem(doel),
+      magVerbinden: (_bron, doel) =>
+        doel?.elementType === "entiteit" ? isRefLijstItem(doel) : doel?.elementType === "relatie" ? isRefLijstItems(doel) : true,
     },
     edgePresentatie: {
       lijn: "dash-6-3",
@@ -708,14 +791,15 @@ const referenceTypes = [
   { id: "basistype", label: "Basistypen" },
   { id: "gegevenstype", label: "Gegevenstypen", icoon: "✦" },
   { id: "enumeratie", label: "Enumeraties", icoon: "◇" },
-  { id: "refitem", label: "Referentielijst-items", icoon: "▣" },
+  { id: "reflijst", label: "Referentielijsten", icoon: "▤" },
+  { id: "refitem", label: "Referentielijst-items (zonder lijst)", icoon: "▣" },
 ];
 
 /** Hulpje: elementen van een soort → gesorteerde kandidaten. */
 function elementKandidaten(elements, filter, icoon, groep, labelFn = (el) => el.naam) {
   return Object.values(elements || {})
     .filter((el) => el.naam && filter(el))
-    .map((el) => ({ waarde: el.naam, label: labelFn(el), icoon, groep, pad: [el.data?.domein || ""] }))
+    .map((el) => ({ waarde: el.naam, label: labelFn(el), icoon, groep, pad: [domeinVanElement(el, elements).domein] }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
@@ -731,19 +815,31 @@ const referenceResolvers = {
     elementKandidaten(elements, (el) => el.elementType === "gegevenstype", "✦", "Gegevenstypen"),
   enumeratie: ({ elements }) =>
     elementKandidaten(elements, (el) => el.elementType === "enumeratie", "◇", "Enumeraties"),
+  // De items-relatie (plan §8): "LandenlijstLand (Land → Landenlijst)". Voorkeur: bij twee
+  // lijsten over één item-type (Landenlijst, EULidstaten over Land) is de REL het enige onderscheid.
+  reflijst: ({ elements }) =>
+    elementKandidaten(elements, isRefLijstItems, "▤", "Referentielijsten", (el) => {
+      // Het item-type, aan welke kant het ook staat (oude modellen: lijst → item).
+      const item = [elements?.[el.source], elements?.[el.target]].find(isRefLijstItem);
+      return item?.naam ? `${el.naam} (items: ${item.naam})` : el.naam;
+    }),
+  // Overgang: rechtstreeks naar de item-entiteit ("alle items, zonder lijst", zoals Gemeente).
   refitem: ({ elements }) =>
     elementKandidaten(
       elements,
       isRefLijstItem,
       "▣",
-      "Referentielijst-items",
-      (el) => `${el.naam} (ref.lijst)`
+      "Referentielijst-items (zonder lijst)",
+      (el) => `${el.naam} (ref.lijst item)`
     ),
 };
 
 /** @type {import("../../diagramcore/types/schema.js").DiagramType} */
 export const canoniekUmlDiagramType = {
   id: CANONIEK_UML_ID,
+  // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (15-11): aard "gegevens" op
+  // de typen die data dragen (het type van een BPMN-data-object wijst ernaar); minor.
+  versie: "1.1.0",
   label: "Canoniek datamodel",
   // Beschrijving: vóór 2026-10-12 het profielveld "description" (de V3-naam) → M3 data.beschrijving; de adapter vertaalt naar V3 `description`.
   oudeBeschrijvingSleutels: ["description"],
@@ -767,7 +863,8 @@ export const canoniekUmlDiagramType = {
       const diagrams = hernoemGebruikLabels(huidig().diagrams);
       if (diagrams) uit = { ...(uit || { elements: state.elements, meta: state.meta }), diagrams };
       // ERFT-1 en GEBR-1 (06-11): overerving en «gebruikt» als connectoren (afgeleideConnectoren.js).
-      for (const stap of [vouwOudeGeneralisaties, synchroniseerGebruik]) {
+      // `$ref`-velden tonen hun verwijzing (08-11), vóór GEBR-1 zodat de «gebruikt»-lijn meekomt.
+      for (const stap of [vouwOudeGeneralisaties, herstelRefTypeLabels, synchroniseerGebruik]) {
         const r = stap(huidig());
         if (r) uit = { ...(uit || { meta: state.meta }), elements: r.elements, diagrams: r.diagrams };
       }
@@ -868,7 +965,7 @@ export function maakElement(elementTypeId) {
   const id = `el_${Date.now()}_${_teller}`;
   const element = {
     id,
-    naam: `Nieuw${et.label.replace(/[^A-Za-z]/g, "")}`,
+    naam: startNaam(et),
     elementType: et.id,
     compartimenten: [],
     data: {},

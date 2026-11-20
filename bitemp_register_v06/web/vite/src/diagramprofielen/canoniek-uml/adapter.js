@@ -16,7 +16,8 @@
  * (bestaande labelOffsets worden wél gerespecteerd).
  */
 import { normaliseerHandle } from "../../diagramcore/canvas/materialiseerConnectoren.js";
-import { CANONIEK_UML_ID, canoniekUmlDiagramType, isRefLijstItem } from "./index.js";
+import { domeinVanElement } from "./uniekeNamen.js";
+import { CANONIEK_UML_ID, canoniekUmlDiagramType, isRefLijstItem, isRefLijstItems } from "./index.js";
 import { vertaalbareVelden } from "./mappingV3Canoniek.js";
 import { GEBRUIKT_LABEL } from "./migratie.js";
 
@@ -47,6 +48,10 @@ export function veldTypeLabel(v) {
 }
 
 function typeLabel(v) {
+  // Een `$ref` (refItemNaam: de items-relatie van een referentielijst, of — als overgang — de
+  // item-entiteit) toont zijn naam, niet "integer" (08-11; daarvóór verdween zo'n verwijzing uit
+  // beeld en ging hij verloren zodra iemand het type aanraakte).
+  if (v.refItemNaam && !v.enumNaam && !v.datatypeNaam) return v.refItemNaam;
   let t = v.enumNaam || v.datatypeNaam || v.type || "";
   if (!v.enumNaam && !v.datatypeNaam && v.format) t += ` «${v.format}»`;
   if (v.autoIncrement) t += " {AI}";
@@ -538,7 +543,9 @@ function parseTypeLabel(label, coreElements) {
       const b = el.data?.bron || {};
       return { type: b.basistype || "string", format: b.format || "", datatypeNaam: schoon };
     }
-    if (isRefLijstItem(el)) {
+    // De items-relatie (plan Referentielijst-instanties §8) of de item-entiteit (overgang):
+    // `$ref` = die naam; het veld bevat het item-id.
+    if (isRefLijstItems(el) || isRefLijstItem(el)) {
       return { type: "integer", format: "", refItemNaam: schoon };
     }
   }
@@ -576,8 +583,11 @@ function veldTerug(coreVeld, coreElements, bronVelden) {
     veld.afleidingsregelTaal = bron.afleidingsregelTaal || "cel";
   }
   const huidigLabel = bron.naam !== undefined ? veldTypeLabel(bron) : null;
+  // Vóór 08-11 toonde een `$ref`-veld zijn basistype ("integer"); dat label in een bestaand
+  // project betekent "niet aangeraakt", anders ging de verwijzing bij de export verloren.
+  const oudRefLabel = bron.naam !== undefined && bron.refItemNaam ? typeLabel({ ...bron, refItemNaam: null }) : null;
   const label = (d.typeLabel || "").trim();
-  if ((label && label !== huidigLabel) || bron.naam === undefined) {
+  if ((label && label !== huidigLabel && label !== oudRefLabel) || bron.naam === undefined) {
     delete veld.enumNaam;
     delete veld.datatypeNaam;
     delete veld.refItemNaam;
@@ -626,14 +636,16 @@ export function naarCanoniekModel(coreState) {
   const gebruikConnectoren = [];
 
   // Package → V3-domein: een bevat-connector wint van het (bij de heenreis
-  // gespiegelde) domein-veld, zodat omhangen in 0.5 doorwerkt in de export.
-  const pakketVan = new Map();
+  // gespiegelde) domein-veld, zodat omhangen in 0.5 doorwerkt in de export. Een GE
+  // en een relatie volgen hun entiteit (08-11, uniekeNamen.domeinVanElement): dezelfde
+  // bron als de inspector en de naamcontrole.
+  const pakketVan = new Map(); // package-lid → packagenaam (voor de domains-lijst van V3)
   for (const el of Object.values(coreEls)) {
     if (el.elementType !== "bevat" || !el.source || !el.target) continue;
     const pkg = coreEls[el.source];
     if (pkg?.elementType === "package" && pkg.naam) pakketVan.set(el.target, pkg.naam);
   }
-  const domeinVoor = (el) => pakketVan.get(el.id) || el.data?.domein || "";
+  const domeinVoor = (el) => domeinVanElement(el, coreEls).domein;
 
   // Seed met de bij de heenreis bewaarde structurele compositie-edges
   // (laagste prioriteit: connector-elementen en ruit-edges overschrijven).
@@ -718,7 +730,10 @@ export function naarCanoniekModel(coreState) {
             kleur: d.kleur ?? bron.kleur,
             isMaterieel: d.materieel === true,
             tijdprecisie: "tijdprecisie" in d ? d.tijdprecisie : bron.tijdprecisie,
-            doelEntiteit: el.target || bron.doelEntiteit || "",
+            // De typenaam van het doel, niet zijn element-id: na een hernoeming verschillen die
+            // (FUNDAMENT 08-11: id GehandicaptenparkeerkaartAanvraag, naam …kaartaanvraag; de
+            // rebuild vond de doel-entiteit niet). Een entiteit exporteert als typenaam = naam.
+            doelEntiteit: (el.target && (coreEls[el.target]?.naam || el.target)) || bron.doelEntiteit || "",
             bronKardinaliteit: bronKard,
             doelKardinaliteit: d.doelKardinaliteit ?? bron.doelKardinaliteit,
             naamLabelHeen: d.naamLabelHeen ?? bron.naamLabelHeen,
@@ -843,7 +858,7 @@ export function naarCanoniekModel(coreState) {
         break;
       case "package":
       case "bevat":
-        // Al vertaald naar het domein-veld (zie pakketVan) — geen oude
+        // Al vertaald naar het domein-veld (zie domeinVoor) — geen oude
         // element-tegenhanger nodig.
         break;
       default:

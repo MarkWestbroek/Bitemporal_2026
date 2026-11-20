@@ -148,3 +148,46 @@ test("uuid: een hernoemd veld houdt zijn eigenschappen", () => {
   assert.equal(uit.uuid, "22222222-2222-4222-8222-222222222222");
   assert.equal(uit.description, "blijft");
 });
+
+// ── Melding AI-INRICHTEN 10-11: erft en verplicht bij een delta-import ───────────────────────
+
+test("delta-import: een nieuwe entiteit met erft krijgt een generalisatie, en de export geeft erft terug", () => {
+  const store = projectStore();
+  const v3 = kopie();
+  const ouder = v3.model.entiteiten[0];
+  v3.model.entiteiten.push({ typenaam: "Kindtype", meervoud: "kindtypen", domein: ouder.domein, erft: ouder.typenaam, gegevenselementen: [] });
+  const { plan, uit } = pasToe(store, v3);
+  const gen = `gen_Kindtype__${ouder.typenaam}`;
+  assert.ok(plan.elementen.nieuw.some((r) => r.id === "Kindtype"));
+  const st = store.getState();
+  assert.equal(st.elements[gen]?.elementType, "generalisatie", JSON.stringify(Object.keys(uit)));
+  const { v3: terug } = exporteerV3(st);
+  assert.equal(terug.model.entiteiten.find((e) => e.typenaam === "Kindtype")?.erft, ouder.typenaam);
+});
+
+test("delta-import: bestaande generalisaties tellen niet als nieuw of gewijzigd", () => {
+  const store = projectStore();
+  const v3 = kopie();
+  const ouder = v3.model.entiteiten[0];
+  v3.model.entiteiten.push({ typenaam: "Kindtype", meervoud: "kindtypen", domein: ouder.domein, erft: ouder.typenaam, gegevenselementen: [] });
+  pasToe(store, v3);
+  const { plan } = planV3Import(v3, store.getState());
+  assert.deepEqual(plan.elementen.nieuw.map((r) => r.id), []);
+  assert.deepEqual(plan.elementen.gewijzigd.map((r) => r.id), []);
+});
+
+test("delta-import: erft ook voor een nieuwe entiteit die op geen meegebracht diagram staat", () => {
+  const store = projectStore();
+  // Een V3 met eigen diagrammen (zoals de export van een project): importeerV3 maakt dan geen nieuw Overzicht.
+  const v3 = exporteerV3(store.getState()).v3;
+  assert.ok((v3.model.diagrammen || []).length, "de export brengt diagrammen mee");
+  const ouder = v3.model.entiteiten[0];
+  v3.model.entiteiten.push({ typenaam: "LosKind", meervoud: "loskinderen", domein: ouder.domein, erft: ouder.typenaam, gegevenselementen: [] });
+  const { plan } = pasToe(store, v3);
+  const gen = `gen_LosKind__${ouder.typenaam}`;
+  assert.equal(store.getState().elements[gen]?.elementType, "generalisatie");
+  assert.equal(exporteerV3(store.getState()).v3.model.entiteiten.find((e) => e.typenaam === "LosKind")?.erft, ouder.typenaam);
+  assert.ok(plan.elementen.nieuw.some((r) => r.id === "LosKind"));
+  const { plan: opnieuw } = planV3Import(v3, store.getState());
+  assert.deepEqual([...opnieuw.elementen.nieuw, ...opnieuw.elementen.gewijzigd].map((r) => r.id), []);
+});

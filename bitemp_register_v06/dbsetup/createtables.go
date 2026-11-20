@@ -41,6 +41,8 @@ BEGIN
 	ALTER TABLE schema_versies ADD COLUMN IF NOT EXISTS bron_project_id TEXT;
 	ALTER TABLE schema_versies ADD COLUMN IF NOT EXISTS bron_project_versie BIGINT;
 	ALTER TABLE schema_versies ADD COLUMN IF NOT EXISTS bron_tot_volgnummer BIGINT;
+	-- de domeinen van het register na de rebuild (07-11-2026; startup-rebuild bouwt precies deze)
+	ALTER TABLE schema_versies ADD COLUMN IF NOT EXISTS gebouwde_domeinen JSONB;
 END $$;
 `)
 	if err != nil {
@@ -245,6 +247,16 @@ func CreateTables(db bun.IDB) error {
 	if err != nil {
 		return err
 	}
+	// Afgeleide projecten (werkplaats-plan §4B, stap 1): herkomst op het project en de
+	// onveranderlijke basis apart (handlers/studio_project_afsplitsen.go).
+	for _, ddl := range model.StudioProjectHerkomstDDL {
+		if _, err = db.ExecContext(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	if _, err = db.NewCreateTable().Model((*model.StudioProjectBasis)(nil)).IfNotExists().Exec(ctx); err != nil {
+		return err
+	}
 	// Werkruimte per gebruiker per project (tabs, open mappen): van jou, laatste schrijver wint.
 	_, err = db.NewCreateTable().Model((*model.StudioWerkruimte)(nil)).IfNotExists().Exec(ctx)
 	if err != nil {
@@ -306,6 +318,10 @@ func CreateTables(db bun.IDB) error {
 	// (BE-review 2026-07-07, §4.1). Niet-fataal: bestaande data met dubbelingen
 	// mag de startup niet blokkeren.
 	createEnkelvoudigInvariantIndexes(ctx, db)
+
+	// Indexen die uit het model volgen: doelkant van relaties en unieke velden (indexen.go).
+	// Niet-fataal, om dezelfde reden.
+	createModelIndexes(ctx, db)
 
 	// Views voor formele tijdreisquery's
 	err = createFormeleTijdViews(ctx, db)

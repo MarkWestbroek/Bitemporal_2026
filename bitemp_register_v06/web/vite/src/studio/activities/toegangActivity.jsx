@@ -10,9 +10,9 @@
  *               van-vorm in te voegen; dubbelklik in de tekst filtert de boom
  *   Main      → Tabs: Tekst (editor met zinsontleding, autocomplete, fouten)
  *               + Canoniek (leesweergave: de geherformatteerde canonieke vorm)
- *   Inspector → ODRL JSON-LD (NLGov-profiel) van het geparste beleid
+ *   Inspector → ODRL (ODRL-AP-NL) van het geparste beleid, als Turtle of JSON-LD
  *
- * Metamodel-koppeling (schema-API): keten-resolutie met verkorting en
+ * Koppeling met het canonieke model van het register (schema-API): keten-resolutie met verkorting en
  * typebewaking (metamodel.js) draaien live mee; de ODRL-uitvoer gebruikt de
  * geresolvede registerpaden.
  *
@@ -31,13 +31,16 @@ const Editor = EditorModule.default ?? EditorModule;
 import Prism from "../../shared/prismSetup";
 import { ModelPicker, FIELDREF_MIME, useSchemaModel, verzamelVelden } from "../../modelpicker";
 import {
-  parseBeleid, renderBeleid, naarOdrl, compileerBundel, padNaarVerwijzing, renderVerwijzing,
+  parseBeleid, renderBeleid, compileerBundel, padNaarVerwijzing, renderVerwijzing,
   verwijzingNaarPad, maakVeldIndex, resolveerBeleid, resolveerVerwijzing,
-  resolveerGroep, bepaalSuggesties, VOORBEELD_BELEID,
+  resolveerGroep, bepaalSuggesties, VOORBEELD_STUDIO, isGroepPad,
 } from "../../toegangsspraak";
 import { IconToegang } from "../icons";
 import { menuBus } from "../menuBus";
-import { apiBase, downloadJson } from "../studioUtils";
+import ButtonGroupKeuze from "../../vormen/ButtonGroupKeuze";
+import { apiBase, downloadJson, downloadTekst } from "../studioUtils";
+import { toegangsspraakNaarOdrl } from "../../toegangsspraak/odrlExport.js";
+import { odrlNaarToegangsspraak, importMeldingen } from "../../toegangsspraak/odrlImport.js";
 import ToegangDiagram from "./ToegangDiagram.jsx";
 import { registreerToegangsregelProfiel } from "../../diagramprofielen/toegangsregel/index.js";
 import { registreerToegangsregelIconen } from "../../diagramprofielen/toegangsregel/iconen.jsx";
@@ -72,9 +75,14 @@ function registreerToegangsspraakGrammar() {
 }
 registreerToegangsspraakGrammar();
 
-/** FieldRef-veldpad → van-vorm, bv. "de achternaam van de naam van een natuurlijk persoon". */
-function veldpadNaarVanVorm(veldpad) {
-  return renderVerwijzing(padNaarVerwijzing(veldpad));
+/**
+ * FieldRef-veldpad → van-vorm, bv. "de achternaam van de naam van een natuurlijk persoon".
+ * Een groep gegevens (entiteit of gegevenselement) wordt "alle gegevens van …": "de namen van een
+ * natuurlijk persoon" zou de taal als één veld lezen.
+ */
+function veldpadNaarVanVorm(veldpad, veldIndex) {
+  const vanVorm = renderVerwijzing(padNaarVerwijzing(veldpad));
+  return isGroepPad(veldpad, veldIndex) ? `alle gegevens van ${vanVorm}` : vanVorm;
 }
 
 // Doorkijk over relaties: Toegangsspraak-ketens lopen over registergrenzen
@@ -106,7 +114,7 @@ function ontleedHtml(tekst, spans, actieveSpan) {
 const Ctx = createContext(null);
 
 function ToegangProvider({ children }) {
-  const [tekst, setTekst] = useState(VOORBEELD_BELEID);
+  const [tekst, setTekst] = useState(VOORBEELD_STUDIO);
   const [activeTab, setActiveTab] = useState("tekst"); // "tekst" | "canoniek"
   const [ontleding, setOntleding] = useState(true);
   const [suggesties, setSuggesties] = useState([]);
@@ -118,7 +126,7 @@ function ToegangProvider({ children }) {
   // Na een programmatische invoeging even geen suggesties heropenen.
   const onderdrukRef = useRef(false);
 
-  // Metamodel uit de schema-API → veldindex voor resolutie, typebewaking en
+  // Canoniek model uit de schema-API → veldindex voor resolutie, typebewaking en
   // autocomplete. Zonder backend blijft alles werken, alleen zonder controle.
   const { types } = useSchemaModel({ baseUrl: apiBase() });
   const veldIndex = useMemo(() => {
@@ -133,7 +141,8 @@ function ToegangProvider({ children }) {
   );
   const controleFouten = geresolved?.fouten || [];
   const odrl = useMemo(
-    () => (resultaat.ok ? naarOdrl(geresolved?.beleid || resultaat.beleid) : null),
+    // Eén export (ODRL-AP-NL); Turtle en JSON-LD zijn twee schrijfvormen van dezelfde inhoud.
+    () => (resultaat.ok ? toegangsspraakNaarOdrl(geresolved?.beleid || resultaat.beleid) : null),
     [resultaat, geresolved]
   );
   const canoniek = useMemo(
@@ -210,7 +219,7 @@ function ToegangProvider({ children }) {
     const span = spans.find((s) => s.soort === "gegevens" && s.van <= positie && positie <= s.tot);
     if (!span) { setActieveGegevens(null); return; }
     let pad = null;
-    let echtPad = null; // pad zoals het in het metamodel staat → exact element
+    let echtPad = null; // pad zoals het in het canonieke model staat → exact element
     if (span.verwijzing) {
       if (veldIndex) {
         const veld = resolveerVerwijzing(span.verwijzing, veldIndex);
@@ -235,8 +244,8 @@ function ToegangProvider({ children }) {
       // Vervang de tekst via het edit-mechanisme zodat ook dit undo-baar is.
       menuBus.on("toegang:voorbeeld", () => {
         const ta = vindTextarea();
-        if (ta) invoegOpCursor(VOORBEELD_BELEID, 0, { van: 0, tot: ta.value.length });
-        else setTekst(VOORBEELD_BELEID);
+        if (ta) invoegOpCursor(VOORBEELD_STUDIO, 0, { van: 0, tot: ta.value.length });
+        else setTekst(VOORBEELD_STUDIO);
       }),
       menuBus.on("toegang:herformatteer", () => {
         const { canoniek } = ref.current;
@@ -246,10 +255,59 @@ function ToegangProvider({ children }) {
         else setTekst(canoniek);
       }),
       menuBus.on("toegang:odrl", () => {
-        const { odrl, resultaat } = ref.current;
-        if (odrl) {
-          downloadJson(odrl, `${(resultaat.beleid?.naam || "beleid").replace(/\s+/g, "_")}.odrl.json`);
-        }
+        const { resultaat, geresolved } = ref.current;
+        if (!resultaat.ok) { window.alert("Het beleid bevat nog parseerfouten."); return; }
+        const uit = toegangsspraakNaarOdrl(geresolved?.beleid || resultaat.beleid, { uitgegeven: new Date().toISOString().slice(0, 10) });
+        downloadJson(uit.jsonld, `${(resultaat.beleid?.naam || "beleid").replace(/\s+/g, "_")}.odrl.jsonld`);
+      }),
+      // ODRL-AP-NL in Turtle (docs/TRANSFORMATIES.md §3): de export via de regelset, met de paden
+      // uit het canonieke model waar dat geladen is. De klare taal reist mee (ts:brontekst).
+      menuBus.on("toegang:odrl-turtle", () => {
+        const { resultaat, geresolved } = ref.current;
+        if (!resultaat.ok) { window.alert("Het beleid bevat nog parseerfouten."); return; }
+        const uit = toegangsspraakNaarOdrl(geresolved?.beleid || resultaat.beleid, { uitgegeven: new Date().toISOString().slice(0, 10) });
+        downloadTekst(uit.turtle, `${(resultaat.beleid?.naam || "beleid").replace(/\s+/g, "_")}.odrl.ttl`, "text/turtle");
+      }),
+      // De terugweg (toegangsspraak/odrlImport.js): een Turtle-bestand kiezen, de tekst vervangen
+      // (Ctrl+Z kan) en melden wat niet overkwam.
+      menuBus.on("toegang:odrl-import", () => {
+        const kiezer = document.createElement("input");
+        kiezer.type = "file";
+        kiezer.accept = ".ttl,text/turtle";
+        kiezer.onchange = async () => {
+          const bestand = kiezer.files?.[0];
+          if (!bestand) return;
+          const { veldIndex } = ref.current;
+          const turtle = await bestand.text();
+          const opties = { bereidVoor: veldIndex ? (beleid) => resolveerBeleid(beleid, veldIndex).beleid : undefined };
+          let r = odrlNaarToegangsspraak(turtle, opties);
+          // ODRL van elders bevat vaak meer beleiden in één bestand; de editor houdt er één.
+          if (r.beleiden.length > 1) {
+            const lijst = r.beleiden.map((b, i) => `${i + 1}. ${b.naam} (${b.regels} ${b.regels === 1 ? "regel" : "regels"})`).join("\n");
+            const keuze = window.prompt(`Dit bestand bevat ${r.beleiden.length} beleiden. Welk wil je importeren? Geef het nummer.\n\n${lijst}`, String(r.beleiden.findIndex((b) => b.sleutel === r.gekozen) + 1));
+            if (keuze === null) return;
+            const gekozen = r.beleiden[Number(keuze) - 1];
+            if (!gekozen) { window.alert(`"${keuze}" is geen nummer uit de lijst.`); return; }
+            if (gekozen.sleutel !== r.gekozen) r = odrlNaarToegangsspraak(turtle, { ...opties, beleid: gekozen.sleutel });
+            opties.beleid = gekozen.sleutel;
+          }
+          // Standaard valt een toestemming met iets onvertaalbaars weg (het beleid wordt nooit ongemerkt
+          // ruimer dan de ODRL). Wie een concept wil nalopen kan ze toch laten staan, met waarschuwing.
+          if (!r.eigen && r.telling?.weggelaten) {
+            const toch = window.confirm(
+              `${r.telling.weggelaten} van de ${r.telling.regels} regels zijn weggelaten, omdat ze iets bevatten dat Toegangsspraak niet kan zeggen.\n\n` +
+                "Wil je ze waar dat kan toch overnemen, zonder dat onderdeel? Ze zijn dan ruimer dan in de ODRL; dat staat per regel in de meldingen.",
+            );
+            if (toch) r = odrlNaarToegangsspraak(turtle, { ...opties, bijOnvertaalbaar: "ruimer" });
+          }
+          if (r.tekst) {
+            const ta = vindTextarea();
+            if (ta) invoegOpCursor(r.tekst, 0, { van: 0, tot: ta.value.length });
+            else setTekst(r.tekst);
+          }
+          setTerugMeldingen(importMeldingen(r));
+        };
+        kiezer.click();
       }),
       // Beleidsbundel voor de PDP in de Go-API (TOEGANG_BUNDEL, plan 2026-10-12 fase 1b).
       // Alleen met een volledig opgelost beleid: een onopgelost pad zou stil te veel of te
@@ -257,7 +315,7 @@ function ToegangProvider({ children }) {
       menuBus.on("toegang:bundel", () => {
         const { resultaat, geresolved, veldIndex } = ref.current;
         if (!resultaat.ok) { window.alert("Het beleid bevat nog parseerfouten."); return; }
-        if (!geresolved || !veldIndex) { window.alert("Geen metamodel geladen: paden kunnen niet worden opgelost."); return; }
+        if (!geresolved || !veldIndex) { window.alert("Er is geen canoniek model van het register geladen, dus de paden in het beleid kunnen niet aan velden worden gekoppeld.\n\nDe beleidsbundel heeft dat nodig. Start de API (lokaal op poort 8082) of open de Studio bij een register, en probeer het opnieuw. De ODRL-exports werken ook zonder."); return; }
         if (geresolved.fouten.length) {
           window.alert(`Eerst de controle-meldingen oplossen (${geresolved.fouten.length}):\n- ${geresolved.fouten.map((f) => f.bericht).join("\n- ")}`);
           return;
@@ -343,7 +401,7 @@ function ToegangProvider({ children }) {
         editorWrapRef, invoegOpCursor,
         suggesties, setSuggesties, actieveIndex, setActieveIndex,
         bijwerkSuggesties, pasSuggestieToe, actieveGegevens, setActieveGegevens,
-        toonGegevensOpPositie, focusVeldpad, terugMeldingen, setTerugMeldingen,
+        toonGegevensOpPositie, focusVeldpad, terugMeldingen, setTerugMeldingen, veldIndex,
       }}
     >
       {children}
@@ -352,11 +410,11 @@ function ToegangProvider({ children }) {
 }
 
 function ToegangSidebar() {
-  const { invoegOpCursor, focusVeldpad } = useContext(Ctx);
+  const { invoegOpCursor, focusVeldpad, veldIndex } = useContext(Ctx);
 
   const onPick = useCallback(
-    (fieldRef) => invoegOpCursor(veldpadNaarVanVorm(fieldRef.veldpad)),
-    [invoegOpCursor]
+    (fieldRef) => invoegOpCursor(veldpadNaarVanVorm(fieldRef.veldpad, veldIndex)),
+    [invoegOpCursor, veldIndex]
   );
 
   return (
@@ -454,7 +512,7 @@ function ToegangMain() {
     editorWrapRef, invoegOpCursor,
     suggesties, setSuggesties, actieveIndex, setActieveIndex,
     bijwerkSuggesties, pasSuggestieToe, actieveGegevens, setActieveGegevens,
-    toonGegevensOpPositie, terugMeldingen,
+    toonGegevensOpPositie, terugMeldingen, veldIndex,
   } = useContext(Ctx);
 
   const highlight = useCallback(
@@ -480,9 +538,9 @@ function ToegangMain() {
       const veldpad = data ? JSON.parse(data).veldpad : e.dataTransfer.getData("text/plain");
       if (!veldpad) return;
       e.preventDefault();
-      invoegOpCursor(veldpadNaarVanVorm(veldpad));
+      invoegOpCursor(veldpadNaarVanVorm(veldpad, veldIndex));
     },
-    [invoegOpCursor]
+    [invoegOpCursor, veldIndex]
   );
 
   const onChange = useCallback(
@@ -601,7 +659,7 @@ function ToegangMain() {
               <div style={{ borderTop: "1px solid var(--s-border, #e5e7eb)", padding: "6px 12px", fontSize: 12, background: "var(--s-panel-head)", color: "var(--s-fg)" }}>
                 <span style={{ fontWeight: 600, color: "#6366f1" }}>Gegevens: </span>
                 {actieveGegevens.pad
-                  ? <>registerpad <code>{actieveGegevens.pad}</code>{actieveGegevens.inBoom ? " — gemarkeerd in de modelboom links." : " — niet gevonden in het metamodel."}</>
+                  ? <>registerpad <code>{actieveGegevens.pad}</code>{actieveGegevens.inBoom ? " — gemarkeerd in de modelboom links." : " — niet gevonden in het canonieke model."}</>
                   : actieveGegevens.begrip
                     ? <>begrip “{actieveGegevens.begrip}” — gedefinieerd onder Begrippen.</>
                     : null}
@@ -649,15 +707,25 @@ function ToegangMain() {
   );
 }
 
+const SCHRIJFVORMEN = [
+  { value: "turtle", label: "Turtle" },
+  { value: "jsonld", label: "JSON-LD" },
+];
+
 function ToegangInspector() {
   const { resultaat, controleFouten, odrl } = useContext(Ctx);
+  // De schrijfvorm is een keuze van de lezer; de inhoud is dezelfde (ODRL-AP-NL).
+  const [vorm, setVorm] = useState("turtle");
 
   return (
     <div className="studio-inspector-pad">
-      <h3 style={{ margin: "0 0 6px", fontSize: 13 }}>ODRL (NLGov-profiel)</h3>
+      <h3 style={{ margin: "0 0 6px", fontSize: 13 }}>ODRL (ODRL-AP-NL)</h3>
+      <div data-testid="odrl-schrijfvorm" style={{ marginBottom: 6 }}>
+        <ButtonGroupKeuze items={SCHRIJFVORMEN} config={{ sort: "none" }} waarde={vorm} onChange={(w) => setVorm(w || vorm)} />
+      </div>
       {odrl ? (
-        <pre style={{ margin: 0, background: "var(--s-panel-head)", color: "var(--s-fg)", padding: 10, borderRadius: 8, fontSize: 11, overflow: "auto" }}>
-          {JSON.stringify(odrl, null, 2)}
+        <pre data-testid="odrl-weergave" style={{ margin: 0, background: "var(--s-panel-head)", color: "var(--s-fg)", padding: 10, borderRadius: 8, fontSize: 11, overflow: "auto" }}>
+          {vorm === "jsonld" ? JSON.stringify(odrl.jsonld, null, 2) : odrl.turtle}
         </pre>
       ) : (
         <p style={{ fontSize: 12, color: "var(--s-fg-muted)" }}>
@@ -672,7 +740,7 @@ function ToegangInspector() {
       )}
       {resultaat.ok && controleFouten.length > 0 && (
         <p style={{ fontSize: 12, color: "#f59e0b" }}>
-          {controleFouten.length} controle-melding(en) uit het metamodel — de ODRL-weergave
+          {controleFouten.length} controle-melding(en) uit het canonieke model — de ODRL-weergave
           gebruikt waar mogelijk de geresolvede registerpaden.
         </p>
       )}
@@ -701,6 +769,8 @@ export default {
         { id: "toegang-herformatteer", label: "Herformatteer (canonieke vorm)", onClick: () => menuBus.emit("toegang:herformatteer") },
         { type: "separator" },
         { id: "toegang-odrl", label: "Exporteer ODRL (JSON-LD)…", onClick: () => menuBus.emit("toegang:odrl") },
+        { id: "toegang-odrl-turtle", label: "Exporteer ODRL (Turtle, ODRL-AP-NL)…", onClick: () => menuBus.emit("toegang:odrl-turtle") },
+        { id: "toegang-odrl-import", label: "Importeer ODRL (Turtle; vervangt tekst; Ctrl+Z kan)…", onClick: () => menuBus.emit("toegang:odrl-import") },
         { id: "toegang-bundel", label: "Exporteer beleidsbundel voor de API (TOEGANG_BUNDEL)…", onClick: () => menuBus.emit("toegang:bundel") },
         { id: "toegang-publiceer", label: "Publiceer naar Modelleren (layout blijft behouden)", onClick: () => menuBus.emit("toegang:publiceer") },
         { id: "toegang-teruglezen", label: "Lees terug uit Modelleren (vervangt tekst; Ctrl+Z kan)", onClick: () => menuBus.emit("toegang:teruglezen") },

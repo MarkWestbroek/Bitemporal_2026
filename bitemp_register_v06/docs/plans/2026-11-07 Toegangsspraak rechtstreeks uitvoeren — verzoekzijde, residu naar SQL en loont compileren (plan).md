@@ -158,7 +158,7 @@ niet-vertaalbaar → vangnet. De bitemporele filter (`applyFormeleTijdFilter`) b
 Belangrijk: ook de *telling* en de *paginering* kloppen dan (nu kan een pagina na snoeien
 korter worden).
 
-**D. Padnotatie formeel + conformiteit** — *gedaan 07-11: `docs/MODELPADEN.md`, package `modelpad/` (`Bouw`, `Zoek`, `VanType`, `VanCEL`, `PrefixVanType`), vier conformiteitstoetsen; `pep.Prefix`/`IsTechnisch` delegeren. Gevonden verschil: materiële tijd van hubs ontbreekt in de Studio-veldenlijst (BACKLOG §41).* — één paragraaf in `docs/TOEGANGSSPRAAK.md` (of
+**D. Padnotatie formeel + conformiteit** — *gedaan 07-11: `docs/MODELPADEN.md`, package `modelpad/` (`Bouw`, `Zoek`, `VanType`, `VanCEL`, `PrefixVanType`), vier conformiteitstoetsen; `pep.Prefix`/`IsTechnisch` delegeren. Gevonden verschil: materiële tijd van hubs ontbreekt in de Studio-veldenlijst (BACKLOG §44).* — één paragraaf in `docs/TOEGANGSSPRAAK.md` (of
 `MODELPADEN.md`): grammatica `Entiteit(.rolnaam)*.veldnaam`, hoofdlettergevoeligheid, wat
 technisch is (`id`, `opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`), hoe een pad een subboom
 dekt, en hoe GraphQL-veld, OAS-property en CEL ernaar afbeelden. Toets `testdata/paden/`: voor

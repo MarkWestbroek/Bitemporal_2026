@@ -266,6 +266,53 @@ POST /export/v3        (ook /api/export/v3)
   `web/vite/node_modules`). Nagespeeld in een schone map met alleen `render-svc` + `web/vite/src`:
   de bundel bouwt en exporteert (melding van BACKEND, 07-11).
 
+### `POST /vergelijk` (sidecar): verschil van een branch met MAIN — ✅ gebouwd (09-11, nog niet uitgebracht)
+
+Branch stap 1 (afgeleid project, werkplaats-plan §4B; zie STUDIO.md). Body
+`{basis, tak, main, mapId?}`, elk `{profiel, ops?}` zoals `/export/v3`, maar `profiel` is hier het
+**hele werkbestand** ("studio-project" v3) en `ops` loopt over alle stores. De sidecar speelt elk na
+(`maakStand` + `speelOpsNa` + `bouwWerkbestand`, na elkaar) en vergelijkt met
+`studio/takken/verschilMetMain.js`. Antwoord 200:
+`{verschillen: [{soort, profielId, id, naam, status, velden, inScope, kant?}], telling: {nieuw,
+gewijzigd, weg, conflict, main}, scope: [mapIds], meldingen: [{regel:"OPS", kant, bericht}],
+renderVersie}`. 400 bij ongeldige invoer (problem+json), 422 als vergelijken mislukt. Ook als
+`/api/vergelijk`. De API roept hem aan voor `GET /api/studio/projecten/:id/vergelijk`; drie
+werkbestanden passen niet onder de standaardgrens van 5 MB (`RENDER_SVC_MAX_BYTES`); deze route
+heeft daarom een eigen grens, `RENDER_SVC_MAX_BYTES_VERGELIJK` (standaard 32 MB), zodat er in
+compose of k8s niets ingesteld hoeft te worden.
+
+### `POST /samenvoegen` (sidecar): branch samenvoegen met MAIN — ✅ uitgebracht (render 0.4.5, 14-11; keuze in 0.4.6)
+
+Branch terugmergen, stap 1 (plan "2026-11-14 Branch terugmergen"). Zelfde body en grens als
+`/vergelijk`. De sidecar speelt de drie kanten na, voegt per eenheid samen (drieweg,
+`studio/takken/samenvoegen.js`: wat alleen in de branch veranderde gaat mee, de rest volgt MAIN) en
+maakt de patch-operaties die MAIN en de branch in de samengevoegde stand brengen. Die speelt hij
+daarna zelf na op de echte stores; wijkt de uitkomst af, dan 422. Antwoord 200:
+`{conflicten: [{soort, profielId, id}], opgelost: […], buitenMap: [verschil], samenhang: [{kant, fout}],
+opsMain: [{store, op, args}], opsTak: […], basis: werkbestand|null, telling, verschillen, meldingen,
+renderVersie}`. Bij conflicten (zonder keuze) of samenhangfouten zijn de ops leeg en `basis` is
+`null`.
+
+**Stap 2 (render 0.4.6, 14-11):** optioneel `keuze: {<sleutel>: true|false|"terug"}` (alleen
+op `/samenvoegen`; `/vergelijk` geeft 400). `"terug"`: de branch neemt de versie van MAIN over. Gekozen gaat naar MAIN, niet gekozen blijft in de branch
+(`opsTak` brengt de branch naar `nieuwTak`); een conflict blokkeert dan niet maar staat in `opgelost`
+met `gekozen: "tak"|"main"`. `samenhang` noemt verwijzingen die de keuze nieuw stuk maakt (relatie
+zonder bron/doel, node zonder element, kruisverband zonder kant, plaatsing zonder map). `/vergelijk`
+geeft per verschil `sleutel`, `mapId` en `ouderId`, en `mappen` (naam en ouder) voor de keuzeboom. Ook als `/api/samenvoegen`. De API roept hem aan voor
+`POST /api/studio/projecten/:id/samenvoegen` en schrijft het resultaat weg.
+
+### `POST /materialiseer` (sidecar): één profiel nagespeeld — ✅ gebouwd (10-11, nog niet uitgebracht)
+
+Voor `GET /api/studio/projecten/:id/model/:profiel` (BACKEND) en laag 2 van de werkplaats op
+Imprint, zodat die de store-semantiek niet hoeft na te bouwen. Body `{profielId, profiel, ops?}`:
+`profiel` = `inhoud.profielen[profielId]` uit de blob, `ops` in de vorm van `GET …/ops`. Alleen ops
+op `model:<profielId>` worden nagespeeld; ops op andere stores (structuur, kruis) raken het
+profiel niet en worden overgeslagen. Antwoord 200: `{profiel: {elements, diagrams, …} (dezelfde vorm
+als in de blob), nagespeeld, overgeslagen, meldingen: [], renderVersie}`; 422 met `meldingen`
+(`{regel: "OPS", bericht}`) als een op niet na te spelen is; 400 bij ongeldige invoer. Ook als
+`/api/materialiseer`. Grens als `/vergelijk` (`RENDER_SVC_MAX_BYTES_VERGELIJK`). Code:
+`materialiseerProfiel` in `render-svc/studioProfielen.js`.
+
 ## Eisen aan de SVG (afspraken met Imprint)
 
 - `viewBox`, **geen** `width`/`height` op `<svg>`.
@@ -340,11 +387,13 @@ UPDATE_GOLDEN=1 …                     # golden bijwerken na een bewuste tekenw
 
 # profielbundel voor taal=studio: één keer, en opnieuw na een wijziging in een profiel
 cd render-svc && npm install && npm test   # bouwt de bundel en draait de sidecar-tests
+npm run profielversies                     # na een versieverhoging van een profiel: vast.json bijwerken
 
 # sidecar lokaal
 node render-svc/server.mjs            # luistert op 127.0.0.1:8095; POST /api/render/svg (of /render/svg)
                                       # werkt zonder DB/Go-API; handig voor lokaal testen vanuit Imprint
 node --test render-svc/server.test.mjs   # (map-argument werkt niet op Windows)
+node --test render-svc/samenvoegScenario.test.mjs   # branch terugmergen: scenario's over meerdere rondes
 
 # Go-API: RENDER_SVC_URL (standaard http://127.0.0.1:8095)
 go test ./handlers/ -run TestRenderSvg

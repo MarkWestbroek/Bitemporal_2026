@@ -24,6 +24,7 @@ import (
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/handlers"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/meldingen"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/middleware"
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/notificaties"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/pep"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/routes"
@@ -400,6 +401,18 @@ func NewRouter() *gin.Engine {
 	// Operatielog (stap 2, onderdeel 3): batches aannemen en nalezen; SSE volgt in onderdeel 5.
 	router.POST("/api/studio/projecten/:id/ops", modelleur, pSchrijven, handlers.MaakStudioProjectOpsToevoegenHandler())
 	router.GET("/api/studio/projecten/:id/ops", ingelogd, pLezen, handlers.MaakStudioProjectOpsLijstHandler())
+	// Afgeleide projecten / branches (werkplaats-plan §4B, stap 1; handlers/studio_project_afsplitsen.go):
+	// afsplitsen vraagt lezen op de ouder en de rol modelleur; de basis lezen vraagt lezen op de branch.
+	router.POST("/api/studio/projecten/:id/afsplitsen", modelleur, pLezen, handlers.MaakStudioProjectAfsplitsenHandler())
+	router.GET("/api/studio/projecten/:id/basis", ingelogd, pLezen, handlers.MaakStudioProjectBasisHandler())
+	// Verschil branch ↔ ouder via de render-sidecar (studio_project_vergelijk.go); leesrecht op
+	// de ouder controleert de handler zelf.
+	router.GET("/api/studio/projecten/:id/vergelijk", ingelogd, pLezen, handlers.MaakStudioProjectVergelijkHandler())
+	// Branch terugmergen, stap 1 (studio_project_samenvoegen.go): schrijven op de branch (hier) en
+	// op de ouder (in de handler), plus de rol modelleur.
+	router.POST("/api/studio/projecten/:id/samenvoegen", modelleur, pSchrijven, handlers.MaakStudioProjectSamenvoegenHandler())
+	// Actuele stand van één profiel, nagespeeld door de render-sidecar (studio_project_model.go).
+	router.GET("/api/studio/projecten/:id/model/:profiel", ingelogd, pLezen, handlers.MaakStudioProjectModelHandler())
 	// SSE-kanaal (stap 2, onderdeel 5): live operaties van anderen; de hub hangt aan het log.
 	handlers.KoppelStudioSSE()
 	router.GET("/api/studio/projecten/:id/events", ingelogd, pLezen, handlers.MaakStudioProjectEventsHandler())
@@ -522,6 +535,19 @@ func NewRouter() *gin.Engine {
 				fmt.Println("  ", r)
 			}
 		}
+
+		// Zoektabellen (dynql/zoektabel.go): een add-on op het register. De registratiecode
+		// kent ze niet; ze hangen aan de haak vóór de commit (bijhouden) en na de commit
+		// (een nieuwe of gewijzigde ZoekDefinitie direct oppakken).
+		handlers.VoorCommit = dynql.ZoektabellenBijhouden
+		naRegistratie := handlers.NaRegistratie
+		handlers.NaRegistratie = func(ctx context.Context, registratieID int64, reg model.Registratie) {
+			if naRegistratie != nil {
+				naRegistratie(ctx, registratieID, reg)
+			}
+			dynql.NaRegistratieZoekdefinities(reg)
+		}
+		dynql.StartZoektabellen(context.Background())
 	}
 
 	// admin/devloop routes — drie beveiligingsringen (BE-review 2026-07-07, §3.3):
@@ -540,6 +566,9 @@ func NewRouter() *gin.Engine {
 		router.POST("/admin/rebuild", admin, handlers.MaakRebuildHandler())
 		router.POST("/admin/rebuild/:password", admin, handlers.MaakRebuildHandler())
 		router.GET("/admin/rebuild/status", admin, handlers.MaakRebuildStatusHandler())
+		// Tabellen van domeinen die niet meer in het register zitten (07-11-2026; wees_tabellen.go).
+		router.GET("/admin/wees-tabellen", admin, handlers.MaakWeesTabellenHandler())
+		router.POST("/admin/wees-tabellen/opruimen", admin, handlers.MaakWeesTabellenOpruimenHandler())
 		router.POST("/admin/diff", admin, handlers.MaakDiffHandler())
 		router.POST("/admin/diff/:password", admin, handlers.MaakDiffHandler())
 		// Regressie-UI (regressie_np_loc_test.go afspelen vanuit de browser); zie docs/REGRESSIETEST.md.
@@ -569,7 +598,12 @@ func connectToDatabase() (*bun.DB, error) {
 
 	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn)))
 	configureerPool(sqldb) // zie db_pool.go
-	db := bun.NewDB(sqldb, pgdialect.New())
+	// WithDiscardUnknownColumns: een kolom die wel in de tabel staat maar niet (meer) in de
+	// Go-struct (een veld dat uit het model verdween; een additieve rebuild laat de kolom met zijn
+	// historie staan) breekt anders elke `RETURNING *` en `SELECT *` met "does not have column".
+	// Gevonden op cg-test 07-11-2026 (Artefact_ArtefactInhoud_Data.formaat). Zie
+	// dbsetup.ensureVervallenKolommenNullable voor de schrijfkant.
+	db := bun.NewDB(sqldb, pgdialect.New(), bun.WithDiscardUnknownColumns())
 	return db, nil
 }
 

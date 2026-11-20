@@ -239,6 +239,31 @@ veld (`velden[].afgeleid`) krijgt de struct tag `afleiding:"<regel>"` die de exp
 
 Ontwerp, navigatiesyntaxis en de leeskant: `docs/plans/2026-10-11 Afgeleide relaties backend — ontwerp.md`.
 
+### Type en gegevenstype moeten kloppen (velden zonder goType)
+
+Een extern aangeleverd V3-model heeft per veld `type`, `format` en `datatype`, maar geen
+`goType`. De codegen leidt het Go-type dan af uit `type` en `format` (`goTypeUitOAS`); het
+gegevenstype telt daarbij niet mee. Spreken ze elkaar tegen, dan stopt de codegen met een
+validatiefout die het veld noemt (`typeGegevenstypeFouten`, sinds 18-11-2026):
+
+| In het model | Fout | Goed |
+|---|---|---|
+| `"type": "string", "datatype": "Geheel"` | type past niet bij basistype `integer` | `"type": "integer"` |
+| `"datatype": "JaNee"` zonder type (leeg telt als `string`) | type past niet bij basistype `boolean` | `"type": "boolean"` |
+| `"type": "string", "datatype": "Datum"` | Datum vraagt `"format": "date"` | `"type": "string", "format": "date"` |
+| `"type": "string", "datatype": "DatumTijd"` | DatumTijd vraagt `"format": "date-time"` | `"type": "string", "format": "date-time"` |
+
+- Vóór deze controle werd zo'n veld zonder melding een tekstveld, en dus een tekstkolom. De API
+  gaf een getal of ja/nee dan als tekst terug (`"12"`, `"true"`).
+- De controle geldt alleen voor velden zonder `goType` en zonder `enum`. Een export uit de Studio
+  heeft `goType` en bepaalt het type daarmee zelf.
+- Met `--domein` gaat het alleen om de velden van dat domein.
+- **Een bestaand register.** Een model dat deze fout bevat, bouwde tot nu toe wel. Het model
+  herstellen verandert het Go-type van het veld, maar `dbsetup` wijzigt het type van een
+  bestaande kolom niet. Zo'n veld vraagt dus een migratie van de kolom
+  (`ALTER TABLE … ALTER COLUMN … TYPE … USING …`) of een leeg register, vóór de rebuild met het
+  herstelde model.
+
 ---
 
 ## 5. Roundtrip-verificatie
@@ -436,6 +461,74 @@ met haar aanvang en einde onder `parent_<ouder>`, en `geldigOp` laat het subtype
 moment niet bestaat (`snoeiStruct` in `model/materieel_tijd.go`). Materiële GE's en relaties óp het
 subtype zijn wel toegestaan: die hebben hun eigen tijdlijn als gegeven, niet als bestaan.
 
+### 7.3e Een veld verdwijnt uit het model: de kolom blijft (07-11-2026)
+
+Een additieve rebuild maakt nieuwe tabellen en kolommen aan (`ensureNieuweKolommen`), maar gooit
+geen kolom weg als een veld uit het model verdwijnt. De oude waarden zijn historie: registraties
+van vóór de wijziging moeten bij tijdreizen hun waarde houden. Op cg-test (schema-versie 3 en 4,
+velden vervangen door relaties) brak dat elke nieuwe opvoer van zo'n type met een 500:
+`bun: Artefact_ArtefactInhoud_Data does not have column "formaat"`.
+
+| Wat | Waarom het brak | Fix |
+|---|---|---|
+| lezen | `INSERT … RETURNING *` (en `SELECT *`) geeft de vervallen kolom terug; bun weigert een kolom die de struct niet kent | `bun.WithDiscardUnknownColumns()` op de database in `main.go` |
+| schrijven | is de vervallen kolom NOT NULL zonder standaard, dan faalt elke insert | `ensureVervallenKolommenNullable` (dbsetup, bij het opstarten): `DROP NOT NULL`, verliesvrij |
+
+Een vervallen kolom wordt bij elke start gelogd (`[dbsetup] vervallen kolom …`). Opruimen
+(`DROP COLUMN`) is een bewuste beheerdersstap, want daarmee verdwijnt de historie van dat veld.
+
+### 7.3f gegevenstypen uit het model (07-11-2026)
+
+**Besluit Mark 07-11-2026:** het domein `gegevenstypen` (de gedeelde datatypebibliotheek) komt
+uit het model, net als de andere domeinen. `model/gegevenstypen_datatype_registry.go` is met de
+hand geschreven (f003a800, 15-05-2026) en wordt een gegenereerd bestand. Het bevat alleen
+gegevens. De Go-validatiefuncties waar een regel `type: "function"` naar verwijst
+(`iban_mod97`, `lei_mod97`, `isbn10_mod11`, `geo_range`, `geolijn_geojson`, `geovlak_geojson`) staan in de
+motor (`model/regels_eval.go`, en `umleditor/validatie/regels.js` voor de Studio) en blijven daar.
+
+Wat codegen daarvoor erbij kreeg (`cmd/codegen/gen_datatypes.go`):
+
+| Wat | Waarom |
+|---|---|
+| `ExterneReferentie` en de weergavevelden `Widget`, `Prefix`, `Suffix`, `Multiline`, `Decimalen` en `Scheiding` gaan mee | Codegen schreef ze niet. Het handgemaakte bestand heeft 10 externe referenties en `Widget: "color"` bij Kleur. Geldt voor elk domein. |
+| Voor het domein `gegevenstypen` maakt codegen een *canonieke* registry: `init…` roept `registreerOfVervangDatatype` aan voor elk datatype uit `gegevenstypen()` | De gewone registry voegt toe. Deze vervangt een datatype met dezelfde naam uit een ander domein (bv. URL of Emailadres uit CG). Zo blijft het werken zoals het handgemaakte bestand, dat als laatste draait. |
+| `registreerOfVervangDatatype` verhuisde naar `metaregistry_plumbing.go` | Stond in het bestand dat nu gegenereerd wordt |
+| `testdata/gegevenstypen.json` is gesorteerd op naam en zonder `uuid` | De volgorde van `gegevenstypen()` volgt de bron (handgemaakt of model) en betekent niets. De uuid is een Studio-identiteit. |
+
+**Simulatie (07-11-2026), uitgevoerd in een kopie van de repo:**
+1. Export van het register (`cmd/export_v3`).
+2. `cmd/codegen --domein gegevenstypen --prefix gegevenstypen --mode additive` over het handgemaakte bestand heen.
+3. Uitkomst ronde 1:
+   - Precies dezelfde 49 datatypes, met in geen enkel veld een verschil, in `testdata/gegevenstypen.json` en `testdata/validatie/datatypes.json`. Vergeleken velden: formaat, patroon, lengtes, voorbeelden, foutmelding, regels, normalisatie, weergave en externe referentie.
+   - De Go-alias `EnumLijst` kwam erbij in `datatype_aliases.go`. Dat bestand bevat alle datatypes van het model, en EnumLijst had nog geen alias.
+   - `go test ./...` slaagde.
+4. Ronde 2 (opnieuw exporteren en genereren): alle gegenereerde bestanden byte-gelijk.
+
+**Eén voetangel: de testentiteit** (`TestEntiteitGegevenstypen`, met de hand gemaakt). Zijn velden
+zijn waarden met `omitempty`. De exporter ziet ze daardoor als niet-verplicht, maar codegen maakt
+er verplichte velden van (geen pointer). Na één generatie zijn alle 39 velden verplicht; daarna is
+het stabiel. Neem de testentiteit daarom in het model op met niet-verplichte velden (codegen maakt
+dan `*BSN` enzovoort). Volgens het besluit van Mark komt hij in een domein `test`, samen met
+abuvwxy. Een generatie van `gegevenstypen` uit het model overschrijft ook
+`gegevenstypen_metaregistry.go` en de bijbehorende modelbestanden; daar staat de testentiteit nu.
+
+**Overgang:** zolang de rebuild `gegevenstypen` niet expliciet noemt, blijft het bestand van
+het image staan (`isHandgemaaktPakket`, DEVLOOP §"Domeinen van het register"). Die bescherming
+vervalt zodra het model het domein volledig heeft en de vergelijking met de Studio-export
+rond is. Doe die vergelijking met dezelfde stappen, met de V3-export van het Studio-project in plaats van stap 1.
+
+### 7.3g Meerregelige beschrijvingen (08-11-2026)
+
+Een beschrijving uit de Studio mag meerdere regels hebben. Codegen zette hem als `// <Type> — <beschrijving>`
+in de code. De regel na een regelovergang was daardoor geen commentaar meer, en de build brak:
+`non-declaration statement outside function body`, en bij een apostrof ook "more than one character in rune
+literal". Dat gebeurde bij de rebuild van Inrichten op cg-test.
+
+`goCommentaar` (`cmd/codegen/conventions.go`) zet nu `// ` voor elke volgende regel. Dat geldt voor
+de beschrijvingen van entiteiten, GE's, relaties en datatypes, en voor de bestandskop. Een
+beschrijving in een string (`Description: %q`) of in de tag `schema_desc` (`strconv.Quote`) was al
+veilig. De test `gen_commentaar_test.go` parseert alle gegenereerde bronnen met zo'n beschrijving.
+
 ### 7.4 Twee voetangels bij een regeneratie
 
 Waargenomen bij het regenereren van `np-loc` voor het demo-model
@@ -566,6 +659,75 @@ Referentielijst (register)
 ```
 
 De `DoelEntiteit` (Land) kan in een ander domein leven — dat is de cross-domein dependency.
+
+#### Nieuwe richting: de items-relatie op het item (08-11-2026)
+
+Volgens het plan *2026-11-07 Referentielijst-instanties*, §1, staat de items-relatie op het
+item en wijst ze naar Referentielijst. Een voorbeeld: `AanvraagtypeDefinitie` (subtype
+`referentielijst_item`) met de relatie `Aanvraagtype` en instantie `Aanvraagtypen`. Dan komt de
+relatie in het domein van het item, en hangt register niet meer van dat domein af. Codegen
+behandelt zo'n relatie (`naamgeving.IsItemsRelOpItem`) op twee punten anders:
+
+| | Oude richting (op Referentielijst) | Nieuwe richting (op het item) |
+|---|---|---|
+| tabel | relatienaam: `landenlijstland`, `landenlijstland_data` | `<item>_<relatie>`: `aanvraagtypedefinitie_aanvraagtype`, `…_data`, `…_aanvang`, `…_einde` |
+| sleutel | `referentielijst_id` + `rel_id`, met `land_id` als verwijzing | `aanvraagtypedefinitie_id` + `rel_id`, met `referentielijst_id` als verwijzing |
+| `VoegOnderliggendGEToe("Referentielijst", …)` | ja, als Referentielijst niet in de run zit | nee: de relatie hoort alleen bij het item |
+
+**Waarom een eigen tabelnaam:** Marks naamregel is dat de items-relatie heet zoals het item
+vroeger (`Aanvraagtype` naast `AanvraagtypeDefinitie`). Met tabel = relatienaam hergebruikte de
+nieuwe relatietabel de tabel van de oude entiteit, mét haar rijen. dbsetup doet `CREATE TABLE IF NOT
+EXISTS` en vult alleen kolommen aan. De Go-typenaam blijft de relatienaam. `schemadiff` gebruikt
+dezelfde regel (`naamgeving.RelatieTabelBasis`).
+
+**Waarom niet onder Referentielijst:** daar koppelde de relatie via `<item>_id = referentielijst.id`,
+dus met de rijen van het verkeerde item.
+
+**Proef (08-11-2026),** in een eigen devloop-container:
+1. Model met de oude entiteit `Aanvraagtype` en 3 rijen.
+2. Rebuild naar het model met `AanvraagtypeDefinitie` en de relatie `Aanvraagtype`.
+3. Uitkomst:
+   - de oude tabel `aanvraagtype` blijft onaangeroerd met haar 3 rijen;
+   - de relatie krijgt de tabel `aanvraagtypedefinitie_aanvraagtype`, met sleutel (`aanvraagtypedefinitie_id`, `rel_id`);
+   - een item registreren met `"aanvraagtypen": [{"referentielijst_id": 10}]` werkt;
+   - `GET /full/aanvraagtype_definities/1` toont het lidmaatschap;
+   - `GET /full/referentielijsten/referentielijsten/10` toont geen vreemde leden.
+
+**Nog niet gebouwd** (plan §8): de seed en binding van instanties (een Referentielijst-record moet je
+nu zelf registreren), de controle dat `referentielijst_id` het gebonden record is (33.4), en de
+opties-route voor een `$ref` naar zo'n relatie.
+
+### Een enum die meerdere domeinen gebruiken
+
+Een enum mag door velden in meer dan één domein gebruikt worden (het zaakmodel:
+`Vertrouwelijkheidaanduiding` in catalogus, zaken en documenten). Alle domeinen komen in
+package `model`, dus de enum mag maar één keer gegenereerd worden. Tot 18-11-2026 kwam hij in
+elk domein dat hem gebruikte en compileerde het pakket niet meer ("… redeclared in this block").
+
+De regel (`model/v3_enum_domein.go`):
+
+- Gebruikt één domein de enum, dan komt hij in dat domein. Dat is ongewijzigd.
+- Gebruiken meerdere domeinen hem, dan komt hij in het domein van de enum zelf, mits dat domein
+  hem ook gebruikt. Anders in het alfabetisch eerste domein dat hem gebruikt.
+- De andere domeinen verwijzen naar hetzelfde Go-type. De codegen meldt dat per enum:
+  `Enum X: gedeeld, wordt gegenereerd in domein "catalogus"`.
+
+Gevolgen:
+
+- **Het genererende domein moet meegebouwd zijn.** Een register met zaken maar zonder catalogus
+  compileert niet. Dat is dezelfde afhankelijkheid als een relatie naar een entiteit in een
+  ander domein, maar nu al bij het bouwen zichtbaar.
+- **De volgorde doet ertoe bij `go run ./cmd/codegen`**, omdat die het pakket bij elke run
+  compileert: eerst het genererende domein. De rebuild zet de runs zelf in die volgorde
+  (`sorteerRunsOpEnumEigenaar` in `handlers/rebuild_core.go`). Wie de codegen met de hand
+  draait, moet er zelf op letten. Met een vooraf gebouwde codegen (devloop-image) maakt de
+  volgorde niet uit.
+- Twee domeinen die elk een enum voor de ander genereren (een kring) kunnen met `go run` in geen
+  enkele volgorde; met de vooraf gebouwde codegen wel.
+
+Voor modellen zonder gedeelde enum is de uitvoer byte-voor-byte gelijk aan die van vóór de
+wijziging (vergeleken op np-loc, org-geo, CG, kennis2, configuratie, ide-bestanden, register,
+gegevenstypen, meldingen en beheer).
 
 ---
 
@@ -933,6 +1095,15 @@ De codegen genereert soms ongebruikte imports (`time`, `github.com/uptrace/bun`)
 ## 12. Een backend met alleen bepaalde domeinen bouwen
 
 **Script:** `scripts/bouw-domeinen.ps1` (sinds 15-10-2026).
+
+> **In een devloop (07-11-2026, api 0.22.0):** hetzelfde kan ook zonder script, met de rebuild:
+> `POST /admin/rebuild {"domeinen": [...], "precies": true}`. Die rebuild laat de andere
+> domeinen weg, houdt het standaardpakket (register, ide_bestanden, configuratie, beheer,
+> financieel, gegevenstypen) en doet dezelfde verwijzingscontrole, en ook een op datatypes. De schema-versie onthoudt de
+> lijst (`gebouwde_domeinen`), zodat de startup-rebuild hem na een herstart weer zo bouwt. Lege
+> tabellen van weggelaten domeinen ruim je op met `/admin/wees-tabellen`. Zie DEVLOOP.md
+> §"Domeinen van het register". Het script blijft het middel voor een image met vaste domeinen,
+> zoals `go-api` voor pf.
 
 ### Waarom zo, en niet met een instelling
 

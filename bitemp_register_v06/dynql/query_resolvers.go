@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"reflect"
 	"time"
 
@@ -34,13 +33,6 @@ var errGeenToegang = fmt.Errorf("geen toegang volgens het actieve toegangsbeleid
 
 func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 	return func(p graphql.ResolveParams) (interface{}, error) {
-		if db == nil {
-			return nil, fmt.Errorf("database niet geïnitialiseerd")
-		}
-		if meta.Factory == nil {
-			return nil, fmt.Errorf("Factory ontbreekt voor type %s", meta.Typenaam)
-		}
-
 		// ID argument
 		id, ok := p.Args["id"]
 		if !ok {
@@ -54,35 +46,23 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 			return nil, err
 		}
 
-		entity := meta.Factory()
-		query := db.NewSelect().Model(entity)
-		query = applyFormeleTijdFilter(query, meta.Typenaam, peil)
-
-		// Residu van het toegangsbeleid (stap C) ook op één record: voldoet het niet, dan
-		// "niet gevonden"; komt het terug, dan hoeft het vangnet er niet meer over te beslissen.
-		ctx := p.Context
-		if f, ok := pep.ResiduVoor(ctx, meta.Typenaam); ok {
-			if metResidu, err := pasResiduToe(query, meta, f, &peil); err != nil {
-				log.Printf("toegang: residu voor %s niet naar SQL (%v); snoeien per record blijft", meta.Typenaam, err)
-			} else {
-				query = metResidu
-				ctx = pep.MetResiduToegepast(ctx, meta.Typenaam)
-			}
+		// Laden (stap 1, achter de Lader; zie lader.go).
+		// Alleen de groepen die de query vraagt (selectie.go); bij materieel tijdreizen alles.
+		ctx := metPeilOpgegeven(p.Context, peiltijdstipUitArgs(p.Args) != nil)
+		if geldigOp == nil {
+			ctx = metGroepen(ctx, meta.Typenaam, groepenUitSelectie(p, meta))
 		}
-
-		// Onderliggende relaties laden (zelfde patroon als addOnderliggendeRelations)
-		query = addOnderliggendeRelations(query, meta, peiltijdstip)
-
-		err = query.
-			Where(meta.IDKolom+" = ?", id).
-			Scan(ctx)
+		// Residu van het toegangsbeleid (stap C) ook op één record: de dbLader zet het als
+		// WHERE (voldoet het record niet, dan "niet gevonden"); lukt dat, dan hoeft het vangnet
+		// er niet meer over te beslissen (residu.go, metResiduVraag).
+		ctx, residu := metResiduVraag(ctx, meta.Typenaam)
+		entity, err := laderVoor(meta.Typenaam).LaadEen(ctx, meta, id, peil)
+		ctx = residu.naLaden(p.Context)
 		if err != nil {
-			return nil, fmt.Errorf("query fout voor %s: %v", meta.Typenaam, err)
+			return nil, laadFout(err, "query fout voor %s: %v", meta.Typenaam, err)
 		}
-
-		// Hub-kinderen laden (Bun workaround)
-		if err := laadHubKinderenNaQuery(p.Context, entity, meta, peiltijdstip); err != nil {
-			return nil, fmt.Errorf("hub-kinderen laden mislukt: %v", err)
+		if entity == nil {
+			return nil, nil // niet gevonden
 		}
 
 		// Check of entity gevonden is (ID != zero)
@@ -172,11 +152,16 @@ func peiltijdstipUitArgs(args map[string]interface{}) *time.Time {
 }
 
 // lijstQuery bouwt de gemeenschappelijke basis van de lijst-queries: formele tijd op
-// de entiteit, het filter-argument, het residu van het toegangsbeleid (stap C), een vaste
-// volgorde en paginering. Zonder vaste volgorde levert paginering met limit/offset
-// willekeurige pagina's op. De teruggegeven context is p.Context, met daarin gemeld of het
-// residu als WHERE is toegepast; de aanroeper geeft die door aan pep.FilterMapsCtx.
-func lijstQuery(p graphql.ResolveParams, meta model.TypeMeta, entities interface{}, peil *time.Time) (context.Context, *bun.SelectQuery, error) {
+// de entiteit, het filter-argument, een vaste volgorde en paginering.
+// Zonder vaste volgorde levert paginering met limit/offset willekeurige pagina's op.
+//
+// Sinds de Lader-naad (18-11-2026) bouwt dit alleen de LijstVraag uit de argumenten; de query
+// zelf staat in dbLader.LaadLijst (lader.go).
+func lijstVraag(p graphql.ResolveParams, peil *time.Time, volledig bool) (LijstVraag, error) {
+	sortering, err := sorteringUitArgs(p.Args)
+	if err != nil {
+		return LijstVraag{}, err
+	}
 	limit := 20
 	offset := 0
 	if l, ok := p.Args["limit"]; ok && l != nil {
@@ -193,53 +178,31 @@ func lijstQuery(p graphql.ResolveParams, meta model.TypeMeta, entities interface
 			offset = v
 		}
 	}
-
-	ctx := p.Context
-	moment := actueelOfPeil(peil)
-	query := applyFormeleTijdFilter(db.NewSelect().Model(entities), meta.Typenaam, moment)
-	var mag func(string) bool
-	if bundel := pep.Actief(); bundel != nil {
-		mag = func(pad string) bool { return pep.MagPadCtx(ctx, bundel, pad) }
-	}
-	query, err := pasFilterToeMetToegang(query, meta, p.Args["filter"], &moment, mag)
-	if err != nil {
-		return ctx, nil, err
-	}
-	// Residu van het toegangsbeleid (plan 2026-11-07 stap C): de voorwaarde waaronder een
-	// record iets zichtbaars heeft, als WHERE — dan kloppen telling en paginering, en het
-	// vangnet per record kan uit als het residu alles dekt. Niet te vertalen: vangnet blijft.
-	if f, ok := pep.ResiduVoor(ctx, meta.Typenaam); ok {
-		metResidu, err := pasResiduToe(query, meta, f, &moment)
-		if err != nil {
-			log.Printf("toegang: residu voor %s niet naar SQL (%v); snoeien per record blijft", meta.Typenaam, err)
-		} else {
-			query = metResidu
-			ctx = pep.MetResiduToegepast(ctx, meta.Typenaam)
-		}
-	}
-	if meta.IDKolom != "" {
-		query = query.OrderExpr("?TableAlias.? ASC", bun.Ident(meta.IDKolom))
-	}
-	return ctx, query.Limit(limit).Offset(offset), nil
+	return LijstVraag{
+		Filter:    p.Args["filter"],
+		Peil:      actueelOfPeil(peil),
+		Limit:     limit,
+		Offset:    offset,
+		Volledig:  volledig,
+		Sortering: sortering,
+	}, nil
 }
 
 // makeListResolver maakt een resolver voor een lijst van entiteiten/representaties met paginering.
 func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 	return func(p graphql.ResolveParams) (interface{}, error) {
-		if db == nil {
-			return nil, fmt.Errorf("database niet geïnitialiseerd")
-		}
-		if meta.SliceFactory == nil {
-			return nil, fmt.Errorf("SliceFactory ontbreekt voor type %s", meta.Typenaam)
-		}
-
-		entities := meta.SliceFactory()
-		ctx, query, err := lijstQuery(p, meta, entities, peiltijdstipUitArgs(p.Args))
+		peil := peiltijdstipUitArgs(p.Args)
+		vraag, err := lijstVraag(p, peil, false)
 		if err != nil {
 			return nil, err
 		}
-		if err := query.Scan(ctx); err != nil {
-			return nil, fmt.Errorf("lijst query fout voor %s: %v", meta.Typenaam, err)
+		// Residu van het toegangsbeleid (plan 2026-11-07 stap C) als WHERE in de lader: dan
+		// kloppen telling en paginering, en kan het vangnet per record uit als het alles dekt.
+		ctx, residu := metResiduVraag(metPeilOpgegeven(p.Context, peil != nil), meta.Typenaam)
+		entities, err := laderVoor(meta.Typenaam).LaadLijst(ctx, meta, vraag)
+		ctx = residu.naLaden(p.Context)
+		if err != nil {
+			return nil, err
 		}
 
 		maps, err := sliceToMaps(entities, meta)
@@ -253,6 +216,7 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 			}
 			maps = gefilterd
 		}
+		zetBundel(maps) // omgekeerde relaties per lijst in één keer (selectie.go)
 		return maps, nil
 	}
 }
@@ -262,35 +226,28 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 // Equivalent van de REST GET /full/{padnaam}?page=1&size=N, maar met GraphQL flattening.
 func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 	return func(p graphql.ResolveParams) (interface{}, error) {
-		if db == nil {
-			return nil, fmt.Errorf("database niet geïnitialiseerd")
-		}
-		if meta.SliceFactory == nil {
-			return nil, fmt.Errorf("SliceFactory ontbreekt voor type %s", meta.Typenaam)
-		}
-
-		moment := actueelOfPeil(peiltijdstipUitArgs(p.Args))
+		opgegeven := peiltijdstipUitArgs(p.Args)
+		moment := actueelOfPeil(opgegeven)
 		peil := &moment
 		geldigOp, err := geldigOpUitArgs(p.Args)
 		if err != nil {
 			return nil, err
 		}
-		entities := meta.SliceFactory()
-		ctx, query, err := lijstQuery(p, meta, entities, peil)
+		// Laden met alle onderliggende elementen (stap 1, achter de Lader; zie lader.go).
+		vraag, err := lijstVraag(p, peil, true)
 		if err != nil {
 			return nil, err
 		}
-
-		// Onderliggende relaties laden
-		query = addOnderliggendeRelations(query, meta, peil)
-
-		if err := query.Scan(ctx); err != nil {
-			return nil, fmt.Errorf("full lijst query fout voor %s: %v", meta.Typenaam, err)
+		// Alleen de groepen die de query vraagt (selectie.go); bij materieel tijdreizen alles.
+		ctx := metPeilOpgegeven(p.Context, opgegeven != nil)
+		if geldigOp == nil {
+			ctx = metGroepen(ctx, meta.Typenaam, groepenUitSelectie(p, meta))
 		}
-
-		// Hub-kinderen laden (Bun workaround)
-		if err := laadHubKinderenNaQuery(p.Context, entities, meta, peil); err != nil {
-			return nil, fmt.Errorf("hub-kinderen laden mislukt: %v", err)
+		ctx, residu := metResiduVraag(ctx, meta.Typenaam)
+		entities, err := laderVoor(meta.Typenaam).LaadLijst(ctx, meta, vraag)
+		ctx = residu.naLaden(p.Context)
+		if err != nil {
+			return nil, err
 		}
 
 		// Materieel tijdreizen (geldigOp): snoei tot wat op dat moment geldt.
@@ -318,6 +275,7 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 			}
 			maps = gefilterd
 		}
+		zetBundel(maps) // omgekeerde relaties per lijst in één keer (selectie.go)
 		return maps, nil
 	}
 }
@@ -406,10 +364,6 @@ func makeRegistratieResolver() graphql.FieldResolveFn {
 // 4. Laad die bron-entiteiten met hun volledige geneste structuur
 func makeReverseRelationResolver(rev ReverseRelationInfo) graphql.FieldResolveFn {
 	return func(p graphql.ResolveParams) (interface{}, error) {
-		if db == nil {
-			return nil, fmt.Errorf("database niet geïnitialiseerd")
-		}
-
 		// Haal het id van de huidige entiteit (doel) uit de parent-source
 		source, ok := p.Source.(map[string]interface{})
 		if !ok {
@@ -432,75 +386,22 @@ func makeReverseRelationResolver(rev ReverseRelationInfo) graphql.FieldResolveFn
 			}
 		}
 
-		// Stap 1: Query de relatietabel voor bron-IDs
-		// SELECT DISTINCT bron_id_kolom FROM relatie_tabel WHERE sec_id_kolom = doelID AND afvoer IS NULL
+		// De bron-id's via de relatie en dan de bron-entiteiten (selectie.go): alleen de
+		// gevraagde groepen, en voor alle rijen van de lijst in één keer. Zoals altijd de
+		// actuele stand: het peil van de buitenste query gaat nog niet mee.
 		relMeta := rev.RelatieMeta
-		if relMeta.DBSliceFactory == nil {
-			return nil, nil
-		}
-
-		type bronIDRow struct {
-			BronID interface{}
-		}
-
-		var bronIDs []interface{}
-		err := db.NewRaw(
-			fmt.Sprintf(
-				"SELECT DISTINCT %s FROM %s WHERE %s = ? AND afvoer IS NULL LIMIT ?",
-				rev.BronIDKolom, relMeta.Tabelnaam, rev.SecondaireIDKolom,
-			),
-			doelID, limit,
-		).Scan(p.Context, &bronIDs)
-		if err != nil {
-			return nil, fmt.Errorf("reverse relatie query (%s) fout: %v", relMeta.Typenaam, err)
-		}
-		if len(bronIDs) == 0 {
-			return []map[string]interface{}{}, nil
-		}
-
-		// Stap 2: Laad de bron-entiteiten met volledige geneste structuur
 		bronMeta := rev.BronEntiteitMeta
-		if bronMeta.SliceFactory == nil {
+		if !heeftEigenLader(bronMeta.Typenaam) && relMeta.DBSliceFactory == nil {
 			return nil, nil
 		}
-
-		nu := actueelOfPeil(nil)
-		entities := bronMeta.SliceFactory()
-		query := applyFormeleTijdFilter(db.NewSelect().
-			Model(entities).
-			Where(bronMeta.IDKolom+" IN (?)", bun.In(bronIDs)), bronMeta.Typenaam, nu)
-
-		// Onderliggende relaties laden (actueel)
-		query = addOnderliggendeRelations(query, bronMeta, &nu)
-
-		if err := query.Scan(p.Context); err != nil {
-			return nil, fmt.Errorf("reverse bron-entiteiten laden (%s) fout: %v", bronMeta.Typenaam, err)
-		}
-
-		// Hub-kinderen laden
-		if err := laadHubKinderenNaQuery(p.Context, entities, bronMeta, &nu); err != nil {
-			return nil, fmt.Errorf("reverse hub-kinderen laden fout: %v", err)
-		}
-
-		// Converteer naar maps en flatten
-		results, err := sliceToMaps(entities, bronMeta)
+		rijen, err := omgekeerdVoor(p, rev, source, doelID, limit)
 		if err != nil {
 			return nil, err
 		}
-		for i, m := range results {
-			flat := flattenEntityMap(m, bronMeta)
-			verrijkWeergavenamen(p.Context, flat, bronMeta)
-			results[i] = flat
+		if rijen == nil {
+			return nil, nil
 		}
-		// Toegangsbeleid (fase 1b): als laatste, met het type van de bron-entiteiten.
-		if bundel := pep.Actief(); bundel != nil {
-			gefilterd, magType := pep.FilterMapsCtx(p.Context, bundel, bronMeta, results)
-			if !magType {
-				return []map[string]interface{}{}, nil // het subject mag van dat type niets zien
-			}
-			results = gefilterd
-		}
-		return results, nil
+		return rijen, nil
 	}
 }
 
@@ -510,10 +411,6 @@ func makeReverseRelationResolver(rev ReverseRelationInfo) graphql.FieldResolveFn
 // De resolver wordt alleen getriggerd als het veld daadwerkelijk wordt opgevraagd.
 func makeForwardRelationResolver(fwd ForwardRelationInfo) graphql.FieldResolveFn {
 	return func(p graphql.ResolveParams) (interface{}, error) {
-		if db == nil {
-			return nil, fmt.Errorf("database niet geïnitialiseerd")
-		}
-
 		// Haal de FK-waarde uit de source (de geflattende map van de relatie-hub)
 		source, ok := p.Source.(map[string]interface{})
 		if !ok {
@@ -530,23 +427,15 @@ func makeForwardRelationResolver(fwd ForwardRelationInfo) graphql.FieldResolveFn
 			return nil, nil
 		}
 
+		// Laden (lader van de doel-entiteit; zie lader.go). Zoals altijd de actuele stand.
 		nu := actueelOfPeil(nil)
-		entity := doelMeta.Factory()
-		query := applyFormeleTijdFilter(db.NewSelect().Model(entity), doelMeta.Typenaam, nu)
-
-		// Onderliggende relaties laden (actueel)
-		query = addOnderliggendeRelations(query, doelMeta, &nu)
-
-		err := query.
-			Where(doelMeta.IDKolom+" = ?", fkValue).
-			Scan(p.Context)
+		ctx := metGroepen(p.Context, doelMeta.Typenaam, groepenUitSelectie(p, doelMeta))
+		entity, err := laderVoor(doelMeta.Typenaam).LaadEen(ctx, doelMeta, fkValue, nu)
 		if err != nil {
 			return nil, fmt.Errorf("forward relatie query (%s) fout: %v", doelMeta.Typenaam, err)
 		}
-
-		// Hub-kinderen laden
-		if err := laadHubKinderenNaQuery(p.Context, entity, doelMeta, &nu); err != nil {
-			return nil, fmt.Errorf("forward hub-kinderen laden fout: %v", err)
+		if entity == nil {
+			return nil, nil
 		}
 
 		// Check of entity gevonden is
@@ -576,8 +465,13 @@ func makeForwardRelationResolver(fwd ForwardRelationInfo) graphql.FieldResolveFn
 
 // --- Hulpfuncties: Bun-query helpers (vereenvoudigd uit full_handlers.go) ---
 
-func addOnderliggendeRelations(query *bun.SelectQuery, meta model.TypeMeta, peiltijdstip *time.Time) *bun.SelectQuery {
+// kies == nil: alle onderliggende elementen; anders alleen die waarvoor kies true geeft
+// (de groepen die de query selecteert, selectie.go).
+func addOnderliggendeRelations(query *bun.SelectQuery, meta model.TypeMeta, peiltijdstip *time.Time, kies func(model.OnderliggendGegevenselement) bool) *bun.SelectQuery {
 	for _, rel := range meta.OnderliggendeGegevenselementen {
+		if kies != nil && !kies(rel) {
+			continue
+		}
 		capturedRel := rel
 		childMeta, childOK := model.MetaRegistry.GetTypeMeta(capturedRel.Doeltype)
 
@@ -614,7 +508,8 @@ func applyFormeleTijdFilter(query *bun.SelectQuery, _ string, peiltijdstip time.
 
 // laadHubKinderenNaQuery laadt _Data/_Aanvang/_Einde van hub-types.
 // Vereenvoudigd uit handlers/full_handlers.go.
-func laadHubKinderenNaQuery(ctx context.Context, entitiesOrEntity any, entityMeta model.TypeMeta, peiltijdstip *time.Time) error {
+// kies: als bij addOnderliggendeRelations.
+func laadHubKinderenNaQuery(ctx context.Context, entitiesOrEntity any, entityMeta model.TypeMeta, peiltijdstip *time.Time, kies func(model.OnderliggendGegevenselement) bool) error {
 	val := reflect.ValueOf(entitiesOrEntity)
 	if val.Kind() == reflect.Ptr {
 		val = val.Elem()
@@ -648,6 +543,9 @@ func laadHubKinderenNaQuery(ctx context.Context, entitiesOrEntity any, entityMet
 	}
 
 	for _, rel := range entityMeta.OnderliggendeGegevenselementen {
+		if kies != nil && !kies(rel) {
+			continue
+		}
 		hubMeta, ok := model.MetaRegistry.GetTypeMeta(rel.Doeltype)
 		if !ok || hubMeta.GESubtype != model.GESubtypeHub || len(hubMeta.OnderliggendeGegevenselementen) == 0 {
 			continue
@@ -1074,21 +972,20 @@ func extractIntFromMap(m map[string]interface{}, key string) int {
 // laadWeergavenamenBatch laadt doelentiteiten en berekent hun weergavenaam.
 // Retourneert een map van ID → weergavenaam-string.
 func laadWeergavenamenBatch(ctx context.Context, doelMeta model.TypeMeta, ids []int) map[int]string {
-	if db == nil || doelMeta.SliceFactory == nil || len(ids) == 0 {
+	if doelMeta.SliceFactory == nil || len(ids) == 0 {
+		return nil
+	}
+	if db == nil && !heeftEigenLader(doelMeta.Typenaam) {
 		return nil
 	}
 
-	targetEntities := doelMeta.SliceFactory()
-	query := db.NewSelect().Model(targetEntities)
-	nu := actueelOfPeil(nil)
-	query = applyFormeleTijdFilter(query, doelMeta.Typenaam, nu)
-	query = addOnderliggendeRelations(query, doelMeta, &nu)
-	if err := query.Where(doelMeta.IDKolom+" IN (?)", bun.In(ids)).Scan(ctx); err != nil {
-		return nil
+	// Laden via de lader van het doeltype (lader.go): de database, of bij de façade het register.
+	idsAny := make([]any, len(ids))
+	for i, id := range ids {
+		idsAny[i] = id
 	}
-
-	// Hub-kinderen laden (Bun workaround)
-	if err := laadHubKinderenNaQuery(ctx, targetEntities, doelMeta, &nu); err != nil {
+	targetEntities, err := laderVoor(doelMeta.Typenaam).LaadIDs(ctx, doelMeta, idsAny, actueelOfPeil(nil))
+	if err != nil {
 		return nil
 	}
 

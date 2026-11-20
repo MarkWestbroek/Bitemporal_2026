@@ -254,6 +254,8 @@ function CanvasBinnenkant({
   // handleSelectionChange geen oude canvas-selectie terug de context in duwt
   // (dat hield elke nieuwe boomselectie op de eerste geselecteerde vast).
   const selectiePropRef = useRef(selectieId);
+  // Het diagram waarvan de huidige React Flow-nodes zijn (zie de node-rebuild hieronder).
+  const nodesDiagramRef = useRef(null);
   const gemeldeSelectieRef = useRef("");
   // Programmatische selectie van een element dat (nog) niet op de canvas
   // staat — bv. net aangemaakt: de prop wijzigt vóór de node bestaat. Zodra
@@ -535,8 +537,16 @@ function CanvasBinnenkant({
     // wijziging). Edges blijven met rust (zie flipper-les hierboven).
     const programmatischElders = selectiePropGewijzigd && !!selectieId && !opDitDiagram && !gedekt;
     if (selectiePropGewijzigd) wachtendeSelectieRef.current = selectieId && !opDitDiagram ? selectieId : null;
+    // Ander diagram in hetzelfde canvas (tabwissel; het canvas heeft geen key per diagram): de
+    // oude nodes NIET hergebruiken. De node-id is het elementId, dus "Aanvraag" van het vorige
+    // diagram nam anders zijn React Flow-maat mee (width/height na resizen, measured): het vak
+    // tekende op zijn eigen maat, maar de omhulling en de aanhechtpunten bleven op de oude, en de
+    // lijnen eindigden naast het vak in het niets (Mark, 10-11, evenementen-branch: 462 breed van
+    // het Besluit-diagram).
+    const zelfdeDiagram = nodesDiagramRef.current === (diagram?.id ?? null);
+    nodesDiagramRef.current = diagram?.id ?? null;
     setNodes((huidige) => {
-      const perIdHuidig = new Map(huidige.map((n) => [n.id, n]));
+      const perIdHuidig = new Map(zelfdeDiagram ? huidige.map((n) => [n.id, n]) : []);
       let geselecteerd = new Set(huidige.filter((n) => n.selected).map((n) => n.id));
       if (programmatisch) {
         // Programmatische selectie (bv. klik in de projectboom) wint: de
@@ -574,6 +584,13 @@ function CanvasBinnenkant({
           // (gemeld 2026-10-07: "bovenrand omlaag haalt de onderrand omhoog").
           position: oud.dragging || oud.resizing ? oud.position : n.position,
           style: n.style,
+          // De NodeResizer zet tijdens het slepen width/height óp de React Flow-node, en die winnen
+          // van `style`. Via `...oud` bleven ze daarna staan: kwam de maat langs een andere weg
+          // terug (ongedaan maken, een wijziging van een ander, uitlijnen), dan tekende het vak op
+          // de nieuwe maat, maar bleven omhulling en aanhechtpunten op de oude en eindigden de
+          // lijnen naast het vak (Mark, 16-11). Buiten een lopende resize beslist de store (style).
+          width: oud.resizing ? oud.width : n.width,
+          height: oud.resizing ? oud.height : n.height,
           zIndex: n.zIndex,
           data: n.data,
           selected,
@@ -755,6 +772,12 @@ function CanvasBinnenkant({
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       const start = klikStartRef.current;
       if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return;
+      // Het teken van een mark achter een veldnaam: de sectie Marks in beeld, niet hernoemen.
+      if (e.target?.closest?.("[data-dc-mark]")) {
+        // Even later: de klik selecteert het element eerst, en dan pas staat het paneel er.
+        setTimeout(() => window.dispatchEvent(new CustomEvent("omnium:marks-toon", { detail: { elementId: id } })), 80);
+        return;
+      }
       const doel = e.target?.closest?.("[data-dc-veld], [data-dc-naam], .dc-naam");
       if (!doel) return;
       const veld = doel.getAttribute("data-dc-veld") || null;

@@ -713,6 +713,15 @@ Rol `editor`. Body `{clientId, ops: [{lokaalNr?, store, op, args: [...]}]}`, max
 8 MB per batch; `args` moet een JSON-array zijn. In één transactie (projectrij `FOR UPDATE`) krijgen
 de operaties opeenvolgende volgnummers. → `201 {van, tot, laatsteLokaalNr}`. `404` als het project
 niet bestaat.
+Optioneel `verwachtLaatsteVolgnummer`: de batch gaat alleen door als het laatste volgnummer van
+het project nog precies dat is, anders `409 {reden: "volgnummer_verschoven", verwacht,
+laatsteVolgnummer}` en wordt er niets opgeslagen. Bedoeld voor een merge van een afgeleid project
+naar zijn ouder en als revisiecheck per op.
+Optioneel `namens` (gebruikersnaam of e-mailadres, max 128): de eindgebruiker voor wie een
+serviceaccount schrijft (Imprint-werkplaats via `omnium-schrijver`). Alleen geaccepteerd van
+accounts in env `OMNIUM_NAMENS_ACCOUNTS` (komma-gescheiden); anders `403 {reden:
+"namens_niet_toegestaan"}`. `actor` blijft het serviceaccount; `namens` staat ernaast in
+`GET …/ops` en SSE. Zonder `AUTH_ENABLED` mag iedereen (`handlers/studio_namens.go`).
 
 #### `GET /api/studio/projecten/:id/events`
 Ingelogd. **SSE-kanaal** (`text/event-stream`): elke bevestigde operatie als event `op`
@@ -744,6 +753,86 @@ maximaal 5000). → `{ops: [{volgnummer, clientId, actor, lokaalNr, tijd, store,
 (compactie heeft die operaties opgeruimd), dan komt `{ops: [], snapshotNodig: true, totVolgnummer}`:
 de client laadt de snapshot opnieuw en gaat verder vanaf die grens. Het SSE-kanaal stuurt in dat
 geval één `event: snapshot` met `{totVolgnummer}` en sluit.
+
+### Afgeleide projecten ("branches", werkplaats-plan §4B, stap 1)
+
+Een branch is een eigen project dat van een ouder is afgesplitst (`handlers/studio_project_afsplitsen.go`).
+Operatielog, SSE, compactie, toegang, export/v3 en render werken er ongewijzigd op. De server kent
+geen mappen: de branch bevat het hele project, `mapId` is alleen herkomst (de Studio beperkt er
+weergave en merge mee). Vergelijken (`/vergelijk`) en samenvoegen (`/samenvoegen`, stap 1 van het
+plan "Branch terugmergen": alles mee, daarna bijwerken) staan hieronder.
+
+De meta (lijst en `GET /:id`) heeft bij een branch `herkomst: {ouderProject, basisVolgnummer, mapId?,
+afgesplitstOp, afgesplitstDoor, gearchiveerd}` (afwezig in de lijst, `null` bij `GET` voor een gewoon
+project). `afgesplitstOp`/`afgesplitstDoor` zijn het aanmaakmoment en de eigenaar van de branch;
+`gearchiveerd` zet de merge van stap 3 (nu altijd `false`).
+
+#### `POST /api/studio/projecten/:id/afsplitsen`
+Rol `modelleur` en lezen op de ouder. Body `{naam, mapId?, id?}`. In één transactie met `FOR UPDATE`
+op de ouder (hetzelfde slot als `POST /ops` en `PUT`): nieuw project met de blob en `tot_volgnummer`
+van de ouder, de staart-operaties (na `tot_volgnummer`) gekopieerd met **dezelfde volgnummers**
+(actor, client en tijd blijven die van het origineel), herkomst met `basisVolgnummer` = laatste
+volgnummer van de ouder, en de basis rauw in `studio_project_basis`. Toegang: de rijen van de ouder,
+plus `schrijven` voor de eigenaar van de ouder; wie afsplitst wordt eigenaar. → `201` meta van de
+branch (met `herkomst`, `laatste_volgnummer` = `basisVolgnummer`, `recht: "beheren"`). `400` bij
+ongeldige invoer, `404` onbekende ouder, `409` als het gekozen id al bestaat. Met een `mapId`
+is er per ouder en map hooguit één niet-gearchiveerde branch: een tweede poging geeft `409
+{reden: "branch_bestaat", projectId}` met de bestaande (de Studio en de werkplaats openen die dan). Nieuwe ops op de branch
+tellen door vanaf `basisVolgnummer + 1`. De gekopieerde ops tellen niet mee voor `project_in_gebruik`.
+
+#### `GET /api/studio/projecten/:id/basis`
+Lezen op de branch. → `{projectId, ouderProject, basisVolgnummer, totVolgnummer, profiel, ops,
+aangemaakt, aangemaaktDoor}`: de blob van de ouder (`profiel`, geldig t/m `totVolgnummer`) en de
+operaties daarna t/m `basisVolgnummer`, in de vorm van `GET …/ops`. Onveranderlijk, ook na compactie
+van ouder of branch: dit is de basis voor een 3-weg-merge (basis, branch, ouder). De server speelt
+geen ops af; de Studio of de render-sidecar materialiseert. `404` voor een project dat geen branch is.
+
+#### `GET /api/studio/projecten/:id/vergelijk`
+Lezen op de branch én de ouder (`403` zonder leesrecht op de ouder). De server stelt drie kanten
+samen, elk `{profiel, ops}`: `basis` (uit `studio_project_basis`), `tak` (blob van de branch + ops
+na zijn `tot_volgnummer`) en `main` (idem voor de ouder), en POST die met `mapId` uit de herkomst
+naar de render-sidecar (`POST /vergelijk`). Het antwoord van de sidecar (`{verschillen, telling,
+scope, meldingen, renderVersie}`) gaat door, aangevuld met `main: {projectId, laatsteVolgnummer}`
+en `tak: {projectId, laatsteVolgnummer}`. `404` met `reden: "geen_branch"` of `"ouder_weg"`, `413`
+boven 32 MB, `422` van de sidecar ongewijzigd, `502` met `reden: "sidecar"` als de sidecar
+onbereikbaar is of `/vergelijk` niet kent (`handlers/studio_project_vergelijk.go`).
+
+#### `POST /api/studio/projecten/:id/samenvoegen`
+Rol `modelleur`, schrijven op de branch én de ouder (`403` zonder schrijfrecht op de ouder). Body
+`{ookBuitenMap?: bool, keuze?: {<sleutel>: true|false|"terug"}}` (mag leeg; een andere waarde → `400`). Zonder `keuze` gaat alles mee en
+blokkeert een conflict (stap 1). Met `keuze` (stap 2, sleutel `<soort>:<profielId>:<id>` zoals
+`verschillen[].sleutel` van `/vergelijk`) gaat alleen het gekozene mee; bij een conflict wint de
+branch als hij gekozen is, anders MAIN; wat niet gekozen is blijft in de branch. Per veld van een
+element: sleutel `<sleutel>#<veld>` (bv. `element:diagram05:C#data.kleur`, `…#naam`, `…#map`), gaat voor
+de keuze op het element; een element wordt per veld samengevoegd, dus verschillende velden aan beide
+kanten zijn geen conflict (`conflicten[].velden` noemt de conflicterende velden). `"terug"` zet de
+eenheid in de branch terug naar de versie van MAIN (MAIN verandert niet). Een sleutel die
+ontbreekt: mee, behalve bij een conflict. Dezelfde drie kanten als `/vergelijk` gaan naar de sidecar
+(`POST /samenvoegen`), die alles uit de branch met MAIN samenvoegt en twee lijsten operaties
+teruggeeft: `opsMain` (MAIN → samengevoegd) en `opsTak` (branch → samengevoegd, "bijwerken"), plus de
+samengevoegde stand. In één transactie: ouder en branch `FOR UPDATE`, controle dat hun laatste
+volgnummer nog dat van de berekening is, `opsMain` achter het log van de ouder en `opsTak` achter
+dat van de branch (`clientId: "samenvoegen"`, actor = wie samenvoegt), en de basis van de branch
+vervangen door de samengevoegde stand op het nieuwe laatste volgnummer van de ouder
+(`basisVolgnummer` in de herkomst idem). Na de commit gaan de ops via SSE uit. → `200 {main:
+{projectId, ops: {aantal, van?, tot?, laatsteVolgnummer}}, tak: {…}, basisVolgnummer, telling,
+opgelost}` (`opgelost` = aantal met de keuze beslist conflicten). `409` met `reden`: `"conflicten"`
+(+ `conflicten`, alleen zonder keuze), `"samenhang"` (+ `samenhang: [{kant, fout}]`: de keuze laat een
+verwijzing naar iets wat er niet is achter), `"buiten_map"` (+ `buitenMap`, alleen gekozen
+wijzigingen; opnieuw met `ookBuitenMap: true`) of `"volgnummer_verschoven"` (opnieuw vergelijken). `404`, `413`, `422` en `502`
+als bij `/vergelijk` (`handlers/studio_project_samenvoegen.go`).
+
+#### `GET /api/studio/projecten/:id/model/:profiel`
+Lezen op het project (ook een branch). De actuele stand van één profiel zonder dat de afnemer de
+Studio-stores hoeft na te bouwen (werkplaats van Imprint). In één transactie (REPEATABLE READ):
+het profiel uit de blob (`inhoud.profielen[profiel]`), de ops op store `model:<profiel>` na
+`tot_volgnummer` en het laatste volgnummer van het project. De render-sidecar speelt na
+(`POST /materialiseer`, vanaf render 0.4.2); ops op `structuur` en `kruis` raken het profiel niet.
+→ de velden van het nagespeelde profiel (`elements`, `diagrams`, …) plus `{projectId, profielId,
+totVolgnummer, laatsteVolgnummer, nagespeeld, meldingen, renderVersie}`. Schrijf daarna met
+`verwachtLaatsteVolgnummer` = `laatsteVolgnummer`. `404` (project, of `reden: "geen_profiel"`),
+`413` boven 32 MB, `422` van de sidecar ongewijzigd, `502` met `reden: "sidecar"`
+(`handlers/studio_project_model.go`).
 
 ### EA-import via de server (sidecar uit git)
 

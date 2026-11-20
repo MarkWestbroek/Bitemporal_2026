@@ -107,6 +107,16 @@ export const IconBPMN = (p) => (
   </svg>
 );
 
+/** Simulatie: een token (bolletje) dat over een flow naar een taak loopt. */
+export const IconSimulatie = (p) => (
+  <svg {...base} {...p}>
+    <path d="M3 12h7" />
+    <circle cx="6.5" cy="12" r="2.2" fill="currentColor" />
+    <rect x="12" y="7.5" width="9" height="9" rx="1.5" />
+    <path d="M15.2 10.2v3.6l3-1.8z" fill="currentColor" />
+  </svg>
+);
+
 export const IconBericht = (p) => (
   <svg {...base} {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -265,6 +275,20 @@ export const IconGraphQL05 = (p) => (
   </svg>
 );
 
+/* SHACL (0.5): een shape (box met regel) die met een pijl een knoop van de
+   graaf controleert — linked data als gevuld bolletje, zoals bij GraphQL. */
+export const IconSHACL05 = (p) => (
+  <svg {...base} {...p}>
+    <rect x="2.5" y="3" width="11" height="9" rx="1" />
+    <path d="M2.5 6.5h11" />
+    <path d="M5 9.2h6" />
+    <path d="M13.5 9 18 15.5" />
+    <circle cx="19" cy="17.5" r="2.5" {...vul} />
+    <circle cx="6" cy="18" r="1.6" />
+    <path d="M7.6 18h8.9" />
+  </svg>
+);
+
 /* ERD (0.5): twee entiteitsdozen, verbonden door de kraaienpoot zelf —
    het symbool dat deze notatie herkenbaar maakt. */
 export const IconERD05 = (p) => (
@@ -286,6 +310,19 @@ export const IconProfielOntwerp05 = (p) => (
     <line x1="6" y1="11" x2="14" y2="11" />
     <line x1="10" y1="13.5" x2="10" y2="16.5" />
     <rect x="6.5" y="16.5" width="7" height="4.5" rx="0.8" />
+  </svg>
+);
+
+/**
+ * Transformaties: een ronde helft gaat erin, een hoekige komt eruit; de pijl springt door de naad
+ * (van taal A naar taal B, van model naar code, van tool X naar Omnium). Ontwerp DESIGN (18-11),
+ * variant H; bewust geen twee dozen (Koppelingen, modeliconen).
+ */
+export const IconTransformatie = (p) => (
+  <svg {...base} {...p}>
+    <path d="M10 5H9a7 7 0 0 0 0 14h1" />
+    <path d="M14 5h4.5A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14" fill="currentColor" fillOpacity="0.2" />
+    <path d="M6.5 12h10M14 9.5 16.5 12 14 14.5" />
   </svg>
 );
 
@@ -366,6 +403,17 @@ export const IconObject05 = (p) => (
     <rect x="4" y="4" width="16" height="16" rx="1" />
     <path d="M7 8.5h10" strokeWidth="2.2" />
     <path d="M7 13h7M7 16.5h5" />
+  </svg>
+);
+
+/** Simulatiemodel: een doos (de simulatie) met een afspeeldriehoek en twee scenario's eronder. */
+export const IconSimulatiemodel05 = (p) => (
+  <svg {...base} {...p}>
+    <rect x="7" y="3" width="10" height="7" rx="1" />
+    <path d="M11 5l3 1.5-3 1.5z" />
+    <path d="M12 10v3M6 13h12M6 13v2M18 13v2" />
+    <rect x="3" y="15" width="6" height="5" rx="1" />
+    <rect x="15" y="15" width="6" height="5" rx="1" />
   </svg>
 );
 

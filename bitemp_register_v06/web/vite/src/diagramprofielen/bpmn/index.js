@@ -56,6 +56,7 @@
  * kan zelf geen tekst dragen. Diagram-breed uit te zetten via Beeld →
  * Buitenlabels.
  */
+import { DATA_TYPE_VELD, DATA_ROL_VELD, DATA_TOESTAND_VELD, DATA_RICHTING_VELD, naamMetToestand, dataAssociatiePresentatie } from "./dataVelden.js";
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { registreerGedragTypeIconen } from "../gedragTypeIconen.jsx";
 import "./vormen.js"; // de ShapeTypes (één tekenaar, stap 4): canvas, documenten en render-svc
@@ -90,6 +91,8 @@ const ACTIE_OPTIES = [
   { waarde: "rolKoppelen", label: "rol koppelen" },
   { waarde: "documentKoppelen", label: "document koppelen" },
   { waarde: "zaakstatusZetten", label: "zaakstatus zetten" },
+  // Op een gebruikerstaak: de klant doet hem in het portaal, met het formulier van de taak (08-11).
+  { waarde: "portaaltaakAanmaken", label: "portaaltaak aanmaken (klant, portaal)" },
 ];
 
 const TAAK_SOORT_OPTIES = [
@@ -106,7 +109,18 @@ const SOORT_VELD = { key: "soort", label: "soort", datatype: "keuze", opties: SO
 // Bericht-events (uitvoerbaar, 30-10): de naam van het bericht koppelt een
 // werpend event aan het message start event van een ander proces. De naam
 // moet engine-breed uniek zijn, bv. "<proces-id>-gevraagd".
-const BERICHT_VELD = { key: "bericht", label: "berichtnaam", datatype: "string", placeholder: "bv. gehandicaptenparkeerkaart-beoordelen-gevraagd", zichtbaarAls: { key: "soort", waarde: "bericht" } };
+// Een werpend event mag ook een variabele noemen (${beoordelingsbericht}, 08-11).
+const BERICHT_VELD = { key: "bericht", label: "berichtnaam", datatype: "string", placeholder: "bv. gehandicaptenparkeerkaart-beoordelen-gevraagd of ${variabele}", zichtbaarAls: { key: "soort", waarde: "bericht" } };
+// Signaal-events (13-11, besluit Mark via FUNSIM): een signaal is een omroep. Wie werpt kent de
+// ontvangers niet; elk vangend event met dezelfde signaalnaam reageert, en kiest met zijn filter
+// welke gebeurtenissen voor hem zijn. Zo werkt ZGW Notificaties: kanaal + kenmerken, het filter
+// zit bij de abonnee. De lading is de zaak (in de simulatie: het object van de afhandeling).
+const SIGNAAL_VELD = { key: "signaal", label: "signaalnaam", datatype: "string", placeholder: "bv. zaak-in-werkbak", zichtbaarAls: { key: "soort", waarde: "signaal" } };
+// Het filter (CEL over de lading): alleen bij een vangend signaal. Geen BPMN 2.0; de transformatie
+// maakt er een abonnement van (Open Notificaties) of een omweg in de engine. Een ontvanger die al
+// loopt (tussen- of boundary event) ziet ook zichzelf: `url == ontvanger.zaakUrl` = alleen voor
+// deze zaak (Mark 16-11; simulatie.js, filterPast).
+const SIGNAAL_FILTER_VELD = { key: "filter", label: "filter op de lading (CEL)", datatype: "string", placeholder: "bv. zaaktype == 'GPK' (de lading is de zaak); op een boundary event: url == ontvanger.zaakUrl", zichtbaarAls: { key: "soort", waarde: "signaal" } };
 
 // Sequence flow: wat kan hem verlaten/bereiken. Start alleen bron, eind
 // alleen doel; een boundary event alleen bron (het uitzonderingspad).
@@ -114,6 +128,7 @@ const ACTIVITEITEN = ["taak", "subproces"];
 const GATEWAYS = ["exclusief", "parallel", "inclusief", "complex", "event-gateway"];
 /** Gegevens die een data-associatie kan verbinden met een activiteit. */
 const DATA_DRAGERS = ["data-object", "data-store"];
+
 const SEQ_BRONNEN = ["start-event", "tussen-event", "boundary-event", ...ACTIVITEITEN, ...GATEWAYS];
 const SEQ_DOELEN = [...ACTIVITEITEN, ...GATEWAYS, "tussen-event", "eind-event"];
 
@@ -131,13 +146,21 @@ const elementTypes = [
     shape: "bpmn-event",
     naamLabel: "buiten",
     resizebaar: false,
-    properties: [SOORT_VELD, BERICHT_VELD],
+    properties: [
+      SOORT_VELD,
+      BERICHT_VELD,
+      SIGNAAL_VELD,
+      SIGNAAL_FILTER_VELD,
+      // Eén instantie per zaak (13-11): start niet als er voor deze zaak al een instantie van dit
+      // proces loopt. Hoort bij een start op een omroep; een dubbele start is dan een fout.
+      { key: "eenPerZaak", label: "één lopende instantie per zaak", datatype: "boolean", zichtbaarAls: { key: "soort", waarde: "signaal" } },
+    ],
   },
   {
     id: "taak",
     randAanhechting: "zwevend",
     label: "Task",
-    omschrijving: "Eén stap werk in het proces; het taaktype tekent een icoontje linksboven.",
+    omschrijving: "Eén stap werk in het proces; het taaktype tekent een icoontje linksboven. Met een aangeroepen proces is het een call activity (dikke rand, ⊞ onderaan).",
     kort: "Task",
     icoon: "gedrag-toestand",
     shape: "bpmn-taak",
@@ -151,22 +174,34 @@ const elementTypes = [
       { key: "meervoudig", label: "multi-instance", datatype: "keuze", opties: [{ waarde: "", label: "nee" }, { waarde: "parallel", label: "parallel" }, { waarde: "sequentieel", label: "sequentieel" }] },
       { key: "lusVerzameling", label: "verzameling (procesvariabele)", datatype: "string", zichtbaarAls: { key: "meervoudig" } },
       { key: "lusElement", label: "elementvariabele", datatype: "string", zichtbaarAls: { key: "meervoudig" } },
-      { key: "aangeroepenProces", label: "call activity: aangeroepen proces", datatype: "string", placeholder: "proces-id of ${expressie}" },
+      { key: "aangeroepenProces", label: "call activity: aangeroepen proces", datatype: "string", placeholder: "proces-id, bv. gehandicaptenparkeerkaart-beoordelen" },
+      // Call activity (08-11, FUNDAMENT): welke procesvariabelen mee naar het aangeroepen proces gaan
+      // en welke terugkomen. Een lijst namen met komma's; "naam:andere" geeft de variabele aan de
+      // andere kant een andere naam; "alle" = alle variabelen. Leeg in = alle, leeg uit = niets.
+      // Het dossier (businessKey) gaat altijd mee; dat zet de engine-regelset.
+      { key: "aangeroepenIn", label: "variabelen erheen (leeg = alle)", datatype: "string", placeholder: "bv. aanvraag, bsn", zichtbaarAls: { key: "aangeroepenProces" } },
+      { key: "aangeroepenUit", label: "variabelen terug", datatype: "string", placeholder: "bv. uitkomst of uitkomst:beoordeling", zichtbaarAls: { key: "aangeroepenProces" } },
       // Business rule task (30-10): welke beslistabel (decision-id = identifier
       // van het dmn-artefact) en in welke variabele de uitkomst komt.
       { key: "beslissing", label: "beslistabel (decision-id)", datatype: "string", placeholder: "bv. aanvraag-ontvankelijk", zichtbaarAls: { key: "taakSoort", waarde: "businessRule" } },
       { key: "resultaat", label: "uitkomst in variabele", datatype: "string", placeholder: "bv. ontvankelijkheid", zichtbaarAls: { key: "taakSoort", waarde: "businessRule" } },
       // Gebruikerstaak (05-11): het formulier waarmee de behandelaar de taak doet (identifier
       // van een dossierformulier van de e-dienst); wordt de formulierkoppeling in de proceskoppeling.
-      { key: "formulier", label: "formulier bij de taak", datatype: "string", placeholder: "bv. aanvraag-beoordelen", zichtbaarAls: { key: "taakSoort", waarde: "user" } },
+      { key: "formulier", label: "formulier bij de taak", datatype: "string", placeholder: "bv. aanvraag-beoordelen (portaaltaak: het portaalformulier)", zichtbaarAls: { key: "taakSoort", waarde: "user" } },
+      // Kandidaatgroep (13-11, werkbak vorm 2): de groep die de taak ziet (afdeling of soort zaak);
+      // één medewerker claimt hem. In de engine candidateGroups.
+      { key: "kandidaatgroep", label: "kandidaatgroep (wie de taak ziet)", datatype: "string", placeholder: "bv. behandelaars-gpk", zichtbaarAls: { key: "taakSoort", waarde: "user" } },
       // Servicetaak (05-11): wat de taak doet. Bij "rol koppelen" en "zaakstatus zetten" hoort
       // de rol of status erbij, op naam: een roltype of statustype van het zaaktype in de e-dienst.
-      { key: "actie", label: "actie", datatype: "keuze", opties: ACTIE_OPTIES, zichtbaarAls: { key: "taakSoort", waarde: "service" } },
+      { key: "actie", label: "actie", datatype: "keuze", opties: ACTIE_OPTIES, zichtbaarAls: { key: "taakSoort", waarde: ["service", "user"] } },
       { key: "actieDoel", label: "rol of status (naam in het zaaktype)", datatype: "string", placeholder: "bv. Aanvrager of Ontvangen", zichtbaarAls: { key: "actie" } },
       { key: "actieToelichting", label: "toelichting bij de actie", datatype: "string", zichtbaarAls: { key: "actie" } },
       // Servicetaak die de status van het dossier zet: een waarde uit de statuslijst van het
       // canonieke model (de e-dienst noemt de lijst bij het artefact dossierstatussen).
       { key: "dossierstatus", label: "zet dossierstatus (waarde uit de statuslijst)", datatype: "string", placeholder: "bv. nietInBehandeling", zichtbaarAls: { key: "taakSoort", waarde: "service" } },
+      // Vaste procesvariabelen (08-11): na de taak staan ze in het proces, bv.
+      // beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd.
+      { key: "zetVariabelen", label: "zet procesvariabelen (naam=waarde, …)", datatype: "string", placeholder: "bv. beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd" },
       KLEUR_VELD,
     ],
   },
@@ -199,7 +234,7 @@ const elementTypes = [
     resizebaar: false,
     // Rand-element (§3.1): woont op de rand van een activiteit.
     randElement: { ouderTypes: ACTIVITEITEN },
-    properties: [SOORT_VELD, { key: "onderbrekend", label: "onderbrekend", datatype: "boolean" }],
+    properties: [SOORT_VELD, BERICHT_VELD, SIGNAAL_VELD, SIGNAAL_FILTER_VELD, { key: "onderbrekend", label: "onderbrekend", datatype: "boolean" }],
   },
   {
     id: "tussen-event",
@@ -216,6 +251,8 @@ const elementTypes = [
       SOORT_VELD,
       { key: "richting", label: "richting", datatype: "keuze", opties: [{ waarde: "", label: "vangt (catch)" }, { waarde: "werpt", label: "werpt (throw)" }] },
       BERICHT_VELD,
+      SIGNAAL_VELD,
+      SIGNAAL_FILTER_VELD,
     ],
   },
   {
@@ -292,7 +329,13 @@ const elementTypes = [
     icoon: "gedrag-object",
     shape: "bpmn-data",
     resizebaar: false,
-    properties: [{ key: "verzameling", label: "verzameling (collection)", datatype: "boolean" }],
+    properties: [
+      { key: "verzameling", label: "verzameling (collection)", datatype: "boolean" },
+      DATA_TYPE_VELD,
+      DATA_ROL_VELD,
+      DATA_TOESTAND_VELD,
+    ],
+    hooks: { naamWeergave: naamMetToestand },
   },
   {
     id: "data-store",
@@ -303,7 +346,8 @@ const elementTypes = [
     icoon: "gedrag-object",
     shape: "bpmn-datastore",
     resizebaar: false,
-    properties: [],
+    properties: [DATA_TYPE_VELD, DATA_TOESTAND_VELD],
+    hooks: { naamWeergave: naamMetToestand },
   },
   {
     id: "pool",
@@ -351,7 +395,7 @@ const elementTypes = [
     shape: "bpmn-event",
     naamLabel: "buiten",
     resizebaar: false,
-    properties: [SOORT_VELD, BERICHT_VELD],
+    properties: [SOORT_VELD, BERICHT_VELD, SIGNAAL_VELD],
   },
   {
     id: "notitie",
@@ -414,9 +458,13 @@ const elementTypes = [
     ],
     // EA: een Dependency/Association met eigen stereotype («toekomst») tussen
     // activiteit en gegevens komt hier binnen; het stereotype staat op de lijn.
-    properties: [{ key: "stereotype", label: "stereotype", datatype: "string", placeholder: "bijv. toekomst" }],
+    properties: [
+      { key: "stereotype", label: "stereotype", datatype: "string", placeholder: "bijv. toekomst" },
+      DATA_RICHTING_VELD,
+    ],
     edgePresentatie: { lijn: "dash-4-4", vorm: "recht", kleur: "#94a3b8", markerEnd: "pijl-open" },
     hooks: {
+      edgePresentatie: dataAssociatiePresentatie,
       edgeLabels: (conn) =>
         conn?.data?.stereotype ? { kaal: [{ zijde: "midden", delen: [{ tekst: `«${conn.data.stereotype}»`, soort: "constraint" }] }] } : {},
     },
@@ -456,6 +504,11 @@ const elementTypes = [
 export const bpmnMotorDiagramType = {
   id: BPMN_ID,
   label: "BPMN",
+  // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (13-11, Simulatie):
+  // signaalnaam, filter en eenPerZaak op events, kandidaatgroep op gebruikerstaken — alleen
+  // velden erbij, dus minor. 1.2.0 (15-11): type, rol en toestand op data-object/-store,
+  // richting "lezen en schrijven" op de data-associatie.
+  versie: "1.2.0",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
   style: "uml-klassiek",

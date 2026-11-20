@@ -17,7 +17,9 @@ package dynql
 // en is dus onvertaalbaar (het vangnet per record blijft dan aan).
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +34,60 @@ import (
 // De REST-handlers (package handlers) kunnen dynql niet importeren; zij krijgen de vertaling
 // via pep.ResiduNaarSQL (stap E').
 func init() { pep.ResiduNaarSQL = pasResiduToe }
+
+// residuVraag: een leesresolver vraagt de dbLader (lader.go) het residu van één entiteit als
+// WHERE op de query te zetten. Sinds de Lader-naad (main, 18-11-2026) bouwt de resolver de
+// query niet meer zelf; de vraag gaat via de context, het antwoord (toegepast of niet) komt in
+// dezelfde vraag terug. Een eigen lader (de façade) kent de vraag niet: dan blijft toegepast
+// onwaar en beslist het vangnet per record, zoals bij een residu dat niet naar SQL kan.
+type residuVraag struct {
+	typenaam  string
+	formule   toegang.Formule
+	toegepast bool
+	mislukt   bool
+}
+
+type residuVraagSleutel struct{}
+
+// metResiduVraag zet de vraag in de context als het oordeel van de PEP voor dit type een
+// residu heeft; anders blijft de context zoals hij was (vraag nil).
+func metResiduVraag(ctx context.Context, typenaam string) (context.Context, *residuVraag) {
+	f, ok := pep.ResiduVoor(ctx, typenaam)
+	if !ok {
+		return ctx, nil
+	}
+	r := &residuVraag{typenaam: typenaam, formule: f}
+	return context.WithValue(ctx, residuVraagSleutel{}, r), r
+}
+
+// naLaden geeft de context voor het snoeien: met de melding dat het residu als WHERE op elke
+// query van de lader stond (pep.MetResiduToegepast), zodat een dekkend residu het beslissen
+// per record overbodig maakt.
+func (r *residuVraag) naLaden(ctx context.Context) context.Context {
+	if r == nil || !r.toegepast || r.mislukt {
+		return ctx
+	}
+	return pep.MetResiduToegepast(ctx, r.typenaam)
+}
+
+// metLeesResidu zet het gevraagde residu op een query van de dbLader (alleen voor het type van
+// de vraag). Niet te vertalen: de query blijft zoals hij was en de vraag meldt dat.
+func metLeesResidu(ctx context.Context, query *bun.SelectQuery, meta model.TypeMeta, moment time.Time) *bun.SelectQuery {
+	r, _ := ctx.Value(residuVraagSleutel{}).(*residuVraag)
+	if r == nil || r.typenaam != meta.Typenaam {
+		return query
+	}
+	met, err := pasResiduToe(query, meta, r.formule, &moment)
+	if err != nil {
+		if !r.mislukt {
+			log.Printf("toegang: residu voor %s niet naar SQL (%v); snoeien per record blijft", meta.Typenaam, err)
+		}
+		r.mislukt = true
+		return query
+	}
+	r.toegepast = true
+	return met
+}
 
 // pasResiduToe voegt de formule als WHERE aan de lijst-query toe. Een fout betekent: niet
 // naar SQL te vertalen; de aanroeper laat dan het vangnet per record aan.

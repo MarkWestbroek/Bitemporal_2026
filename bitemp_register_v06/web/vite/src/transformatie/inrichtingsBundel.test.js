@@ -15,13 +15,13 @@ const datatypen = JSON.parse(fs.readFileSync(new URL("../../../../testdata/gegev
 const sha256Hex = (tekst) => crypto.createHash("sha256").update(tekst, "utf8").digest("hex");
 
 const invoer = () => ({
-  modelBestand: lees("omnium-model-cg-test-v3.json"),
+  modelBestand: lees("inrichten-domeinen-v3.json"),
   edienst: lees("gpk-edienst.json"),
   datatypen,
-  referentielijsten: { Aanvraagtype: lees("aanvraag-aanvraagtypen.json"), Partijrol: lees("relatiebeheer-partijrollen.json") },
+  referentielijsten: { Aanvraagtype: lees("aanvraag-aanvraagtypen.json"), Verzoekpartijrol: lees("relatiebeheer-verzoekpartijrollen.json") },
   peiltijdstip: "2026-10-27T12:00:00Z",
   sha256Hex,
-  bpmnModellen: { "gpk-processen.bpmn-model.json": lees("gpk-processen.bpmn-model.json"), "gpk-beslissingen.dmn-model.json": lees("gpk-beslissingen.dmn-model.json") },
+  bpmnModellen: { "project:bpmnMotor05": lees("inrichten-bpmn.bpmn-model.json"), "gpk-beslissingen.dmn-model.json": lees("gpk-beslissingen.dmn-model.json") },
 });
 
 test("bestandsnaam volgt de CLI", () => {
@@ -32,7 +32,11 @@ test("bestandsnaam volgt de CLI", () => {
 test("GPK: alle artefacten in de volgorde van de e-dienst, zonder fouten", async () => {
   const bundel = await maakInrichtingsBundel(invoer());
   const e = lees("gpk-edienst.json");
-  assert.deepEqual(bundel.map((b) => [b.soort, b.identifier]), e.artefacten.map((a) => [a.soort, a.identifier]));
+  // De e-dienst, en daarna bij elk formulier de neutrale beschrijving (werkplaats §5.8, 09-11).
+  assert.deepEqual(bundel.map((b) => [b.soort, b.identifier]), [
+    ...e.artefacten.map((a) => [a.soort, a.identifier]),
+    ...e.artefacten.filter((a) => a.soort === "formulier").map((a) => ["formulier-neutraal", a.identifier]),
+  ]);
   for (const b of bundel) {
     assert.equal(b.fout, null, `${b.soort} ${b.identifier}: ${b.fout}`);
     assert.match(b.artefact.artefactInhoud.payloadHash, /^[0-9a-f]{64}$/);
@@ -72,7 +76,7 @@ test("GPK: zelfde payloadHash als de losse aanroepen (zoals de CLI met --objectt
 
 test("kies: alleen het formulier, het objecttype wordt wel gemaakt maar niet teruggegeven", async () => {
   const bundel = await maakInrichtingsBundel({ ...invoer(), kies: (k) => k.soort === "formulier" });
-  assert.deepEqual(bundel.map((b) => b.soort), ["formulier"]);
+  assert.deepEqual(bundel.map((b) => b.soort), ["formulier", "formulier-neutraal"]);
   assert.ok(!bundel[0].diagnostics.some((d) => d.code === "FRM-GEEN-REGISTRATIE"));
 });
 
@@ -118,7 +122,7 @@ test("de zaaktypekoppeling hangt af van het dossierschema en het zaaktype (volgo
   assert.deepEqual(link.diagnostics, []); // ook geen ART-PLAATSHOUDER: de plaatshouder naar GPK heeft zijn afhankelijkheid
   assert.deepEqual(link.artefact.afhankelijkheden.map((a) => [a.identifier, a.soort]), [["gehandicaptenparkeerkaart", "dossierschema"], ["GPK", "zaaktype"]]);
   const tab = bundel.find((b) => b.soort === "dossiertabbladen").artefact;
-  assert.deepEqual(tab.afhankelijkheden.map((a) => [a.identifier, a.soort]), [["gehandicaptenparkeerkaart", "dossierschema"]]);
+  assert.deepEqual(tab.afhankelijkheden.map((a) => [a.identifier, a.soort]), [["gehandicaptenparkeerkaart", "dossierschema"], ["gehandicaptenparkeerkaart", "dossierwidgettabbladen"]]);
 });
 
 // Een identifier is niet uniek over soorten; het register weigert een afhankelijkheid zonder

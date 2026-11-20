@@ -400,6 +400,61 @@ test("velden in het plan (melding #4): waarden aan een bestaande enumeratie, att
   assert.match(w.samenvatting, /3 velden/);
 });
 
+test("velden wijzigen (Mark 08-11: 'alle velden optioneel'): bestaand veld → wijziging, geen nieuw veld; eerlijk effect", () => {
+  const descriptor = {
+    id: "canoniek", label: "Canoniek",
+    fieldTypes: [{ id: "attribuut", viewer: "naam-type" }],
+    elementTypes: [{ id: "gegevenselement", label: "GE", compartments: [{ id: "velden", fieldType: "attribuut" }] }],
+  };
+  const cm = profielSamenvatting(descriptor, "diagram05");
+  const veld = (naam, data) => ({ naam, fieldType: "attribuut", data });
+  const stand = {
+    mappen: {}, plaatsing: { "diagram05::d": null },
+    profielen: { diagram05: {
+      elements: { ge: { id: "ge", naam: "TestGE", elementType: "gegevenselement", compartimenten: [{ compartmentType: "velden", velden: [
+        veld("bsn", { typeLabel: "BSN", verplicht: true }),
+        veld("iban", { typeLabel: "IBAN", verplicht: true }),
+        veld("url", { typeLabel: "string" }),
+      ] }] } },
+      diagrams: { d: { id: "d", naam: "GE", nodes: [{ elementId: "ge", position: { x: 0, y: 0 } }] } },
+    } },
+  };
+  const b = bestaandInMap(stand, null, ["diagram05"]);
+  // De AI ziet type en verplicht.
+  assert.deepEqual(b[0].elementen[0].velden, ["bsn: BSN (verplicht)", "iban: IBAN (verplicht)", "url: string"]);
+  assert.match(vraagVoorOpdracht([cm], "x", { bestaand: b }).systeem, /Een bestaand veld wijzigen/);
+  const plan = controleerPlan({
+    uitleg: "",
+    elementen: [{ bestaand: "ge", velden: [
+      { naam: "bsn", verplicht: false },
+      { naam: "IBAN", verplicht: false, type: "IBAN" }, // type gelijk: geen wijziging
+      { naam: "url", verplicht: false }, // was al optioneel
+      { naam: "kvk", type: "KvK", verplicht: true }, // nieuw
+      { naam: "bsn", nieuweNaam: "burgerservicenummer" },
+    ] }],
+    connectoren: [],
+  }, [cm], b);
+  assert.deepEqual(plan.problemen, []);
+  const w = maakWijziging(plan, stand, { mapId: null, samenvattingen: [cm], nu: 1 });
+  const velden = w.profielen.diagram05.elements.ge.compartimenten[0].velden;
+  assert.deepEqual(velden.map((v) => [v.naam, v.data.typeLabel, !!v.data.verplicht]), [
+    ["burgerservicenummer", "BSN", false],
+    ["iban", "IBAN", false],
+    ["url", "string", false],
+    ["kvk", "KvK", true],
+  ]);
+  const [effect] = w.veldenEffect;
+  assert.deepEqual(effect.toegevoegd, ["kvk"]);
+  assert.deepEqual(effect.gewijzigd.map((g) => [g.naam, g.wat]), [["bsn", ["optioneel"]], ["iban", ["optioneel"]], ["bsn", ["naam → burgerservicenummer"]]]);
+  assert.deepEqual(effect.ongewijzigd, ["url"]);
+  assert.match(w.samenvatting, /1 veld, 3 velden gewijzigd/);
+
+  // Alleen bestaande velden noemen zonder iets te veranderen → geen wijzigingen (het voorstel zegt dat eerlijk).
+  const niets = maakWijziging(controleerPlan({ uitleg: "", elementen: [{ bestaand: "ge", velden: [{ naam: "url", type: "string" }] }], connectoren: [] }, [cm], b), stand, { mapId: null, samenvattingen: [cm], nu: 1 });
+  assert.equal(niets.samenvatting, "geen wijzigingen");
+  assert.deepEqual(niets.veldenEffect[0].ongewijzigd, ["url"]);
+});
+
 test("leesAntwoord: kale JSON, codeblok of tekst eromheen", () => {
   assert.deepEqual(leesAntwoord('{"a":1}'), { a: 1 });
   assert.deepEqual(leesAntwoord('Hier:\n```json\n{"a":2}\n```'), { a: 2 });
@@ -589,4 +644,40 @@ test("lijnen: onbekende vorm, relatie of zonder iets te doen → probleem", () =
   assert.equal(plan.problemen.length, 3);
   const vraag = vraagVoorOpdracht([kl], "maak de lijnen hoekig", { bestaand: bestaandLijnen(stand) });
   assert.match(vraag.systeem, /`lijnen`/);
+});
+
+test("AI-3 (08-11): sequence — zelf-berichten en herhaalde berichten tussen hetzelfde paar blijven; elders ontdubbelen op naam", () => {
+  const seq = (assistent) => ({
+    id: "sequence", label: "Sequence",
+    elementTypes: [
+      { id: "levenslijn", label: "Levenslijn" },
+      { id: "synchroon", label: "Synchroon bericht", isConnector: true, bron: { elementTypes: ["levenslijn"] }, doel: { elementTypes: ["levenslijn"] } },
+    ],
+    ...(assistent ? { assistent } : {}),
+  });
+  const plan = {
+    uitleg: "",
+    diagrammen: [{ sleutel: "d1", taal: "sequence05", naam: "Seq" }],
+    elementen: [{ sleutel: "a", type: "levenslijn", naam: "A", diagram: "d1" }, { sleutel: "b", type: "levenslijn", naam: "B", diagram: "d1" }],
+    connectoren: [
+      { type: "synchroon", bron: "a", doel: "b", naam: "vraag" },
+      { type: "synchroon", bron: "a", doel: "b", naam: "nog een vraag" },
+      { type: "synchroon", bron: "a", doel: "b", naam: "vraag" },
+      { type: "synchroon", bron: "a", doel: "a", naam: "denk na" },
+    ],
+  };
+  const met = profielSamenvatting(seq({ zelfVerbindingen: true, herhaling: true }), "sequence05");
+  assert.equal(met.zelfVerbindingen, true);
+  const p1 = controleerPlan(plan, [met], []);
+  assert.deepEqual(p1.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag", "vraag", "denk na"]);
+  assert.deepEqual(p1.problemen, []);
+  // De ids blijven uniek: niets vouwt samen.
+  const w = maakWijziging(p1, { mappen: {}, plaatsing: {}, profielen: { sequence05: { elements: {}, diagrams: {} } } }, { mapId: null, samenvattingen: [met], nu: 1 });
+  assert.equal(Object.values(w.profielen.sequence05.elements).filter((e) => e.elementType === "synchroon").length, 4);
+
+  // Zonder de aanwijzingen: andere naam blijft, dezelfde naam ontdubbelt, naar zichzelf valt weg.
+  const zonder = profielSamenvatting(seq(null), "sequence05");
+  const p2 = controleerPlan(plan, [zonder], []);
+  assert.deepEqual(p2.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag"]);
+  assert.match(p2.problemen.join(" "), /naar zichzelf/);
 });

@@ -56,10 +56,37 @@ In tegenstelling tot gqlgen (dat een `.graphqls` schema-file en code generation 
 
 > **Enum handling**: enum-velden gebruiken GraphQL enum-types met gesanitizede namen.
 > Zie [graphql-enum-handling.md](graphql-enum-handling.md) voor de volledige analyse van de enum cache-bug en het underscore-serialisatiegedrag.
-| `query_resolvers.go`    | ~315 | Full-entity, lijst en registratie resolvers met directe Bun queries                  |
+| `query_resolvers.go`    | ~315 | Full-entity, lijst en registratie resolvers; het laden gaat via de Lader (`lader.go`) |
+| `selectie.go`           | ~330 | Groepen laden op selectie; omgekeerde relaties per lijst gebundeld                    |
+| `lader.go`              | ~190 | De naad naar de opslag: interface `Lader` + `dbLader` (bun op hub + `_Data`), zie hieronder |
 | `mutation_resolvers.go` | ~125 | Registreer/corrigeer/maakOngedaan via REST round-trip naar eigen server               |
 | `schema_builder.go`     | ~160 | `BuildSchema()` — assembleert alles vanuit MetaRegistry                               |
 | `handler.go`            | ~95  | Gin HTTP handler (`graphql.Do()`) + GraphiQL UI                                       |
+
+### De Lader: laden los van opslaan (18-11-2026)
+
+Een leesresolver doet drie dingen:
+1. **laden**: een gegenereerde struct vullen, met alle GE's en relaties;
+2. **platslaan**: `entityToMap` en `flattenEntityMap`;
+3. **verrijken en snoeien**: weergavenamen, afgeleide velden en relaties, en de PEP.
+
+Alleen stap 1 zit achter de interface `Lader`: `LaadEen`, `LaadIDs`, `LaadLijst` en `BronIDs`.
+Het gewone register gebruikt de `dbLader`; dat is de bestaande bun-code, verhuisd. Sinds
+18-11-2026 laadt hij alleen de groepen die de query selecteert en lost hij omgekeerde relaties
+per lijst in één keer op (`selectie.go`, uitleg in `docs/INDEXEN.md` §Lezen). De aanwijzing gaat
+via de context; een lader die hem niet kent (de façade) laadt alles. De façade op Common Ground-registers geeft per type een eigen lader, die uit de
+register-API leest en dezelfde struct vult. Stap 2 en 3 blijven zo voor beide gelijk. Zie
+`docs/plans/2026-11-18 Façade fase 1 — technisch ontwerp.md` §3.
+
+- Een lader die een filter of tijdas niet aankan, **weigert** met een fout en negeert het nooit.
+- `LijstVraag.Sortering` is er voor het sorteren op een GE-veld. Tot dat gebouwd is, sorteert de
+  `dbLader` op id.
+- De omgekeerde en de forward-resolver lezen, zoals voorheen, de actuele stand, ook bij een
+  peiltijdstip. `BronIDs` krijgt het peil wel mee, maar de `dbLader` gebruikt het nog niet.
+- **Vangnet:** `regressie_lader_karakterisering_test.go` (tag `integration`) bouwt uit de
+  introspectie 210 queries op geseede np-loc-data en vergelijkt het antwoord met
+  `testdata/lader_karakterisering.golden.json`. Werk het golden bestand alleen bewust bij, met
+  `LADER_GOLDEN_BIJWERKEN=1`.
 
 ### Gewijzigde bestanden
 
@@ -251,6 +278,52 @@ Technisch wordt elk GE-object één `EXISTS`-subquery over hub + `_Data`; waarde
 parameters mee, identifiers gequote via `bun.Ident`. Tests: `dynql/filter_test.go`
 (SQL en schema, met sqlmock) en `dynql/filter_pg_test.go` (semantiek tegen een echte
 PostgreSQL; draait alleen met `DYNQL_TEST_PG_DSN`, instructies in de kop van het bestand).
+
+### Sorteren
+
+De lijst-queries (`<padnaam>` en `full_<padnaam>_list`) hebben sinds 18-11-2026 een argument
+`sorteer`: een lijst van hooguit drie sleutels `{ veld, aflopend }` (`dynql/sortering.go`).
+
+```graphql
+{
+  initiatieven(
+    filter: { initiatief_gemeenten: { rol: { eq: "Realiseert" } } }
+    sorteer: [{ veld: "initiatief_gemeenten.rol" }, { veld: "initiatief_gemeenten.gemeente_id", aflopend: true }]
+    limit: 20
+    offset: 40
+  ) { id }
+}
+```
+
+- `veld` is een kolom van de entiteit (`id`) of `<GE of relatie>.<veld>`, in dezelfde namen als
+  het filter. Ook de doel-id van een relatie kan (`initiatief_gemeenten.gemeente_id`).
+- De waarde is die van het **actieve** record, op het peiltijdstip als dat is opgegeven: dezelfde
+  regel als het filter.
+- Bij een meervoudig GE telt oplopend de laagste waarde en aflopend de hoogste.
+- Een entiteit zonder waarde komt achteraan, in beide richtingen.
+- Na de sleutels volgt altijd de id, in de richting van de laatste sleutel (aflopend sorteren
+  geeft bij gelijke waarden dus de hoogste id eerst). De volgorde is daardoor bepaald en
+  paginering met `limit`/`offset` blijft stabiel. Tot en met api 0.30.0 was de id altijd
+  oplopend; de reden van de wijziging staat in `docs/INDEXEN.md` §Veel gelijke waarden.
+- Zonder `sorteer` is de volgorde op id, zoals altijd.
+- Een onbekend veld of meer dan drie sleutels geeft een fout, geen stille standaardvolgorde.
+- Met een toegangsbeleid is een veld dat het subject niet mag zien ook geen sorteersleutel:
+  de volgorde zou de waarde verraden.
+- Niet mogelijk: sorteren op een veld van het doel van een relatie (de naam van het zaaktype),
+  en op een afgeleid veld.
+
+**Prestatie.** Er zijn twee vormen (`docs/INDEXEN.md` §Sorteren op de waarde zelf):
+
+- *Eén sleutel op een enkelvoudig, niet-materieel GE:* een join op de waarde zelf. Met een
+  index op de kolom (`uniek`, of een mark zoeksleutel of sorteerbaar) leest PostgreSQL alleen
+  de pagina. Sinds 18-11-2026.
+- *Een filter op één doel van een relatie met die ene sleutel, en een actieve `ZoekDefinitie`
+  daarvoor:* de id's van de pagina komen uit een zoektabel (`docs/INDEXEN.md` §Zoektabellen).
+  Sinds 19-11-2026.
+- *Alle andere gevallen* (meer sleutels, een meervoudig of materieel GE, een eigen kolom): de
+  sorteerwaarde is een subquery per entiteit. PostgreSQL rekent die uit voor alle entiteiten
+  die aan het filter voldoen. Dat is evenredig met het aantal overgebleven entiteiten, niet
+  met de paginagrootte; een index helpt daar niet bij.
 
 ### Uitvoeren op naam (opgeslagen documenten, persisted queries)
 

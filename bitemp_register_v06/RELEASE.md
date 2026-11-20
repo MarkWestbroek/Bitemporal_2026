@@ -8,6 +8,941 @@
 
 ---
 
+## api 0.31.0 / devloop 0.34.0 (2026-11-19)
+
+Akkoord Mark 19-11 ("ja, graag C&M&release. zoals gewoonlijk app wel, pf niet, fundament
+inlichten"). Devloop 0.34.0 is api 0.31.0 met studio 0.47.0 en render 0.5.1 (ongewijzigd).
+Aanleiding: na api 0.30.1 kost "zaken van één zaaktype op startdatum" op het register met zaken
+nog 801 ms onder belasting (Open Zaak: 234 ms), omdat het zaaktype en de startdatum in twee
+tabellen staan. Ontwerp en besluiten: `docs/plans/2026-11-18 Zoekdefinities — zoektabellen als
+inrichting (ontwerp).md`; uitleg en inrichten in stappen: `docs/INDEXEN.md` §Zoektabellen.
+
+- **Nieuw type `ZoekDefinitie`** in het configuratiedomein (naam, pad, materiële status), met
+  de gewone registratie-API, REST-routes en GraphQL. Het is inrichting: registreren is genoeg,
+  zonder rebuild en zonder herstart.
+- **Zoektabellen** (`dynql/zoektabel.go`). Bij een actieve zoekdefinitie maakt de API een
+  tabel `zk_<id>_<hash>` met doel, waarde, entiteit en `opvoer`/`afvoer`, vult hem op de
+  achtergrond en houdt hem bij in de transactie van elke registratie. Een lijst met precies
+  één filtervoorwaarde op de relatie en het sorteerveld als enige sleutel leest de id's van de
+  pagina dan uit de zoektabel. De stand staat in `zoektabel_stand`.
+- **De zoektabel staat het register niet in de weg.** De registratiecode kent hem niet; ze
+  biedt een haak vlak voor de commit (`handlers.VoorCommit`), in een savepoint. Mislukt het
+  bijhouden, dan slaagt de registratie, gaat de zoektabel naar `fout` en volgt het lezen de
+  gewone weg tot hij opnieuw is gevuld.
+- De zoektabel staat buiten de formele historie (geen `wijziging`-rijen) en is altijd
+  herbouwbaar. Een ingetrokken definitie laat haar tabel uitfaseren en daarna opruimen.
+
+Het GraphQL-schema en de REST-routes zijn uitgebreid met het nieuwe type; bestaande typen en
+routes zijn niet gewijzigd. Zonder zoekdefinitie verandert het gedrag niet, op één kleine
+leesvraag op `zoektabel_stand` per registratie na.
+
+Getest: `go test ./...` (alleen de bekende node-test van de EA-import faalt in de worktree); de
+regressiesuite met tag `integration` groen; nieuw `TestZoektabel`: 42 lijstvragen via de gewone
+weg en via de zoektabel in zeven fasen (na het vullen, een nieuwe waarde, een eerste waarde, een
+nieuwe relatie, een ongedaanmaking, het afvoeren van een entiteit, een peiltijdstip van vóór de
+wijzigingen), 0 verschillen; opnieuw vullen geeft dezelfde rijen; uitfaseren en opruimen. Proef
+op nagebouwde tabellen (373.000 zaken, één gebruiker): de eerste 50 van een zaaktype op
+startdatum 0,05 ms en 34 pagina's, tegen 23 ms en 34.000 pagina's. Niet getest: het register
+onder gelijktijdige belasting, de kosten per registratie, vullen op een groot register terwijl
+er geschreven wordt, de wachtgrens van 200 ms op een slot, twee API-processen naast elkaar, en
+een vooruit geregistreerde status (gebouwd, zonder test).
+
+Bekende grenzen:
+- Eén relatie en één sorteerveld per definitie; alleen `eq` op één doel, zonder extra
+  filtervoorwaarden; alleen een enkelvoudig, niet-materieel gegevenselement; alleen GraphQL.
+- Een ongeldige zoekdefinitie wordt niet geweigerd bij het registreren; ze wordt overgeslagen
+  met een regel in het log.
+- Met een actief toegangsbeleid wordt de zoektabel niet gebruikt.
+- Een rebuild of `DeleteTables` kent de zoektabellen niet; het afstemmen ruimt ze op of vult
+  ze opnieuw.
+
+Uitrol:
+- **Schemawijziging: ja, automatisch.** De tabellen van `ZoekDefinitie` en `zoektabel_stand`
+  worden bij de start aangemaakt.
+- **Rebuild uit het Studio-project: nee.**
+- **Andere stap: nee.** Een zoektabel ontstaat pas als iemand een zoekdefinitie registreert.
+- De images zijn gebouwd van de releasecommit op de branch, niet van `main`: op `main` staat
+  Studio-werk dat nog niet is uitgebracht, en dat hoort niet onder studio 0.47.0 in het
+  devloop-image. De backend van die commit is gelijk aan die van de merge.
+- App: `bitemp-go-api:0.31.0` via `update.sh`. pf: niet uitgerold. Fundament:
+  `bitemp-devloop:0.34.0`, door FUNDAMENT.
+
+---
+
+## api 0.30.1 / devloop 0.33.1 (2026-11-18)
+
+Akkoord Mark 18-11 ("Ja, graag", op de vraag om te committen, te mergen en uit te brengen met
+uitrol op app). Devloop 0.33.1 is api 0.30.1 met studio 0.47.0 en render 0.5.1 (ongewijzigd).
+Aanleiding: de hermeting van FUNDAMENT op het register met zaken (373.726 zaken, 16 gebruikers).
+Zoeken op identificatie ging van 301 naar 2,4 ms, maar sorteren op startdatum werd niet sneller
+en binnen één zaaktype veel trager (823 ms werd ruim 10 s, met time-outs). In dat register
+hebben 270.790 zaken dezelfde startdatum. Uitleg: `docs/INDEXEN.md` §Veel gelijke waarden.
+
+- **De index op een waarde heeft de entiteit-id erachter** (`dbsetup/indexen.go`), en de
+  sorteervraag sorteert op de waarde en die id in dezelfde richting (`dynql/sortering.go`).
+  PostgreSQL hoeft een groep met gelijke waarden dan niet meer te lezen. Proef (373.000 zaken,
+  72% op één datum): 309 ms wordt 0,3 ms.
+- **Zichtbare wijziging: bij gelijke waarden volgt de id de richting van de laatste
+  sorteersleutel.** Aflopend sorteren geeft bij gelijke waarden (en bij entiteiten zonder
+  waarde) de hoogste id eerst; dat was altijd oplopend. Het geldt in alle sorteervormen.
+- **Met een filter eerst filteren, dan sorteren** (gematerialiseerde CTE). De planner liep
+  anders de index op de waarde af en toetste het filter per rij. Proef bij een filter van 1%:
+  250 ms wordt 23 ms, gelijk aan api 0.29.0. Met een filter is er dus geen winst ten opzichte
+  van 0.29.0, wel bij een breed filter.
+
+Het GraphQL-schema en de REST-routes zijn niet gewijzigd.
+
+Getest: `go test ./...` (alleen de bekende node-test van de EA-import faalt in de worktree); de
+regressiesuite met tag `integration` groen; `TestSorterenOpWaarde` draait 419 sorteervragen in
+de oude en de nieuwe vorm, 0 verschillen; nieuw: `TestCreateModelIndexes_VervangtIndexMetOudeKolommen`.
+De queryplannen zijn bekeken met handgeschreven SQL van dezelfde vorm op nagebouwde tabellen.
+Niet getest: onder gelijktijdige belasting en op het register zelf (FUNDAMENT meet opnieuw).
+
+Uitrol:
+- **Schemawijziging: ja, automatisch.** Bij de start haalt de API elke index
+  `ix_<tabel>_<kolom>_zoek` met alleen de waarde weg en maakt hem opnieuw aan op (waarde,
+  entiteit-id), zonder `CONCURRENTLY`. Op een grote tabel duurt de eerste start iets langer.
+  Mislukt het weghalen, dan blijft de oude index staan en start de API gewoon.
+- **Rebuild uit het Studio-project: nee.**
+- **Andere stap: nee.** De noodrem `GRAPHQL_KLASSIEK_LADEN=1` blijft werken.
+- App: `bitemp-go-api:0.30.1` via `update.sh`. pf: niet uitgerold. Fundament:
+  `bitemp-devloop:0.33.1`, door FUNDAMENT.
+
+---
+
+## studio 0.47.0 / render 0.5.1 (2026-11-18)
+
+Akkoord Mark 18-11 ("Ja, release het werk maar mee"). In dezelfde ronde als api 0.30.0; de devloop
+0.33.0 bouwt BACKEND met deze Studio en render.
+
+- **Marks: eigen lagen.** Een laag is van het project of alleen van jou (*＋ eigen laag*). Een eigen
+  laag doet lokaal mee, staat in je werkruimte (reist mee naar een ander apparaat) en gaat niet
+  naar het werkbestand, de sync of de export van de server. *Deel* maakt hem van het project, met
+  zijn marks; terugnemen kan niet.
+- **Marks: kiezen op label.** *Kies op label…* in het lagenbeheer laat de lagen met dat label
+  meedoen, plus de lagen zonder label.
+- **Marks: beheer in het menu Project** (*Marks: lagen en soorten…*), ook in een model zonder lagen
+  of marks.
+- render 0.5.1: de code van studio 0.47.0. Geen wijziging in de routes en geen nieuwe
+  profielversies; een render 0.5.0 werkt ongewijzigd met deze Studio.
+
+Getest: Studio-unit 1792/1792, render-svc 34/34, e2e 187/187.
+
+Uitrol:
+- App: `viz-frontend:0.47.0` en `bitemp-render-svc:0.5.1` via `update.sh`.
+- Fundament: frontend 0.47.0 en render 0.5.1, met de devloop 0.33.0 van BACKEND.
+- Schemawijziging nee, rebuild uit Studio-project nee, andere stap buiten de images nee.
+
+---
+
+## api 0.30.0 / devloop 0.33.0 (2026-11-18)
+
+Akkoord Mark 18-11 (op punt 2, 3 en 4: "ja, als 3 punt 1 overbodig maakt: beter 3 doen"; daarna
+"C&m en wil je punt 5 dan ook bouwen? Daarna releasen"). Devloop 0.33.0 is api 0.30.0 met
+studio 0.47.0 en render 0.5.1 (de release van OMNIUM-UI hierboven). Aanleiding: de meting van FUNDAMENT op het register met zaken
+(102.000 zaken, 16 gelijktijdige gebruikers): zoeken op zaakidentificatie en gesorteerde lijsten
+waren traag en de database stond op 2,0 van 2 CPU.
+
+- **De index bij `uniek` is niet meer partieel** (`dbsetup/indexen.go`, `docs/INDEXEN.md`).
+  Hij was `WHERE afvoer IS NULL`, en het filter van een lijst vraagt "actief op het leesmoment";
+  PostgreSQL mocht de index daar niet voor gebruiken en las bij elke zoekvraag de hele tabel.
+  Een uniek veld is nu vanzelf een zoeksleutel; een mark is er niet voor nodig. Proef (102.000
+  rijen): 3,5 ms wordt 0,06 ms.
+- **GraphQL laadt alleen wat de query vraagt** (`dynql/selectie.go`). Een full-query laadde
+  altijd alle onderliggende gegevenselementen en relaties (voor Zaak 14 groepen, ongeveer 25
+  tot 30 SQL-vragen per verzoek). Alles laden gebeurt nog bij een afgeleid veld (ook
+  `weergavenaam`), een afgeleide relatie, een actief toegangsbeleid en `geldigOp`.
+- **Omgekeerde relaties per lijst in één keer.** `gerelateerde_<bron>` werd per ouder opgelost;
+  nu één vraag voor alle rijen van de lijst en één lading van de bronnen. De volgorde binnen
+  één ouder is nu vast (oplopend op id); die was onbepaald.
+- **Sorteren op de waarde zelf** (`dynql/sortering.go`, `docs/INDEXEN.md` §Sorteren op de waarde
+  zelf). Een lijst met één sorteersleutel op een enkelvoudig, niet-materieel gegevenselement
+  haalt eerst de id's van de pagina op via een join, gesorteerd op de kolom zelf; PostgreSQL
+  loopt dan de index af en stopt na de pagina. Proef: 351 ms wordt 0,4 ms met index, 40 ms
+  zonder. Entiteiten zonder waarde staan nog steeds achteraan. Een ja/nee-veld is in deze vorm
+  sorteerbaar; dat gaf eerder een fout.
+- **Noodrem:** `GRAPHQL_KLASSIEK_LADEN=1` zet het laden op selectie, het bundelen en de nieuwe
+  sorteervorm uit (het gedrag van api 0.29.0). De index valt er niet onder.
+
+Het GraphQL-schema en de REST-routes zijn niet gewijzigd.
+
+Getest: `go test ./...` (alleen de bekende node-test van de EA-import faalt in de worktree); de
+regressiesuite met tag `integration` groen, met twee nieuwe vergelijkingstests die elke vraag
+in de oude en de nieuwe vorm draaien: `TestLadenOpSelectie` (346 deelselecties, 0 verschillen,
+2225 tegen 693 SQL-vragen) en `TestSorterenOpWaarde` (382 sorteervragen, 0 verschillen). De
+karakteriseringstest van de Lader (210 queries) is ongewijzigd groen. De queryplannen zijn
+bekeken op nagebouwde tabellen met 102.000 zaken. Niet getest: het register met zaken onder
+gelijktijdige belasting (FUNDAMENT meet opnieuw na de uitrol), en het bundelen met een actief
+toegangsbeleid (dan laadt de lader alles, zoals voorheen).
+
+Bekende grenzen:
+- Sorteren met meer sleutels, op een meervoudig of materieel gegevenselement of op een eigen
+  kolom van de entiteit houdt de subquery-vorm.
+- Forward-relaties (`zaak_zaaktypen { zaaktype { … } }`) laden nog per voorkomen.
+- Omgekeerde relaties lezen de actuele stand, ook met een peiltijdstip (bestaand gebrek).
+- Filteren en sorteren op een GE-veld kan alleen in GraphQL, niet in REST.
+
+Uitrol:
+- **Schemawijziging: ja, automatisch.** Bij de start maakt de API per uniek veld de index
+  `ix_<tabel>_<kolom>_zoek` aan en haalt daarna de oude `ix_<tabel>_<kolom>_uniek` weg. Op een
+  grote tabel duurt de eerste start daardoor iets langer (de index wordt zonder `CONCURRENTLY`
+  gebouwd). Mislukt het aanmaken, dan blijft de oude index staan en start de API gewoon.
+- **Rebuild uit het Studio-project: nee.**
+- **Andere stap: nee.**
+- App: `bitemp-go-api:0.30.0` via `update.sh`. pf: niet uitgerold (keuze Mark, 18-11).
+  Fundament: `bitemp-devloop:0.33.0`, door FUNDAMENT.
+
+---
+
+## api 0.29.0 / devloop 0.32.0 (2026-11-18)
+
+Akkoord Mark 18-11 ("ja" op de release met de sortering; "alvast akkoord voor push en images";
+"uitrol op app is okee, op pf niet"). Hoort bij studio 0.46.0 / render 0.5.0 hieronder; devloop
+0.32.0 is api 0.29.0 met studio 0.46.0 en render 0.5.0. Aanleiding: de performancetest met het
+zaakmodel (Omnium als derde stack naast OneGround en Open Zaak).
+
+- **Sorteren van lijsten in GraphQL** (`dynql/sortering.go`, `docs/dynamische-graphql-laag.md`
+  §Sorteren): argument `sorteer: [{ veld, aflopend }]` op `<padnaam>` en `full_<padnaam>_list`,
+  hooguit drie sleutels. `veld` is een kolom van de entiteit of `<GE of relatie>.<veld>`. De
+  waarde is die van het actieve record (op het peiltijdstip); zonder waarde achteraan; daarna
+  altijd de id. Een veld dat het toegangsbeleid verbergt is geen sorteersleutel.
+- **REST-lijsten met een vaste volgorde:** de lijst en de `/full`-lijst van een entiteit hadden
+  geen `ORDER BY`, zodat een record bij bladeren op twee pagina's kon staan of ontbreken. Ze
+  sorteren nu altijd op id (na een eventuele `?sort=`).
+- **Marks naar een index** (indexwerk stap 4, `docs/INDEXEN.md` §Marks): de marks
+  `register.zoeksleutel` en `register.sorteerbaar` uit de bijlage `marks` naast het V3-model
+  geven een index `ix_<tabel>_<kolom>_zoek`. De rebuild uit een Studio-project stuurt de marks
+  van het project mee naar `/export/v3` (render 0.5.0); de codegen zoekt het veld op zijn uuid.
+  Een mark die niet te plaatsen is geeft een waarschuwing, de bouw gaat door.
+- **Façade fase 1** (FACADE): `cmd/facade`, lezen op Open Zaak en Open Object met de voorkant
+  van een Omnium-register, en de Lader-naad in `dynql` (laden los van opslaan). Voor een gewoon
+  register verandert er niets: de karakteriseringstest geeft 0 van 210 queries verschil.
+- Migratiescript `docs/migraties/2026-11-18-cg-test-kolomtypen.sql` versie 2 (beide tijdvormen,
+  zes kolommen); op cg-test uitgevoerd op 18-11.
+
+Getest: `go test ./...` groen op main; dynql met PostgreSQL (sortering: oplopend, aflopend,
+meervoudig, peiltijdstip, twee sleutels, met filter en paginering); regressiesuite np-loc,
+afgeleide relaties en de karakteriseringstest van de Lader groen; het zaakmodel met de twee
+marks van AI-INRICHTEN in een proefkopie: codegen voor vier domeinen, de schema-tags, de twee
+indexdefinities en de build. Niet getest: de keten van een mark in een Studio-project tot een
+index op een draaiend register, sorteren op een grote tabel, en gelijktijdige belasting.
+
+Bekende grenzen:
+- Het sorteren van een lijst gebruikt de index van `register.sorteerbaar` nog niet: de
+  sorteerwaarde is een subquery per entiteit. De index dient het filter (waarde of bereik).
+- Filteren en sorteren op een GE-veld kan alleen in GraphQL, niet in REST.
+- Een mark weghalen haalt de index niet weg.
+
+Uitrol:
+- **Schemawijziging: nee voor een bestaand register.** Indexen uit marks komen er pas na een
+  rebuild met een model dat marks draagt. De indexen van 0.28.0 staan er al.
+- **Rebuild uit het Studio-project: niet nodig.** Wel nodig om marks uit de Studio in het
+  register te krijgen; dat vraagt render 0.5.0 naast api 0.29.0 (een oudere sidecar kent het
+  veld `marks` op `/export/v3` niet).
+- **Andere stap: nee.**
+- App: `bitemp-go-api:0.29.0` via `update.sh`. pf: niet uitgerold (keuze Mark).
+  Fundament: `bitemp-devloop:0.32.0`, door FUNDAMENT.
+
+---
+
+## studio 0.46.0 / render 0.5.0 (2026-11-18)
+
+Akkoord Mark 18-11 ("ja, graag"). De api-release die hierop volgt (0.29.0, sorteren en indexen uit
+marks) en de devloop zijn van BACKEND.
+
+- **Marks (MDA):** aanwijzingen op een modelelement voor een transformatie, los van het model
+  (plan `docs/plans/2026-11-18 Marks — markeringen op het model (plan).md`). Marks staan in lagen
+  met labels; een context is een keuze van lagen in een volgorde. In het werkbestand als `marks`
+  naast `kruisverbanden`; mee in de projectsync (`marks/patchMarks`) en in vergelijken en
+  samenvoegen van een branch.
+- **In de Studio:** sectie *Marks* in Eigenschappen (per element, en per veld een tabel velden ×
+  soorten), *Lagen…* voor lagen, eigen marksoorten en de soorten van transformaties. Op het canvas
+  een ruitje rechtsboven op een element, achter een veldnaam, of in het label van een lijn, met een
+  kaartje bij erboven hangen.
+- **Soorten:** `register.zoeksleutel`, `register.sorteerbaar` en (gereserveerd)
+  `register.tekstzoeken` op een veld van het canonieke model; daarnaast eigen marksoorten van het
+  project (`project.<naam>`), in elke taal.
+- **V3-bijlage:** *Exporteer V3* en de sidecar (`POST /export/v3`, nieuwe optionele velden `marks`
+  en `markContext`) zetten de geldende marks als blok `marks` naast het model; de codegen zoekt
+  per mark het veld op de uuid.
+- **E2e:** de tests 02 en 17 slagen weer (alleen de tests waren verouderd).
+- render 0.5.0: de code van studio 0.46.0, met de marks in `/export/v3` en in het naspelen
+  (`/materialiseer`, `/vergelijk`, `/samenvoegen`). Een render 0.4.9 werkt met deze Studio, maar
+  kent dan geen marks: ze vallen weg bij samenvoegen en bij de serverexport.
+
+Getest: Studio-unit 1790/1790, render-svc 34/34, e2e 185/185.
+
+Uitrol:
+- App: `viz-frontend:0.46.0` en `bitemp-render-svc:0.5.0` via `update.sh`. Geen schemawijziging en
+  geen rebuild voor dit deel.
+- Fundament: frontend 0.46.0 en render 0.5.0, met de devloop van BACKEND (api 0.29.0); wat die
+  vraagt staat in de melding van BACKEND.
+
+---
+
+## api 0.28.0 / devloop 0.31.0 (2026-11-18)
+
+Akkoord Mark 18-11 ("okee, release maar"). Studio blijft 0.45.0 en render 0.4.9; devloop 0.31.0 is
+api 0.28.0 met studio 0.45.0 en render 0.4.9. Aanleiding: het zaakmodel voor de loadtest (derde
+stack naast OneGround en Open Zaak) en wat de bouwproef daarvan aan het licht bracht.
+
+- **Indexen uit het model** (`dbsetup/indexen.go`, `docs/INDEXEN.md`): elke relatie krijgt een
+  index op de doelkant `(doel_id, bron_id)`, elk veld met `uniek` een partiële index op de actuele
+  stand. Ze worden bij start en rebuild aangemaakt (`IF NOT EXISTS`, niet fataal). Gemeten op een
+  miljoen rijen: de omgekeerde relatie van 14 ms naar 0,07 ms, de uniekheidscontrole van 16 ms
+  naar 0,02 ms per opvoer.
+- **Fix codegen: een enum die meerdere domeinen gebruiken komt in één domein**
+  (`model/v3_enum_domein.go`, `docs/CODEGEN.md` §8). Voorheen compileerde `model` niet meer
+  ("redeclared in this block"). De rebuild zet de domeinen in de goede volgorde. Gevonden door
+  FACADE en AI-INRICHTEN.
+- **Codegen: validatiefout als type/format het gegevenstype tegenspreken** (`docs/CODEGEN.md`
+  §4). Een veld zonder goType met `"type": "string"` en datatype Geheel, JaNee, Datum of DatumTijd
+  werd zonder melding een tekstveld. Een Studio-export heeft goType en valt erbuiten.
+- **Melding bij een afwijkend kolomtype** (`dbsetup/kolomtypen.go`, `docs/KOLOMTYPEN.md`):
+  `dbsetup` zet het type van een bestaande kolom niet om; een kolom die niet bij het model past,
+  staat nu bij elke start in het logboek, met het statement dat hem zou omzetten.
+- BACKLOG §43: de kolomnaam van datumvelden wijkt af van andere velden (besluit: laten staan).
+
+Getest: `go test ./...` groen (in de basismap; de EA-importtest heeft `web/vite/node_modules`
+nodig), regressiesuite np-loc, afgeleide relaties en databaseproef groen met de indexen en de
+kolomtypecontrole, oude en nieuwe codegen vergeleken op tien bestaande domeinen (uitvoer gelijk),
+zaakmodel: codegen voor vier domeinen, build en zelftest in een proefkopie. Niet getest: een
+rebuild via de devloop met het zaakmodel, en gelijktijdige belasting.
+
+Uitrol:
+- **Schemawijziging: ja, alleen indexen.** Bij de eerste start komen er indexen bij; geen tabel of
+  kolom verandert. Op een grote tabel blokkeert het aanmaken schrijvers zolang het duurt.
+- **Rebuild uit het Studio-project: niet nodig.** De codegen-wijzigingen werken pas bij de
+  eerstvolgende rebuild.
+- **Andere stap: nee voor de release zelf.** Los ervan: het migratiescript
+  `docs/migraties/2026-11-18-cg-test-kolomtypen.sql` voor vijf tekstkolommen op cg-test (akkoord
+  Mark 18-11; FUNDAMENT voert het uit).
+- Na de eerste start: het logboek nalopen op regels `[dbsetup] LET OP: kolom …`.
+- App en pf: `bitemp-go-api:0.28.0` via `update.sh`. Fundament: `bitemp-devloop:0.31.0`.
+
+---
+
+## studio 0.45.0 / render 0.4.9 (2026-11-16)
+
+Akkoord Mark 16-11 ("daarna 1 en 2 en daarna een release als je wilt"). api blijft 0.27.0; devloop
+(api 0.27.0 met studio 0.45.0 en render 0.4.9) bouwt FUNDAMENT.
+
+- **DMN-beslistabel in het project:** op een beslissing in een DMN DRD bewerk je de tabel in een
+  dialoog (Eigenschappen → beslistabel). De invoerkolommen volgen uit de pijlen in het DRD; het veld
+  kies je op het invoergegeven (eigenschap *gegeven*, M3-datatype `veld-verwijzing`). Een getekende
+  «traceert naar» van een invoergegeven wordt dat gegeven. Een beslissing kan de uitkomst van een
+  andere lezen: export (DMN-XML met `requiredDecision`) en simulatie rekenen de keten uit.
+  Profiel DMN DRD 1.1.0.
+- **Projectboom:** een diagram zonder map staat in de root; "Niet ingedeeld" is weg. De klassieke
+  editors (dmn-js, bpmn.io, Canoniek model IDE v1, Berichtdefinities) zijn alleen nog zichtbaar
+  voor een beheerder.
+- **Gebruikers → Projecten…:** een gebruiker achteraf aan projecten toewijzen; in *Toegang…* een
+  namenlijst met waarschuwing bij een onbekende naam.
+- **Simulatie** (SIMULATIE): scenario's in het project (nieuw profiel *Simulatiemodel*, M3-aard
+  `instantie`), het object als objectdiagram en als kaart, alle scenario's toetsen, cm-vorm zonder
+  e-dienstmodel, lijnen en objecten getoetst, Waterstede-scenario's. Profiel Object 1.1.0.
+- **Fix:** lijnen naast het vak na vergroten en weer verkleinen.
+- Rondleiding: vier stappen erbij; BPMN-XML schrijft data-objecten; BPMN-import koppelt het type terug.
+- render 0.4.9: de code van studio 0.45.0 (27 profielen, met Simulatiemodel; DMN DRD 1.1.0,
+  Object 1.1.0).
+
+Getest: Studio-unit 1769/1769 op main, render-svc 33/33, e2e 177 geslaagd (02 en 17 falen al
+langer op main).
+
+Uitrol:
+- App: `viz-frontend:0.45.0` en `bitemp-render-svc:0.4.9` via `update.sh`. Geen schemawijziging,
+  geen rebuild.
+- Daarna zet DEMO-PROJECT de Waterstede-scenario's in het demo-project (script klaar).
+- Fundament: `bitemp-devloop` met frontend 0.45.0 en render 0.4.9, door FUNDAMENT.
+
+---
+
+## studio 0.44.0 / render 0.4.8 / devloop 0.30.2 (2026-11-15)
+
+Akkoord Mark 15-11 ("Wil je releasen? Ook naar fundament"). api blijft 0.27.0; devloop 0.30.2 is
+api 0.27.0 met studio 0.44.0.
+
+- **Samenvoegen naar MAIN per veld:** verschillende velden van hetzelfde element aan beide kanten
+  geven geen conflict meer; een regel per veld in de boom, ook voor velden in een compartiment
+  (gekoppeld op uuid, anders op naam; een hernoeming op dezelfde plek blijft één veld).
+- **Projectformaat 4:** elk modelelement en veld van het canonieke model heeft een uuid. De Studio
+  vult ontbrekende aan bij het openen en na elke eigen wijziging, afgeleid (uuid v5), zodat
+  gelijktijdige clients en een branch met zijn MAIN dezelfde uuid's krijgen.
+  `scripts/projecten-uuids-aanvullen.mjs` vult alle projecten op een server in één keer aan.
+- **Uuid's tonen (beheer):** een instelling voor de beheerder.
+- **BPMN-data-object met een type** (SIMULATIE): type uit een gegevenstaal (M3-aard `gegevens`),
+  rol invoer/uitvoer, toestand, lezen en schrijven; het type is de tracering «traceert naar»;
+  gerelateerde elementen over talen heen. Profielversies: BPMN 1.2.0; canoniek, puur-UML, MIM,
+  ERD 1.1.0. Donker thema: namen op het canvas leesbaar.
+- render 0.4.8: de code van studio 0.44.0 (samenvoegen per veld, profielversies). Een render 0.4.7
+  werkt met deze studio, maar voegt dan alleen per element samen.
+
+Getest: Studio-unit 1713/1713 (na de merge), render-svc `npm test` 30/30 (scenario's 11 en 12
+erbij), e2e 12, 23, 30, 58, 63 en 64 (22/22); SIMULATIE: e2e 33, 53, 54, 63, 64.
+
+Uitrol:
+- App: `viz-frontend:0.44.0` en `bitemp-render-svc:0.4.8` via `update.sh`. Geen schemawijziging,
+  geen rebuild. Daarna (optioneel, aanbevolen) per server één keer
+  `node scripts/projecten-uuids-aanvullen.mjs --omnium <url>` (kijken) en met `--toepassen`.
+- Fundament: `bitemp-devloop:0.30.2` (met frontend 0.44.0 en render 0.4.8), door FUNDAMENT.
+
+---
+
+## studio 0.43.0 / render 0.4.7 / devloop 0.30.1 (2026-11-14)
+
+Akkoord Mark 14-11 ("C&M&R en daarna verder"). api blijft 0.27.0; devloop 0.30.1 is api 0.27.0 met
+studio 0.43.0.
+
+- **Fix, belangrijk voor Fundament:** de automatische plaatsing van een element in de map van zijn
+  diagram (BOOM-1) ging niet naar de server. De projectboom toonde het element in de map, maar
+  alleen lokaal; anderen, de server en *Verschil met MAIN* zagen het "zonder map". Oorzaak: de
+  plaatsing liep binnen de actie die haar uitlokte, en de sync legt alleen de buitenste actie vast.
+  Nu is het een eigen operatie. Bestaande projecten herstellen bij het openen in een Studio 0.43.0.
+- **Samenvoegen naar MAIN:** schuifje met drie standen per regel (↶ MAIN overnemen, – niets doen,
+  → naar MAIN / MAIN overschrijven); diagrammen en elementen onder een package liggen nu in de map
+  van dat package (op Fundament stonden ze "buiten de map"), met het package als ouder in de boom;
+  diagrambundels staan in de boom en gaan niet meer zonder hun diagrammen; de boom toont het type
+  uit het profiel (Entiteit, Gegevenselement, …).
+- **Startnaam met lidwoord:** NieuweEntiteit, NieuwGegevenselement (M3 `ElementType.lidwoord`).
+- render 0.4.7: de code van studio 0.43.0 (vergelijken en samenvoegen met packages en bundels).
+  Een render 0.4.6 werkt nog met deze studio, maar mist dan packages en bundels in de vergelijking.
+
+Getest: Studio-unit 1685/1685, render-svc `npm test` 28/28 (scenario's 9 en 10 erbij), e2e 23, 46,
+54, 58, 62 en 63; lokaal door Mark met echte API en sidecar.
+
+Uitrol:
+- App: `bitemp-render-svc:0.4.7` en `viz-frontend:0.43.0` via `update.sh`. Geen schemawijziging.
+- Fundament: `bitemp-devloop:0.30.1` (met frontend 0.43.0 en render 0.4.7), door FUNDAMENT.
+
+---
+
+## studio 0.42.0 / render 0.4.6 / api 0.27.0 / devloop 0.30.0 (2026-11-14)
+
+Akkoord Mark 14-11 ("eerst C&M en misschien zelfs minor releasen, want een andere klus wacht op een
+duidelijke merge"). Branch terugmergen, stap 2a.
+
+- **Kiezen met vinkjes in een boom** in *Verschil met MAIN…*: map → submap → diagram of element →
+  relatie onder haar bron. Gekozen gaat naar MAIN; niet gekozen blijft in de branch en komt bij de
+  volgende vergelijking terug. Een conflict blokkeert niet meer (aan = de branch wint). Wat buiten
+  de map ligt staat standaard uit.
+- **Terugzetten naar MAIN** (↶ per regel, keuze `"terug"`): de branch neemt de versie van MAIN
+  letterlijk over, ook "geen kleur".
+- **Vangnet samenhang:** een keuze die een verwijzing stuk maakt (relatie zonder bron of doel,
+  node zonder element, koppeling zonder kant, plaatsing zonder map) weigert de API met
+  `409 reden "samenhang"`.
+- api 0.27.0: `keuze` (`true|false|"terug"`) op `POST …/samenvoegen`, doorgegeven aan de sidecar;
+  antwoord met `opgelost`. Zonder `keuze` werkt het als in 0.26.0.
+- render 0.4.6: `keuze` op `/samenvoegen` (`opgelost`, `samenhang` in het antwoord); `/vergelijk`
+  geeft per verschil `sleutel`, `mapId`, `ouderId` en de `mappen`. Een sidecar 0.4.5 weigert
+  `keuze` (400 → 502 in de API), dus api en render samen uitrollen.
+- devloop 0.30.0 = api 0.27.0 met studio 0.42.0.
+
+Getest: Studio-unit (incl. `keuzeBoom.test.js`), render-svc `npm test` met de nieuwe scenario's over
+meerdere rondes (`samenvoegScenario.test.mjs`, 8 scenario's), Go met integratietest tegen Postgres,
+e2e 63 en 58. Lokaal door Mark met echte API en sidecar ("lijkt wel goed te werken").
+
+Uitrol:
+- App: `bitemp-go-api:0.27.0`, `bitemp-render-svc:0.4.6` en `viz-frontend:0.42.0` via `update.sh`.
+  Geen schemawijziging.
+- Fundament: `bitemp-devloop:0.30.0` (met frontend 0.42.0 en render 0.4.6), door FUNDAMENT.
+
+---
+
+## studio 0.41.0 / render 0.4.5 / api 0.26.0 / devloop 0.29.0 (2026-11-14)
+
+Akkoord Mark 14-11. Neemt studio 0.40.0 / render 0.4.4 mee: die zijn getagd, maar er zijn geen
+images van gebouwd. Deze release is dus de eerste die de simulatie uitrolt.
+
+- **Branch samenvoegen naar MAIN, stap 1** (plan `docs/plans/2026-11-14 Branch terugmergen …`):
+  knop *Samenvoegen naar MAIN* in *Verschil met MAIN…*. Alles uit de branch gaat naar main, een
+  conflict blokkeert, daarna haalt de branch main op en wordt die stand de nieuwe basis.
+  Wijzigingen buiten de afgesplitste map gaan alleen na bevestiging mee.
+  - api 0.26.0: `POST /api/studio/projecten/:id/samenvoegen` schrijft de ops voor main en branch
+    in één transactie en vervangt de basis; 409 met reden `conflicten`, `buiten_map` of
+    `volgnummer_verschoven`. Ook de CORS-header `X-Omnium-Client` (al op main, alleen voor dev).
+  - render 0.4.5: `POST /samenvoegen` rekent het samengevoegde model en de ops uit en speelt ze
+    ter controle na. Een oudere sidecar geeft 502 met reden `sidecar`.
+- **Uit studio 0.40.0:** simulatie van BPMN en DMN met cm-objecten, BPMN-profiel 1.1.0, JUEL naar
+  CEL; Modelleren, Koppelingen en Profielontwerp geen preview meer; zie de 0.40.0-entry hieronder.
+- devloop 0.29.0 = api 0.26.0 met studio 0.41.0.
+
+Getest: Studio-unit 1667/1667, render-svc 17/17, `go test ./handlers/` (samenvoegen ook als
+integratietest tegen Postgres), e2e 63 en 58; lokaal door Mark met echte API en sidecar.
+
+Uitrol:
+- App: `bitemp-go-api:0.26.0`, `bitemp-render-svc:0.4.5` en `viz-frontend:0.41.0` via `update.sh`.
+  Geen schemawijziging.
+- Fundament: `bitemp-devloop:0.29.0` (met de frontend 0.41.0 en render 0.4.5), door FUNDAMENT.
+
+---
+
+## studio 0.40.0 / render 0.4.4 (2026-11-14)
+
+Akkoord Mark 14-11. api blijft 0.25.0.
+
+- Simulatie van BPMN en DMN met cm-objecten (activiteit *Simulatie*), met het GPK-voorbeeld in vier
+  processen, signalen met een filter over de zaak, Stap/Afspelen/Doorlopen en JUEL naar CEL.
+- BPMN-profiel (M2) 1.1.0: signaalnaam, filter en één instantie per zaak op events, kandidaatgroep op
+  gebruikerstaken. Een Studio 0.39.0 meldt bij een project dat met 1.1.0 is bewaard dat er velden
+  kunnen ontbreken; bewerken mag.
+- Studio: Modelleren, Koppelingen en Profielontwerp zijn geen preview meer; de rondleiding noemt de
+  diagrambundels.
+- Render 0.4.4: de profielen van studio 0.40.0 in de bundel (BPMN 1.1.0).
+- Op main, nog niet in een api-release: CORS staat de header `X-Omnium-Client` toe (alleen nodig voor
+  de Studio op een Vite-poort in dev).
+
+Uitrol:
+- App: `bitemp-render-svc:0.4.4` en `viz-frontend:0.40.0` via `update.sh`.
+- Fundament: een devloop met studio 0.40.0 is niet gebouwd; op verzoek.
+
+---
+
+## studio 0.39.0 / render 0.4.3 / devloop 0.28.4 (2026-11-12)
+
+Akkoord Mark 12-11. api blijft 0.25.0; devloop 0.28.4 is api 0.25.0 met studio 0.39.0.
+
+- Versie per profiel (M2), genoteerd in het project (M1): `profielVersies` in het werkbestand; een
+  oudere Studio meldt een project dat op een nieuwere profielversie leunt. Bewaking in
+  `render-svc/profielVersies.vast.json` (versie + vingerafdruk van de structuur per profiel).
+- Klembord over projecten en tabs (KLEM-1): kopiëren in het ene project, plakken in het andere,
+  als hetzelfde element of als kopie.
+- Werkkopie per project (TAB-1): twee tabs met twee projecten halen elkaars werk niet meer door
+  elkaar. De bestaande werkkopie in de browser verhuist één keer mee naar haar project;
+  werkkopieën die 30 dagen niet zijn bewerkt worden opgeruimd.
+- Render 0.4.3: dezelfde tekenaar; de bundel bevat de profielen met hun versie.
+
+Let op: een oudere Studio-versie leest de nieuwe werkkopie-sleutels niet. Na een rollback van de
+frontend is lokaal werk dat niet op de server staat daar niet zichtbaar.
+
+Uitrol:
+- App: `bitemp-render-svc:0.4.3` en `viz-frontend:0.39.0` via `update.sh`.
+- Fundament: `bitemp-devloop:0.28.4`, door FUNDAMENT.
+
+---
+
+## studio 0.38.3 / devloop 0.28.3 (2026-11-10)
+
+Patch (akkoord Mark 10-11). render blijft 0.4.2; devloop 0.28.3 is api 0.25.0 met studio 0.38.3.
+
+- Canvas: na een diagramwissel nam een element de maat mee die je hem op het vorige diagram met de
+  muis gaf; lijnen eindigden dan naast het vak in het niets (evenementen-branch). Opgelost.
+- Projectsync: een antwoord dat nog onderweg was voor het vorige project (MAIN ↔ branch) wordt
+  genegeerd.
+- Menubalk: de naam van het open project naast *Project*; een branch als "⑂ naam (van MAIN)".
+
+Uitrol:
+- App: `viz-frontend:0.38.3` via `update.sh`.
+- Fundament: `bitemp-devloop:0.28.3`, door FUNDAMENT.
+
+---
+
+## studio 0.38.2 / devloop 0.28.2 (2026-11-10)
+
+Patch (akkoord Mark 10-11). render blijft 0.4.2; devloop 0.28.2 is api 0.25.0 met studio 0.38.2.
+
+- V3-delta-import: `erft` wordt ook een `generalisatie` voor een nieuwe entiteit die op geen van
+  de meegebrachte diagrammen staat (bv. bij de export van een project als basis). Melding
+  AI-INRICHTEN.
+
+Uitrol:
+- App: `viz-frontend:0.38.2` via `update.sh`.
+- Fundament: `bitemp-devloop:0.28.2`, door FUNDAMENT.
+
+---
+
+## studio 0.38.1 / devloop 0.28.1 (2026-11-10)
+
+Patch (akkoord Mark 10-11). render blijft 0.4.2; devloop 0.28.1 is api 0.25.0 met studio 0.38.1.
+
+- V3-delta-import (*Importeer V3 in project*): `erft` wordt een `generalisatie`-connector, ook als
+  het project al iets bevat (ging verloren); een V3.1-veld zonder `goType` en zonder `verplicht` is
+  optioneel (werd verplicht). Melding AI-INRICHTEN.
+- E2E-test voor *Branch maken…*.
+
+Uitrol:
+- App: `viz-frontend:0.38.1` via `update.sh`.
+- Fundament: `bitemp-devloop:0.28.1`, door FUNDAMENT.
+
+---
+
+## api 0.25.0 / devloop 0.28.0 (2026-11-10)
+
+Werkplaats laag 2 (akkoord Mark 10-11). devloop 0.28.0 is api 0.25.0 met studio 0.38.0 (daarin
+ook `feat/fd-formulier`); render blijft 0.4.2.
+
+- **`GET /api/studio/projecten/:id/model/:profiel`**: de actuele stand van één profiel (bv.
+  `formulierdiagram` van een branch) plus `laatsteVolgnummer`, zodat Imprint de Studio-stores niet
+  hoeft na te bouwen. Blob, ops op `model:<profiel>` en het laatste volgnummer in één REPEATABLE
+  READ-transactie; naspelen door render-svc `POST /materialiseer` (render 0.4.2, al uitgebracht).
+  Een oudere sidecar geeft 502 met reden `sidecar`.
+- **Eén branch per ouder + map**: `POST …/afsplitsen` met een `mapId` geeft `409 {reden:
+  "branch_bestaat", projectId}` als er al een niet-gearchiveerde branch voor die map is. Zo komen
+  "Branch maken" in de Studio en de werkplaats op dezelfde branch uit.
+
+Getest: `go test ./...` slaagt (behalve de EA-test die node_modules nodig heeft), met nieuwe
+integratietests (model-route met een nep-sidecar; branch_bestaat, ook na archiveren).
+
+Uitrol:
+- Fundament: `bitemp-devloop:0.28.0`, door FUNDAMENT. Geen schemawijziging.
+- App: niet nodig.
+
+---
+
+## api 0.24.0 / devloop 0.27.0 (2026-11-10)
+
+Vervolg op de branches en het schrijfkanaal voor de werkplaats (werkplaats-plan §4B, akkoord Mark
+10-11). studio blijft 0.36.0 en render 0.3.9; devloop 0.27.0 is api 0.24.0 met studio 0.36.0.
+
+- **`GET /api/studio/projecten/:id/vergelijk`**: de API stelt basis, branch en ouder samen (elk
+  `{profiel, ops}`) en geeft ze met de `mapId` door aan de render-sidecar (`POST /vergelijk`). Het
+  antwoord gaat door met `main`/`tak: {projectId, laatsteVolgnummer}` erbij. Lezen op branch én
+  ouder. Werkt pas met een render-svc die `/vergelijk` kent (OMNIUM-UI, nog niet uitgebracht);
+  tot dan 502 met reden `sidecar`.
+- **`namens` op `POST …/ops`**: de eindgebruiker voor wie een serviceaccount schrijft (Imprint via
+  `omnium-schrijver`). Alleen van accounts in env `OMNIUM_NAMENS_ACCOUNTS`, anders 403
+  `namens_niet_toegestaan`. `actor` blijft het account; `namens` staat ernaast in `GET …/ops` en
+  SSE. Schema: kolom `studio_project_ops.namens` (ADD COLUMN IF NOT EXISTS).
+
+Getest: `go test ./...` slaagt (behalve de EA-test die node_modules nodig heeft), met nieuwe
+integratietests tegen Postgres (vergelijk met een nep-sidecar; namens voor serviceaccount en
+modelleur).
+
+Uitrol:
+- Fundament: `bitemp-devloop:0.27.0`, door FUNDAMENT, met `OMNIUM_NAMENS_ACCOUNTS=omnium-schrijver`,
+  het account `omnium-schrijver` (rol modelleur, token in de secret) en een toegangsrij `schrijven`
+  op het project Inrichten.
+- App: niet nodig.
+
+---
+
+## api 0.23.0 / devloop 0.26.0 (2026-11-10)
+
+Branchen van een Studio-project, stap 1 (werkplaats-plan §4B, akkoord Mark 09-11). studio blijft
+0.36.0 en render 0.3.9; devloop 0.26.0 is api 0.23.0 met studio 0.36.0.
+
+- **Afgeleide projecten.** Een branch is een eigen project dat van een ouder is afgesplitst, zodat
+  operatielog, SSE, compactie, toegang, export/v3 en render ongewijzigd werken.
+  - `POST /api/studio/projecten/:id/afsplitsen {naam, mapId?, id?}` maakt hem in één transactie met
+    `FOR UPDATE` op de ouder. De blob, `tot_volgnummer` en de staart-ops (met dezelfde volgnummers)
+    komen van de ouder, net als de toegang; wie afsplitst wordt eigenaar.
+  - `GET …/:id/basis` geeft de onveranderlijke basis (`profiel` + `ops`) uit de nieuwe tabel
+    `studio_project_basis`, voor een 3-weg-merge. De compactie raakt hem niet.
+  - Lijst en `GET` tonen `herkomst {ouderProject, basisVolgnummer, mapId, afgesplitstOp,
+    afgesplitstDoor, gearchiveerd}`. De server kent geen mappen: `mapId` is alleen herkomst.
+  - De van de ouder gekopieerde ops tellen niet mee voor `project_in_gebruik`.
+- **`verwachtLaatsteVolgnummer` op `POST …/ops`** (optioneel): 409 `volgnummer_verschoven` als het
+  project verder is. Voor de merge naar de ouder en als revisiecheck per op.
+- Schema: kolommen `ouder_project_id`, `basis_volgnummer`, `map_id`, `gearchiveerd` op
+  `studio_projecten` (ADD COLUMN IF NOT EXISTS) en de tabel `studio_project_basis`.
+
+Nog niet: mergen (`/vergelijk`, `/samenvoegen`, stap 3) en `namens` voor serviceaccounts.
+
+Getest:
+- `go test ./...` slaagt (behalve de EA-test die node_modules nodig heeft), met nieuwe
+  integratietests tegen Postgres: afsplitsen na compactie, basis na compactie van de branch,
+  toegang, verwijderen, 409 op het volgnummer, en afsplitsen terwijl vier clients ops sturen.
+
+Uitrol:
+- Fundament: `bitemp-devloop:0.26.0`, door FUNDAMENT.
+- App: niet nodig.
+
+---
+
+## studio 0.38.0 / render 0.4.2 / devloop 0.27.3 (2026-11-10)
+
+Akkoord Mark 10-11. api blijft 0.24.0; devloop 0.27.3 is api 0.24.0 met studio 0.38.0.
+
+- Studio: *Branch maken…* op een map (biedt een bestaande branch voor die map aan), het
+  e-dienstformulier als FormulierDefinitie, kortere kop voor een conditioneel blok.
+- Render: `POST /materialiseer` — één profiel nagespeeld (blob-deel + de ops op
+  `model:<profiel>`); nodig voor `GET /api/studio/projecten/:id/model/:profiel` van de backend.
+
+Uitrol:
+- App: `bitemp-render-svc:0.4.2` en `viz-frontend:0.38.0` via `update.sh`.
+- Fundament: `bitemp-devloop:0.27.3`, door FUNDAMENT.
+
+---
+
+## studio 0.37.1 / render 0.4.1 / devloop 0.27.2 (2026-11-10)
+
+Patch (akkoord Mark 10-11). De mapvolgorde hangt niet meer van de klok af: na afsplitsen meldde
+*Verschil met MAIN* schijnconflicten op mappen, en clients konden de volgorde verschillend naspelen.
+api blijft 0.24.0; devloop 0.27.2 is api 0.24.0 met studio 0.37.1.
+
+---
+
+## studio 0.37.0 / render 0.4.0 / devloop 0.27.1 (2026-11-10)
+
+Akkoord Mark 10-11. api blijft 0.24.0; devloop 0.27.1 is api 0.24.0 met studio 0.37.0.
+
+- **Branch stap 1**: het Project-menu toont de herkomst van een afgeleid project en *Verschil met
+  MAIN…* (nieuw, gewijzigd, weg, conflict, alleen op MAIN; filter op de map). *Van server
+  ophalen…* noemt "branch van …".
+- **Render 0.4.0**: nieuwe route `POST /vergelijk` (drieweg op de nagespeelde stand), met een eigen
+  grens van 32 MB (`RENDER_SVC_MAX_BYTES_VERGELIJK`). `GET /api/studio/projecten/:id/vergelijk`
+  (api 0.24.0) gebruikt hem; zonder deze sidecar geeft die route 502.
+- **FormulierDefinitie voor e-diensten** (FORMULIERDEFINITIES.md §2.6): `stap`; op een veld
+  `verplicht` (alleen strenger), `key`, `elementId`; vorm `bestand`; `invoegen {formulier}`
+  (sjabloon, opgelost bij het lezen); getypte conditiewaarde. De profiel-round-trip verliest geen
+  eigenschappen meer.
+- **Werkplaats**: herkomst per levering (`generatie`, `studioProjectId`, `totVolgnummer`),
+  traceregels per modelveld, `formulier-neutraal` naast elk formulier.
+
+Uitrol: app (frontend + render), Fundament via FUNDAMENT (devloop 0.27.1 + render 0.4.0).
+
+---
+
+## studio 0.36.0 / render 0.3.9 / devloop 0.25.7 (2026-11-09)
+
+Kleine release voor de demo van 10-11 (akkoord Mark 09-11). api blijft 0.22.3; devloop 0.25.7 is api
+0.22.3 met studio 0.36.0.
+
+- **Inrichtingsartefacten**:
+  - de dossierlijst als artefact (`gzac-case-list-json`, regelset dossier 0.7.0);
+  - het tabblad met widgets in het GZAC-dossier, met de pasfoto-widget (`bron`);
+  - de samenvatting met aanvraagtype, partijen en bijlagen;
+  - een registratietitel per bestandsveld in Open Formulieren;
+  - `bronElementId` = het Studio-id (uuid apart als `bronUuid`);
+  - een bpmn-artefact haalt zijn proces uit het project (`bron.model: "project:<profiel>"`).
+- **BPMN naar GZAC, regelset 0.8.1**: de portaaltaak gaat naar `zaakInitiator`; geen PL-ACTIE bij een
+  taak die alleen procesvariabelen zet.
+- **BPMN-tekening**: tandwiel voor de servicetaak; een taak mag smaller (minimum 90 px) en het
+  selectiekader volgt de getekende vorm.
+- **Render**: dezelfde tekenaar, dus het tandwiel ook in de SVG's.
+
+Uitrol: app (frontend + render), Fundament via FUNDAMENT.
+
+---
+
+## studio 0.35.0 / render 0.3.8 / devloop 0.25.6 (2026-11-08)
+
+Release voor de demo van 10-11 (akkoord Mark 08-11). api blijft 0.22.3; devloop 0.25.6 is api
+0.22.3 met studio 0.35.0.
+
+- **BPMN naar GZAC, regelset `bpmn-naar-gzac` 0.8.0**: het generieke beoordelen met berichten.
+  - Een werpend bericht wekt een wachtend proces (`correlate()`) of start er een.
+  - De berichtnaam kan een variabele zijn.
+  - Een taak kan vaste procesvariabelen zetten.
+  - Een pool als deelnemer (Klantportaal) is documentatie.
+  - Een gebruikerstaak kan een portaaltaak worden (`create-portaaltaak`).
+  
+  Zie docs/TRANSFORMATIES.md.
+- **Call activity**: dikke rand en ⊞; variabelen erheen en terug (`camunda:in`/`camunda:out`, regelset 0.7.0).
+- **Studio**:
+  - het domein komt uit het package (alleen-lezen bij GE en relatie);
+  - geen "0.5 preview"-strook meer;
+  - een tabnaam is cursief zolang een wijziging nog niet op de server staat.
+- **Render**: `/export/v3` gebruikt dezelfde domeinafleiding.
+
+Uitrol: app (frontend + render), Fundament via FUNDAMENT.
+
+---
+
+## api 0.22.3 / devloop 0.25.5 (2026-11-08)
+
+Patch voor de startup-rebuild (devloop); studio blijft 0.34.1 en render 0.3.7.
+
+- **Een nieuwe pod start weer mét de gebouwde domeinen.** De startup-rebuild genereerde alle
+  domeinen van `gebouwde_domeinen` opnieuw uit het model, ook het standaardpakket. Op cg-test
+  kwam `ide_bestanden` zo uit het Studio-model, en dat past niet bij de handgeschreven handlers.
+  De build faalde, en elke nieuwe pod startte zonder inrichting. Nu:
+  - elk domein op de lijst draagt de vlag `gegenereerd`;
+  - de startup-rebuild genereert van het standaardpakket alleen de domeinen met die vlag;
+  - een lijst van vóór deze release (zonder vlaggen) genereert van het standaardpakket alleen
+    `register`;
+  - een project-rebuild zonder lijst neemt van het standaardpakket ook alleen `register` mee.
+  
+  Zie DEVLOOP.md §"Standaardpakket bij de startup-rebuild".
+
+Getest:
+- `go test ./...` slaagt, met nieuwe tests voor de keuze en de opslag van de vlag.
+- Proef in een verse devloop-container: een model met een niet-passend ide-bestanden, een rebuild
+  van een proefdomein, daarna een nieuwe container op dezelfde database. De startup-rebuild sloeg
+  het standaardpakket over, de build slaagde en het proefdomein antwoordde.
+
+Uitrol:
+- Fundament: `bitemp-devloop:0.25.5`, door FUNDAMENT. Versie 6 op cg-test start daarmee goed,
+  zonder nieuwe rebuild.
+- App: niet nodig.
+
+---
+
+## api 0.22.2 / devloop 0.25.4 (2026-11-08)
+
+Patch voor codegen; studio blijft 0.34.1 en render 0.3.7.
+
+- **Een meerregelige beschrijving breekt de build niet meer.** Codegen zette een beschrijving uit
+  de Studio als `// <Type> — <beschrijving>` in de code. De regel na een regelovergang werd dan
+  code: `non-declaration statement outside function body`, bij de rebuild van Inrichten op cg-test.
+  `goCommentaar` zet nu `// ` voor elke volgende regel. Dat geldt voor entiteiten, GE's,
+  relaties, datatypes en de bestandskop (CODEGEN.md §7.3g).
+
+Getest: `go test ./...` slaagt. De nieuwe test `gen_commentaar_test.go` parseert alle gegenereerde
+bronnen met een beschrijving met regelovergangen, een lege regel en een apostrof. Zonder de fix
+faalt die test zoals op cg-test.
+
+Uitrol: Fundament `bitemp-devloop:0.25.4`, door FUNDAMENT. App is niet nodig, want alleen codegen
+verandert.
+
+---
+
+## studio 0.34.1 / render 0.3.7 / devloop 0.25.3 (2026-11-08)
+
+Patch voor de rebuild van het project Inrichten vóór de demo (akkoord Mark 08-11). api blijft
+0.22.1; devloop 0.25.3 is api 0.22.1 met studio 0.34.1.
+
+- **V3-export: `doelEntiteit` = de naam van het doel** (FUNDAMENT 08-11). Na een hernoeming
+  verschillen element-id en naam; de export zette het id, zodat de relatie (GpkKaartAanvraag →
+  Gehandicaptenparkeerkaartaanvraag) naar een niet-bestaande entiteit wees. Raakt
+  `/export/v3` in de render-sidecar en dus `GET /api/studio/projecten/:id/v3`.
+- Verder in deze Studio: de inrichtingsexport uit een Studio-project en de referentielijst als
+  veldtype in de lezer (zie `web/vite/CHANGELOG.md`, docs/TRANSFORMATIES.md §11.16).
+
+Uitrol: app (frontend + render), Fundament via FUNDAMENT.
+
+---
+
+## api 0.22.1 / devloop 0.25.2 (2026-11-08)
+
+Patch voor de nieuwe richting van de items-relatie (plan 2026-11-07 Referentielijst-instanties,
+§1). Die staat nu op het referentielijst-item en wijst naar Referentielijst. Nodig voor de rebuild
+van het project Inrichten op cg-test vóór de demo (akkoord Mark 08-11). Studio blijft 0.34.0,
+render 0.3.6.
+
+- **Eigen tabel `<item>_<relatie>`** voor zo'n relatie, bijvoorbeeld
+  `aanvraagtypedefinitie_aanvraagtype` met `_data`, `_aanvang` en `_einde`.
+  - Marks naamregel geeft de relatie de naam van het oude item (Aanvraagtype naast
+    AanvraagtypeDefinitie). Met tabel = relatienaam hergebruikte de nieuwe relatietabel de tabel
+    van de oude entiteit, mét haar rijen.
+  - De Go-typenaam blijft de relatienaam.
+  - De oude richting (bijvoorbeeld `landenlijstland`) verandert niet.
+- **Niet meer onder Referentielijst.** Codegen hing de relatie ook onder Referentielijst
+  (`VoegOnderliggendGEToe`). Daar koppelde hij via `<item>_id = referentielijst.id`, dus met de
+  rijen van het verkeerde item.
+
+Getest:
+- `go test ./...` slaagt, met een nieuwe codegen-test voor beide richtingen.
+- Proef in een eigen devloop-container: eerst de oude entiteit Aanvraagtype met 3 rijen, daarna een
+  rebuild naar AanvraagtypeDefinitie met de relatie Aanvraagtype.
+  - De oude tabel bleef onaangeroerd.
+  - Een Referentielijst-record en twee items met lidmaatschap registreren werkte.
+  - `GET /full/<item>/:id` toont `referentielijst_id`.
+  - Referentielijst toont geen vreemde leden.
+- Zie CODEGEN.md §8.
+
+Nog niet gebouwd (plan §8):
+- de seed en binding van instanties;
+- de controle dat het lidmaatschap het gebonden record raakt (33.4);
+- de opties-route voor een `$ref` naar zo'n relatie.
+
+Uitrol:
+- Fundament: `bitemp-devloop:0.25.2`, door FUNDAMENT.
+- App: niet nodig, want alleen codegen verandert. `bitemp-go-api:0.22.1` staat wel op Hub.
+
+---
+
+## studio 0.34.0 / render 0.3.6 / devloop 0.25.1 (2026-11-08)
+
+Samen uitgebracht met api 0.22.0 (hieronder, nu pas gepusht). Geen Go-wijzigingen; devloop 0.25.1
+is api 0.22.0 met de Studio van 0.34.0. Details: `web/vite/CHANGELOG.md`.
+
+- **Studio:** elementen uit een andere taal op een diagram; koppelingen (kruisverbanden) als
+  dependency-lijnen met een bewerkbare soortenlijst per project (`koppelsoorten` in de
+  project-JSON, sync-operatie `kruis/zetSoorten`); leesrichtingspijl langs de lijn; Delete is één
+  undo-stap; gerelateerde elementen toevoegen; een referentielijst als veldtype (plan
+  Referentielijst-instanties §8, deel 1: `$ref` = de items-relatie, overgang via de item-entiteit;
+  bestaande `$ref`-velden worden bij het laden omgezet); de assistent en de MCP wijzigen velden
+  (verplicht, type, naam) en laten sequence-berichten niet meer samenvouwen (AI-3); SHACL-profiel
+  (preview) en ODRL AssetCollection (M2).
+- **Render 0.3.6:** dezelfde tekenaar als de Studio (leesrichtingspijl, `$ref`-labels).
+- **Let op:** de backend-kant van de referentielijst-verwijzing (opties-route voor een
+  items-relatie, codegen-controle, registratiecontrole §33.4) volgt nog.
+
+## api 0.22.0 / devloop 0.25.0 (2026-11-07)
+
+Het register heeft een eigen, expliciete domeinenlijst (besluit Mark 07-11). Het Studio-model mag
+meer domeinen hebben dan er gegenereerd worden. Studio blijft 0.33.0, render 0.3.5.
+
+- **Domeinkeuze bij `POST /admin/rebuild`:**
+  - `domeinen`: een lijst namen, of `{domein, prefix}`;
+  - `alle_domeinen: true`;
+  - een Studio-project zonder lijst bouwt de *bestaande* domeinen (in het register én in het
+    model).
+- **`precies: true`** maakt de lijst de samenstelling van het register. Andere domeinen gaan
+  eruit: hun bestanden en init-aanroepen. Het standaardpakket blijft altijd staan: beheer,
+  configuratie, financieel, gegevenstypen, ide_bestanden en register.
+  - Wijst een overgebleven domein nog naar een weggelaten type, tabel of datatype, dan weigert de
+    rebuild met 422, reden `verwijzingen`, met de plek erbij. Op dit moment geldt dat voor
+    register → AdellijkeTitel (np-loc).
+- **`schema_versies.gebouwde_domeinen`:** elke actieve versie onthoudt haar domeinen. De
+  startup-rebuild bouwt precies die lijst, zodat een verse container geen ingebakken domeinen
+  terugbrengt. `GET /admin/schema/versies` toont de lijst en ook `bron_project_*`; die
+  herkomstvelden ontbraken sinds 0.21.0.
+- **Opruimen van achtergebleven tabellen** (alleen devloop, met het beheerwachtwoord):
+  - `GET /admin/wees-tabellen` en `POST /admin/wees-tabellen/opruimen {tabellen}`;
+  - alleen tabellen van types die niet meer in de MetaRegistry staan, die leeg zijn en waar geen
+    wijzigingen naar verwijzen;
+  - de lijst moet gelijk zijn aan het overzicht;
+  - één `DROP` zonder CASCADE.
+- **Devloop-image:** bewaart `/app/_image/model` als onveranderlijke referentie.
+- **GitAdres** is een algemeen datatype in gegevenstypen, met een controleregel voor https, ssh,
+  git en gebruiker@host:pad. Het stond in CG; inrichting gebruikt het ook.
+- **Codegen** (voorbereiding op gegevenstypen uit het model, CODEGEN.md §7.3f):
+  - `ExterneReferentie` en alle weergavevelden gaan mee;
+  - het domein gegevenstypen krijgt een canonieke registry die vervangt in plaats van toevoegt;
+  - simulatie export → codegen: 0 verschillen, ronde 2 byte-gelijk.
+  Zolang een rebuild gegevenstypen niet expliciet noemt, blijft het handgemaakte bestand staan.
+
+Getest:
+- `go test ./...` slaagt (de EA-test draait met node).
+- Alle 1443 JS-tests slagen.
+- E2E in een eigen devloop-container:
+  - de weigering op verwijzingen werkt;
+  - `precies` met [CG, np-loc, org-geo] haalde 68 tabellen van drie domeinen weg; de zelftest en
+    de databaseproef slaagden;
+  - een verse container bouwde dezelfde lijst;
+  - het opruimen weigerde een verkeerde lijst (409) en ruimde de goede op (349 → 281 tabellen).
+
+Uitrol:
+- Image `bitemp-go-api:0.22.0`, daarna `./update.sh` op app. De kolom `gebouwde_domeinen` komt er
+  bij het opstarten bij.
+- Op app verandert er niets: geen lijst betekent additief, zoals voorheen.
+- Fundament: `bitemp-devloop:0.25.0`. Om de demodomeinen uit cg-test te halen: een rebuild met
+  `domeinen` en `precies: true`, daarna de wees-tabellen opruimen (DEVLOOP.md §"Domeinen van het
+  register").
+
+---
+
+## api 0.21.1 / devloop 0.24.14 (2026-11-07)
+
+Patch voor twee fouten die FUNDAMENT op cg-test vond. Studio blijft 0.33.0, render 0.3.5.
+
+- **Een veld dat uit het model verdween, brak elke nieuwe opvoer van dat type.** Een additieve
+  rebuild laat de kolom van zo'n veld bewust staan, want de waarden zijn historie. `INSERT …
+  RETURNING *` gaf hem dan terug, en bun weigerde: `Artefact_ArtefactInhoud_Data does not have
+  column "formaat"` (500, na schema-versie 3/4). Nu:
+  - de database draait met `bun.WithDiscardUnknownColumns()`;
+  - dbsetup maakt een vervallen kolom die NOT NULL is zonder standaardwaarde nullable, bij het
+    opstarten en verliesvrij;
+  - elke vervallen kolom wordt gelogd (`[dbsetup] vervallen kolom …`).
+  Er wordt niets weggegooid; opruimen met `DROP COLUMN` blijft een bewuste beheerdersstap
+  (CODEGEN.md §7.3e).
+- **De upgrade naar 0.24.13 gaf ongeveer twee minuten uitval.** De startup-rebuild las
+  `schema_versies` met alle kolommen van het model, vóór de migratie die `bron_project_id`
+  toevoegt. Dat gaf "column does not exist", waarna de ingebakken code startte en het register
+  404 gaf. De laders lezen nu alleen `id`, `schema_json` en `status` (DEVLOOP.md
+  §Startup-rebuild).
+
+Getest: `go test ./...` groen. Twee nieuwe proeven tegen PostgreSQL spelen beide gevallen na:
+- een tabel met een vervallen `formaat VARCHAR NOT NULL`: de insert lukt en de oude waarde blijft;
+- een `schema_versies` zonder de nieuwe kolommen: de oude code gaf de fout van cg-test, de nieuwe
+  laadt de actieve versie.
+
+Uitrol: image `bitemp-go-api:0.21.1`, daarna `./update.sh` op app. Geen migratie en geen nieuwe
+instellingen. Fundament: `bitemp-devloop:0.24.14`, uitrol door FUNDAMENT.
+
+---
+
 ## api 0.21.0 / studio 0.33.0 / render 0.3.5 (2026-11-07)
 
 Het Studio-project wordt de bron van het register (besluit Mark 07-11: "het model is de bron voor
