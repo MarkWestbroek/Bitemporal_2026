@@ -43,7 +43,9 @@ func voorbeeldRecord(t *testing.T) any {
 }
 
 func verzoek(s toegang.Subject) toegang.Verzoek {
-	return toegang.Verzoek{Subject: s, Handeling: "bekijken", Peilmoment: time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC)}
+	// Het doel van de testbeleiden: "Doel: dienstverlening" in de kop is een binding op elke toestemming.
+	return toegang.Verzoek{Subject: s, Handeling: "bekijken", Peilmoment: time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC),
+		Aanvraag: map[string]any{"doel": "dienstverlening"}}
 }
 
 // paden geeft de veldpaden van de niet-technische bladeren in een (gesnoeid) record.

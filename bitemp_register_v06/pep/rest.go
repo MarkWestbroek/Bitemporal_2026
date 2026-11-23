@@ -40,7 +40,7 @@ var ResiduNaarSQL func(query *bun.SelectQuery, meta model.TypeMeta, f toegang.Fo
 func BeoordeelREST(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, vol bool) (*Oordeel, error) {
 	beeld := afbeelder.REST(meta, vol, c.Request.URL.Query())
 	v := verzoekUit(c)
-	ss := b.Subschema(v.Subject, v.Handeling, v.Peilmoment)
+	ss := b.SubschemaVoor(v)
 	o := &Oordeel{Beeld: beeld}
 
 	for _, p := range beeld.Paden {

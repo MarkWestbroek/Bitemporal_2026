@@ -64,7 +64,7 @@ func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, 
 		}
 		return w, true
 	}
-	return &recordFilter{sub: b.Subschema(basis.Subject, basis.Handeling, basis.Peilmoment), v: v, cache: map[string]bool{}, oordeel: o, dekt: dekt}
+	return &recordFilter{sub: b.SubschemaVoor(basis), v: v, cache: map[string]bool{}, oordeel: o, dekt: dekt}
 }
 
 func (f *recordFilter) mag(pad string) bool {
@@ -253,7 +253,7 @@ func MagKolom(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, kolom stri
 		return b.Standaard == "toestaan"
 	}
 	v := verzoekUit(c)
-	return b.Subschema(v.Subject, v.Handeling, v.Peilmoment).BeslisMet(v, pre+"."+kolom).Toegestaan
+	return b.SubschemaVoor(v).BeslisMet(v, pre+"."+kolom).Toegestaan
 }
 
 // ToegestaneKolommen beperkt een lijst kolommen tot wat het subject mag bekijken.
@@ -317,5 +317,5 @@ func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, r
 // MagPadCtx: mag het subject dit registerpad bekijken (voor filterargumenten)?
 func MagPadCtx(ctx context.Context, b *toegang.Bundel, pad string) bool {
 	v := verzoekUitContext(ctx)
-	return b.Subschema(v.Subject, v.Handeling, v.Peilmoment).BeslisMet(v, pad).Toegestaan
+	return b.SubschemaVoor(v).BeslisMet(v, pad).Toegestaan
 }

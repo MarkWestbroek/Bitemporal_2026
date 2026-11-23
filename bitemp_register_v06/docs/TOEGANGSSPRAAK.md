@@ -82,22 +82,31 @@ Beleid "Inzage naam bij schuldhulp".
 ```
 
 Wat de API er vandaag mee doet (de bundel draait als proef, alleen met `TOEGANG_BUNDEL` bij
-het starten): wie de rol *schuldhulpverlener* in zijn inlogtoken heeft, ziet bij het lezen de
-namen van personen van wie de achternaam met A begint; de andere namen worden weggesnoeid.
-Het verbod op exporteren en de plicht om te loggen staan in de bundel, maar de API dwingt ze
-nog niet af. Het doel staat alleen als kopregel en niet als voorwaarde in de regel: de API
-geeft het doel van de aanvraag nog niet door, dus een voorwaarde erop zou nooit waar zijn.
+het starten): wie de rol *schuldhulpverlener* in zijn inlogtoken heeft **en** het doel
+*schuldhulpverlening* in de header `X-Omnium-Doel` meestuurt, ziet bij het lezen de namen van
+personen van wie de achternaam met A begint; de andere namen worden weggesnoeid. Zonder dat doel
+(of met een ander) geldt de toestemming niet: 403. Het verbod op exporteren en de plicht om te
+loggen staan in de bundel, maar de API dwingt ze nog niet af.
 
 > **`Doel:` in de kop is een binding** (besluit Mark 20-11). Elke toestemming van het beleid
 > geldt alleen voor een aanvraag met dat doel (AVG-doelbinding); een verbod geldt ongeacht het
-> doel. `Grondslag:` is daarentegen een vermelding. De ODRL-export schrijft de binding zo
-> (`odrl:purpose` als verfijning op elke toestemming).
+> doel (een doelvoorwaarde op een verbod zou het ruimer maken). `Grondslag:` is daarentegen een
+> vermelding. De ODRL-export schrijft de binding zo (`odrl:purpose` als verfijning op elke
+> toestemming), en de bundel ook: `compileerBundel` zet `aanvraag.doel eq <doel>` vooraan op elke
+> toestemming, niet dubbel als de regel dezelfde voorwaarde al heeft (`bundel.js`,
+> `metDoelbinding`).
 >
-> **De API toetst het nog niet.** Het doel van de aanvraag komt binnen als **header** (besluit
-> Mark 20-11); dat bouwt de sessie die de uitvoering doet, samen met de verzoekzijde. Daarbij
-> schrijft de bundel het doel uit als `aanvraag.doel eq <doel>` op elke toestemming, zonder
-> dubbeling als de regel dezelfde voorwaarde al heeft. Tot dan meldt *Exporteer beleidsbundel*
-> dat de bundel op dit punt ruimer is, en werkt dit voorbeeld in de API zonder doeltoets.
+> **Het doel van de aanvraag** komt binnen als header **`X-Omnium-Doel`** (besluit Mark 20-11;
+> `pep.DoelHeader`), op REST en GraphQL; ook in de CORS-lijst. De waarde is dezelfde tekst als in
+> het beleid (`schuldhulpverlening`, geen code of IRI); hoofdletters en randspaties tellen niet,
+> niet-ASCII mag procent-gecodeerd. Zonder header is het doel onbekend: een toestemming die het
+> vraagt telt niet, een verbod dat het noemt geldt wel (drieweg). Het subschema van de PDP cachet
+> per subject **en doel** (`Bundel.SubschemaVoor`), zodat een doel in de kop de beslissingen niet
+> per record maakt. Voorbeeld:
+>
+> ```
+> curl -H "X-Omnium-Doel: schuldhulpverlening" http://localhost:8082/full/natuurlijk_personen
+> ```
 
 ### Taaleigenschappen (voor de auteur)
 

@@ -21,6 +21,8 @@ package pep
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -92,11 +94,47 @@ func subjectUitClaims(claims *middleware.JWTClaims) toegang.Subject {
 // beleid is "nu"; het formele peiltijdstip van de query (?peiltijdstip=) gaat over de data,
 // niet over welk beleid nu geldt.
 func verzoekUit(c *gin.Context) toegang.Verzoek {
-	return toegang.Verzoek{Subject: SubjectUit(c), Handeling: "bekijken", Peilmoment: time.Now()}
+	return toegang.Verzoek{Subject: SubjectUit(c), Handeling: "bekijken", Peilmoment: time.Now(), Aanvraag: AanvraagUitHeaders(c.Request.Header)}
 }
 
 func verzoekUitContext(ctx context.Context) toegang.Verzoek {
-	return toegang.Verzoek{Subject: SubjectUitContext(ctx), Handeling: "bekijken", Peilmoment: time.Now()}
+	a, _ := ctx.Value(aanvraagSleutel{}).(map[string]any)
+	return toegang.Verzoek{Subject: SubjectUitContext(ctx), Handeling: "bekijken", Peilmoment: time.Now(), Aanvraag: a}
+}
+
+// DoelHeader draagt het doel van de aanvraag (besluit Mark 20-11-2026): de waarde voor
+// "het doel van de aanvraag" in een voorwaarde en voor de binding van `Doel:` in de kop van een
+// beleid (bundel.js, metDoelbinding). Dezelfde spelling als in het beleid ("schuldhulpverlening");
+// de PDP vergelijkt tekst zonder hoofdletters en randspaties. Niet-ASCII mag procent-gecodeerd
+// (RFC 3986), zoals in een URL. Zonder header is het doel onbekend: een toestemming die het
+// vraagt telt dan niet, een verbod dat het noemt geldt wel (drieweg, toegang/residu.go).
+const DoelHeader = "X-Omnium-Doel"
+
+type aanvraagSleutel struct{}
+
+// AanvraagUitHeaders leest de kenmerken van de aanvraag uit de headers (nu alleen het doel);
+// nil als er geen zijn.
+func AanvraagUitHeaders(h http.Header) map[string]any {
+	doel := strings.TrimSpace(h.Get(DoelHeader))
+	if doel == "" {
+		return nil
+	}
+	if strings.Contains(doel, "%") {
+		if ontcijferd, err := url.PathUnescape(doel); err == nil {
+			doel = strings.TrimSpace(ontcijferd)
+		}
+	}
+	return map[string]any{"doel": doel}
+}
+
+// MetAanvraag zet de kenmerken van de aanvraag uit de headers in de context, voor de paden die
+// alleen een context krijgen (GraphQL: dynql/handler.go).
+func MetAanvraag(ctx context.Context, h http.Header) context.Context {
+	a := AanvraagUitHeaders(h)
+	if a == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, aanvraagSleutel{}, a)
 }
 
 // Weiger schrijft het 403-antwoord van de PEP.

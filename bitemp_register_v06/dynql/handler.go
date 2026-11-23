@@ -120,7 +120,8 @@ func voerDocumentUit(c *gin.Context, schema *graphql.Schema, doc *ast.Document, 
 		c.JSON(http.StatusOK, &graphql.Result{Errors: vr.Errors})
 		return
 	}
-	ctx := c.Request.Context()
+	// Kenmerken van de aanvraag (het doel, header X-Omnium-Doel) voor de PEP en de resolvers.
+	ctx := pep.MetAanvraag(c.Request.Context(), c.Request.Header)
 	var oordeel *pep.Oordeel
 	if b := pep.Actief(); b != nil && pep.VoorafActief() && !bevatMutatie(doc) && !isIntrospectie(doc) {
 		o, err := pep.BeoordeelGraphQL(ctx, b, schema, doc, variabelen, operationName)

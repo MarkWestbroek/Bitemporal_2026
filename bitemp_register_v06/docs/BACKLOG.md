@@ -2180,5 +2180,9 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   Gedragsverandering: `/full`-detail zonder iets toegestaans is 403 (was 404).
 - [ ] Nog open uit het plan: residu op de relatie-resolvers van GraphQL (heen/terug) en op de platte GE-/data-routes
   (geen entiteitstabel); twee velden van de betrokkene in één vergelijking; tekstoperatoren naar SQL. Zie het plan §3–4.
+- [x] **Doel van de aanvraag** (besluit Mark 20-11, gebouwd 21-11): header `X-Omnium-Doel` →
+  `Verzoek.Aanvraag["doel"]` (REST en GraphQL); `Doel:` in de kop is een binding op elke toestemming
+  (`bundel.js` `metDoelbinding`); het subschema cachet per subject en doel (`SubschemaVoor`).
+  Nog open: andere kenmerken van de aanvraag (grondslag), kenmerken van de aanvrager buiten rol.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.

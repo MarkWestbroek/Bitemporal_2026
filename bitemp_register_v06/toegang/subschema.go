@@ -1,6 +1,7 @@
 package toegang
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -64,14 +65,17 @@ func (b *Bundel) Subschema(s Subject, handeling string, moment time.Time) *Subsc
 	if moment.IsZero() {
 		moment = time.Now()
 	}
-	profiel := b.profiel(s, handeling, moment)
+	return b.subschemaMet(b.profiel(s, handeling, moment), Verzoek{Subject: s, Handeling: handeling, Peilmoment: moment})
+}
+
+func (b *Bundel) subschemaMet(profiel string, basis Verzoek) *Subschema {
 	if ss, ok := b.subschemas.Load(profiel); ok {
 		return ss.(*Subschema)
 	}
 	ss := &Subschema{
 		bundel:  b,
 		profiel: profiel,
-		basis:   Verzoek{Subject: s, Handeling: handeling, Peilmoment: moment},
+		basis:   basis,
 		paden:   map[string]PadBesluit{},
 	}
 	if b.aantalSub.Load() >= maxSubschemas {
@@ -83,6 +87,29 @@ func (b *Bundel) Subschema(s Subject, handeling string, moment time.Time) *Subsc
 		b.aantalSub.Add(1)
 	}
 	return act.(*Subschema)
+}
+
+// SubschemaVoor geeft het subschema voor dit verzoek: als Subschema, maar met het doel van de
+// aanvraag (Aanvraag["doel"], header X-Omnium-Doel) in het profiel. Een voorwaarde over het doel
+// staat dan binnen het profiel vast — ook als er geen doel is opgegeven (onbekend: een
+// toestemming die het vraagt telt niet) — en maakt een pad niet voorwaardelijk. Zo blijft een
+// beleid met `Doel:` in de kop (een binding op elke toestemming) definitief per subject en doel.
+// Andere kenmerken van de aanvraag (tijdstip, grondslag) blijven verzoekcontext.
+func (b *Bundel) SubschemaVoor(v Verzoek) *Subschema {
+	moment := v.Peilmoment
+	if moment.IsZero() {
+		moment = time.Now()
+	}
+	doel, heeftDoel := v.Aanvraag["doel"]
+	profiel := b.profiel(v.Subject, v.Handeling, moment) + "|doel="
+	basis := Verzoek{Subject: v.Subject, Handeling: v.Handeling, Peilmoment: moment, doelVast: true}
+	if heeftDoel {
+		profiel += normaliseer(fmt.Sprint(doel))
+		basis.Aanvraag = map[string]any{"doel": doel}
+	} else {
+		profiel += "-"
+	}
+	return b.subschemaMet(profiel, basis)
 }
 
 // profiel: datum | handeling | anoniem | kenmerk=waarden (alleen de kenmerken die het beleid

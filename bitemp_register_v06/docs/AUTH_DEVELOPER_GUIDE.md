@@ -668,7 +668,10 @@ Toegangsspraak-beleidsbundel** (`omnium-toegangsbundel/1`, zie `docs/TOEGANGSSPR
 | `/registraties`, `/wijzigingen`, `/full/registraties`, bestanden, `max-id`, `secondaire-ids` | alleen ingelogd (tussenstap; nog geen beleid per veld) |
 
 Subject: anoniem zonder geldige cookie; anders kenmerk `rol` (met hiërarchie: admin ⊃ editor ⊃
-viewer) en `gebruikersnaam`. Met `AUTH_ENABLED=false` is dus iedereen anoniem. Een kapotte of
+viewer) en `gebruikersnaam`. Met `AUTH_ENABLED=false` is dus iedereen anoniem. Aanvraag: het doel
+uit de header **`X-Omnium-Doel`** (sinds 21-11, besluit Mark 20-11); een beleid met `Doel:` in de
+kop geeft zonder dat doel (of met een ander) geen toestemming — zie `docs/TOEGANGSSPRAAK.md`
+§Voorbeeld. Andere kenmerken van de aanvraag (grondslag, …) geeft de API nog niet door. Een kapotte of
 onleesbare bundel stopt de start (fail-closed). Bekende beperkingen staan in het plan
 `docs/plans/2026-10-12 Toegang op beleid — PAP, PDP en PEP (plan).md` §6.
 ## 8. Rollen en hiërarchie

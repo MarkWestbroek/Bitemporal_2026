@@ -39,10 +39,7 @@ function compileer(naam) {
 for (const naam of ["np-loc-demo", "openbaar", "open-tenzij", "toestemming-wint", "cg-portfolio"]) {
   test(`bundel ${naam} = testdata/toegang/${naam}.bundel.json`, () => {
     const { bundel, meldingen } = compileer(naam);
-    // Een beleid met Doel: krijgt alleen de melding dat de API het doel (een binding) nog niet toetst.
-    const doelMelding = (m) => /^Het doel in de kop \(".+"\) wordt in de API nog niet getoetst/.test(m);
-    assert.deepEqual(meldingen.filter((m) => !doelMelding(m)), []);
-    assert.equal(meldingen.some(doelMelding), Boolean(bundel.beleid.doel));
+    assert.deepEqual(meldingen, []);
     assert.equal(bundel.formaat, BUNDEL_FORMAAT);
     const bestand = path.join(MAP, `${naam}.bundel.json`);
     if (process.env.BIJWERKEN || !existsSync(bestand)) {
@@ -55,7 +52,8 @@ for (const naam of ["np-loc-demo", "openbaar", "open-tenzij", "toestemming-wint"
 test("betrokkene-paden worden volledig opgelost binnen de entiteit van de regel", () => {
   const { bundel } = compileer("np-loc-demo");
   const regel = bundel.regels.find((r) => r.id === "inzage-eigen-stadsdeel");
-  assert.deepEqual(regel.voorwaarden.links, {
+  // Eerst de binding aan het doel uit de kop (toestemming), dan de eigen voorwaarde van de regel.
+  assert.deepEqual(regel.voorwaarden.en[1].links, {
     anker: "betrokkene",
     pad: "NatuurlijkPersoon.woonlocatie.gebiedsligging.wijkaanduiding.wijk",
   });
@@ -111,4 +109,30 @@ test("superpolicy: Standaard en Bij conflict — bundel, ODRL en round-trip", ()
   const fout = parseBeleid('Beleid "x".\n  Bij conflict: wie het eerst komt.\n');
   assert.equal(fout.ok, false);
   assert.match(fout.fouten[0].bericht, /Onbekende conflictregel/);
+});
+
+test("Doel: in de kop is een binding op elke toestemming, niet op een verbod, en niet dubbel", () => {
+  const p = parseBeleid(`Beleid "x".
+  Doel: "schuldhulpverlening".
+
+  Regel "met eigen doelvoorwaarde".
+    Een kassier mag de achternaam van de namen van een natuurlijk persoon bekijken
+    als aan alle volgende voorwaarden is voldaan:
+      - het doel van de aanvraag is "schuldhulpverlening";
+      - de achternaam van de namen van de betrokkene begint met "A".
+
+  Regel "zonder voorwaarde".
+    Een kassier mag de achternaam van de namen van een natuurlijk persoon bekijken.
+
+  Regel "verbod".
+    Een kassier mag de achternaam van de namen van een natuurlijk persoon niet exporteren.
+`);
+  assert.ok(p.ok, JSON.stringify(p.fouten));
+  const { bundel } = compileerBundel(resolveerBeleid(p.beleid, index).beleid, { index });
+  const binding = { links: { anker: "aanvraag", pad: "doel" }, op: "eq", rechts: { waarde: "schuldhulpverlening", type: "tekst" } };
+  const [eigen, zonder, verbod] = bundel.regels;
+  assert.equal(eigen.voorwaarden.en.filter((d) => JSON.stringify(d) === JSON.stringify(binding)).length, 1, "niet dubbel");
+  assert.deepEqual(zonder.voorwaarden, binding);
+  assert.equal(verbod.voorwaarden, null, "een verbod krijgt geen doelvoorwaarde (dat zou het ruimer maken)");
+  assert.equal(bundel.beleid.doel, "schuldhulpverlening");
 });

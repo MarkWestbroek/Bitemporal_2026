@@ -5,6 +5,7 @@ package pep_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -57,11 +58,20 @@ func bundelVan(t *testing.T, json string) *toegang.Bundel {
 	return b
 }
 
+// ctxMet: een verzoek met deze rol en het doel van de testbeleiden (header X-Omnium-Doel).
 func ctxMet(rol string) context.Context {
-	if rol == "" {
-		return context.Background()
+	return ctxMetDoel(rol, "dienstverlening")
+}
+
+func ctxMetDoel(rol, doel string) context.Context {
+	ctx := context.Background()
+	if doel != "" {
+		ctx = pep.MetAanvraag(ctx, http.Header{pep.DoelHeader: {doel}})
 	}
-	return middleware.MetClaims(context.Background(), &middleware.JWTClaims{Gebruikersnaam: "test", Rol: rol})
+	if rol == "" {
+		return ctx
+	}
+	return middleware.MetClaims(ctx, &middleware.JWTClaims{Gebruikersnaam: "test", Rol: rol})
 }
 
 func parse(t *testing.T, doc string) *ast.Document {
@@ -289,5 +299,17 @@ func BenchmarkBeoordeelGraphQL(b *testing.B) {
 		if _, err := pep.BeoordeelGraphQL(ctx, bundel, s, d, nil, ""); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// Zonder doel (header X-Omnium-Doel) geldt geen toestemming met een doelbinding: 403 vooraf.
+func TestBeoordeelZonderDoelWeigert(t *testing.T) {
+	s := schema(t)
+	b := bundelUit(t, "openbaar")
+	doc := parse(t, `{ natuurlijk_personen(limit: 2) { namen { achternaam } } }`)
+	_, err := pep.BeoordeelGraphQL(ctxMetDoel("", ""), b, s, doc, nil, "")
+	var w *pep.Weigering
+	if !errors.As(err, &w) {
+		t.Fatalf("verwacht een weigering zonder doel, kreeg %v", err)
 	}
 }

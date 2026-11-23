@@ -165,7 +165,7 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 		return o, nil // schrijfpad: fase 2; het vangnet blijft aan (volledig = false)
 	}
 	v := verzoekUitContext(ctx)
-	ss := b.Subschema(v.Subject, v.Handeling, v.Peilmoment)
+	ss := b.SubschemaVoor(v)
 
 	// Zijkanaal dicht: filteren op wat je niet mag zien is een vraag over die waarde.
 	for _, p := range beeld.Paden {

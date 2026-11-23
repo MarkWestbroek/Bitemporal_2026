@@ -29,6 +29,9 @@ type Verzoek struct {
 	// alleen het subschema (subschema.go) zet de pointer, om te weten welke beslissingen
 	// zonder verzoekcontext definitief zijn.
 	afhankelijk *bool
+	// doelVast: het doel van de aanvraag hoort bij het profiel van het subschema (SubschemaVoor);
+	// een voorwaarde over het doel maakt een beslissing dan niet voorwaardelijk.
+	doelVast bool
 }
 
 func (v Verzoek) meldAfhankelijk() {
@@ -262,9 +265,13 @@ func waarden(t *Term, v Verzoek) ([]any, bool) {
 		}
 		return uit, true
 	case "aanvraag":
-		// Alles uit de aanvraag (ook het tijdstip) is verzoekcontext: niet cachebaar.
-		v.meldAfhankelijk()
+		// Alles uit de aanvraag (ook het tijdstip) is verzoekcontext: niet cachebaar — behalve
+		// het doel als het subschema per doel gecachet wordt (SubschemaVoor, besluit Mark 20-11:
+		// Doel: in de kop is een binding op elke toestemming, dus raakt het bijna elk pad).
 		sleutel := t.Pad
+		if !(sleutel == "doel" && v.doelVast) {
+			v.meldAfhankelijk()
+		}
 		if sleutel == "" {
 			return nil, false
 		}

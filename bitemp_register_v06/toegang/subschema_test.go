@@ -12,12 +12,48 @@ import (
 
 var peil = time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC)
 
+// metDoel: het subschema voor een aanvraag met het doel van de testbeleiden ("Doel:
+// dienstverlening" in de kop is een binding op elke toestemming, besluit Mark 20-11).
+func metDoel(b *Bundel, s Subject, handeling string, moment time.Time) *Subschema {
+	return b.SubschemaVoor(Verzoek{Subject: s, Handeling: handeling, Peilmoment: moment, Aanvraag: map[string]any{"doel": "dienstverlening"}})
+}
+
+// Het doel van de aanvraag staat in het profiel: met en zonder doel definitief, niet
+// voorwaardelijk — anders zou een Doel: in de kop elk pad per record laten beslissen.
+func TestSubschemaPerDoel(t *testing.T) {
+	b := laadTestBundel(t, "openbaar")
+	pad := "NatuurlijkPersoon.namen.achternaam"
+	anoniem := Subject{Anoniem: true}
+	met := metDoel(b, anoniem, "bekijken", peil)
+	if got := met.Beslis(pad); got.Uitkomst != Toegestaan || got.Regel != "namen-openbaar" {
+		t.Errorf("met doel: %+v", got)
+	}
+	if metDoel(b, anoniem, "bekijken", peil) != met {
+		t.Error("zelfde doel hoort hetzelfde subschema te geven")
+	}
+	if b.SubschemaVoor(Verzoek{Subject: anoniem, Handeling: "bekijken", Peilmoment: peil, Aanvraag: map[string]any{"doel": " DienstVerlening"}}) != met {
+		t.Error("het doel hoort genormaliseerd in het profiel te staan")
+	}
+	zonder := b.SubschemaVoor(Verzoek{Subject: anoniem, Handeling: "bekijken", Peilmoment: peil})
+	if got := zonder.Beslis(pad); got.Uitkomst != Geweigerd {
+		t.Errorf("zonder doel: %+v (verwacht definitief geweigerd)", got)
+	}
+	ander := b.SubschemaVoor(Verzoek{Subject: anoniem, Handeling: "bekijken", Peilmoment: peil, Aanvraag: map[string]any{"doel": "handhaving"}})
+	if got := ander.Beslis(pad); got.Uitkomst != Geweigerd {
+		t.Errorf("ander doel: %+v (verwacht definitief geweigerd)", got)
+	}
+	// Zonder het doel in het profiel (Subschema) blijft een voorwaarde over het doel verzoekcontext.
+	if got := b.Subschema(anoniem, "bekijken", peil).Beslis(pad); got.Uitkomst != Voorwaardelijk {
+		t.Errorf("Subschema zonder doel in het profiel: %+v (verwacht voorwaardelijk)", got)
+	}
+}
+
 func TestSubschemaDefinitiefEnGedeeld(t *testing.T) {
 	b := laadTestBundel(t, "openbaar")
 	if b.Hash == "" || len(b.Hash) != 16 {
 		t.Errorf("hash %q", b.Hash)
 	}
-	anoniem := b.Subschema(Subject{Anoniem: true}, "bekijken", peil)
+	anoniem := metDoel(b, Subject{Anoniem: true}, "bekijken", peil)
 	toe, gew, vw := anoniem.Verdeel([]string{
 		"NatuurlijkPersoon.namen.achternaam", "NatuurlijkPersoon.geslacht.geslacht", "NatuurlijkPersoon.namen.roepnaam",
 	})
@@ -29,11 +65,11 @@ func TestSubschemaDefinitiefEnGedeeld(t *testing.T) {
 		t.Errorf("regel %q", pb.Regel)
 	}
 	// Tweede keer: hetzelfde subschema (pointer), ook met een kenmerk dat het beleid niet noemt.
-	if b.Subschema(Subject{Anoniem: true}, "bekijken", peil) != anoniem {
+	if metDoel(b, Subject{Anoniem: true}, "bekijken", peil) != anoniem {
 		t.Error("anoniem subschema niet hergebruikt")
 	}
-	m1 := b.Subschema(Subject{Kenmerken: map[string][]string{"rol": {"Medewerker"}, "gebruikersnaam": {"jan"}}}, "bekijken", peil)
-	m2 := b.Subschema(Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "gebruikersnaam": {"piet"}}}, "bekijken", peil)
+	m1 := metDoel(b, Subject{Kenmerken: map[string][]string{"rol": {"Medewerker"}, "gebruikersnaam": {"jan"}}}, "bekijken", peil)
+	m2 := metDoel(b, Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "gebruikersnaam": {"piet"}}}, "bekijken", peil)
 	if m1 != m2 {
 		t.Errorf("gebruikersnaam staat niet in het beleid en hoort het profiel niet te splitsen:\n  %s\n  %s", m1.Profiel(), m2.Profiel())
 	}
@@ -41,8 +77,8 @@ func TestSubschemaDefinitiefEnGedeeld(t *testing.T) {
 		t.Error("medewerker en anoniem delen een subschema")
 	}
 	// Een andere dag of handeling is een ander profiel.
-	if b.Subschema(Subject{Anoniem: true}, "bekijken", peil.AddDate(0, 0, 1)) == anoniem ||
-		b.Subschema(Subject{Anoniem: true}, "opvoeren", peil) == anoniem {
+	if metDoel(b, Subject{Anoniem: true}, "bekijken", peil.AddDate(0, 0, 1)) == anoniem ||
+		metDoel(b, Subject{Anoniem: true}, "opvoeren", peil) == anoniem {
 		t.Error("datum/handeling horen in de sleutel")
 	}
 	if got := m1.Beslis("NatuurlijkPersoon.persoonsidentificaties.bsn"); got.Uitkomst != Geweigerd || got.Regel != "bsn-niet-voor-medewerkers" {
@@ -53,13 +89,13 @@ func TestSubschemaDefinitiefEnGedeeld(t *testing.T) {
 func TestSubschemaVoorwaardelijk(t *testing.T) {
 	b := laadTestBundel(t, "np-loc-demo")
 	west := Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "afdeling": {"West"}}}
-	ss := b.Subschema(west, "bekijken", peil)
+	ss := metDoel(b, west, "bekijken", peil)
 	pb := ss.Beslis("NatuurlijkPersoon.namen.achternaam")
 	if pb.Uitkomst != Voorwaardelijk || !reflect.DeepEqual(pb.AfhankelijkVan, []string{"inzage-eigen-stadsdeel"}) {
 		t.Errorf("West zonder record: %+v", pb)
 	}
 	// Met context beslist BeslisMet alsnog per record.
-	in := Verzoek{Subject: west, Handeling: "bekijken", Peilmoment: peil,
+	in := Verzoek{Subject: west, Handeling: "bekijken", Peilmoment: peil, Aanvraag: map[string]any{"doel": "dienstverlening"},
 		Betrokkene: func(pad string) (any, bool) {
 			return "Stadsdeel West", pad == "NatuurlijkPersoon.woonlocatie.gebiedsligging.wijkaanduiding.wijk"
 		}}
@@ -74,15 +110,15 @@ func TestSubschemaVoorwaardelijk(t *testing.T) {
 
 	// De avonddienst-regel kijkt naar een kenmerk van de aanvrager (geen context): definitief.
 	avond := Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "dienst": {"avond"}}}
-	if got := b.Subschema(avond, "bekijken", peil).Beslis("NatuurlijkPersoon.persoonsidentificaties.bsn"); got.Uitkomst != Toegestaan || got.Regel != "avonddienst-gemeentebreed" {
+	if got := metDoel(b, avond, "bekijken", peil).Beslis("NatuurlijkPersoon.persoonsidentificaties.bsn"); got.Uitkomst != Toegestaan || got.Regel != "avonddienst-gemeentebreed" {
 		t.Errorf("avonddienst: %+v", got)
 	}
 	dag := Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "dienst": {"dag"}}}
-	if got := b.Subschema(dag, "bekijken", peil).Beslis("NatuurlijkPersoon.persoonsidentificaties.bsn"); got.Uitkomst != Geweigerd {
+	if got := metDoel(b, dag, "bekijken", peil).Beslis("NatuurlijkPersoon.persoonsidentificaties.bsn"); got.Uitkomst != Geweigerd {
 		t.Errorf("dagdienst: %+v", got)
 	}
 	// Telefoon: verbod op geslacht is definitief; aanspreektitel hangt van de betrokkene af.
-	tel := b.Subschema(Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "kanaal": {"telefoon"}}}, "bekijken", peil)
+	tel := metDoel(b, Subject{Kenmerken: map[string][]string{"rol": {"medewerker"}, "kanaal": {"telefoon"}}}, "bekijken", peil)
 	if got := tel.Beslis("NatuurlijkPersoon.geslacht.geslacht"); got.Uitkomst != Geweigerd || got.Regel != "geen-geslacht-aan-de-telefoon" {
 		t.Errorf("telefoon geslacht: %+v", got)
 	}
@@ -90,7 +126,7 @@ func TestSubschemaVoorwaardelijk(t *testing.T) {
 		t.Errorf("telefoon aanspreektitel: %+v", got)
 	}
 	// Vóór de geldigheid: definitief geweigerd, geen voorwaarden.
-	if got := b.Subschema(west, "bekijken", time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)).Beslis("NatuurlijkPersoon.namen.achternaam"); got.Uitkomst != Geweigerd {
+	if got := metDoel(b, west, "bekijken", time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)).Beslis("NatuurlijkPersoon.namen.achternaam"); got.Uitkomst != Geweigerd {
 		t.Errorf("vóór geldigheid: %+v", got)
 	}
 }

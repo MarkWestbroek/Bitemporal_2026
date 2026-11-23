@@ -56,6 +56,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   volgnummers) tonen hun instellingen zo.
 
 ### Gewijzigd
+- **Toegangsspraak: `Doel:` in de kop is een binding in de beleidsbundel** (besluit Mark 20-11). `compileerBundel`
+  zet `aanvraag.doel eq <doel>` vooraan op elke toestemming (niet op verboden, niet dubbel), zoals de ODRL-export;
+  de melding "wordt in de API nog niet getoetst" is weg. De API leest het doel uit de header `X-Omnium-Doel`
+  (branch `feat/toegang-verzoekzijde`). Contractbundels in `testdata/toegang/` opnieuw gemaakt.
 - **Bewaar in het project: als boom opgesteld** (Mark 20-11): de diagrammen die *Bewaar in het project* maakt,
   staan als boom: de simulatie of het scenario gecentreerd bovenaan met boomlijnen; op een scenariodiagram tot
   vier stubs in één rij en meer verspringend over twee rijen; de startgegevens links naast het scenario met een

@@ -1,6 +1,7 @@
 package pep_test
 
 import (
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -31,6 +32,8 @@ func ginCtx(rol, pad string) *gin.Context {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", pad, nil)
+	// Het doel van de testbeleiden ("Doel: dienstverlening" is een binding op elke toestemming).
+	c.Request.Header.Set(pep.DoelHeader, "dienstverlening")
 	if rol != "" {
 		c.Set(middleware.ContextKeyGebruiker, &middleware.JWTClaims{Gebruikersnaam: "test", Rol: rol})
 	}
@@ -167,5 +170,32 @@ func TestBeoordeelRESTVerschillendeResidusDekkenNiet(t *testing.T) {
 	}
 	if !o.VangnetNodig("NatuurlijkPersoon") {
 		t.Error("vangnet blijft nodig")
+	}
+}
+
+// Doel: in de kop is een binding (besluit Mark 20-11): zonder of met een ander doel in de header
+// X-Omnium-Doel geldt geen toestemming van "openbaar", dus 403; met het doel (ook procent-
+// gecodeerd of in andere hoofdletters) staat alles vast en is er geen vangnet per record nodig.
+func TestBeoordeelRESTDoelUitHeader(t *testing.T) {
+	meta := restMeta(t, "NatuurlijkPersoon")
+	b := bundelUit(t, "openbaar")
+	for naam, doel := range map[string]string{"zonder": "", "ander doel": "handhaving"} {
+		c := ginCtx("", "/full/"+meta.Padnaam)
+		c.Request.Header.Set(pep.DoelHeader, doel)
+		var w *pep.Weigering
+		if _, err := pep.BeoordeelREST(c, b, meta, true); !errors.As(err, &w) {
+			t.Errorf("%s: verwacht 403, kreeg %v", naam, err)
+		}
+	}
+	for _, doel := range []string{"Dienstverlening", "dienst%76erlening"} {
+		c := ginCtx("", "/full/"+meta.Padnaam)
+		c.Request.Header.Set(pep.DoelHeader, doel)
+		o, err := pep.BeoordeelREST(c, b, meta, true)
+		if err != nil {
+			t.Fatalf("doel %q: %v", doel, err)
+		}
+		if o.VangnetNodig("NatuurlijkPersoon") {
+			t.Errorf("doel %q: het doel staat in het profiel; geen beslissing per record nodig", doel)
+		}
 	}
 }

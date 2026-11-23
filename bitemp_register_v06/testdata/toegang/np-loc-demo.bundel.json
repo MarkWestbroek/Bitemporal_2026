@@ -33,15 +33,30 @@
         }
       ],
       "voorwaarden": {
-        "links": {
-          "anker": "betrokkene",
-          "pad": "NatuurlijkPersoon.woonlocatie.gebiedsligging.wijkaanduiding.wijk"
-        },
-        "op": "eq",
-        "rechts": {
-          "waarde": "Stadsdeel West",
-          "type": "tekst"
-        }
+        "en": [
+          {
+            "links": {
+              "anker": "aanvraag",
+              "pad": "doel"
+            },
+            "op": "eq",
+            "rechts": {
+              "waarde": "dienstverlening",
+              "type": "tekst"
+            }
+          },
+          {
+            "links": {
+              "anker": "betrokkene",
+              "pad": "NatuurlijkPersoon.woonlocatie.gebiedsligging.wijkaanduiding.wijk"
+            },
+            "op": "eq",
+            "rechts": {
+              "waarde": "Stadsdeel West",
+              "type": "tekst"
+            }
+          }
+        ]
       },
       "plichten": []
     },
@@ -64,15 +79,30 @@
         }
       ],
       "voorwaarden": {
-        "links": {
-          "anker": "aanvrager",
-          "pad": "dienst"
-        },
-        "op": "eq",
-        "rechts": {
-          "waarde": "avond",
-          "type": "tekst"
-        }
+        "en": [
+          {
+            "links": {
+              "anker": "aanvraag",
+              "pad": "doel"
+            },
+            "op": "eq",
+            "rechts": {
+              "waarde": "dienstverlening",
+              "type": "tekst"
+            }
+          },
+          {
+            "links": {
+              "anker": "aanvrager",
+              "pad": "dienst"
+            },
+            "op": "eq",
+            "rechts": {
+              "waarde": "avond",
+              "type": "tekst"
+            }
+          }
+        ]
       },
       "plichten": []
     },
@@ -124,11 +154,26 @@
         }
       ],
       "voorwaarden": {
-        "links": {
-          "anker": "betrokkene",
-          "pad": "NatuurlijkPersoon.aanspraak.aanspreektitel"
-        },
-        "op": "isBekend"
+        "en": [
+          {
+            "links": {
+              "anker": "aanvraag",
+              "pad": "doel"
+            },
+            "op": "eq",
+            "rechts": {
+              "waarde": "dienstverlening",
+              "type": "tekst"
+            }
+          },
+          {
+            "links": {
+              "anker": "betrokkene",
+              "pad": "NatuurlijkPersoon.aanspraak.aanspreektitel"
+            },
+            "op": "isBekend"
+          }
+        ]
       },
       "plichten": []
     }

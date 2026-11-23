@@ -54,8 +54,9 @@ func corsMiddleware() gin.HandlerFunc {
 			// (api 0.20.0, 409 project_in_gebruik). Zonder deze header in de lijst weigerde de
 			// browser in dev (Vite :5174 → API :8082, cross-origin) de PUT na de preflight:
 			// "Naar server sturen mislukt: Failed to fetch" (gemeld door Mark 13-11). In productie
-			// is het één origin, dus geen preflight.
-			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client")
+			// is het één origin, dus geen preflight. X-Omnium-Doel: het doel van de aanvraag voor
+			// het toegangsbeleid (pep.DoelHeader, besluit Mark 20-11).
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, X-Omnium-Doel")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
