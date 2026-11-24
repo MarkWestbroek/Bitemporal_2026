@@ -9,6 +9,9 @@
   },
   "standaard": "weigeren",
   "conflict": "verbod-wint",
+  "reikwijdte": [
+    "NatuurlijkPersoon"
+  ],
   "regels": [
     {
       "id": "inzage-eigen-stadsdeel",

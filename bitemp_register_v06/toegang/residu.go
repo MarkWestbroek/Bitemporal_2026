@@ -432,6 +432,9 @@ func vergelijkPartieel(vw Voorwaarde, v Verzoek) deel {
 // enkel, Onvertaalbaar = beslis per record (vangnet). Met een record ingevuld volgens de
 // drieweg van de atomen geeft de formule dezelfde uitkomst als Beslis.
 func (b *Bundel) Residu(v Verzoek, pad string) Formule {
+	if !b.Omvat(pad) {
+		return Waar // buiten de reikwijdte: dit beleid filtert niets
+	}
 	moment := v.Peilmoment
 	if moment.IsZero() {
 		moment = time.Now()

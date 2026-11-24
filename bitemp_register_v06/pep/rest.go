@@ -84,7 +84,7 @@ func BeoordeelREST(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, vol b
 	if inhoud && !iets {
 		return nil, &Weigering{Reden: "niets van " + route + " is toegestaan"}
 	}
-	if !inhoud && !magTypeVoor(b, v, Prefix(meta)) {
+	if !inhoud && !magTypeVoor(b, v, meta, Prefix(meta)) {
 		// Alleen technische kolommen (bv. de platte rij van een entiteit): het bestaan van de
 		// records mag alleen blijken als het subject er iets van zou mogen zien.
 		return nil, &Weigering{Reden: "niets van " + route + " is toegestaan"}

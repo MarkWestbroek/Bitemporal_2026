@@ -94,7 +94,7 @@ func TestBeoordeelRESTFilterZijkanaal(t *testing.T) {
 
 // Een regel op de hele entiteit met een voorwaarde: alle eigen paden hebben hetzelfde residu,
 // dus de WHERE dekt alles en het snoeien per record hoeft niet meer te beslissen.
-const bundelWijk = `{"formaat":"omnium-toegangsbundel/1","beleid":{"naam":"t"},"regels":[
+const bundelWijk = `{"formaat":"omnium-toegangsbundel/1","beleid":{"naam":"t"},"reikwijdte":["NatuurlijkPersoon","Locatie"],"regels":[
   {"id":"wijk","effect":"toestaan","handeling":"bekijken","subject":null,
    "gegevens":[{"pad":"NatuurlijkPersoon"}],
    "voorwaarden":{"links":{"anker":"betrokkene","pad":"` + wijkPad + `"},"op":"eq","rechts":{"waarde":"West","type":"tekst"}}}]}`

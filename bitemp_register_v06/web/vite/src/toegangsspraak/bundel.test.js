@@ -136,3 +136,16 @@ test("Doel: in de kop is een binding op elke toestemming, niet op een verbod, en
   assert.equal(verbod.voorwaarden, null, "een verbod krijgt geen doelvoorwaarde (dat zou het ruimer maken)");
   assert.equal(bundel.beleid.doel, "schuldhulpverlening");
 });
+
+test("reikwijdte: de typen die het beleid noemt, uit toestemmingen én verboden", () => {
+  assert.deepEqual(compileer("openbaar").bundel.reikwijdte, ["NatuurlijkPersoon"]);
+  const p = parseBeleid(`Beleid "x".
+
+  Regel "alles".
+    Een kassier mag alle gegevens van de betrokkene bekijken.
+`);
+  assert.ok(p.ok, JSON.stringify(p.fouten));
+  const { bundel, meldingen } = compileerBundel(resolveerBeleid(p.beleid, index).beleid, { index });
+  assert.deepEqual(bundel.reikwijdte, ["*"]);
+  assert.ok(meldingen.some((m) => /hele register/.test(m)), JSON.stringify(meldingen));
+});

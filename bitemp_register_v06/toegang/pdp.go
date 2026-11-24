@@ -63,6 +63,11 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 // cachen (Subschema).
 func (b *Bundel) beslis(v Verzoek, pad string) (Besluit, []string) {
 	var afhankelijkVan []string
+	if !b.Omvat(pad) {
+		// Buiten de reikwijdte zegt dit beleid niets: geen regel, geen standaard, ook niet
+		// buiten de geldigheid. De gewone rol- en leestoegang beslist.
+		return Besluit{Toegestaan: true, Regel: BuitenReikwijdte}, nil
+	}
 	moment := v.Peilmoment
 	if moment.IsZero() {
 		moment = time.Now()
@@ -466,6 +471,9 @@ func tekst(x any) string {
 // lege of gesnoeide lijst te geven. Voorwaarden tellen als "misschien": daarover beslist
 // pas de evaluatie per record.
 func (b *Bundel) KanIetsZien(s Subject, handeling, prefix string, peilmoment time.Time) bool {
+	if !b.Omvat(prefix) {
+		return true
+	}
 	if peilmoment.IsZero() {
 		peilmoment = time.Now()
 	}

@@ -12,6 +12,8 @@
  *     standaard: "weigeren"|"toestaan", // superpolicy: wat geldt zonder passende regel
  *     conflict: "verbod-wint"|"toestemming-wint"|"eerste-geldt", // afweging bij tegenspraak;
  *                                       // eerste-geldt = de volgorde van de regels is de prioriteit
+ *     reikwijdte: ["NatuurlijkPersoon", …] | ["*"], // typen waarvoor het beleid geldt; daarbuiten
+ *                                       // zegt het niets (afgeleid uit de gegevenspaden)
  *     regels: [{
  *       id, naam, effect: "toestaan"|"verbieden", handeling: "bekijken"|…,
  *       subject: null | { kenmerken: [{ kenmerk, waarde }] },   // null = iedereen (ook anoniem)
@@ -173,6 +175,18 @@ export function compileerBundel(beleid, { index = null } = {}) {
     };
   });
 
+  // Reikwijdte (besluit Mark 24-11-2026): het beleid geldt alleen voor de entiteittypen die het
+  // noemt — het eerste segment van elk gegevenspad, van toestemmingen én verboden. Typen buiten
+  // de reikwijdte vallen niet onder dit beleid (de rol- en leestoegang beslist), zodat een beleid
+  // over persoonsgegevens het beheer- en inrichtingsdomein niet dichtzet. "*" = het hele register.
+  const wortels = new Set(regels.flatMap((r) => r.gegevens.map((g) => g.pad.split(".")[0])).filter(Boolean));
+  const reikwijdte = wortels.has("*") ? ["*"] : [...wortels].sort();
+  if (wortels.has("*")) {
+    meldingen.push(
+      "Een regel dekt alle gegevens (*): het beleid geldt dan voor het hele register, ook voor beheer en inrichting."
+    );
+  }
+
   return {
     bundel: {
       formaat: BUNDEL_FORMAAT,
@@ -185,6 +199,7 @@ export function compileerBundel(beleid, { index = null } = {}) {
       },
       standaard: beleid.standaard || "weigeren",
       conflict: beleid.conflict || "verbod-wint",
+      reikwijdte,
       regels,
     },
     meldingen,

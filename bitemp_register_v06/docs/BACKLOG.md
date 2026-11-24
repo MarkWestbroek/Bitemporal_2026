@@ -2184,5 +2184,11 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   `Verzoek.Aanvraag["doel"]` (REST en GraphQL); `Doel:` in de kop is een binding op elke toestemming
   (`bundel.js` `metDoelbinding`); het subschema cachet per subject en doel (`SubschemaVoor`).
   Nog open: andere kenmerken van de aanvraag (grondslag), kenmerken van de aanvrager buiten rol.
+- [x] **Reikwijdte per beleid** (besluit Mark 24-11, optie 1): een bundel geldt alleen voor de entiteittypen
+  die het beleid noemt (`reikwijdte` in de bundel, of afgeleid uit de gegevenspaden). Daarvoor zette elk
+  beleid met `Standaard: weigeren` het hele register dicht, ook beheer en inrichting (gemeten 23-11: 403 op
+  `/full/gebruikers`, formulier-/lijstdefinities, referentielijsten — al op main, los van het doel).
+  Nog open: de reikwijdte in Toegangsspraak zelf kunnen verruimen (een type noemen zonder regel, "dicht
+  tenzij"); meerdere bundels tegelijk.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.

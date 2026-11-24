@@ -658,7 +658,10 @@ toegangsspraak dit over met rijcondities (plan 2026-09-22 §7.7 stap 4).
 *Sinds 12 oktober 2026 (fase 1b, standaard uit).* Pad naar een **gecompileerde
 Toegangsspraak-beleidsbundel** (`omnium-toegangsbundel/1`, zie `docs/TOEGANGSSPRAAK.md`
 §Uitvoeren). Zonder deze variabele gedraagt de API zich als voorheen. Met een bundel dwingt de
-**PEP** (`pep/`) het beleid af op het leespad, met de ingebouwde **PDP** (`toegang/`):
+**PEP** (`pep/`) het beleid af op het leespad, met de ingebouwde **PDP** (`toegang/`). Dat geldt
+alleen voor de entiteittypen binnen de **reikwijdte** van het beleid (de typen die het noemt; sinds
+24-11, besluit Mark): andere typen leest de API zoals zonder bundel. De startregel
+`toegang: beleid … reikwijdte …` noemt ze.
 
 | Oppervlak | Gedrag met bundel |
 |---|---|

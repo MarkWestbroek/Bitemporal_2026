@@ -4,6 +4,7 @@ package pep_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -47,6 +48,23 @@ func bundelUit(t *testing.T, naam string) *toegang.Bundel {
 		t.Fatal(err)
 	}
 	return bundelVan(t, string(data))
+}
+
+// bundelMetReikwijdte: een testbundel met een expliciete reikwijdte, zodat ook typen zonder
+// regel onder het beleid vallen (standaard weigeren geldt dan voor hen).
+func bundelMetReikwijdte(t *testing.T, naam string, typen ...string) *toegang.Bundel {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "toegang", naam+".bundel.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["reikwijdte"] = typen
+	uit, _ := json.Marshal(m)
+	return bundelVan(t, string(uit))
 }
 
 func bundelVan(t *testing.T, json string) *toegang.Bundel {
@@ -126,7 +144,7 @@ func TestBeoordeelAnoniemSnoeitTotNamen(t *testing.T) {
 
 func TestBeoordeelWeigertAlsNietsMag(t *testing.T) {
 	s := schema(t)
-	b := bundelUit(t, "openbaar")
+	b := bundelMetReikwijdte(t, "openbaar", "NatuurlijkPersoon", "Locatie")
 	for naam, doc := range map[string]string{
 		"alleen verboden velden": `{ natuurlijk_personen { geslacht { geslacht } } }`,
 		"type zonder regel":      `{ locaties { id } }`,
@@ -161,9 +179,40 @@ func TestBeoordeelFilterZijkanaal(t *testing.T) {
 	}
 }
 
-func TestBeoordeelWeggelatenWortel(t *testing.T) {
+// Reikwijdte (besluit Mark 24-11-2026): het beleid "openbaar" noemt alleen NatuurlijkPersoon.
+// Locatie valt erbuiten: daar zegt het beleid niets over, dus geen weigering en geen snoei —
+// ook niet als doorkijk vanuit een persoon.
+func TestBeoordeelBuitenReikwijdte(t *testing.T) {
 	s := schema(t)
 	b := bundelUit(t, "openbaar")
+	if got := b.Typen(); len(got) != 1 || got[0] != "NatuurlijkPersoon" {
+		t.Fatalf("afgeleide reikwijdte: %v", got)
+	}
+	doc := parse(t, `{ locaties { id weergavenaam } }`)
+	if _, err := pep.BeoordeelGraphQL(ctxMetDoel("", ""), b, s, doc, nil, ""); err != nil {
+		t.Errorf("locaties buiten de reikwijdte, zonder doel: %v", err)
+	}
+	if got := compact(doc); got != "{ locaties { id weergavenaam } }" {
+		t.Errorf("herschreven: %s", got)
+	}
+	doc = parse(t, `{ natuurlijk_personen { namen { achternaam } woonlocatie { locatie { adressen { straatnaam } } } } }`)
+	if _, err := pep.BeoordeelGraphQL(ctxMet("admin"), b, s, doc, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := compact(doc); got != "{ natuurlijk_personen { namen { achternaam } woonlocatie { locatie { adressen { straatnaam } } } } }" {
+		t.Errorf("doorkijk naar Locatie hoort te blijven: %s", got)
+	}
+	// Zonder doel blijft de persoon dicht: de binding geldt binnen de reikwijdte.
+	_, err := pep.BeoordeelGraphQL(ctxMetDoel("", ""), b, s, parse(t, `{ natuurlijk_personen { namen { achternaam } } }`), nil, "")
+	var w *pep.Weigering
+	if !errors.As(err, &w) {
+		t.Errorf("persoon zonder doel: verwacht een weigering, kreeg %v", err)
+	}
+}
+
+func TestBeoordeelWeggelatenWortel(t *testing.T) {
+	s := schema(t)
+	b := bundelMetReikwijdte(t, "openbaar", "NatuurlijkPersoon", "Locatie")
 	doc := parse(t, `{ p: natuurlijk_personen { namen { achternaam } } locaties { id } }`)
 	o, err := pep.BeoordeelGraphQL(ctxMet(""), b, s, doc, nil, "")
 	if err != nil {
@@ -182,7 +231,7 @@ func TestBeoordeelWeggelatenWortel(t *testing.T) {
 // toestaan, dus het veld verdwijnt.
 func TestBeoordeelDoorkijkBeideMoetenToestaan(t *testing.T) {
 	s := schema(t)
-	b := bundelUit(t, "openbaar")
+	b := bundelMetReikwijdte(t, "openbaar", "NatuurlijkPersoon", "Locatie")
 	doc := parse(t, `{ natuurlijk_personen { namen { achternaam } woonlocatie { locatie { adressen { straatnaam } } } } }`)
 	o, err := pep.BeoordeelGraphQL(ctxMet("admin"), b, s, doc, nil, "")
 	if err != nil {

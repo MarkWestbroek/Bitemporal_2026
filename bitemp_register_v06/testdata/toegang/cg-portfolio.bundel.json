@@ -9,6 +9,11 @@
   },
   "standaard": "weigeren",
   "conflict": "verbod-wint",
+  "reikwijdte": [
+    "Initiatief",
+    "Organisatie",
+    "Persoon"
+  ],
   "regels": [
     {
       "id": "initiatieven-openbaar",

@@ -52,8 +52,8 @@ func Init() error {
 		return fmt.Errorf("TOEGANG_BUNDEL %q: %w", pad, err)
 	}
 	actief.Store(b)
-	fmt.Printf("toegang: beleid %q actief (%d regels, standaard %s, conflict %s)\n",
-		b.Beleid.Naam, len(b.Regels), b.Standaard, b.Conflict)
+	fmt.Printf("toegang: beleid %q actief (%d regels, standaard %s, conflict %s, reikwijdte %s)\n",
+		b.Beleid.Naam, len(b.Regels), b.Standaard, b.Conflict, strings.Join(b.Typen(), ", "))
 	return nil
 }
 

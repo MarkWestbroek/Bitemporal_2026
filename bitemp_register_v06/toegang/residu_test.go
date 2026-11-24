@@ -66,8 +66,8 @@ func TestResiduVerbodWintPolariteit(t *testing.T) {
 	if f := b.Residu(verzoek(Subject{Anoniem: true}), "NatuurlijkPersoon.namen.achternaam"); f.Soort != FormuleOnwaar {
 		t.Errorf("anoniem: %s, verwacht onwaar", f)
 	}
-	if f := b.Residu(v, "Locatie.adressen.straatnaam"); f.Soort != FormuleOnwaar {
-		t.Errorf("zonder regel: %s, verwacht onwaar (standaard weigeren)", f)
+	if f := b.Residu(v, "Locatie.adressen.straatnaam"); f.Soort != FormuleWaar {
+		t.Errorf("buiten de reikwijdte: %s, verwacht waar", f)
 	}
 }
 
@@ -334,5 +334,37 @@ func BenchmarkResidu(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		bundel.Residu(v, "NatuurlijkPersoon.geslacht.geslacht")
+	}
+}
+
+// Reikwijdte: afgeleid uit de gegevenspaden, of expliciet in de bundel; "*" = alles.
+func TestReikwijdte(t *testing.T) {
+	b := bundelMet(t, "verbod-wint", regelWest, regelGeenX)
+	if got := b.Typen(); len(got) != 1 || got[0] != "NatuurlijkPersoon" {
+		t.Fatalf("afgeleid: %v", got)
+	}
+	v := verzoek(medewerker())
+	if !b.Omvat("NatuurlijkPersoon.namen") || b.Omvat("Locatie") || b.Omvat("Gebruiker.naam") {
+		t.Error("Omvat klopt niet met de afgeleide reikwijdte")
+	}
+	if besluit := b.Beslis(v, "Gebruiker.naam"); !besluit.Toegestaan || besluit.Regel != BuitenReikwijdte {
+		t.Errorf("buiten de reikwijdte: %+v", besluit)
+	}
+	if !b.KanIetsZien(Subject{Anoniem: true}, "bekijken", "Locatie", time.Now()) {
+		t.Error("KanIetsZien buiten de reikwijdte hoort waar te zijn")
+	}
+	expliciet, err := LaadBundel([]byte(`{"formaat":"omnium-toegangsbundel/1","beleid":{"naam":"t"},"reikwijdte":["NatuurlijkPersoon","Locatie"],"regels":[` + regelWest + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if besluit := expliciet.Beslis(v, "Locatie.adressen"); besluit.Toegestaan {
+		t.Errorf("Locatie binnen de expliciete reikwijdte, zonder regel: hoort geweigerd, kreeg %+v", besluit)
+	}
+	alles, err := LaadBundel([]byte(`{"formaat":"omnium-toegangsbundel/1","beleid":{"naam":"t"},"reikwijdte":["*"],"regels":[` + regelWest + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !alles.Omvat("Gebruiker") || alles.Beslis(v, "Gebruiker.naam").Toegestaan {
+		t.Error("reikwijdte * hoort het hele register te omvatten")
 	}
 }

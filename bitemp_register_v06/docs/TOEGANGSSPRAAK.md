@@ -240,9 +240,10 @@ evalueert de bundel. ODRL blijft het uitwisselformaat.
 
 | Semantiek | |
 |---|---|
-| standaard | `weigeren` (default) of `toestaan` — kopregel `Standaard:` |
+| standaard | `weigeren` (default) of `toestaan` — kopregel `Standaard:`; geldt alleen binnen de reikwijdte |
 | conflict | `verbod-wint` (default), `toestemming-wint` of `eerste-geldt` (volgorde = prioriteit) — kopregel `Bij conflict:`. De ODRL-export (ODRL-AP-NL, Turtle en JSON-LD) schrijft `odrl:prohibit`, `odrl:perm` of `ts:eersteRegel`, en standaard-toestaan als `ts:standaard` (`TRANSFORMATIES.md` §8.1) |
 | dekking | een regel dekt zijn registerpad en alles eronder, per padsegment; `*` dekt alles |
+| reikwijdte | het beleid geldt alleen voor de **entiteittypen die het noemt**: het eerste segment van elk gegevenspad, van toestemmingen én verboden (besluit Mark 24-11). `compileerBundel` schrijft ze als `reikwijdte` in de bundel; een oudere bundel zonder dat veld leidt ze bij het laden af. Over een type buiten de reikwijdte zegt het beleid niets: geen standaard, geen doelbinding, ook niet buiten de geldigheid; de gewone rol- en leestoegang beslist. Zo zet een beleid over persoonsgegevens het beheer- en inrichtingsdomein (gebruikers, formulier-, lijst- en weergavedefinities, referentielijsten) niet dicht. Een doorkijk vanuit een type binnen de reikwijdte (persoon → woonlocatie → adres) blijft onder het beleid via het contextpad. Een regel op `*` ("alle gegevens van de betrokkene") maakt de reikwijdte het hele register; de compiler meldt dat |
 | subject | `null` = iedereen (ook anoniem); anders moeten alle kenmerken aanwezig zijn (hoofdletterongevoelig) |
 | voorwaarden | drieweg: waar / onwaar / onbepaald. Kenmerken van de **aanvrager** zijn een gesloten wereld (ontbreken = leeg). Gegevens van de **betrokkene** en PIP-vragen (`bestaat`) zijn onbepaald zolang de PDP ze niet kent. Fail-closed: een toestemming met een onbepaalde voorwaarde geldt níet (staat dan in `Voorwaardelijk`), een verbod met een onbepaalde voorwaarde geldt wél |
 | geldigheid | `geldigVanaf` (inclusief) en `geldigTot` (exclusief) van het beleid tegen het peilmoment |

@@ -23,6 +23,13 @@ func Prefix(meta model.TypeMeta) string {
 	return modelpad.PrefixVanType(meta.Typenaam)
 }
 
+// zonderPrefixOpen: mag een type zonder af te leiden registerpad toch gelezen worden? Ja bij
+// standaard toestaan, of als het type buiten de reikwijdte van het beleid valt (dan zegt het
+// beleid er niets over). Anders fail-closed.
+func zonderPrefixOpen(b *toegang.Bundel, meta model.TypeMeta) bool {
+	return b.Standaard == "toestaan" || !b.Omvat(meta.Typenaam)
+}
+
 // naarJSON zet structs (zoals de handlers ze teruggeven) om naar generieke JSON-waarden, zodat
 // de snoeier op dezelfde sleutels werkt als de afnemer ziet.
 func naarJSON(x any) (any, error) {
@@ -204,7 +211,7 @@ func FilterLijst(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, records
 	basis := verzoekUit(c)
 	pre := Prefix(meta)
 	magType := pre != "" && b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
-	if pre == "" && b.Standaard == "toestaan" {
+	if pre == "" && zonderPrefixOpen(b, meta) {
 		magType = true
 	}
 	if !magType {
@@ -230,7 +237,7 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 	basis := verzoekUit(c)
 	pre := Prefix(meta)
 	magType = pre != "" && b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
-	if pre == "" && b.Standaard == "toestaan" {
+	if pre == "" && zonderPrefixOpen(b, meta) {
 		magType = true
 	}
 	if !magType {
@@ -250,7 +257,7 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 func MagKolom(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, kolom string) bool {
 	pre := Prefix(meta)
 	if pre == "" {
-		return b.Standaard == "toestaan"
+		return zonderPrefixOpen(b, meta)
 	}
 	v := verzoekUit(c)
 	return b.SubschemaVoor(v).BeslisMet(v, pre+"."+kolom).Toegestaan
@@ -269,9 +276,9 @@ func ToegestaneKolommen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, 
 
 // ── Context-varianten (GraphQL) ──────────────────────────────────────────────
 
-func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, pre string) bool {
+func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, meta model.TypeMeta, pre string) bool {
 	if pre == "" {
-		return b.Standaard == "toestaan"
+		return zonderPrefixOpen(b, meta)
 	}
 	return b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
 }
@@ -284,7 +291,7 @@ func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, 
 		return records, true // verzoekzijde (stap E) heeft al alles beslist en het document herschreven
 	}
 	basis := verzoekUitContext(ctx)
-	magType := magTypeVoor(b, basis, pre)
+	magType := magTypeVoor(b, basis, meta, pre)
 	if !magType {
 		return nil, false
 	}
@@ -306,7 +313,7 @@ func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, r
 		return record, true, record != nil
 	}
 	basis := verzoekUitContext(ctx)
-	if !magTypeVoor(b, basis, pre) {
+	if !magTypeVoor(b, basis, meta, pre) {
 		return nil, false, false
 	}
 	nv, z := filterRecord(b, basis, pre, record, true, oordeelUit(ctx), false)

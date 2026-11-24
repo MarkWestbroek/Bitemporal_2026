@@ -243,6 +243,7 @@ func uitkomstVan(ss *toegang.Subschema, p afbeelder.Pad) toegang.Uitkomst {
 // record volledig toegestaan en kan het vangnet uit. Onvertaalbaar of constant waar zonder
 // dekking: geen WHERE, het vangnet blijft.
 func (o *Oordeel) berekenResidu(b *toegang.Bundel, v toegang.Verzoek, beeld *afbeelder.Verzoekbeeld, besluiten map[string]toegang.Uitkomst) {
+	var ss *toegang.Subschema
 	for _, w := range beeld.Wortels {
 		if w.Typenaam == "" {
 			continue
@@ -257,12 +258,21 @@ func (o *Oordeel) berekenResidu(b *toegang.Bundel, v toegang.Verzoek, beeld *afb
 				continue
 			}
 			if p.Eigen != p.Pad {
-				// Doorkijk: het veld hoort bij het record van de andere entiteit; het residu
-				// kan het niet dekken, dus een voorwaardelijk doorkijkpad houdt het vangnet aan.
-				if besluiten[p.Pad+"|"+p.Eigen] == toegang.Voorwaardelijk {
-					dekt = false
+				// Doorkijk: het veld hoort bij het record van de andere entiteit; een voorwaarde
+				// op het eigen pad kan het residu van deze wortel niet dekken, dus dan houdt een
+				// voorwaardelijk doorkijkpad het vangnet aan. Is alleen het contextpad
+				// voorwaardelijk (het eigen pad staat vast, bv. buiten de reikwijdte), dan telt
+				// het als een eigen pad van deze wortel.
+				if besluiten[p.Pad+"|"+p.Eigen] != toegang.Voorwaardelijk {
+					continue
 				}
-				continue
+				if ss == nil {
+					ss = b.SubschemaVoor(v)
+				}
+				if ss.Beslis(p.Eigen).Uitkomst == toegang.Voorwaardelijk {
+					dekt = false
+					continue
+				}
 			}
 			var f toegang.Formule
 			switch besluiten[p.Pad+"|"+p.Eigen] {
