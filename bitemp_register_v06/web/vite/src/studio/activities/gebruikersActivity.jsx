@@ -12,7 +12,9 @@
  *   - rol erbij (± tot):  POST /registratie/ met opvoer gebruikerroltoewijzing (+ "einde"); NIET via
  *                         PATCH /full — die laat aanvang/einde van een nieuw item vallen
  *   - rol eraf:          afvoer gebruikerroltoewijzing met rel_id
- *   - (de)blokkeren:     opvoer gebruikerstatus (enkelvoudig; de vorige sluit vanzelf)
+ *   - (de)blokkeren:     opvoer gebruikerstatus met aanvang = vandaag (materieel enkelvoudig: de vorige
+ *                        sluit vanzelf op gisteren; zonder aanvang weigert de server met 422
+ *                        opvolging_zonder_aanvang, besluit Mark 27-10). Twee keer op één dag kan dus niet.
  *   - beëindigen:        DELETE /gebruikers/:id (afvoer; niets wordt hard verwijderd)
  *   - uitnodigen:        POST /api/gebruikers/uitnodigingen (plan 2026-10-12): rol + projecttoegang;
  *                        de genodigde kiest zelf gebruikersnaam en wachtwoord (UitnodigingPagina)
@@ -44,6 +46,11 @@ function registreer(opmerking, wijzigingen) {
   });
 }
 
+/** Vandaag als YYYY-MM-DD in de tijdzone van de gebruiker (aanvang op dagprecisie). */
+const vandaag = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 const datum = (iso) => (iso ? new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const tijd = (iso) => (iso ? new Date(iso).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "nooit");
 
@@ -510,7 +517,8 @@ function Main() {
         ? await vraagNaam({ titel: `${g.gebruikersnaam} blokkeren`, label: "Toelichting (optioneel)", waarde: "", bevestig: "Blokkeer", leegToegestaan: true })
         : "";
     if (toelichting === null) return; // geannuleerd
-    const opvoer = { gebruiker_id: g.id, status };
+    // aanvang is verplicht zodra er al een status is (materieel enkelvoudig); de vorige sluit dan op gisteren.
+    const opvoer = { gebruiker_id: g.id, status, aanvang: vandaag() };
     if (toelichting) opvoer.toelichting = toelichting;
     doe(() => registreer(`${g.gebruikersnaam} ${status}`, [{ opvoer: { gebruikerstatus: opvoer } }]));
   }
