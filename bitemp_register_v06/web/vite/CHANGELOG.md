@@ -15,6 +15,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   (`leges > 100`).
 
 ### Hersteld
+- **Gebruiker blokkeren of weer actief maken** (29-11, gezien op common-ground): Gebruikers → Blokkeren gaf
+  422 en de gebruiker bleef actief. De status is materieel enkelvoudig; een nieuwe status zonder aanvang
+  weigert de server sinds 27-10 (`opvolging_zonder_aanvang`). Blokkeren en Actief maken sturen nu
+  aanvang = vandaag mee; de vorige status sluit op gisteren. Twee statuswisselingen op één dag blijven
+  geweigerd (dagprecisie).
 - **V3-import in project op een hernoemd element** (25-11, melding FUNDAMENT): heette een entiteit in de
   Studio anders dan haar id (ComponentVersie → Componentversie), dan landde een wijziging op een id dat
   niet bestond ("2 bijgewerkt", maar niets veranderd) en viel een nieuwe relatie vanaf die entiteit stil
