@@ -65,8 +65,21 @@ func ParseProjectRecht(s string) (ProjectRecht, bool) {
 // IedereenSubject: een toegangsrij voor iedereen die is ingelogd.
 const IedereenSubject = "*"
 
-// subjectPatroon: gebruikersnamen zoals de uitnodiging ze toestaat, of "*".
-var subjectPatroon = regexp.MustCompile(`^(\*|[A-Za-z0-9._-]{2,64})$`)
+// subjectPatroon: gebruikersnamen zoals de uitnodiging ze toestaat, of "*". Op de centrale ook
+// een gebruiker van een andere instantie (`anna@pf`) of die hele instantie (`*@pf`); zie
+// middleware/instantiebewijs.go.
+var subjectPatroon = regexp.MustCompile(`^(\*|[A-Za-z0-9._-]{2,64}|(\*|[A-Za-z0-9][A-Za-z0-9._-]{2,63})@[a-z][a-z0-9-]{1,31})$`)
+
+// iedereenSubjectVoor: de toegangsrij "iedereen" die voor deze gebruiker telt. Voor een account
+// van deze server is dat "*"; voor een gebruiker van een andere instantie `*@instantie`. De rij
+// "*" geldt dus niet voor andere instanties: wie een project voor iedereen openzet, bedoelt de
+// eigen gebruikers.
+func iedereenSubjectVoor(gebruiker string) string {
+	if _, instantie, ok := middleware.SplitsCentraalSubject(gebruiker); ok {
+		return IedereenSubject + "@" + instantie
+	}
+	return IedereenSubject
+}
 
 // besluitProjectRecht is de beslisregel; acl bevat de rechten van de rijen voor deze gebruiker
 // en voor "*" (subject → recht).
@@ -88,7 +101,7 @@ func besluitProjectRecht(authAan bool, rol, gebruiker, eigenaar string, acl map[
 		if a := acl[gebruiker]; a > r {
 			r = a
 		}
-		if a := acl[IedereenSubject]; a > r {
+		if a := acl[iedereenSubjectVoor(gebruiker)]; a > r {
 			r = a
 		}
 	}
@@ -102,7 +115,7 @@ func besluitProjectRecht(authAan bool, rol, gebruiker, eigenaar string, acl map[
 // project → subject → recht. projectID leeg = alle projecten.
 func aclVoor(ctx context.Context, db bun.IDB, gebruiker, projectID string) (map[string]map[string]ProjectRecht, error) {
 	var rijen []model.StudioProjectToegang
-	q := db.NewSelect().Model(&rijen).Where("subject IN (?)", bun.In([]string{gebruiker, IedereenSubject}))
+	q := db.NewSelect().Model(&rijen).Where("subject IN (?)", bun.In([]string{gebruiker, iedereenSubjectVoor(gebruiker)}))
 	if projectID != "" {
 		q = q.Where("project_id = ?", projectID)
 	}
@@ -237,7 +250,7 @@ func valideerToegang(rijen []toegangRij) string {
 	gezien := map[string]bool{}
 	for _, r := range rijen {
 		if !subjectPatroon.MatchString(r.Subject) {
-			return fmt.Sprintf("Ongeldig subject %q (een gebruikersnaam of \"*\").", r.Subject)
+			return fmt.Sprintf("Ongeldig subject %q (een gebruikersnaam, \"*\", of op de centrale naam@instantie of *@instantie).", r.Subject)
 		}
 		if _, ok := ParseProjectRecht(r.Recht); !ok {
 			return fmt.Sprintf("Ongeldig recht %q (lezen of schrijven).", r.Recht)

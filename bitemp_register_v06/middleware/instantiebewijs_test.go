@@ -201,6 +201,20 @@ func TestCentraalSubject(t *testing.T) {
 	}
 }
 
+func TestIsCentraalSubject(t *testing.T) {
+	for _, s := range []string{"anna@pf", "anna.k@pf-lab"} {
+		if !IsCentraalSubject(s) {
+			t.Errorf("%q: verwacht een centraal subject", s)
+		}
+	}
+	// Een e-mailadres als gebruikersnaam (domein met een punt) is een gewoon lokaal account.
+	for _, s := range []string{"anna", "anna@voorbeeld.nl", "westbroek.mark", "*@pf", ""} {
+		if IsCentraalSubject(s) {
+			t.Errorf("%q: verwacht geen centraal subject", s)
+		}
+	}
+}
+
 func TestAftoppenRol(t *testing.T) {
 	gevallen := [][3]string{
 		{"beheerder", "modelleur", "modelleur"},

@@ -2954,6 +2954,9 @@ klant-centrale is een spiegel (plan §8).
   op app, één account per instantie (*Mijn API-tokens*). De API haalt een gevraagde versie dan bij
   de centrale en bewaart haar (onveranderlijk, dus veilig); de lijst toont ook wat daar staat. Een
   spiegel brengt niet uit. De Studio kent het token niet: hij vraagt alles aan zijn eigen API.
+- **Gebruikers van een andere instantie op de centrale** (plan 30-11, in opbouw): de centrale
+  aanvaardt een instantiebewijs en kent zo iemand als `naam@instantie`, alleen voor de
+  Studio-projecten. Zie AUTH_DEVELOPER_GUIDE §11 (*Gebruikers van een andere instantie*).
 - **Studio**:
   - *Project → Breng versie uit…* (profielen- of weergaveproject op de server): eerst de outbox
     leeg, dan minor/patch/major na de laatst uitgebrachte (eerste: 1.0.0, of 0.1.0), een notitie; de

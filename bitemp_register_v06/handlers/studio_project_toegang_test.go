@@ -39,6 +39,14 @@ func TestBesluitProjectRecht(t *testing.T) {
 		{"geen rol", true, "", "anna", "hugo", acl, RechtGeen},
 		{"onbekende rol", true, "medewerker", "anna", "hugo", acl, RechtGeen},
 		{"lege eigenaar is niet iedereen", true, "modelleur", "", "", nil, RechtGeen},
+		// Op de centrale: een gebruiker van een andere instantie (middleware/instantiebewijs.go).
+		{"andere instantie: eigen rij", true, "modelleur", "anna@pf", "hugo", map[string]ProjectRecht{"anna@pf": RechtSchrijven}, RechtSchrijven},
+		{"andere instantie: rij voor de instantie", true, "modelleur", "anna@pf", "hugo", map[string]ProjectRecht{"*@pf": RechtLezen}, RechtLezen},
+		{"andere instantie: * is alleen voor eigen accounts", true, "modelleur", "anna@pf", "hugo", iedereen, RechtGeen},
+		{"andere instantie: rij van een andere instantie telt niet", true, "modelleur", "anna@pf", "hugo", map[string]ProjectRecht{"*@fundament": RechtSchrijven, "anna": RechtSchrijven}, RechtGeen},
+		{"andere instantie: eigenaar van de eigen branch", true, "modelleur", "anna@pf", "anna@pf", nil, RechtBeheren},
+		{"andere instantie: niet de eigenaar met dezelfde naam", true, "modelleur", "anna@pf", "anna", nil, RechtGeen},
+		{"eigen account krijgt de rij van een instantie niet", true, "modelleur", "anna", "hugo", map[string]ProjectRecht{"*@pf": RechtSchrijven, "anna@pf": RechtSchrijven}, RechtGeen},
 	} {
 		if got := besluitProjectRecht(g.auth, g.rol, g.gebruiker, g.eigenaar, g.acl); got != g.wil {
 			t.Errorf("%s: %v, wil %v", g.naam, got, g.wil)
@@ -49,6 +57,14 @@ func TestBesluitProjectRecht(t *testing.T) {
 func TestValideerToegang(t *testing.T) {
 	if msg := valideerToegang([]toegangRij{{"anna", "schrijven"}, {"*", "lezen"}}); msg != "" {
 		t.Errorf("goed: %s", msg)
+	}
+	if msg := valideerToegang([]toegangRij{{"anna@pf", "schrijven"}, {"*@pf", "lezen"}, {"anna", "lezen"}}); msg != "" {
+		t.Errorf("andere instantie: %s", msg)
+	}
+	for _, subject := range []string{"anna@", "@pf", "anna@PF", "anna@pf@app", "*@", "anna@p", "an@pf", ".anna@pf", "-anna@pf"} {
+		if valideerToegang([]toegangRij{{subject, "lezen"}}) == "" {
+			t.Errorf("verwacht fout voor subject %q", subject)
+		}
 	}
 	for _, rijen := range [][]toegangRij{
 		{{"anna", "beheren"}}, {{"an na", "lezen"}}, {{"", "lezen"}}, {{"anna", "lezen"}, {"anna", "schrijven"}},
