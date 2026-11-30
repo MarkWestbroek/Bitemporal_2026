@@ -102,6 +102,13 @@ func SplitsCentraalSubject(subject string) (gebruikersnaam, instantie string, ok
 	return naam, org, true
 }
 
+// IsCentraalSubject: heeft deze naam de vorm naam@instantie? Een e-mailadres als gebruikersnaam
+// valt er niet onder zolang het domein een punt heeft (een instantienaam heeft geen punt).
+func IsCentraalSubject(naam string) bool {
+	_, _, ok := SplitsCentraalSubject(naam)
+	return ok
+}
+
 // AftoppenRol: de laagste van rol en plafond (onbekende rol = geen rol).
 func AftoppenRol(rol, plafond string) string {
 	if RolNiveau(rol) == 0 || RolNiveau(plafond) == 0 {

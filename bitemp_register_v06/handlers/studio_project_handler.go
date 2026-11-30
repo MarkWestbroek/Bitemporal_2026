@@ -253,6 +253,13 @@ func MaakStudioProjectOphalenHandler() gin.HandlerFunc {
 // MaakStudioProjectAanmakenHandler — POST /api/studio/projecten
 func MaakStudioProjectAanmakenHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Besluit Mark 30-11: een gebruiker van een andere instantie maakt op de centrale geen
+		// nieuwe projecten, alleen branches van een project dat er al staat (afsplitsen).
+		if cl := middleware.GetClaims(c); cl != nil && cl.ViaInstantie != "" {
+			c.JSON(http.StatusForbidden, gin.H{"reden": "alleen_branches",
+				"error": "Op de centrale maak je geen nieuw project; maak een branch van een bestaand project."})
+			return
+		}
 		var in studioProjectInvoer
 		if err := c.ShouldBindJSON(&in); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ongeldige JSON: " + err.Error()})

@@ -29,6 +29,11 @@ type NieuweGebruiker struct {
 // in één registratie via de engine, als systeemaanroep. Geeft de id van de hub. Het wachtwoord gaat
 // apart (ZetWachtwoord), zodat de hash nooit in de registratie (request_body) belandt.
 func MaakAan(ctx context.Context, n NieuweGebruiker) (int, error) {
+	// De vorm naam@instantie is van gebruikers van een andere instantie op de centrale
+	// (middleware/instantiebewijs.go); een account van deze server mag zo niet heten.
+	if middleware.IsCentraalSubject(n.Gebruikersnaam) {
+		return 0, fmt.Errorf("gebruikersnaam %q heeft de vorm naam@instantie; die is voor gebruikers van een andere instantie", n.Gebruikersnaam)
+	}
 	const g = "$nieuw.gebruiker"
 	identiteit := map[string]any{"gebruiker_id": g, "gebruikersnaam": n.Gebruikersnaam}
 	if n.Weergavenaam != "" {

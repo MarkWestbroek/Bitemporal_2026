@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** plan; stap 1 gebouwd (zuivere functies, nog nergens aangesloten)
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 op main (30-11); stappen 3–6 open
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -94,8 +94,8 @@ het werkbestand leesbaar is.
 
 | # | Stap | Stand |
 |---|---|---|
-| 1 | **Instantiebewijs**: maken, controleren, vertrouwde instanties lezen, naam op de centrale, rol aftoppen. Zuivere functies met tests; nog nergens aangesloten. `middleware/instantiebewijs.go` | **gebouwd 30-11**, niet gecommit |
-| 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_`, maakt er `anna@pf` met de afgetopte rol van (zonder opzoeken in het register), en de projectrechten kennen `anna@pf` en `*@pf`. CORS voor de bekende instanties. | open |
+| 1 | **Instantiebewijs**: maken, controleren, vertrouwde instanties lezen, naam op de centrale, rol aftoppen. Zuivere functies met tests; nog nergens aangesloten. `middleware/instantiebewijs.go` | op main (30-11) |
+| 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_` en maakt er `anna@pf` met de afgetopte rol van, zonder opzoeken in het register en **alleen op `/api/studio/projecten/…`**. De projectrechten kennen `anna@pf` en `*@pf`. Geen nieuwe projecten, wel branches. CORS voor de opgegeven origins, zonder cookies. Hulpprogramma `cmd/instantiesleutel`. `middleware/instantiebewijs_toegang.go` | op main (30-11), nagekeken door BACKEND |
 | 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en een eigen sleutel, de permissie "mag naar de centrale" per gebruiker, en `POST /api/centraal/bewijs`. Een klein hulpprogramma maakt het sleutelpaar. | open |
 | 4 | **Studio**: *Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen. | open |
 | 5 | **Versiebewaking**: te oude Studio = alleen-lezen. | open |
@@ -113,11 +113,22 @@ Besloten door Mark op 30-11:
 - **Rechtstreeks**: de browser praat zelf met de centrale (§4.4).
 - **Het woord is "instantie"**, in de Studio en in de code.
 
-Nog open:
+- **Plafond hooguit ontwerper.** Bouwer en beheerder bestaan op de centrale alleen als eigen account.
+- **Alleen branches.** Een gebruiker van een andere instantie maakt op de centrale geen nieuw
+  project; later kan dat per instantie worden toegestaan.
 
-1. **Plafond hooguit ontwerper?** Zie §4.3. Het alternatief is dat een instantie ook bouwer kan zijn.
-2. **Mag een gebruiker van een andere instantie eigenaar zijn van een nieuw project op de centrale**,
-   of alleen van branches?
+Bij het bouwen van stap 2 erbij gekomen (bevestigd door Mark 30-11):
+
+- **Alleen de Studio-projecten.** Het bewijs geldt niet voor het register, de gebruikers, de
+  meldingen of andere routes van de centrale. Anders zou een lezer van pf het register van app
+  kunnen lezen.
+- **De rij `*` (iedereen) geldt alleen voor eigen accounts.** Voor een hele instantie is er `*@pf`.
+- **De eigenaar van een branch beheert hem volledig**, ook als dat een gebruiker van een andere
+  instantie is: verwijderen en toegang geven, ook aan `*` of een andere instantie.
+
+Aandachtspunt voor stap 4: het live kanaal (`EventSource`) kan geen `Authorization`-header
+meesturen. De Studio leest het kanaal voor een centraal project dan met `fetch` als stroom, of
+valt terug op pollen.
 
 ## 7. Risico's
 

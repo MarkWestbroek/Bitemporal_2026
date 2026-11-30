@@ -8,6 +8,28 @@
 
 ---
 
+## Nog niet uitgebracht (api)
+
+Schemawijziging: **nee**. Geen rebuild, geen extra stap. Zonder de nieuwe omgevingsvariabelen
+verandert er niets.
+
+- **De centrale aanvaardt een instantiebewijs** (plan "Centrale server", stap 1 en 2; besluiten
+  Mark 30-11). Een gebruiker van een andere instantie is op de centrale `naam@instantie`, met de
+  rol uit het bewijs, afgetopt op het plafond van de instantie (hooguit ontwerper). Alleen op
+  `/api/studio/projecten/…`; geen nieuwe projecten, wel branches. Toegang per project met het
+  subject `anna@pf` of `*@pf`; de rij `*` geldt alleen voor eigen accounts. Configuratie:
+  `CENTRAAL_INSTANTIES`, `CENTRAAL_EIGEN_URL`, `CENTRAAL_ORIGINS` (AUTH_DEVELOPER_GUIDE §11).
+  Hulpprogramma `cmd/instantiesleutel` (sleutelpaar maken, bewijs met de hand).
+  Nog niet: de instantie geeft zelf een bewijs af (stap 3) en de Studio gebruikt het (stap 4).
+
+Getest: unittests (`middleware`, `handlers`) en met de echte binary tegen een lege database:
+lezen en schrijven met `anna@pf`, lezen via `*@pf`, geen toegang via `*`, branch met eigenaar
+`anna@pf`, 403 op een nieuw project en op uitbrengen, 401 buiten de Studio-projecten, 401 bij een
+bewijs voor een andere centrale, een gerommeld bewijs en een onbekende instantie, CORS alleen
+voor de opgegeven origin.
+
+---
+
 ## studio 0.49.0 / render 0.6.1 (2026-11-30)
 
 Akkoord Mark 30-11 ("we kunnen de studio-release doen"). Hoort bij api 0.34.0 (hieronder): de

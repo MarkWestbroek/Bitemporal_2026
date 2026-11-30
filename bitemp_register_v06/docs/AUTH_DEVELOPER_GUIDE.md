@@ -975,6 +975,62 @@ Een volledige rebuild (`/admin/rebuild`, alleen met `-tags devtools`) uit een V3
 domein `beheer` verwijdert `model/beheer_*.go`. De API bouwt dan nog wel, maar niemand kan meer
 inloggen. Neem het gebruikersmodel mee in het model of rebuild per domein.
 
+### Gebruikers van een andere instantie op de centrale (instantiebewijs)
+
+Plan: `docs/plans/2026-11-30 Centrale server — openen en branchen vanaf elke instantie (plan).md`.
+Code: `middleware/instantiebewijs.go` (maken en controleren) en `middleware/instantiebewijs_toegang.go`
+(aanvaarden op de centrale).
+
+De centrale (app) geeft gebruikers van een andere instantie geen eigen account. Hun instantie
+ondertekent een **instantiebewijs** (EdDSA-JWT, voorvoegsel `omi_`, hooguit tien minuten geldig,
+gebonden aan het adres van de centrale). Een verzoek met `Authorization: Bearer omi_…` geldt op de
+centrale als ingelogd als `naam@instantie`.
+
+| Regel | Waarom |
+|---|---|
+| Alleen op `/api/studio/projecten` en wat daaronder hangt | Een lezer van een andere instantie is geen lezer van het register, de gebruikers of de meldingen van de centrale. Elders is het verzoek anoniem (401). |
+| De rol is afgetopt op het plafond van de instantie, hooguit ontwerper (Mark 30-11) | Een lokale beheerder kan iedereen elke rol geven; de centrale kan dat niet controleren. |
+| Rol en status komen uit het bewijs, niet uit het register | De gebruiker staat niet in het register van de centrale; het bewijs leeft kort. |
+| Geen nieuwe projecten, alleen branches (Mark 30-11) | `POST /api/studio/projecten` geeft 403 `alleen_branches`; afsplitsen mag met leesrecht en de rol modelleur. |
+| De toegangsrij `*` telt niet; `*@pf` wel | Wie een project voor iedereen openzet, bedoelt de eigen accounts. |
+
+Toegang per project geef je met het subject `anna@pf` (één gebruiker) of `*@pf` (de hele
+instantie), via `PUT /api/studio/projecten/:id/toegang`.
+
+Configuratie op de centrale (ontbreekt er één, dan wordt geen bewijs aanvaard; herstart nodig):
+
+| Variabele | Inhoud |
+|---|---|
+| `CENTRAAL_INSTANTIES` | `pf=<publieke sleutel>:modelleur;fundament=<publieke sleutel>:lezer`. Eén fout maakt de hele lijst ongeldig (de opstartregel meldt `FOUT`). |
+| `CENTRAAL_EIGEN_URL` | Het adres van deze centrale zoals de instanties het kennen (hun `CENTRAAL_URL`). |
+| `CENTRAAL_ORIGINS` | De adressen van de Studio's van die instanties, met komma's. De browser mag vandaar rechtstreeks naar de centrale (CORS, zonder cookies). |
+
+Een sleutelpaar maak je met `go run ./cmd/instantiesleutel maak`. De geheime sleutel
+(`INSTANTIE_SLEUTEL`) hoort in het geheimenbeheer van de instantie, nooit in de repo. Met
+`instantiesleutel bewijs` maak je met de hand een bewijs om een centrale te beproeven.
+
+Bewuste keuzes en grenzen (review BACKEND 30-11):
+
+- **Een bewijs is tien minuten herbruikbaar** op elk pad onder `/api/studio/projecten`. Er is geen
+  eenmalig nummer en intrekken kan niet; daarom leeft het kort. Een open live kanaal (`/events`)
+  blijft open nadat het bewijs is verlopen, tot de verbinding sluit.
+- **De naam van een instantie is identiteit.** Eigenaarschap en toegangsrijen staan op
+  `naam@instantie`. Geef een naam nooit opnieuw uit aan een andere partij of met een andere
+  bedoeling: wie later `pf` heet, erft alles van de vorige `pf`. Haal je een instantie weg, dan
+  blijven haar branches en toegangsrijen staan; ruim die apart op.
+- **Een account van deze server mag niet `naam@instantie` heten.** Aanmaken weigert zo'n naam, en
+  een bestaand account met zo'n naam geldt als niet ingelogd. Een e-mailadres als gebruikersnaam
+  valt hier niet onder (een instantienaam heeft geen punt).
+- **De CORS-header voor `CENTRAAL_ORIGINS` geldt voor alle paden**, niet alleen de projecten. Zonder
+  cookies geeft dat vanaf die adressen alleen toegang tot wat anoniem al leesbaar is.
+- **De eigenaar van een branch beheert hem**, ook als dat een gebruiker van een andere instantie
+  is: verwijderen en toegang geven, ook aan `*` of een andere instantie.
+- Een geweigerd bewijs geeft hooguit één logregel per tien seconden.
+
+Nog niet gebouwd (plan, stappen 3 tot en met 6): de instantie geeft zelf een bewijs af, de Studio
+opent een centraal project, versiebewaking en beheerschermen. Tot stap 3 kan alleen wie de geheime
+sleutel heeft een bewijs maken.
+
 ---
 
 ## 12. Veelgestelde vragen
