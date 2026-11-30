@@ -8,6 +8,30 @@
 
 ---
 
+## api 0.36.1 (2026-11-30)
+
+Akkoord Mark 30-11 (*Ready for use*: "optioneel maken"). Patch op 0.36.0; devloop-image niet opnieuw
+gebouwd (het CG-domein draait op pf en app, niet op Fundament).
+
+- **CG, Initiatief → Planning: `ready_for_use` is niet meer verplicht** (`*Date`, `omitempty`; ook in
+  `docs/Model files (V3)/CG 2026-11-30 Mijlpaal — v3-model.json`). Het aanmeldformulier op pf
+  ("Ready for use (verwacht)") toonde geen sterretje, maar weigerde zonder datum met
+  "Nog verplicht: planningen.ready_for_use". Gevonden met een proefaanmelding via commonground.nl.
+  Bestaande waarden blijven staan; `verwacht_ready_datum` (al optioneel) blijft ongewijzigd naast hem.
+  Een rebuild uit een Studio-project met een oudere CG-versie zou hem weer verplicht maken: zet het
+  daar ook om als dat model in een project staat.
+
+Getest: `go test ./model/... ./handlers/... ./routes/...`; lokaal: `/api/viz/schema` geeft
+`verplicht: false`; een registratie van een planning zonder datum geeft 201 en leest terug zonder
+het veld, met datum ook 201.
+
+Uitrol:
+- Schemawijziging **nee**: de kolom `initiatief_planning_data.ready_for_use` mocht al leeg zijn
+  (gecontroleerd op pf). Rebuild nee, andere stap nee.
+- pf: `pf.sh deploy` van main. App: `bitemp-go-api:0.36.1` via `update.sh`, alleen met akkoord van Mark.
+
+---
+
 ## studio 0.50.1 (2026-11-30)
 
 Akkoord Mark 30-11 ("graag mee. als die al geweest is: een fix .1"). Patch op 0.50.0; render blijft
