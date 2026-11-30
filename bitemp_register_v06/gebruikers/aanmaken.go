@@ -20,18 +20,15 @@ type NieuweGebruiker struct {
 	Gebruikersnaam string
 	Weergavenaam   string
 	Email          string
-	Status         string // leeg = actief
+	Status         string // leeg of actief = geen status-GE (dan geldt actief); anders bv. geblokkeerd
 	Rol            string // viewer, editor of admin
 	Opmerking      string // in de registratie
 }
 
-// MaakAan registreert een nieuwe Gebruiker (identiteit, status, één roltoewijzing) in één
-// registratie via de engine, als systeemaanroep. Geeft de id van de hub. Het wachtwoord gaat
+// MaakAan registreert een nieuwe Gebruiker (identiteit, één roltoewijzing en zo nodig een status)
+// in één registratie via de engine, als systeemaanroep. Geeft de id van de hub. Het wachtwoord gaat
 // apart (ZetWachtwoord), zodat de hash nooit in de registratie (request_body) belandt.
 func MaakAan(ctx context.Context, n NieuweGebruiker) (int, error) {
-	if n.Status == "" {
-		n.Status = StatusActief
-	}
 	const g = "$nieuw.gebruiker"
 	identiteit := map[string]any{"gebruiker_id": g, "gebruikersnaam": n.Gebruikersnaam}
 	if n.Weergavenaam != "" {
@@ -43,8 +40,14 @@ func MaakAan(ctx context.Context, n NieuweGebruiker) (int, error) {
 	wijzigingen := []map[string]any{
 		{"opvoer": map[string]any{"gebruiker": map[string]any{"id": g}}},
 		{"opvoer": map[string]any{"gebruikeridentiteit": identiteit}},
-		{"opvoer": map[string]any{"gebruikerstatus": map[string]any{"gebruiker_id": g, "status": n.Status}}},
 		{"opvoer": map[string]any{"gebruikerroltoewijzing": map[string]any{"gebruiker_id": g, "rol": n.Rol}}},
+	}
+	// Status alleen als die afwijkt van actief (29-11): zonder status-GE geldt actief, en de status
+	// is materieel enkelvoudig. Een "actief" zonder aanvang maakte later blokkeren lastig (het
+	// nieuwe voorkomen moet de voorganger afsluiten), en mét aanvang = vandaag kon je een account
+	// niet meer op de dag van aanmaken blokkeren.
+	if n.Status != "" && n.Status != StatusActief {
+		wijzigingen = append(wijzigingen, map[string]any{"opvoer": map[string]any{"gebruikerstatus": map[string]any{"gebruiker_id": g, "status": n.Status}}})
 	}
 	b := bron
 	opmerking := n.Opmerking

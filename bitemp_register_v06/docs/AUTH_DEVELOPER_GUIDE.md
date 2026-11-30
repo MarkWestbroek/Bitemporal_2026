@@ -692,6 +692,8 @@ deny. De UI spiegelt de tabel in `web/vite/src/shared/rollen.js`.
 `handlers/studio_project_toegang.go`. Eigenaar en beheerder mogen alles; anderen alleen wat een
 rij in `studio_project_toegang` zegt (gebruiker of `*`, lezen of schrijven). Zonder leesrecht
 geeft de API 404. **Uitnodigen**: `gebruikers/uitnodiging.go`, aan met `UITNODIGEN_ENABLED=true`.
+Een beheerder kan de gebruikersnaam in de uitnodiging vastleggen (`vaste_gebruikersnaam`, 29-11);
+anders kiest de genodigde, met het deel vóór de @ als voorstel.
 
 Rijen zetten kan op twee plekken in de Studio, allebei via `GET/PUT /api/studio/projecten/:id/toegang`
 (PUT vervangt alle rijen van dat project):
@@ -882,7 +884,15 @@ Gewone registraties op de GE's, via `/registratie/` of `PATCH /full/gebruikers/:
  "wijzigingen": [{"opvoer": {"gebruikerstatus": {"gebruiker_id": 5, "status": "geblokkeerd", "toelichting": "..."}}}]}
 ```
 
-- **Blokkeren / deblokkeren:** een nieuwe `gebruikerstatus` (enkelvoudig; de vorige sluit vanzelf af).
+- **Blokkeren / deblokkeren:** een nieuwe `gebruikerstatus` met `"aanvang": "JJJJ-MM-DD"`. De status
+  is materieel enkelvoudig: de vorige sluit op de dag ervoor. Zonder aanvang weigert de engine
+  (422 `opvolging_zonder_aanvang`) zodra er al een status is; twee wisselingen op één dag kan niet.
+  Een nieuw account krijgt sinds 29-11 geen status (dan geldt actief).
+- **Gebruikersnaam wijzigen:** `PUT /api/gebruikers/:id/gebruikersnaam` met `{"gebruikersnaam": "…"}`
+  (beheerder; Studio: *Naam wijzigen…*). Nieuwe identiteit in het register; eigenaarschap,
+  projecttoegang, werkruimtes en tokens gaan mee; de oude sessie vervalt. Het antwoord noemt
+  omgevingsvariabelen met de oude naam (`REGISTRATIE_SCHRIJFFILTER`, `OMNIUM_NAMENS_ACCOUNTS`).
+  Velden die zeggen wie iets deed (`aangemaakt_door`, actor) blijven de oude naam: geschiedenis.
 - **Rol erbij:** opvoer van een `gebruikerroltoewijzing`, eventueel met `"einde": "2026-12-31"`
   (de engine koppelt het einde aan de nieuwe hub); **rol eraf:** afvoer met de `rel_id` uit
   `GET /api/gebruikers` (`{"afvoer": {"gebruikerroltoewijzing": {"gebruiker_id": 5, "rel_id": 2}}}`).

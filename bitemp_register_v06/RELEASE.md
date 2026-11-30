@@ -8,6 +8,30 @@
 
 ---
 
+## Nog niet uitgebracht (api)
+
+Schemawijziging: **ja, klein** — kolom `gebruiker_uitnodiging.vaste_gebruikersnaam` (de API zet hem
+zelf bij het starten, `ADD COLUMN IF NOT EXISTS`). Geen rebuild, geen extra stap.
+
+- **Gebruikersnaam wijzigen** (Mark 29-11): `PUT /api/gebruikers/:id/gebruikersnaam` (beheerder).
+  Een nieuwe `GebruikerIdentiteit` in het register (de oude naam blijft in de geschiedenis); in één
+  transactie gaan eigenaarschap (`studio_projecten.eigenaar`), projecttoegang, werkruimtes en
+  persoonlijke tokens mee. Het account logt daarna opnieuw in. `REGISTRATIE_SCHRIJFFILTER` en
+  `OMNIUM_NAMENS_ACCOUNTS` past de server niet aan: het antwoord waarschuwt als de oude naam erin
+  staat. `gebruikers/hernoemen.go`.
+- **Gebruikersnaam in de uitnodiging**: een beheerder kan hem vastleggen (`"gebruikersnaam"` bij
+  `POST /api/gebruikers/uitnodigingen`); de genodigde kiest dan alleen een wachtwoord. Aanleiding:
+  een technisch account kreeg het voorstel uit het e-mailadres (westbroek.mark in plaats van
+  omnium-koppelaar).
+- **Geen status "actief" meer bij aanmaken**: zonder status-GE geldt actief. Een "actief" zonder
+  aanvang maakte blokkeren onmogelijk (422 `opvolging_zonder_aanvang`, zie studio-fix
+  731e5284); bestaande accounts blokkeer je met de Studio-fix gewoon.
+
+Getest: Go-unittests (`gebruikers`), Playwright `15-studio-uitnodigen` (7), en met de echte binary
+tegen een lege database: uitnodigen met vaste naam, accepteren, hernoemen (project, toegang,
+token mee; oude sessie uit; inloggen met de nieuwe naam; waarschuwing namens), blokkeren zonder
+en met een eerdere status.
+
 ## api 0.33.0 / devloop 0.36.0 (2026-11-25)
 
 Akkoord Mark 25-11 ("ja, C&M&release schrijffilter, app wel, pf niet"). Devloop 0.36.0 is api

@@ -16,6 +16,7 @@
  *                        sluit vanzelf op gisteren; zonder aanvang weigert de server met 422
  *                        opvolging_zonder_aanvang, besluit Mark 27-10). Twee keer op één dag kan dus niet.
  *   - beëindigen:        DELETE /gebruikers/:id (afvoer; niets wordt hard verwijderd)
+ *   - naam wijzigen:     PUT /api/gebruikers/:id/gebruikersnaam (29-11; gebruikers/hernoemen.go)
  *   - uitnodigen:        POST /api/gebruikers/uitnodigingen (plan 2026-10-12): rol + projecttoegang;
  *                        de genodigde kiest zelf gebruikersnaam en wachtwoord (UitnodigingPagina)
  *   - projecten:         per gebruiker "Projecten…" (16-11): leest per project GET …/toegang en schrijft
@@ -25,7 +26,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { IconGebruikers } from "../icons";
 import { apiBase } from "../studioUtils";
-import { vraagNaam, vraagBevestiging } from "../naamDialog.jsx";
+import { vraagNaam, vraagBevestiging, toonMelding } from "../naamDialog.jsx";
 import { TOEKENBARE_ROLLEN as ROLLEN, ROL_UITLEG, isBeheerder } from "../../shared/rollen.js";
 import { lijstProjecten, haalToegangOp, zetToegang, metRechtVoor } from "./projectSync.js";
 import MijnTokens from "./MijnTokens.jsx";
@@ -237,10 +238,16 @@ function GebruikerProjecten({ gebruiker, beheerder, onKlaar }) {
     setBewaard(!mislukt.size);
   }
 
+  // De rol(len) van de gebruiker zelf bovenaan (Mark 29-11: "· admin" achter een project las als rol).
+  const rollen = (gebruiker.rollen || []).map((r) => r.rol);
+  const kop = { textAlign: "left", fontWeight: 600, padding: "2px 6px", borderBottom: "1px solid var(--s-border, #e2e8f0)" };
+  const cel = { padding: "2px 6px", verticalAlign: "middle" };
+
   return (
     <div data-testid="gebruiker-projecten" style={{ ...kader, marginTop: 6, fontSize: 12, textAlign: "left" }}>
       <div style={{ marginBottom: 6 }}>
-        Projecten van <strong>{naam}</strong>.{" "}
+        Rechten van <strong>{naam}</strong> op de Studio-projecten
+        {" "}— rol: <strong data-testid="gebruiker-projecten-rol">{rollen.length ? rollen.join(", ") : "geen"}</strong>.{" "}
         {beheerder ? (
           <span style={gedempt}>Als beheerder mag {naam} al alles; een recht hier telt pas als die rol vervalt.</span>
         ) : (
@@ -252,39 +259,49 @@ function GebruikerProjecten({ gebruiker, beheerder, onKlaar }) {
       {rijen === null && !fout && <div style={gedempt}>Laden…</div>}
       {rijen && rijen.length === 0 && <div style={gedempt}>Geen projecten op de server.</div>}
       {rijen && rijen.length > 0 && (
-        <div style={{ display: "grid", gap: 2, maxHeight: 260, overflow: "auto" }}>
-          {rijen.map((x) => {
-            const vanHem = x.eigenaar === naam;
-            return (
-              <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center" }} data-project-id={x.id}>
-                {vanHem ? (
-                  <span style={{ width: 110, ...gedempt }}>eigenaar</span>
-                ) : (
-                  <select
-                    style={{ ...invoer, width: 110 }}
-                    aria-label={`Recht op ${x.naam}`}
-                    value={x.recht}
-                    disabled={!x.leesbaar}
-                    onChange={(e) => {
-                      setBewaard(false);
-                      setRijen(rijen.map((y) => (y.id === x.id ? { ...y, recht: e.target.value } : y)));
-                    }}
-                  >
-                    <option value="">geen toegang</option>
-                    <option value="lezen">lezen</option>
-                    <option value="schrijven">schrijven</option>
-                  </select>
-                )}
-                <span style={{ fontWeight: x.recht !== x.oorspronkelijk ? 600 : 400 }}>{x.naam}</span>
-                {x.eigenaar && !vanHem && <span style={gedempt}>· {x.eigenaar}</span>}
-                {x.iedereen && (
-                  <span style={gedempt} title="Rij * in de projecttoegang">
-                    · iedereen: {x.iedereen}
-                  </span>
-                )}
-              </div>
-            );
-          })}
+        <div style={{ maxHeight: 280, overflow: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                <th style={{ ...kop, width: 130 }}>Recht van {naam}</th>
+                <th style={kop}>Project</th>
+                <th style={kop}>Eigenaar van het project</th>
+                <th style={kop} title="Rij * in de projecttoegang: iedereen die is ingelogd">Iedereen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rijen.map((x) => {
+                const vanHem = x.eigenaar === naam;
+                return (
+                  <tr key={x.id} data-project-id={x.id}>
+                    <td style={cel}>
+                      {vanHem ? (
+                        <span style={gedempt} title={`${naam} is eigenaar en mag alles`}>eigenaar (alles)</span>
+                      ) : (
+                        <select
+                          style={{ ...invoer, width: 120 }}
+                          aria-label={`Recht op ${x.naam}`}
+                          value={x.recht}
+                          disabled={!x.leesbaar}
+                          onChange={(e) => {
+                            setBewaard(false);
+                            setRijen(rijen.map((y) => (y.id === x.id ? { ...y, recht: e.target.value } : y)));
+                          }}
+                        >
+                          <option value="">geen</option>
+                          <option value="lezen">lezen</option>
+                          <option value="schrijven">schrijven</option>
+                        </select>
+                      )}
+                    </td>
+                    <td style={{ ...cel, fontWeight: x.recht !== x.oorspronkelijk ? 600 : 400 }}>{x.naam}</td>
+                    <td style={{ ...cel, ...gedempt }}>{vanHem ? `${naam} zelf` : x.eigenaar || "—"}</td>
+                    <td style={{ ...cel, ...gedempt }}>{x.iedereen || "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
       {fout && <p role="alert" style={{ color: "#b91c1c", margin: "6px 0 0" }}>{fout}</p>}
@@ -292,7 +309,7 @@ function GebruikerProjecten({ gebruiker, beheerder, onKlaar }) {
         <span style={{ flex: 1 }} />
         {bewaard && <span role="status" style={{ color: "#15803d" }}>Opgeslagen</span>}
         <button type="button" className="studio-btn studio-btn--primary" disabled={!gewijzigd.length || bezig} onClick={opslaan}>
-          {bezig ? "Bezig…" : gewijzigd.length ? `Opslaan (${gewijzigd.length})` : "Opslaan"}
+          {bezig ? "Bezig…" : gewijzigd.length ? `Rechten opslaan (${gewijzigd.length})` : "Rechten opslaan"}
         </button>
         <button type="button" className="studio-btn" onClick={onKlaar}>
           Sluiten
@@ -305,7 +322,7 @@ function GebruikerProjecten({ gebruiker, beheerder, onKlaar }) {
 /** Uitnodiging: e-mail, rol en (optioneel) projecten met recht. Zonder project ziet de
  *  genodigde niets ("alles dicht tenzij"). Na het maken: de link één keer zichtbaar. */
 function Uitnodigen() {
-  const leeg = { email: "", weergavenaam: "", rol: "modelleur", dagen: 7, projecten: {} };
+  const leeg = { email: "", weergavenaam: "", gebruikersnaam: "", rol: "modelleur", dagen: 7, projecten: {} };
   const [stand, setStand] = useState(null); // { aan, mail, uitnodigingen }
   const [projecten, setProjecten] = useState([]);
   const [n, setN] = useState(leeg);
@@ -336,7 +353,7 @@ function Uitnodigen() {
       const d = await api("/api/gebruikers/uitnodigingen", {
         method: "POST",
         body: JSON.stringify({
-          email: n.email.trim(), weergavenaam: n.weergavenaam.trim(), rol: n.rol, dagen: Number(n.dagen) || 7,
+          email: n.email.trim(), weergavenaam: n.weergavenaam.trim(), gebruikersnaam: n.gebruikersnaam.trim(), rol: n.rol, dagen: Number(n.dagen) || 7,
           projecten: Object.entries(n.projecten).map(([id, recht]) => ({ id, recht })),
         }),
       });
@@ -364,7 +381,7 @@ function Uitnodigen() {
   return (
     <section data-testid="uitnodigen" style={{ ...kader, marginTop: 14 }}>
       <div style={{ fontSize: 13, marginBottom: 8 }}>
-        <strong>Uitnodigen</strong> — de genodigde kiest zelf een gebruikersnaam en wachtwoord.
+        <strong>Uitnodigen</strong> — de genodigde kiest zelf een wachtwoord, en een gebruikersnaam als je die hier niet vastlegt.
         {stand.aan
           ? (stand.mail ? " De link gaat per mail en verschijnt hier ook." : " Er is geen mailserver ingericht: kopieer de link en stuur hem zelf door.")
           : null}
@@ -380,6 +397,10 @@ function Uitnodigen() {
           </label>
           <label style={{ ...veld, flex: "1 1 140px" }}>Naam (optioneel)
             <input style={invoer} value={n.weergavenaam} onChange={(e) => setN({ ...n, weergavenaam: e.target.value })} />
+          </label>
+          <label style={{ ...veld, flex: "1 1 140px" }} title="Leeg: de genodigde kiest zelf (voorstel: het deel vóór de @). Vul hem in voor bv. een technisch account.">Gebruikersnaam (optioneel)
+            <input style={invoer} value={n.gebruikersnaam} autoComplete="off" placeholder="genodigde kiest"
+              onChange={(e) => setN({ ...n, gebruikersnaam: e.target.value })} />
           </label>
           <label style={veld}>Rol
             <select style={invoer} value={n.rol} onChange={(e) => setN({ ...n, rol: e.target.value })} title={ROL_UITLEG[n.rol]}>
@@ -401,7 +422,7 @@ function Uitnodigen() {
                     <option value="schrijven">schrijven</option>
                   </select>
                   <span>{p.naam}</span>
-                  {p.eigenaar && <span style={gedempt}>· {p.eigenaar}</span>}
+                  {p.eigenaar && <span style={gedempt}>eigenaar: {p.eigenaar}</span>}
                 </div>
               ))}
             </div>
@@ -432,7 +453,8 @@ function Uitnodigen() {
           <tbody>
             {[...open, ...recent].map((u) => (
               <tr key={u.id} style={{ borderTop: "1px solid var(--s-border, #f1f5f9)" }}>
-                <td style={{ padding: 4 }}>{u.email}{u.weergavenaam ? <span style={gedempt}> · {u.weergavenaam}</span> : null}</td>
+                <td style={{ padding: 4 }}>{u.email}{u.weergavenaam ? <span style={gedempt}> · {u.weergavenaam}</span> : null}
+                  {u.status === "open" && u.vaste_gebruikersnaam ? <span style={gedempt}> · wordt {u.vaste_gebruikersnaam}</span> : null}</td>
                 <td style={{ padding: 4 }}>{u.rol}</td>
                 <td style={{ padding: 4 }}>{(u.projecten || []).map((p) => `${p.naam || p.id} (${p.recht})`).join(", ") || <span style={gedempt}>geen projecten</span>}</td>
                 <td style={{ padding: 4, whiteSpace: "nowrap" }}>
@@ -535,6 +557,27 @@ function Main() {
     doe(() => registreer(`${g.gebruikersnaam}: rol ${r.rol} ingetrokken`, [{ afvoer: { gebruikerroltoewijzing: { gebruiker_id: g.id, rel_id: r.rel_id } } }]));
   }
 
+  // Gebruikersnaam wijzigen (29-11): PUT /api/gebruikers/:id/gebruikersnaam neemt eigenaarschap,
+  // projecttoegang, werkruimte en tokens mee; het account logt daarna opnieuw in.
+  async function hernoem(g) {
+    const nieuw = await vraagNaam({
+      titel: `Gebruikersnaam van ${g.gebruikersnaam} wijzigen`,
+      label: "Nieuwe gebruikersnaam — eigen projecten, projecttoegang en tokens gaan mee; het account moet daarna opnieuw inloggen",
+      waarde: g.gebruikersnaam,
+      bevestig: "Wijzig",
+    });
+    if (!nieuw || nieuw.trim() === g.gebruikersnaam) return;
+    await doe(async () => {
+      const d = await api(`/api/gebruikers/${g.id}/gebruikersnaam`, { method: "PUT", body: JSON.stringify({ gebruikersnaam: nieuw.trim() }) });
+      if (d.waarschuwingen?.length) {
+        await toonMelding({
+          titel: `${d.oud} heet nu ${d.nieuw}`,
+          tekst: `Werk ook de omgeving van de API bij (dat kan de server niet zelf):\n• ${d.waarschuwingen.join("\n• ")}`,
+        });
+      }
+    });
+  }
+
   async function beeindig(g) {
     if (!(await vraagBevestiging({ titel: "Account beëindigen", tekst: `Account ${g.gebruikersnaam} beëindigen? Inloggen kan dan niet meer. De geschiedenis blijft bewaard.`, bevestig: "Beëindig", gevaar: true }))) return;
     doe(() => api(`/gebruikers/${g.id}`, { method: "DELETE" }));
@@ -633,6 +676,7 @@ function Main() {
                         <button type="button" className="studio-btn" aria-expanded={projectenVoor === g.id}
                           onClick={() => setProjectenVoor(projectenVoor === g.id ? null : g.id)} title="Op welke Studio-projecten deze gebruiker mag lezen of schrijven">Projecten…</button>
                         <button type="button" className="studio-btn" onClick={() => resetWachtwoord(g)} title="Nieuw wachtwoord maken (het oude vervalt)">Nieuw wachtwoord</button>
+                        {!zelf && <button type="button" className="studio-btn" onClick={() => hernoem(g)} title="Gebruikersnaam wijzigen; eigen projecten, projecttoegang en tokens gaan mee">Naam wijzigen…</button>}
                         {!zelf && (g.status === "geblokkeerd"
                           ? <button type="button" className="studio-btn" onClick={() => zetStatus(g, "actief")}>Deblokkeren</button>
                           : <button type="button" className="studio-btn" onClick={() => zetStatus(g, "geblokkeerd")}>Blokkeren</button>)}

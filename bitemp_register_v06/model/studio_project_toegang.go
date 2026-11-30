@@ -45,5 +45,8 @@ type GebruikerUitnodiging struct {
 	Verloopt       time.Time       `json:"verloopt" bun:"verloopt,notnull"`
 	GeaccepteerdOp *time.Time      `json:"geaccepteerd_op,omitempty" bun:"geaccepteerd_op"`
 	Gebruikersnaam string          `json:"gebruikersnaam,omitempty" bun:"gebruikersnaam"` // gekozen bij accepteren
-	IngetrokkenOp  *time.Time      `json:"ingetrokken_op,omitempty" bun:"ingetrokken_op"`
+	// VasteGebruikersnaam: door de beheerder bij het uitnodigen vastgelegd (29-11, bv. voor een
+	// technisch account); de genodigde kan hem dan niet zelf kiezen. Leeg = de genodigde kiest.
+	VasteGebruikersnaam string     `json:"vaste_gebruikersnaam,omitempty" bun:"vaste_gebruikersnaam"`
+	IngetrokkenOp       *time.Time `json:"ingetrokken_op,omitempty" bun:"ingetrokken_op"`
 }

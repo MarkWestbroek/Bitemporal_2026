@@ -378,6 +378,9 @@ func NewRouter() *gin.Engine {
 	// (/gebruikers, /full/gebruikers), die ook admin vragen (routes/leestoegang.go).
 	router.GET("/api/gebruikers", admin, gebruikers.LijstHandler())
 	router.PUT("/api/gebruikers/:id/wachtwoord", admin, gebruikers.ZetWachtwoordHandler())
+	// Gebruikersnaam wijzigen (29-11): nieuwe identiteit in het register; eigenaarschap, projecttoegang,
+	// werkruimte en tokens gaan mee (gebruikers/hernoemen.go).
+	router.PUT("/api/gebruikers/:id/gebruikersnaam", admin, gebruikers.HernoemHandler())
 	// Uitnodigen (gebruikers/uitnodiging.go; plan 2026-10-12 §2/§5): beheer door de beheerder,
 	// bekijken en accepteren openbaar met de token (rate limit, UITNODIGEN_ENABLED).
 	router.GET("/api/gebruikers/uitnodigingen", admin, gebruikers.UitnodigingenLijstHandler())

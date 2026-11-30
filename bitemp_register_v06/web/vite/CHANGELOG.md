@@ -14,6 +14,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   lijst staat, gevuld of leeg is, of iets bevat. De afloop, de testset en de tekening tonen het leesbaar
   (`leges > 100`).
 
+### Gewijzigd
+- **Gebruikers → Projecten…** (Mark 29-11): de tekst achter een project ("· admin") las als een rol
+  van de gebruiker, maar was de eigenaar van het project. Nu een tabel met de kolommen *Recht van
+  <gebruiker>*, *Project*, *Eigenaar van het project* en *Iedereen*, met de rol van de gebruiker
+  bovenaan; de knop heet *Rechten opslaan*. In het uitnodigformulier staat "eigenaar: …" voluit.
+- **Gebruikersnaam wijzigen** (*Naam wijzigen…* bij een gebruiker) en **gebruikersnaam vastleggen in
+  de uitnodiging** (veld *Gebruikersnaam (optioneel)*; het acceptatiescherm toont hem dan vast).
+  Vraagt de api met `PUT /api/gebruikers/:id/gebruikersnaam` (RELEASE.md, nog niet uitgebracht).
+
 ### Hersteld
 - **Gebruiker blokkeren of weer actief maken** (29-11, gezien op common-ground): Gebruikers → Blokkeren gaf
   422 en de gebruiker bleef actief. De status is materieel enkelvoudig; een nieuwe status zonder aanvang

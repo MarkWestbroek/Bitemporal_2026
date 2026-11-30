@@ -44,6 +44,19 @@ test("uitnodiging accepteren: gebruikersnaam voorgesteld, wachtwoordcontrole, ju
   expect(verzonden).toEqual({ gebruikersnaam: "anna", wachtwoord: "een-lang-wachtwoord" });
 });
 
+test("uitnodiging met vastgelegde gebruikersnaam: naam staat vast, niet uit het e-mailadres", async ({ page }) => {
+  await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: { error: "mock" } }));
+  await page.route(`**/api/uitnodiging/${TOKEN}`, (r) => r.fulfill({ json: {
+    email: "westbroek.mark@voorbeeld.nl", rol: "bouwer", verloopt: "2026-12-06T12:00:00Z", uitgenodigd_door: "mark",
+    projecten: [], min_wachtwoord: 10, vaste_gebruikersnaam: "omnium-koppelaar",
+  } }));
+  await page.goto(`/viz/react/studio/#uitnodiging=${TOKEN}`, { waitUntil: "domcontentloaded" });
+  const naam = page.locator("#uitn-naam");
+  await expect(naam).toHaveValue("omnium-koppelaar");
+  await expect(naam).toHaveAttribute("readonly", "");
+  await expect(page.getByTestId("uitnodiging")).toContainText("Door de beheerder vastgelegd");
+});
+
 test("ongeldige uitnodiging: duidelijke melding, geen formulier", async ({ page }) => {
   await page.route("**/api/**", (r) => r.fulfill({ status: 410, json: { error: "Deze uitnodiging is ongeldig, verlopen, ingetrokken of al gebruikt." } }));
   await page.goto(`/viz/react/studio/#uitnodiging=${TOKEN}`, { waitUntil: "domcontentloaded" });
@@ -73,9 +86,11 @@ test("Gebruikers → uitnodigen met rol en alleen het probeerproject", async ({ 
   await sectie.locator("input[type=email]").fill("anna@voorbeeld.nl");
   await expect(sectie.locator("select").first()).toHaveValue("modelleur");
   await sectie.locator('[data-project-id="probeer-0001"] select').selectOption("schrijven");
+  // Gebruikersnaam vastleggen (29-11), bv. voor een technisch account.
+  await sectie.getByLabel("Gebruikersnaam (optioneel)").fill(" anna-k ");
   await sectie.locator("button[type=submit]").click();
   await expect.poll(() => verzonden).toEqual({
-    email: "anna@voorbeeld.nl", weergavenaam: "", rol: "modelleur", dagen: 7,
+    email: "anna@voorbeeld.nl", weergavenaam: "", gebruikersnaam: "anna-k", rol: "modelleur", dagen: 7,
     projecten: [{ id: "probeer-0001", recht: "schrijven" }],
   });
   await expect(page.getByTestId("uitnodiging-link")).toContainText(`#uitnodiging=${TOKEN}`);
@@ -147,10 +162,38 @@ test("Gebruikers → Projecten…: achteraf een project toewijzen, alleen het ge
   const paneel = page.getByTestId("gebruiker-projecten");
   await expect(paneel.locator('[data-project-id="productie-01"] select')).toHaveValue("lezen");
   await expect(paneel.locator('[data-project-id="probeer-0001"] select')).toHaveValue("");
-  await expect(paneel.locator('[data-project-id="probeer-0001"]')).toContainText("iedereen: lezen");
+  // Kolommen (29-11): recht van de gebruiker, project, eigenaar voluit, iedereen.
+  await expect(paneel.locator('[data-project-id="probeer-0001"] td').nth(2)).toHaveText("mark");
+  await expect(paneel.locator('[data-project-id="probeer-0001"] td').nth(3)).toHaveText("lezen");
+  await expect(paneel.getByRole("columnheader", { name: "Recht van anna" })).toBeVisible();
   await paneel.locator('[data-project-id="probeer-0001"] select').selectOption("schrijven");
-  await paneel.getByRole("button", { name: "Opslaan (1)" }).click();
+  await paneel.getByRole("button", { name: "Rechten opslaan (1)" }).click();
   await expect(paneel).toContainText("Opgeslagen");
   // Alleen Probeer, met de bestaande rijen erbij.
   expect(puts).toEqual([{ id: "probeer-0001", toegang: [{ subject: "*", recht: "lezen" }, { subject: "hugo", recht: "schrijven" }, { subject: "anna", recht: "schrijven" }] }]);
+});
+
+test("Gebruikers → Naam wijzigen…: PUT met de nieuwe naam, waarschuwing over de omgeving", async ({ page }) => {
+  let verzonden = null;
+  await openStudio(page);
+  await page.route("**/api/auth/me", (r) => r.fulfill({ json: { gebruikersnaam: "mark", rol: "admin" } }));
+  await page.route("**/api/gebruikers", (r) => r.fulfill({ json: [
+    { id: 7, gebruikersnaam: "westbroek.mark", weergavenaam: "Inrichtingswizard", status: "actief", mag_inloggen: true, heeft_wachtwoord: true, rollen: [{ rel_id: "r7", rol: "bouwer" }] },
+  ] }));
+  await page.route("**/api/gebruikers/uitnodigingen", (r) => r.fulfill({ json: { aan: false, uitnodigingen: [] } }));
+  await page.route("**/api/gebruikers/7/gebruikersnaam", (r) => {
+    verzonden = { methode: r.request().method(), body: r.request().postDataJSON() };
+    return r.fulfill({ json: { oud: "westbroek.mark", nieuw: "omnium-koppelaar", bijgewerkt: {},
+      waarschuwingen: ["REGISTRATIE_SCHRIJFFILTER noemt westbroek.mark: zet daar omnium-koppelaar neer, anders schrijft het account zonder beperking."] } });
+  });
+  await page.evaluate(async () => {
+    const st = await import(location.origin + "/viz/react/src/studio/useStudioStore.js");
+    st.default.getState().setActief("gebruikers");
+  });
+  await page.getByRole("button", { name: "Naam wijzigen…" }).click();
+  const dialoog = page.getByRole("dialog");
+  await dialoog.locator("input").first().fill("omnium-koppelaar");
+  await dialoog.getByRole("button", { name: "Wijzig" }).click();
+  await expect.poll(() => verzonden).toEqual({ methode: "PUT", body: { gebruikersnaam: "omnium-koppelaar" } });
+  await expect(page.getByRole("dialog")).toContainText("REGISTRATIE_SCHRIJFFILTER");
 });

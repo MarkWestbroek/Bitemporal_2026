@@ -77,6 +77,8 @@ type uitnodigingInvoer struct {
 	Rol          string               `json:"rol"`
 	Projecten    []UitnodigingProject `json:"projecten"`
 	Dagen        int                  `json:"dagen"`
+	// Gebruikersnaam (optioneel, 29-11): legt de naam vast; de genodigde kiest dan zelf niets.
+	Gebruikersnaam string `json:"gebruikersnaam"`
 }
 
 // valideerUitnodiging controleert de invoer; lege string = goed. Zuiver (testbaar); of de
@@ -90,6 +92,10 @@ func valideerUitnodiging(in *uitnodigingInvoer) string {
 	}
 	if len(in.Weergavenaam) > 200 {
 		return "De weergavenaam is te lang (max 200 tekens)."
+	}
+	in.Gebruikersnaam = strings.TrimSpace(in.Gebruikersnaam)
+	if in.Gebruikersnaam != "" && !gebruikersnaamPatroon.MatchString(in.Gebruikersnaam) {
+		return "Gebruikersnaam: 3 tot 64 tekens, letters, cijfers, punt, - of _, beginnend met een letter of cijfer (of leeg: de genodigde kiest)."
 	}
 	if !middleware.IsToekenbareRol(in.Rol) {
 		return "Kies een rol: " + strings.Join(middleware.ToekenbareRollen, ", ") + "."
@@ -168,10 +174,14 @@ func uitnodigingMail(in *uitnodigingInvoer, door, link string, verloopt time.Tim
 		door = "Een beheerder"
 	}
 	onderwerp = "Uitnodiging voor Omnium Studio"
+	kies := "Kies via deze link je gebruikersnaam en wachtwoord:"
+	if in.Gebruikersnaam != "" {
+		kies = "Je gebruikersnaam wordt " + in.Gebruikersnaam + ". Kies via deze link je wachtwoord:"
+	}
 	tekst = fmt.Sprintf("%s,\n\n%s nodigt je uit om Omnium Studio te proberen, als %s.\n\n"+
-		"Kies via deze link je gebruikersnaam en wachtwoord:\n%s\n\n"+
+		"%s\n%s\n\n"+
 		"De link werkt tot %s en maar één keer. Verwachtte je deze mail niet, dan kun je hem negeren.\n",
-		aanhef, door, in.Rol, link, verloopt.Format("2 januari 2006 15:04"))
+		aanhef, door, in.Rol, kies, link, verloopt.Format("2 januari 2006 15:04"))
 	return
 }
 
@@ -217,6 +227,17 @@ func UitnodigingMakenHandler() gin.HandlerFunc {
 			return
 		}
 		ctx := c.Request.Context()
+		if in.Gebruikersnaam != "" {
+			bestaand, err := Zoek(ctx, in.Gebruikersnaam, time.Now())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Kon de gebruikersnaam niet controleren."})
+				return
+			}
+			if bestaand != nil {
+				c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("De gebruikersnaam %s is al in gebruik.", in.Gebruikersnaam)})
+				return
+			}
+		}
 		for i, p := range in.Projecten {
 			var naam string
 			err := handlers.DB.NewSelect().Model((*model.StudioProject)(nil)).Column("naam").Where("id = ?", p.ID).Scan(ctx, &naam)
@@ -242,7 +263,7 @@ func UitnodigingMakenHandler() gin.HandlerFunc {
 		nu := time.Now()
 		u := &model.GebruikerUitnodiging{
 			Email: in.Email, Weergavenaam: in.Weergavenaam, Rol: in.Rol, Projecten: projecten,
-			TokenHash: hash, Aangemaakt: nu, AangemaaktDoor: door, Verloopt: nu.Add(time.Duration(in.Dagen) * 24 * time.Hour),
+			VasteGebruikersnaam: in.Gebruikersnaam, TokenHash: hash, Aangemaakt: nu, AangemaaktDoor: door, Verloopt: nu.Add(time.Duration(in.Dagen) * 24 * time.Hour),
 		}
 		if _, err := handlers.DB.NewInsert().Model(u).Exec(ctx); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Uitnodiging opslaan mislukt: " + err.Error()})
@@ -360,7 +381,7 @@ func UitnodigingBekijkenHandler() gin.HandlerFunc {
 		c.JSON(http.StatusOK, gin.H{
 			"email": u.Email, "weergavenaam": u.Weergavenaam, "rol": u.Rol, "verloopt": u.Verloopt,
 			"uitgenodigd_door": u.AangemaaktDoor, "projecten": projecten,
-			"min_wachtwoord": MinWachtwoordLengte,
+			"min_wachtwoord": MinWachtwoordLengte, "vaste_gebruikersnaam": u.VasteGebruikersnaam,
 		})
 	}
 }
@@ -395,6 +416,10 @@ func UitnodigingAccepterenHandler() gin.HandlerFunc {
 		if err := c.ShouldBindJSON(&in); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ongeldige JSON."})
 			return
+		}
+		// Heeft de beheerder de naam vastgelegd, dan geldt die, wat er ook meekomt.
+		if vooraf, err := zoekUitnodiging(c.Request.Context(), c.Param("token")); err == nil && vooraf != nil && vooraf.VasteGebruikersnaam != "" {
+			in.Gebruikersnaam = vooraf.VasteGebruikersnaam
 		}
 		if msg := valideerAccepteer(&in); msg != "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": msg})

@@ -280,6 +280,10 @@ func CreateTables(db bun.IDB) error {
 			return err
 		}
 	}
+	// Gebruikersnaam door de beheerder vastgelegd bij het uitnodigen (29-11-2026).
+	if _, err = db.ExecContext(ctx, `ALTER TABLE gebruiker_uitnodiging ADD COLUMN IF NOT EXISTS vaste_gebruikersnaam VARCHAR`); err != nil {
+		return err
+	}
 
 	// Gedeelde plaatjes (diagram als PNG op een onraadbaar adres, handlers/studio_beeld_handler.go):
 	// één actueel adres per diagram, afgedwongen met een gedeeltelijke unieke index.
