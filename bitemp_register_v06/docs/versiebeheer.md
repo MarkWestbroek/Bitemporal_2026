@@ -61,7 +61,10 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.48.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.49.0`**
+  (2026-11-30: Cedar als profiel, voorwaarden in de simulatie, gebruikersnaam wijzigen en vastleggen in de
+  uitnodiging, blokkeren met aanvang, V3-import op hernoemde elementen; samen met render 0.6.1, bij api 0.34.0),
+  na **`studio/v0.48.0`**
   (2026-11-23: de centrale projecten — sidecar-project, weergaven, uitbrengen, klantaanpassingen,
   versiegraaf; samen met api 0.32.0 en render 0.6.0), na **`studio/v0.47.0`**
   (2026-11-18: marks — eigen lagen met delen, kiezen op label, beheer in het menu Project; samen met
@@ -219,7 +222,8 @@ dat, en forceert `git branch -D` het (met opzet).
   brekende wijzigingen). Daarvoor **`api/v0.11.0`** (2026-10-07: Studio-projecten op de server,
   tabel `studio_projecten`); zie `RELEASE.md`.
 - Generator: **`codegen/v0.1.0`**; sindsdien geen release.
-- Render-sidecar: **`render/v0.6.0`** (2026-11-23: de code van studio 0.48.0 — nieuwe profielversies
+- Render-sidecar: **`render/v0.6.1`** (2026-11-30: de code van studio 0.49.0 — profiel Cedar erbij;
+  geen wijziging in de routes; image `bitemp-render-svc:0.6.1`), na **`render/v0.6.0`** (2026-11-23: de code van studio 0.48.0 — nieuwe profielversies
   (o.a. Transformatie 1.1.0, Weergave), iconen als SVG; image `bitemp-render-svc:0.6.0`), na **`render/v0.5.1`** (2026-11-18: de code van studio 0.47.0 — eigen lagen van marks;
   geen wijziging in de routes; image `bitemp-render-svc:0.5.1`), na **`render/v0.5.0`** (2026-11-18: de code van studio 0.46.0 — marks in
   `/export/v3` (`marks`, `markContext`) en in het naspelen; image `bitemp-render-svc:0.5.0`), na **`render/v0.4.9`** (2026-11-16: de code van studio 0.45.0 — 27 profielen met

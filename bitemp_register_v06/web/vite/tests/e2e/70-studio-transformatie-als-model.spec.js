@@ -41,7 +41,7 @@ test("regelsets als model laden, een regel wijzigen en aanmelden bij de catalogu
      };`
   );
   expect(stand).toMatchObject({
-    transformaties: 11,
+    transformaties: 13,
     diagram: "Ingebouwde regelsets",
     regels: 19,
     bron: ["formaat", "mermaid-flowchart"],
@@ -69,7 +69,7 @@ test("regelsets als model laden, een regel wijzigen en aanmelden bij de catalogu
     stand.id
   );
   await menu(page, "Meld de transformaties van dit diagram aan");
-  await expect(page.getByText("11 transformatie(s) aangemeld")).toBeVisible();
+  await expect(page.getByText("13 transformatie(s) aangemeld")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
 
   await kiesActiviteit(page, "transformaties");

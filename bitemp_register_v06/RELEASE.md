@@ -8,6 +8,31 @@
 
 ---
 
+## studio 0.49.0 / render 0.6.1 (2026-11-30)
+
+Akkoord Mark 30-11 ("we kunnen de studio-release doen"). Hoort bij api 0.34.0 (hieronder): de
+Studio-kant van het gebruikerswerk, plus wat sinds studio 0.48.0 op main stond.
+
+- **Gebruikers**: *Naam wijzigen…*, gebruikersnaam vastleggen in de uitnodiging, *Projecten…* als
+  tabel (recht, project, eigenaar, iedereen), en blokkeren of actief maken met aanvang = vandaag
+  (gaf 422). Hernoemen en de vaste naam vragen api 0.34.0.
+- **Cedar als profiel** (25-11): lezen en schrijven, heen en terug naar Toegangsspraak, en via
+  Toegangsspraak naar ODRL-AP-NL. Twee regelsets erbij in de groep *Tussen*.
+- **Simulatie**: voorwaarden in de verwachting (groter, kleiner, tussen, in een lijst, …).
+- **V3-import op een hernoemd element** (melding FUNDAMENT 25-11) hersteld.
+- render 0.6.1: de code van studio 0.49.0 (profiel Cedar erbij). Geen wijziging in de routes; een
+  render 0.6.0 werkt ongewijzigd met deze Studio, behalve voor Cedar-diagrammen.
+
+Getest: Studio-unit 1945/1945, render-svc 49/49, e2e 224/224. Drie e2e-specs (68, 70, 76) telden
+nog 11 regelsets en geen map *Tussen*; bijgewerkt naar 13 en *Tussen* (Cedar ↔ Toegangsspraak).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.49.0` en `bitemp-render-svc:0.6.1` via `update.sh`. pf niet.
+- Fundament: frontend 0.49.0 en render 0.6.1 naast de devloop 0.37.0 van BACKEND.
+- Schemawijziging nee, rebuild uit Studio-project nee, andere stap buiten de images nee.
+
+---
+
 ## api 0.34.0 / devloop 0.37.0 (2026-11-30)
 
 Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"). Devloop 0.37.0 is api 0.34.0 met de

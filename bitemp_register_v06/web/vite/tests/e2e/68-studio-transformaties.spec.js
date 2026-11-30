@@ -16,10 +16,10 @@ async function open(page) {
 
 test("de lijst toont de ingebouwde regelsets en een regelset toont zijn regels", async ({ page }) => {
   await open(page);
-  await expect(page.getByTestId("regelset-lijst").locator("button")).toHaveCount(11);
-  // In, tussen, uit (Mark 23-11); tussen heeft nog geen regelset en staat er dan niet.
+  await expect(page.getByTestId("regelset-lijst").locator("button")).toHaveCount(13);
+  // In, tussen, uit (Mark 23-11); tussen = Cedar ↔ Toegangsspraak (25-11).
   await expect(page.locator('[data-richting="in"] button')).toHaveCount(4);
-  await expect(page.locator('[data-richting="tussen"]')).toHaveCount(0);
+  await expect(page.locator('[data-richting="tussen"] button')).toHaveCount(2);
   await expect(page.locator('[data-richting="uit"] button')).toHaveCount(7);
   await page.locator('[data-regelset="mermaid-flowchart-naar-usecase"]').first().click();
   const main = page.getByTestId("regelset");
