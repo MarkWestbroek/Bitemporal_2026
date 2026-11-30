@@ -7,12 +7,15 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.50.0] — 2026-11-30
+
+Hoort bij api 0.36.0 (30-11, van BACKEND). De render-service blijft 0.6.1.
+
 ### Toegevoegd
 - **Publicatie: lijst als tijdlijn** (`"weergave": "tijdlijn"` in de tabelconfig). Een zijbalk die
   meeloopt, de momenten met de actieve scherp, en de toekomst gestippeld. Werkt in de iframe en op
   een telefoon. De eerste afnemer is de tijdlijn van Common Ground (entiteit Mijlpaal, BACKLOG §44).
-
-### Toegevoegd
 - **Een project op de centrale openen** (30-11, plan "Centrale server", stap 4): *Project → Open van de
   centrale…* toont de projecten op de centrale waar je bij mag en opent er een. Het project blijft op de
   centrale staan, een branch ook; je bent er `naam@instantie`. De titelbalk toont `· centrale`. Het menu-item

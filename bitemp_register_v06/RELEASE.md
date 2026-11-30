@@ -8,6 +8,32 @@
 
 ---
 
+## studio 0.50.0 (2026-11-30)
+
+Akkoord Mark 30-11 ("eerst het vinkje, dan uitbrengen"; "Pushen is okee"). Hoort bij api 0.36.0
+(hieronder): de Studio-kant van de centrale server. De render-service blijft 0.6.1: de tekenaar en
+de profielen zijn sinds studio 0.49.0 niet veranderd.
+
+- **Een project op de centrale openen** (plan "Centrale server", stap 4): *Project → Open van de
+  centrale…*. De browser praat rechtstreeks met de centrale, met een instantiebewijs van de eigen
+  api; het project en zijn branches blijven op de centrale. Het menu-item staat er alleen als de
+  instantie aan een centrale hangt.
+- **Versiebewaking** (stap 5): de Studio stuurt haar versie mee naar de centrale en meldt het als
+  zij daar te oud is (alleen-lezen).
+- **Gebruikers: het vinkje *naar de centrale*** (stap 6, het lokale deel).
+- **Publicatie: lijst als tijdlijn** (BACKLOG §44, tijdlijn van Common Ground).
+
+Getest: Studio-unit 1968/1968; e2e 229 van 230 (spec 53 faalde één keer en slaagt apart drie keer;
+wankel, raakt dit werk niet); de keten in een echte browser met een instantie en een centrale.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.50.0` via `update.sh`. pf niet.
+- Schemawijziging nee, rebuild uit Studio-project nee, andere stap buiten het image nee.
+- Zonder koppeling aan een centrale verandert er voor gebruikers niets: het menu-item en het
+  vinkje verschijnen pas als `INSTANTIE_NAAM`, `INSTANTIE_SLEUTEL` en `CENTRAAL_URL` gezet zijn.
+
+---
+
 ## api 0.36.0 / devloop 0.39.0 (2026-11-30)
 
 Akkoord Mark 30-11 (release samen met het werk van OMNIUM-UI aan de centrale server; app wel, pf
