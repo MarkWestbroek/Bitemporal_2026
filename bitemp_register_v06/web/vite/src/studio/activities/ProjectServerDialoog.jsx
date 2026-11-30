@@ -8,7 +8,8 @@
  */
 import React, { useEffect, useState } from "react";
 import { create } from "zustand";
-import { lijstProjecten, verwijderProject } from "./projectSync.js";
+import { lijstProjecten, lijstCentraleProjecten, verwijderProject, opCentraleAls } from "./projectSync.js";
+import { naamOpCentrale } from "../sync/centrale.js";
 import { vraagBevestiging, toonMelding } from "../naamDialog.jsx";
 import ProjectToegang from "./ProjectToegang.jsx";
 
@@ -20,16 +21,18 @@ export const useProjectServerStore = create((set, get) => ({
   lijst: [],
   huidigId: null,
   onKies: null,
+  /** de lijst van de centrale in plaats van de eigen server (plan 2026-11-30, stap 4) */
+  opCentrale: false,
 
-  openen: ({ huidigId = null, onKies } = {}) => {
-    set({ open: true, huidigId, onKies, fout: null });
+  openen: ({ huidigId = null, onKies, opCentrale = false } = {}) => {
+    set({ open: true, huidigId, onKies, opCentrale: !!opCentrale, fout: null, lijst: [] });
     get().ververs();
   },
   sluiten: () => set({ open: false, onKies: null }),
   ververs: async () => {
     set({ laden: true, fout: null });
     try {
-      const lijst = await lijstProjecten();
+      const lijst = await (get().opCentrale ? lijstCentraleProjecten() : lijstProjecten());
       set({ lijst: Array.isArray(lijst) ? lijst : [], laden: false });
     } catch (e) {
       set({ fout: e?.message || String(e), laden: false, lijst: [] });
@@ -51,6 +54,8 @@ export default function ProjectServerDialoog() {
   const huidigId = useProjectServerStore((s) => s.huidigId);
   const sluiten = useProjectServerStore((s) => s.sluiten);
   const ververs = useProjectServerStore((s) => s.ververs);
+  const opCentrale = useProjectServerStore((s) => s.opCentrale);
+  const waar = opCentrale ? "de centrale" : "de server";
   const [toegangVoor, setToegangVoor] = useState(null); // project-id met open toegangspaneel
 
   useEffect(() => {
@@ -71,9 +76,9 @@ export default function ProjectServerDialoog() {
   };
 
   const verwijder = async (meta) => {
-    if (!(await vraagBevestiging({ titel: "Project van de server verwijderen", tekst: `Project "${meta.naam}" van de server verwijderen?\n\nDit kan niet ongedaan gemaakt worden. Lokale kopieën blijven bestaan.`, bevestig: "Verwijder", gevaar: true }))) return;
+    if (!(await vraagBevestiging({ titel: `Project van ${waar} verwijderen`, tekst: `Project "${meta.naam}" van ${waar} verwijderen?\n\nDit kan niet ongedaan gemaakt worden. Lokale kopieën blijven bestaan.`, bevestig: "Verwijder", gevaar: true }))) return;
     try {
-      await verwijderProject(meta.id);
+      await opCentraleAls(opCentrale, () => verwijderProject(meta.id));
       ververs();
     } catch (e) {
       toonMelding({ tekst: `Verwijderen mislukt: ${e?.message || e}` });
@@ -98,11 +103,12 @@ export default function ProjectServerDialoog() {
     >
       <div
         role="dialog"
-        aria-label="Projecten op de server"
+        aria-label={`Projecten op ${waar}`}
+        data-op-centrale={opCentrale ? "ja" : undefined}
         style={{ width: "min(720px, 92vw)", maxHeight: "82vh", overflow: "auto", background: "var(--s-panel)", color: "var(--s-fg)", border: "1px solid var(--s-border)", borderRadius: 10, boxShadow: "0 16px 48px rgba(0,0,0,0.4)", padding: 16 }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Projecten op de server</h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Projecten op {waar}</h2>
           <div style={{ display: "flex", gap: 6 }}>
             <button type="button" onClick={ververs} style={knop} disabled={laden}>
               Ververs
@@ -112,6 +118,12 @@ export default function ProjectServerDialoog() {
             </button>
           </div>
         </div>
+        {opCentrale && (
+          <p style={{ margin: "0 0 6px", fontSize: 12, opacity: 0.8 }} data-testid="centrale-uitleg">
+            Deze projecten staan op de centrale en blijven daar{naamOpCentrale() ? <>; je bent er <strong>{naamOpCentrale()}</strong></> : null}.
+            Een nieuw project maak je er niet; wel een branch van een project dat er staat.
+          </p>
+        )}
         <p style={{ margin: "0 0 10px", fontSize: 12, opacity: 0.8 }}>
           Ophalen vervangt je huidige project in deze browser. Parkeer het eerst via <em>Project → Nieuw project…</em> of
           <em> Exporteer project…</em> als je het wilt bewaren.
@@ -121,7 +133,11 @@ export default function ProjectServerDialoog() {
         )}
         {laden && <div style={{ fontSize: 13, opacity: 0.7 }}>Laden…</div>}
         {!laden && !fout && lijst.length === 0 && (
-          <div style={{ fontSize: 13, opacity: 0.7 }}>Nog geen projecten op de server. Gebruik <em>Project → Naar server sturen</em>.</div>
+          <div style={{ fontSize: 13, opacity: 0.7 }}>
+            {opCentrale
+              ? "Er staan op de centrale geen projecten waar je bij mag. De eigenaar van een project geeft je daar toegang."
+              : <>Nog geen projecten op de server. Gebruik <em>Project → Naar server sturen</em>.</>}
+          </div>
         )}
         {lijst.length > 0 && (
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -191,7 +207,7 @@ export default function ProjectServerDialoog() {
                   {toegangVoor === m.id && (
                     <tr>
                       <td colSpan={6}>
-                        <ProjectToegang project={m} knop={knop} onKlaar={() => setToegangVoor(null)} />
+                        <ProjectToegang project={m} knop={knop} opCentrale={opCentrale} onKlaar={() => setToegangVoor(null)} />
                       </td>
                     </tr>
                   )}

@@ -12,12 +12,12 @@
  * typt de naam zoals voorheen. Een naam die niet bestaat, krijgt een waarschuwing.
  */
 import React, { useEffect, useState } from "react";
-import { haalToegangOp, zetToegang, toegangVoorOpslaan } from "./projectSync.js";
+import { haalToegangOp, zetToegang, toegangVoorOpslaan, opCentraleAls } from "./projectSync.js";
 import { apiBase } from "../studioUtils";
 
 const invoer = { font: "inherit", fontSize: 12, padding: "2px 6px", border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 6, background: "var(--s-bg, transparent)", color: "inherit" };
 
-export default function ProjectToegang({ project, knop, onKlaar }) {
+export default function ProjectToegang({ project, knop, onKlaar, opCentrale = false }) {
   const [rijen, setRijen] = useState(null);
   const [eigenaar, setEigenaar] = useState("");
   const [fout, setFout] = useState("");
@@ -26,6 +26,8 @@ export default function ProjectToegang({ project, knop, onKlaar }) {
 
   useEffect(() => {
     let weg = false;
+    // Op de centrale zijn de subjecten `naam@instantie`; de eigen gebruikerslijst zegt daar niets over.
+    if (opCentrale) return undefined;
     fetch(`${apiBase()}/api/gebruikers`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((d) => {
@@ -35,18 +37,18 @@ export default function ProjectToegang({ project, knop, onKlaar }) {
     return () => {
       weg = true;
     };
-  }, []);
+  }, [opCentrale]);
   const lijstId = `project-toegang-gebruikers-${project.id}`;
   const onbekend = (s) => !!gebruikers && s.trim() !== "" && s.trim() !== "*" && !gebruikers.includes(s.trim());
 
   useEffect(() => {
-    haalToegangOp(project.id)
+    opCentraleAls(opCentrale, () => haalToegangOp(project.id))
       .then((d) => {
         setEigenaar(d?.eigenaar || "");
         setRijen((d?.toegang || []).map((r) => ({ subject: r.subject, recht: r.recht })));
       })
       .catch((e) => setFout(e?.message || String(e)));
-  }, [project.id]);
+  }, [project.id, opCentrale]);
 
   const zet = (i, deel) => { setBewaard(false); setRijen(rijen.map((r, j) => (j === i ? { ...r, ...deel } : r))); };
   const iedereen = rijen?.find((r) => r.subject === "*");
@@ -54,7 +56,7 @@ export default function ProjectToegang({ project, knop, onKlaar }) {
   async function opslaan() {
     setFout("");
     try {
-      await zetToegang(project.id, toegangVoorOpslaan(rijen));
+      await opCentraleAls(opCentrale, () => zetToegang(project.id, toegangVoorOpslaan(rijen)));
       setBewaard(true);
     } catch (e) {
       setFout(e?.message || String(e));
@@ -66,6 +68,12 @@ export default function ProjectToegang({ project, knop, onKlaar }) {
       <div style={{ marginBottom: 6, opacity: 0.85 }}>
         Toegang tot <strong>{project.naam}</strong>. Zonder rij ziet iemand dit project niet.
         {eigenaar ? <> Eigenaar <strong>{eigenaar}</strong> en beheerders mogen altijd alles.</> : <> Beheerders mogen altijd alles.</>}
+        {opCentrale && (
+          <div style={{ marginTop: 4 }} data-testid="toegang-centrale-uitleg">
+            Op de centrale: <code>naam@instantie</code> voor één gebruiker van een andere instantie, <code>*@instantie</code> voor
+            die hele instantie. Een gewone naam of <code>*</code> zijn de accounts van de centrale zelf.
+          </div>
+        )}
       </div>
       {fout && <div role="alert" style={{ color: "var(--s-danger, #dc2626)", marginBottom: 6 }}>{fout}</div>}
       {rijen === null && !fout && <div style={{ opacity: 0.7 }}>Laden…</div>}

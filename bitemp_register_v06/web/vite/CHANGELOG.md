@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+- **Een project op de centrale openen** (30-11, plan "Centrale server", stap 4): *Project → Open van de
+  centrale…* toont de projecten op de centrale waar je bij mag en opent er een. Het project blijft op de
+  centrale staan, een branch ook; je bent er `naam@instantie`. De titelbalk toont `· centrale`. Het menu-item
+  staat er alleen als de instantie aan een centrale hangt, en legt uit wat te doen als je de permissie mist.
+  Vraagt api met stap 3 (`/api/centraal/toegang`, `/api/centraal/bewijs`); met een oudere api verandert er niets.
+
 ## [studio/v0.49.0] — 2026-11-30
 
 Samen met render 0.6.1; hoort bij api 0.34.0 (30-11, van BACKEND).

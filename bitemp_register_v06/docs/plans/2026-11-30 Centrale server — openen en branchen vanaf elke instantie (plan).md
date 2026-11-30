@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stap 3 gebouwd (30-11); stappen 4–6 open
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stap 3 op main (30-11); stap 4 gebouwd (30-11); stappen 5–6 open
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -97,7 +97,7 @@ het werkbestand leesbaar is.
 | 1 | **Instantiebewijs**: maken, controleren, vertrouwde instanties lezen, naam op de centrale, rol aftoppen. Zuivere functies met tests; nog nergens aangesloten. `middleware/instantiebewijs.go` | op main (30-11) |
 | 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_` en maakt er `anna@pf` met de afgetopte rol van, zonder opzoeken in het register en **alleen op `/api/studio/projecten/…`**. De projectrechten kennen `anna@pf` en `*@pf`. Geen nieuwe projecten, wel branches. CORS voor de opgegeven origins, zonder cookies. Hulpprogramma `cmd/instantiesleutel`. `middleware/instantiebewijs_toegang.go` | op main (30-11), nagekeken door BACKEND |
 | 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`, de permissie "mag naar de centrale" per gebruiker (`PUT /api/gebruikers/:id/centraal`, tabel `gebruiker_centraal`), `GET /api/centraal/toegang` en `POST /api/centraal/bewijs` (vijf minuten geldig, alleen met de login-cookie). `middleware/instantiebewijs_uitgifte.go`, `gebruikers/centraal.go` | gebouwd (30-11), keten beproefd met twee servers |
-| 4 | **Studio**: *Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen. | open |
+| 4 | **Studio**: *Project → Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen, het live kanaal met `fetch`. `studio/sync/centrale.js`, `studio/sync/sseStroom.js`, routering in `studio/activities/projectSync.js` | gebouwd (30-11), beproefd in een browser met twee servers |
 | 5 | **Versiebewaking**: te oude Studio = alleen-lezen. | open |
 | 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | open |
 
@@ -140,6 +140,25 @@ ruim voor `verloopt`.
 Aandachtspunt voor stap 4: het live kanaal (`EventSource`) kan geen `Authorization`-header
 meesturen. De Studio leest het kanaal voor een centraal project dan met `fetch` als stroom, of
 valt terug op pollen.
+
+## 6a. Hoe stap 4 werkt, en wat nog niet
+
+Het open project draagt zelf waar het staat (`project.opCentrale`). Elke aanroep voor dat project
+gaat dan naar de centrale, met het bewijs in de header en zonder cookies; al het andere blijft bij
+de eigen server. De keuze zit op één plek (`roep` in `projectSync.js`), dus opslaan, operaties,
+werkruimte, toegang, verschil met MAIN en samenvoegen werken zonder eigen code. Het bewijs staat
+alleen in het geheugen van de tab en wordt een minuut voor het verloopt vernieuwd.
+
+Grenzen van deze stap:
+
+- **Wat de eigen server met het project doet, werkt niet voor een project op de centrale**: een
+  rebuild uit het Studio-project, de werkplaats, de EA-import via de server en *Breng versie uit…*
+  (de laatste twee weigert de centrale op de rol). De Studio verbergt die menu-items nog niet.
+- **Gedeelde plaatjes** van een centraal project staan op de centrale, op haar adres.
+- **De MCP-server** kan er niet bij (geen bewijs met een persoonlijk token, stap 3).
+- **Geen versiebewaking** (stap 5): een oudere Studio kan een centraal project nu nog bewerken.
+- Hetzelfde project-id op de eigen server én op de centrale kan in één browser maar één keer open
+  staan; de werkkopie in de browser hoort bij het id.
 
 ## 7. Risico's
 

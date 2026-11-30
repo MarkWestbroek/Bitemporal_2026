@@ -38,11 +38,14 @@ export function herkomstRegel(herkomst, { ouderNaam = null, mapNaam = null } = {
  */
 export function projectKop(project, { mapNaam = null } = {}) {
   const naam = String(project?.naam || "").trim() || "Naamloos project";
-  if (!isBranch(project?.herkomst)) return { naast: naam, naastTitel: `Project: ${naam}` };
+  // Een project op de centrale (plan 2026-11-30, stap 4) is herkenbaar in de titelbalk.
+  const centraal = project?.opCentrale ? " · centrale" : "";
+  const centraalTitel = project?.opCentrale ? ["Dit project staat op de centrale, niet op de eigen server."] : [];
+  if (!isBranch(project?.herkomst)) return { naast: `${naam}${centraal}`, naastTitel: [`Project: ${naam}`, ...centraalTitel].join("\n") };
   const ouder = project.ouderNaam ? ` (van ${project.ouderNaam})` : "";
   return {
-    naast: `⑂ ${naam}${ouder}`,
-    naastTitel: [`Branch: ${naam}`, herkomstRegel(project.herkomst, { ouderNaam: project.ouderNaam, mapNaam })].join("\n"),
+    naast: `⑂ ${naam}${ouder}${centraal}`,
+    naastTitel: [`Branch: ${naam}`, herkomstRegel(project.herkomst, { ouderNaam: project.ouderNaam, mapNaam }), ...centraalTitel].join("\n"),
     naastSoort: "branch",
   };
 }

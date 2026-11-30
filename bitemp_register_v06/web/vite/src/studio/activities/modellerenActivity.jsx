@@ -71,7 +71,10 @@ import {
   eaImportPakketten,
   startEaImport,
   eaImportTaak,
+  opCentraleAls,
+  zetCentraalBepaler,
 } from "./projectSync.js";
+import { centraleToegang } from "../sync/centrale.js";
 import { versieVan, noteerProfielVersies, beoordeelProfielVersies, profielVersieMelding } from "../../diagramcore/types/profielVersie.js";
 import { opslagRuimte, sleutelIn, neemtOudeOver, zetOpslagRuimte, markeerLaatsteProject } from "../../diagramcore/model/opslagRuimte.js";
 import { LS_PROJECT, noteerWerkkopie, ruimOudeWerkkopieenOp } from "../werkkopie.js";
@@ -3850,7 +3853,14 @@ function exporteerProject() {
  * Gedeeld door JSON-import en "Van server ophalen". Onbekende profielen worden
  * overgeslagen (de aanroeper heeft dat al gemeld).
  */
-function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herkomst = null, recht = null } = {}) {
+// Een project op de centrale (plan 2026-11-30 Centrale server, stap 4): elke aanroep voor het open
+// project gaat dan naar de centrale in plaats van de eigen server (projectSync.js).
+zetCentraalBepaler((id) => {
+  const p = useModellerenStore.getState().project;
+  return !!p.opCentrale && p.id === id;
+});
+
+function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herkomst = null, recht = null, opCentrale = false } = {}) {
   // Projectwissel eerst: zetProject laadt de werkruimte (tabs, open mappen) van
   // dit project uit zijn eigen sleutel. Bestaat die nog niet, dan zijn de tabs
   // uit een v1/v2-werkbestand de eerste werkruimte.
@@ -3875,6 +3885,8 @@ function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herko
     herkomst,
     // Jouw recht op het serverproject ("lezen" | "schrijven" | "beheren"; null = lokaal/onbekend).
     recht,
+    // Staat dit project op de centrale (true) of op de eigen server/lokaal (false)?
+    opCentrale: !!opCentrale,
     ouderNaam: null,
   });
   // Een snapshot laden is geen reeks handelingen: niets in de outbox, en de
@@ -3930,7 +3942,7 @@ function leegProject({ naam = STANDAARD_PROJECTNAAM } = {}) {
   _geladenProfielVersies = {};
   // Eerst naar het nieuwe project, dan leegmaken: andersom zou het leegmaken in de werkkopie
   // van het vorige project landen (TAB-1, 11-11).
-  useModellerenStore.getState().zetProject({ id: nieuwProjectId(), naam, serverVersie: null, laatsteVolgnummer: 0, totVolgnummer: 0, liveSync: true, laatsteSync: null, herkomst: null, ouderNaam: null, recht: null, soort: null, versie: null, gebruikt: null, klant: null, onderhoudslijn: null });
+  useModellerenStore.getState().zetProject({ id: nieuwProjectId(), naam, serverVersie: null, laatsteVolgnummer: 0, totVolgnummer: 0, liveSync: true, laatsteSync: null, herkomst: null, ouderNaam: null, recht: null, opCentrale: false, soort: null, versie: null, gebruikt: null, klant: null, onderhoudslijn: null });
   zonderVastleggen(() => {
     for (const p of getProfieltypen()) {
       if (p.klassiek) continue;
@@ -4470,35 +4482,78 @@ async function herlaadSnapshotStil() {
   }
 }
 
-/** "Van server ophalen…": kies uit de lijst; vervangt het huidige project. */
-function haalVanServer() {
+/**
+ * "Van server ophalen…" en "Open van de centrale…": kies uit de lijst; vervangt het huidige
+ * project. Met `opCentrale` komt de lijst van de centrale en blijft het project daar staan.
+ */
+function haalVanServer({ opCentrale = false } = {}) {
   const { project } = useModellerenStore.getState();
+  const waar = opCentrale ? "de centrale" : "de server";
   useProjectServerStore.getState().openen({
-    huidigId: project.id,
+    // "huidig" alleen bij het project dat van dezelfde plek komt.
+    huidigId: !!project.opCentrale === opCentrale ? project.id : null,
+    opCentrale,
     onKies: async (meta) => {
-      const zelfde = meta.id === project.id;
+      const zelfde = meta.id === project.id && !!project.opCentrale === opCentrale;
       const ok = await vraagBevestiging({
-        titel: "Van de server ophalen",
+        titel: opCentrale ? "Van de centrale openen" : "Van de server ophalen",
         tekst: zelfde
-          ? `"${meta.naam}" (versie ${meta.versie}) van de server ophalen?\n\nJe lokale wijzigingen sinds de laatste sync worden overschreven.`
+          ? `"${meta.naam}" (versie ${meta.versie}) van ${waar} ophalen?\n\nJe lokale wijzigingen sinds de laatste sync worden overschreven.`
           : `"${meta.naam}" ophalen?\n\nDit vervangt je huidige project "${project.naam}" in deze browser. Annuleer en parkeer het eerst (Nieuw project… / Exporteer project…) als je het wilt bewaren.`,
         bevestig: "Ophalen",
       });
       if (!ok) {
         return;
       }
-      await openServerProject(meta.id);
+      await openServerProject(meta.id, { opCentrale });
     },
   });
+}
+
+/**
+ * Toegang tot de centrale voor het menu: één keer gevraagd per sessie; het menu ververst als het
+ * antwoord er is. null = nog niet bekend.
+ */
+let _centraleToegang = null;
+let _centraleToegangGevraagdOp = 0;
+const CENTRALE_OPNIEUW_MS = 60_000;
+function zorgVoorCentraleToegang() {
+  // Gekoppeld: klaar voor deze sessie. Nog niet (bv. pas later ingelogd): hooguit eens per minuut opnieuw.
+  if (_centraleToegang?.gekoppeld) return;
+  const nu = Date.now();
+  if (_centraleToegangGevraagdOp && nu - _centraleToegangGevraagdOp < CENTRALE_OPNIEUW_MS) return;
+  _centraleToegangGevraagdOp = nu;
+  centraleToegang().then((t) => {
+    _centraleToegang = t;
+    if (t.gekoppeld) menuBus.emit("menu:ververs");
+  });
+}
+
+/** "Open van de centrale…": eerst vers vragen of het (nog) mag, dan de lijst. */
+async function openVanCentrale() {
+  const t = await centraleToegang({ vers: true });
+  _centraleToegang = t;
+  if (!t.gekoppeld) {
+    toonMelding({ titel: "Centrale", tekst: "Deze instantie is (nu) niet aan een centrale gekoppeld, of je bent niet ingelogd." });
+    return;
+  }
+  if (!t.toegestaan) {
+    toonMelding({
+      titel: "Centrale",
+      tekst: `Je hebt hier geen permissie om naar de centrale te gaan (${t.centrale || "centrale"}).\n\nVraag de beheerder van deze instantie om je die te geven.`,
+    });
+    return;
+  }
+  haalVanServer({ opCentrale: true });
 }
 
 /**
  * Een project van de server in deze browser zetten (vervangt het huidige). Gedeeld door
  * "Van server ophalen…" en "Branch maken…" (10-11). → true als het gelukt is.
  */
-async function openServerProject(id) {
+async function openServerProject(id, { opCentrale = false } = {}) {
   try {
-    const rec = await haalProjectOp(id);
+    const rec = await opCentraleAls(opCentrale, () => haalProjectOp(id));
     const uit = normaliseerProjectData(rec.inhoud);
     if (!uit.ok) {
       toonMelding({ tekst: `Serverproject onbruikbaar: ${uit.fout}` });
@@ -4511,7 +4566,7 @@ async function openServerProject(id) {
     if (onbekend.length) toonMelding({ tekst: `Profielen onbekend in deze Studio: ${onbekend.join(", ")}.
 Niet te zien of te bewerken hier, maar ze blijven bewaard en gaan ongewijzigd mee terug naar de server.` });
     meldProfielVersies(data);
-    pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0, herkomst: rec.herkomst ?? null, recht: rec.recht ?? null });
+    pasProjectToe(data, { serverVersie: rec.versie, laatsteVolgnummer: rec.tot_volgnummer || 0, herkomst: rec.herkomst ?? null, recht: rec.recht ?? null, opCentrale });
     // Snapshot + wat er daarna in het operatielog kwam (ook eigen oude operaties).
     const n = await haalBinnen({ inclusiefEigen: true });
     useModellerenStore.getState().zetProject({ laatsteSync: new Date().toISOString() });
@@ -4544,7 +4599,8 @@ async function biedBestaandeBranchAan(branch, map) {
     tekst: `Voor map "${map.naam}" bestaat al een branch: "${branch.naam || branch.id}"${wie ? ` (${wie})` : ""}.\n\nEén map heeft één branch; de werkplaats vindt hem ook terug. Openen? Dit vervangt het huidige project in deze browser.`,
     bevestig: "Openen",
   });
-  if (ok) await openServerProject(branch.id);
+  // Een branch staat waar zijn MAIN staat: op de centrale als het open project daar staat.
+  if (ok) await openServerProject(branch.id, { opCentrale: !!useModellerenStore.getState().project.opCentrale });
 }
 
 /**
@@ -4560,7 +4616,7 @@ async function maakBranchVanMap(map) {
     return;
   }
   try {
-    const bestaand = bestaandeBranch(await lijstProjecten(), project.id, map.id);
+    const bestaand = bestaandeBranch(await opCentraleAls(project.opCentrale, () => lijstProjecten()), project.id, map.id);
     if (bestaand) {
       await biedBestaandeBranchAan(bestaand, map);
       return;
@@ -4592,11 +4648,11 @@ async function maakBranchVanMap(map) {
     }
     const open = await vraagBevestiging({
       titel: "Branch gemaakt",
-      tekst: `"${meta?.naam || naam}" staat op de server, met map "${map.naam}" als context.\n\nNu openen? Dit vervangt "${project.naam}" in deze browser; MAIN blijft op de server.`,
+      tekst: `"${meta?.naam || naam}" staat op ${project.opCentrale ? "de centrale" : "de server"}, met map "${map.naam}" als context.\n\nNu openen? Dit vervangt "${project.naam}" in deze browser; MAIN blijft op ${project.opCentrale ? "de centrale" : "de server"}.`,
       bevestig: "Openen",
       annuleer: "Hier blijven",
     });
-    if (open) await openServerProject(meta.id);
+    if (open) await openServerProject(meta.id, { opCentrale: !!project.opCentrale });
   } catch (e) {
     toonMelding({ titel: "Branch maken", tekst: `Mislukt: ${e?.message || e}` });
   }
@@ -4617,7 +4673,7 @@ function zorgVoorHerkomst(project) {
       const herkomst = project.herkomst !== undefined ? project.herkomst : ((await haalProjectOp(project.id))?.herkomst ?? null);
       let ouderNaam = null;
       if (isBranch(herkomst)) {
-        const lijst = await lijstProjecten().catch(() => []);
+        const lijst = await opCentraleAls(project.opCentrale, () => lijstProjecten()).catch(() => []);
         ouderNaam = (lijst || []).find((m) => m.id === herkomst.ouderProject)?.naam || null;
       }
       if (useModellerenStore.getState().project.id === project.id) useModellerenStore.getState().zetProject({ herkomst, ouderNaam });
@@ -4631,6 +4687,7 @@ function zorgVoorHerkomst(project) {
 function menus(ctx) {
   const { project } = useModellerenStore.getState();
   zorgVoorHerkomst(project);
+  zorgVoorCentraleToegang();
   const branch = isBranch(project.herkomst);
   const branchRegel = branch
     ? herkomstRegel(project.herkomst, { ouderNaam: project.ouderNaam, mapNaam: useModellerenStore.getState().mappen?.[project.herkomst.mapId]?.naam })
@@ -4640,7 +4697,7 @@ function menus(ctx) {
   const syncStand =
     project.serverVersie == null
       ? "alleen lokaal"
-      : `server v${project.serverVersie}` +
+      : `${project.opCentrale ? "centrale" : "server"} v${project.serverVersie}` +
         (!liveAan
           ? " · live-sync uit"
           : sync.stand === "ok"
@@ -4654,7 +4711,7 @@ function menus(ctx) {
               : sync.stand === "offline"
                 ? ` · offline (${sync.teVerzenden} wachten)`
                 : sync.stand === "nietOpServer"
-                  ? " · niet (meer) op de server"
+                  ? ` · niet (meer) op de ${project.opCentrale ? "centrale" : "server"}`
                   : sync.stand === "fout"
                     ? " · fout bij verzenden"
                     : "");
@@ -4712,7 +4769,18 @@ function menus(ctx) {
       { id: "proj-nieuw", label: "Nieuw project… (huidige parkeren)", uitleg: "Begin leeg; het huidige project blijft in deze browser bewaard.", onClick: nieuwProject },
       { type: "separator" },
       { id: "proj-push", label: "Naar server sturen (snapshot)", uitleg: "Zet het project op de server, zodat anderen erin kunnen meewerken.", onClick: stuurNaarServer },
-      { id: "proj-pull", label: "Van server ophalen…", uitleg: "Open een project van de server; daar regel je ook wie toegang heeft.", onClick: haalVanServer },
+      { id: "proj-pull", label: "Van server ophalen…", uitleg: "Open een project van de server; daar regel je ook wie toegang heeft.", onClick: () => haalVanServer() },
+      // De centrale (plan 2026-11-30, stap 4): alleen als deze instantie eraan gekoppeld is.
+      ...(_centraleToegang?.gekoppeld
+        ? [{
+            id: "proj-centrale-open",
+            label: "Open van de centrale…",
+            uitleg: _centraleToegang.toegestaan
+              ? `Open een project dat op de centrale staat${_centraleToegang.naam_op_centrale ? `; daar ben je ${_centraleToegang.naam_op_centrale}` : ""}. Het blijft daar staan; een branch ook.`
+              : "Je hebt hier (nog) geen permissie voor de centrale; vraag de beheerder van deze instantie.",
+            onClick: openVanCentrale,
+          }]
+        : []),
       // Marks (18-11): het beheer is ook bereikbaar zonder dat er al een laag of mark is.
       { id: "proj-marks", label: "Marks: lagen en soorten…", uitleg: "Lagen maken en kiezen, en eigen marksoorten van dit project.", onClick: () => window.dispatchEvent(new CustomEvent("omnium:marks-beheer")) },
       // Branch (afgeleid project, 09-11, stap 1): het verschil met MAIN; mergen nog met de hand.
