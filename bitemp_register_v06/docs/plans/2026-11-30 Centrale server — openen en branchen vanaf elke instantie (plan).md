@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 op main (30-11); stappen 3–6 open
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stap 3 gebouwd (30-11); stappen 4–6 open
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -96,7 +96,7 @@ het werkbestand leesbaar is.
 |---|---|---|
 | 1 | **Instantiebewijs**: maken, controleren, vertrouwde instanties lezen, naam op de centrale, rol aftoppen. Zuivere functies met tests; nog nergens aangesloten. `middleware/instantiebewijs.go` | op main (30-11) |
 | 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_` en maakt er `anna@pf` met de afgetopte rol van, zonder opzoeken in het register en **alleen op `/api/studio/projecten/…`**. De projectrechten kennen `anna@pf` en `*@pf`. Geen nieuwe projecten, wel branches. CORS voor de opgegeven origins, zonder cookies. Hulpprogramma `cmd/instantiesleutel`. `middleware/instantiebewijs_toegang.go` | op main (30-11), nagekeken door BACKEND |
-| 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en een eigen sleutel, de permissie "mag naar de centrale" per gebruiker, en `POST /api/centraal/bewijs`. Een klein hulpprogramma maakt het sleutelpaar. | open |
+| 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`, de permissie "mag naar de centrale" per gebruiker (`PUT /api/gebruikers/:id/centraal`, tabel `gebruiker_centraal`), `GET /api/centraal/toegang` en `POST /api/centraal/bewijs` (vijf minuten geldig, alleen met de login-cookie). `middleware/instantiebewijs_uitgifte.go`, `gebruikers/centraal.go` | gebouwd (30-11), keten beproefd met twee servers |
 | 4 | **Studio**: *Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen. | open |
 | 5 | **Versiebewaking**: te oude Studio = alleen-lezen. | open |
 | 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | open |
@@ -125,6 +125,17 @@ Bij het bouwen van stap 2 erbij gekomen (bevestigd door Mark 30-11):
 - **De rij `*` (iedereen) geldt alleen voor eigen accounts.** Voor een hele instantie is er `*@pf`.
 - **De eigenaar van een branch beheert hem volledig**, ook als dat een gebruiker van een andere
   instantie is: verwijderen en toegang geven, ook aan `*` of een andere instantie.
+
+Bij het bouwen van stap 3 gekozen (bevestigd door Mark 30-11):
+
+- **Een bewijs alleen met de login-cookie**, niet met een persoonlijk token. Een token dat uitlekt,
+  reikt dan niet tot de centrale. De MCP-server kan daardoor nog niet bij centrale projecten.
+- **De permissie is plumbing** (tabel `gebruiker_centraal`), geen gegeven in het register: geen
+  geschiedenis en geen rebuild. Na een herbouw van de gebruikers vervallen de permissies.
+- **Het bewijs geldt vijf minuten.** Ontnemen van de permissie werkt dus binnen vijf minuten.
+
+Voor stap 4: de Studio vraagt `GET /api/centraal/toegang` (tonen of niet) en vernieuwt het bewijs
+ruim voor `verloopt`.
 
 Aandachtspunt voor stap 4: het live kanaal (`EventSource`) kan geen `Authorization`-header
 meesturen. De Studio leest het kanaal voor een centraal project dan met `fetch` als stroom, of

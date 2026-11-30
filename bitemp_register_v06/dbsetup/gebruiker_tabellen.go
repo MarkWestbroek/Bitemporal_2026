@@ -48,7 +48,8 @@ func hernoemOudeGebruikerTabel(ctx context.Context, db bun.IDB) error {
 	return nil
 }
 
-// maakGebruikerInlogTabel maakt gebruiker_inlog aan, met een verwijzing naar de hub.
+// maakGebruikerInlogTabel maakt gebruiker_inlog en gebruiker_centraal aan, elk met een
+// verwijzing naar de hub.
 func maakGebruikerInlogTabel(ctx context.Context, db bun.IDB) error {
 	if _, err := db.NewCreateTable().Model((*model.GebruikerInlog)(nil)).IfNotExists().Exec(ctx); err != nil {
 		return err
@@ -56,6 +57,23 @@ func maakGebruikerInlogTabel(ctx context.Context, db bun.IDB) error {
 	_, err := db.ExecContext(ctx, `DO $$ BEGIN
 		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gebruiker_inlog_gebruiker_fk') THEN
 			ALTER TABLE gebruiker_inlog ADD CONSTRAINT gebruiker_inlog_gebruiker_fk
+				FOREIGN KEY (gebruiker_id) REFERENCES gebruiker(id);
+		END IF;
+	END $$;`)
+	if err != nil {
+		return err
+	}
+	// Wie naar de centrale mag (gebruikers/centraal.go); zelfde vorm: plumbing op de hub-id.
+	// Ontbreekt de verwijzing (nieuwe tabel, of de hub is opnieuw gebouwd en nam haar mee), dan
+	// gaan eerst de rijen zonder gebruiker weg. Zo krijgt na een herbouw nooit iemand anders met
+	// hetzelfde nummer de permissie; de beheerder geeft haar opnieuw.
+	if _, err := db.NewCreateTable().Model((*model.GebruikerCentraal)(nil)).IfNotExists().Exec(ctx); err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `DO $$ BEGIN
+		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gebruiker_centraal_gebruiker_fk') THEN
+			DELETE FROM gebruiker_centraal WHERE gebruiker_id NOT IN (SELECT id FROM gebruiker);
+			ALTER TABLE gebruiker_centraal ADD CONSTRAINT gebruiker_centraal_gebruiker_fk
 				FOREIGN KEY (gebruiker_id) REFERENCES gebruiker(id);
 		END IF;
 	END $$;`)
