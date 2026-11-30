@@ -28,7 +28,7 @@ type Initiatief_Planning_Input struct {
 	Rel_ID              int     `json:"rel_id"`
 	Planningsinfo       string  `json:"planningsinfo"`
 	Startdatum          Date    `json:"startdatum"`
-	ReadyForUse         Date    `json:"ready_for_use"`
+	ReadyForUse         *Date   `json:"ready_for_use,omitempty"`
 	WaarTegenaanGelopen string  `json:"waar_tegenaan_gelopen"`
 	Fase                Fase    `json:"fase"`
 	Obstakels           *string `json:"obstakels,omitempty"`

@@ -195,7 +195,7 @@ type Initiatief_Planning_Data struct {
 	Versie              int64      `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
 	Planningsinfo       string     `json:"planningsinfo"`
 	Startdatum          Date       `json:"startdatum" bun:"startdatum,type:date"`
-	ReadyForUse         Date       `json:"ready_for_use" bun:"ready_for_use,type:date"`
+	ReadyForUse         *Date      `json:"ready_for_use,omitempty" bun:"ready_for_use,type:date"`
 	WaarTegenaanGelopen string     `json:"waar_tegenaan_gelopen"`
 	Fase                Fase       `json:"fase" schema:"enum=Fase"`
 	Obstakels           *string    `json:"obstakels,omitempty"`

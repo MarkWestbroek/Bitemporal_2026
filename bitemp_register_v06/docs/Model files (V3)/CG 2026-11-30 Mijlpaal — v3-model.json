@@ -1614,10 +1614,9 @@
             },
             {
               "naam": "ready_for_use",
-              "goType": "Date",
+              "goType": "*Date",
               "type": "string",
-              "format": "date",
-              "verplicht": true
+              "format": "date"
             },
             {
               "naam": "waar_tegenaan_gelopen",
