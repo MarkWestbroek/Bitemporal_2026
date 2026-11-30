@@ -47,8 +47,8 @@ test("Profielen en Transformaties filteren de boom van één project", async ({ 
   // Transformaties: alleen de map Transformaties, geen Profiel.
   await balk("Transformaties").click();
   await expect(page.getByTestId("zicht-transformatiesZicht")).toBeVisible();
-  // De map Transformaties met in en uit (tussen is leeg en valt in het zicht weg; Mark 23-11).
-  await expect.poll(mapnamen).toEqual(["Transformaties", "In", "Uit"]);
+  // De map Transformaties met in, tussen (Cedar ↔ Toegangsspraak, 25-11) en uit (Mark 23-11).
+  await expect.poll(mapnamen).toEqual(["Transformaties", "In", "Tussen", "Uit"]);
   await expect(page.locator('[data-boomsleutel="el:el::m3Profiel05::p_erd_profiel"]')).toHaveCount(0);
 
   // Modelleren toont nog steeds alles.
