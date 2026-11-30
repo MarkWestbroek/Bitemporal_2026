@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { vergeetBewijs } from "../studio/sync/centrale.js";
 
 // Geëxporteerd voor wie de context optioneel leest (studio/uuidZichtbaar.js: buiten een provider géén fout).
 export const AuthContext = createContext(null);
@@ -108,6 +109,8 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignoreer netwerk-fouten bij logout
     }
+    // Het instantiebewijs voor de centrale hoort bij deze login: weg ermee.
+    vergeetBewijs();
     setIngelogd(false);
     setGebruiker(null);
   }, [baseUrl]);

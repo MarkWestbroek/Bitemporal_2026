@@ -25,7 +25,7 @@
 import { create } from "zustand";
 import { useOutboxStore, clientId } from "./outbox.js";
 import { pasOperatieToe } from "./operaties.js";
-import { stuurOps as stuurOpsApi, haalOpsOp as haalOpsOpApi, eventsUrl as eventsUrlApi } from "../activities/projectSync.js";
+import { stuurOps as stuurOpsApi, haalOpsOp as haalOpsOpApi, eventsUrl as eventsUrlApi, centraleEventBron } from "../activities/projectSync.js";
 
 export const BATCH_GROOTTE = 200;
 /** Na zoveel operaties voorbij de snapshot-grens zet een online client een nieuwe snapshot. */
@@ -63,6 +63,8 @@ let cfg = {
   stuurOps: stuurOpsApi,
   haalOpsOp: haalOpsOpApi,
   eventsUrl: eventsUrlApi,
+  /** een eigen kanaal in plaats van EventSource (project op de centrale), of null */
+  maakEventBron: centraleEventBron,
   nu: () => Date.now(),
   /** poll-interval in ms: admin-instelling van de instantie (GET /api/studio/instellingen) */
   pollMs: POLL_INTERVAL,
@@ -327,15 +329,17 @@ let bron = null;
 /** Open het SSE-kanaal voor het huidige project (no-op zonder EventSource, bv. in node). */
 export function startKanaal() {
   stopKanaal();
-  if (typeof EventSource === "undefined" || !cfg.actief() || !cfg.projectId()) return;
+  if (!cfg.actief() || !cfg.projectId()) return;
   // Events van een kanaal dat nog bij het vorige project hoort (tussen de projectwissel en het
   // sluiten van het kanaal door de effect-opruiming) negeren we, net als in haalBinnen.
   const pid = cfg.projectId();
   const vanDitProject = () => cfg.projectId() === pid;
-  const url = cfg.eventsUrl(pid, cfg.laatsteVolgnummer(), clientId);
+  // Een project op de centrale: het kanaal met fetch, want het bewijs gaat in een header.
+  const eigen = cfg.maakEventBron?.(pid, () => cfg.laatsteVolgnummer(), clientId) || null;
+  if (!eigen && typeof EventSource === "undefined") return;
   zet({ kanaal: "verbindt" });
   try {
-    bron = new EventSource(url, { withCredentials: true });
+    bron = eigen || new EventSource(cfg.eventsUrl(pid, cfg.laatsteVolgnummer(), clientId), { withCredentials: true });
   } catch (e) {
     zet({ kanaal: "verbroken", fout: e?.message || String(e) });
     return;

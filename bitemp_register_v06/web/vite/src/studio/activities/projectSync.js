@@ -15,6 +15,8 @@
 import { apiBase } from "../../shared/apiBase.js";
 import { clientId } from "../sync/outbox.js";
 import { nieuwRuimteId } from "../../diagramcore/model/opslagRuimte.js";
+import { centraalBewijs, vergeetBewijs } from "../sync/centrale.js";
+import { FetchEventBron } from "../sync/sseStroom.js";
 
 export const PROJECT_FORMAAT = "studio-project";
 // v3: zonder tabs/actieveTab en zonder viewports (werkruimte-laag).
@@ -127,17 +129,94 @@ export class ProjectSyncFout extends Error {
   }
 }
 
-async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
-  let resp;
+// ── Eigen server of de centrale (plan 2026-11-30 Centrale server, stap 4) ──
+// Een project staat op de eigen server of op de centrale. Het open project draagt dat zelf
+// (`project.opCentrale`, modellerenActivity); elke aanroep voor dát project-id gaat dan naar de
+// centrale, met een instantiebewijs in plaats van de cookie (studio/sync/centrale.js). Aanroepen
+// zonder project-id (de lijst) of voor een ander project kiezen met `opCentrale(() => …)`.
+
+const PROJECT_PAD = /^\/api\/studio\/projecten(?:\/([^/?]+))?(?:[/?]|$)/;
+
+/** @type {(projectId: string) => boolean} */
+let centraalBepaler = () => false;
+let forceerCentrale = false;
+
+/** Wie weet of een project-id op de centrale staat (modellerenActivity: het open project). */
+export function zetCentraalBepaler(fn) {
+  centraalBepaler = typeof fn === "function" ? fn : () => false;
+}
+
+/**
+ * Voer de API-aanroep in `fn` uit tegen de centrale, bv. `opCentrale(() => lijstProjecten())`.
+ * De keuze valt bij het begin van de aanroep, dus `fn` roept de API direct aan (niet na een await).
+ * @template T @param {() => T} fn @returns {T}
+ */
+export function opCentrale(fn) {
+  forceerCentrale = true;
   try {
-    resp = await fetch(`${apiBase()}${pad}`, {
-      method: methode,
-      credentials: "include",
-      headers: body !== undefined ? { "Content-Type": "application/json", ...headers } : Object.keys(headers).length ? headers : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch (e) {
-    throw new ProjectSyncFout(`Geen verbinding met de server (${e?.message || e}).`, 0);
+    return fn();
+  } finally {
+    forceerCentrale = false;
+  }
+}
+
+/** Zoals `opCentrale`, maar alleen als `centraal` waar is; anders gewoon de eigen server. */
+export const opCentraleAls = (centraal, fn) => (centraal ? opCentrale(fn) : fn());
+
+/**
+ * Gaat dit pad naar de centrale? Alleen de Studio-projecten kunnen dat: de centrale aanvaardt een
+ * bewijs nergens anders. Zuiver op de bepaler en de keuze van `opCentrale`.
+ */
+export function naarCentrale(pad) {
+  const m = PROJECT_PAD.exec(pad);
+  if (!m) return false;
+  if (forceerCentrale) return true;
+  if (!m[1]) return false;
+  let id = m[1];
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    /* geen geldige codering: vergelijk letterlijk */
+  }
+  return !!centraalBepaler(id);
+}
+
+async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
+  // Vóór de eerste await: `opCentrale` geldt alleen tijdens het begin van de aanroep.
+  const centraal = naarCentrale(pad);
+  const wie = centraal ? "de centrale" : "de server";
+  let resp;
+  for (let poging = 0; ; poging++) {
+    let basis = apiBase();
+    let extra = {};
+    if (centraal) {
+      let bewijs;
+      try {
+        bewijs = await centraalBewijs({ vers: poging > 0 });
+      } catch (e) {
+        throw new ProjectSyncFout(e?.message || String(e), e?.status || 0, null, { reden: e?.reden });
+      }
+      basis = bewijs.centrale;
+      extra = { Authorization: `Bearer ${bewijs.bewijs}` };
+    }
+    const alle = { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers, ...extra };
+    try {
+      resp = await fetch(`${basis}${pad}`, {
+        method: methode,
+        // Naar de centrale zonder cookies: daar telt alleen het bewijs.
+        credentials: centraal ? "omit" : "include",
+        headers: Object.keys(alle).length ? alle : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      throw new ProjectSyncFout(`Geen verbinding met ${wie} (${e?.message || e}).`, 0);
+    }
+    // De centrale weigert het bewijs (net verlopen, klokverschil): één keer met een vers bewijs.
+    if (centraal && resp.status === 401 && poging === 0) {
+      vergeetBewijs();
+      continue;
+    }
+    break;
   }
   if (resp.status === 204) return null;
   let json = null;
@@ -150,10 +229,12 @@ async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
     const bericht =
       json?.error ||
       (resp.status === 401
-        ? "Niet ingelogd — log eerst in (rechtsboven)."
+        ? centraal
+          ? "De centrale aanvaardt je bewijs niet. Vraag de beheerder of deze instantie daar bekend is."
+          : "Niet ingelogd — log eerst in (rechtsboven)."
         : resp.status === 403
-          ? "Geen rechten voor deze actie."
-          : `Serverfout ${resp.status}.`);
+          ? `Geen rechten voor deze actie${centraal ? " op de centrale" : ""}.`
+          : `Serverfout ${resp.status}${centraal ? " van de centrale" : ""}.`);
     throw new ProjectSyncFout(bericht, resp.status, json?.server, {
       reden: json?.reden, anderen: json?.anderen, projectId: json?.projectId, conflicten: json?.conflicten, buitenMap: json?.buitenMap, samenhang: json?.samenhang,
     });
@@ -163,6 +244,8 @@ async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
 
 /** @returns {Promise<Array<{id:string,naam:string,eigenaar:string,versie:number,bijgewerkt:string,bijgewerkt_door:string,grootte:number}>>} */
 export const lijstProjecten = () => roep("/api/studio/projecten");
+/** De projecten op de centrale waar je bij mag (als `naam@instantie`). */
+export const lijstCentraleProjecten = () => opCentrale(() => roep("/api/studio/projecten"));
 
 /**
  * Een branch afsplitsen (api 0.23.0): het hele project wordt gekopieerd, `mapId` is de context
@@ -315,10 +398,27 @@ export const haalOpsOp = (id, vanaf = 0, limiet = 1000) =>
 /** Studio-instellingen van de instantie (admin, via omgevingsvariabelen): {poll_ms}. */
 export const haalStudioInstellingenOp = () => roep("/api/studio/instellingen");
 
-/** URL van het SSE-kanaal (EventSource met withCredentials; Last-Event-ID regelt de browser). */
-export const eventsUrl = (id, vanaf = 0, clientId = "") =>
-  `${apiBase()}/api/studio/projecten/${encodeURIComponent(id)}/events?vanaf=${Number(vanaf) || 0}` +
+const eventsPad = (id, vanaf = 0, clientId = "") =>
+  `/api/studio/projecten/${encodeURIComponent(id)}/events?vanaf=${Number(vanaf) || 0}` +
   (clientId ? `&client=${encodeURIComponent(clientId)}` : "");
+
+/** URL van het SSE-kanaal (EventSource met withCredentials; Last-Event-ID regelt de browser). */
+export const eventsUrl = (id, vanaf = 0, clientId = "") => `${apiBase()}${eventsPad(id, vanaf, clientId)}`;
+
+/**
+ * Het live kanaal van een project op de centrale, of null voor een project op de eigen server
+ * (dan gebruikt de verzender een gewone EventSource). EventSource kan geen Authorization-header
+ * sturen, dus lezen we het kanaal met fetch (sync/sseStroom.js). Elke (her)verbinding vraagt een
+ * geldig bewijs en begint bij het volgnummer van dat moment.
+ * @param {string} id @param {() => number} vanaf @param {string} [clientId]
+ */
+export function centraleEventBron(id, vanaf, clientId = "") {
+  if (!naarCentrale(eventsPad(id))) return null;
+  return new FetchEventBron(async ({ vers }) => {
+    const bewijs = await centraalBewijs({ vers });
+    return { url: `${bewijs.centrale}${eventsPad(id, vanaf(), clientId)}`, headers: { Authorization: `Bearer ${bewijs.bewijs}` } };
+  });
+}
 
 // ── EA-import via de server (onderzoeksdoc 2026-10-07 §7.6–7.8) ──────
 // De server biedt repo's en bestanden aan; de Studio kiest alleen daaruit.

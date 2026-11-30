@@ -1081,8 +1081,13 @@ Bewuste keuzes (stap 3; de eerste drie bevestigd door Mark 30-11):
   krijgt 422 `naam_niet_geschikt`.
 - Het bewijs en de geheime sleutel komen nooit in het log; het antwoord heeft `Cache-Control: no-store`.
 
-Nog niet gebouwd (plan, stappen 4 tot en met 6): de Studio opent een centraal project,
-versiebewaking en beheerschermen. Tot stap 6 geeft de beheerder de permissie met de route hierboven.
+De Studio gebruikt het bewijs sinds stap 4 (*Project → Open van de centrale…*; zie STUDIO.md). De
+browser praat dan rechtstreeks met de centrale, dus het adres van de Studio van de instantie moet
+in `CENTRAAL_ORIGINS` van de centrale staan, en `CENTRAAL_URL` moet vanuit de browser bereikbaar
+zijn.
+
+Nog niet gebouwd (plan, stappen 5 en 6): versiebewaking en beheerschermen. Tot stap 6 geeft de
+beheerder de permissie met de route hierboven.
 
 ---
 

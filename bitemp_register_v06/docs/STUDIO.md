@@ -2957,8 +2957,25 @@ klant-centrale is een spiegel (plan §8).
 - **Gebruikers van een andere instantie op de centrale** (plan 30-11, in opbouw): de centrale
   aanvaardt een instantiebewijs en kent zo iemand als `naam@instantie`, alleen voor de
   Studio-projecten. Een instantie geeft zo'n bewijs af aan een gebruiker met de permissie "mag
-  naar de centrale" (`POST /api/centraal/bewijs`); de Studio gebruikt het nog niet. Zie
-  AUTH_DEVELOPER_GUIDE §11 (*Gebruikers van een andere instantie*).
+  naar de centrale" (`POST /api/centraal/bewijs`). Zie AUTH_DEVELOPER_GUIDE §11 (*Gebruikers van
+  een andere instantie*).
+- **Een project op de centrale openen** (stap 4, gebouwd 30-11): *Project → Open van de centrale…*
+  staat in het menu als de instantie aan een centrale hangt (`GET /api/centraal/toegang`). De lijst
+  en het project komen rechtstreeks van de centrale; het project blijft daar staan, een branch ook.
+  - **Herkennen**: de titelbalk toont `naam · centrale`, het menu `centrale v… · live`.
+  - **Routering**: het open project draagt `opCentrale`. `roep` in `activities/projectSync.js`
+    stuurt elke aanroep voor dat project-id naar de centrale, met `Authorization: Bearer omi_…`
+    en zonder cookies. Een aanroep zonder project-id (de lijst) of voor een ander project kiest
+    met `opCentrale(() => …)`. Buiten `/api/studio/projecten` gaat er nooit iets naar de centrale.
+  - **Bewijs**: `sync/centrale.js` bewaart het in het geheugen (niet in localStorage), vernieuwt
+    het een minuut voor het verloopt en haalt na een 401 van de centrale één keer een vers. Bij
+    uitloggen is het weg.
+  - **Live kanaal**: `EventSource` kan geen `Authorization`-header sturen. Voor een centraal
+    project leest `sync/sseStroom.js` het kanaal met `fetch` als stroom en verbindt zelf opnieuw.
+  - **Nog niet**: versiebewaking (stap 5), en wat de eigen server met een project doet (rebuild,
+    werkplaats, EA-import) werkt niet voor een project op de centrale (plan §6a).
+  - Tests: `sync/centrale.test.js`, `sync/sseStroom.test.js`,
+    `activities/projectSyncCentrale.test.js`, e2e `82-studio-open-van-centrale.spec.js`.
 - **Studio**:
   - *Project → Breng versie uit…* (profielen- of weergaveproject op de server): eerst de outbox
     leeg, dan minor/patch/major na de laatst uitgebrachte (eerste: 1.0.0, of 0.1.0), een notitie; de
