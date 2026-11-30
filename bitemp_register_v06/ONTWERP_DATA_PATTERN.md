@@ -229,6 +229,14 @@ Dit is een drielaags-hiërarchie: Entiteit → Hub → _Data (+ optioneel _Aanva
 
 De hub bevat alleen structurele velden + afgeleide opvoer/afvoer + Bun-relaties naar _Data en optioneel _Aanvang/_Einde.
 
+**Relatiehub:** bij een relatie is de verwijzing naar het doel (de secondaire FK, bv.
+`koppelingdoelcomponent.component_id`) een structureel veld **op de hub**, niet in `_Data`
+(`cmd/codegen/gen_structs.go`, `hubRelationSecondaryField`). Gevolg: een correctie met `rel_id`
+vervangt alleen `_Data` en verlegt het doel dus níét; bij een correctie wordt de opvoer van een hub
+overgeslagen. Het doel verleggen = afvoer van de oude hub plus opvoer van een nieuwe, in één gewone
+registratie (de afgevoerde hub telt dan niet als voorganger bij de opvolging). Rechtgezet 30-11-2026
+na een verkeerd advies aan IMPRINT-CORE.
+
 ```go
 // A_U hub — enkel structureel, inhoud in A_U_Data
 type A_U struct {

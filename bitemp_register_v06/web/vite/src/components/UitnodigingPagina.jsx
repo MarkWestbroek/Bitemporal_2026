@@ -35,8 +35,9 @@ export default function UitnodigingPagina({ token }) {
     api(`/api/uitnodiging/${encodeURIComponent(token)}`)
       .then((d) => {
         setInfo(d);
-        // Voorstel: het deel vóór de @ (de genodigde mag het aanpassen).
-        const voorstel = voorgesteldeGebruikersnaam(d.email);
+        // Door de beheerder vastgelegd (29-11): die naam, niet te wijzigen. Anders een voorstel:
+        // het deel vóór de @ (de genodigde mag het aanpassen).
+        const voorstel = d.vaste_gebruikersnaam || voorgesteldeGebruikersnaam(d.email);
         if (voorstel) setNaam(voorstel);
       })
       .catch((e) => setLaadFout(e.message));
@@ -91,10 +92,13 @@ export default function UitnodigingPagina({ token }) {
             <form onSubmit={accepteer}>
               <div style={{ marginBottom: "1rem" }}>
                 <label htmlFor="uitn-naam" style={label}>Gebruikersnaam</label>
-                <input id="uitn-naam" className="utrecht-textbox" style={veld} autoComplete="username" autoFocus
-                  value={naam} onChange={(e) => setNaam(e.target.value.trim())} disabled={bezig} aria-invalid={naamOngeldig || undefined} />
+                <input id="uitn-naam" className="utrecht-textbox" style={veld} autoComplete="username" autoFocus={!info?.vaste_gebruikersnaam}
+                  value={naam} onChange={(e) => setNaam(e.target.value.trim())} disabled={bezig} readOnly={!!info?.vaste_gebruikersnaam}
+                  aria-invalid={naamOngeldig || undefined} />
                 <div style={{ ...hulp, color: naamOngeldig ? "#b91c1c" : hulp.color }}>
-                  Zo zien anderen je in “wie is actief”. 3–64 tekens: letters, cijfers, punt, - of _.
+                  {info?.vaste_gebruikersnaam
+                    ? "Door de beheerder vastgelegd; je kiest alleen een wachtwoord."
+                    : "Zo zien anderen je in “wie is actief”. 3–64 tekens: letters, cijfers, punt, - of _."}
                 </div>
               </div>
               <div style={{ marginBottom: "1rem" }}>
