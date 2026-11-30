@@ -6,6 +6,7 @@
  * diagrammen die erin geplaatst zijn vormen samen het model dat de basis is
  * van een transformatie.
  */
+import { bewaar } from "../bewaarBestand.js";
 import { registreerTransformatie } from "./transformatieRegistry.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { useModellerenStore } from "./modellerenActivity.jsx";
@@ -93,13 +94,7 @@ registreerTransformatie({
   run: async ({ bronMap, mapNaam }) => {
     const model = collectMapModel(bronMap);
     const data = { formaat: "studio-map-export", versie: 1, map: mapNaam, geexporteerd: new Date().toISOString(), profielen: model };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `map-${(mapNaam || "export").replace(/\s+/g, "_")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    bewaar(`map-${(mapNaam || "export").replace(/\s+/g, "_")}.json`, JSON.stringify(data, null, 2), "application/json");
   },
 });
 
@@ -180,13 +175,7 @@ registreerTransformatie({
   toelichting: "Genereert een leesbaar document: elementen (met velden), diagrammen en kruisverbanden.",
   run: async ({ bronMap, mapNaam }) => {
     const md = markdownVanMap(bronMap, mapNaam);
-    const blob = new Blob([md], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(mapNaam || "overzicht").replace(/\s+/g, "_")}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    bewaar(`${(mapNaam || "overzicht").replace(/\s+/g, "_")}.md`, md, "text/markdown");
   },
 });
 

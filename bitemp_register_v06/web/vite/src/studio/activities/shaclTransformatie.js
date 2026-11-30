@@ -19,6 +19,7 @@
  *
  * Daarnaast: SHACL (Turtle) importeren en exporteren via hetzelfde paneel (shaclRegistry.js).
  */
+import { bewaar } from "../bewaarBestand.js";
 import { registreerTransformatie } from "./transformatieRegistry.js";
 import { collectMapModel } from "./transformaties.js";
 import { getProfieltype } from "../profieltypeRegistry";
@@ -122,12 +123,5 @@ registreerShaclTransformaties({
   getProfieltype,
   getModellerenState: () => useModellerenStore.getState(),
   collectMapModel,
-  download: (naam, tekst) => {
-    const url = URL.createObjectURL(new Blob([tekst], { type: "text/turtle;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = naam;
-    a.click();
-    URL.revokeObjectURL(url);
-  },
+  download: (naam, tekst) => bewaar(naam, tekst, "text/turtle;charset=utf-8"),
 });

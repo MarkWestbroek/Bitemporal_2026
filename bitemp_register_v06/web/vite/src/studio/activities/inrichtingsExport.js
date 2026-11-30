@@ -25,6 +25,7 @@ import { fdsUitProfiel } from "../../transformatie/fdFormulier.js";
 import { formulierModelNaarLayout } from "../../diagramprofielen/formulier/adapter.js";
 import { losInvoegingenOp } from "../../shared/formulierInvoegen.js";
 import { maakZip } from "../../transformatie/sjabloon/zip.js";
+import { bewaar } from "../bewaarBestand.js";
 
 const CANONIEK = "diagram05";
 export const STANDAARD_REGISTER = "https://omnium.fundament.common-ground-lab.nl";
@@ -63,15 +64,6 @@ export function registerLezer(basis, token) {
   };
 }
 
-function download(naam, inhoud, type) {
-  const url = URL.createObjectURL(new Blob([inhoud], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = naam;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const veilig = (s) => String(s || "edienst").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 registreerTransformatie({
@@ -84,7 +76,7 @@ registreerTransformatie({
     "Model uit deze map (canoniek) of een V3-bestand; met een register-URL zie je per artefact nieuw/gewijzigd/ongewijzigd.",
   opties: [
     { key: "edienst", label: "e-dienstmodel (JSON)", datatype: "bestand", accept: ".json", verplicht: true },
-    { key: "model", label: "V3-model (leeg = canoniek model uit de map)", datatype: "bestand", accept: ".json" },
+    { key: "model", label: "V3-model als invoer (leeg = canoniek model uit de map)", datatype: "bestand", accept: ".json" },
     { key: "referentielijsten", label: "referentielijsten (naam bevat de lijstnaam)", datatype: "bestanden", accept: ".json" },
     // BPMN-artefacten (§11.11) komen uit een BPMN-model; het artefact noemt het bestand in bron.model.
     { key: "bpmn", label: "BPMN- en DMN-modellen (bestandsnaam = bron.model; project:<profiel> komt uit het project)", datatype: "bestanden", accept: ".json" },
@@ -128,7 +120,7 @@ registreerTransformatie({
     const canoniekDeel = opties.model ? null : collectMapModel(bronMap)[CANONIEK] || null;
     const uit = await voerInrichtingsExportUit({ edienst, modelBestand, datatypen: datatypes, referentieBestanden, bpmnModellen, canoniekDeel, formulierDefinities, peiltijdstip, haalJson, sha256Hex });
     const e = edienst.edienst || {};
-    download(`inrichting-${veilig(e.naam)}-${e.versienummer || "0"}.zip`, maakZip(uit.bestanden), "application/zip");
+    bewaar(`inrichting-${veilig(e.naam)}-${e.versienummer || "0"}.zip`, maakZip(uit.bestanden), "application/zip");
 
     return {
       status: uit.diagnostics.some((d) => d.severity === "error" || d.severity === "warning") ? "warning" : "success",
@@ -144,5 +136,22 @@ registreerTransformatie({
         ]),
       },
     };
+  },
+});
+
+// Het canonieke model van de map als V3-bestand (Mark 30-11). Dat bestand kan daarna weer als
+// "V3-model als invoer" in de inrichtingsexport, of in de CLI (scripts/maak_inrichtingsartefact.mjs).
+registreerTransformatie({
+  id: "export-map-v3",
+  label: "Map → V3-bestand (canoniek model)",
+  richting: "export",
+  profielTypes: [CANONIEK],
+  toelichting: "Het canonieke model in deze map als V3-JSON, zoals de backend en de inrichtingsexport het lezen.",
+  run: async ({ bronMap, mapNaam }) => {
+    const v3 = mapAlsV3(bronMap);
+    if (!v3) throw new Error("Geen canoniek model in deze map.");
+    const entiteiten = (v3.model?.entiteiten || v3.entiteiten || []).length;
+    bewaar(`${veilig(mapNaam || "model")}-v3.json`, JSON.stringify(v3, null, 2), "application/json");
+    return { status: "success", summary: `${entiteiten} entiteiten als V3.` };
   },
 });

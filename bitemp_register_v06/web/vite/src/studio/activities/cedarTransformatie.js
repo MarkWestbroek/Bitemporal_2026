@@ -2,6 +2,7 @@
  * cedarTransformatie — Cedar in het transformatiepaneel: import (tekst, JSON, Open FTV-lijst) en
  * de vier exports. De aansluiting zelf staat in diagramprofielen/cedar/cedarRegistry.js.
  */
+import { bewaar } from "../bewaarBestand.js";
 import { registreerCedarTransformaties } from "../../diagramprofielen/cedar/cedarRegistry.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { useModellerenStore } from "./modellerenActivity.jsx";
@@ -11,13 +12,5 @@ registreerCedarTransformaties({
   getProfieltype,
   getModellerenState: () => useModellerenStore.getState(),
   collectMapModel,
-  download: (naam, tekst) => {
-    const type = naam.endsWith(".json") ? "application/json" : "text/plain";
-    const url = URL.createObjectURL(new Blob([tekst], { type: `${type};charset=utf-8` }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = naam;
-    a.click();
-    URL.revokeObjectURL(url);
-  },
+  download: (naam, tekst) => bewaar(naam, tekst, naam.endsWith(".json") ? "application/json;charset=utf-8" : "text/plain;charset=utf-8"),
 });
