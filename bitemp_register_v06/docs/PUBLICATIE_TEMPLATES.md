@@ -190,6 +190,42 @@ Gebruik liever de **code** (`WeergaveDefinitie_Meta.code`, bv.
 elke instantie gelijk, het id niet. De keuzelijst zet de code in de URL als de definitie er een
 heeft; een link met een id blijft werken. Regels en achtergrond: `FORMULIERDEFINITIES.md` §1.1.
 
+## Lijst als tijdlijn: `"weergave": "tijdlijn"` (sinds 30-11-2026)
+
+Met `"weergave": "tijdlijn"` in de tabelconfig toont de lijstpagina geen tabel maar een tijdlijn:
+- **Links een zijbalk** die meeloopt, met een knop per moment en een gele voortgangsbalk.
+- **Rechts de momenten.** Het moment in het midden van het scherm is scherp, de rest vervaagd.
+- **Toekomstige momenten** staan gestippeld, met hun status.
+
+Dit is het ontwerp "van idee tot gezamenlijke basis". De code staat in `publicatie/tijdlijn.js`
+(puur, getest), `TijdlijnWeergave.jsx` en `tijdlijn.css`. De paden staan in `tabelConfig.tijdlijn`:
+
+```json
+{ "weergave": "tijdlijn", "query": "publieke-mijlpalen",
+  "tijdlijn": { "datum": "mijlpaalmomenten.data.mijlpaaldatum", "label": "mijlpaalmomenten.data.label",
+                "rail": "mijlpaalmomenten.data.raillabel", "titel": "mijlpaalinhouden.data.titel",
+                "tekst": "mijlpaalinhouden.data.tekst", "status": "mijlpaalmomenten.data.status",
+                "volgorde": "mijlpaalplaatsen.data.volgorde", "toekomst": ["gepland", "verwacht"],
+                "statusLabels": { "gepland": "gepland" } } }
+```
+
+- **Alleen `datum` en `titel` zijn nodig.** Zonder label wordt de datum zelf getoond als tekst
+  ("2027-06" → "juni 2027"). Zonder rail het jaar.
+- **Volgorde:** eerst `volgorde`, dan de datum (2027 vóór 2027-06). De query mag ook al sorteren.
+- **Niets in de code kent Mijlpaal.** Elke entiteit met een datum en een titel kan een tijdlijn
+  zijn, bijvoorbeeld de looptijd van initiatieven.
+- **Toegankelijk.** De momenten zijn gewone artikelen in de leesvolgorde. De zijbalk is een
+  navigatie met knoppen, en het actieve moment krijgt `aria-current`. Bij *minder beweging* zijn
+  er geen overgangen.
+- **In een iframe** scrolt de iframe zelf: de zijbalk blijft staan binnen de hoogte van de iframe.
+  Geef de iframe dus een vaste hoogte, bijvoorbeeld de schermhoogte.
+
+**Tijdlijn van Common Ground:** de WeergaveDefinitie `tijdlijn-common-ground` (standaard voor
+Mijlpaal), replay `registraties-replay-init-weergavedefinitie-tijdlijn-common-ground-2026-11-30.json`.
+- Iframe: `publicatie.html?embed=1#/t/mijlpalen`.
+- Alleen mijlpalen met *Openbaar* aan verschijnen (QueryDefinitie `publieke-mijlpalen`).
+- Zie BACKLOG §44.
+
 ## Markdown die werkt
 
 | Markdown | Opmerking |

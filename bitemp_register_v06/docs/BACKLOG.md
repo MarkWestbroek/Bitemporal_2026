@@ -2153,3 +2153,68 @@ naamgeving en een vervallen tekstkolom na een typewijziging.
 hernoemen (alle datumvelden met een naam van meer dan één woord), in één stap met de codegen.
 Open: of en wanneer; een nieuw register zou het zonder migratie goed kunnen krijgen. Zie ook
 `docs/KOLOMTYPEN.md`.
+
+## 44. Tijdlijn van Common Ground op commonground.nl (2026-11-30)
+
+**Vraag (Mark, 30-11):** de tijdlijn "van idee tot gezamenlijke basis" (een HTML-ontwerp met een
+zijbalk die meeloopt met het scrollen) als iframe vanaf pf op een Pleio-pagina. De data staat in pf,
+niet in Pleio of Imprint: één bron, dezelfde route als het portfolio (QueryDefinitie → weergave →
+embed), en de bitemporele historie laat zien hoe de tijdlijn er op een eerdere datum uitzag. De
+beheerders hebben toch al een pf-account voor het portfolio.
+
+- ✅ **Stap 1, het model (30-11)**, op `feat/cg-mijlpaal`. De entiteit `Mijlpaal` in het CG-domein,
+  niet materieel. Gegevenselementen:
+  - `Mijlpaalinhoud`: titel en tekst;
+  - `Mijlpaalmoment`: `mijlpaaldatum` als `DatumIncompleet` (dus 2017 of 2027-06), een label
+    (bv. "Tot en met 2028"), een `raillabel` voor de zijbalk, en de status (enum `Mijlpaalstatus`:
+    gerealiseerd, gepland, verwacht);
+  - `Mijlpaalplaats`: tijdlijn (code, dus meer tijdlijnen mogelijk), volgorde en openbaar.
+
+  Zie CODEGEN §7.5 punt 10.
+- ✅ **Stap 2, formulier en eerste invoer (30-11).**
+  `replay files/registraties-replay-init-mijlpalen-tijdlijn-common-ground-2026-11-30.json`:
+  - **FormulierDefinitie** `mijlpaal-common-ground`, standaard voor Mijlpaal:
+    - groepen *Op de tijdlijn*, *Wanneer* en *Publicatie*;
+    - de datum met de vorm onvolledige datum (uit het datatype), de status als knoppenvlak,
+      volgorde als plus-min en openbaar als schakelaar;
+    - de tijdlijn als vaste waarde `common-ground`;
+    - (i)-uitleg bij datum, status, labels, volgorde en openbaar.
+  - **De negen mijlpalen** uit het ontwerp, met volgorde 10..90 (zo kun je tussenvoegen), **niet
+    openbaar**. Na het nalezen zet je *Openbaar* per mijlpaal aan. De ledenvergadering van
+    11-12-2026 staat als *gepland*; zet hem na afloop op *gerealiseerd*.
+  - **Lokaal getest:** de replay gaf 201, en het formulier werkt in de nieuw- en de bewerkmodus
+    (via *Bewerken via*).
+  - **Op pf:** de replay pas afspelen na de deploy van het model.
+- ✅ **Stap 3, publieke QueryDefinitie (30-11).**
+  `replay files/registraties-replay-init-querydefinitie-publieke-mijlpalen-2026-11-30.json`:
+  - `publieke-mijlpalen` (publiek, `$tijdlijn` standaard `common-ground`);
+  - filter op `Mijlpaalplaats.openbaar = true` en de tijdlijn;
+  - `sorteer` op volgorde en dan op mijlpaaldatum (api 0.29.0+).
+
+  Lokaal getest:
+  - nu nog niets openbaar: een lege lijst;
+  - dezelfde query met `eq: false`: alle negen, in de goede volgorde;
+  - een andere tijdlijn: niets.
+- **Let op, de leespoort staat open op pf** (gezien 30-11). `openbaar` beschermt alleen de embed.
+  Een anonieme losse GraphQL-query of `GET /full/mijlpalen` leest ook de niet-openbare
+  mijlpalen. Dat geldt al voor het portfolio: niet-geaccepteerde aanmeldingen (bv. initiatief 144)
+  zijn anoniem leesbaar. `LEESTOEGANG=documenten` sluit dat, maar breekt de anonieme zoeklijsten
+  van het aanmeldformulier (organisatie, gemeente, domein, API-standaard). Eerst daar publieke
+  QueryDefinities of een open uitzondering voor referentielijsten maken, dan de poort dicht.
+  Besluit van Mark.
+- ✅ **Stap 4, de weergave (30-11).** `"weergave": "tijdlijn"` in de tabelconfig: de lijstpagina
+  toont dan `TijdlijnWeergave`, een port van het HTML-ontwerp. Zie PUBLICATIE_TEMPLATES.md.
+  - **WeergaveDefinitie** `tijdlijn-common-ground` (standaard voor Mijlpaal): replay
+    `registraties-replay-init-weergavedefinitie-tijdlijn-common-ground-2026-11-30.json`.
+  - **Getest met Playwright, desktop en telefoon:** negen momenten, de zijbalk, de stippellijn
+    voor de toekomst, en een klik in de zijbalk die naar het moment scrolt. Omdat alles nog niet
+    openbaar was, kwamen de gegevens uit dezelfde query met `eq: false`; de data is niet gewijzigd.
+  - **Nog open:** testen in Pleio. Wat mag de iframe aan hoogte, en hoe scrolt het op een
+    telefoon? Een iframe die zo hoog is als de tijdlijn (met een hoogtebericht naar Pleio) kan
+    alleen als Pleio dat toestaat; anders een vaste hoogte, met scrollen binnen de iframe.
+- **Uitrol op pf**, in volgorde:
+  1. de branch naar main, en deployen (nieuwe tabellen, frontend);
+  2. de replays van stap 2, 3 en 4;
+  3. de teksten laten nalezen, en *Openbaar* per mijlpaal aanzetten;
+  4. de iframe op een testpagina in Pleio zetten.
+

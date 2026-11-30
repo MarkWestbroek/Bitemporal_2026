@@ -15,12 +15,16 @@ import { bouwReflijstOptieLabel } from "../shared/celEvaluator";
 import { isEmbedModus } from "./embed";
 import WeergaveKiezer from "./WeergaveKiezer";
 import { haalLijstViaDocument, resolveVeldpad, sanitizeKolId } from "./publicatieData.js";
+import TijdlijnWeergave from "./TijdlijnWeergave";
+import { naarMomenten } from "./tijdlijn.js";
 
 /**
  * PublicatieTabel — configureerbare tabelweergave voor publicatie.
  *
  * Kolommen worden bepaald door de WeergaveDefinitie TabelConfig.
  * Als er geen WeergaveDefinitie is, wordt een fallback getoond met ID + alle GE-velden.
+ * Met `"weergave": "tijdlijn"` in de tabelConfig: de tijdlijn in plaats van de tabel (tijdlijn.js,
+ * TijdlijnWeergave.jsx); de paden staan dan in `tabelConfig.tijdlijn`.
  */
 export default function PublicatieTabel() {
   const { typePad } = useParams();
@@ -141,6 +145,12 @@ export default function PublicatieTabel() {
       return row;
     });
   }, [data, tabelConfig, typeMeta, typeMetaByTypenaam]);
+
+  // Lijstweergave "tijdlijn": dezelfde data, als momenten (veldpaden via resolveVeldpad).
+  const isTijdlijn = tabelConfig?.weergave === "tijdlijn";
+  const momenten = useMemo(() => (isTijdlijn && typeMeta
+    ? naarMomenten(data, tabelConfig.tijdlijn || {}, (rij, pad) => resolveVeldpad(rij, pad, typeMeta, typeMetaByTypenaam))
+    : []), [isTijdlijn, data, tabelConfig, typeMeta, typeMetaByTypenaam]);
 
   // Kolommen: uit WeergaveDefinitie of fallback
   const columns = useMemo(() => {
@@ -287,6 +297,21 @@ export default function PublicatieTabel() {
 
   // In embed-modus (iframe) alleen zoekveld + tabel + paginering: geen terug-link en titel.
   const isEmbed = isEmbedModus();
+
+  if (isTijdlijn) {
+    return (
+      <div>
+        {!isEmbed && (
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1rem" }}>
+            <Link to="/" style={{ color: "var(--cg-blauw)", textDecoration: "none" }}>← Terug</Link>
+            <h2 className="utrecht-heading-2" style={{ margin: 0 }}>{typeMeta.klassenaam || typeMeta.typenaam}</h2>
+            <WeergaveKiezer alternatieven={wd.alternatieven} huidigId={wd.weergaveDefinitie?.id} />
+          </div>
+        )}
+        {loading || wdLoading ? <p>Laden…</p> : <TijdlijnWeergave momenten={momenten} statusLabels={tabelConfig.tijdlijn?.statusLabels} />}
+      </div>
+    );
+  }
 
   return (
     <div>

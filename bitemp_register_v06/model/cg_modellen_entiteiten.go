@@ -144,3 +144,14 @@ type Persoon_Einde struct {
 	Opvoer        *time.Time `json:"opvoer,omitempty"`
 	Afvoer        *time.Time `json:"afvoer,omitempty"`
 }
+
+// Mijlpaal — Een moment op een tijdlijn, bv. de tijdlijn van Common Ground op commonground.nl (iframe vanaf pf). Een mijlpaal hoort bij een tijdlijn (code), heeft een datum die onvolledig mag zijn (2027, 2027-06), een titel, een tekst en een status (gerealiseerd, gepland, verwacht). Niet materieel: de datum van het moment is een gegeven, geen geldigheid. De formele historie legt vast hoe de tijdlijn er op elk moment uitzag.
+type Mijlpaal struct {
+	bun.BaseModel    `bun:"table:mijlpaal,alias:mijlpaal"`
+	ID               int                       `json:"id" bun:"id,pk"`
+	Opvoer           *time.Time                `json:"opvoer,omitempty"`
+	Afvoer           *time.Time                `json:"afvoer,omitempty"`
+	Mijlpaalinhouden []Mijlpaal_Mijlpaalinhoud `bun:"rel:has-many,join:id=mijlpaal_id" json:"mijlpaalinhouden,omitempty"`
+	Mijlpaalmomenten []Mijlpaal_Mijlpaalmoment `bun:"rel:has-many,join:id=mijlpaal_id" json:"mijlpaalmomenten,omitempty"`
+	Mijlpaalplaatsen []Mijlpaal_Mijlpaalplaats `bun:"rel:has-many,join:id=mijlpaal_id" json:"mijlpaalplaatsen,omitempty"`
+}

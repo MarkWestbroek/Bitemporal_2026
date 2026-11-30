@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "exported_at": "2026-11-30T21:00:00Z",
+  "source": "handmatig (Claude-sessie 30-11-2026)",
+  "description": "QueryDefinitie 'publieke-mijlpalen' (publiek): de openbare mijlpalen van een tijdlijn, gesorteerd, voor de tijdlijn op commonground.nl (BACKLOG §44, stap 3). Vereist de backend met Mijlpaal (CG 30-11-2026) en sorteren in GraphQL (api 0.29.0+). Id als plaatshouder.",
+  "count": 1,
+  "entries": [
+    {
+      "registratietype": "registratie",
+      "tijdstip": "2026-11-30T21:00:00Z",
+      "request_path": "/registratie/",
+      "request_method": "POST",
+      "description": "QueryDefinitie publieke-mijlpalen v0.1",
+      "expected_response_code": 201,
+      "request_body": {
+        "registratie": {
+          "registratietype": "registratie",
+          "opmerking": "QueryDefinitie publieke-mijlpalen v0.1"
+        },
+        "wijzigingen": [
+          {
+            "opvoer": {
+              "querydefinitie": {
+                "id": "$nieuw.qd"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitie_aanvang": {
+                "querydefinitie_id": "$nieuw.qd",
+                "datum": "2026-11-30"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitienaam": {
+                "querydefinitie_id": "$nieuw.qd",
+                "naam": "publieke-mijlpalen"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitiebeschrijving": {
+                "querydefinitie_id": "$nieuw.qd",
+                "beschrijving": "Openbare mijlpalen van één tijdlijn ($tijdlijn, standaard common-ground), op volgorde en dan op datum: voor de tijdlijn op commonground.nl (iframe vanaf pf)."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitiestatus": {
+                "querydefinitie_id": "$nieuw.qd",
+                "status": "actief"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitietoegankelijkheid": {
+                "querydefinitie_id": "$nieuw.qd",
+                "toegankelijkheid": "publiek"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "querydefinitiedocument": {
+                "querydefinitie_id": "$nieuw.qd",
+                "graphql_document": "query PubliekeMijlpalen($tijdlijn: String = \"common-ground\", $limit: Int = 100, $offset: Int = 0) {\n  full_mijlpalen_list(\n    filter: { and: [ { mijlpaalplaatsen: { openbaar: { eq: true } } }, { mijlpaalplaatsen: { tijdlijn: { eq: $tijdlijn } } } ] },\n    sorteer: [ { veld: \"mijlpaalplaatsen.volgorde\" }, { veld: \"mijlpaalmomenten.mijlpaaldatum\" } ],\n    limit: $limit, offset: $offset\n  ) {\n    id\n    weergavenaam\n    mijlpaalinhouden { titel tekst }\n    mijlpaalmomenten { mijlpaaldatum label raillabel status }\n    mijlpaalplaatsen { tijdlijn volgorde }\n  }\n}",
+                "definitie_versie": "0.1",
+                "toelichting": "Eerste versie: alleen openbare mijlpalen (Mijlpaalplaats.openbaar), per tijdlijn, gesorteerd op volgorde en dan op mijlpaaldatum; geen tekst of status die niet openbaar is."
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
