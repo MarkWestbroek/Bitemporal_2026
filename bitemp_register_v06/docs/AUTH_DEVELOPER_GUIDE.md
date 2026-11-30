@@ -1027,9 +1027,62 @@ Bewuste keuzes en grenzen (review BACKEND 30-11):
   is: verwijderen en toegang geven, ook aan `*` of een andere instantie.
 - Een geweigerd bewijs geeft hooguit één logregel per tien seconden.
 
-Nog niet gebouwd (plan, stappen 3 tot en met 6): de instantie geeft zelf een bewijs af, de Studio
-opent een centraal project, versiebewaking en beheerschermen. Tot stap 3 kan alleen wie de geheime
-sleutel heeft een bewijs maken.
+### De instantie geeft een bewijs af (stap 3)
+
+Code: `middleware/instantiebewijs_uitgifte.go` (configuratie en ondertekenen) en
+`gebruikers/centraal.go` (permissie en routes). Dit is de andere kant: een instantie (pf,
+Fundament) maakt een bewijs voor een eigen gebruiker. De centrale zelf doet dit niet.
+
+| Route | Wie | Wat |
+|---|---|---|
+| `PUT /api/gebruikers/:id/centraal` | beheerder | `{"toegestaan": true}` geeft de permissie "mag naar de centrale", `false` ontneemt haar. `GET /api/gebruikers` toont haar als `mag_centraal`. |
+| `GET /api/centraal/toegang` | ingelogd | `{gekoppeld, toegestaan, instantie, centrale, naam_op_centrale, reden}`. Voor de Studio: toon *Open van de centrale…* of niet. |
+| `POST /api/centraal/bewijs` | ingelogd met de login-cookie | `{bewijs, verloopt, geldig_seconden, centrale, instantie, naam_op_centrale}`. Het bewijs geldt vijf minuten. |
+
+Weigeringen van `POST /api/centraal/bewijs` (veld `reden`): 401 `niet_ingelogd`, 403
+`geen_permissie`, 403 `alleen_ingelogd` (persoonlijk token), 404 `geen_centrale` (niet gekoppeld),
+503 `centrale_verkeerd_ingericht`, 422 `naam_niet_geschikt`.
+
+Configuratie op de instantie (alle drie nodig; herstart nodig):
+
+| Variabele | Inhoud |
+|---|---|
+| `INSTANTIE_NAAM` | De naam waaronder de centrale deze instantie kent, bv. `pf`. Leeg = deze server is geen instantie van een centrale. |
+| `INSTANTIE_SLEUTEL` | De geheime sleutel van `instantiesleutel maak`. Geheimenbeheer, nooit in de repo. |
+| `CENTRAAL_URL` | Het adres van de centrale (bestond al voor het leestoken). Moet gelijk zijn aan haar `CENTRAAL_EIGEN_URL`; hoofdletters en een schuine streep aan het eind maken niet uit. |
+
+Is `INSTANTIE_NAAM` gezet en ontbreekt of klopt de rest niet, dan meldt de opstartregel `FOUT` en
+wordt geen bewijs afgegeven. Klopt alles, dan noemt de opstartregel de instantie en haar
+**publieke** sleutel; vergelijk die met wat de centrale in `CENTRAAL_INSTANTIES` heeft staan.
+
+Een instantie koppelen, in volgorde:
+
+1. Op de instantie: `go run ./cmd/instantiesleutel maak`. Zet het geheim als `INSTANTIE_SLEUTEL`,
+   samen met `INSTANTIE_NAAM` en `CENTRAAL_URL`.
+2. Geef de publieke sleutel aan de beheerder van de centrale. Die zet de instantie met een plafond
+   in `CENTRAAL_INSTANTIES` en het adres van haar Studio in `CENTRAAL_ORIGINS`.
+3. Herstart beide. Op de instantie geeft de beheerder per gebruiker de permissie.
+4. Op de centrale geeft de eigenaar van een project toegang aan `anna@pf` of `*@pf`.
+
+Bewuste keuzes (stap 3; de eerste drie bevestigd door Mark 30-11):
+
+- **De permissie is plumbing, geen registergegeven.** Tabel `gebruiker_centraal` op de hub-id van
+  de gebruiker, zoals `gebruiker_inlog`. Ze blijft bij de persoon als de gebruikersnaam wijzigt.
+  Er is geen geschiedenis; de rij bewaart alleen wie haar gaf en wanneer.
+- **Na een herbouw van de hub `gebruiker` vervallen de permissies.** Bij het starten gaan rijen
+  zonder gebruiker weg voordat de verwijzing terugkomt. Zo krijgt nooit iemand anders met
+  hetzelfde nummer de permissie; de beheerder geeft haar opnieuw.
+- **Alleen met de login-cookie.** Een persoonlijk token (`omt_`) krijgt geen bewijs: een token dat
+  uitlekt, reikt dan niet tot de centrale. Dit kan later open voor de MCP-server.
+- **Ontnemen werkt bij het volgende bewijs.** Een bewijs dat al is afgegeven, geldt tot het
+  verloopt (hooguit vijf minuten). Hetzelfde geldt voor blokkeren of een andere rol.
+- **De rol in het bewijs is de rol van nu** op de instantie; de centrale topt haar af.
+- **Een gebruikersnaam met een `@` of korter dan drie tekens** kan op de centrale niet bestaan en
+  krijgt 422 `naam_niet_geschikt`.
+- Het bewijs en de geheime sleutel komen nooit in het log; het antwoord heeft `Cache-Control: no-store`.
+
+Nog niet gebouwd (plan, stappen 4 tot en met 6): de Studio opent een centraal project,
+versiebewaking en beheerschermen. Tot stap 6 geeft de beheerder de permissie met de route hierboven.
 
 ---
 

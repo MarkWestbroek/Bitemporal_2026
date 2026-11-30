@@ -91,6 +91,9 @@ func main() {
 		if regel := middleware.BeschrijfInstanties(); regel != "" {
 			fmt.Println(regel)
 		}
+		if regel := middleware.BeschrijfUitgifte(); regel != "" {
+			fmt.Println(regel)
+		}
 		if regel := middleware.BeschrijfSchrijffilter(typen); regel != "" {
 			fmt.Println(regel)
 		}
@@ -390,6 +393,11 @@ func NewRouter() *gin.Engine {
 	// Gebruikersnaam wijzigen (29-11): nieuwe identiteit in het register; eigenaarschap, projecttoegang,
 	// werkruimte en tokens gaan mee (gebruikers/hernoemen.go).
 	router.PUT("/api/gebruikers/:id/gebruikersnaam", admin, gebruikers.HernoemHandler())
+	// Naar de centrale (gebruikers/centraal.go; plan 2026-11-30 Centrale server, stap 3): de
+	// beheerder geeft de permissie, de gebruiker haalt er een kort geldig instantiebewijs mee.
+	router.PUT("/api/gebruikers/:id/centraal", admin, gebruikers.ZetCentraalHandler())
+	router.GET("/api/centraal/toegang", middleware.RequireAuth(), gebruikers.CentraalToegangHandler())
+	router.POST("/api/centraal/bewijs", middleware.RequireAuth(), gebruikers.CentraalBewijsHandler())
 	// Uitnodigen (gebruikers/uitnodiging.go; plan 2026-10-12 §2/§5): beheer door de beheerder,
 	// bekijken en accepteren openbaar met de token (rate limit, UITNODIGEN_ENABLED).
 	router.GET("/api/gebruikers/uitnodigingen", admin, gebruikers.UitnodigingenLijstHandler())

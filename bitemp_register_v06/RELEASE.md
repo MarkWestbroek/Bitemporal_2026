@@ -8,6 +8,28 @@
 
 ---
 
+## Nog niet uitgebracht (api)
+
+Schemawijziging: **ja, klein en vanzelf** (nieuwe plumbing-tabel `gebruiker_centraal`, aangemaakt
+bij het starten). Rebuild uit het Studio-project: **nee**. Andere stap: **nee**; alleen wie een
+instantie aan de centrale wil koppelen, zet `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`. Zonder die
+variabelen verandert er niets.
+
+- **De instantie geeft een instantiebewijs af** (plan "Centrale server", stap 3; Mark 30-11).
+  De lokale beheerder geeft een gebruiker de permissie "mag naar de centrale"
+  (`PUT /api/gebruikers/:id/centraal`, veld `mag_centraal` in `GET /api/gebruikers`). Die
+  gebruiker haalt met `POST /api/centraal/bewijs` een bewijs van vijf minuten; `GET
+  /api/centraal/toegang` zegt of de instantie gekoppeld is en of hij erheen mag. Alleen met de
+  login-cookie, niet met een persoonlijk token. Configuratie: `INSTANTIE_NAAM`,
+  `INSTANTIE_SLEUTEL` (geheim) en het bestaande `CENTRAAL_URL` (AUTH_DEVELOPER_GUIDE §11). De
+  opstartregel noemt de instantie en haar publieke sleutel, of `FOUT` als er iets ontbreekt.
+  Nog niet: de Studio gebruikt het bewijs (stap 4) en een scherm voor de permissie (stap 6).
+
+Getest: unittests (`middleware`, `gebruikers`); de keten met de echte binary: een instantie en een
+centrale naast elkaar op wegwerpdatabases, 45 controles (permissie geven en ontnemen, bewijs
+halen, de centrale aanvaardt het, weigeringen, niets van het bewijs of de sleutel in het log), en
+een herstart met een wees-rij in `gebruiker_centraal`.
+
 ## api 0.35.0 / devloop 0.38.0 (2026-11-30)
 
 Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"; het commando `invarianten`: "ja").

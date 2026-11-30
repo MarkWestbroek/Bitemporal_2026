@@ -87,6 +87,7 @@ func LijstHandler() gin.HandlerFunc {
 		LaatsteLoginOp  *time.Time `json:"laatste_login_op,omitempty"`
 		HeeftWachtwoord bool       `json:"heeft_wachtwoord"`
 		MagInloggen     bool       `json:"mag_inloggen"`
+		MagCentraal     bool       `json:"mag_centraal"` // permissie "mag naar de centrale" (centraal.go)
 	}
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
@@ -101,9 +102,10 @@ func LijstHandler() gin.HandlerFunc {
 		for _, i := range inlogs {
 			perID[i.GebruikerID] = i
 		}
+		centraal, _ := centraleToegestanen(ctx)
 		uit := make([]rij, 0, len(alle))
 		for _, s := range alle {
-			r := rij{Stand: s, MagInloggen: s.MagInloggen()}
+			r := rij{Stand: s, MagInloggen: s.MagInloggen(), MagCentraal: centraal[int64(s.ID)]}
 			if i, ok := perID[int64(s.ID)]; ok {
 				r.HeeftWachtwoord = true
 				r.LaatsteLoginOp = i.LaatsteLoginOp

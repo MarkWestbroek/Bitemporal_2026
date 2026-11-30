@@ -22,13 +22,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/middleware"
 )
 
-const sleutelEnv = "INSTANTIE_SLEUTEL"
+const sleutelEnv = middleware.InstantieSleutelEnv
 
 func main() {
 	if len(os.Args) < 2 {
@@ -51,11 +50,11 @@ func main() {
 		rol := fs.String("rol", "lezer", "rol op de instantie")
 		centrale := fs.String("centrale", "", "adres van de centrale (haar CENTRAAL_EIGEN_URL)")
 		_ = fs.Parse(os.Args[2:])
-		zaad, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(os.Getenv(sleutelEnv)))
-		if err != nil || len(zaad) != ed25519.SeedSize {
-			stop(sleutelEnv + " ontbreekt of is geen sleutel van 'instantiesleutel maak'")
+		sleutel, err := middleware.LeesInstantieSleutel(os.Getenv(sleutelEnv))
+		if err != nil {
+			stop(err.Error())
 		}
-		bewijs, err := middleware.MaakInstantiebewijs(ed25519.NewKeyFromSeed(zaad), *instantie, *gebruiker, *rol, *centrale, time.Now(), 5*time.Minute)
+		bewijs, err := middleware.MaakInstantiebewijs(sleutel, *instantie, *gebruiker, *rol, *centrale, time.Now(), 5*time.Minute)
 		if err != nil {
 			stop(err.Error())
 		}
