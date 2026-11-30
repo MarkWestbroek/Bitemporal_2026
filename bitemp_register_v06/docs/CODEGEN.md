@@ -614,6 +614,25 @@ dat niet voor je eigen wijziging aanziet.
    of vóór de sluitaccolade van `init` (registries) in te voegen. Daarna `gofmt`, de
    `schema:`-tags strippen, `go build && go test`. `git diff model/ | grep '^-'` hoort leeg te zijn.
 
+10. **Mijlpaal in het CG-domein** (30-11-2026, Claude-sessie). Weer met de delta-methode van punt 9,
+    en drie lessen:
+    - **Gereserveerde veldnamen.** Een veld `datum` verdwijnt stil uit de export, omdat
+      `plumbingVelden` in `model/v3_exporter.go` `Datum` als plumbing ziet (de datum van
+      aanvang/einde). Hetzelfde geldt voor `Versie`, `Opvoer`, `Afvoer`, `Rel_ID`, `A_ID`/`B_ID`,
+      `Referentielijst_ID` en `Land_ID`. De rondreis (export → model → export) laat het zien;
+      kies een andere naam (hier `mijlpaaldatum`).
+    - **Enum-hunks passen niet.** De generator zet nieuwe enums in een andere volgorde dan de
+      gecommitte `cg_enum_registry.go`. Voeg de drie `Enum…`-regels en de `EnumEditorLayouts`-regel
+      met de hand achter de laatste enum.
+    - **`schema:`-tags op `_Input` bewust laten staan** als het formulier de vorm uit het datatype
+      moet halen. Het schema-endpoint (`/api/viz/schema`) leest het datatype van de `_Input`-struct;
+      zonder tag krijgt `mijlpaaldatum` niet de vorm *onvolledige datum*. Zelfde besluit als bij
+      `CG_laag` (EnumLijst). Dat wijkt af van stap 5 hierboven, en is per veld een keuze.
+
+    Invoer: `docs/Model files (V3)/CG 2026-11-30 Mijlpaal — v3-model.json`. Lokaal getest met een
+    eigen backend (201 bij opvoeren, 422 `pattern` voor een ongeldige onvolledige datum, 422 `enum`
+    voor een onbekende status, GraphQL `full_mijlpalen_list`).
+
 **Databasegevolg**: geen migratie zolang je alleen toevoegt. `dbsetup.CreateTables` maakt bij de
 eerste start van de backend de nieuwe tabellen aan (`CREATE TABLE IF NOT EXISTS`); bestaande data
 blijft onaangeroerd. Maar het voegt **geen kolommen toe** aan een bestaande tabel en verwijdert

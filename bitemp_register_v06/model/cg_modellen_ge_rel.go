@@ -99,6 +99,14 @@ const (
 	AanmeldstatusAfgewezen        Aanmeldstatus = "afgewezen"
 )
 
+type Mijlpaalstatus string
+
+const (
+	MijlpaalstatusGerealiseerd Mijlpaalstatus = "gerealiseerd"
+	MijlpaalstatusGepland      Mijlpaalstatus = "gepland"
+	MijlpaalstatusVerwacht     Mijlpaalstatus = "verwacht"
+)
+
 type ApiStandaard_Naam struct {
 	bun.BaseModel      `bun:"table:apistandaard_naam,alias:apistandaard_naam"`
 	ApiStandaard_ID    int                      `json:"apistandaard_id" bun:"apistandaard_id,pk" schema_desc:"ID van de ApiStandaard-entiteit"`
@@ -722,6 +730,78 @@ type Persoon_Persoonnaam_Data struct {
 	Rel_ID        int        `json:"rel_id" bun:"rel_id,pk"`
 	Versie        int64      `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
 	Naam          string     `json:"naam"`
+	Opvoer        *time.Time `json:"opvoer,omitempty"`
+	Afvoer        *time.Time `json:"afvoer,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalinhoud — Wat er op de tijdlijn staat: de kop en de toelichting.
+type Mijlpaal_Mijlpaalinhoud struct {
+	bun.BaseModel  `bun:"table:mijlpaal_mijlpaalinhoud,alias:mijlpaal_mijlpaalinhoud"`
+	Mijlpaal_ID    int                            `json:"mijlpaal_id" bun:"mijlpaal_id,pk" schema_desc:"ID van de Mijlpaal-entiteit"`
+	Rel_ID         int                            `json:"rel_id" bun:"rel_id,pk,autoincrement"`
+	ParentMijlpaal *Mijlpaal                      `json:"-" bun:"rel:belongs-to,join:mijlpaal_id=id,on_delete:cascade"`
+	Opvoer         *time.Time                     `json:"opvoer,omitempty"`
+	Afvoer         *time.Time                     `json:"afvoer,omitempty"`
+	Data           []Mijlpaal_Mijlpaalinhoud_Data `bun:"rel:has-many,join:mijlpaal_id=mijlpaal_id,join:rel_id=rel_id" json:"data,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalinhoud_Data — geversioned inhoud van Mijlpaal_Mijlpaalinhoud.
+type Mijlpaal_Mijlpaalinhoud_Data struct {
+	bun.BaseModel `bun:"table:mijlpaal_mijlpaalinhoud_data,alias:mijlpaal_mijlpaalinhoud_data"`
+	Mijlpaal_ID   int        `json:"mijlpaal_id" bun:"mijlpaal_id,pk"`
+	Rel_ID        int        `json:"rel_id" bun:"rel_id,pk"`
+	Versie        int64      `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
+	Titel         string     `json:"titel" schema:"datatype:KorteTekst"`
+	Tekst         string     `json:"tekst" schema:"datatype:LangeTekst"`
+	Opvoer        *time.Time `json:"opvoer,omitempty"`
+	Afvoer        *time.Time `json:"afvoer,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalmoment — Wanneer: de mijlpaaldatum (onvolledig mag: 2027 of 2027-06), het label bij het moment en in de zijbalk, en de status.
+type Mijlpaal_Mijlpaalmoment struct {
+	bun.BaseModel  `bun:"table:mijlpaal_mijlpaalmoment,alias:mijlpaal_mijlpaalmoment"`
+	Mijlpaal_ID    int                            `json:"mijlpaal_id" bun:"mijlpaal_id,pk" schema_desc:"ID van de Mijlpaal-entiteit"`
+	Rel_ID         int                            `json:"rel_id" bun:"rel_id,pk,autoincrement"`
+	ParentMijlpaal *Mijlpaal                      `json:"-" bun:"rel:belongs-to,join:mijlpaal_id=id,on_delete:cascade"`
+	Opvoer         *time.Time                     `json:"opvoer,omitempty"`
+	Afvoer         *time.Time                     `json:"afvoer,omitempty"`
+	Data           []Mijlpaal_Mijlpaalmoment_Data `bun:"rel:has-many,join:mijlpaal_id=mijlpaal_id,join:rel_id=rel_id" json:"data,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalmoment_Data — geversioned inhoud van Mijlpaal_Mijlpaalmoment.
+type Mijlpaal_Mijlpaalmoment_Data struct {
+	bun.BaseModel `bun:"table:mijlpaal_mijlpaalmoment_data,alias:mijlpaal_mijlpaalmoment_data"`
+	Mijlpaal_ID   int            `json:"mijlpaal_id" bun:"mijlpaal_id,pk"`
+	Rel_ID        int            `json:"rel_id" bun:"rel_id,pk"`
+	Versie        int64          `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
+	Mijlpaaldatum string         `json:"mijlpaaldatum" schema:"datatype:DatumIncompleet"`
+	Label         *string        `json:"label,omitempty" schema:"datatype:KorteTekst"`
+	Raillabel     *string        `json:"raillabel,omitempty" schema:"datatype:KorteTekst"`
+	Status        Mijlpaalstatus `json:"status" schema:"enum=Mijlpaalstatus"`
+	Opvoer        *time.Time     `json:"opvoer,omitempty"`
+	Afvoer        *time.Time     `json:"afvoer,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalplaats — Op welke tijdlijn de mijlpaal staat, in welke volgorde, en of hij openbaar is (alleen openbare komen in de publieke QueryDefinitie).
+type Mijlpaal_Mijlpaalplaats struct {
+	bun.BaseModel  `bun:"table:mijlpaal_mijlpaalplaats,alias:mijlpaal_mijlpaalplaats"`
+	Mijlpaal_ID    int                            `json:"mijlpaal_id" bun:"mijlpaal_id,pk" schema_desc:"ID van de Mijlpaal-entiteit"`
+	Rel_ID         int                            `json:"rel_id" bun:"rel_id,pk,autoincrement"`
+	ParentMijlpaal *Mijlpaal                      `json:"-" bun:"rel:belongs-to,join:mijlpaal_id=id,on_delete:cascade"`
+	Opvoer         *time.Time                     `json:"opvoer,omitempty"`
+	Afvoer         *time.Time                     `json:"afvoer,omitempty"`
+	Data           []Mijlpaal_Mijlpaalplaats_Data `bun:"rel:has-many,join:mijlpaal_id=mijlpaal_id,join:rel_id=rel_id" json:"data,omitempty"`
+}
+
+// Mijlpaal_Mijlpaalplaats_Data — geversioned inhoud van Mijlpaal_Mijlpaalplaats.
+type Mijlpaal_Mijlpaalplaats_Data struct {
+	bun.BaseModel `bun:"table:mijlpaal_mijlpaalplaats_data,alias:mijlpaal_mijlpaalplaats_data"`
+	Mijlpaal_ID   int        `json:"mijlpaal_id" bun:"mijlpaal_id,pk"`
+	Rel_ID        int        `json:"rel_id" bun:"rel_id,pk"`
+	Versie        int64      `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
+	Tijdlijn      string     `json:"tijdlijn" schema:"datatype:KorteTekst"`
+	Volgorde      *int       `json:"volgorde,omitempty"`
+	Openbaar      bool       `json:"openbaar"`
 	Opvoer        *time.Time `json:"opvoer,omitempty"`
 	Afvoer        *time.Time `json:"afvoer,omitempty"`
 }

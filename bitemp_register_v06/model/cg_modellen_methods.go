@@ -69,6 +69,16 @@ func (p Persoon) GetAfvoer() *time.Time   { return p.Afvoer }
 func (p *Persoon) SetAfvoer(t *time.Time) { p.Afvoer = t }
 func (p Persoon) String() string          { return RepresentatieToString(p) }
 
+// Mijlpaal
+func (m Mijlpaal) GetID() any              { return m.ID }
+func (m Mijlpaal) Metatype() Metatype      { return MetatypeEntiteit }
+func (m *Mijlpaal) ClearID()               { m.ID = 0 }
+func (m Mijlpaal) GetOpvoer() *time.Time   { return m.Opvoer }
+func (m *Mijlpaal) SetOpvoer(t *time.Time) { m.Opvoer = t }
+func (m Mijlpaal) GetAfvoer() *time.Time   { return m.Afvoer }
+func (m *Mijlpaal) SetAfvoer(t *time.Time) { m.Afvoer = t }
+func (m Mijlpaal) String() string          { return RepresentatieToString(m) }
+
 /* ================================================================
    2. HUBS (GE + REL) — interface-methoden
    ================================================================ */
@@ -302,6 +312,36 @@ func (pp *Persoon_Persoonnaam) SetOpvoer(t *time.Time) { pp.Opvoer = t }
 func (pp Persoon_Persoonnaam) GetAfvoer() *time.Time   { return pp.Afvoer }
 func (pp *Persoon_Persoonnaam) SetAfvoer(t *time.Time) { pp.Afvoer = t }
 func (pp Persoon_Persoonnaam) String() string          { return RepresentatieToString(pp) }
+
+// Mijlpaal_Mijlpaalinhoud
+func (mm Mijlpaal_Mijlpaalinhoud) GetID() any              { return mm.Rel_ID }
+func (mm Mijlpaal_Mijlpaalinhoud) Metatype() Metatype      { return MetatypeGegevenselement }
+func (mm *Mijlpaal_Mijlpaalinhoud) ClearID()               { mm.Rel_ID = 0 }
+func (mm Mijlpaal_Mijlpaalinhoud) GetOpvoer() *time.Time   { return mm.Opvoer }
+func (mm *Mijlpaal_Mijlpaalinhoud) SetOpvoer(t *time.Time) { mm.Opvoer = t }
+func (mm Mijlpaal_Mijlpaalinhoud) GetAfvoer() *time.Time   { return mm.Afvoer }
+func (mm *Mijlpaal_Mijlpaalinhoud) SetAfvoer(t *time.Time) { mm.Afvoer = t }
+func (mm Mijlpaal_Mijlpaalinhoud) String() string          { return RepresentatieToString(mm) }
+
+// Mijlpaal_Mijlpaalmoment
+func (mm Mijlpaal_Mijlpaalmoment) GetID() any              { return mm.Rel_ID }
+func (mm Mijlpaal_Mijlpaalmoment) Metatype() Metatype      { return MetatypeGegevenselement }
+func (mm *Mijlpaal_Mijlpaalmoment) ClearID()               { mm.Rel_ID = 0 }
+func (mm Mijlpaal_Mijlpaalmoment) GetOpvoer() *time.Time   { return mm.Opvoer }
+func (mm *Mijlpaal_Mijlpaalmoment) SetOpvoer(t *time.Time) { mm.Opvoer = t }
+func (mm Mijlpaal_Mijlpaalmoment) GetAfvoer() *time.Time   { return mm.Afvoer }
+func (mm *Mijlpaal_Mijlpaalmoment) SetAfvoer(t *time.Time) { mm.Afvoer = t }
+func (mm Mijlpaal_Mijlpaalmoment) String() string          { return RepresentatieToString(mm) }
+
+// Mijlpaal_Mijlpaalplaats
+func (mm Mijlpaal_Mijlpaalplaats) GetID() any              { return mm.Rel_ID }
+func (mm Mijlpaal_Mijlpaalplaats) Metatype() Metatype      { return MetatypeGegevenselement }
+func (mm *Mijlpaal_Mijlpaalplaats) ClearID()               { mm.Rel_ID = 0 }
+func (mm Mijlpaal_Mijlpaalplaats) GetOpvoer() *time.Time   { return mm.Opvoer }
+func (mm *Mijlpaal_Mijlpaalplaats) SetOpvoer(t *time.Time) { mm.Opvoer = t }
+func (mm Mijlpaal_Mijlpaalplaats) GetAfvoer() *time.Time   { return mm.Afvoer }
+func (mm *Mijlpaal_Mijlpaalplaats) SetAfvoer(t *time.Time) { mm.Afvoer = t }
+func (mm Mijlpaal_Mijlpaalplaats) String() string          { return RepresentatieToString(mm) }
 
 /* ================================================================
    3. _DATA — interface-methoden
@@ -538,6 +578,36 @@ func (d *Persoon_Persoonnaam_Data) SetOpvoer(t *time.Time) { d.Opvoer = t }
 func (d Persoon_Persoonnaam_Data) GetAfvoer() *time.Time   { return d.Afvoer }
 func (d *Persoon_Persoonnaam_Data) SetAfvoer(t *time.Time) { d.Afvoer = t }
 func (d Persoon_Persoonnaam_Data) String() string          { return RepresentatieToString(d) }
+
+// Mijlpaal_Mijlpaalinhoud_Data
+func (d Mijlpaal_Mijlpaalinhoud_Data) GetID() any              { return d.Versie }
+func (d Mijlpaal_Mijlpaalinhoud_Data) Metatype() Metatype      { return MetatypeGegevenselement }
+func (d *Mijlpaal_Mijlpaalinhoud_Data) ClearID()               { d.Versie = 0 }
+func (d Mijlpaal_Mijlpaalinhoud_Data) GetOpvoer() *time.Time   { return d.Opvoer }
+func (d *Mijlpaal_Mijlpaalinhoud_Data) SetOpvoer(t *time.Time) { d.Opvoer = t }
+func (d Mijlpaal_Mijlpaalinhoud_Data) GetAfvoer() *time.Time   { return d.Afvoer }
+func (d *Mijlpaal_Mijlpaalinhoud_Data) SetAfvoer(t *time.Time) { d.Afvoer = t }
+func (d Mijlpaal_Mijlpaalinhoud_Data) String() string          { return RepresentatieToString(d) }
+
+// Mijlpaal_Mijlpaalmoment_Data
+func (d Mijlpaal_Mijlpaalmoment_Data) GetID() any              { return d.Versie }
+func (d Mijlpaal_Mijlpaalmoment_Data) Metatype() Metatype      { return MetatypeGegevenselement }
+func (d *Mijlpaal_Mijlpaalmoment_Data) ClearID()               { d.Versie = 0 }
+func (d Mijlpaal_Mijlpaalmoment_Data) GetOpvoer() *time.Time   { return d.Opvoer }
+func (d *Mijlpaal_Mijlpaalmoment_Data) SetOpvoer(t *time.Time) { d.Opvoer = t }
+func (d Mijlpaal_Mijlpaalmoment_Data) GetAfvoer() *time.Time   { return d.Afvoer }
+func (d *Mijlpaal_Mijlpaalmoment_Data) SetAfvoer(t *time.Time) { d.Afvoer = t }
+func (d Mijlpaal_Mijlpaalmoment_Data) String() string          { return RepresentatieToString(d) }
+
+// Mijlpaal_Mijlpaalplaats_Data
+func (d Mijlpaal_Mijlpaalplaats_Data) GetID() any              { return d.Versie }
+func (d Mijlpaal_Mijlpaalplaats_Data) Metatype() Metatype      { return MetatypeGegevenselement }
+func (d *Mijlpaal_Mijlpaalplaats_Data) ClearID()               { d.Versie = 0 }
+func (d Mijlpaal_Mijlpaalplaats_Data) GetOpvoer() *time.Time   { return d.Opvoer }
+func (d *Mijlpaal_Mijlpaalplaats_Data) SetOpvoer(t *time.Time) { d.Opvoer = t }
+func (d Mijlpaal_Mijlpaalplaats_Data) GetAfvoer() *time.Time   { return d.Afvoer }
+func (d *Mijlpaal_Mijlpaalplaats_Data) SetAfvoer(t *time.Time) { d.Afvoer = t }
+func (d Mijlpaal_Mijlpaalplaats_Data) String() string          { return RepresentatieToString(d) }
 
 /* ================================================================
    4. _AANVANG/_EINDE (entiteits-plumbing) — interface-methoden
@@ -925,6 +995,36 @@ func (i Persoon_Persoonnaam_Input) GetAfvoer() *time.Time   { return nil }
 func (i *Persoon_Persoonnaam_Input) SetAfvoer(t *time.Time) {}
 func (i Persoon_Persoonnaam_Input) String() string          { return RepresentatieToString(i) }
 
+// Mijlpaal_Mijlpaalinhoud_Input
+func (i Mijlpaal_Mijlpaalinhoud_Input) GetID() any              { return i.Rel_ID }
+func (i Mijlpaal_Mijlpaalinhoud_Input) Metatype() Metatype      { return MetatypeGegevenselement }
+func (i *Mijlpaal_Mijlpaalinhoud_Input) ClearID()               { i.Rel_ID = 0 }
+func (i Mijlpaal_Mijlpaalinhoud_Input) GetOpvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalinhoud_Input) SetOpvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalinhoud_Input) GetAfvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalinhoud_Input) SetAfvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalinhoud_Input) String() string          { return RepresentatieToString(i) }
+
+// Mijlpaal_Mijlpaalmoment_Input
+func (i Mijlpaal_Mijlpaalmoment_Input) GetID() any              { return i.Rel_ID }
+func (i Mijlpaal_Mijlpaalmoment_Input) Metatype() Metatype      { return MetatypeGegevenselement }
+func (i *Mijlpaal_Mijlpaalmoment_Input) ClearID()               { i.Rel_ID = 0 }
+func (i Mijlpaal_Mijlpaalmoment_Input) GetOpvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalmoment_Input) SetOpvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalmoment_Input) GetAfvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalmoment_Input) SetAfvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalmoment_Input) String() string          { return RepresentatieToString(i) }
+
+// Mijlpaal_Mijlpaalplaats_Input
+func (i Mijlpaal_Mijlpaalplaats_Input) GetID() any              { return i.Rel_ID }
+func (i Mijlpaal_Mijlpaalplaats_Input) Metatype() Metatype      { return MetatypeGegevenselement }
+func (i *Mijlpaal_Mijlpaalplaats_Input) ClearID()               { i.Rel_ID = 0 }
+func (i Mijlpaal_Mijlpaalplaats_Input) GetOpvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalplaats_Input) SetOpvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalplaats_Input) GetAfvoer() *time.Time   { return nil }
+func (i *Mijlpaal_Mijlpaalplaats_Input) SetAfvoer(t *time.Time) {}
+func (i Mijlpaal_Mijlpaalplaats_Input) String() string          { return RepresentatieToString(i) }
+
 /* ================================================================
    7. GeefOnderliggendeGegevenselementen — ENTITEITEN
    ================================================================ */
@@ -1129,6 +1229,29 @@ func (p *Persoon) GeefOnderliggendeGegevenselementen() []OnderliggendeRepresenta
 			p.Einde[idx].Persoon_ID = p.ID
 		}
 		result = append(result, OnderliggendeRepresentatie{Typenaam: "Persoon_Einde", Representatie: &p.Einde[idx]})
+	}
+	return result
+}
+
+func (m *Mijlpaal) GeefOnderliggendeGegevenselementen() []OnderliggendeRepresentatie {
+	result := make([]OnderliggendeRepresentatie, 0)
+	for idx := range m.Mijlpaalinhouden {
+		if m.Mijlpaalinhouden[idx].Mijlpaal_ID == 0 {
+			m.Mijlpaalinhouden[idx].Mijlpaal_ID = m.ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalinhoud", Representatie: &m.Mijlpaalinhouden[idx]})
+	}
+	for idx := range m.Mijlpaalmomenten {
+		if m.Mijlpaalmomenten[idx].Mijlpaal_ID == 0 {
+			m.Mijlpaalmomenten[idx].Mijlpaal_ID = m.ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalmoment", Representatie: &m.Mijlpaalmomenten[idx]})
+	}
+	for idx := range m.Mijlpaalplaatsen {
+		if m.Mijlpaalplaatsen[idx].Mijlpaal_ID == 0 {
+			m.Mijlpaalplaatsen[idx].Mijlpaal_ID = m.ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalplaats", Representatie: &m.Mijlpaalplaatsen[idx]})
 	}
 	return result
 }
@@ -1527,6 +1650,48 @@ func (h *Persoon_Persoonnaam) GeefOnderliggendeGegevenselementen() []Onderliggen
 			h.Data[i].Rel_ID = h.Rel_ID
 		}
 		result = append(result, OnderliggendeRepresentatie{Typenaam: "Persoon_Persoonnaam_Data", Representatie: &h.Data[i]})
+	}
+	return result
+}
+
+func (h *Mijlpaal_Mijlpaalinhoud) GeefOnderliggendeGegevenselementen() []OnderliggendeRepresentatie {
+	result := make([]OnderliggendeRepresentatie, 0, len(h.Data))
+	for i := range h.Data {
+		if h.Data[i].Mijlpaal_ID == 0 {
+			h.Data[i].Mijlpaal_ID = h.Mijlpaal_ID
+		}
+		if h.Data[i].Rel_ID == 0 {
+			h.Data[i].Rel_ID = h.Rel_ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalinhoud_Data", Representatie: &h.Data[i]})
+	}
+	return result
+}
+
+func (h *Mijlpaal_Mijlpaalmoment) GeefOnderliggendeGegevenselementen() []OnderliggendeRepresentatie {
+	result := make([]OnderliggendeRepresentatie, 0, len(h.Data))
+	for i := range h.Data {
+		if h.Data[i].Mijlpaal_ID == 0 {
+			h.Data[i].Mijlpaal_ID = h.Mijlpaal_ID
+		}
+		if h.Data[i].Rel_ID == 0 {
+			h.Data[i].Rel_ID = h.Rel_ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalmoment_Data", Representatie: &h.Data[i]})
+	}
+	return result
+}
+
+func (h *Mijlpaal_Mijlpaalplaats) GeefOnderliggendeGegevenselementen() []OnderliggendeRepresentatie {
+	result := make([]OnderliggendeRepresentatie, 0, len(h.Data))
+	for i := range h.Data {
+		if h.Data[i].Mijlpaal_ID == 0 {
+			h.Data[i].Mijlpaal_ID = h.Mijlpaal_ID
+		}
+		if h.Data[i].Rel_ID == 0 {
+			h.Data[i].Rel_ID = h.Rel_ID
+		}
+		result = append(result, OnderliggendeRepresentatie{Typenaam: "Mijlpaal_Mijlpaalplaats_Data", Representatie: &h.Data[i]})
 	}
 	return result
 }

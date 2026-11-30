@@ -34,6 +34,9 @@ func initCgEnumRegistry() {
 	EnumWaarden["Aanmeldstatus"] = []string{"nieuwe_aanmelding", "in_behandeling", "geaccepteerd", "afgewezen"}
 	EnumDomeinen["Aanmeldstatus"] = "CG"
 	EnumConstNamen["Aanmeldstatus"] = map[string]string{"nieuwe_aanmelding": "AanmeldstatusNieuweAanmelding", "in_behandeling": "AanmeldstatusInBehandeling", "geaccepteerd": "AanmeldstatusGeaccepteerd", "afgewezen": "AanmeldstatusAfgewezen"}
+	EnumWaarden["Mijlpaalstatus"] = []string{"gerealiseerd", "gepland", "verwacht"}
+	EnumDomeinen["Mijlpaalstatus"] = "CG"
+	EnumConstNamen["Mijlpaalstatus"] = map[string]string{"gerealiseerd": "MijlpaalstatusGerealiseerd", "gepland": "MijlpaalstatusGepland", "verwacht": "MijlpaalstatusVerwacht"}
 
 	// Enum editor-layout (positie + lock)
 	EnumEditorLayouts["Fase"] = &EditorLayout{Positie: &V3Positie{X: 315, Y: -1560}}
@@ -46,4 +49,5 @@ func initCgEnumRegistry() {
 	EnumEditorLayouts["Gemeenterol"] = &EditorLayout{Positie: &V3Positie{X: 1395, Y: -3195}}
 	EnumEditorLayouts["Organisatierol"] = &EditorLayout{Positie: &V3Positie{X: 435, Y: -2280}}
 	EnumEditorLayouts["Aanmeldstatus"] = &EditorLayout{Positie: &V3Positie{X: 1545, Y: -1380}}
+	EnumEditorLayouts["Mijlpaalstatus"] = &EditorLayout{Positie: &V3Positie{X: 2160, Y: -2220}}
 }

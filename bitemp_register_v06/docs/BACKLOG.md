@@ -2153,3 +2153,29 @@ naamgeving en een vervallen tekstkolom na een typewijziging.
 hernoemen (alle datumvelden met een naam van meer dan één woord), in één stap met de codegen.
 Open: of en wanneer; een nieuw register zou het zonder migratie goed kunnen krijgen. Zie ook
 `docs/KOLOMTYPEN.md`.
+
+## 44. Tijdlijn van Common Ground op commonground.nl (2026-11-30)
+
+**Vraag (Mark, 30-11):** de tijdlijn "van idee tot gezamenlijke basis" (een HTML-ontwerp met een
+zijbalk die meeloopt met het scrollen) als iframe vanaf pf op een Pleio-pagina. De data staat in pf,
+niet in Pleio of Imprint: één bron, dezelfde route als het portfolio (QueryDefinitie → weergave →
+embed), en de bitemporele historie laat zien hoe de tijdlijn er op een eerdere datum uitzag. De
+beheerders hebben toch al een pf-account voor het portfolio.
+
+- ✅ **Stap 1, het model (30-11)**, op `feat/cg-mijlpaal`. De entiteit `Mijlpaal` in het CG-domein,
+  niet materieel. Gegevenselementen:
+  - `Mijlpaalinhoud`: titel en tekst;
+  - `Mijlpaalmoment`: `mijlpaaldatum` als `DatumIncompleet` (dus 2017 of 2027-06), een label
+    (bv. "Tot en met 2028"), een `raillabel` voor de zijbalk, en de status (enum `Mijlpaalstatus`:
+    gerealiseerd, gepland, verwacht);
+  - `Mijlpaalplaats`: tijdlijn (code, dus meer tijdlijnen mogelijk), volgorde en openbaar.
+
+  Zie CODEGEN §7.5 punt 10.
+- **Stap 2:** een FormulierDefinitie voor Mijlpaal, plus een replay met de negen mijlpalen uit het
+  ontwerp. Laat de tekst nalezen door het programma: percentages en data moeten kloppen.
+- **Stap 3:** een publieke QueryDefinitie: openbaar = true, per tijdlijn, gesorteerd op volgorde.
+- **Stap 4:** de weergavevorm "tijdlijn" als lijstweergave in een WeergaveDefinitie (velden
+  aanwijzen voor datum, label, raillabel, titel, tekst, status), met als basis het HTML-ontwerp.
+  Eerst testen wat Pleio toelaat bij de hoogte van een iframe (scrollen binnen de iframe op mobiel).
+- **Uitrol op pf:** de nieuwe tabellen komen er bij het opstarten vanzelf bij (geen migratie).
+

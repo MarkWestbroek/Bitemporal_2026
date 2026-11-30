@@ -179,3 +179,27 @@ type Persoon_Persoonnaam_Input struct {
 	Rel_ID     int    `json:"rel_id"`
 	Naam       string `json:"naam"`
 }
+
+type Mijlpaal_Mijlpaalinhoud_Input struct {
+	MIJLPAAL_ID int    `json:"mijlpaal_id"`
+	Rel_ID      int    `json:"rel_id"`
+	Titel       string `json:"titel" schema:"datatype:KorteTekst"`
+	Tekst       string `json:"tekst" schema:"datatype:LangeTekst"`
+}
+
+type Mijlpaal_Mijlpaalmoment_Input struct {
+	MIJLPAAL_ID   int            `json:"mijlpaal_id"`
+	Rel_ID        int            `json:"rel_id"`
+	Mijlpaaldatum string         `json:"mijlpaaldatum" schema:"datatype:DatumIncompleet"`
+	Label         *string        `json:"label,omitempty" schema:"datatype:KorteTekst"`
+	Raillabel     *string        `json:"raillabel,omitempty" schema:"datatype:KorteTekst"`
+	Status        Mijlpaalstatus `json:"status" schema:"enum=Mijlpaalstatus"`
+}
+
+type Mijlpaal_Mijlpaalplaats_Input struct {
+	MIJLPAAL_ID int    `json:"mijlpaal_id"`
+	Rel_ID      int    `json:"rel_id"`
+	Tijdlijn    string `json:"tijdlijn" schema:"datatype:KorteTekst"`
+	Volgorde    *int   `json:"volgorde,omitempty"`
+	Openbaar    bool   `json:"openbaar"`
+}
