@@ -1086,8 +1086,30 @@ browser praat dan rechtstreeks met de centrale, dus het adres van de Studio van 
 in `CENTRAAL_ORIGINS` van de centrale staan, en `CENTRAAL_URL` moet vanuit de browser bereikbaar
 zijn.
 
-Nog niet gebouwd (plan, stappen 5 en 6): versiebewaking en beheerschermen. Tot stap 6 geeft de
-beheerder de permissie met de route hierboven.
+### Versiebewaking: een te oude Studio is alleen-lezen (stap 5)
+
+Code: `middleware/studio_versiebewaking.go`. Instanties lopen niet gelijk; een oudere Studio kan
+een project op de centrale beschadigen. De Studio stuurt haar versie mee in `X-Omnium-Studio`.
+
+| Variabele (op de centrale) | Inhoud |
+|---|---|
+| `CENTRAAL_MIN_STUDIO` | De laagste Studio-versie die mag schrijven, bv. `0.50.0`. Leeg = geen bewaking. Geen versie = alles alleen-lezen (opstartregel `FOUT`). |
+
+Is de Studio ouder, of stuurt zij geen leesbare versie mee, dan is de rol voor dat verzoek
+**lezer**. De schrijfregels van de projecten volgen daaruit (403 op operaties, snapshot, branch,
+samenvoegen, toegang, verwijderen); `recht` in de lijst en in het project is dan `lezen`. Het
+antwoord draagt `X-Omnium-Studio-Te-Oud: <minimum>`; de CORS-regels laten de browser de versie
+sturen en die header lezen.
+
+Alleen voor gebruikers van een andere instantie; eigen accounts van de centrale vallen er niet
+onder. Het is een vangnet, geen beveiliging: de Studio meldt zelf haar versie. Wat een lezer mag
+(werkruimte bewaren, een gedeeld plaatje maken), mag een te oude Studio ook.
+
+De centrale moet deze api hebben vóórdat een instantie een Studio met stap 5 krijgt: een oudere
+centrale laat de header `X-Omnium-Studio` niet toe en de browser weigert dan elk verzoek.
+
+Nog niet gebouwd (plan, stap 6): beheerschermen. Tot dan geeft de beheerder de permissie met de
+route hierboven en staan de instanties en het minimum in omgevingsvariabelen.
 
 ---
 

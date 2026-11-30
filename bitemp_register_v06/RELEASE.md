@@ -23,12 +23,20 @@ variabelen verandert er niets.
   login-cookie, niet met een persoonlijk token. Configuratie: `INSTANTIE_NAAM`,
   `INSTANTIE_SLEUTEL` (geheim) en het bestaande `CENTRAAL_URL` (AUTH_DEVELOPER_GUIDE §11). De
   opstartregel noemt de instantie en haar publieke sleutel, of `FOUT` als er iets ontbreekt.
-  Nog niet: de Studio gebruikt het bewijs (stap 4) en een scherm voor de permissie (stap 6).
+  Nog niet: een scherm voor de permissie (stap 6).
+- **Versiebewaking op de centrale** (plan "Centrale server", stap 5; Mark 30-11). Met
+  `CENTRAAL_MIN_STUDIO=0.50.0` is een Studio van een andere instantie die ouder is (of geen versie
+  meestuurt) alleen-lezen: de rol telt voor dat verzoek als lezer. De centrale antwoordt met
+  `X-Omnium-Studio-Te-Oud`; de CORS-regels laten `X-Omnium-Studio` toe. Zonder de variabele
+  verandert er niets. Volgorde bij uitrollen: eerst deze api op de centrale, dan de Studio met
+  stap 4 en 5 op een instantie.
 
 Getest: unittests (`middleware`, `gebruikers`); de keten met de echte binary: een instantie en een
 centrale naast elkaar op wegwerpdatabases, 45 controles (permissie geven en ontnemen, bewijs
 halen, de centrale aanvaardt het, weigeringen, niets van het bewijs of de sleutel in het log), en
-een herstart met een wees-rij in `gebruiker_centraal`.
+een herstart met een wees-rij in `gebruiker_centraal`. Versiebewaking: 35 controles op dezelfde
+keten (te oud en zonder versie: lezen mag, elke schrijfroute geeft 403; nieuw genoeg: schrijven en
+branchen mag).
 
 ## api 0.35.0 / devloop 0.38.0 (2026-11-30)
 

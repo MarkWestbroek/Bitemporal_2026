@@ -2972,8 +2972,12 @@ klant-centrale is een spiegel (plan §8).
     uitloggen is het weg.
   - **Live kanaal**: `EventSource` kan geen `Authorization`-header sturen. Voor een centraal
     project leest `sync/sseStroom.js` het kanaal met `fetch` als stroom en verbindt zelf opnieuw.
-  - **Nog niet**: versiebewaking (stap 5), en wat de eigen server met een project doet (rebuild,
-    werkplaats, EA-import) werkt niet voor een project op de centrale (plan §6a).
+  - **Versiebewaking** (stap 5, gebouwd 30-11): elk verzoek aan de centrale draagt de versie van
+    deze Studio (`X-Omnium-Studio`, uit `package.json`). Vraagt de centrale een nieuwere, dan is
+    alles daar alleen-lezen: één melding, een regel in het menu bij het project, en `recht` is
+    `lezen`. De stand staat in `projectSync.js` (`studioTeOudVoorCentrale()`).
+  - **Nog niet**: wat de eigen server met een project doet (rebuild, werkplaats, EA-import) werkt
+    niet voor een project op de centrale (plan §6a).
   - Tests: `sync/centrale.test.js`, `sync/sseStroom.test.js`,
     `activities/projectSyncCentrale.test.js`, e2e `82-studio-open-van-centrale.spec.js`.
 - **Studio**:

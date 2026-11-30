@@ -18,6 +18,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   centrale staan, een branch ook; je bent er `naam@instantie`. De titelbalk toont `· centrale`. Het menu-item
   staat er alleen als de instantie aan een centrale hangt, en legt uit wat te doen als je de permissie mist.
   Vraagt api met stap 3 (`/api/centraal/toegang`, `/api/centraal/bewijs`); met een oudere api verandert er niets.
+- **Te oud voor de centrale = alleen-lezen** (30-11, stap 5): de Studio stuurt haar versie mee naar de centrale.
+  Vraagt de centrale een nieuwere, dan kun je de projecten daar bekijken maar niet wijzigen; je krijgt één
+  melding en het menu toont het bij het project.
 
 ## [studio/v0.49.0] — 2026-11-30
 

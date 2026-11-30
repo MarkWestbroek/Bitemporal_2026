@@ -52,6 +52,8 @@ func corsMiddleware() gin.HandlerFunc {
 			// een account van deze server gaat vanaf dat adres niet mee.
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Vary", "Origin")
+			// De Studio van de instantie moet kunnen lezen dat zij te oud is (versiebewaking).
+			c.Header("Access-Control-Expose-Headers", middleware.StudioTeOudHeader)
 		}
 
 		if c.Request.Method == http.MethodOptions {
@@ -61,7 +63,9 @@ func corsMiddleware() gin.HandlerFunc {
 			// browser in dev (Vite :5174 → API :8082, cross-origin) de PUT na de preflight:
 			// "Naar server sturen mislukt: Failed to fetch" (gemeld door Mark 13-11). In productie
 			// is het één origin, dus geen preflight.
-			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client")
+			// X-Omnium-Studio: de Studio van een instantie stuurt haar versie mee naar de centrale
+			// (middleware/studio_versiebewaking.go).
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, "+middleware.StudioVersieHeader)
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}

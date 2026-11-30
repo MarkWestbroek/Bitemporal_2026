@@ -25,6 +25,10 @@ type JWTClaims struct {
 	// de waarde is de naam van de instantie, en Gebruikersnaam is dan `naam@instantie`. Leeg =
 	// een account van deze server. Niet in het JWT.
 	ViaInstantie string `json:"-"`
+	// StudioTeOud: de Studio van deze gebruiker (van een andere instantie) is ouder dan de centrale
+	// toelaat; de waarde is de vereiste versie en de rol is afgetopt op lezer
+	// (studio_versiebewaking.go). Leeg = niet te oud.
+	StudioTeOud string `json:"-"`
 }
 
 const (
@@ -158,6 +162,10 @@ func JWTAuthMiddleware() gin.HandlerFunc {
 		if claims == nil {
 			// Een gebruiker van een andere instantie, op de centrale (instantiebewijs_toegang.go).
 			claims = claimsUitInstantiebewijs(c.GetHeader("Authorization"), c.Request.URL.Path, time.Now())
+			// Versiebewaking (studio_versiebewaking.go): een te oude Studio is alleen-lezen.
+			if min := begrensOpStudioVersie(claims, c.GetHeader(StudioVersieHeader), MinStudio()); min != "" {
+				c.Header(StudioTeOudHeader, min)
+			}
 		}
 		if claims == nil {
 			c.Next()
