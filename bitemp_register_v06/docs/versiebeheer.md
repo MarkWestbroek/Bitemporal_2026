@@ -61,7 +61,9 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.50.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.50.1`**
+  (2026-11-30: patch, de keuzelijst van een relatie koos bij een klik of tik het verkeerde item;
+  render blijft 0.6.1), na `studio/v0.50.0`
   (2026-11-30: een project op de centrale openen, versiebewaking, het vinkje *naar de centrale* in Gebruikers,
   de lijstweergave tijdlijn in de publicatie; bij api 0.36.0, render blijft 0.6.1),
   na **`studio/v0.49.0`**

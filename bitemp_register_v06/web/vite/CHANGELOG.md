@@ -8,6 +8,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.50.1] — 2026-11-30
+### Opgelost
+- **De keuzelijst van een relatie (bijvoorbeeld een organisatie) koos bij een klik of tik het verkeerde item.**
+  Gevonden met een proefaanmelding via commonground.nl: na "VNG" typen en op *VNG* klikken werd *Acato*
+  opgeslagen, de eerste organisatie op alfabet. De lijst filterde op de tekst in het veld, en die verandert bij
+  de keuze; React leidde de klik daarna opnieuw af op de ongefilterde lijst, met dezelfde index. Vooral zonder
+  hover, dus op een telefoon; met pijl + Enter ging het goed. `EntiteitCombobox` filtert nu op een zoekterm die
+  alleen verandert als je typt. Bestaande aanmeldingen zijn nagelopen: geen ervan is geraakt.
+
 ## [studio/v0.50.0] — 2026-11-30
 
 Hoort bij api 0.36.0 (30-11, van BACKEND). De render-service blijft 0.6.1.
