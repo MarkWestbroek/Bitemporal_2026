@@ -30,8 +30,19 @@ bron- en doelelement.
   `richting`, `profielTypes`, `bron` (types/accept/`detecteer`), declaratieve
   `opties`, en het resultaat `{status, summary, diagnostics, created}`.
 - `studio/activities/TransformatiePaneel.jsx` — het generieke scherm (actie, bron,
-  doel, transformatie, opties, meldingen). Bron bij import: een bestand **of
+  doel, transformatie, invoer, opties, meldingen). Bron bij import: een bestand **of
   geplakte tekst**.
+- `studio/bewaarBestand.js` — waar het resultaat van een export heen gaat (Mark
+  30-11). Een export roept `bewaar(naam, inhoud, type)` aan en start zelf geen
+  download. Het paneel vangt de bestanden op (`verzamelUitvoer`) en schrijft ze
+  naar de downloadmap, of laat de gebruiker bij *Doel* kiezen voor **zelf map en
+  naam kiezen (Opslaan als…)**: het opslagvenster van de browser, waarin je ook
+  een nieuw bestand maakt (`showSaveFilePicker`; Chrome en Edge, niet Firefox en
+  Safari). Komt het venster niet, omdat de export langer duurde dan de browser
+  na een klik toestaat, dan staat er een knop *Opslaan als…* bij het resultaat.
+  De keuze blijft bewaard in de browser. Bestandsopties zijn **invoer** en staan
+  in het paneel apart onder *Invoer*: "V3-model als invoer" bij de
+  inrichtingsexport leest een model, het schrijft er geen.
 - `diagramcore/model/createDiagramStore.js` → `importeerModel` — atomische
   bulkimport: valideren vóór de mutatie, één undo-stap.
 

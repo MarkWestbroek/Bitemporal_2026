@@ -11,6 +11,11 @@
  *
  * Zie transformatieRegistry.js (contract) en transformaties.js (ingebouwde
  * generatoren). Aangesloten generatoren krijgen bronMap/doelMap of bron/doel.
+ *
+ * Uitvoer (Mark 30-11): een export bewaart zijn bestanden met `bewaar` (../bewaarBestand.js);
+ * het paneel vangt ze op en schrijft ze naar de downloadmap, of laat de gebruiker zelf map en
+ * naam kiezen ("Opslaan als…", ook een nieuw bestand). Bestandsopties zijn invoer en staan
+ * daarom apart onder "Invoer".
  */
 import React from "react";
 import { create } from "zustand";
@@ -26,6 +31,16 @@ import {
 } from "./transformatieRegistry.js";
 import { mapProfielen } from "./transformaties.js";
 import { getProfieltype } from "../profieltypeRegistry";
+import { download, kanOpslaanAls, slaOpAls, verzamelUitvoer } from "../bewaarBestand.js";
+
+const BEWAAR_SLEUTEL = "studio.transformeren.bewaren";
+const leesBewaarModus = () => {
+  try {
+    return localStorage.getItem(BEWAAR_SLEUTEL) === "opslaan-als" && kanOpslaanAls() ? "opslaan-als" : "download";
+  } catch {
+    return "download";
+  }
+};
 
 export const useTransformStore = create((set) => ({
   open: false,
@@ -102,6 +117,15 @@ export default function TransformatiePaneel() {
   const [optieWaarden, setOptieWaarden] = React.useState({});
   const [bezig, setBezig] = React.useState(false);
   const [resultaat, setResultaat] = React.useState(null);
+  // Waar het resultaat heen gaat: de downloadmap, of zelf kiezen (Opslaan als…).
+  const [bewaarModus, setBewaarModusState] = React.useState(leesBewaarModus);
+  const setBewaarModus = (m) => {
+    setBewaarModusState(m);
+    try { localStorage.setItem(BEWAAR_SLEUTEL, m); } catch { /* geen opslag: alleen deze sessie */ }
+  };
+  // Bestanden die nog bewaard moeten worden (het opslagvenster kwam niet, of is geannuleerd).
+  const [teBewaren, setTeBewaren] = React.useState([]);
+  const [bewaardNaar, setBewaardNaar] = React.useState([]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -112,6 +136,8 @@ export default function TransformatiePaneel() {
     setBestandNaam(null);
     setDoelNieuweNaam("");
     setResultaat(null);
+    setTeBewaren([]);
+    setBewaardNaar([]);
     setOptieWaarden({});
     // De aangewezen map vult de relevante kant: bij import het doel, anders de bron.
     if (a === "import") { setDoelMapId(mapId || ""); setBronMapId(""); }
@@ -179,10 +205,26 @@ export default function TransformatiePaneel() {
     return doelMapId || null;
   };
 
+  /** Eén bestand opslaan via het opslagvenster; geeft false als het (nog) niet lukte. */
+  const bewaarZelf = async (bestand) => {
+    try {
+      const naam = await slaOpAls(bestand.naam, bestand.inhoud, bestand.type);
+      if (!naam) return false;
+      setBewaardNaar((huidig) => [...huidig, naam]);
+      setTeBewaren((huidig) => huidig.filter((b) => b !== bestand));
+      return true;
+    } catch {
+      // De browser staat het venster alleen kort na een klik toe; dan blijft de knop staan.
+      return false;
+    }
+  };
+
   const uitvoeren = async () => {
     if (!kanUitvoeren) return;
     setBezig(true);
     setResultaat(null);
+    setTeBewaren([]);
+    setBewaardNaar([]);
     try {
       const context = { richting };
       if (richting === "import") {
@@ -196,8 +238,14 @@ export default function TransformatiePaneel() {
         context.doelMap = resolveerDoelMap();
       }
       context.opties = optieWaarden;
-      const runResultaat = await gekozen.run(context);
+      const { resultaat: runResultaat, bestanden } = await verzamelUitvoer(() => gekozen.run(context));
       setResultaat(normaliseerTransformatieResultaat(runResultaat));
+      if (bewaarModus === "opslaan-als" && kanOpslaanAls()) {
+        setTeBewaren(bestanden);
+        for (const b of bestanden) if (!(await bewaarZelf(b))) break;
+      } else {
+        for (const b of bestanden) download(b.naam, b.inhoud, b.type);
+      }
     } catch (e) {
       setResultaat({
         status: "error",
@@ -288,9 +336,17 @@ export default function TransformatiePaneel() {
         {/* 3. Doel */}
         <div style={kopje}>Doel</div>
         {richting === "export" ? (
-          <div style={{ fontSize: 13, color: "var(--s-fg-muted)" }}>
-            bestand (download)
-            <label style={{ display: "block", marginTop: 4, fontSize: 12 }}>
+          <div style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 3 }} data-doel="bestand">
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input type="radio" name="bewaar" checked={bewaarModus === "download"} onChange={() => setBewaarModus("download")} />
+              bestand, naar de downloadmap
+            </label>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", color: kanOpslaanAls() ? undefined : "var(--s-fg-muted)" }}>
+              <input type="radio" name="bewaar" disabled={!kanOpslaanAls()} checked={bewaarModus === "opslaan-als"} onChange={() => setBewaarModus("opslaan-als")} />
+              bestand, zelf map en naam kiezen (Opslaan als…)
+              {!kanOpslaanAls() && <span style={{ fontSize: 11 }}> — kan niet in deze browser; wel in Chrome en Edge</span>}
+            </label>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: "var(--s-fg-muted)" }}>
               <input type="radio" disabled /> API (binnenkort)
             </label>
           </div>
@@ -317,11 +373,15 @@ export default function TransformatiePaneel() {
           ))
         )}
 
-        {gekozen?.opties?.length > 0 && (
-          <>
-            <div style={kopje}>Opties</div>
+        {[
+          { kop: "Invoer", uitleg: richting === "export" ? "Bestanden die de export leest. Het resultaat gaat naar het doel hierboven." : "Bestanden die de transformatie leest.", lijst: (gekozen?.opties || []).filter((o) => o.datatype === "bestand" || o.datatype === "bestanden") },
+          { kop: "Opties", uitleg: null, lijst: (gekozen?.opties || []).filter((o) => o.datatype !== "bestand" && o.datatype !== "bestanden") },
+        ].filter((groep) => groep.lijst.length > 0).map((groep) => (
+          <React.Fragment key={groep.kop}>
+            <div style={kopje}>{groep.kop}</div>
+            {groep.uitleg && <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--s-fg-muted)" }}>{groep.uitleg}</p>}
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-              {gekozen.opties.map((optie) => {
+              {groep.lijst.map((optie) => {
                 const waarde = optieWaarden[optie.key];
                 const zet = (w) => setOptieWaarden((huidig) => ({ ...huidig, [optie.key]: w }));
                 if (optie.datatype === "bestand" || optie.datatype === "bestanden") {
@@ -373,8 +433,8 @@ export default function TransformatiePaneel() {
                 );
               })}
             </div>
-          </>
-        )}
+          </React.Fragment>
+        ))}
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
           <button type="button" onClick={uitvoeren} disabled={!kanUitvoeren || bezig} style={{ ...knop, fontWeight: 600, opacity: !kanUitvoeren || bezig ? 0.5 : 1, cursor: !kanUitvoeren || bezig ? "default" : "pointer" }}>
@@ -386,6 +446,19 @@ export default function TransformatiePaneel() {
             </span>
           )}
         </div>
+        {(teBewaren.length > 0 || bewaardNaar.length > 0) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 8, fontSize: 12 }} data-bewaren>
+            {bewaardNaar.map((naam) => (
+              <span key={naam} style={{ color: "#22c55e" }}>Opgeslagen: {naam}</span>
+            ))}
+            {teBewaren.map((b) => (
+              <span key={b.naam} style={{ display: "inline-flex", gap: 4 }}>
+                <button type="button" style={{ ...knop, padding: "3px 8px", fontWeight: 600 }} onClick={() => bewaarZelf(b)}>Opslaan als… ({b.naam})</button>
+                <button type="button" style={{ ...knop, padding: "3px 8px" }} onClick={() => { download(b.naam, b.inhoud, b.type); setTeBewaren((h) => h.filter((x) => x !== b)); }}>Downloaden</button>
+              </span>
+            ))}
+          </div>
+        )}
         {resultaat?.rapport?.rijen?.length > 0 && (
           <table data-rapport style={{ width: "100%", marginTop: 10, borderCollapse: "collapse", fontSize: 12 }}>
             <thead>

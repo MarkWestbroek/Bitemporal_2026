@@ -144,3 +144,51 @@ test("zonder V3-bestand: zelfde payloads als uit het bestand", async ({ page }) 
   await expect(page.getByText(`${n} van ${n} artefacten gemaakt`)).toBeVisible();
   expect(vanMap).toEqual(await hashes());
 });
+
+// Mark 30-11: bij exporteren zelf map en naam kiezen ("Opslaan als…"), ook een nieuw bestand.
+// Het opslagvenster van de browser is hier nagebootst; het geschreven bestand komt in window.__opgeslagen.
+test("Map → V3-bestand met Opslaan als…: invoer staat apart, het resultaat gaat naar het gekozen bestand", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__opgeslagen = [];
+    window.showSaveFilePicker = async ({ suggestedName }) => {
+      const naam = `gekozen-${suggestedName}`;
+      return {
+        name: naam,
+        createWritable: async () => {
+          const delen = [];
+          return { write: async (b) => delen.push(await b.text()), close: async () => window.__opgeslagen.push({ naam, tekst: delen.join("") }) };
+        },
+      };
+    };
+  });
+  await openPaneel(page);
+  // De inrichtingsexport: bestandsopties staan onder Invoer, met de uitleg dat het resultaat naar het doel gaat.
+  await expect(page.getByText("Bestanden die de export leest. Het resultaat gaat naar het doel hierboven.")).toBeVisible();
+  await expect(page.getByText("V3-model als invoer (leeg = canoniek model uit de map)")).toBeVisible();
+
+  const v3 = JSON.parse(fs.readFileSync(fix("inrichten-domeinen-v3.json"), "utf8"));
+  await page.evaluate(async (v3) => {
+    const { importeerV3 } = await import(location.origin + "/viz/react/src/diagramprofielen/canoniek-uml/serialisatie.js");
+    const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
+    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
+    const st = getProfieltype("diagram05").useStore;
+    st.getState().laadModel(importeerV3(v3));
+    const s = st.getState();
+    const map = ms.getState().nieuweMap("Canoniek");
+    ms.getState().plaatsMeerdere([
+      ...Object.keys(s.diagrams).map((d) => `diagram05::${d}`),
+      ...Object.values(s.elements).filter((e) => !e.source).map((e) => `el::diagram05::${e.id}`),
+    ], map);
+    useTransformStore.getState().sluiten();
+    useTransformStore.getState().openen(map, "export");
+  }, v3);
+  await page.getByText("Map → V3-bestand (canoniek model)").click();
+  await page.getByLabel("bestand, zelf map en naam kiezen (Opslaan als…)").check();
+  await page.getByRole("button", { name: "Uitvoeren" }).click();
+  await expect(page.getByText("Opgeslagen: gekozen-canoniek-v3.json")).toBeVisible();
+  const opgeslagen = await page.evaluate(() => window.__opgeslagen);
+  expect(opgeslagen.map((b) => b.naam)).toEqual(["gekozen-canoniek-v3.json"]);
+  const terug = JSON.parse(opgeslagen[0].tekst);
+  expect((terug.model || terug).entiteiten.length).toBe((v3.model || v3).entiteiten.length);
+});

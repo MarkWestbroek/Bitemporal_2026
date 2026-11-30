@@ -8,6 +8,20 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+- **Exporteren: zelf kiezen waar en onder welke naam** (30-11, vraag Mark: "bij exporteren kan ik niet zelf een
+  bestand aanmaken"). Onder *Doel* in het transformatiepaneel kies je nu tussen de downloadmap en **zelf map en naam
+  kiezen (Opslaan als…)**, ook een nieuw bestand. Werkt in Chrome en Edge; in andere browsers blijft het de
+  downloadmap. Geldt voor alle exports in het paneel (inrichtingsartefacten, map als JSON of Markdown, Cedar, SHACL).
+- **Map → V3-bestand (canoniek model)**: een export van het canonieke model in de map als V3-JSON. Dat bestand kan
+  weer als invoer in de inrichtingsexport of in de CLI.
+
+### Gewijzigd
+- **Invoer en uitvoer gescheiden in het transformatiepaneel.** Bestandsopties staan nu onder *Invoer*, met de uitleg
+  dat de export ze leest; het resultaat gaat naar het doel. Bij de inrichtingsexport heet de optie nu "V3-model als
+  invoer": die knop opende een openvenster (een bestaand bestand kiezen), en dat leek op de plek waar de export
+  naartoe schreef.
+
 ## [studio/v0.50.1] — 2026-11-30
 ### Opgelost
 - **De keuzelijst van een relatie (bijvoorbeeld een organisatie) koos bij een klik of tik het verkeerde item.**
