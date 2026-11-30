@@ -8,13 +8,25 @@
 
 ---
 
-## Nog niet uitgebracht (api)
+## api 0.36.0 / devloop 0.39.0 (2026-11-30)
 
-Schemawijziging: **ja, klein en vanzelf** (nieuwe plumbing-tabel `gebruiker_centraal`, aangemaakt
-bij het starten). Rebuild uit het Studio-project: **nee**. Andere stap: **nee**; alleen wie een
-instantie aan de centrale wil koppelen, zet `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`. Zonder die
-variabelen verandert er niets.
+Akkoord Mark 30-11 (release samen met het werk van OMNIUM-UI aan de centrale server; app wel, pf
+niet). Bevat ook alles van api 0.35.0 hieronder; die versie is wel getagd maar nooit uitgerold.
 
+Schemawijziging: **ja, klein en vanzelf**, bij het starten:
+- nieuwe plumbing-tabel `gebruiker_centraal` (met FK naar `gebruiker`);
+- de tabellen van de nieuwe entiteit `Mijlpaal` in het CG-domein (alleen waar dat domein gebouwd
+  is; een register dat uit een Studio-project is gebouwd, krijgt ze pas als het project de
+  entiteit bevat).
+
+Rebuild uit het Studio-project: **nee**. Andere stap: **nee**; alleen wie een instantie aan de
+centrale wil koppelen, zet `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`. Zonder die variabelen
+verandert er niets.
+
+- **Entiteit `Mijlpaal` in het CG-domein** (BACKLOG §44, tijdlijn van Common Ground): het model,
+  met de replays voor het formulier, de publieke QueryDefinitie en de WeergaveDefinitie in
+  `replay files/`. De lijstweergave *tijdlijn* zit in de Studio/publicatie-frontend. Uitrol op pf
+  en het afspelen van de replays staan in BACKLOG §44 en horen niet bij deze release.
 - **De instantie geeft een instantiebewijs af** (plan "Centrale server", stap 3; Mark 30-11).
   De lokale beheerder geeft een gebruiker de permissie "mag naar de centrale"
   (`PUT /api/gebruikers/:id/centraal`, veld `mag_centraal` in `GET /api/gebruikers`). Die
@@ -31,12 +43,17 @@ variabelen verandert er niets.
   verandert er niets. Volgorde bij uitrollen: eerst deze api op de centrale, dan de Studio met
   stap 4 en 5 op een instantie.
 
-Getest: unittests (`middleware`, `gebruikers`); de keten met de echte binary: een instantie en een
+Getest (release): `go test ./...` en de hele integratiesuite met invarianten op de merge; beide
+images gestart op een wegwerpdatabase.
+
+Getest (centrale): unittests (`middleware`, `gebruikers`); de keten met de echte binary: een instantie en een
 centrale naast elkaar op wegwerpdatabases, 45 controles (permissie geven en ontnemen, bewijs
 halen, de centrale aanvaardt het, weigeringen, niets van het bewijs of de sleutel in het log), en
 een herstart met een wees-rij in `gebruiker_centraal`. Versiebewaking: 35 controles op dezelfde
 keten (te oud en zonder versie: lezen mag, elke schrijfroute geeft 403; nieuw genoeg: schrijven en
 branchen mag).
+
+---
 
 ## api 0.35.0 / devloop 0.38.0 (2026-11-30)
 
