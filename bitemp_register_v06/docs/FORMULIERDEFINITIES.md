@@ -328,6 +328,44 @@ doeltypen van subformulieren, de `vasteWaarde`s uit de layout (een gemanipuleerd
 overschreven), bron `aanmeldformulier`, rate-limit per IP. In een iframe (of met `&embed=1`)
 verdwijnt de kop.
 
+### 4.1 Handleiding: een formulier invullen of openstellen
+
+Er zijn twee ingangen naar hetzelfde formulier:
+
+| Wie | Link | Schrijft via | Voorwaarde |
+|---|---|---|---|
+| **Ingelogd** (beheerder, redacteur) | `/viz/react/inhoud.html#/t/<entiteiten>/nieuw?formulier=<id of code>` | `POST /registratie/` (eigen account) | FD actief; account met schrijfrecht |
+| **Anoniem** (iframe, bv. Pleio) | `/viz/react/aanmelden.html?formulier=<id of code>` | `POST /aanmelding/<id of code>` | FD actief **én** in `OPENBARE_FORMULIEREN` |
+
+Een formulier dat niet openbaar is, kun je dus altijd zelf gebruiken als je ingelogd bent, via
+de eerste link. Voorbeeld op pf: het AI-voorbeeld (FD 9, `voorbeeld-ai-assist`, doeltype
+Initiatief) staat op `…/viz/react/inhoud.html#/t/initiatieven/nieuw?formulier=voorbeeld-ai-assist`.
+Via `aanmelden.html` krijg je voor zo'n formulier altijd 403 ("niet opengesteld voor openbare
+indiening"), ook als je ingelogd bent: die pagina schrijft altijd anoniem.
+
+**Een formulier openstellen** (een besluit van de beheerder van de instantie):
+
+1. Zorg dat de FD een `code` heeft en `status` actief. Gebruik in de lijst liever de code dan het
+   id: de code is op elke instantie gelijk, het id niet.
+2. Zet de code (of het id) in `OPENBARE_FORMULIEREN`, komma-gescheiden, en herstart de API (de
+   lijst wordt bij de start gelezen; het logboek meldt `openbare formulieren (POST /aanmelding/:id): …`).
+   - **pf** (`pf.common-ground-lab.nl`): de regel staat in `/srv/omnium-pf/.env`, bv.
+     `OPENBARE_FORMULIEREN=2,aanmelding-portfolio`; daarna `pf.sh deploy` (maak eerst een
+     predeploy-dump). Zonder regel geldt `2` (`docker-compose.pf.yml`). Zie `VPS_DEPLOYMENT.md`.
+   - **Andere instanties** (app, Fundament): de omgevingsvariabele van de API-container; zie
+     `.env.example`.
+3. Controleer zonder een record te maken: een lege anonieme indiening
+   `curl -X POST <host>/aanmelding/<code> -H 'content-type: application/json' -d '{}'` geeft nu
+   **400** ("de aanmelding bevat geen nieuwe …") in plaats van **403**. Open daarna de
+   `aanmelden.html`-link in een privévenster.
+
+**Sluiten** gaat andersom: de code uit de lijst halen en de API herstarten. Ingelogd blijft het
+formulier gewoon bruikbaar.
+
+Let op: anoniem indienen is iets anders dan anoniem lezen. Keuzelijsten in een openbaar formulier
+(bv. organisaties) lezen via de gewone leesroutes; met `LEESTOEGANG=documenten` zijn die voor
+anonieme bezoekers dicht (BACKLOG §44).
+
 ## 4a. LijstDefinitie: het overzicht vóór het formulier
 
 Een FormulierDefinitie is het detail. Een **LijstDefinitie** (configuratiedomein, sinds 27-09)

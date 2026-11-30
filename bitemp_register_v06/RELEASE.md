@@ -8,6 +8,30 @@
 
 ---
 
+## studio 0.50.1 (2026-11-30)
+
+Akkoord Mark 30-11 ("graag mee. als die al geweest is: een fix .1"). Patch op 0.50.0; render blijft
+0.6.1, api blijft 0.36.0.
+
+- **De keuzelijst van een relatie koos bij een klik of tik het verkeerde item** (`EntiteitCombobox`,
+  o.a. de organisatie in het aanmeldformulier op pf). Na "VNG" typen en klikken op *VNG* werd *Acato*
+  opgeslagen (index 0 van de gefilterde lijst = index 0 van alle organisaties). Vooral zonder hover,
+  dus op een telefoon. Gevonden met een proefaanmelding via de iframe op commonground.nl (testrecords
+  146 en 147 op pf; Mark ruimt ze op). Alle aanmeldingen sinds 24-09 nagelopen: geen geraakt.
+- Docs: `FORMULIERDEFINITIES.md` §4.1 (een formulier invullen of openstellen, ingelogd of anoniem) en
+  `VPS_DEPLOYMENT.md` (`OPENBARE_FORMULIEREN` op pf uit `/srv/omnium-pf/.env`).
+
+Getest: Studio-unit 1968/1968; build; in een browser tegen de pf-data: klik en tik op de eerste en de
+tweede optie, pijl + Enter, ▼ na een keuze (hele lijst), *+ Nieuwe organisatie* (neemt de zoekterm
+over).
+
+Uitrol:
+- pf: `pf.sh deploy` van main (afgestemd met BACKEND).
+- App: `bitemp-viz-frontend:0.50.1` via `update.sh`, alleen met akkoord van Mark.
+- Schemawijziging nee, rebuild uit Studio-project nee, andere stap buiten het image nee.
+
+---
+
 ## studio 0.50.0 (2026-11-30)
 
 Akkoord Mark 30-11 ("eerst het vinkje, dan uitbrengen"; "Pushen is okee"). Hoort bij api 0.36.0

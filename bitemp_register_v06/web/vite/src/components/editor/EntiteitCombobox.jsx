@@ -73,14 +73,19 @@ export default function EntiteitCombobox({ doelEntiteit, value, onChange, readOn
   const isNieuw = isNieuwWaarde(value);
   const gekozen = !isNieuw && value != null && value !== "" ? opties.find((o) => o.id === String(value)) || null : null;
 
-  // Zichtbare items: filter op de zoekterm; bij een gekozen waarde (label in het veld) de
-  // hele lijst, zodat openen via ▼ niet tot één rij inklapt. Onderaan de "nieuw"-rij.
+  // Zichtbare items: gefilterd op de **zoekterm**, niet op de tekst in het veld. De zoekterm
+  // verandert alleen als de gebruiker typt; openen (▼ of klik in het veld) maakt hem leeg, zodat
+  // de hele lijst verschijnt. Zo blijft `items` gelijk tijdens een keuze. Eerder filterde dit op
+  // `inputValue`, dat bij een klik het label van het gekozen item wordt: de lijst veranderde
+  // dan midden in de keuze, React leidde de klik opnieuw af op de nieuwe lijst met dezelfde
+  // index, en een klik op "VNG" koos "Acato" (vooral zonder hover, dus op een telefoon; pf,
+  // 30-11-2026). Onderaan de "nieuw"-rij.
+  const [zoekterm, setZoekterm] = useState("");
   const items = useMemo(() => {
-    const f = inputValue.trim().toLowerCase();
-    const filteren = f && !(gekozen && inputValue === gekozen.naam);
-    const basis = filteren ? opties.filter((o) => o.zoek.includes(f)) : opties;
-    return magNieuw ? [...basis, { id: NIEUW_ID, naam: f && filteren ? `＋ Nieuwe ${klassenaam} "${inputValue.trim()}"` : `＋ Nieuwe ${klassenaam}…` }] : basis;
-  }, [opties, inputValue, magNieuw, klassenaam, gekozen]);
+    const f = zoekterm.trim().toLowerCase();
+    const basis = f ? opties.filter((o) => o.zoek.includes(f)) : opties;
+    return magNieuw ? [...basis, { id: NIEUW_ID, naam: f ? `＋ Nieuwe ${klassenaam} "${zoekterm.trim()}"` : `＋ Nieuwe ${klassenaam}…` }] : basis;
+  }, [opties, zoekterm, magNieuw, klassenaam]);
 
   // Label van de gekozen waarde in het veld zetten zodra de lijst er is.
   useEffect(() => {
@@ -95,19 +100,25 @@ export default function EntiteitCombobox({ doelEntiteit, value, onChange, readOn
     itemToString: (item) => (item ? (item.id === NIEUW_ID ? "" : item.naam) : ""),
     selectedItem: gekozen,
     inputValue,
-    onInputValueChange: ({ inputValue: iv }) => setInputValue(iv ?? ""),
+    onInputValueChange: ({ inputValue: iv, type }) => {
+      setInputValue(iv ?? "");
+      if (type === useCombobox.stateChangeTypes.InputChange) setZoekterm(iv ?? "");
+    },
     onSelectedItemChange: ({ selectedItem }) => {
       if (!selectedItem) { onChange(""); return; }
       if (selectedItem.id === NIEUW_ID) {
-        onChange({ $nieuw: {}, $formulier: String(nieuwFormulier), $naam: inputValue.trim() });
+        onChange({ $nieuw: {}, $formulier: String(nieuwFormulier), $naam: zoekterm.trim() });
         setInputValue("");
         return;
       }
       onChange(selectedItem.id);
     },
-    onIsOpenChange: ({ isOpen: open }) => {
-      // Sluiten zonder keuze: veld terug naar het label van de gekozen waarde.
-      if (!open) setInputValue(gekozen ? gekozen.naam : "");
+    onIsOpenChange: ({ isOpen: open, type }) => {
+      // Openen zonder te typen: de hele lijst. Sluiten zonder keuze: veld terug naar het label
+      // van de gekozen waarde (bij een keuze zet downshift het label zelf).
+      if (open && type !== useCombobox.stateChangeTypes.InputChange) setZoekterm("");
+      const keuze = type === useCombobox.stateChangeTypes.ItemClick || type === useCombobox.stateChangeTypes.InputKeyDownEnter;
+      if (!open && !keuze) setInputValue(gekozen ? gekozen.naam : "");
     },
   });
 
@@ -167,7 +178,7 @@ export default function EntiteitCombobox({ doelEntiteit, value, onChange, readOn
         {isOpen && items.map((item, index) => (
           <li
             key={`${item.id}-${index}`}
-            {...getItemProps({ item, index })}
+{...getItemProps({ item, index })}
             style={{
               padding: "6px 10px", cursor: "pointer", fontSize: 13,
               background: highlightedIndex === index ? "#e0f2fe" : "transparent",

@@ -444,7 +444,8 @@ anders optie). Een snapshot is een noodrem, geen backup.
   **Sinds 30-11-2026** leest `docker-compose.pf.yml` `OPENBARE_FORMULIEREN` uit
   `/srv/omnium-pf/.env` (standaard `2`). Op pf staat daar `2,aanmelding-portfolio`: ook FD 10
   "Aanmelding portfolio Common Ground" (het formulier in de iframe op commonground.nl) mag anoniem.
-  Een formulier openstellen = die regel aanpassen en `pf.sh deploy` (de API leest hem bij de start).
+  Een formulier openstellen = die regel aanpassen en `pf.sh deploy` (de API leest hem bij de start);
+  de volledige handleiding staat in `FORMULIERDEFINITIES.md` §4.1.
 
   **Zesde ronde 25-09-2026 (notificaties, fase 1)**: zelfde procedure; de backend maakt de tabellen
   van `NotificatieDefinitie` en `notificatie_bezorging` zelf aan. `docker-compose.pf.yml` geeft
