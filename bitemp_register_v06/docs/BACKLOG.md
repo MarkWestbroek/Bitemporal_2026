@@ -2202,8 +2202,19 @@ beheerders hebben toch al een pf-account voor het portfolio.
   van het aanmeldformulier (organisatie, gemeente, domein, API-standaard). Eerst daar publieke
   QueryDefinities of een open uitzondering voor referentielijsten maken, dan de poort dicht.
   Besluit van Mark.
-- **Stap 4:** de weergavevorm "tijdlijn" als lijstweergave in een WeergaveDefinitie (velden
-  aanwijzen voor datum, label, raillabel, titel, tekst, status), met als basis het HTML-ontwerp.
-  Eerst testen wat Pleio toelaat bij de hoogte van een iframe (scrollen binnen de iframe op mobiel).
-- **Uitrol op pf:** de nieuwe tabellen komen er bij het opstarten vanzelf bij (geen migratie).
+- ✅ **Stap 4, de weergave (30-11).** `"weergave": "tijdlijn"` in de tabelconfig: de lijstpagina
+  toont dan `TijdlijnWeergave`, een port van het HTML-ontwerp. Zie PUBLICATIE_TEMPLATES.md.
+  - **WeergaveDefinitie** `tijdlijn-common-ground` (standaard voor Mijlpaal): replay
+    `registraties-replay-init-weergavedefinitie-tijdlijn-common-ground-2026-11-30.json`.
+  - **Getest met Playwright, desktop en telefoon:** negen momenten, de zijbalk, de stippellijn
+    voor de toekomst, en een klik in de zijbalk die naar het moment scrolt. Omdat alles nog niet
+    openbaar was, kwamen de gegevens uit dezelfde query met `eq: false`; de data is niet gewijzigd.
+  - **Nog open:** testen in Pleio. Wat mag de iframe aan hoogte, en hoe scrolt het op een
+    telefoon? Een iframe die zo hoog is als de tijdlijn (met een hoogtebericht naar Pleio) kan
+    alleen als Pleio dat toestaat; anders een vaste hoogte, met scrollen binnen de iframe.
+- **Uitrol op pf**, in volgorde:
+  1. de branch naar main, en deployen (nieuwe tabellen, frontend);
+  2. de replays van stap 2, 3 en 4;
+  3. de teksten laten nalezen, en *Openbaar* per mijlpaal aanzetten;
+  4. de iframe op een testpagina in Pleio zetten.
 

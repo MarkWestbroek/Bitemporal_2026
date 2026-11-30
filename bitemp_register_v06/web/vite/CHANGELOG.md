@@ -7,6 +7,10 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Publicatie: lijst als tijdlijn** (`"weergave": "tijdlijn"` in de tabelconfig). Een zijbalk die
+  meeloopt, de momenten met de actieve scherp, en de toekomst gestippeld. Werkt in de iframe en op
+  een telefoon. De eerste afnemer is de tijdlijn van Common Ground (entiteit Mijlpaal, BACKLOG §44).
 
 ## [studio/v0.49.0] — 2026-11-30
 

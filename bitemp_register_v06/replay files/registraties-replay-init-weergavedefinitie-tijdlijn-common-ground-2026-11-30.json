@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "exported_at": "2026-11-30T22:00:00Z",
+  "source": "handmatig (Claude-sessie 30-11-2026)",
+  "description": "WeergaveDefinitie 'Tijdlijn Common Ground' (code tijdlijn-common-ground, standaard voor Mijlpaal): de lijstweergave 'tijdlijn' (TijdlijnWeergave.jsx) op de publieke QueryDefinitie publieke-mijlpalen (BACKLOG §44, stap 4). Iframe: publicatie.html?embed=1#/t/mijlpalen. Vereist de frontend met de tijdlijn en de replays van stap 2 en 3. Id als plaatshouder.",
+  "count": 1,
+  "entries": [
+    {
+      "registratietype": "registratie",
+      "tijdstip": "2026-11-30T22:00:00Z",
+      "request_path": "/registratie/",
+      "request_method": "POST",
+      "description": "WeergaveDefinitie 'Tijdlijn Common Ground'",
+      "expected_response_code": 201,
+      "request_body": {
+        "registratie": {
+          "registratietype": "registratie",
+          "opmerking": "WeergaveDefinitie Tijdlijn Common Ground"
+        },
+        "wijzigingen": [
+          {
+            "opvoer": {
+              "weergavedefinitie": {
+                "id": "$nieuw.wd"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "weergavedefinitie_meta": {
+                "weergavedefinitie_id": "$nieuw.wd",
+                "naam": "Tijdlijn Common Ground",
+                "code": "tijdlijn-common-ground",
+                "beschrijving": "De mijlpalen als tijdlijn (weergave 'tijdlijn'), uit de publieke QueryDefinitie publieke-mijlpalen: alleen openbare mijlpalen. Voor de iframe op commonground.nl: publicatie.html?embed=1#/t/mijlpalen.",
+                "doeltype": "Mijlpaal",
+                "status": "actief",
+                "is_standaard": true
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "tabelconfig": {
+                "weergavedefinitie_id": "$nieuw.wd",
+                "tabel_config_json": "{\"weergave\": \"tijdlijn\", \"query\": \"publieke-mijlpalen\", \"tijdlijn\": {\"datum\": \"mijlpaalmomenten.data.mijlpaaldatum\", \"label\": \"mijlpaalmomenten.data.label\", \"rail\": \"mijlpaalmomenten.data.raillabel\", \"titel\": \"mijlpaalinhouden.data.titel\", \"tekst\": \"mijlpaalinhouden.data.tekst\", \"status\": \"mijlpaalmomenten.data.status\", \"volgorde\": \"mijlpaalplaatsen.data.volgorde\", \"toekomst\": [\"gepland\", \"verwacht\"]}, \"kolommen\": [{\"veldpad\": \"mijlpaalmomenten.data.mijlpaaldatum\", \"label\": \"Datum\", \"breedte\": 120, \"sorteerbaar\": true}, {\"veldpad\": \"mijlpaalinhouden.data.titel\", \"label\": \"Titel\", \"breedte\": 260, \"sorteerbaar\": true, \"filterbaar\": true}, {\"veldpad\": \"mijlpaalmomenten.data.status\", \"label\": \"Status\", \"breedte\": 120, \"filterbaar\": true}], \"standaardSortering\": {\"veld\": \"mijlpaalplaatsen.data.volgorde\", \"richting\": \"asc\"}, \"rijenPerPagina\": 25}",
+                "definitie_versie": "0.1"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "detailtemplate": {
+                "weergavedefinitie_id": "$nieuw.wd",
+                "template_tekst": "# {{mijlpaalinhouden.titel}}\n\n{{#if mijlpaalmomenten.label}}**{{mijlpaalmomenten.label}}**{{/if}}{{#unless mijlpaalmomenten.label}}**{{mijlpaalmomenten.mijlpaaldatum}}**{{/unless}} · {{mijlpaalmomenten.status}}\n\n{{mijlpaalinhouden.tekst}}\n",
+                "definitie_versie": "0.1"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "weergavedefinitie_aanvang": {
+                "weergavedefinitie_id": "$nieuw.wd",
+                "datum": "2026-11-30"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

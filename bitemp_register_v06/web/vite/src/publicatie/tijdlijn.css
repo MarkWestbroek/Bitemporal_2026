@@ -1,0 +1,86 @@
+/* De lijstweergave "tijdlijn" (TijdlijnWeergave.jsx), naar het ontwerp van Mark (30-11-2026).
+   Kleuren uit het Common Ground-thema, met terugval. Alles onder .cg-tijdlijn. */
+.cg-tijdlijn {
+  --tl-ink: var(--cg-donkerblauw, #14325f);
+  --tl-zacht: var(--cg-donkergrijs, #5b6573);
+  --tl-lijn: #e4e8ee;
+  --tl-geel: var(--cg-geel, #fbc400);
+  --tl-blauw: var(--cg-blauw, #00a3e6);
+  --tl-toekomst: #8a97a8;
+  --tl-achtergrond: var(--cg-wit, #ffffff);
+  --tl-top: 0px; /* hoogte van een vaste kop boven de tijdlijn; in de embed 0 */
+  position: relative;
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 0 36px;
+  padding: 0 0 24px;
+  color: var(--tl-ink);
+}
+
+/* Zijbalk */
+.cg-tijdlijn__rail { position: sticky; top: var(--tl-top); height: calc(100vh - var(--tl-top)); align-self: start; }
+.cg-tijdlijn__spoor,
+.cg-tijdlijn__vulling { position: absolute; left: 110px; top: 10vh; width: 4px; border-radius: 2px; }
+.cg-tijdlijn__spoor { bottom: 10vh; background: var(--tl-lijn); }
+.cg-tijdlijn__vulling { height: 0; background: var(--tl-geel); transition: height .3s ease; }
+.cg-tijdlijn__rail ol {
+  list-style: none; margin: 0; padding: 0; position: absolute; left: 0; top: 10vh; bottom: 10vh;
+  width: 124px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.cg-tijdlijn__rail button {
+  position: relative; width: 124px; height: 20px; border: 0; background: transparent; cursor: pointer;
+  padding: 0 30px 0 0; font: inherit; font-size: 15px; line-height: 20px; text-align: right;
+  color: var(--tl-zacht); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.cg-tijdlijn__rail button::before {
+  content: ""; position: absolute; left: 105px; top: 4px; width: 12px; height: 12px; box-sizing: border-box;
+  border-radius: 50%; background: var(--tl-achtergrond); border: 3px solid var(--tl-lijn);
+  transition: transform .2s ease, border-color .2s ease, background .2s ease, border-radius .2s ease;
+}
+.cg-tijdlijn__rail li.is-voorbij button::before { background: var(--tl-geel); border-color: var(--tl-geel); }
+.cg-tijdlijn__rail li.is-toekomst button { color: var(--tl-toekomst); }
+.cg-tijdlijn__rail li.is-toekomst button::before { border: 2px dashed var(--tl-blauw); }
+.cg-tijdlijn__rail li.is-actief button { color: var(--tl-ink); font-weight: 700; font-size: 17px; }
+.cg-tijdlijn__rail li.is-actief button::before {
+  background: var(--tl-ink); border: 3px solid var(--tl-ink); border-radius: 2px; transform: rotate(45deg) scale(1.45);
+}
+.cg-tijdlijn__rail button:focus-visible { outline: 2px solid var(--tl-blauw); outline-offset: 2px; border-radius: 10px; }
+
+/* Momenten: ruimte boven en onder, zodat ook het eerste en het laatste in het midden kunnen staan. */
+.cg-tijdlijn__momenten { display: flex; flex-direction: column; padding: 30vh 0; }
+.cg-tijdlijn__moment {
+  padding: 28px 0; opacity: .22; transform: scale(.94); transform-origin: left center;
+  transition: opacity .35s ease, transform .35s ease;
+}
+.cg-tijdlijn__moment.is-actief { opacity: 1; transform: scale(1); }
+.cg-tijdlijn__wanneer {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 8px;
+  font-size: 17px; font-weight: 600; color: var(--tl-blauw);
+}
+.cg-tijdlijn__wanneer::before {
+  content: ""; flex: none; width: 10px; height: 10px; border-radius: 1px; transform: rotate(45deg); background: var(--tl-geel);
+}
+.cg-tijdlijn__moment.is-actief .cg-tijdlijn__wanneer::before { background: var(--tl-ink); }
+.cg-tijdlijn__moment.is-toekomst .cg-tijdlijn__wanneer { color: var(--tl-toekomst); }
+.cg-tijdlijn__moment.is-toekomst .cg-tijdlijn__wanneer::before { width: 9px; height: 9px; background: transparent; border: 2px dashed var(--tl-blauw); }
+.cg-tijdlijn__status { font-weight: 400; color: var(--tl-toekomst); }
+.cg-tijdlijn__moment h3 {
+  margin: 0 0 14px; max-width: 18ch; font-size: 36px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; color: var(--tl-ink);
+}
+.cg-tijdlijn__moment p:not(.cg-tijdlijn__wanneer) { margin: 0; max-width: 58ch; font-size: 20px; line-height: 1.45; color: var(--tl-ink); }
+.cg-tijdlijn__leeg { color: var(--tl-zacht, #5b6573); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-tijdlijn__moment, .cg-tijdlijn__vulling, .cg-tijdlijn__rail button::before { transition: none; }
+}
+
+/* Telefoon: smallere zijbalk, kleinere letters. */
+@media (max-width: 720px) {
+  .cg-tijdlijn { grid-template-columns: 84px 1fr; gap: 0 16px; }
+  .cg-tijdlijn__spoor, .cg-tijdlijn__vulling { left: 72px; }
+  .cg-tijdlijn__rail ol, .cg-tijdlijn__rail button { width: 84px; }
+  .cg-tijdlijn__rail button { font-size: 12px; padding-right: 24px; }
+  .cg-tijdlijn__rail button::before { left: 67px; }
+  .cg-tijdlijn__moment h3 { font-size: 30px; }
+  .cg-tijdlijn__moment p:not(.cg-tijdlijn__wanneer) { font-size: 18px; }
+}
