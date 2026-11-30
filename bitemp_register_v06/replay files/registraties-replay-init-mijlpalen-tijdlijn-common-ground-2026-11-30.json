@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "exported_at": "2026-11-30T20:00:00Z",
+  "source": "handmatig (Claude-sessie 30-11-2026)",
+  "description": "Tijdlijn van Common Ground (BACKLOG §44, stap 2): de FormulierDefinitie 'Mijlpaal (tijdlijn Common Ground)' (code mijlpaal-common-ground, standaard voor Mijlpaal) en de negen mijlpalen uit het ontwerp van Mark, op tijdlijn 'common-ground', volgorde 10..90, NIET openbaar: eerst de tekst laten nalezen, dan per mijlpaal 'Openbaar' aanzetten. Vereist de backend met Mijlpaal (CG-model 30-11-2026). Id's als plaatshouder.",
+  "count": 2,
+  "entries": [
+    {
+      "registratietype": "registratie",
+      "tijdstip": "2026-11-30T20:00:00Z",
+      "request_path": "/registratie/",
+      "request_method": "POST",
+      "description": "FormulierDefinitie 'Mijlpaal (tijdlijn Common Ground)' (code mijlpaal-common-ground)",
+      "expected_response_code": 201,
+      "request_body": {
+        "registratie": {
+          "registratietype": "registratie",
+          "opmerking": "FormulierDefinitie Mijlpaal"
+        },
+        "wijzigingen": [
+          {
+            "opvoer": {
+              "formulierdefinitie": {
+                "id": "$nieuw.fd"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "formulierdefinitie_meta": {
+                "formulierdefinitie_id": "$nieuw.fd",
+                "naam": "Mijlpaal (tijdlijn Common Ground)",
+                "code": "mijlpaal-common-ground",
+                "beschrijving": "Een moment op de tijdlijn van Common Ground (commonground.nl). Elke mijlpaal is één moment: titel, tekst, datum en status.",
+                "doeltype": "Mijlpaal",
+                "status": "actief",
+                "is_standaard": true
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "layout": {
+                "formulierdefinitie_id": "$nieuw.fd",
+                "layout_json": "{\"type\": \"formulier\", \"elementen\": [{\"type\": \"groep\", \"label\": \"Op de tijdlijn\", \"elementen\": [{\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalinhouden.titel\", \"label\": \"Titel\", \"beschrijving\": \"De kop bij het moment, kort (bv. \\\"Het transitieprogramma\\\").\"}, {\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalinhouden.tekst\", \"label\": \"Tekst\", \"vorm\": \"text-area\", \"vormConfig\": {\"rows\": 5}, \"beschrijving\": \"Twee of drie zinnen. Feiten (data, percentages) laten nalezen.\"}]}, {\"type\": \"groep\", \"label\": \"Wanneer\", \"elementen\": [{\"type\": \"rij\", \"elementen\": [{\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalmomenten.mijlpaaldatum\", \"label\": \"Datum\", \"breedte\": \"50%\", \"uitlegTekst\": \"Zo precies als bekend: alleen het jaar (2033), jaar en maand (juni 2027) of de hele datum. De tijdlijn sorteert hierop als er geen volgorde is.\"}, {\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalmomenten.status\", \"label\": \"Status\", \"vorm\": \"button-group\", \"breedte\": \"50%\", \"uitlegTekst\": \"**Gerealiseerd**: gebeurd. **Gepland**: er is een besluit of datum gepland. **Verwacht**: een verwachting, bv. uit de invoeringsstrategie. Gepland en verwacht staan gestippeld op de tijdlijn.\"}]}, {\"type\": \"rij\", \"elementen\": [{\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalmomenten.label\", \"label\": \"Label bij het moment\", \"breedte\": \"50%\", \"uitlegTekst\": \"Hoe de datum boven de titel staat, als dat anders moet dan de datum zelf: \\\"26 juni 2024\\\", \\\"Tot en met 2028\\\", \\\"Rond 2033\\\". Leeg = de datum.\"}, {\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalmomenten.raillabel\", \"label\": \"Label in de zijbalk\", \"breedte\": \"50%\", \"uitlegTekst\": \"Kort, past in de zijbalk links: meestal het jaartal, of \\\"2019–2023\\\". Leeg = het jaar van de datum.\"}]}]}, {\"type\": \"groep\", \"label\": \"Publicatie\", \"elementen\": [{\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalplaatsen.tijdlijn\", \"vasteWaarde\": \"common-ground\"}, {\"type\": \"rij\", \"elementen\": [{\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalplaatsen.volgorde\", \"label\": \"Volgorde\", \"vorm\": \"number-stepper\", \"vormConfig\": {\"min\": 1, \"max\": 99}, \"breedte\": \"50%\", \"uitlegTekst\": \"Plaats op de tijdlijn (1 = eerste). Laat gaten (10, 20, 30) als je later iets wilt tussenvoegen.\"}, {\"type\": \"veld\", \"veld\": \"Mijlpaal.mijlpaalplaatsen.openbaar\", \"label\": \"Openbaar\", \"vorm\": \"switch\", \"breedte\": \"50%\", \"uitlegTekst\": \"Alleen openbare mijlpalen verschijnen op commonground.nl. Zet hem pas aan als de tekst is nagelezen.\"}]}]}]}",
+                "definitie_versie": "0.1"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "formulierdefinitie_aanvang": {
+                "formulierdefinitie_id": "$nieuw.fd",
+                "datum": "2026-11-30"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "registratietype": "registratie",
+      "tijdstip": "2026-11-30T20:00:00Z",
+      "request_path": "/registratie/",
+      "request_method": "POST",
+      "description": "De 9 mijlpalen van de tijdlijn 'common-ground' (niet openbaar)",
+      "expected_response_code": 201,
+      "request_body": {
+        "registratie": {
+          "registratietype": "registratie",
+          "opmerking": "Tijdlijn Common Ground: eerste invoer (uit het ontwerp van 30-11)"
+        },
+        "wijzigingen": [
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m1"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m1",
+                "titel": "Gemeenten nemen het initiatief",
+                "tekst": "Een groep gemeenten en de VNG presenteren Common Ground: een andere manier om de informatievoorziening van gemeenten in te richten, met als doel minder afhankelijk te zijn van leveranciers."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m1",
+                "mijlpaaldatum": "2017",
+                "raillabel": "2017",
+                "status": "gerealiseerd"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m1",
+                "tijdlijn": "common-ground",
+                "volgorde": 10,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m2"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m2",
+                "titel": "De visie: gegevens los van de software",
+                "tekst": "De visie Common Ground wordt ontwikkeld: gegevens worden losgekoppeld van de applicaties waarin ze zijn opgeslagen, zodat ze beter te gebruiken en uit te wisselen zijn. In een eerste fieldlab wordt een eerste proof of concept gebouwd."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m2",
+                "mijlpaaldatum": "2018",
+                "raillabel": "2018",
+                "status": "gerealiseerd"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m2",
+                "tijdlijn": "common-ground",
+                "volgorde": 20,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m3"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m3",
+                "titel": "Van visie naar werkende oplossingen",
+                "tekst": "In juni 2019 staat een meerjarig programma voor de vernieuwing van de gemeentelijke informatievoorziening op de agenda van de ledenvergadering. In de jaren daarna werken gemeenten, leveranciers en samenwerkingsverbanden aan standaarden, gezamenlijke voorzieningen en nieuwe samenwerkingsvormen. Koplopers laten in de praktijk zien dat het werkt."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m3",
+                "mijlpaaldatum": "2019",
+                "raillabel": "2019–2023",
+                "status": "gerealiseerd",
+                "label": "2019 tot 2023"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m3",
+                "tijdlijn": "common-ground",
+                "volgorde": 30,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m4"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m4",
+                "titel": "Het transitieprogramma",
+                "tekst": "De ledenvergadering stemt met 94% in met de propositie voor het transitieprogramma Common Ground: de overgang naar een moderne, gezamenlijke informatievoorziening voor alle gemeenten."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m4",
+                "mijlpaaldatum": "2024-06-26",
+                "raillabel": "2024",
+                "status": "gerealiseerd",
+                "label": "26 juni 2024"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m4",
+                "tijdlijn": "common-ground",
+                "volgorde": 40,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m5"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m5",
+                "titel": "De vrijblijvendheid voorbij",
+                "tekst": "Met 99% van de stemmen nemen gemeenten de resolutie aan om digitalisering die hen niet onderscheidt collectief te organiseren, met als streefbeeld meer dan 80%. De realisatiekoers Common Ground wordt per acclamatie vastgesteld, met de focus op dienstverlening."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m5",
+                "mijlpaaldatum": "2025-06-18",
+                "raillabel": "2025",
+                "status": "gerealiseerd",
+                "label": "18 juni 2025"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m5",
+                "tijdlijn": "common-ground",
+                "volgorde": 50,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m6"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m6",
+                "titel": "De standaard vaststellen",
+                "tekst": "De ledenvergadering wordt gevraagd in te stemmen met de Common Ground-standaard (de gezamenlijke voorschriften en de daarop gebaseerde IT-oplossingen) en het beheerproces, en met collectieve regievoering door de VNG op die standaard, binnen het bestaande mandaat en financiële kader."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m6",
+                "mijlpaaldatum": "2026-12-11",
+                "raillabel": "2026",
+                "status": "gepland",
+                "label": "11 december 2026"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m6",
+                "tijdlijn": "common-ground",
+                "volgorde": 60,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m7"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m7",
+                "titel": "Inrichting, taken en geld",
+                "tekst": "De ledenvergadering besluit over de inrichting, de precieze taken en de financiering van collectieve regievoering."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m7",
+                "mijlpaaldatum": "2027-06",
+                "raillabel": "2027",
+                "status": "gepland",
+                "label": "Juni 2027"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m7",
+                "tijdlijn": "common-ground",
+                "volgorde": 70,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m8"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m8",
+                "titel": "Voorbereiden op ingebruikname",
+                "tekst": "Volgens de invoeringsstrategie bereiden gemeenten, leveranciers en de regieorganisatie zich tot 2028 voor op de ingebruikname van de gezamenlijke voorziening. Daarna stapt elke gemeente over op haar eigen moment: bij aflopende contracten en nieuwe aanbestedingen."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m8",
+                "mijlpaaldatum": "2028",
+                "raillabel": "2028",
+                "status": "verwacht",
+                "label": "Tot en met 2028"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m8",
+                "tijdlijn": "common-ground",
+                "volgorde": 80,
+                "openbaar": false
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaal": {
+                "id": "$nieuw.m9"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalinhoud": {
+                "mijlpaal_id": "$nieuw.m9",
+                "titel": "Samen regelen wat hetzelfde is",
+                "tekst": "Volgens de invoeringsstrategie is de gezamenlijke voorziening binnen ongeveer vijf jaar na ingebruikname de dominante basis voor de dienstverlening van gemeenten. Wat voor alle gemeenten hetzelfde is, regelen ze samen. Zo houdt elke gemeente ruimte voor wat lokaal verschilt."
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalmoment": {
+                "mijlpaal_id": "$nieuw.m9",
+                "mijlpaaldatum": "2033",
+                "raillabel": "2033",
+                "status": "verwacht",
+                "label": "Rond 2033"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "mijlpaalplaats": {
+                "mijlpaal_id": "$nieuw.m9",
+                "tijdlijn": "common-ground",
+                "volgorde": 90,
+                "openbaar": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

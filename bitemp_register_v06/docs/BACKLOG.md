@@ -2171,8 +2171,20 @@ beheerders hebben toch al een pf-account voor het portfolio.
   - `Mijlpaalplaats`: tijdlijn (code, dus meer tijdlijnen mogelijk), volgorde en openbaar.
 
   Zie CODEGEN §7.5 punt 10.
-- **Stap 2:** een FormulierDefinitie voor Mijlpaal, plus een replay met de negen mijlpalen uit het
-  ontwerp. Laat de tekst nalezen door het programma: percentages en data moeten kloppen.
+- ✅ **Stap 2, formulier en eerste invoer (30-11).**
+  `replay files/registraties-replay-init-mijlpalen-tijdlijn-common-ground-2026-11-30.json`:
+  - **FormulierDefinitie** `mijlpaal-common-ground`, standaard voor Mijlpaal:
+    - groepen *Op de tijdlijn*, *Wanneer* en *Publicatie*;
+    - de datum met de vorm onvolledige datum (uit het datatype), de status als knoppenvlak,
+      volgorde als plus-min en openbaar als schakelaar;
+    - de tijdlijn als vaste waarde `common-ground`;
+    - (i)-uitleg bij datum, status, labels, volgorde en openbaar.
+  - **De negen mijlpalen** uit het ontwerp, met volgorde 10..90 (zo kun je tussenvoegen), **niet
+    openbaar**. Na het nalezen zet je *Openbaar* per mijlpaal aan. De ledenvergadering van
+    11-12-2026 staat als *gepland*; zet hem na afloop op *gerealiseerd*.
+  - **Lokaal getest:** de replay gaf 201, en het formulier werkt in de nieuw- en de bewerkmodus
+    (via *Bewerken via*).
+  - **Op pf:** de replay pas afspelen na de deploy van het model.
 - **Stap 3:** een publieke QueryDefinitie: openbaar = true, per tijdlijn, gesorteerd op volgorde.
 - **Stap 4:** de weergavevorm "tijdlijn" als lijstweergave in een WeergaveDefinitie (velden
   aanwijzen voor datum, label, raillabel, titel, tekst, status), met als basis het HTML-ontwerp.
