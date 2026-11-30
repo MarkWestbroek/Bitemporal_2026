@@ -99,6 +99,92 @@ replay-bestanden; default de twee hierboven).
 
 De kolom *Dekking* in de suite-editor toont per requirement/use case (`dekt`) welke sc's hem raken.
 
+## Invarianten en tijdreizen (na elk scenario)
+
+*Toegevoegd 30-11-2026, na B37: de suite was groen terwijl de afvoer van een entiteit actieve
+`_Data`-rijen achterliet. Geen scenario keek na een bewerking in de tabellen zelf.*
+
+De scenario's controleren wat de API **antwoordt**. Daarbovenop controleert de suite na **elk**
+scenario wat er in de **database** staat, en aan het eind of het verleden onveranderd is. Een
+nieuw scenario krijgt die controles vanzelf; je hoeft er niets voor te schrijven.
+
+**1. Bitemporele invarianten** (`invarianten/invarianten.go`, package `invarianten`). Leest
+alleen, en is generiek over de MetaRegistry: elk type met een tabel wordt gecontroleerd.
+
+| Regel | Wat moet gelden |
+|---|---|
+| `kolom-wijziging` | de afgeleide kolommen `opvoer`/`afvoer` van elke rij kloppen met de wijzigingen: een gevulde kolom heeft precies één niet-ongedaangemaakte wijziging met hetzelfde tijdstip, een lege kolom geen |
+| `wijziging-rij` | elke niet-ongedaangemaakte wijziging wijst precies één rij aan |
+| `wijziging-tijd` | het tijdstip van een wijziging is dat van haar registratie |
+| `ongedaan` | een wijziging is ongedaan gemaakt dan en slechts dan als een ongedaanmaking naar haar registratie wijst |
+| `volgorde` | afvoer ligt niet vóór opvoer; geen afvoer zonder opvoer |
+| `compositie` | onder een niet-actieve entiteit of hub staat geen actieve rij (B37) |
+| `doodgeboren` | geen rij met opvoer = afvoer (nooit zichtbaar geweest). In het pakket een waarschuwing, in de suite een fout |
+
+De sleutel wijziging → rij is dezelfde als die van de engine bij een ongedaanmaking
+(`handleRepresentatieOntOpvoer`). Niet gecontroleerd, want door de database zelf afgedwongen:
+"enkelvoudig = hooguit één actief voorkomen" (exclusieconstraint `ux_<tabel>_enkelvoudig_actief`).
+Ook niet: inkomende relaties vanaf een andere entiteit; die voert de engine bewust niet mee af.
+
+**2. Tijdreizen: het verleden verandert niet** (`tijdreisBewaker` in
+`regressie_invarianten_test.go`). Na elk scenario legt de suite vast wat
+`GET /full/<pad>?peiltijdstip=<laatste registratie>` voor elke entiteit teruggeeft. Het laatste
+onderdeel (`99 tijdreizen`) vraagt elk moment opnieuw op: het antwoord moet letterlijk gelijk
+zijn, wat er daarna ook geregistreerd, gecorrigeerd of afgevoerd is. Uitzondering: een latere
+**ongedaanmaking** van een registratie van vóór dat moment haalt haar wijzigingen met
+terugwerkende kracht weg; zo'n moment wordt overgeslagen en geteld in de log.
+
+**3. De controles gaan aantoonbaar af** (`TestInvariantenSlaanAan`): op een geseede database
+geen enkele bevinding; daarna wordt de database per regel met opzet beschadigd (in een
+transactie die wordt teruggedraaid) en moet precies die regel afgaan. Met de code van vóór B37
+faalt `TestRegressieNpLoc` op scenario 10 (`compositie`, vier typen).
+
+Wat dit bij de bouw vond (opgelost in dezelfde wijziging):
+
+- **Lege Data-rij bij de geneste vorm.** Een hub als `namen: [{data: [{…}]}]` (de vorm van
+  `GET /full`) kreeg een lege `_Data`-rij die direct weer werd afgevoerd, plus twee overbodige
+  wijzigingen. Oorzaak: de normalizer gaf de hub als platte `_Input` door, waarna `inputNaarHub`
+  zelf een Data-rij maakte. Nu gaat de hub als hub-struct naar de engine
+  (`handlers/registration_normalizer.go`).
+- **`total_count` negeerde het peilmoment.** `GET /full/<pad>?peiltijdstip=…` telde alles wat ooit
+  geregistreerd is; `has_more` dus ook. Nu telt hij wat er op dat moment bestond
+  (`handlers/full_handlers.go`).
+- B37 zelf (api 0.34.0) wordt nu door scenario 10 bewaakt.
+
+**Draaien.** De hele integratiesuite (regressie, invarianten-proef, afvoer-cascade, zoektabel, …):
+
+```powershell
+.\scripts\regressie-np-loc.ps1 -Run .
+```
+
+**Vóór elke api-release die de registratie-engine of het leespad raakt, draait de hele suite**
+(`go test ./...` plus bovenstaande), niet alleen de unittests.
+
+**Op een draaiend register** (sinds api 0.35.0): het commando `invarianten` van de API-binary.
+Het gebruikt de database en het model van die instantie, dus er is geen kopie nodig:
+
+```sh
+kubectl exec <api-pod> -- /app/bitemp-go-api invarianten     # of: docker exec <container> …
+```
+
+De hele controle loopt in één alleen-lezen transactie op `REPEATABLE READ`: één momentopname
+(registraties die tussendoor binnenkomen geven geen valse bevindingen) en schrijven is
+onmogelijk. Exitcode 0 = geen fouten (waarschuwingen mogen), 1 = minstens één fout, 2 = de
+controle zelf mislukte, 44 = database niet bereikbaar. De uitvoer noemt per bevinding de regel,
+het type, het aantal rijen en één voorbeeld. In het devloop-image staat de binary op
+`/app/bitemp-go-api`, in het api-image als `./bitemp-go-api` in de werkmap.
+
+**Tegen een kopie van een register**, met de test (leest ook alleen):
+
+```sh
+INVARIANTEN_DATABASE_URL="postgres://…" go test -tags integration -run TestInvariantenBestaandeDatabase -v -count=1 .
+```
+
+De binary moet het model van dat register bevatten: typen zonder tabel worden overgeslagen, en
+typenamen in `wijziging` die het model niet kent worden gemeld als niet gecontroleerd. Bestaande
+registers kunnen `doodgeboren`-rijen hebben van vóór de normalizer-fix (waarschuwing, geen fout)
+en `compositie`-fouten van vóór B37 (opruimen met `scripts/sql/2026-11-30-b37-hubkinderen-afvoeren.sql`).
+
 ## Formaat v2
 
 Eén bestand per sc: `regressie/scenarios/<id>-<slug>.json`. De editor schrijft precies dit

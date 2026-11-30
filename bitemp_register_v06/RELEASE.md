@@ -8,6 +8,30 @@
 
 ---
 
+## Nog niet uitgebracht (api)
+
+Geen schemawijziging, geen rebuild, geen extra stap.
+
+- **Bitemporele invarianten en tijdreiscontrole in de regressiesuite** (Mark 30-11, na B37).
+  Nieuw package `invarianten` (alleen lezen, generiek over de MetaRegistry): de afgeleide
+  kolommen opvoer/afvoer kloppen met de wijzigingen, elke wijziging wijst één rij aan, niets
+  actiefs onder een niet-actieve entiteit of hub, en meer. Draait na elk scenario van
+  `TestRegressieNpLoc`; aan het eind vraagt de suite elk eerder peilmoment opnieuw op en eist
+  hetzelfde antwoord. `TestInvariantenSlaanAan` bewijst per regel dat hij afgaat;
+  `TestInvariantenBestaandeDatabase` controleert een kopie van een echt register. Zie
+  `docs/REGRESSIETEST.md` §Invarianten en tijdreizen.
+- **Geen lege Data-rij meer bij een hub in de geneste vorm** (gevonden met de invarianten). Een
+  opvoer als `namen: [{data: [{…}]}]` maakte een lege `_Data`-rij die in dezelfde registratie
+  weer werd afgevoerd, met twee overbodige wijzigingen. De normalizer geeft de hub nu als
+  hub-struct door (`handlers/registration_normalizer.go`). De platte vorm is ongewijzigd.
+  Bestaande lege rijen blijven staan; ze zijn nooit zichtbaar geweest.
+- **`total_count` en `has_more` volgen het peilmoment** (gevonden met de tijdreiscontrole).
+  `GET /full/<pad>?peiltijdstip=…` (of `?t=`) telde alle rijen die ooit geregistreerd zijn; nu
+  wat er op dat moment bestond (`handlers/full_handlers.go`). Zonder peilmoment ongewijzigd.
+
+Getest: `go test ./...`; de hele integratiesuite op een verse database; met de code van vóór
+B37 faalt scenario 10 op `compositie`.
+
 ## api 0.34.0 / devloop 0.37.0 (2026-11-30)
 
 Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"). Devloop 0.37.0 is api 0.34.0 met de

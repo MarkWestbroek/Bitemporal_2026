@@ -157,3 +157,54 @@ func TestNormaliseerWijzigingen_LijstAggregatie(t *testing.T) {
 		}
 	}
 }
+
+// TestNormaliseer_HubInGenesteVorm_GeenLegeData: een hub in de geneste vorm (`us: [{data: [...]}]`,
+// zoals GET /full hem geeft) gaat als hub-struct naar de engine, niet als platte _Input. De
+// _Input liet de engine een lege Data-rij maken die het echte kind direct weer afvoerde (rij
+// met opvoer = afvoer; gevonden met package invarianten, 30-11-2026). Platte invoer blijft _Input.
+func TestNormaliseer_HubInGenesteVorm_GeenLegeData(t *testing.T) {
+	out, err := NormaliseerWijziging(helperParseWijzigingJSON(t, `{
+		"opvoer": { "a": { "id": 1, "us": [ { "data": [ { "aaa": "x" } ] } ] } }
+	}`))
+	if err != nil {
+		t.Fatalf("normaliseer mislukt: %v", err)
+	}
+	if len(out) != 3 {
+		t.Fatalf("verwacht 3 wijzigingen (A, A_U, A_U_Data), kreeg %d", len(out))
+	}
+	hub := out[1].Opvoer
+	if hub.Representatienaam != "A_U" {
+		t.Fatalf("tweede wijziging hoort A_U te zijn, kreeg %s", hub.Representatienaam)
+	}
+	if _, isHub := hub.Representatie.(model.HeeftOnderliggendeGegevenselementen); !isHub {
+		t.Fatalf("A_U in de geneste vorm hoort de hub-struct te zijn, kreeg %T", hub.Representatie)
+	}
+	if u, ok := hub.Representatie.(*model.A_U); !ok || u.A_ID != 1 || len(u.Data) != 0 {
+		t.Fatalf("hub hoort a_id 1 en geen Data te hebben: %+v", hub.Representatie)
+	}
+	if out[2].Opvoer.Representatienaam != "A_U_Data" {
+		t.Fatalf("derde wijziging hoort A_U_Data te zijn, kreeg %s", out[2].Opvoer.Representatienaam)
+	}
+
+	// Platte vorm: ongewijzigd de _Input.
+	plat, err := NormaliseerWijziging(helperParseWijzigingJSON(t, `{
+		"opvoer": { "a": { "id": 1, "us": [ { "aaa": "x" } ] } }
+	}`))
+	if err != nil || len(plat) != 2 {
+		t.Fatalf("platte vorm: %v, %d wijzigingen", err, len(plat))
+	}
+	if _, ok := plat[1].Opvoer.Representatie.(*model.A_U_Input); !ok {
+		t.Fatalf("platte A_U hoort de _Input te blijven, kreeg %T", plat[1].Opvoer.Representatie)
+	}
+
+	// Gemengd (platte gegevensvelden naast "data"): blijft de _Input, zoals voorheen.
+	gemengd, err := NormaliseerWijziging(helperParseWijzigingJSON(t, `{
+		"opvoer": { "a": { "id": 1, "us": [ { "aaa": "y", "data": [ { "aaa": "x" } ] } ] } }
+	}`))
+	if err != nil {
+		t.Fatalf("gemengde vorm: %v", err)
+	}
+	if _, ok := gemengd[1].Opvoer.Representatie.(*model.A_U_Input); !ok {
+		t.Fatalf("gemengde A_U hoort de _Input te blijven, kreeg %T", gemengd[1].Opvoer.Representatie)
+	}
+}

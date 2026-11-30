@@ -163,9 +163,35 @@ func NormaliseerWijziging(w model.WijzigingRequest) ([]model.WijzigingRequest, e
 	if err != nil {
 		return nil, fmt.Errorf("normaliseer: kan eigen velden van %s niet hermarshallen: %w", rep.Representatienaam, err)
 	}
-	topRep := meta.Factory()
-	if err := json.Unmarshal(eigenRaw, topRep); err != nil {
-		return nil, fmt.Errorf("normaliseer: kan %s top-level niet opnieuw unmarshal'en: %w", rep.Representatienaam, err)
+	// Hub in de geneste vorm (`{"data": [{...}]}`, zoals GET /full hem geeft): de Data komt als
+	// eigen kind-wijziging. De platte _Input zou de engine (inputNaarHub) een tweede, lege
+	// Data-rij laten maken die het echte kind direct weer afvoert: een rij met opvoer = afvoer
+	// plus twee overbodige wijzigingen (gevonden met package invarianten, 30-11-2026). Geef de
+	// engine daarom de hub zelf, zonder Data. Staan er naast "data" ook platte gegevensvelden
+	// (die de hub-struct niet kent), dan blijft het de _Input zoals voorheen.
+	var topRep model.Representatie
+	if isOpvoer && meta.GESubtype == model.GESubtypeHub && meta.DataTypenaam != "" && meta.DBFactory != nil {
+		heeftDataKind := false
+		for _, ch := range children {
+			if ch.og.Doeltype == meta.DataTypenaam {
+				heeftDataKind = true
+				break
+			}
+		}
+		if heeftDataKind {
+			hub := meta.DBFactory()
+			dec := json.NewDecoder(bytes.NewReader(eigenRaw))
+			dec.DisallowUnknownFields()
+			if _, isHub := hub.(model.HeeftOnderliggendeGegevenselementen); isHub && dec.Decode(hub) == nil {
+				topRep = hub
+			}
+		}
+	}
+	if topRep == nil {
+		topRep = meta.Factory()
+		if err := json.Unmarshal(eigenRaw, topRep); err != nil {
+			return nil, fmt.Errorf("normaliseer: kan %s top-level niet opnieuw unmarshal'en: %w", rep.Representatienaam, err)
+		}
 	}
 	topPlusNaam := &model.RepresentatiePlusNaam{
 		Representatie:     topRep,

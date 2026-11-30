@@ -56,6 +56,12 @@ func main() {
 		os.Exit(dbproef())
 	}
 
+	// `bitemp-go-api invarianten`: de bitemporele invarianten controleren op de database van dit
+	// register, in één alleen-lezen transactie (invarianten_cmd.go). Exit 0 = geen fouten.
+	if len(os.Args) > 1 && os.Args[1] == "invarianten" {
+		os.Exit(invariantenCommando())
+	}
+
 	fmt.Println("Bitemp Go API Project")
 	fmt.Printf("build commit: %s, build time: %s\n", commit, buildTime)
 	dropTablesEnabled := isDropTablesEnabled()
