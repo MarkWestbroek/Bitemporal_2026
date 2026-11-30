@@ -544,7 +544,10 @@ func handleRepresentatieAfvoer(ctx context.Context, tx bun.Tx, registratieID int
 		return fmt.Errorf("HANDLER: entiteit ID is geen int voor %s", representatienaam)
 	}
 
-	// Doorloop onderliggende gegevenselementen/relaties en voer die ook af (recursief)
+	// Doorloop onderliggende gegevenselementen/relaties en voer die ook af. Een hub-kind (GE- of
+	// relatiehub) neemt zijn eigen actieve _Data/_Aanvang/_Einde mee (voerActieveHubKinderenAf),
+	// zodat de compositie volledig cascadeert (ONTWERP §48; B37, common-ground 29-11-2026): een
+	// afgevoerde hub mag geen actieve kinderen houden, ook niet als de entiteit hem afvoert.
 	for _, rel := range meta.OnderliggendeGegevenselementen {
 		childMeta, ok := model.MetaRegistry.GetTypeMeta(rel.Doeltype)
 		if !ok {
@@ -577,6 +580,13 @@ func handleRepresentatieAfvoer(ctx context.Context, tx bun.Tx, registratieID int
 			if err := persisteerWijziging(ctx, tx, model.WijzigingstypeAfvoer, registratieID,
 				entiteitnaam, entiteitID, childMeta.Typenaam, childRepID, childVersie, afvoerTijdstip); err != nil {
 				return err
+			}
+			// Hub: id is de rel_id (IDKolom), entiteitIDInt de entiteit-scope.
+			if childMeta.GESubtype == model.GESubtypeHub {
+				if err := voerActieveHubKinderenAf(ctx, tx, registratieID, afvoerTijdstip,
+					entiteitnaam, entiteitID, childMeta, entiteitIDInt, id); err != nil {
+					return err
+				}
 			}
 		}
 	}

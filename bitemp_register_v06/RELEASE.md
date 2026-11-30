@@ -8,7 +8,10 @@
 
 ---
 
-## Nog niet uitgebracht (api)
+## api 0.34.0 / devloop 0.37.0 (2026-11-30)
+
+Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"). Devloop 0.37.0 is api 0.34.0 met de
+Studio van main (0.48.0 plus ongereleasede commits) en render 0.6.0.
 
 Schemawijziging: **ja, klein** — kolom `gebruiker_uitnodiging.vaste_gebruikersnaam` (de API zet hem
 zelf bij het starten, `ADD COLUMN IF NOT EXISTS`). Geen rebuild, geen extra stap.
@@ -26,6 +29,16 @@ zelf bij het starten, `ADD COLUMN IF NOT EXISTS`). Geen rebuild, geen extra stap
 - **Geen status "actief" meer bij aanmaken**: zonder status-GE geldt actief. Een "actief" zonder
   aanvang maakte blokkeren onmogelijk (422 `opvolging_zonder_aanvang`, zie studio-fix
   731e5284); bestaande accounts blokkeer je met de Studio-fix gewoon.
+
+- **Afvoer van een entiteit cascadeert door de hele compositie** (B37; common-ground 29-11,
+  INRICHTEN_VIZ). De entiteit-afvoer (`handlers/registration_helpers_generiek.go`) voerde de hubs
+  (GE's en relaties) wel af, maar niet hun `_Data`/`_Aanvang`/`_Einde`. Nu roept hij per hub
+  `voerActieveHubKinderenAf` aan, met een eigen afvoer-wijziging per kindrij (zoals een losse
+  hub-afvoer al deed). Lezen via de hub was al goed; kindtabellen rechtstreeks en tijdreizen nu
+  ook. Getest: `regressie_afvoer_cascade_test.go` (integratie; faalt zonder fix met 7 actieve
+  kindrijen) en de hele integratiesuite. **Eenmalige opruiming** van bestaande registers:
+  `scripts/sql/2026-11-30-b37-hubkinderen-afvoeren.sql` (geen schemawijziging; alleen met
+  akkoord van Mark; beproefd: oude code + script geeft dezelfde wijziging-rijen als de fix).
 
 Getest: Go-unittests (`gebruikers`), Playwright `15-studio-uitnodigen` (7), en met de echte binary
 tegen een lege database: uitnodigen met vaste naam, accepteren, hernoemen (project, toegang,
