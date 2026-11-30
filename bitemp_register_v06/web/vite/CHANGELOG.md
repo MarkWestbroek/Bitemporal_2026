@@ -21,6 +21,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Te oud voor de centrale = alleen-lezen** (30-11, stap 5): de Studio stuurt haar versie mee naar de centrale.
   Vraagt de centrale een nieuwere, dan kun je de projecten daar bekijken maar niet wijzigen; je krijgt één
   melding en het menu toont het bij het project.
+- **Gebruikers: het vinkje *naar de centrale*** (30-11, stap 6): de beheerder van een instantie geeft per
+  gebruiker de permissie om projecten op de centrale te openen. Alleen zichtbaar als de instantie aan een
+  centrale hangt.
 
 ## [studio/v0.49.0] — 2026-11-30
 

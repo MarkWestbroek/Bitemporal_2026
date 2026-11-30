@@ -19,6 +19,8 @@
  *   - naam wijzigen:     PUT /api/gebruikers/:id/gebruikersnaam (29-11; gebruikers/hernoemen.go)
  *   - uitnodigen:        POST /api/gebruikers/uitnodigingen (plan 2026-10-12): rol + projecttoegang;
  *                        de genodigde kiest zelf gebruikersnaam en wachtwoord (UitnodigingPagina)
+ *   - naar de centrale:  PUT /api/gebruikers/:id/centraal (30-11; gebruikers/centraal.go), alleen
+ *                        zichtbaar als deze instantie aan een centrale hangt
  *   - projecten:         per gebruiker "Projecten…" (16-11): leest per project GET …/toegang en schrijft
  *                        alleen de gewijzigde projecten terug met PUT …/toegang (vervangt de rijen;
  *                        vlak vóór het schrijven opnieuw gelezen, zodat andere rijen blijven staan)
@@ -30,6 +32,10 @@ import { vraagNaam, vraagBevestiging, toonMelding } from "../naamDialog.jsx";
 import { TOEKENBARE_ROLLEN as ROLLEN, ROL_UITLEG, isBeheerder } from "../../shared/rollen.js";
 import { lijstProjecten, haalToegangOp, zetToegang, metRechtVoor } from "./projectSync.js";
 import MijnTokens from "./MijnTokens.jsx";
+import { centraleToegang } from "../sync/centrale.js";
+
+/** Kan deze gebruikersnaam op de centrale bestaan? Gelijk aan de regel van de server (middleware/instantiebewijs.go). */
+export const naamKanNaarCentrale = (naam) => /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(String(naam || ""));
 const MIN_LENGTE = 10; // gelijk aan gebruikers.MinWachtwoordLengte
 
 async function api(pad, opties = {}) {
@@ -481,6 +487,13 @@ function Main() {
   const [eenmalig, setEenmalig] = useState(null); // { naam, wachtwoord }
   const [rolFormVoor, setRolFormVoor] = useState(null); // gebruiker-id
   const [projectenVoor, setProjectenVoor] = useState(null); // gebruiker-id met open "Projecten…"
+  // Hangt deze instantie aan een centrale? Dan kan de beheerder per gebruiker de permissie geven.
+  const [centrale, setCentrale] = useState(null); // { gekoppeld, instantie, centrale } of null
+  useEffect(() => {
+    let weg = false;
+    centraleToegang().then((t) => { if (!weg) setCentrale(t); });
+    return () => { weg = true; };
+  }, []);
 
   const laad = useCallback(() => {
     api("/api/auth/me").then(setIk).catch(() => setIk(null));
@@ -531,6 +544,12 @@ function Main() {
       const d = await api(`/api/gebruikers/${g.id}/wachtwoord`, { method: "PUT" });
       setEenmalig({ naam: g.gebruikersnaam, wachtwoord: d.wachtwoord });
     });
+  }
+
+  // "Mag naar de centrale" (plan 2026-11-30 Centrale server, stap 3 en 6): met de permissie geeft
+  // deze instantie de gebruiker een bewijs voor de centrale; daar heet hij naam@instantie.
+  function zetCentraal(g, toegestaan) {
+    doe(() => api(`/api/gebruikers/${g.id}/centraal`, { method: "PUT", body: JSON.stringify({ toegestaan }) }));
   }
 
   async function zetStatus(g, status) {
@@ -629,6 +648,13 @@ function Main() {
           {eenmalig && <EenmaligWachtwoord {...eenmalig} onKlaar={() => setEenmalig(null)} />}
           {fout && <p role="alert" style={{ color: "#b91c1c", fontSize: 13 }}>{fout}</p>}
 
+          {centrale?.gekoppeld && (
+            <p data-testid="centrale-uitleg-gebruikers" style={{ ...gedempt, fontSize: 12, margin: "12px 0 0" }}>
+              Deze instantie is <strong>{centrale.instantie}</strong> op de centrale{centrale.centrale ? <> ({centrale.centrale})</> : null}. Met het
+              vinkje <em>naar de centrale</em> mag een gebruiker daar projecten openen, als <code>naam@{centrale.instantie}</code>. Wat hij
+              er mag, bepaalt de centrale; weghalen werkt binnen vijf minuten.
+            </p>
+          )}
           <table style={{ width: "100%", marginTop: 14, borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ textAlign: "left", borderBottom: "1px solid var(--s-border, #e2e8f0)" }}>
@@ -652,6 +678,17 @@ function Main() {
                       {g.status_toelichting && <div style={{ ...gedempt, fontSize: 12 }}>{g.status_toelichting}</div>}
                       {!g.heeft_wachtwoord && <div style={{ color: "#b45309", fontSize: 12 }}>geen wachtwoord</div>}
                       {g.status !== "geblokkeerd" && g.rollen.length === 0 && <div style={{ color: "#b45309", fontSize: 12 }}>geen geldige rol</div>}
+                      {centrale?.gekoppeld && (
+                        <label style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 4, fontSize: 12, whiteSpace: "nowrap" }}
+                          title={naamKanNaarCentrale(g.gebruikersnaam)
+                            ? `Mag projecten op de centrale openen, als ${g.gebruikersnaam}@${centrale.instantie}. Wat hij daar mag, bepaalt de centrale.`
+                            : "Deze gebruikersnaam kan op de centrale niet bestaan (drie tot 64 letters, cijfers, punt of streepje; geen @). Wijzig eerst de naam."}>
+                          <input type="checkbox" data-testid={`centraal-${g.id}`} checked={!!g.mag_centraal}
+                            disabled={!g.mag_centraal && !naamKanNaarCentrale(g.gebruikersnaam)}
+                            onChange={(e) => zetCentraal(g, e.target.checked)} />
+                          naar de centrale
+                        </label>
+                      )}
                     </td>
                     <td style={{ padding: 6 }}>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>

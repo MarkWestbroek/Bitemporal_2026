@@ -1108,8 +1108,12 @@ onder. Het is een vangnet, geen beveiliging: de Studio meldt zelf haar versie. W
 De centrale moet deze api hebben vóórdat een instantie een Studio met stap 5 krijgt: een oudere
 centrale laat de header `X-Omnium-Studio` niet toe en de browser weigert dan elk verzoek.
 
-Nog niet gebouwd (plan, stap 6): beheerschermen. Tot dan geeft de beheerder de permissie met de
-route hierboven en staan de instanties en het minimum in omgevingsvariabelen.
+De permissie geeft de beheerder in de Studio: *Gebruikers* → het vinkje *naar de centrale* bij de
+gebruiker (stap 6, het lokale deel). Het vinkje staat er alleen als de instantie aan een centrale
+hangt, en is geblokkeerd bij een gebruikersnaam die op de centrale niet kan bestaan.
+
+Nog niet gebouwd (plan, de rest van stap 6): een scherm op de centrale voor de instanties, hun
+plafond en het minimum. Die staan in omgevingsvariabelen.
 
 ---
 

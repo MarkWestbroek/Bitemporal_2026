@@ -2976,6 +2976,9 @@ klant-centrale is een spiegel (plan §8).
     deze Studio (`X-Omnium-Studio`, uit `package.json`). Vraagt de centrale een nieuwere, dan is
     alles daar alleen-lezen: één melding, een regel in het menu bij het project, en `recht` is
     `lezen`. De stand staat in `projectSync.js` (`studioTeOudVoorCentrale()`).
+  - **Permissie geven** (stap 6, het lokale deel, gebouwd 30-11): in *Gebruikers* staat bij elke
+    gebruiker het vinkje *naar de centrale* (`PUT /api/gebruikers/:id/centraal`), alleen als de
+    instantie aan een centrale hangt. E2E `83-studio-gebruikers-centrale.spec.js`.
   - **Nog niet**: wat de eigen server met een project doet (rebuild, werkplaats, EA-import) werkt
     niet voor een project op de centrale (plan §6a).
   - Tests: `sync/centrale.test.js`, `sync/sseStroom.test.js`,

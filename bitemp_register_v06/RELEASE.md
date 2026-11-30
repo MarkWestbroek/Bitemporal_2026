@@ -23,7 +23,7 @@ variabelen verandert er niets.
   login-cookie, niet met een persoonlijk token. Configuratie: `INSTANTIE_NAAM`,
   `INSTANTIE_SLEUTEL` (geheim) en het bestaande `CENTRAAL_URL` (AUTH_DEVELOPER_GUIDE §11). De
   opstartregel noemt de instantie en haar publieke sleutel, of `FOUT` als er iets ontbreekt.
-  Nog niet: een scherm voor de permissie (stap 6).
+  De permissie geeft de beheerder in de Studio (*Gebruikers*, het vinkje *naar de centrale*).
 - **Versiebewaking op de centrale** (plan "Centrale server", stap 5; Mark 30-11). Met
   `CENTRAAL_MIN_STUDIO=0.50.0` is een Studio van een andere instantie die ouder is (of geen versie
   meestuurt) alleen-lezen: de rol telt voor dat verzoek als lezer. De centrale antwoordt met

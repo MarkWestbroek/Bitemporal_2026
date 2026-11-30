@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stappen 3 en 4 op main (30-11); stap 5 gebouwd (30-11); stap 6 open
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stappen 3, 4 en 5 op main (30-11); van stap 6 is het vinkje per gebruiker gebouwd (30-11), het scherm op de centrale is open
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -99,7 +99,7 @@ het werkbestand leesbaar is.
 | 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`, de permissie "mag naar de centrale" per gebruiker (`PUT /api/gebruikers/:id/centraal`, tabel `gebruiker_centraal`), `GET /api/centraal/toegang` en `POST /api/centraal/bewijs` (vijf minuten geldig, alleen met de login-cookie). `middleware/instantiebewijs_uitgifte.go`, `gebruikers/centraal.go` | gebouwd (30-11), keten beproefd met twee servers |
 | 4 | **Studio**: *Project → Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen, het live kanaal met `fetch`. `studio/sync/centrale.js`, `studio/sync/sseStroom.js`, routering in `studio/activities/projectSync.js` | gebouwd (30-11), beproefd in een browser met twee servers |
 | 5 | **Versiebewaking**: te oude Studio = alleen-lezen. De Studio stuurt `X-Omnium-Studio` mee; de centrale vergelijkt met `CENTRAAL_MIN_STUDIO` en topt de rol af op lezer. `middleware/studio_versiebewaking.go` | gebouwd (30-11), beproefd met twee servers |
-| 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | open |
+| 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | lokaal gebouwd (30-11): het vinkje *naar de centrale* in Gebruikers. Het scherm op de centrale is open |
 
 Stap 2 en 3 raken de api (BACKEND meekijken); stap 4 en 5 de Studio. Geen van de stappen vraagt
 een rebuild. Stap 3 en 6 vragen een kleine schemawijziging (permissie per gebruiker; later een
