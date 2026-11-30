@@ -88,6 +88,9 @@ func main() {
 		for naam := range model.MetaRegistry {
 			typen = append(typen, naam)
 		}
+		if regel := middleware.BeschrijfInstanties(); regel != "" {
+			fmt.Println(regel)
+		}
 		if regel := middleware.BeschrijfSchrijffilter(typen); regel != "" {
 			fmt.Println(regel)
 		}

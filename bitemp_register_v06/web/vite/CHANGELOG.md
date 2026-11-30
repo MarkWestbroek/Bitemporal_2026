@@ -8,7 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.49.0] — 2026-11-30
+
+Samen met render 0.6.1; hoort bij api 0.34.0 (30-11, van BACKEND).
+
 ### Toegevoegd
+- **Cedar als profiel** (25-11): Cedar-beleid lezen en schrijven als model (activiteit *Cedar*), heen en terug
+  naar Toegangsspraak, en via Toegangsspraak naar ODRL-AP-NL.
 - **Simulatie: voorwaarden in de verwachting** (24-11): naast een precieze waarde kan een scenario nu verwachten
   dat een waarde groter of kleiner is (`{"leges": {">": 100}}`), tussen twee grenzen ligt, ongelijk is, in een
   lijst staat, gevuld of leeg is, of iets bevat. De afloop, de testset en de tekening tonen het leesbaar
@@ -21,7 +27,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   bovenaan; de knop heet *Rechten opslaan*. In het uitnodigformulier staat "eigenaar: …" voluit.
 - **Gebruikersnaam wijzigen** (*Naam wijzigen…* bij een gebruiker) en **gebruikersnaam vastleggen in
   de uitnodiging** (veld *Gebruikersnaam (optioneel)*; het acceptatiescherm toont hem dan vast).
-  Vraagt de api met `PUT /api/gebruikers/:id/gebruikersnaam` (RELEASE.md, nog niet uitgebracht).
+  Vraagt api 0.34.0 (`PUT /api/gebruikers/:id/gebruikersnaam`).
 
 ### Hersteld
 - **Gebruiker blokkeren of weer actief maken** (29-11, gezien op common-ground): Gebruikers → Blokkeren gaf

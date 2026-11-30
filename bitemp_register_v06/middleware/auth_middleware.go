@@ -21,6 +21,10 @@ type JWTClaims struct {
 	// ViaToken: dit verzoek kwam binnen met een persoonlijk API-token (token.go), niet met de
 	// login-cookie. Niet in het JWT; o.a. gebruikt om met een token geen nieuwe tokens te maken.
 	ViaToken bool `json:"-"`
+	// ViaInstantie: dit verzoek kwam binnen met een instantiebewijs (instantiebewijs_toegang.go);
+	// de waarde is de naam van de instantie, en Gebruikersnaam is dan `naam@instantie`. Leeg =
+	// een account van deze server. Niet in het JWT.
+	ViaInstantie string `json:"-"`
 }
 
 const (
@@ -145,13 +149,26 @@ func JWTAuthMiddleware() gin.HandlerFunc {
 		if claims == nil {
 			claims = claimsUitToken(c.Request.Context(), BearerToken(c.GetHeader("Authorization")))
 		}
+		// De vorm naam@instantie is van gebruikers van een andere instantie. Een account van deze
+		// server met zo'n naam (aanmaken weigert hem, maar een rechtstreekse registratie niet) zou
+		// voor die gebruiker doorgaan: eigenaar van zijn branches, zijn toegangsrijen. Weiger hem.
+		if claims != nil && IsCentraalSubject(claims.Gebruikersnaam) {
+			claims = nil
+		}
+		if claims == nil {
+			// Een gebruiker van een andere instantie, op de centrale (instantiebewijs_toegang.go).
+			claims = claimsUitInstantiebewijs(c.GetHeader("Authorization"), c.Request.URL.Path, time.Now())
+		}
 		if claims == nil {
 			c.Next()
 			return
 		}
 
-		// Rol en status komen uit het register, niet uit het token (gebruiker_stand.go).
-		claims = actueleClaims(c.Request.Context(), claims)
+		// Rol en status komen uit het register, niet uit het token (gebruiker_stand.go). Een
+		// gebruiker van een andere instantie staat daar niet in: zijn rol komt uit het bewijs.
+		if claims.ViaInstantie == "" {
+			claims = actueleClaims(c.Request.Context(), claims)
+		}
 		if claims == nil {
 			c.Next()
 			return

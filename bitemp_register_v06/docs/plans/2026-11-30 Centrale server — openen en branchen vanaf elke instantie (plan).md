@@ -1,0 +1,139 @@
+# Centrale server — openen en branchen vanaf elke instantie (plan)
+
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 op main (30-11); stappen 3–6 open
+
+Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
+en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
+
+## 1. De vraag
+
+Er zijn drie instanties van Omnium: app, pf en Fundament (tijdelijk). Mark wil dat een gebruiker
+van elke instantie een model op één centrale server kan openen en er een branch van kan maken,
+als hij daar recht op heeft. Die branch blijft op de centrale. Gebruikers krijgen daarvoor naast
+een naam een instantie: de server waar ze "leven". (In de vraag heette dat "organisatie"; Mark koos
+30-11 het woord **instantie**, omdat "omgeving" al bij het uitrollen wordt gebruikt.)
+
+## 2. Keuze: openen op de centrale, niet syncen tussen servers
+
+| | Wat het is | Oordeel |
+|---|---|---|
+| A | Elke instantie synct haar projecten naar de centrale | **Niet doen.** Hetzelfde model staat dan op twee servers; botsingen tussen servers oplossen is een eigen, zwaar onderwerp. |
+| B | Elke instantie opent en bewerkt een project dat op de centrale staat | **Dit plan.** Het model staat op één plek. De instantie is de deur, niet de opslag. |
+
+B past bij het besluit van 21-11: centraal op één server, de centrale is app.
+
+## 3. Wat er al is
+
+- Een instantie kent de centrale via `CENTRAAL_URL` en `CENTRAAL_TOKEN` (`handlers/studio_centraal.go`).
+  Dat is alleen-lezen, alleen voor uitgebrachte versies, en met één token per instantie: de
+  centrale ziet de instantie, niet de persoon.
+- Samenwerken op één server: operatielog, live kanaal (SSE), werkruimte per gebruiker.
+- Branches met versiegraaf, afsplitsen en terugmergen.
+- Rechten per project op gebruikersnaam (`studio_project_toegang.subject`, `studio_projecten.eigenaar`).
+
+## 4. Ontwerp
+
+### 4.1 Instantie bij de gebruiker
+
+Op de eigen instantie verandert niets: anna blijft `anna`. Op de centrale heet zij `anna@pf`.
+Een `@` mag niet in een gewone gebruikersnaam, dus zo'n naam botst nooit met een lokaal account
+van de centrale. De tabellen voor eigenaar, toegang en werkruimte kunnen deze namen zonder
+schemawijziging aan.
+
+De naam van de instantie (`INSTANTIE_NAAM`, bv. `pf`): kleine letters, cijfers en koppeltekens.
+
+### 4.2 De instantie staat in voor haar gebruikers
+
+Geen dubbele accounts en geen wachtwoorden op de centrale. De instantie geeft een **instantiebewijs**
+af: een kort geldig, ondertekend bericht "dit is anna van pf, rol modelleur, bedoeld voor deze
+centrale". De centrale kent de publieke sleutel van elke instantie en controleert de handtekening.
+
+- Vorm: een JWT met een Ed25519-handtekening, voorvoegsel `omi_` (naast `omt_` voor persoonlijke tokens).
+- Hooguit tien minuten geldig, want een bewijs is niet in te trekken. De Studio vraagt op tijd een nieuw.
+- Gebonden aan het adres van de centrale: een bewijs voor de ene server werkt niet op een andere.
+- De centrale kent de instanties uit `CENTRAAL_INSTANTIES="pf=<sleutel>:modelleur;fundament=<sleutel>:lezer"`.
+  Een fout in die waarde betekent: geen enkele instantie wordt vertrouwd.
+
+### 4.3 Rechten in twee lagen
+
+Een lokale beheerder kan iedereen elke naam en rol geven. De centrale kan dat niet controleren en
+legt daarom een plafond op.
+
+1. **Plafond per instantie** (centrale beheerder): de hoogste rol die iemand van die instantie
+   op de centrale kan hebben. Hooguit ontwerper; bouwer en beheerder bestaan op de centrale alleen
+   als eigen account.
+2. **Recht per project** (centrale beheerder of eigenaar van het project): een toegangsrij voor
+   `anna@pf` of voor de hele instantie (`*@pf`).
+3. **Wie mag naar de centrale** (lokale beheerder): een permissie per lokale gebruiker. Zonder die
+   permissie geeft de instantie geen bewijs af. Dit is de "permissie voor de centrale server naast
+   de lokale" uit de vraag.
+
+De toegangsrij `*` (iedereen die is ingelogd) geldt op de centrale alleen voor de eigen accounts,
+niet voor gebruikers van een andere instantie.
+
+### 4.4 De Studio opent een project op de centrale
+
+De browser praat rechtstreeks met de centrale (besluit Mark 30-11), met het bewijs in de `Authorization`-header. De
+eigen instantie hoeft het verkeer dan niet door te geven (het live kanaal is een lange verbinding).
+De centrale staat de adressen van de bekende instanties toe (CORS).
+
+In de Studio: *Project → Open van de centrale…* toont de projecten waar je bij mag. Een centraal
+project draagt een herkenbaar teken in de titelbalk. Afsplitsen maakt een branch op de centrale,
+met `anna@pf` als eigenaar.
+
+### 4.5 Versieverschil tussen instanties
+
+Dit is het grootste risico. Fundament loopt soms releases achter op app. Een oudere Studio kent
+nieuwe bewerkingen of profielversies niet en zou een centraal project kunnen beschadigen.
+
+De Studio stuurt haar versie mee. De centrale vergelijkt die met de laagste versie die mag
+schrijven en biedt een te oude Studio alleen-lezen aan, met een melding. Lezen blijft werken zolang
+het werkbestand leesbaar is.
+
+## 5. Stappen
+
+| # | Stap | Stand |
+|---|---|---|
+| 1 | **Instantiebewijs**: maken, controleren, vertrouwde instanties lezen, naam op de centrale, rol aftoppen. Zuivere functies met tests; nog nergens aangesloten. `middleware/instantiebewijs.go` | op main (30-11) |
+| 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_` en maakt er `anna@pf` met de afgetopte rol van, zonder opzoeken in het register en **alleen op `/api/studio/projecten/…`**. De projectrechten kennen `anna@pf` en `*@pf`. Geen nieuwe projecten, wel branches. CORS voor de opgegeven origins, zonder cookies. Hulpprogramma `cmd/instantiesleutel`. `middleware/instantiebewijs_toegang.go` | op main (30-11), nagekeken door BACKEND |
+| 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en een eigen sleutel, de permissie "mag naar de centrale" per gebruiker, en `POST /api/centraal/bewijs`. Een klein hulpprogramma maakt het sleutelpaar. | open |
+| 4 | **Studio**: *Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen. | open |
+| 5 | **Versiebewaking**: te oude Studio = alleen-lezen. | open |
+| 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | open |
+
+Stap 2 en 3 raken de api (BACKEND meekijken); stap 4 en 5 de Studio. Geen van de stappen vraagt
+een rebuild. Stap 3 en 6 vragen een kleine schemawijziging (permissie per gebruiker; later een
+tabel voor instanties).
+
+## 6. Besluiten en open punten
+
+Besloten door Mark op 30-11:
+
+- **De centrale is app** (zoals op 22-11). De gebruikers van app zijn op de centrale dus "lokaal".
+- **Rechtstreeks**: de browser praat zelf met de centrale (§4.4).
+- **Het woord is "instantie"**, in de Studio en in de code.
+
+- **Plafond hooguit ontwerper.** Bouwer en beheerder bestaan op de centrale alleen als eigen account.
+- **Alleen branches.** Een gebruiker van een andere instantie maakt op de centrale geen nieuw
+  project; later kan dat per instantie worden toegestaan.
+
+Bij het bouwen van stap 2 erbij gekomen (bevestigd door Mark 30-11):
+
+- **Alleen de Studio-projecten.** Het bewijs geldt niet voor het register, de gebruikers, de
+  meldingen of andere routes van de centrale. Anders zou een lezer van pf het register van app
+  kunnen lezen.
+- **De rij `*` (iedereen) geldt alleen voor eigen accounts.** Voor een hele instantie is er `*@pf`.
+- **De eigenaar van een branch beheert hem volledig**, ook als dat een gebruiker van een andere
+  instantie is: verwijderen en toegang geven, ook aan `*` of een andere instantie.
+
+Aandachtspunt voor stap 4: het live kanaal (`EventSource`) kan geen `Authorization`-header
+meesturen. De Studio leest het kanaal voor een centraal project dan met `fetch` als stroom, of
+valt terug op pollen.
+
+## 7. Risico's
+
+- **Vertrouwen**: wie de sleutel van een instantie heeft, kan elke gebruiker van die instantie
+  zijn. De sleutel hoort in het geheimenbeheer van de instantie; het plafond beperkt de schade.
+- **Afhankelijkheid**: ligt de centrale plat, dan kan niemand bij de centrale modellen. Lokale
+  projecten blijven werken.
+- **Klokverschil**: een bewijs leeft kort; de centrale rekent met een halve minuut speling.

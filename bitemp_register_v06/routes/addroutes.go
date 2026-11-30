@@ -46,6 +46,12 @@ func corsMiddleware() gin.HandlerFunc {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Access-Control-Allow-Credentials", "true")
 			c.Header("Vary", "Origin")
+		} else if middleware.CentraalOriginToegestaan(origin) {
+			// De Studio van een vertrouwde instantie praat rechtstreeks met deze centrale, met een
+			// instantiebewijs in de Authorization-header. Zonder Allow-Credentials: de cookie van
+			// een account van deze server gaat vanaf dat adres niet mee.
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
 		}
 
 		if c.Request.Method == http.MethodOptions {

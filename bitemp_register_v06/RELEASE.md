@@ -8,9 +8,11 @@
 
 ---
 
-## Nog niet uitgebracht (api)
+## api 0.35.0 / devloop 0.38.0 (2026-11-30)
 
-Geen schemawijziging, geen rebuild, geen extra stap.
+Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"; het commando `invarianten`: "ja").
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**. Zonder
+de nieuwe omgevingsvariabelen (`CENTRAAL_…`) verandert er niets aan de toegang.
 
 - **Bitemporele invarianten en tijdreiscontrole in de regressiesuite** (Mark 30-11, na B37).
   Nieuw package `invarianten` (alleen lezen, generiek over de MetaRegistry): de afgeleide
@@ -28,9 +30,56 @@ Geen schemawijziging, geen rebuild, geen extra stap.
 - **`total_count` en `has_more` volgen het peilmoment** (gevonden met de tijdreiscontrole).
   `GET /full/<pad>?peiltijdstip=…` (of `?t=`) telde alle rijen die ooit geregistreerd zijn; nu
   wat er op dat moment bestond (`handlers/full_handlers.go`). Zonder peilmoment ongewijzigd.
+- **Commando `bitemp-go-api invarianten`** (Mark 30-11): dezelfde controle op een draaiend
+  register, met de database en het model van die instantie, in één alleen-lezen transactie op
+  `REPEATABLE READ`. Exit 0 = geen fouten, 1 = fouten, 2 = controle mislukt, 44 = database niet
+  bereikbaar. Zie `docs/REGRESSIETEST.md` §Invarianten en tijdreizen.
+- **De centrale aanvaardt een instantiebewijs** (plan "Centrale server", stap 1 en 2; besluiten
+  Mark 30-11). Een gebruiker van een andere instantie is op de centrale `naam@instantie`, met de
+  rol uit het bewijs, afgetopt op het plafond van de instantie (hooguit ontwerper). Alleen op
+  `/api/studio/projecten/…`; geen nieuwe projecten, wel branches. Toegang per project met het
+  subject `anna@pf` of `*@pf`; de rij `*` geldt alleen voor eigen accounts. Configuratie:
+  `CENTRAAL_INSTANTIES`, `CENTRAAL_EIGEN_URL`, `CENTRAAL_ORIGINS` (AUTH_DEVELOPER_GUIDE §11).
+  Hulpprogramma `cmd/instantiesleutel` (sleutelpaar maken, bewijs met de hand).
+  Nog niet: de instantie geeft zelf een bewijs af (stap 3) en de Studio gebruikt het (stap 4).
 
-Getest: `go test ./...`; de hele integratiesuite op een verse database; met de code van vóór
+Getest (register): `go test ./...`; de hele integratiesuite op een verse database; met de code van vóór
 B37 faalt scenario 10 op `compositie`.
+Het commando is beproefd op de testdatabase: schoon (exit 0), met een opzettelijk beschadigde
+tabel (exit 1, regel `kolom-wijziging`) en zonder database (exit 44).
+
+Getest (centrale): unittests (`middleware`, `handlers`) en met de echte binary tegen een lege database:
+lezen en schrijven met `anna@pf`, lezen via `*@pf`, geen toegang via `*`, branch met eigenaar
+`anna@pf`, 403 op een nieuw project en op uitbrengen, 401 buiten de Studio-projecten, 401 bij een
+bewijs voor een andere centrale, een gerommeld bewijs en een onbekende instantie, CORS alleen
+voor de opgegeven origin.
+
+---
+
+## studio 0.49.0 / render 0.6.1 (2026-11-30)
+
+Akkoord Mark 30-11 ("we kunnen de studio-release doen"). Hoort bij api 0.34.0 (hieronder): de
+Studio-kant van het gebruikerswerk, plus wat sinds studio 0.48.0 op main stond.
+
+- **Gebruikers**: *Naam wijzigen…*, gebruikersnaam vastleggen in de uitnodiging, *Projecten…* als
+  tabel (recht, project, eigenaar, iedereen), en blokkeren of actief maken met aanvang = vandaag
+  (gaf 422). Hernoemen en de vaste naam vragen api 0.34.0.
+- **Cedar als profiel** (25-11): lezen en schrijven, heen en terug naar Toegangsspraak, en via
+  Toegangsspraak naar ODRL-AP-NL. Twee regelsets erbij in de groep *Tussen*.
+- **Simulatie**: voorwaarden in de verwachting (groter, kleiner, tussen, in een lijst, …).
+- **V3-import op een hernoemd element** (melding FUNDAMENT 25-11) hersteld.
+- render 0.6.1: de code van studio 0.49.0 (profiel Cedar erbij). Geen wijziging in de routes; een
+  render 0.6.0 werkt ongewijzigd met deze Studio, behalve voor Cedar-diagrammen.
+
+Getest: Studio-unit 1945/1945, render-svc 49/49, e2e 224/224. Drie e2e-specs (68, 70, 76) telden
+nog 11 regelsets en geen map *Tussen*; bijgewerkt naar 13 en *Tussen* (Cedar ↔ Toegangsspraak).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.49.0` en `bitemp-render-svc:0.6.1` via `update.sh`. pf niet.
+- Fundament: frontend 0.49.0 en render 0.6.1 naast de devloop 0.37.0 van BACKEND.
+- Schemawijziging nee, rebuild uit Studio-project nee, andere stap buiten de images nee.
+
+---
 
 ## api 0.34.0 / devloop 0.37.0 (2026-11-30)
 
