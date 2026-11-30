@@ -1064,6 +1064,18 @@ Een instantie koppelen, in volgorde:
 3. Herstart beide. Op de instantie geeft de beheerder per gebruiker de permissie.
 4. Op de centrale geeft de eigenaar van een project toegang aan `anna@pf` of `*@pf`.
 
+**Op de VPS (sinds 30-11-2026).** De compose-bestanden geven de variabelen door met een lege
+standaard; de waarden staan alleen in de `.env` op de server (chmod 600), nooit in de repo:
+
+- `deploy/vps/docker-compose.vps.yml` (app, de centrale): `CENTRAAL_INSTANTIES`,
+  `CENTRAAL_EIGEN_URL`, `CENTRAAL_ORIGINS`, `CENTRAAL_MIN_STUDIO` uit `/srv/omnium/.env`;
+- `deploy/vps/docker-compose.pf.yml` (pf, een instantie): `INSTANTIE_NAAM`, `INSTANTIE_SLEUTEL`,
+  `CENTRAAL_URL`, `CENTRAAL_TOKEN` uit `/srv/omnium-pf/.env`.
+
+Pf is op 30-11-2026 aan app gekoppeld als instantie `pf` met plafond ontwerper (besluit Mark).
+Controleren: de opstartregels van beide API's (`centrale voor de instanties: …` op app,
+`instantie pf van de centrale …` op pf) moeten dezelfde publieke sleutel tonen.
+
 Bewuste keuzes (stap 3; de eerste drie bevestigd door Mark 30-11):
 
 - **De permissie is plumbing, geen registergegeven.** Tabel `gebruiker_centraal` op de hub-id van

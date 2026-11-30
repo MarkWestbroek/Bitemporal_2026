@@ -112,6 +112,13 @@ services:
       JWT_EXPIRY_HOURS: ${JWT_EXPIRY_HOURS:-24}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD ontbreekt in .env}
+      # Centrale server (docs/AUTH_DEVELOPER_GUIDE.md §11): app is de centrale en aanvaardt een
+      # instantiebewijs van de instanties in CENTRAAL_INSTANTIES ("naam=publieke sleutel:plafond;…").
+      # Waarden in /srv/omnium/.env; leeg = geen enkele instantie wordt vertrouwd.
+      CENTRAAL_INSTANTIES: "${CENTRAAL_INSTANTIES:-}"
+      CENTRAAL_EIGEN_URL: "${CENTRAAL_EIGEN_URL:-}"
+      CENTRAAL_ORIGINS: "${CENTRAAL_ORIGINS:-}"
+      CENTRAAL_MIN_STUDIO: "${CENTRAAL_MIN_STUDIO:-}"
       # OpenFTV alleen als het authz-profile draait.
       AUTHZ_PDP_ENABLED: ${AUTHZ_PDP_ENABLED:-false}
       OPENFTV_PDP_URL: http://openftv-pdp:8443
