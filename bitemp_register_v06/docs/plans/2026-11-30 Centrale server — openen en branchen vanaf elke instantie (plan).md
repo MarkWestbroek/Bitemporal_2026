@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stap 3 op main (30-11); stap 4 gebouwd (30-11); stappen 5–6 open
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stappen 3 en 4 op main (30-11); stap 5 gebouwd (30-11); stap 6 open
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -98,7 +98,7 @@ het werkbestand leesbaar is.
 | 2 | **De centrale accepteert een bewijs**: de middleware herkent `omi_` en maakt er `anna@pf` met de afgetopte rol van, zonder opzoeken in het register en **alleen op `/api/studio/projecten/…`**. De projectrechten kennen `anna@pf` en `*@pf`. Geen nieuwe projecten, wel branches. CORS voor de opgegeven origins, zonder cookies. Hulpprogramma `cmd/instantiesleutel`. `middleware/instantiebewijs_toegang.go` | op main (30-11), nagekeken door BACKEND |
 | 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`, de permissie "mag naar de centrale" per gebruiker (`PUT /api/gebruikers/:id/centraal`, tabel `gebruiker_centraal`), `GET /api/centraal/toegang` en `POST /api/centraal/bewijs` (vijf minuten geldig, alleen met de login-cookie). `middleware/instantiebewijs_uitgifte.go`, `gebruikers/centraal.go` | gebouwd (30-11), keten beproefd met twee servers |
 | 4 | **Studio**: *Project → Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen, het live kanaal met `fetch`. `studio/sync/centrale.js`, `studio/sync/sseStroom.js`, routering in `studio/activities/projectSync.js` | gebouwd (30-11), beproefd in een browser met twee servers |
-| 5 | **Versiebewaking**: te oude Studio = alleen-lezen. | open |
+| 5 | **Versiebewaking**: te oude Studio = alleen-lezen. De Studio stuurt `X-Omnium-Studio` mee; de centrale vergelijkt met `CENTRAAL_MIN_STUDIO` en topt de rol af op lezer. `middleware/studio_versiebewaking.go` | gebouwd (30-11), beproefd met twee servers |
 | 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | open |
 
 Stap 2 en 3 raken de api (BACKEND meekijken); stap 4 en 5 de Studio. Geen van de stappen vraagt
@@ -156,9 +156,28 @@ Grenzen van deze stap:
   (de laatste twee weigert de centrale op de rol). De Studio verbergt die menu-items nog niet.
 - **Gedeelde plaatjes** van een centraal project staan op de centrale, op haar adres.
 - **De MCP-server** kan er niet bij (geen bewijs met een persoonlijk token, stap 3).
-- **Geen versiebewaking** (stap 5): een oudere Studio kan een centraal project nu nog bewerken.
+- De versiebewaking is stap 5 (§6b).
 - Hetzelfde project-id op de eigen server én op de centrale kan in één browser maar één keer open
   staan; de werkkopie in de browser hoort bij het id.
+
+## 6b. Hoe stap 5 werkt
+
+De beheerder van de centrale zet `CENTRAAL_MIN_STUDIO=0.50.0`: de laagste Studio-versie die mag
+schrijven. De Studio stuurt bij elk verzoek aan de centrale haar versie mee. Is die lager, of
+ontbreekt zij, dan telt de gebruiker voor dat verzoek als **lezer**. Daaruit volgt alles: geen
+operaties, geen snapshot, geen branch, geen samenvoegen, geen toegang wijzigen, niet verwijderen.
+Lezen blijft werken. De centrale zegt in een antwoordheader welke versie nodig is; de Studio meldt
+dat één keer en toont het in het menu bij het project.
+
+- Zonder `CENTRAAL_MIN_STUDIO` is er geen bewaking. Een waarde die geen versie is, maakt alles
+  alleen-lezen (de opstartregel meldt `FOUT`).
+- De bewaking geldt alleen voor gebruikers van een andere instantie. De Studio van de centrale
+  zelf wordt met haar API uitgerold.
+- Het is een vangnet tegen ongelukken, geen beveiliging: de Studio meldt zelf haar versie.
+- Wat een lezer mag, mag een te oude Studio ook: de eigen werkruimte (tabs) bewaren en een
+  gedeeld plaatje maken. Dat raakt de inhoud van het project niet.
+- De beheerder verhoogt het minimum met de hand, als een release iets toevoegt dat een oudere
+  Studio niet aankan (een nieuwe bewerking, een hogere formaatversie van het werkbestand).
 
 ## 7. Risico's
 

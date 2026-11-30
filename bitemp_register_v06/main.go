@@ -91,6 +91,9 @@ func main() {
 		if regel := middleware.BeschrijfInstanties(); regel != "" {
 			fmt.Println(regel)
 		}
+		if regel := middleware.BeschrijfVersiebewaking(); regel != "" {
+			fmt.Println(regel)
+		}
 		if regel := middleware.BeschrijfUitgifte(); regel != "" {
 			fmt.Println(regel)
 		}

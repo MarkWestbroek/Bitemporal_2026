@@ -11,10 +11,12 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const CENTRALE = "http://centrale.voorbeeld.test";
 const BEWIJS = "omi_test-bewijs";
 const META = { id: "centraal-model-1", naam: "Centraal model", eigenaar: "mark", versie: 3, recht: "schrijven", bijgewerkt: "2026-11-30T09:00:00Z", grootte: 2048 };
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Omnium-Client", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS" };
+const CORS_BASIS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Omnium-Client, X-Omnium-Studio", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS" };
 
 /** Mockt de eigen API (toegang + bewijs) en de centrale; houdt bij wat de centrale kreeg. */
-async function mockCentrale(page, { toegestaan = true } = {}) {
+async function mockCentrale(page, { toegestaan = true, teOud = "" } = {}) {
+  // Versiebewaking (stap 5): een te oude Studio krijgt de vereiste versie in een antwoordheader.
+  const CORS = { ...CORS_BASIS, ...(teOud ? { "X-Omnium-Studio-Te-Oud": teOud, "Access-Control-Expose-Headers": "X-Omnium-Studio-Te-Oud" } : {}) };
   const gezien = [];
   let bewijzen = 0;
   await page.route("**/api/centraal/toegang", (r) =>
@@ -28,11 +30,11 @@ async function mockCentrale(page, { toegestaan = true } = {}) {
     const req = r.request();
     if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
     const url = new URL(req.url());
-    gezien.push({ methode: req.method(), pad: url.pathname, autorisatie: req.headers()["authorization"] || "" });
+    gezien.push({ methode: req.method(), pad: url.pathname, autorisatie: req.headers()["authorization"] || "", studio: req.headers()["x-omnium-studio"] || "" });
     const json = (body, status = 200) => r.fulfill({ status, headers: CORS, json: body });
-    if (url.pathname === "/api/studio/projecten") return json([META]);
+    if (url.pathname === "/api/studio/projecten") return json([teOud ? { ...META, recht: "lezen" } : META]);
     if (url.pathname === `/api/studio/projecten/${META.id}`)
-      return json({ ...META, tot_volgnummer: 0, laatste_volgnummer: 0, inhoud: { formaat: "studio-project", versie: 4, project: { id: META.id, naam: META.naam }, profielen: {} } });
+      return json({ ...META, ...(teOud ? { recht: "lezen" } : {}), tot_volgnummer: 0, laatste_volgnummer: 0, inhoud: { formaat: "studio-project", versie: 4, project: { id: META.id, naam: META.naam }, profielen: {} } });
     if (url.pathname.endsWith("/ops")) return json({ ops: [], laatste: 0, meer: false });
     if (url.pathname.endsWith("/events"))
       return r.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: 'event: presence\ndata: {"aanwezig":[{"clientId":"x","actor":"test@pf"}]}\n\n' });
@@ -94,4 +96,23 @@ test("niet gekoppeld: geen menu-item voor de centrale", async ({ page }) => {
   await page.locator('[data-tour="menu-project"]').first().click();
   await expect(page.getByText("Van server ophalen…", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Open van de centrale…", { exact: true })).toHaveCount(0);
+});
+
+test("versiebewaking: de Studio stuurt haar versie mee en meldt dat zij te oud is voor de centrale", async ({ page }) => {
+  await openStudio(page);
+  const { gezien } = await mockCentrale(page, { teOud: "99.0.0" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".studio-activitybar", { timeout: 60_000 });
+
+  await page.locator('[data-tour="menu-project"]').first().click();
+  await page.getByText("Open van de centrale…", { exact: true }).first().click();
+  const melding = page.locator(".studio-dialoog").filter({ hasText: "te oud voor de centrale" });
+  await expect(melding).toContainText("De centrale vraagt Studio 99.0.0 of nieuwer");
+  await expect(melding).toContainText("niet wijzigen");
+  // Elk verzoek aan de centrale draagt de versie van deze Studio.
+  expect(gezien.length).toBeGreaterThan(0);
+  for (const g of gezien) expect(g.studio, `${g.methode} ${g.pad}`).toMatch(/^\d+\.\d+\.\d+/);
+  // De lijst toont het project als alleen-lezen.
+  await melding.getByRole("button").first().click();
+  await expect(page.getByRole("dialog", { name: "Projecten op de centrale" }).locator(`tr[data-project-id="${META.id}"]`)).toContainText("alleen lezen");
 });

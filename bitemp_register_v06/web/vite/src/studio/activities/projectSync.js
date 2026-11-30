@@ -137,6 +137,41 @@ export class ProjectSyncFout extends Error {
 
 const PROJECT_PAD = /^\/api\/studio\/projecten(?:\/([^/?]+))?(?:[/?]|$)/;
 
+// Versiebewaking (stap 5; middleware/studio_versiebewaking.go): de Studio stuurt haar versie mee
+// naar de centrale. Is zij ouder dan de centrale toelaat, dan is alles daar alleen-lezen en zegt
+// de centrale in de antwoordheader welke versie nodig is.
+export const STUDIO_VERSIE_HEADER = "X-Omnium-Studio";
+export const STUDIO_TE_OUD_HEADER = "X-Omnium-Studio-Te-Oud";
+/** @type {string} */
+let studioVersie = typeof __APP_VERSION__ !== "undefined" ? String(__APP_VERSION__) : "";
+/** de versie die de centrale minimaal vraagt, als deze Studio te oud is; anders "" */
+let teOudMinimum = "";
+/** @type {(info: {minimaal: string, versie: string}) => void} */
+let teOudMelder = () => {};
+
+/** De versie die de centrale minimaal vraagt als deze Studio te oud is ("" = niet te oud, of nog onbekend). */
+export const studioTeOudVoorCentrale = () => teOudMinimum;
+/** Wie het de gebruiker vertelt (modellerenActivity); aangeroepen als het minimum verandert. */
+export function zetStudioTeOudMelder(fn) {
+  teOudMelder = typeof fn === "function" ? fn : () => {};
+}
+/** De headers voor een verzoek aan de centrale: het bewijs en de versie van deze Studio. */
+export function centraleHeaders(bewijs) {
+  return { Authorization: `Bearer ${bewijs}`, ...(studioVersie ? { [STUDIO_VERSIE_HEADER]: studioVersie } : {}) };
+}
+/** Verwerk het antwoord van de centrale: te oud (met de vereiste versie) of niet. */
+function noteerTeOud(resp) {
+  const min = resp?.headers?.get?.(STUDIO_TE_OUD_HEADER) || "";
+  if (min === teOudMinimum) return;
+  teOudMinimum = min;
+  if (min) teOudMelder({ minimaal: min, versie: studioVersie });
+}
+/** Voor tests: de versie van deze Studio zetten en de stand wissen. */
+export function _zetStudioVersieVoorTest(versie = "") {
+  studioVersie = versie;
+  teOudMinimum = "";
+}
+
 /** @type {(projectId: string) => boolean} */
 let centraalBepaler = () => false;
 let forceerCentrale = false;
@@ -197,7 +232,7 @@ async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
         throw new ProjectSyncFout(e?.message || String(e), e?.status || 0, null, { reden: e?.reden });
       }
       basis = bewijs.centrale;
-      extra = { Authorization: `Bearer ${bewijs.bewijs}` };
+      extra = centraleHeaders(bewijs.bewijs);
     }
     const alle = { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers, ...extra };
     try {
@@ -216,6 +251,7 @@ async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
       vergeetBewijs();
       continue;
     }
+    if (centraal) noteerTeOud(resp);
     break;
   }
   if (resp.status === 204) return null;
@@ -233,7 +269,9 @@ async function roep(pad, { methode = "GET", body, headers = {} } = {}) {
           ? "De centrale aanvaardt je bewijs niet. Vraag de beheerder of deze instantie daar bekend is."
           : "Niet ingelogd — log eerst in (rechtsboven)."
         : resp.status === 403
-          ? `Geen rechten voor deze actie${centraal ? " op de centrale" : ""}.`
+          ? centraal && teOudMinimum
+            ? `Deze Studio is te oud voor de centrale (minimaal ${teOudMinimum} nodig); je kunt daar alleen lezen.`
+            : `Geen rechten voor deze actie${centraal ? " op de centrale" : ""}.`
           : `Serverfout ${resp.status}${centraal ? " van de centrale" : ""}.`);
     throw new ProjectSyncFout(bericht, resp.status, json?.server, {
       reden: json?.reden, anderen: json?.anderen, projectId: json?.projectId, conflicten: json?.conflicten, buitenMap: json?.buitenMap, samenhang: json?.samenhang,
@@ -416,7 +454,7 @@ export function centraleEventBron(id, vanaf, clientId = "") {
   if (!naarCentrale(eventsPad(id))) return null;
   return new FetchEventBron(async ({ vers }) => {
     const bewijs = await centraalBewijs({ vers });
-    return { url: `${bewijs.centrale}${eventsPad(id, vanaf(), clientId)}`, headers: { Authorization: `Bearer ${bewijs.bewijs}` } };
+    return { url: `${bewijs.centrale}${eventsPad(id, vanaf(), clientId)}`, headers: centraleHeaders(bewijs.bewijs) };
   });
 }
 

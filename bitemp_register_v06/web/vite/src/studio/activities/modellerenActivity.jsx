@@ -73,6 +73,8 @@ import {
   eaImportTaak,
   opCentraleAls,
   zetCentraalBepaler,
+  zetStudioTeOudMelder,
+  studioTeOudVoorCentrale,
 } from "./projectSync.js";
 import { centraleToegang } from "../sync/centrale.js";
 import { versieVan, noteerProfielVersies, beoordeelProfielVersies, profielVersieMelding } from "../../diagramcore/types/profielVersie.js";
@@ -3860,6 +3862,20 @@ zetCentraalBepaler((id) => {
   return !!p.opCentrale && p.id === id;
 });
 
+// Versiebewaking (stap 5): de centrale laat een te oude Studio alleen lezen. Eén melding per
+// vereiste versie; het menu toont het daarna bij het project.
+zetStudioTeOudMelder(({ minimaal, versie }) => {
+  toonMelding({
+    titel: "Deze Studio is te oud voor de centrale",
+    tekst: [
+      `De centrale vraagt Studio ${minimaal} of nieuwer${versie ? `; dit is ${versie}` : ""}.`,
+      "Je kunt projecten op de centrale bekijken, maar niet wijzigen en er geen branch van maken. Wat je toch verandert, gaat niet naar de centrale.",
+      "Vraag de beheerder van deze instantie om de Studio bij te werken.",
+    ].join("\n\n"),
+  });
+  menuBus.emit("menu:ververs");
+});
+
 function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herkomst = null, recht = null, opCentrale = false } = {}) {
   // Projectwissel eerst: zetProject laadt de werkruimte (tabs, open mappen) van
   // dit project uit zijn eigen sleutel. Bestaat die nog niet, dan zijn de tabs
@@ -4722,6 +4738,9 @@ function menus(ctx) {
     ...projectKop(project, { mapNaam: branch ? useModellerenStore.getState().mappen?.[project.herkomst.mapId]?.naam : null }),
     items: [
       { type: "kop", label: `${project.naam} — ${syncStand}` },
+      ...(project.opCentrale && studioTeOudVoorCentrale()
+        ? [{ type: "kop", label: `Alleen lezen: de centrale vraagt Studio ${studioTeOudVoorCentrale()} of nieuwer` }]
+        : []),
       ...(branch ? [{ type: "kop", label: branchRegel }] : []),
       ...(liveAan && sync.kanaal === "verbonden" && aanwezigSamengevat().anderen
         ? [

@@ -114,3 +114,44 @@ test("centraleEventBron: alleen voor een project op de centrale", () => {
     zetCentraalBepaler(null);
   }
 });
+
+test("versiebewaking: de Studio stuurt haar versie mee en meldt één keer dat zij te oud is", async () => {
+  const { _zetStudioVersieVoorTest, zetStudioTeOudMelder, studioTeOudVoorCentrale, STUDIO_VERSIE_HEADER, STUDIO_TE_OUD_HEADER, stuurOps } = await import("./projectSync.js");
+  const meldingen = [];
+  const verzoeken = [];
+  let teOud = "0.50.0";
+  _configureerVoorTest({ basis: () => "", nu: () => 0, fetch: async () => ({ ok: true, status: 200, json: async () => ({ bewijs: "omi_b", centrale: "https://centrale.voorbeeld.test", geldig_seconden: 300 }) }) });
+  const oudeFetch = globalThis.fetch;
+  let status = 200;
+  globalThis.fetch = async (url, init) => {
+    verzoeken.push({ url, init });
+    return { ok: status < 300, status, json: async () => (status < 300 ? [] : null), headers: { get: (h) => (h === STUDIO_TE_OUD_HEADER ? teOud : null) } };
+  };
+  _zetStudioVersieVoorTest("0.49.0");
+  zetStudioTeOudMelder((info) => meldingen.push(info));
+  try {
+    await lijstCentraleProjecten();
+    assert.equal(verzoeken[0].init.headers[STUDIO_VERSIE_HEADER], "0.49.0");
+    assert.equal(studioTeOudVoorCentrale(), "0.50.0");
+    await lijstCentraleProjecten();
+    assert.deepEqual(meldingen, [{ minimaal: "0.50.0", versie: "0.49.0" }], "één melding, niet bij elk verzoek");
+    // Een weigering legt uit waarom.
+    status = 403;
+    await assert.rejects(opCentrale(() => stuurOps("p", { clientId: "c", ops: [] })), (e) => e.status === 403 && /te oud voor de centrale \(minimaal 0\.50\.0/.test(e.message));
+    // De eigen server krijgt de versie-header niet en verandert de stand niet.
+    status = 200;
+    await lijstProjecten();
+    assert.equal(verzoeken.at(-1).init.headers, undefined);
+    assert.equal(studioTeOudVoorCentrale(), "0.50.0");
+    // Niet (meer) te oud: de stand is weer leeg.
+    teOud = null;
+    await lijstCentraleProjecten();
+    assert.equal(studioTeOudVoorCentrale(), "");
+    assert.equal(meldingen.length, 1);
+  } finally {
+    globalThis.fetch = oudeFetch;
+    zetStudioTeOudMelder(null);
+    _zetStudioVersieVoorTest("");
+    _configureerVoorTest();
+  }
+});
