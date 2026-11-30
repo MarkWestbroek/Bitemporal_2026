@@ -2185,7 +2185,23 @@ beheerders hebben toch al een pf-account voor het portfolio.
   - **Lokaal getest:** de replay gaf 201, en het formulier werkt in de nieuw- en de bewerkmodus
     (via *Bewerken via*).
   - **Op pf:** de replay pas afspelen na de deploy van het model.
-- **Stap 3:** een publieke QueryDefinitie: openbaar = true, per tijdlijn, gesorteerd op volgorde.
+- ✅ **Stap 3, publieke QueryDefinitie (30-11).**
+  `replay files/registraties-replay-init-querydefinitie-publieke-mijlpalen-2026-11-30.json`:
+  - `publieke-mijlpalen` (publiek, `$tijdlijn` standaard `common-ground`);
+  - filter op `Mijlpaalplaats.openbaar = true` en de tijdlijn;
+  - `sorteer` op volgorde en dan op mijlpaaldatum (api 0.29.0+).
+
+  Lokaal getest:
+  - nu nog niets openbaar: een lege lijst;
+  - dezelfde query met `eq: false`: alle negen, in de goede volgorde;
+  - een andere tijdlijn: niets.
+- **Let op, de leespoort staat open op pf** (gezien 30-11). `openbaar` beschermt alleen de embed.
+  Een anonieme losse GraphQL-query of `GET /full/mijlpalen` leest ook de niet-openbare
+  mijlpalen. Dat geldt al voor het portfolio: niet-geaccepteerde aanmeldingen (bv. initiatief 144)
+  zijn anoniem leesbaar. `LEESTOEGANG=documenten` sluit dat, maar breekt de anonieme zoeklijsten
+  van het aanmeldformulier (organisatie, gemeente, domein, API-standaard). Eerst daar publieke
+  QueryDefinities of een open uitzondering voor referentielijsten maken, dan de poort dicht.
+  Besluit van Mark.
 - **Stap 4:** de weergavevorm "tijdlijn" als lijstweergave in een WeergaveDefinitie (velden
   aanwijzen voor datum, label, raillabel, titel, tekst, status), met als basis het HTML-ontwerp.
   Eerst testen wat Pleio toelaat bij de hoogte van een iframe (scrollen binnen de iframe op mobiel).
