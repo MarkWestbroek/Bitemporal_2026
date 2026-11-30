@@ -92,6 +92,9 @@ func TestAfvoerEntiteitCascadeertDoorHubs(t *testing.T) {
 		t.Fatalf("na de afvoer van de persoon nog %d actieve hub-kinderen: %s", na, strings.Join(details, "; "))
 	}
 
+	// De algemene invarianten (package invarianten) gelden na de afvoer ook.
+	o.controleerInvarianten(t, "de afvoer van de persoon")
+
 	// Elke afgevoerde kindrij heeft een eigen afvoer-wijziging in deze registratie.
 	var kindWijzigingen int
 	namen := make([]string, 0, len(kinderen))

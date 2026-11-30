@@ -8,11 +8,32 @@
 
 ---
 
-## Nog niet uitgebracht (api)
+## api 0.35.0 / devloop 0.38.0 (2026-11-30)
 
-Schemawijziging: **nee**. Geen rebuild, geen extra stap. Zonder de nieuwe omgevingsvariabelen
-verandert er niets.
+Akkoord Mark 30-11 ("ja, C&M&release, app wel, pf niet"; het commando `invarianten`: "ja").
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**. Zonder
+de nieuwe omgevingsvariabelen (`CENTRAAL_…`) verandert er niets aan de toegang.
 
+- **Bitemporele invarianten en tijdreiscontrole in de regressiesuite** (Mark 30-11, na B37).
+  Nieuw package `invarianten` (alleen lezen, generiek over de MetaRegistry): de afgeleide
+  kolommen opvoer/afvoer kloppen met de wijzigingen, elke wijziging wijst één rij aan, niets
+  actiefs onder een niet-actieve entiteit of hub, en meer. Draait na elk scenario van
+  `TestRegressieNpLoc`; aan het eind vraagt de suite elk eerder peilmoment opnieuw op en eist
+  hetzelfde antwoord. `TestInvariantenSlaanAan` bewijst per regel dat hij afgaat;
+  `TestInvariantenBestaandeDatabase` controleert een kopie van een echt register. Zie
+  `docs/REGRESSIETEST.md` §Invarianten en tijdreizen.
+- **Geen lege Data-rij meer bij een hub in de geneste vorm** (gevonden met de invarianten). Een
+  opvoer als `namen: [{data: [{…}]}]` maakte een lege `_Data`-rij die in dezelfde registratie
+  weer werd afgevoerd, met twee overbodige wijzigingen. De normalizer geeft de hub nu als
+  hub-struct door (`handlers/registration_normalizer.go`). De platte vorm is ongewijzigd.
+  Bestaande lege rijen blijven staan; ze zijn nooit zichtbaar geweest.
+- **`total_count` en `has_more` volgen het peilmoment** (gevonden met de tijdreiscontrole).
+  `GET /full/<pad>?peiltijdstip=…` (of `?t=`) telde alle rijen die ooit geregistreerd zijn; nu
+  wat er op dat moment bestond (`handlers/full_handlers.go`). Zonder peilmoment ongewijzigd.
+- **Commando `bitemp-go-api invarianten`** (Mark 30-11): dezelfde controle op een draaiend
+  register, met de database en het model van die instantie, in één alleen-lezen transactie op
+  `REPEATABLE READ`. Exit 0 = geen fouten, 1 = fouten, 2 = controle mislukt, 44 = database niet
+  bereikbaar. Zie `docs/REGRESSIETEST.md` §Invarianten en tijdreizen.
 - **De centrale aanvaardt een instantiebewijs** (plan "Centrale server", stap 1 en 2; besluiten
   Mark 30-11). Een gebruiker van een andere instantie is op de centrale `naam@instantie`, met de
   rol uit het bewijs, afgetopt op het plafond van de instantie (hooguit ontwerper). Alleen op
@@ -22,7 +43,12 @@ verandert er niets.
   Hulpprogramma `cmd/instantiesleutel` (sleutelpaar maken, bewijs met de hand).
   Nog niet: de instantie geeft zelf een bewijs af (stap 3) en de Studio gebruikt het (stap 4).
 
-Getest: unittests (`middleware`, `handlers`) en met de echte binary tegen een lege database:
+Getest (register): `go test ./...`; de hele integratiesuite op een verse database; met de code van vóór
+B37 faalt scenario 10 op `compositie`.
+Het commando is beproefd op de testdatabase: schoon (exit 0), met een opzettelijk beschadigde
+tabel (exit 1, regel `kolom-wijziging`) en zonder database (exit 44).
+
+Getest (centrale): unittests (`middleware`, `handlers`) en met de echte binary tegen een lege database:
 lezen en schrijven met `anna@pf`, lezen via `*@pf`, geen toegang via `*`, branch met eigenaar
 `anna@pf`, 403 op een nieuw project en op uitbrengen, 401 buiten de Studio-projecten, 401 bij een
 bewijs voor een andere centrale, een gerommeld bewijs en een onbekende instantie, CORS alleen

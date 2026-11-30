@@ -1394,7 +1394,15 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 			model.FilterSliceMaterieelGeldigOp(entities, meta, *geldigOp, peiltijdstip)
 		}
 
-		total, err := DB.NewSelect().Model(meta.Factory()).Count(c.Request.Context())
+		// Met een peiltijdstip telt total_count (en dus has_more) wat er op dat moment bestond,
+		// niet alles wat er ooit geregistreerd is: anders verandert het antwoord op een vast
+		// peilmoment met elke latere registratie (gevonden met de tijdreiscontrole van de
+		// regressiesuite, 30-11-2026).
+		telQuery := DB.NewSelect().Model(meta.Factory())
+		if peiltijdstip != nil {
+			telQuery = applyFormeleTijdFilterVoorModel(telQuery, meta.Typenaam, *peiltijdstip)
+		}
+		total, err := telQuery.Count(c.Request.Context())
 		if err != nil {
 			interneFout(c, "kon aantal "+meta.Typenaam+" niet bepalen", err)
 			return

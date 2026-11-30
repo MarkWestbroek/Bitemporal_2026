@@ -322,7 +322,10 @@ func TestRegressieNpLoc(t *testing.T) {
 	var seedLaatste int64
 	t.Run("00 seed via replay", func(t *testing.T) {
 		seedLaatste = o.met(t).seedViaReplay()
+		o.controleerInvarianten(t, "de seed")
 	})
+	bewaker := nieuweTijdreisBewaker(o)
+	bewaker.legVast(t, "de seed")
 
 	globaal := map[string]string{}
 	scenarios := laadDeclaratieveScenarios(t)
@@ -344,6 +347,13 @@ func TestRegressieNpLoc(t *testing.T) {
 			vars := nieuweDeclVars(globaal, basisVars(seedLaatste))
 			vars.zetAlle(sc.Vars)
 			o.met(t).voerDeclaratiefUit(t, sc, vars)
+			// Na elk scenario: de bitemporele invarianten op de hele database (B37, 30-11-2026).
+			o.controleerInvarianten(t, "scenario "+sc.ID)
+			bewaker.legVast(t, "scenario "+sc.ID)
 		})
 	}
+	// Het verleden verandert niet: elk vastgelegd moment geeft nog hetzelfde antwoord.
+	t.Run("99 tijdreizen: het verleden is onveranderd", func(t *testing.T) {
+		bewaker.controleer(t)
+	})
 }
