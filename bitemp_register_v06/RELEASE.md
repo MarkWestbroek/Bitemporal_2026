@@ -37,8 +37,8 @@ Uitrol:
 
 ## api 0.37.0 / devloop 0.40.0 (2026-12-01)
 
-Akkoord Mark 01-12. Devloop 0.40.0 = api 0.37.0 met de Studio van main (0.50.1 plus wat daar nog
-niet is uitgebracht).
+Akkoord Mark 01-12. Devloop 0.40.0 = api 0.37.0 met studio 0.51.0; images gebouwd vanaf 35fa03f0
+(dezelfde api-code als de tag).
 
 Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **optioneel**, het
 herstelscript hieronder voor een register dat al bestand-snapshots of hernoemde typen heeft.
