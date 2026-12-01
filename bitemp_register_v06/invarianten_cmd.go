@@ -9,7 +9,10 @@ package main
 // registraties die tijdens de controle binnenkomen geven geen valse bevindingen, en de controle
 // kan niets schrijven, ook niet per ongeluk.
 //
-// Exitcode: 0 = geen fouten (waarschuwingen mogen), 1 = minstens één fout, 2 = de controle zelf
+// Wijzigingen van vóór een modelwijziging (regel `verweesd`, en typenamen die het model niet meer
+// kent) zijn geschiedenis: ze worden gemeld maar zijn geen fout.
+//
+// Exitcode: 0 = geen fouten (waarschuwingen en geschiedenis mogen), 1 = minstens één fout, 2 = de controle zelf
 // mislukte, 44 = database niet bereikbaar.
 
 import (
@@ -53,17 +56,18 @@ func invariantenCommando() int {
 	fmt.Printf("invarianten: %d typen gecontroleerd, %d zonder tabel overgeslagen, %d controles\n",
 		len(res.Gecontroleerd), len(res.Overgeslagen), res.AantalControles)
 	if len(res.OnbekendeTypen) > 0 {
-		fmt.Printf("typen in wijziging die dit model niet kent (niet gecontroleerd): %s\n", strings.Join(res.OnbekendeTypen, ", "))
+		fmt.Printf("typen in wijziging die dit model niet kent (geschiedenis, niet gecontroleerd): %s\n", strings.Join(res.OnbekendeTypen, ", "))
 	}
 	for _, b := range res.Bevindingen {
 		fmt.Println(b)
 	}
 	fouten := len(res.Fouten())
-	waarschuwingen := len(res.Bevindingen) - fouten
+	verweesd := len(res.Verweesd())
+	waarschuwingen := len(res.Bevindingen) - fouten - verweesd
 	if fouten > 0 {
-		fmt.Printf("INVARIANTEN: %d fout(en), %d waarschuwing(en)\n", fouten, waarschuwingen)
+		fmt.Printf("INVARIANTEN: %d fout(en), %d waarschuwing(en), %d× geschiedenis van vóór een modelwijziging\n", fouten, waarschuwingen, verweesd)
 		return 1
 	}
-	fmt.Printf("INVARIANTEN OK: geen fouten, %d waarschuwing(en)\n", waarschuwingen)
+	fmt.Printf("INVARIANTEN OK: geen fouten, %d waarschuwing(en), %d× geschiedenis van vóór een modelwijziging\n", waarschuwingen, verweesd)
 	return 0
 }

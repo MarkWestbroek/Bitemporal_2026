@@ -119,6 +119,7 @@ alleen, en is generiek over de MetaRegistry: elk type met een tabel wordt gecont
 | `ongedaan` | een wijziging is ongedaan gemaakt dan en slechts dan als een ongedaanmaking naar haar registratie wijst |
 | `volgorde` | afvoer ligt niet vóór opvoer; geen afvoer zonder opvoer |
 | `compositie` | onder een niet-actieve entiteit of hub staat geen actieve rij (B37) |
+| `verweesd` | geen fout: een geldende wijziging zonder rij die een andere entiteit noemt dan waar haar type nu onder valt. Geschiedenis van vóór een modelwijziging (type verplaatst); het commando meldt ze als `GESCHIEDENIS` en telt ze apart. In de suite wel een fout |
 | `doodgeboren` | geen rij met opvoer = afvoer (nooit zichtbaar geweest). In het pakket een waarschuwing, in de suite een fout |
 
 De sleutel wijziging → rij is dezelfde als die van de engine bij een ongedaanmaking
@@ -150,6 +151,13 @@ Wat dit bij de bouw vond (opgelost in dezelfde wijziging):
   geregistreerd is; `has_more` dus ook. Nu telt hij wat er op dat moment bestond
   (`handlers/full_handlers.go`).
 - B37 zelf (api 0.34.0) wordt nu door scenario 10 bewaakt.
+- **Bestand-snapshots (01-12).** Het commando `invarianten` vond op common-ground dat
+  `RegistreerBestandSnapshot` buiten de engine om drie verkeerde wijzigingen schreef (naam in kleine
+  letters, geen entiteit, nul-tijdstip). Hersteld; `TestBestandSnapshotHoudtInvarianten` bewaakt
+  het. Herstel van bestaande rijen: `scripts/sql/2026-12-01-wijziging-typenamen-herstellen.sql`.
+- **`[afvoer=null]` in een scenario = het actieve element** (01-12): een element zonder `opvoer`
+  (een ongedaan gemaakte rij) telt niet mee. `GET /full` zonder peilmoment geeft zulke rijen wel
+  terug, in een volgorde die niet vastligt; scenario 22 faalde daardoor wisselend.
 
 **Draaien.** De hele integratiesuite (regressie, invarianten-proef, afvoer-cascade, zoektabel, …):
 

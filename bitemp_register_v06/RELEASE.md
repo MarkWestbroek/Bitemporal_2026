@@ -8,6 +8,41 @@
 
 ---
 
+## api 0.37.0 / devloop 0.40.0 (2026-12-01)
+
+Akkoord Mark 01-12. Devloop 0.40.0 = api 0.37.0 met de Studio van main (0.50.1 plus wat daar nog
+niet is uitgebracht).
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **optioneel**, het
+herstelscript hieronder voor een register dat al bestand-snapshots of hernoemde typen heeft.
+
+- **Bestand-snapshots schrijven juiste wijzigingen** (gevonden met `bitemp-go-api invarianten` op
+  common-ground, 01-12). `RegistreerBestandSnapshot` (bij elke rebuild en publicatie) schreef per
+  snapshot drie wijzigingen met een typenaam in kleine letters, zonder entiteit en met tijdstip
+  0001-01-01, terwijl er vijf rijen ontstaan. Lezen en tijdreizen merkten daar niets van, maar een
+  ongedaanmaking vond de rijen niet. Nu: één wijziging per insert, met dezelfde sleutel als de
+  registratie-engine, alles in één transactie (`handlers/bestanden_handlers.go`). Test
+  `TestBestandSnapshotHoudtInvarianten`: faalt op de oude code, en de snapshot is ongedaan te maken.
+- **Herstelscript** `scripts/sql/2026-12-01-wijziging-typenamen-herstellen.sql` (droog standaard):
+  deel A hernoemt wijzigingen van typen waarvan alleen de schrijfwijze is veranderd (de lijst staat
+  bovenin het script), deel B maakt van de oude snapshot-wijzigingen de vijf juiste. Wijzigingen van
+  typen die na een modelwijziging niet meer bestaan blijven staan (zie het volgende punt).
+- **`invarianten`: wijzigingen van vóór een modelwijziging zijn geschiedenis, geen fout** (besluit
+  Mark 01-12: laten staan). Nieuwe regel `verweesd`: een geldende wijziging zonder rij die een andere
+  entiteit noemt dan waar haar type nu onder valt (het type is in het model verplaatst). Het commando
+  toont die als `GESCHIEDENIS`, telt ze apart en geeft er exit 0 bij; typenamen die het model niet
+  meer kent stonden al apart. Een wijziging zonder rij bij de juiste entiteit blijft een fout
+  (`wijziging-rij`). In de regressiesuite is ook `verweesd` een fout: een vers register heeft ze niet.
+- **Regressiesuite: `[afvoer=null]` kiest geen ongedaan gemaakte rij meer.** Zonder peilmoment geeft
+  `GET /full` ook rijen zonder opvoer (ongedaan gemaakt) terug, in een volgorde die niet vastligt.
+  Scenario 22 koos daardoor soms de ongedaan gemaakte aanvang en faalde wisselend (01-12). De data
+  en de engine waren goed; alleen de keuze in de test is aangescherpt.
+
+Getest: `go test ./...`; de hele integratiesuite; `TestRegressieNpLoc` zes keer achter elkaar groen;
+het herstelscript op een wegwerpdatabase (droog, echt, tweede keer).
+
+---
+
 ## api 0.36.1 (2026-11-30)
 
 Akkoord Mark 30-11 (*Ready for use*: "optioneel maken"). Patch op 0.36.0; devloop-image niet opnieuw

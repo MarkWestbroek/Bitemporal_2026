@@ -38,7 +38,8 @@
 //	{"actie": "seed_admin"}                → ingebouwde actie
 //
 // JSON-paden: gepunt, met array-index (`a.0.b`) of filter (`a[veld=waarde]`,
-// `a[afvoer=null]` = eerste element waar het veld ontbreekt/null is).
+// `a[afvoer=null]` = eerste element waar het veld ontbreekt/null is; bij `afvoer` telt een
+// element zonder `opvoer`, een ongedaan gemaakte rij, niet mee).
 // Verwachtingswaarden: letterlijk, of ">0" ">=1" "<10" "<=5" "!=null" "null".
 //
 // Variabelen: {{naam}} in path, body, replay en verwachtingen. Namen die met `$`
@@ -343,6 +344,15 @@ func jsonPad(v any, pad string) (any, bool) {
 				match := false
 				if wil == "null" {
 					match = !heeft || waarde == nil
+					// `[afvoer=null]` betekent "het actieve element". Een ongedaan gemaakte rij
+					// heeft ook geen afvoer, maar ook geen opvoer meer; zonder peilmoment geeft
+					// /full die rij mee, in een volgorde die niet vastligt. Zonder deze regel
+					// koos scenario 22 soms de ongedaan gemaakte aanvang (01-12-2026).
+					if match && veld == "afvoer" {
+						if obj["opvoer"] == nil { // ontbreekt (omitempty) of null
+							match = false
+						}
+					}
 				} else {
 					match = heeft && fmt.Sprint(waarde) == wil
 				}

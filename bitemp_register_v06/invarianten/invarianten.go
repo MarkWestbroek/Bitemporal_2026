@@ -20,6 +20,9 @@
 //	volgorde          afvoer ligt niet vóór opvoer; een rij zonder opvoer heeft geen afvoer.
 //	compositie        onder een niet-actieve ouder (entiteit of hub) staat geen actieve rij.
 //	doodgeboren       een rij met opvoer = afvoer is nooit zichtbaar geweest (waarschuwing).
+//	verweesd          een wijziging zonder rij die bij een andere entiteit hoort dan waar haar
+//	                  type nu onder valt: geschiedenis van vóór een modelwijziging (een type is
+//	                  verplaatst). Geen fout en geen waarschuwing; wel gemeld.
 //
 // De sleutel wijziging → rij is dezelfde als die van de engine bij een ongedaanmaking
 // (handlers.handleRepresentatieOntOpvoer).
@@ -42,6 +45,7 @@ type Bevinding struct {
 	Aantal       int    // aantal rijen dat de regel schendt
 	Voorbeeld    string // sleutel van één geschonden rij
 	Waarschuwing bool   // true: geen fout maar wel melden
+	Verweesd     bool   // true: geschiedenis van vóór een modelwijziging; geen fout, wel melden
 	Uitleg       string
 }
 
@@ -49,6 +53,9 @@ func (b Bevinding) String() string {
 	soort := "FOUT"
 	if b.Waarschuwing {
 		soort = "LET OP"
+	}
+	if b.Verweesd {
+		soort = "GESCHIEDENIS"
 	}
 	return fmt.Sprintf("%s %s %s: %d× %s (bv. %s)", soort, b.Regel, b.Type, b.Aantal, b.Uitleg, b.Voorbeeld)
 }
@@ -62,11 +69,22 @@ type Resultaat struct {
 	AantalControles int
 }
 
-// Fouten geeft de bevindingen die geen waarschuwing zijn.
+// Fouten geeft de bevindingen die geen waarschuwing en geen verweesde geschiedenis zijn.
 func (r Resultaat) Fouten() []Bevinding {
 	var uit []Bevinding
 	for _, b := range r.Bevindingen {
-		if !b.Waarschuwing {
+		if !b.Waarschuwing && !b.Verweesd {
+			uit = append(uit, b)
+		}
+	}
+	return uit
+}
+
+// Verweesd geeft de bevindingen over wijzigingen van vóór een modelwijziging.
+func (r Resultaat) Verweesd() []Bevinding {
+	var uit []Bevinding
+	for _, b := range r.Bevindingen {
+		if b.Verweesd {
 			uit = append(uit, b)
 		}
 	}
@@ -120,6 +138,9 @@ func Controleer(ctx context.Context, db DB) (Resultaat, error) {
 	}
 	sort.SliceStable(c.res.Bevindingen, func(i, j int) bool {
 		a, b := c.res.Bevindingen[i], c.res.Bevindingen[j]
+		if a.Verweesd != b.Verweesd {
+			return !a.Verweesd
+		}
 		if a.Waarschuwing != b.Waarschuwing {
 			return !a.Waarschuwing
 		}
@@ -187,6 +208,29 @@ func hubOuder(meta model.TypeMeta) (model.TypeMeta, bool) {
 		return model.TypeMeta{}, false
 	}
 	return ouder, true
+}
+
+// entiteitenVan geeft de entiteiten waar een type nu onder valt: de entiteiten die het (of zijn
+// hub) als onderliggend gegevenselement noemen. Leeg als dat niet te bepalen is.
+func entiteitenVan(meta model.TypeMeta) []string {
+	doel := meta.Typenaam
+	if hub, ok := hubOuder(meta); ok {
+		doel = hub.Typenaam
+	}
+	var uit []string
+	for naam, e := range model.MetaRegistry {
+		if e.Metatype != model.MetatypeEntiteit {
+			continue
+		}
+		for _, rel := range e.OnderliggendeGegevenselementen {
+			if rel.Doeltype == doel || rel.Doeltype == meta.Typenaam {
+				uit = append(uit, naam)
+				break
+			}
+		}
+	}
+	sort.Strings(uit)
+	return uit
 }
 
 func (c *controleur) sleutelVoor(meta model.TypeMeta) sleutel {
@@ -334,12 +378,35 @@ func (c *controleur) controleerWijzigingen(namen []string) error {
 		if meta.Metatype == model.MetatypeEntiteit {
 			typeFilter = "w.entiteitnaam = " + lit(naam) + " AND COALESCE(w.representatienaam, '') = ''"
 		}
+		// Verweesd: geen rij, en de wijziging noemt een andere entiteit dan waar dit type nu
+		// onder valt. Dat is geschiedenis van vóór een modelwijziging (het type is verplaatst),
+		// geen fout van de engine. Een wijziging zonder entiteitnaam blijft een fout.
+		verweesd := "false"
+		if meta.Metatype != model.MetatypeEntiteit {
+			if es := entiteitenVan(meta); len(es) > 0 {
+				lits := make([]string, len(es))
+				for i, e := range es {
+					lits[i] = lit(e)
+				}
+				verweesd = "(n = 0 AND entiteitnaam <> '' AND entiteitnaam NOT IN (" + strings.Join(lits, ", ") + "))"
+			}
+		}
+		basis := fmt.Sprintf(`SELECT w.id, COALESCE(w.entiteitnaam, '') AS entiteitnaam,
+				(SELECT count(*) FROM %s r WHERE %s) AS n FROM wijziging w
+				WHERE %s AND NOT COALESCE(w.is_ongedaan_gemaakt, false)`, q(meta.Tabelnaam), s.join, typeFilter)
 		if err := c.tel("wijziging-rij", naam, "geldende wijziging wijst niet precies één rij aan", false,
-			fmt.Sprintf(`SELECT count(*), min('wijziging ' || id::text) FROM (
-				SELECT w.id, (SELECT count(*) FROM %s r WHERE %s) AS n FROM wijziging w
-				WHERE %s AND NOT COALESCE(w.is_ongedaan_gemaakt, false)) x WHERE n <> 1`,
-				q(meta.Tabelnaam), s.join, typeFilter)); err != nil {
+			`SELECT count(*), min('wijziging ' || id::text) FROM (`+basis+`) x WHERE n <> 1 AND NOT `+verweesd); err != nil {
 			return err
+		}
+		if verweesd != "false" {
+			voor := len(c.res.Bevindingen)
+			if err := c.tel("verweesd", naam, "wijziging van vóór een modelwijziging: geen rij, en een andere entiteit dan waar dit type nu onder valt", false,
+				`SELECT count(*), min('wijziging ' || id::text) FROM (`+basis+`) x WHERE `+verweesd); err != nil {
+				return err
+			}
+			if len(c.res.Bevindingen) > voor {
+				c.res.Bevindingen[len(c.res.Bevindingen)-1].Verweesd = true
+			}
 		}
 	}
 
