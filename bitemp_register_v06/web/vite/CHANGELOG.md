@@ -14,6 +14,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Inhoud-editor: zijbalk vastpinnen of automatisch verbergen, en breedte slepen** (zoals de zijpanelen van
   de Studio). Losgemaakt staat er een smalle rail; aanwijzen toont de zijbalk over de inhoud. Stand en breedte
   (180–600 px) blijven per browser bewaard.
+- **Toegang: het doel is een ArchiMate Goal** (01-12): de activiteit Toegang zoekt het doel uit de kop van een
+  beleid op als Goal in het ArchiMate-model van het project, op naam of op uuid. Staat het er niet, staat het er
+  vaker dan één keer of heeft het Goal nog geen uuid, dan staat dat als melding *Doel:* onder de tekst. De melding
+  blokkeert niets. *Koppel aan ArchiMate* kiest niet meer willekeurig bij twee Goals met dezelfde naam.
 
 ### Gerepareerd
 - **Formulier met twee inlogmiddelen** (01-12, AI-INRICHTEN, evenementenvergunning Waterstede): elke waarde
