@@ -32,7 +32,7 @@ import { vraagNaam, vraagBevestiging, toonMelding } from "../naamDialog.jsx";
 import { TOEKENBARE_ROLLEN as ROLLEN, ROL_UITLEG, isBeheerder } from "../../shared/rollen.js";
 import { lijstProjecten, haalToegangOp, zetToegang, metRechtVoor } from "./projectSync.js";
 import MijnTokens from "./MijnTokens.jsx";
-import { centraleToegang } from "../sync/centrale.js";
+import { centraleToegang, centraleInstanties } from "../sync/centrale.js";
 
 /** Kan deze gebruikersnaam op de centrale bestaan? Gelijk aan de regel van de server (middleware/instantiebewijs.go). */
 export const naamKanNaarCentrale = (naam) => /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(String(naam || ""));
@@ -495,6 +495,14 @@ function Main() {
     return () => { weg = true; };
   }, []);
 
+  // Is deze server zelf een centrale? Dan tonen we welke instanties zij vertrouwt (stap 6).
+  const [instanties, setInstanties] = useState(null); // { instanties, eigen_url, min_studio, fout } of null
+  useEffect(() => {
+    let weg = false;
+    centraleInstanties().then((d) => { if (!weg) setInstanties(d); });
+    return () => { weg = true; };
+  }, []);
+
   const laad = useCallback(() => {
     api("/api/auth/me").then(setIk).catch(() => setIk(null));
     api("/api/gebruikers")
@@ -648,6 +656,40 @@ function Main() {
           {eenmalig && <EenmaligWachtwoord {...eenmalig} onKlaar={() => setEenmalig(null)} />}
           {fout && <p role="alert" style={{ color: "#b91c1c", fontSize: 13 }}>{fout}</p>}
 
+          {(instanties?.instanties?.length > 0 || instanties?.fout) && (
+            <div data-testid="instanties-blok" style={{ ...kader, marginTop: 14, fontSize: 13 }}>
+              <strong>Instanties</strong>
+              <span style={gedempt}> — deze server is een centrale{instanties.eigen_url ? ` (${instanties.eigen_url})` : ""}</span>
+              {instanties.fout && <p role="alert" style={{ color: "#b91c1c", margin: "6px 0 0" }}>{instanties.fout}</p>}
+              {instanties.instanties.length > 0 && (
+                <table style={{ marginTop: 6, borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", ...gedempt, fontSize: 12 }}>
+                      <th style={{ padding: "2px 16px 2px 0" }}>Instantie</th><th style={{ padding: "2px 16px 2px 0" }}>Hoogste rol hier</th><th style={{ padding: "2px 0" }}>Namen in de projecttoegang</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {instanties.instanties.map((i) => (
+                      <tr key={i.naam} data-instantie={i.naam}>
+                        <td style={{ padding: "2px 16px 2px 0" }}><strong>{i.naam}</strong></td>
+                        <td style={{ padding: "2px 16px 2px 0" }}>{i.plafond}</td>
+                        <td style={{ padding: "2px 0" }}><code>naam@{i.naam}</code> of <code>*@{i.naam}</code></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p style={{ ...gedempt, fontSize: 12, margin: "6px 0 0" }}>
+                Gebruikers van een instantie staan niet in de lijst hieronder: hun eigen instantie staat voor hen in. Ze zien hier alleen
+                de Studio-projecten waarop ze toegang kregen (<em>Project → Van server ophalen… → Toegang…</em>), met hooguit de rol
+                hierboven.{" "}
+                {instanties.min_studio
+                  ? <>Een Studio ouder dan <strong>{instanties.min_studio}</strong> kan hier alleen lezen.</>
+                  : <>Er is geen laagste Studio-versie ingesteld.</>}{" "}
+                Instanties, hun rol en die versie staan in de configuratie van de server.
+              </p>
+            </div>
+          )}
           {centrale?.gekoppeld && (
             <p data-testid="centrale-uitleg-gebruikers" style={{ ...gedempt, fontSize: 12, margin: "12px 0 0" }}>
               Deze instantie is <strong>{centrale.instantie}</strong> op de centrale{centrale.centrale ? <> ({centrale.centrale})</> : null}. Met het

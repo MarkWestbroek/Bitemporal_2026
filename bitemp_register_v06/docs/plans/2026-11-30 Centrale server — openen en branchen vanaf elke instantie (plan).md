@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 en 2 uitgebracht in api 0.35.0 (30-11); stappen 3, 4 en 5 op main (30-11); van stap 6 is het vinkje per gebruiker gebouwd (30-11), het scherm op de centrale is open
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 t/m 5 en het vinkje van stap 6 uitgebracht (api 0.36.0, studio 0.50.0, 30-11); pf is aan app gekoppeld (30-11, §6c); het beheer op de centrale (rest van stap 6) is gebouwd (30-11), nog niet uitgebracht
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).
@@ -99,7 +99,7 @@ het werkbestand leesbaar is.
 | 3 | **De instantie geeft een bewijs af**: `INSTANTIE_NAAM` en `INSTANTIE_SLEUTEL`, de permissie "mag naar de centrale" per gebruiker (`PUT /api/gebruikers/:id/centraal`, tabel `gebruiker_centraal`), `GET /api/centraal/toegang` en `POST /api/centraal/bewijs` (vijf minuten geldig, alleen met de login-cookie). `middleware/instantiebewijs_uitgifte.go`, `gebruikers/centraal.go` | gebouwd (30-11), keten beproefd met twee servers |
 | 4 | **Studio**: *Project → Open van de centrale…*, werken en branchen op de centrale, het bewijs op tijd vernieuwen, het live kanaal met `fetch`. `studio/sync/centrale.js`, `studio/sync/sseStroom.js`, routering in `studio/activities/projectSync.js` | gebouwd (30-11), beproefd in een browser met twee servers |
 | 5 | **Versiebewaking**: te oude Studio = alleen-lezen. De Studio stuurt `X-Omnium-Studio` mee; de centrale vergelijkt met `CENTRAAL_MIN_STUDIO` en topt de rol af op lezer. `middleware/studio_versiebewaking.go` | gebouwd (30-11), beproefd met twee servers |
-| 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | lokaal gebouwd (30-11): het vinkje *naar de centrale* in Gebruikers. Het scherm op de centrale is open |
+| 6 | **Beheer**: op de centrale de instanties en hun plafond in een scherm (nu een omgevingsvariabele); lokaal wie naar de centrale mag. | uitgebracht (30-11): het vinkje *naar de centrale* in Gebruikers. Gebouwd (30-11): op de centrale het blok *Instanties* in Gebruikers en `naam@instantie` / *+ iedereen van …* in het toegangspaneel (`GET /api/centraal/instanties`). De instanties en hun plafond wijzig je nog in de configuratie van de server, niet in een scherm |
 
 Stap 2 en 3 raken de api (BACKEND meekijken); stap 4 en 5 de Studio. Geen van de stappen vraagt
 een rebuild. Stap 3 en 6 vragen een kleine schemawijziging (permissie per gebruiker; later een
@@ -178,6 +178,24 @@ dat één keer en toont het in het menu bij het project.
   gedeeld plaatje maken. Dat raakt de inhoud van het project niet.
 - De beheerder verhoogt het minimum met de hand, als een release iets toevoegt dat een oudere
   Studio niet aankan (een nieuwe bewerking, een hogere formaatversie van het werkbestand).
+
+## 6c. Stand van de koppeling (30-11)
+
+pf is als instantie `pf` gekoppeld aan app, de centrale, met plafond ontwerper (Mark 30-11). BACKEND
+heeft pf bijgewerkt (api 0.36.0, studio 0.50.1), het sleutelpaar op de server van pf gemaakt en de
+variabelen in de `.env` van beide servers gezet. De compose-bestanden geven ze door
+(`deploy/vps/`, AUTH_DEVELOPER_GUIDE §11).
+
+- Gecontroleerd: de opstartregels op app en pf; de CORS-regels van app voor het adres van pf; een
+  vals bewijs geeft 401.
+- Beproefd door Mark (30-11): op pf het vinkje gezet, op app toegang gegeven aan `mark@pf`, en het
+  project (Waterstede) staat op pf in *Open van de centrale…*.
+- Bevinding van die proef: op de centrale zie je `mark@pf` niet bij Gebruikers, het toegangspaneel
+  waarschuwde bij `mark@pf`, en `*@pf` was niet in te typen (een `*` wordt meteen "iedereen").
+  Daarvoor is de rest van stap 6 gebouwd.
+- `CENTRAAL_MIN_STUDIO` staat nog niet op app; Mark koos 0.50.0 (30-11), BACKEND zet het na zijn
+  eigen akkoord.
+- Fundament is niet gekoppeld.
 
 ## 7. Risico's
 

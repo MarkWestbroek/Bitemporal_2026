@@ -2979,6 +2979,12 @@ klant-centrale is een spiegel (plan §8).
   - **Permissie geven** (stap 6, het lokale deel, gebouwd 30-11): in *Gebruikers* staat bij elke
     gebruiker het vinkje *naar de centrale* (`PUT /api/gebruikers/:id/centraal`), alleen als de
     instantie aan een centrale hangt. E2E `83-studio-gebruikers-centrale.spec.js`.
+  - **Beheer op de centrale** (rest van stap 6, gebouwd 30-11): `sync/centrale.js`
+    `centraleInstanties()` leest `GET /api/centraal/instanties`. *Gebruikers* toont het blok
+    *Instanties* (naam, hoogste rol, laagste Studio-versie). Het toegangspaneel
+    (`ProjectToegang.jsx`, regels in `toegangSubject.js`) herkent `naam@instantie`, meldt een
+    instantie die niet gekoppeld is, en heeft per instantie de knop *+ iedereen van …* (`*@instantie`).
+    E2E `84-studio-centrale-instanties.spec.js`.
   - **Nog niet**: wat de eigen server met een project doet (rebuild, werkplaats, EA-import) werkt
     niet voor een project op de centrale (plan §6a).
   - Tests: `sync/centrale.test.js`, `sync/sseStroom.test.js`,
