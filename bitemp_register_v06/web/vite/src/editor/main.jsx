@@ -131,24 +131,37 @@ function InhoudStartPage() {
   );
 }
 
+/**
+ * Kale stand: `inhoud.html?kaal=1#/t/<type>` laat het zijmenu met alle typen weg en maakt de
+ * bovenbalk smal (logo + ingelogde gebruiker). Voor wie één soort gegevens bijhoudt, zoals de
+ * mijlpalen van de tijdlijn (samen met een LijstDefinitie die het formulier vastlegt). De
+ * parameter staat vóór de `#`, dus hij blijft staan bij elke navigatie binnen de HashRouter.
+ * Inloggen en rechten blijven gelijk; `?kaal=0` of weglaten = de gewone editor.
+ */
+function isKaal() {
+  const p = new URLSearchParams(window.location.search);
+  return p.has("kaal") && p.get("kaal") !== "0";
+}
+
 function EditorApp() {
   const baseUrl = detectBaseUrl();
+  const kaal = isKaal();
 
   return (
     <AuthProvider>
       <SchemaProvider baseUrl={baseUrl}>
         <AuthBeschermd vereistRol="editor">
           <div className="common-ground-theme" style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
-            {/* Top navigatiebalk */}
-            <header className="cg-editor-nav">
+            {/* Top navigatiebalk (in de kale stand smal: logo + gebruiker) */}
+            <header className={`cg-editor-nav${kaal ? " cg-editor-nav--kaal" : ""}`}>
               <img src={logoUrl} alt="Common Ground" className="cg-editor-nav__logo" />
-              <span className="cg-editor-nav__title">Register — Inhoud Editor</span>
+              {!kaal && <span className="cg-editor-nav__title">Register — Inhoud Editor</span>}
               <GebruikerBadge />
             </header>
 
-            {/* Layout: sidebar + main */}
-            <div className="cg-editor-layout">
-              <EditorNavigatie />
+            {/* Layout: sidebar + main (in de kale stand zonder sidebar) */}
+            <div className={`cg-editor-layout${kaal ? " cg-editor-layout--kaal" : ""}`}>
+              {!kaal && <EditorNavigatie />}
               <main className="cg-editor-main">
                 <Routes>
                   <Route path="/t/:typePad" element={<InhoudEditorPage />} />

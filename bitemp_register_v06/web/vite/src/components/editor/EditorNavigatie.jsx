@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { Tree } from "react-arborist";
 import { useSchema } from "../../context/SchemaContext";
@@ -108,22 +108,98 @@ function TreeNode({ node, style }) {
   );
 }
 
+/* ── Zijbalk: vastpinnen of automatisch verbergen, en breedte slepen ──
+ * Zelfde gedrag als de zijpanelen van de Studio (studio/SidePanel.jsx), in de Common Ground-stijl:
+ *   • vastgepind (standaard): de zijbalk neemt ruimte in; sleep de rechterrand voor de breedte;
+ *   • losgemaakt: alleen een smalle rail; aanwijzen toont de zijbalk als overlay over de inhoud,
+ *     die na het verlaten weer inklapt. Prettig voor wie vooral in één lijst werkt.
+ * Stand en breedte blijven per browser bewaard (localStorage). */
+const OPSLAG_VAST = "inhoud.zijbalk.vast";
+const OPSLAG_BREEDTE = "inhoud.zijbalk.breedte";
+const MIN_BREEDTE = 180;
+const MAX_BREEDTE = 600;
+const VERBERG_VERTRAGING = 350; // ms voordat de overlay weer inklapt
+
+function leesOpslag(sleutel, standaard) {
+  try {
+    const w = window.localStorage.getItem(sleutel);
+    return w == null ? standaard : JSON.parse(w);
+  } catch {
+    return standaard;
+  }
+}
+function schrijfOpslag(sleutel, waarde) {
+  try { window.localStorage.setItem(sleutel, JSON.stringify(waarde)); } catch { /* privémodus e.d. */ }
+}
+
 /**
  * EditorNavigatie — zijbalk met in-/uitklapbare boom per domein.
- * Gebruikt react-arborist met een licht thema.
+ * Gebruikt react-arborist met een licht thema. Vast te pinnen of automatisch te verbergen,
+ * en in breedte te verslepen.
  */
 export default function EditorNavigatie() {
   const { inhoudNavigatieGroepen, loading } = useSchema();
   const treeRef = useRef(null);
+  const [vast, setVast] = useState(() => leesOpslag(OPSLAG_VAST, true) !== false);
+  const [breedte, setBreedte] = useState(() => {
+    const b = Number(leesOpslag(OPSLAG_BREEDTE, 240));
+    return Number.isFinite(b) ? Math.min(MAX_BREEDTE, Math.max(MIN_BREEDTE, b)) : 240;
+  });
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const verbergTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(verbergTimer.current), []);
+  useEffect(() => { schrijfOpslag(OPSLAG_VAST, vast); if (vast) setOverlayOpen(false); }, [vast]);
+  useEffect(() => { schrijfOpslag(OPSLAG_BREEDTE, breedte); }, [breedte]);
+
+  const toon = useCallback(() => { clearTimeout(verbergTimer.current); setOverlayOpen(true); }, []);
+  const plansVerberg = useCallback(() => {
+    clearTimeout(verbergTimer.current);
+    verbergTimer.current = setTimeout(() => setOverlayOpen(false), VERBERG_VERTRAGING);
+  }, []);
+
+  const startResize = useCallback((e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = breedte;
+    const onMove = (ev) => setBreedte(Math.min(MAX_BREEDTE, Math.max(MIN_BREEDTE, startW + ev.clientX - startX)));
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, [breedte]);
 
   const treeData = useMemo(
     () => buildTree(inhoudNavigatieGroepen),
     [inhoudNavigatieGroepen]
   );
 
-  return (
-    <nav className="cg-editor-sidebar" aria-label="Registerinhoud navigatie">
-      <div className="cg-editor-sidebar__heading">Inhoud per domein</div>
+  const paneel = (overlay) => (
+    <nav
+      className={`cg-editor-sidebar${overlay ? " cg-editor-sidebar--overlay" : ""}`}
+      aria-label="Registerinhoud navigatie"
+      style={{ width: breedte }}
+      onMouseEnter={overlay ? toon : undefined}
+      onMouseLeave={overlay ? plansVerberg : undefined}
+    >
+      <div className="cg-editor-sidebar__heading cg-editor-sidebar__kop">
+        <span>Inhoud per domein</span>
+        <button
+          type="button"
+          className={`cg-editor-sidebar__pin${vast ? " is-vast" : ""}`}
+          onClick={() => setVast((v) => !v)}
+          title={vast ? "Losmaken: zijbalk automatisch verbergen" : "Vastpinnen"}
+          aria-pressed={vast}
+        >
+          {vast ? "📌" : "📍"}
+        </button>
+      </div>
       {loading && <div style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}>Schema laden…</div>}
       {!loading && inhoudNavigatieGroepen.length === 0 && (
         <div style={{ padding: "0.5rem 1rem", fontSize: "0.875rem", color: "var(--cg-donkergrijs)" }}>
@@ -139,7 +215,7 @@ export default function EditorNavigatie() {
             openByDefault={true}
             indent={16}
             rowHeight={30}
-            width="100%"
+            width={breedte - 2}
             height={window.innerHeight - 140}
             disableDrag
             disableDrop
@@ -148,6 +224,32 @@ export default function EditorNavigatie() {
           </Tree>
         </div>
       )}
+      <div
+        className="cg-editor-sidebar__splitter"
+        onMouseDown={startResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Breedte van de zijbalk"
+        title="Sleep om de breedte te veranderen"
+      />
     </nav>
+  );
+
+  if (vast) return paneel(false);
+
+  return (
+    <>
+      <div
+        className="cg-editor-rail"
+        onMouseEnter={toon}
+        onMouseLeave={plansVerberg}
+        onClick={toon}
+        title="Inhoud per domein — wijs aan om te tonen"
+      >
+        <span aria-hidden="true">›</span>
+        <span className="cg-editor-rail__label">Inhoud</span>
+      </div>
+      {overlayOpen && paneel(true)}
+    </>
   );
 }
