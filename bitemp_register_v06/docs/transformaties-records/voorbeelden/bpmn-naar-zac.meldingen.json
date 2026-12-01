@@ -1,0 +1,30 @@
+[
+  {
+    "ernst": "warning",
+    "melding": "\"Ontvankelijkheid toetsen\": beslissing \"aanvraag-ontvankelijk\" zet deze regelset niet om"
+  },
+  {
+    "ernst": "info",
+    "melding": "\"Dossierstatus Niet in behandeling\": dossierstatus \"nietInBehandeling\" vervalt voor deze engine (ZAC heeft geen dossier met een interne status; de zaakstatus loopt via de actie zaakstatus zetten)"
+  },
+  {
+    "ernst": "info",
+    "melding": "\"Zaak aanmaken\": actie zaakAanmaken vervalt voor deze engine (ZAC maakt de zaak zelf uit de productaanvraag)"
+  },
+  {
+    "ernst": "info",
+    "melding": "\"Rol aanvrager koppelen\": actie rolKoppelen vervalt voor deze engine (ZAC koppelt de initiator uit de productaanvraag)"
+  },
+  {
+    "ernst": "info",
+    "melding": "\"Documenten koppelen\": actie documentKoppelen vervalt voor deze engine (ZAC koppelt de bijlagen uit de productaanvraag)"
+  },
+  {
+    "ernst": "warning",
+    "melding": "Werpend bericht-event \"Behandeling gevraagd\" (behandeling-gevraagd): deze regelset zet het werpen van een bericht niet om"
+  },
+  {
+    "ernst": "warning",
+    "melding": "\"Beoordelingsproces bepalen\" zet procesvariabelen; dat vraagt een engine-regelset"
+  }
+]

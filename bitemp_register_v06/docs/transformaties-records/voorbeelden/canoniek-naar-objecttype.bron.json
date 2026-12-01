@@ -1,0 +1,58 @@
+{
+  "toelichting": "De keuze in het dienstmodel; het model zelf staat in bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/aanvraag/aanvraag-domein-v3.json",
+  "artefact": {
+    "identifier": "aanvraag",
+    "soort": "objecttype",
+    "formaat": "json-schema",
+    "doelcomponent": "openobject",
+    "bron": "Aanvraag",
+    "projectie": {
+      "materieel": "actueel",
+      "relaties": {
+        "AanvraagAanvrager": {
+          "als": "ingebed",
+          "naam": "aanvrager"
+        }
+      },
+      "referentielijsten": {
+        "Aanvraagtype": {
+          "als": "code",
+          "enum": false
+        }
+      }
+    },
+    "velden": [
+      "Aanvraag.AanvraagIdentificatie.aanvraagnummer",
+      "Aanvraag.AanvraagIdentificatie.aanvraagtype",
+      "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerNaam.naam",
+      "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact.email",
+      "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerKlantverwijzing.klantUrl",
+      "Aanvraag.AanvraagStatus.status",
+      "Aanvraag.AanvraagIndiening.ingediendOp",
+      "Aanvraag.AanvraagBijlage.naam",
+      "Aanvraag.AanvraagBijlage.documentUrl"
+    ],
+    "passthrough": {
+      "_toelichting": "doelspecifieke laag: letterlijk JSON Schema, niet getransformeerd",
+      "properties": {
+        "formulier": {
+          "type": "object",
+          "description": "De ingevulde formuliergegevens, vrij van vorm",
+          "additionalProperties": true
+        }
+      }
+    },
+    "metadata": {
+      "name": "aanvraag",
+      "namePlural": "aanvragen",
+      "description": "Aanvraag die een partij via de formulierservice indient; wordt gevalideerd door de valideerservice. Bijlagen staan in het documentregister.",
+      "dataClassification": "intern",
+      "maintainerOrganization": "Common Ground Lab",
+      "contactPerson": "Functioneel beheer",
+      "contactEmail": "beheer@example.org",
+      "source": "formulierservice",
+      "updateFrequency": "unknown",
+      "allowGeometry": false
+    }
+  }
+}

@@ -1,0 +1,418 @@
+{
+  "knopen": [
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.soort",
+      "aard": "veld",
+      "tekst": "soort",
+      "groep": "stap:soort-kaart",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": true,
+      "basistype": "string",
+      "datatype": "",
+      "format": "",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Bestuurderskaart, passagierskaart of instellingenkaart",
+        "basistype": "string",
+        "datatype": "",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": [
+          "bestuurder",
+          "passagier",
+          "instelling"
+        ],
+        "veldnaam": "soort",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "soort",
+        "label": "Welke kaart vraagt u aan?",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": true,
+        "waarden": [
+          {
+            "label": "Bestuurder",
+            "value": "bestuurder"
+          },
+          {
+            "label": "Passagier",
+            "value": "passagier"
+          },
+          {
+            "label": "Instelling",
+            "value": "instelling"
+          }
+        ],
+        "conditional": null
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.kenteken",
+      "aard": "veld",
+      "tekst": "kenteken",
+      "groep": "stap:soort-kaart",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "Kenteken",
+      "format": "kenteken",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Kenteken van het voertuig (alleen bij een bestuurderskaart)",
+        "basistype": "string",
+        "datatype": "Kenteken",
+        "format": "kenteken",
+        "pattern": "^[A-Z0-9]{1,3}-[A-Z0-9]{1,3}-[A-Z0-9]{1,3}$",
+        "minLength": 6,
+        "maxLength": 11,
+        "enumWaarden": null,
+        "veldnaam": "kenteken",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "kenteken",
+        "label": "Kenteken",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": false,
+        "waarden": [],
+        "conditional": {
+          "show": true,
+          "when": "soort",
+          "eq": "bestuurder"
+        }
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.rijbewijsnummer",
+      "aard": "veld",
+      "tekst": "rijbewijsnummer",
+      "groep": "stap:soort-kaart",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "Rijbewijsnummer",
+      "format": "rijbewijs-nl",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Rijbewijsnummer van de aanvrager (alleen bij een bestuurderskaart)",
+        "basistype": "string",
+        "datatype": "Rijbewijsnummer",
+        "format": "rijbewijs-nl",
+        "pattern": "^[0-9]{10}$",
+        "minLength": 10,
+        "maxLength": 10,
+        "enumWaarden": null,
+        "veldnaam": "rijbewijsnummer",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "rijbewijsnummer",
+        "label": "Rijbewijsnummer",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": true,
+        "waarden": [],
+        "conditional": {
+          "show": true,
+          "when": "soort",
+          "eq": "bestuurder"
+        }
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.eerdereKaart",
+      "aard": "veld",
+      "tekst": "eerdereKaart",
+      "groep": "stap:soort-kaart",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "boolean",
+      "datatype": "JaNee",
+      "format": "",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Had de aanvrager eerder een kaart",
+        "basistype": "boolean",
+        "datatype": "JaNee",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "eerdereKaart",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "eerdereKaart",
+        "label": "Had u eerder een gehandicaptenparkeerkaart?",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": false,
+        "waarden": [],
+        "conditional": null
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.eerderKaartnummer",
+      "aard": "veld",
+      "tekst": "eerderKaartnummer",
+      "groep": "stap:soort-kaart",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "AN40",
+      "format": "",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Kaartnummer van de eerdere kaart",
+        "basistype": "string",
+        "datatype": "AN40",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": 40,
+        "enumWaarden": null,
+        "veldnaam": "eerderKaartnummer",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "eerderKaartnummer",
+        "label": "Nummer van de eerdere kaart",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": false,
+        "waarden": [],
+        "conditional": {
+          "show": true,
+          "when": "eerdereKaart",
+          "eq": true
+        }
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.loopafstandMeter",
+      "aard": "veld",
+      "tekst": "loopafstandMeter",
+      "groep": "stap:beperking",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "integer",
+      "datatype": "Geheel",
+      "format": "int32",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Loopafstand in meters die de aanvrager met hulpmiddelen kan afleggen (criterium: ten hoogste 100 m)",
+        "basistype": "integer",
+        "datatype": "Geheel",
+        "format": "int32",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "loopafstandMeter",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "loopafstandMeter",
+        "label": "Hoeveel meter kunt u lopen, met hulpmiddelen?",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": true,
+        "waarden": [],
+        "conditional": null
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.hulpmiddel",
+      "aard": "veld",
+      "tekst": "hulpmiddel",
+      "groep": "stap:beperking",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "KorteTekst",
+      "format": "",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Hulpmiddel (rolstoel, rollator, ...)",
+        "basistype": "string",
+        "datatype": "KorteTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": 255,
+        "enumWaarden": null,
+        "veldnaam": "hulpmiddel",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "hulpmiddel",
+        "label": "Welk hulpmiddel gebruikt u?",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": false,
+        "waarden": [],
+        "conditional": null
+      }
+    },
+    {
+      "id": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.toelichting",
+      "aard": "veld",
+      "tekst": "toelichting",
+      "groep": "stap:beperking",
+      "vasteVorm": false,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "LangeTekst",
+      "format": "",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Toelichting van de aanvrager op de beperking",
+        "basistype": "string",
+        "datatype": "LangeTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "toelichting",
+        "entiteit": "Gehandicaptenparkeerkaartaanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "toelichting",
+        "label": "Toelichting op uw beperking",
+        "hulptekst": "",
+        "component": "",
+        "bestand": null,
+        "valideerVerplicht": false,
+        "waarden": [],
+        "conditional": null
+      }
+    },
+    {
+      "id": "Aanvraag.Aanvraagbijlage.documentUrl",
+      "aard": "veld",
+      "tekst": "pasfoto",
+      "groep": "stap:pasfoto",
+      "vasteVorm": true,
+      "refAls": "",
+      "heeftEnum": false,
+      "basistype": "string",
+      "datatype": "URL",
+      "format": "uri",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Verwijzing naar het document in het documentregister (Open Zaak Documenten API)",
+        "basistype": "string",
+        "datatype": "URL",
+        "format": "uri",
+        "pattern": "^https?://[^\\s]+$",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "documentUrl",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false,
+        "refAls": "",
+        "key": "pasfoto",
+        "label": "Pasfoto",
+        "hulptekst": "",
+        "component": "file",
+        "bestand": {
+          "typen": [
+            "image/jpeg",
+            "image/png"
+          ],
+          "verkleinTot": {
+            "breedte": 2000,
+            "hoogte": 2000
+          }
+        },
+        "valideerVerplicht": true,
+        "waarden": [],
+        "conditional": null
+      }
+    }
+  ],
+  "groepen": [
+    {
+      "id": "gehandicaptenparkeerkaart-aanvragen",
+      "aard": "formulier",
+      "tekst": "Gehandicaptenparkeerkaart aanvragen",
+      "groep": null,
+      "eigenschappen": {
+        "slug": "gehandicaptenparkeerkaart-aanvragen",
+        "inloggen": [
+          "digid"
+        ]
+      }
+    },
+    {
+      "id": "stap:soort-kaart",
+      "aard": "stap",
+      "tekst": "Soort kaart",
+      "groep": "gehandicaptenparkeerkaart-aanvragen",
+      "eigenschappen": {
+        "slug": "soort-kaart"
+      }
+    },
+    {
+      "id": "stap:beperking",
+      "aard": "stap",
+      "tekst": "Uw beperking",
+      "groep": "gehandicaptenparkeerkaart-aanvragen",
+      "eigenschappen": {
+        "slug": "beperking"
+      }
+    },
+    {
+      "id": "stap:pasfoto",
+      "aard": "stap",
+      "tekst": "Pasfoto",
+      "groep": "gehandicaptenparkeerkaart-aanvragen",
+      "eigenschappen": {
+        "slug": "pasfoto"
+      }
+    }
+  ],
+  "verbindingen": [],
+  "waarschuwingen": []
+}

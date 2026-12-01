@@ -1,0 +1,135 @@
+{
+  "toelichting": "De keuze in het dienstmodel; het model staat in bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/cg-test/inrichten-domeinen-v3.json",
+  "artefact": {
+    "identifier": "gehandicaptenparkeerkaart-aanvragen",
+    "soort": "formulier",
+    "formaat": "openforms-export",
+    "doelcomponent": "openforms",
+    "bron": "Gehandicaptenparkeerkaartaanvraag",
+    "naam": "Gehandicaptenparkeerkaart aanvragen",
+    "inloggen": [
+      "digid"
+    ],
+    "stappen": [
+      {
+        "naam": "Soort kaart",
+        "slug": "soort-kaart",
+        "velden": [
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.soort",
+            "key": "soort",
+            "label": "Welke kaart vraagt u aan?",
+            "verplicht": true
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.kenteken",
+            "key": "kenteken",
+            "label": "Kenteken",
+            "toonAls": {
+              "soort": "bestuurder"
+            }
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.rijbewijsnummer",
+            "key": "rijbewijsnummer",
+            "label": "Rijbewijsnummer",
+            "verplicht": true,
+            "toonAls": {
+              "soort": "bestuurder"
+            }
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.eerdereKaart",
+            "key": "eerdereKaart",
+            "label": "Had u eerder een gehandicaptenparkeerkaart?"
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.eerderKaartnummer",
+            "key": "eerderKaartnummer",
+            "label": "Nummer van de eerdere kaart",
+            "toonAls": {
+              "eerdereKaart": true
+            }
+          }
+        ]
+      },
+      {
+        "naam": "Uw beperking",
+        "slug": "beperking",
+        "velden": [
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.loopafstandMeter",
+            "key": "loopafstandMeter",
+            "label": "Hoeveel meter kunt u lopen, met hulpmiddelen?",
+            "verplicht": true
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.hulpmiddel",
+            "key": "hulpmiddel",
+            "label": "Welk hulpmiddel gebruikt u?"
+          },
+          {
+            "veld": "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagBeperking.toelichting",
+            "key": "toelichting",
+            "label": "Toelichting op uw beperking"
+          }
+        ]
+      },
+      {
+        "naam": "Pasfoto",
+        "slug": "pasfoto",
+        "velden": [
+          {
+            "veld": "Aanvraag.Aanvraagbijlage.documentUrl",
+            "key": "pasfoto",
+            "label": "Pasfoto",
+            "verplicht": true,
+            "component": "file",
+            "bestand": {
+              "typen": [
+                "image/jpeg",
+                "image/png"
+              ],
+              "verkleinTot": {
+                "breedte": 2000,
+                "hoogte": 2000
+              }
+            },
+            "_bestand": "verkleinen bij upload: Open Zaak (Documenten API) weigert een request-body boven 2,5 MB (FUNDAMENT 27-10)"
+          }
+        ]
+      }
+    ],
+    "_component": "de vorm leidt de regelset af uit het model (enum → radio, JaNee → checkbox, Geheel → number, LangeTekst → textarea); alleen bij afwijking 'component' opnemen. 'toonAls' = eenvoudige formulierlogica op keys",
+    "registratie": {
+      "objecttype": "gehandicaptenparkeerkaartaanvraag",
+      "vasteWaarden": {
+        "Aanvraag.AanvraagAanvraagtype.type.Aanvraagtypedefinitie.Aanvraagtypegegevens.code": "gehandicaptenparkeerkaart",
+        "Aanvraag.AanvraagAanvraagtype.type.Aanvraagtypedefinitie.Aanvraagtypegegevens.omschrijving": "Gehandicaptenparkeerkaart",
+        "Aanvraag.AanvraagAanvraagstatus.status": "ingediend",
+        "Aanvraag.AanvraagPartij.partijrol": "aanvrager",
+        "Aanvraag.Aanvraagbijlage.naam": "pasfoto"
+      },
+      "uitInlog": {
+        "Aanvraag.AanvraagPartij.Partij.PartijNatuurlijkPersoon.bsn": "auth_bsn (DigiD)"
+      },
+      "bijlagen": {
+        "informatieobjecttype": "Bijlage"
+      },
+      "rapport": {
+        "informatieobjecttype": "Aanvraagformulier"
+      },
+      "_rapport": "het inzendingsrapport (PDF) als document in Open Zaak; zonder dit levert Open Formulieren geen pdf_url voor de envelop",
+      "_bijlagen": "omschrijving van het informatieobjecttype in de catalogus (zaaktype); de catalogus zelf (domein, rsin) vult de uitrol per omgeving in",
+      "uitOpenFormulieren": {
+        "Aanvraag.Aanvraagidentificatie.aanvraagnummer": "public_reference"
+      },
+      "bijAfronden": {
+        "Aanvraag.Aanvraagindiening.ingediendOp": "now"
+      },
+      "_bijAfronden": "een logica-regel op de laatste stap zet de variabele op het moment van afronden (niet bij een herkansing van de registratie); besluit Mark 27-10 (weg c), later zet de ontvanger het uit completed_on (weg b)",
+      "_uitOpenFormulieren": "variabelen die Open Formulieren zelf kent: registratievariabele public_reference (inzendingskenmerk, bv. OF-2HD83V); besluit Mark 27-10, tot er een aanvraagservice is"
+    },
+    "_status": "voorzet; regelset formulier volgt (stap c). Open: machtigen (gemachtigde + subject) en de instellingenkaart (eHerkenning) als tweede inlogmiddel"
+  }
+}

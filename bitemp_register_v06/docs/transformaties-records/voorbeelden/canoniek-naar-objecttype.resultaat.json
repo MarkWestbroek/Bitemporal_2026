@@ -1,0 +1,119 @@
+{
+  "name": "aanvraag",
+  "namePlural": "aanvragen",
+  "description": "Aanvraag die een partij via de formulierservice indient; wordt gevalideerd door de valideerservice. Bijlagen staan in het documentregister.",
+  "dataClassification": "intern",
+  "maintainerOrganization": "Common Ground Lab",
+  "contactPerson": "Functioneel beheer",
+  "contactEmail": "beheer@example.org",
+  "source": "formulierservice",
+  "updateFrequency": "unknown",
+  "allowGeometry": false,
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Aanvraag",
+    "type": "object",
+    "properties": {
+      "bijlagen": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "naam": {
+              "type": "string",
+              "description": "Naam van de bijlage",
+              "maxLength": 255
+            },
+            "documentUrl": {
+              "type": "string",
+              "description": "Verwijzing naar het document in het documentregister (Open Zaak Documenten API)",
+              "format": "uri",
+              "pattern": "^https?://[^\\s]+$"
+            }
+          },
+          "required": [
+            "documentUrl",
+            "naam"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "aanvrager": {
+        "type": "object",
+        "description": "De partij die de aanvraag indient.",
+        "properties": {
+          "naam": {
+            "type": "string",
+            "description": "Naam van de aanvrager zoals opgegeven in het formulier",
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "description": "E-mailadres van de aanvrager",
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "format": "email",
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+              }
+            ]
+          },
+          "klantUrl": {
+            "type": "string",
+            "description": "Verwijzing naar de partij in Open Klant",
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "format": "uri",
+                "pattern": "^https?://[^\\s]+$"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "aanvraagnummer": {
+        "type": "string",
+        "description": "Uniek nummer dat de aanvraagservice toekent",
+        "pattern": "^[A-Z0-9-]+$",
+        "maxLength": 40
+      },
+      "aanvraagtype": {
+        "type": "string",
+        "description": "Soort aanvraag (keuzelijst Aanvraagtype)"
+      },
+      "ingediendOp": {
+        "type": "string",
+        "description": "Tijdstip waarop de aanvraag is ingediend",
+        "format": "date-time"
+      },
+      "status": {
+        "type": "string",
+        "description": "Status van de behandeling",
+        "enum": [
+          "ingediend",
+          "gevalideerd",
+          "afgekeurd",
+          "afgehandeld"
+        ]
+      },
+      "formulier": {
+        "type": "object",
+        "description": "De ingevulde formuliergegevens, vrij van vorm",
+        "additionalProperties": true
+      }
+    },
+    "required": [
+      "aanvraagnummer",
+      "aanvraagtype",
+      "aanvrager",
+      "ingediendOp",
+      "status"
+    ],
+    "additionalProperties": false
+  }
+}

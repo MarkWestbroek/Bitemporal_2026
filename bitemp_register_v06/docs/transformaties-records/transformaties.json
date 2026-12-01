@@ -1,0 +1,310 @@
+{
+  "toelichting": "Gegenereerd door scripts/transformaties-als-records.mjs; niet met de hand wijzigen. Velden volgen de entiteiten Transformatie en Transformatieversie van het inrichtingsmodel (FUNDAMENT, 25-11).",
+  "records": [
+    {
+      "transformatie": {
+        "identifier": "canoniek-naar-objecttype",
+        "naam": "Canoniek model → objecttype (JSON Schema)",
+        "omschrijving": null,
+        "bronSoorten": [
+          "entiteit",
+          "gegevenselement"
+        ],
+        "artefactsoorten": [
+          "objecttype"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.4.0",
+        "vorm": "regels",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/objecttypeRegels.js",
+        "revisie": null,
+        "codeHash": "2fc791baad4c7bc4e86630b8d4272d902cdc976c2f08d96f8995de7537fbb551",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "json-schema-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/objecttypeArtefact.js"
+          }
+        ],
+        "aantalRegels": 14,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "openobject",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": {
+        "graaf": "voorbeelden/canoniek-naar-objecttype.graaf.json",
+        "bron": "voorbeelden/canoniek-naar-objecttype.bron.json",
+        "model": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/aanvraag/aanvraag-domein-v3.json",
+        "resultaat": "voorbeelden/canoniek-naar-objecttype.resultaat.json"
+      }
+    },
+    {
+      "transformatie": {
+        "identifier": "canoniek-naar-formulier",
+        "naam": "Canoniek model → formulier (Open Formulieren)",
+        "omschrijving": "Leest ook het objecttype dat canoniek-naar-objecttype maakt.",
+        "bronSoorten": [
+          "entiteit",
+          "gegevenselement"
+        ],
+        "artefactsoorten": [
+          "formulier"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.2.0",
+        "vorm": "regels",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/formulierRegels.js",
+        "revisie": null,
+        "codeHash": "26bd5cd941585e9d14a396175e9aa6ba0cb43fedbe3117a4250e677dae390a99",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "openforms-schrijver",
+            "schrijverVersie": "0.2.0",
+            "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/formulierArtefact.js"
+          }
+        ],
+        "aantalRegels": 14,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "openforms",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": {
+        "graaf": "voorbeelden/canoniek-naar-formulier.graaf.json",
+        "bron": "voorbeelden/canoniek-naar-formulier.bron.json",
+        "model": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/cg-test/inrichten-domeinen-v3.json",
+        "resultaat": "voorbeelden/canoniek-naar-formulier.resultaat.json"
+      }
+    },
+    {
+      "transformatie": {
+        "identifier": "canoniek-naar-zaaktype",
+        "naam": "Canoniek model + e-dienst → zaaktype (Catalogi API)",
+        "omschrijving": "Leest vooral het dienstmodel (zaaktype, statussen, rollen); daarvoor heeft ModelelementSoort geen waarde.",
+        "bronSoorten": [
+          "entiteit"
+        ],
+        "artefactsoorten": [
+          "zaaktype"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.1.0",
+        "vorm": "instellingen",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/zaaktypeRegels.js",
+        "revisie": null,
+        "codeHash": "336846e603564965c3a07914c54946739ba73b69018fbd9c38e864a60912e63b",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "catalogi-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/zaaktypeArtefact.js"
+          }
+        ],
+        "aantalRegels": null,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "openzaak",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": null
+    },
+    {
+      "transformatie": {
+        "identifier": "canoniek-naar-gzac-dossier",
+        "naam": "Canoniek model + e-dienst → GZAC-dossierbundel (definitie, documentdefinitie, form.io, tabbladen, zaaktypekoppeling, processen, documentkolommen, statussen)",
+        "omschrijving": "Leest ook het dienstmodel en de BPMN-modellen (statussen, processen).",
+        "bronSoorten": [
+          "entiteit",
+          "gegevenselement",
+          "proces"
+        ],
+        "artefactsoorten": [
+          "dossierdefinitie",
+          "dossierdocumentkolommen",
+          "dossierformulier",
+          "dossierlijstkolommen",
+          "dossierprocessen",
+          "dossierschema",
+          "dossierstatussen",
+          "dossiertabbladen",
+          "dossierwidgettabbladen",
+          "dossierzaaktypelink"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.7.0",
+        "vorm": "instellingen",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/dossierRegels.js",
+        "revisie": null,
+        "codeHash": "1c71aaa9ae77f58f8464d35604977f5715ad13ab9de775172bc90a21db367a62",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "gzac-dossier-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/dossierArtefact.js"
+          }
+        ],
+        "aantalRegels": null,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "gzac",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": null
+    },
+    {
+      "transformatie": {
+        "identifier": "bpmn-naar-gzac",
+        "naam": "BPMN-profiel → uitvoerbare BPMN voor GZAC (Operaton, Camunda 7-dialect)",
+        "omschrijving": null,
+        "bronSoorten": [
+          "proces"
+        ],
+        "artefactsoorten": [
+          "bpmn",
+          "proceskoppeling"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.8.1",
+        "vorm": "instellingen",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/bpmn/bpmnGzacRegels.js",
+        "revisie": null,
+        "codeHash": "1e7cbcf5e6b7e2f9392e7a95084ceb2a150eccd86e4eb02c818447515a20936d",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "bpmn-xml-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/transformatie/bpmnXmlSchrijver.js"
+          },
+          {
+            "schrijverId": "gzac-process-link-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/bpmn/procesLinkArtefact.js"
+          }
+        ],
+        "aantalRegels": null,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "gzac",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": {
+        "bron": "voorbeelden/bpmn.bron.json",
+        "model": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/cg-test/inrichten-bpmn.bpmn-model.json",
+        "resultaat": "voorbeelden/bpmn-naar-gzac.resultaat.bpmn",
+        "meldingen": "voorbeelden/bpmn-naar-gzac.meldingen.json"
+      }
+    },
+    {
+      "transformatie": {
+        "identifier": "dmn-beslistabel",
+        "naam": "DMN-profiel → beslistabel (DMN-XML)",
+        "omschrijving": "Geen regelset als data: alleen een id en een versie; het werk zit in de schrijver.",
+        "bronSoorten": [
+          "beslistabel"
+        ],
+        "artefactsoorten": [
+          "dmn"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.1.0",
+        "vorm": "code",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/dmn-drd/dmnArtefact.js",
+        "revisie": null,
+        "codeHash": null,
+        "codeHashOver": null,
+        "schrijvers": [
+          {
+            "schrijverId": "dmn-xml-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/transformatie/dmnXmlSchrijver.js"
+          }
+        ],
+        "aantalRegels": null,
+        "status": "actief",
+        "componenten": [
+          {
+            "component": "gzac",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": null
+    },
+    {
+      "transformatie": {
+        "identifier": "bpmn-naar-zac",
+        "naam": "BPMN-profiel → uitvoerbare BPMN voor ZAC (PodiumD, Flowable)",
+        "omschrijving": "Proef (24-11): niet in de Studio te kiezen, niet op ZAC beproefd, nog niet op main. De componentnaam zac is een aanname.",
+        "bronSoorten": [
+          "proces"
+        ],
+        "artefactsoorten": [
+          "bpmn"
+        ]
+      },
+      "versie": {
+        "versienummer": "0.1.0",
+        "vorm": "instellingen",
+        "verwijzing": null,
+        "pad": "bitemp_register_v06/web/vite/src/diagramprofielen/bpmn/bpmnZacRegels.js",
+        "revisie": null,
+        "codeHash": "191e5f13127a2b8435090f29bb95cf43ffeb6172fedf182e25d372e60e29c08b",
+        "codeHashOver": "de regelset als JSON (JCS, sha-256)",
+        "schrijvers": [
+          {
+            "schrijverId": "bpmn-xml-schrijver",
+            "schrijverVersie": "0.1.0",
+            "pad": "bitemp_register_v06/web/vite/src/transformatie/bpmnXmlSchrijver.js"
+          }
+        ],
+        "aantalRegels": null,
+        "status": "proef",
+        "componenten": [
+          {
+            "component": "zac",
+            "versieRange": null
+          }
+        ]
+      },
+      "voorbeeld": {
+        "bron": "voorbeelden/bpmn.bron.json",
+        "model": "bitemp_register_v06/web/vite/src/diagramprofielen/canoniek-uml/fixtures/cg-test/inrichten-bpmn.bpmn-model.json",
+        "resultaat": "voorbeelden/bpmn-naar-zac.resultaat.bpmn",
+        "meldingen": "voorbeelden/bpmn-naar-zac.meldingen.json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,482 @@
+{
+  "knopen": [
+    {
+      "id": "Aanvraag.AanvraagIdentificatie.aanvraagnummer",
+      "aard": "veld",
+      "tekst": "aanvraagnummer",
+      "groep": "Aanvraag.AanvraagIdentificatie",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Uniek nummer dat de aanvraagservice toekent",
+        "basistype": "string",
+        "datatype": "Aanvraagnummer",
+        "format": "",
+        "pattern": "^[A-Z0-9-]+$",
+        "minLength": null,
+        "maxLength": 40,
+        "enumWaarden": null,
+        "veldnaam": "aanvraagnummer",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagIdentificatie.aanvraagtype",
+      "aard": "veld",
+      "tekst": "aanvraagtype",
+      "groep": "Aanvraag.AanvraagIdentificatie",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Soort aanvraag (keuzelijst Aanvraagtype)",
+        "basistype": "string",
+        "datatype": "",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "refNaar": "Aanvraagtype",
+        "refAls": "code",
+        "veldnaam": "aanvraagtype",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagIndiening.ingediendOp",
+      "aard": "veld",
+      "tekst": "ingediendOp",
+      "groep": "Aanvraag.AanvraagIndiening",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Tijdstip waarop de aanvraag is ingediend",
+        "basistype": "string",
+        "datatype": "DatumTijd",
+        "format": "date-time",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "ingediendOp",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagIndiening.toelichting",
+      "aard": "veld",
+      "tekst": "toelichting",
+      "groep": "Aanvraag.AanvraagIndiening",
+      "eigenschappen": {
+        "geselecteerd": false,
+        "verplicht": false,
+        "beschrijving": "Toelichting van de aanvrager bij de aanvraag",
+        "basistype": "string",
+        "datatype": "LangeTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "toelichting",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": false,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagStatus.status",
+      "aard": "veld",
+      "tekst": "status",
+      "groep": "Aanvraag.AanvraagStatus",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Status van de behandeling",
+        "basistype": "string",
+        "datatype": "",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": [
+          "ingediend",
+          "gevalideerd",
+          "afgekeurd",
+          "afgehandeld"
+        ],
+        "veldnaam": "status",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagStatus.reden",
+      "aard": "veld",
+      "tekst": "reden",
+      "groep": "Aanvraag.AanvraagStatus",
+      "eigenschappen": {
+        "geselecteerd": false,
+        "verplicht": false,
+        "beschrijving": "Reden bij de statuswijziging (bv. bij afkeuring)",
+        "basistype": "string",
+        "datatype": "LangeTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "reden",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": false,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagBijlage.naam",
+      "aard": "veld",
+      "tekst": "naam",
+      "groep": "Aanvraag.AanvraagBijlage",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Naam van de bijlage",
+        "basistype": "string",
+        "datatype": "KorteTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": 255,
+        "enumWaarden": null,
+        "veldnaam": "naam",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagBijlage.documentUrl",
+      "aard": "veld",
+      "tekst": "documentUrl",
+      "groep": "Aanvraag.AanvraagBijlage",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Verwijzing naar het document in het documentregister (Open Zaak Documenten API)",
+        "basistype": "string",
+        "datatype": "URL",
+        "format": "uri",
+        "pattern": "^https?://[^\\s]+$",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "documentUrl",
+        "entiteit": "Aanvraag",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerNaam.naam",
+      "aard": "veld",
+      "tekst": "naam",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerNaam",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": true,
+        "beschrijving": "Naam van de aanvrager zoals opgegeven in het formulier",
+        "basistype": "string",
+        "datatype": "KorteTekst",
+        "format": "",
+        "pattern": "",
+        "minLength": null,
+        "maxLength": 255,
+        "enumWaarden": null,
+        "veldnaam": "naam",
+        "entiteit": "Aanvrager",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": true
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact.email",
+      "aard": "veld",
+      "tekst": "email",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "E-mailadres van de aanvrager",
+        "basistype": "string",
+        "datatype": "Emailadres",
+        "format": "email",
+        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "email",
+        "entiteit": "Aanvrager",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": true
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact.telefoonnummer",
+      "aard": "veld",
+      "tekst": "telefoonnummer",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact",
+      "eigenschappen": {
+        "geselecteerd": false,
+        "verplicht": false,
+        "beschrijving": "Telefoonnummer van de aanvrager",
+        "basistype": "string",
+        "datatype": "Telefoonnummer",
+        "format": "phone",
+        "pattern": "^[+0-9][0-9\\s\\-()]{6,20}$",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "telefoonnummer",
+        "entiteit": "Aanvrager",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": false,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": true
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerKlantverwijzing.klantUrl",
+      "aard": "veld",
+      "tekst": "klantUrl",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerKlantverwijzing",
+      "eigenschappen": {
+        "geselecteerd": true,
+        "verplicht": false,
+        "beschrijving": "Verwijzing naar de partij in Open Klant",
+        "basistype": "string",
+        "datatype": "URL",
+        "format": "uri",
+        "pattern": "^https?://[^\\s]+$",
+        "minLength": null,
+        "maxLength": null,
+        "enumWaarden": null,
+        "veldnaam": "klantUrl",
+        "entiteit": "Aanvrager",
+        "referentielijst": false,
+        "sleutel": false
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false,
+      "inDoel": true
+    }
+  ],
+  "groepen": [
+    {
+      "id": "Aanvraag",
+      "aard": "wortel",
+      "tekst": "Aanvraag",
+      "groep": null,
+      "eigenschappen": {
+        "beschrijving": "Eén aanvraag die een partij via de formulierservice indient: identificatie, indiening, status (met geschiedenis) en bijlagen in het documentregister.",
+        "materieel": "actueel",
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagIdentificatie",
+      "aard": "ge",
+      "tekst": "AanvraagIdentificatie",
+      "groep": "Aanvraag",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvraag_identificaties",
+        "beschrijving": "Uniek aanvraagnummer (toegekend door de aanvraagservice) en het aanvraagtype.",
+        "materieel": false,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagIndiening",
+      "aard": "ge",
+      "tekst": "AanvraagIndiening",
+      "groep": "Aanvraag",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvraag_indieningen",
+        "beschrijving": "Wanneer en met welke toelichting de aanvraag is ingediend.",
+        "materieel": false,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagStatus",
+      "aard": "ge",
+      "tekst": "AanvraagStatus",
+      "groep": "Aanvraag",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvraag_statussen",
+        "beschrijving": "Status van de behandeling. Materieel: elke statuswijziging is een nieuwe geldigheid, zodat de statusgeschiedenis bevraagbaar is.",
+        "materieel": true,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagBijlage",
+      "aard": "ge",
+      "tekst": "AanvraagBijlage",
+      "groep": "Aanvraag",
+      "eigenschappen": {
+        "meervoudig": true,
+        "meervoud": "bijlagen",
+        "beschrijving": "Bijlage bij de aanvraag: naam en verwijzing naar het document in het documentregister (Documenten API). Gegevenselement, geen entiteit: een bijlage bestaat niet los van zijn aanvraag.",
+        "materieel": true,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": true,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager",
+      "aard": "relatie-ingebed",
+      "tekst": "aanvrager",
+      "groep": "Aanvraag",
+      "eigenschappen": {
+        "verplicht": true,
+        "meervoudig": false,
+        "beschrijving": "De partij die de aanvraag indient.",
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager",
+      "aard": "doel",
+      "tekst": "aanvrager",
+      "groep": "Aanvraag.AanvraagAanvrager",
+      "eigenschappen": {
+        "metVelden": false,
+        "beschrijving": "De partij die een aanvraag indient. Eigen entiteit (niet ingebed in de aanvraag), zodat een partij meerdere aanvragen kan doen en de verwijzing naar Open Klant één keer bestaat.",
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerNaam",
+      "aard": "ge",
+      "tekst": "AanvragerNaam",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvrager_namen",
+        "beschrijving": "Naam zoals opgegeven in het formulier.",
+        "materieel": true,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerContact",
+      "aard": "ge",
+      "tekst": "AanvragerContact",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvrager_contacten",
+        "beschrijving": "Contactgegevens uit het formulier.",
+        "materieel": true,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    },
+    {
+      "id": "Aanvraag.AanvraagAanvrager.Aanvrager.AanvragerKlantverwijzing",
+      "aard": "ge",
+      "tekst": "AanvragerKlantverwijzing",
+      "groep": "Aanvraag.AanvraagAanvrager.Aanvrager",
+      "eigenschappen": {
+        "meervoudig": false,
+        "meervoud": "aanvrager_klantverwijzingen",
+        "beschrijving": "Verwijzing naar de partij in Open Klant (Klantinteracties API), zodra die gekoppeld is.",
+        "materieel": false,
+        "geselecteerd": true
+      },
+      "geselecteerd": true,
+      "meervoudig": false,
+      "metVelden": false
+    }
+  ],
+  "verbindingen": [],
+  "waarschuwingen": []
+}
