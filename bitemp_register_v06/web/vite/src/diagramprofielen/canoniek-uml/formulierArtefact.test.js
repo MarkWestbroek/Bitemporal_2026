@@ -256,3 +256,38 @@ test("aanvraagformulier (zonder registratie) tegen de golden file: precies deze 
     "formSteps.json aanvragerNaam/validate/maxLength",
   ]);
 });
+
+// Twee waarden uit de inlog (AI-INRICHTEN 01-12, evenementenvergunning Waterstede):
+// elk een eigen regel met de eigen variabele, het BSN van de envelop altijd uit
+// auth_bsn, en een uitkomst die niet afhangt van de sleutelvolgorde in uitInlog.
+async function gpkMetTweeInlog(volgorde) {
+  const edienst = lees("cg-test/gpk-edienst.json");
+  const formulier = edienst.artefacten.find((a) => a.identifier === "gehandicaptenparkeerkaart-aanvragen");
+  formulier.inloggen = ["eherkenning", "digid"];
+  const waarden = {
+    "Aanvraag.AanvraagPartij.Partij.PartijMaatschappelijkeActiviteit.kvkNummer": "auth_kvk (eHerkenning)",
+    "Aanvraag.AanvraagPartij.Partij.PartijNatuurlijkPersoon.bsn": "auth_bsn (DigiD)",
+  };
+  const sleutels = volgorde === "kvk-eerst" ? Object.keys(waarden) : Object.keys(waarden).reverse();
+  formulier.registratie.uitInlog = Object.fromEntries(sleutels.map((k) => [k, waarden[k]]));
+  const objecttype = (await maakObjecttypeArtefact({ modelBestand, edienst, identifier: "gehandicaptenparkeerkaartaanvraag", datatypen, sha256Hex })).artefact;
+  return maakFormulierArtefact({ modelBestand, edienst, identifier: "gehandicaptenparkeerkaart-aanvragen", datatypen, referentielijsten, objecttype, peiltijdstip: "2026-10-27T12:00:00Z", sha256Hex });
+}
+
+test("twee waarden uit de inlog: eigen variabelen, BSN in de envelop uit auth_bsn, volgorde-onafhankelijk", async () => {
+  const kvkEerst = await gpkMetTweeInlog("kvk-eerst");
+  const o = kvkEerst.artefact.artefactInhoud.payload["forms.json"][0].registration_backends[0].options;
+  const naar = {};
+  for (const m of o.variables_mapping) (naar[m.variable_key] ??= []).push(m.target_path);
+  assert.deepEqual(naar.auth_bsn, [["data", "partijen", 0, "partij", "bsn"], ["bsn"]]);
+  assert.equal(naar.auth_kvk.length, 1);
+  assert.equal(naar.auth_kvk[0].at(-1), "kvkNummer");
+  assert.deepEqual(o.auth_attribute_path, ["data", "partijen", 0, "partij", "bsn"]);
+  const melding = kvkEerst.diagnostics.find((d) => d.code === "FRM-INLOG");
+  assert.ok(melding && /auth_bsn, auth_kvk/.test(melding.message) && /lege tekst/.test(melding.message));
+  // Beide inlogregels in de trace.
+  assert.equal(kvkEerst.artefact.traceregels.filter((t) => t.regel === "Registratie: waarde uit de inlog (e-dienstmodel)").length, 2);
+  // Andere sleutelvolgorde, zelfde formulier.
+  const bsnEerst = await gpkMetTweeInlog("bsn-eerst");
+  assert.equal(bsnEerst.artefact.artefactInhoud.payloadHash, kvkEerst.artefact.artefactInhoud.payloadHash);
+});

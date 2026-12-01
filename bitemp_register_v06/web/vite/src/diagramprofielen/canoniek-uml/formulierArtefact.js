@@ -114,7 +114,7 @@ export async function maakFormulierArtefact({
   // De registratie hoort ook in de trace: per component de mapping, per vaste
   // waarde de variabele, en het pad voor de BSN uit de inlog.
   for (const r of registratie ? aansluiting.filter((a) => a.objectPad) : []) {
-    const sleutel = { component: `mapping:${r.key}`, vasteWaarde: `vast:${r.variabele}`, uitOpenFormulieren: `of:${r.key}`, bijAfronden: `afronden:${r.key}`, uitInlog: "auth" }[r.bron];
+    const sleutel = { component: `mapping:${r.key}`, vasteWaarde: `vast:${r.variabele}`, uitOpenFormulieren: `of:${r.key}`, bijAfronden: `afronden:${r.key}`, uitInlog: `auth:${r.inlogKey}:${r.modelknoop}` }[r.bron];
     const regel = {
       component: "Registratie: component → objecttype",
       vasteWaarde: "Registratie: vaste waarde (e-dienstmodel)",
@@ -173,7 +173,8 @@ function sluitAan({ graaf, keuzes, objecttype, diagnostics }) {
   const regels = [
     ...graaf.knopen.map((k) => ({ bron: "component", key: k.eigenschappen.key, modelknoop: k.id })),
     ...Object.entries(keuzes.registratie?.vasteWaarden || {}).map(([pad, waarde]) => ({ bron: "vasteWaarde", key: null, modelknoop: pad, waarde })),
-    ...Object.entries(keuzes.registratie?.uitInlog || {}).map(([pad, inlogVariabele]) => ({ bron: "uitInlog", key: null, modelknoop: pad, inlogVariabele })),
+    // Elke waarde uit de inlog met haar eigen statische variabele ("auth_kvk (eHerkenning)" → auth_kvk).
+    ...Object.entries(keuzes.registratie?.uitInlog || {}).map(([pad, inlogVariabele]) => ({ bron: "uitInlog", key: null, modelknoop: pad, inlogVariabele, inlogKey: inlogKeyUit(inlogVariabele) })),
     // Waarden die Open Formulieren zelf kent: registratievariabele (public_reference) of statische variabele (now).
     ...Object.entries(keuzes.registratie?.uitOpenFormulieren || {}).map(([pad, variabele]) => ({ bron: "uitOpenFormulieren", key: variabele, modelknoop: pad })),
     // Bij afronden: een eigen variabele die een logica-regel op de laatste stap vult (bv. met `now`).
@@ -211,6 +212,17 @@ function objectPadUit(schemaPad) {
   }
   return uit;
 }
+
+/** De statische variabele van Open Formulieren in een inlogwaarde: "auth_kvk (eHerkenning)" → "auth_kvk". */
+const inlogKeyUit = (tekst) => (String(tekst || "").match(/^auth_\w+/) || ["auth_bsn"])[0];
+
+/**
+ * De waarden uit de inlog in een vaste volgorde, los van de sleutelvolgorde in
+ * het e-dienstmodel (de hash daarvan, JCS, hangt er ook niet van af;
+ * AI-INRICHTEN 01-12): eerst auth_bsn, dan op variabele en modelpad.
+ */
+const inlogVolgorde = (a, b) =>
+  (a.inlogKey !== "auth_bsn") - (b.inlogKey !== "auth_bsn") || a.inlogKey.localeCompare(b.inlogKey) || a.modelknoop.localeCompare(b.modelknoop);
 
 /** Variabele voor een waarde bij afronden: "Aanvraag.AanvraagIndiening.ingediendOp" → "afronden_ingediendOp". */
 const afrondKey = (pad) => `afronden_${pad.split(".").pop()}`;
@@ -252,11 +264,21 @@ function lijstAanzetten(metPad, diagnostics) {
 function registratieUit(aansluiting, objecttype, diagnostics, keuzes) {
   const bijlagen = keuzes?.bijlagen;
   const metPad = aansluiting.filter((a) => a.objectPad);
-  const inlog = metPad.filter((a) => a.bron === "uitInlog");
-  if (inlog.length > 1) diagnostics.push({ severity: "warning", code: "FRM-INLOG", message: "Meer dan één waarde uit de inlog; Open Formulieren kent één auth_attribute_path, alleen de eerste telt", sourceId: inlog[1].modelknoop, path: null });
+  const inlog = metPad.filter((a) => a.bron === "uitInlog").sort(inlogVolgorde);
+  // auth_attribute_path is één pad (eigenaarschap bij update_existing_object): dat van het BSN, anders de eerste.
+  const authRegel = inlog.find((a) => a.inlogKey === "auth_bsn") || inlog[0] || null;
+  if (inlog.length > 1) {
+    diagnostics.push({
+      severity: "warning",
+      code: "FRM-INLOG",
+      message: `Meer dan één waarde uit de inlog (${inlog.map((a) => a.inlogKey).join(", ")}): elke waarde krijgt een eigen regel in de mapping, auth_attribute_path wordt die van ${authRegel.inlogKey}. Wie met een ander middel inlogt, krijgt in de andere velden een lege tekst; Open Formulieren kan een veld in de mapping niet weglaten.`,
+      sourceId: inlog[1].modelknoop,
+      path: null,
+    });
+  }
   const { aanzetten, binnenLijst } = lijstAanzetten(metPad, diagnostics);
-  const authVariabele = (String(inlog[0]?.inlogVariabele || "").match(/^auth_\w+/) || ["auth_bsn"])[0];
-  const envelop = envelopUit(objecttype, keuzes, authVariabele, diagnostics);
+  // Het BSN van de envelop komt altijd uit auth_bsn, niet uit de eerste inlogwaarde.
+  const envelop = envelopUit(objecttype, keuzes, "auth_bsn", diagnostics);
   return {
     objecttype: objecttype.artefactIdentificatie?.identifier,
     mapping: metPad.filter((a) => a.bron === "component").map((a) => ({ variable_key: a.key, target_path: a.objectPad })),
@@ -266,11 +288,11 @@ function registratieUit(aansluiting, objecttype, diagnostics, keuzes) {
       ...metPad.filter((a) => a.bron === "vasteWaarde" && !binnenLijst.has(a)).map((a) => ({ key: a.variabele, waarde: a.waarde, target_path: a.objectPad })),
       ...envelop.filter((e) => e.veld === "type").map((e) => ({ key: e.variable_key, waarde: e.waarde, target_path: e.target_path })),
     ],
-    // De statische variabele met het BSN; de e-dienst noemt hem ("auth_bsn (DigiD)").
-    authVariabele,
+    // Elke waarde uit de inlog met haar eigen statische variabele; de e-dienst noemt hem ("auth_bsn (DigiD)").
+    inlog: inlog.map((a) => ({ variable_key: a.inlogKey, target_path: a.objectPad, modelknoop: a.modelknoop })),
     uitOF: metPad.filter((a) => a.bron === "uitOpenFormulieren").map((a) => ({ variable_key: a.key, target_path: a.objectPad })),
     bijAfronden: metPad.filter((a) => a.bron === "bijAfronden").map((a) => ({ key: a.key, waarde: a.waarde, target_path: a.objectPad })),
-    authPad: inlog[0]?.objectPad || null,
+    authPad: authRegel?.objectPad || null,
     // Bestanden naar de Documenten API onder dit informatieobjecttype (omschrijving).
     iotBijlagen: bijlagen?.informatieobjecttype || null,
     // De envelop (type staat ook onder vast) en het inzendingsrapport.
