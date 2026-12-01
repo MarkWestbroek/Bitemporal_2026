@@ -7,15 +7,17 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
-
-## [studio/v0.52.0] — 2026-12-01
 ### Toegevoegd
 - **Formulier: registratieroute voor ZAC** (01-12, besluit Mark, proef "zaak in ZAC" op waterstede): met
   `registratie.route: "zac-productaanvraag"` in het e-dienstmodel registreert het formulier een productaanvraag
   in het objecttype *Productaanvraag-Dimpact*, dat ZAC oppakt (Objects API versie 1 met een sjabloon). De
   aanvrager staat als betrokkene erin met alleen de identificatie van het inlogmiddel (bsn of kvk-nummer, geen
   lege waarde). Het objecttype is een omgevingsgegeven (`${PRODUCTAANVRAAG_OBJECTTYPE}`). Zonder route blijft
-  het de GZAC-envelop.
+  het de GZAC-envelop. *aanvraaggegevens* staan per stap en per veld in het sjabloon: een bestand geeft alleen
+  zijn naam, geen upload-structuur (url, data, …); datum en tijdstip als ISO-tekst.
+
+## [studio/v0.52.0] — 2026-12-01
+### Toegevoegd
 - **Inhoud-editor: kale stand** met `inhoud.html?kaal=1#/t/<type>`: geen zijmenu en een smalle balk (logo +
   gebruiker). Voor wie één soort gegevens bijhoudt, zoals de mijlpalen (samen met een lijst die het formulier
   vastlegt). De parameter blijft staan bij navigeren; inloggen en rechten blijven gelijk.

@@ -313,20 +313,32 @@ async function gpkVoorZac(aanpassen = () => {}) {
   return maakFormulierArtefact({ modelBestand, edienst, identifier: "gehandicaptenparkeerkaart-aanvragen", datatypen, referentielijsten, peiltijdstip: "2026-10-27T12:00:00Z", sha256Hex });
 }
 
-/** Het sjabloon invullen zoals Open Formulieren het zou doen, voor één inlog. */
-function vulSjabloonIn(sjabloon, { auth_bsn = "", auth_kvk = "" }) {
-  const variabelen = { auth_bsn, auth_kvk };
-  const zonderTakken = sjabloon.replace(/\{% if ([\s\S]*?)\{% endif %\}/, (blok) => {
-    const takken = [...blok.matchAll(/\{% (?:if|elif) variables\.(\w+) %\}([^\n]*\n)/g)];
-    const gekozen = takken.find(([, naam]) => variabelen[naam]);
-    return gekozen ? gekozen[2] : "";
-  });
+/**
+ * Het sjabloon invullen zoals Open Formulieren 4.0.7 het zou doen (nagebootst, met de
+ * uitkomsten die FUNDAMENT op ws 01-12 zag): as_json = json.dumps, een onbekende
+ * variabele = "", het date-filter op een Date, een for-lus over bestanden en de if/elif van de betrokkenen.
+ */
+function vulSjabloonIn(sjabloon, variabelen = {}) {
+  const zoek = (pad) => pad.split(".").reduce((w, deel) => (w == null ? undefined : w[deel]), { variables: variabelen });
+  const isoDatum = (d) => d.toISOString().slice(0, 10);
+  const tekst = sjabloon
+    .replace(/\{% for b in ([\w.]+) %\}\{% as_json b\.(\w+) %\}\{% if not forloop\.last %\}, \{% endif %\}\{% endfor %\}/g, (_, pad, veld) =>
+      (zoek(pad) || []).map((b) => JSON.stringify(b[veld])).join(", "))
+    .replace(/\{% if ([\w.]+) %\}"\{\{ \1\|date:'([^']+)' \}\}"\{% else %\}null\{% endif %\}/g, (_, pad, vorm) => {
+      const w = zoek(pad);
+      return w ? JSON.stringify(vorm === "c" ? w.toISOString() : isoDatum(w)) : "null";
+    })
+    .replace(/\{% as_json ([\w.]+) %\}/g, (_, pad) => (zoek(pad) === undefined ? '""' : JSON.stringify(zoek(pad))))
+    .replace(/\{% if variables\.\w+ %\}[\s\S]*?\{% endif %\}/, (blok) => {
+      const takken = [...blok.matchAll(/\{% (?:if|elif) (variables\.\w+) %\}([^\n]*\n)/g)];
+      const gekozen = takken.find(([, pad]) => zoek(pad));
+      return gekozen ? gekozen[2] : "";
+    });
   return JSON.parse(
-    zonderTakken
-      .replace(/\{\{ variables\.(\w+) \}\}/g, (_, naam) => variabelen[naam])
+    tekst
+      .replace(/\{\{ (variables\.\w+) \}\}/g, (_, pad) => zoek(pad))
       .replace("{{ submission.public_reference }}", "OF-PROEF")
       .replace("{{ productaanvraag_type }}", "gehandicaptenparkeerkaart")
-      .replace("{% json_summary %}", '{"stap": {"veld": "waarde"}}')
       .replace("{{ submission.pdf_url }}", "https://voorbeeld/pdf")
       .replace("{% uploaded_attachment_urls %}", '["https://voorbeeld/bijlage"]')
   );
@@ -356,7 +368,7 @@ test("ZAC-route: Objects API versie 1 met een sjabloon voor Productaanvraag-Dimp
   assert.deepEqual(digid.betrokkenen, [{ inpBsn: "999990755", rolOmschrijvingGeneriek: "initiator" }]);
   assert.deepEqual(digid.bron, { naam: "open-formulieren", kenmerk: "OF-PROEF" });
   assert.equal(digid.type, "gehandicaptenparkeerkaart");
-  assert.deepEqual(digid.aanvraaggegevens, { stap: { veld: "waarde" } });
+  assert.equal(o.content_json.includes("json_summary"), false);
   assert.equal(digid.pdf, "https://voorbeeld/pdf");
   assert.deepEqual(digid.bijlagen, ["https://voorbeeld/bijlage"]);
   assert.deepEqual(vulSjabloonIn(o.content_json, { auth_kvk: "12345678" }).betrokkenen, [{ kvkNummer: "12345678", rolOmschrijvingGeneriek: "initiator" }]);
@@ -380,4 +392,51 @@ test("ZAC-route: zonder productaanvraagtype een fout; zonder rapport geen pdf", 
 test("onbekende registratie.route is een fout", async () => {
   const { diagnostics } = await gpkVoorZac((f) => { f.registratie.route = "iets-anders"; });
   assert.ok(diagnostics.some((d) => d.code === "FRM-ROUTE" && d.severity === "error"));
+});
+
+// aanvraaggegevens per stap en per component in plaats van json_summary (FUNDAMENT 01-12):
+// een bestand geeft alleen zijn naam, geen upload-structuur.
+test("ZAC-route: aanvraaggegevens per stap, een bestand alleen met zijn naam", async () => {
+  const { artefact } = await gpkVoorZac();
+  const p = artefact.artefactInhoud.payload;
+  const o = p["forms.json"][0].registration_backends[0].options;
+  const stapSlugs = p["formSteps.json"].map((s) => s.slug);
+  const keys = p["formDefinitions.json"].flatMap((d) => d.configuration.components.map((c) => c.key));
+  const object = vulSjabloonIn(o.content_json, {
+    auth_bsn: "999990755",
+    kenteken: 'AB-"12"-CD',
+    loopafstandMeter: 50,
+    eerdereKaart: false,
+    pasfoto: [{ name: "pasfoto-abc.jpg", originalName: "foto.jpg", url: "http://intern/upload/1", data: { geheim: true }, storage: "url" }],
+  });
+  const ag = object.aanvraaggegevens;
+  assert.deepEqual(Object.keys(ag), stapSlugs);
+  assert.deepEqual(Object.values(ag).flatMap((s) => Object.keys(s)), keys);
+  const plat = Object.assign({}, ...Object.values(ag));
+  assert.equal(plat.kenteken, 'AB-"12"-CD');
+  assert.equal(plat.loopafstandMeter, 50);
+  assert.equal(plat.eerdereKaart, false);
+  assert.equal(plat.pasfoto, "foto.jpg");
+  // Niet ingevuld: "" (as_json op een onbekende variabele).
+  assert.equal(plat.hulpmiddel, "");
+  assert.equal(JSON.stringify(ag).includes("intern/upload"), false);
+});
+
+test("ZAC-route: datum, tijdstip en meer bestanden in aanvraaggegevens", async () => {
+  const { zacAanvraaggegevens } = await import("../../transformatie/openformsSchrijver.js");
+  const sjabloon = `{"a": ${zacAanvraaggegevens([
+    { stap: "evenement", key: "datumVan", type: "date" },
+    { stap: "evenement", key: "aanvang", type: "datetime" },
+    { stap: "bijlagen", key: "plannen", type: "file", multiple: true },
+    { stap: "bijlagen", key: "leeg", type: "date" },
+  ])}}`;
+  const { a } = vulSjabloonIn(sjabloon, {
+    datumVan: new Date("2027-06-12T00:00:00Z"),
+    aanvang: new Date("2027-06-12T14:30:00Z"),
+    plannen: [{ originalName: "route.pdf" }, { originalName: "plattegrond.png" }],
+  });
+  assert.deepEqual(a, {
+    evenement: { datumVan: "2027-06-12", aanvang: "2027-06-12T14:30:00.000Z" },
+    bijlagen: { plannen: ["route.pdf", "plattegrond.png"], leeg: null },
+  });
 });

@@ -1385,8 +1385,21 @@ voorbeeldformulier:
   kenmerk: het inzendingskenmerk}; `type` = `productaanvraag_type` =
   `registratie.productaanvraagtype` (verplicht, `FRM-ZAC-TYPE`; in ZAC het
   productaanvraagtype dat het zaaktype kiest);
-- `aanvraaggegevens` = `{% json_summary %}` (de gegevens per stap; ZAC slaat de
-  stappen plat);
+- `aanvraaggegevens` per stap (slug) en per component (key), zoals
+  `{% json_summary %}` groepeert; ZAC slaat de stappen plat. Zelf opgebouwd
+  (`zacAanvraaggegevens`), omdat json_summary bij een bestandsveld de hele
+  upload-structuur meegeeft (url, data, storage, …), en in een BPMN-zaaktype
+  worden aanvraaggegevens procesvariabelen (FUNDAMENT 01-12). Per component:
+  `{% as_json variables.<key> %}`; een bestand alleen zijn naam
+  (`variables.<key>.0.originalName`, bij meer bestanden een lijst via een
+  for-lus); datum en tijdstip met het `date`-filter (`Y-m-d`, `c`), want
+  `as_json` gebruikt json.dumps zonder Django-encoder; leeg → null. Een niet
+  ingevuld veld geeft `""`. Droog gerenderd op ws (OF 4.0.7, FUNDAMENT 01-12):
+  `as_json` (tekst met escaping, getal, boolean, null, object), de bestandsnaam,
+  de for-lus (`["a.png", "b \"x\".pdf"]`, leeg → `[]`), datum → `"2026-12-05"`,
+  tijdstip → lokale tijd met offset (`"2026-12-01T11:20:36+01:00"`), en
+  `as_json` op een datum geeft inderdaad een TypeError. De volledige
+  registratie van een inzending blijkt bij de eerste proefinzending;
 - `betrokkenen`: per waarde uit `registratie.uitInlog` een tak in een
   if/elif-keten, in dezelfde vaste volgorde als hierboven. Het laatste deel van
   het modelpad kiest de identificatie (bsn → `inpBsn`, kvkNummer → `kvkNummer`,
