@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "exported_at": "2026-11-30T22:30:00Z",
+  "source": "handmatig (Claude-sessie 30-11-2026)",
+  "description": "Tijdlijn van Common Ground (BACKLOG §44): de LijstDefinitie 'Mijlpalen (tijdlijn Common Ground)', standaard voor Mijlpaal. Kolommen volgorde, datum, label, titel, status, openbaar; een rij opent vast met het formulier mijlpaal-common-ground (formulier_kiesbaar uit), en dan toont de inhoud-editor alleen dat formulier (studio 0.50.2). Voor een collega die alleen de tijdlijn bijhoudt.",
+  "count": 1,
+  "entries": [
+    {
+      "registratietype": "registratie",
+      "tijdstip": "2026-11-30T22:30:00Z",
+      "request_path": "/registratie/",
+      "request_method": "POST",
+      "description": "LijstDefinitie 'Mijlpalen (tijdlijn Common Ground)' (code mijlpalen-common-ground)",
+      "expected_response_code": 201,
+      "request_body": {
+        "registratie": {
+          "registratietype": "registratie",
+          "opmerking": "LijstDefinitie Mijlpalen: een rij opent alleen het mijlpaalformulier"
+        },
+        "wijzigingen": [
+          {
+            "opvoer": {
+              "lijstdefinitie": {
+                "id": "$nieuw.ldmp"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "lijstdefinitie_meta": {
+                "lijstdefinitie_id": "$nieuw.ldmp",
+                "naam": "Mijlpalen (tijdlijn Common Ground)",
+                "code": "mijlpalen-common-ground",
+                "beschrijving": "De mijlpalen van de tijdlijn op commonground.nl, op volgorde. Een rij opent alleen het formulier 'Mijlpaal (tijdlijn Common Ground)': één formulier met één knop Opslaan, voor wie de tijdlijn bijhoudt. Alle gegevenselementen: kies de lijst 'automatisch'.",
+                "doeltype": "Mijlpaal",
+                "status": "actief",
+                "is_standaard": true
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "lijstconfig": {
+                "lijstdefinitie_id": "$nieuw.ldmp",
+                "lijst_config_json": "{\"kolommen\": [{\"veldpad\": \"mijlpaalplaatsen.data.volgorde\", \"label\": \"Volgorde\", \"sorteerbaar\": true, \"filterbaar\": false, \"breedte\": 90}, {\"veldpad\": \"mijlpaalmomenten.data.mijlpaaldatum\", \"label\": \"Datum\", \"sorteerbaar\": true, \"filterbaar\": true, \"breedte\": 120}, {\"veldpad\": \"mijlpaalmomenten.data.label\", \"label\": \"Label\", \"sorteerbaar\": false, \"filterbaar\": true, \"breedte\": 160}, {\"veldpad\": \"mijlpaalinhouden.data.titel\", \"label\": \"Titel\", \"sorteerbaar\": true, \"filterbaar\": true, \"breedte\": 320}, {\"veldpad\": \"mijlpaalmomenten.data.status\", \"label\": \"Status\", \"sorteerbaar\": true, \"filterbaar\": true, \"breedte\": 120}, {\"veldpad\": \"mijlpaalplaatsen.data.openbaar\", \"label\": \"Openbaar\", \"sorteerbaar\": true, \"filterbaar\": true, \"breedte\": 100}], \"standaardSortering\": {\"veld\": \"mijlpaalplaatsen.data.volgorde\", \"richting\": \"asc\"}, \"rijenPerPagina\": 50}",
+                "formulier": "mijlpaal-common-ground",
+                "formulier_kiesbaar": false,
+                "definitie_versie": "0.1"
+              }
+            }
+          },
+          {
+            "opvoer": {
+              "lijstdefinitie_aanvang": {
+                "lijstdefinitie_id": "$nieuw.ldmp",
+                "datum": "2026-11-30"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

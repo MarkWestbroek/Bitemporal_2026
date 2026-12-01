@@ -7,6 +7,11 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Veranderd
+- **Inhoud-editor: een lijst die het formulier vastlegt, toont alleen dat formulier** (LijstDefinitie met
+  `formulier_kiesbaar` uit). Geen samenvattingskaart en geen GE-blokken met *Wijzigen / Corrigeren /
+  Beëindigen*; één knop *Opslaan*. *Terug naar overzicht* blijft in dezelfde lijst. Eerste gebruik: de lijst
+  *Mijlpalen (tijdlijn Common Ground)*, zodat een collega de tijdlijn kan bijhouden.
 
 ### Toegevoegd
 - **Beheer op de centrale** (30-11, plan "Centrale server", stap 6): *Gebruikers* toont op een centrale het
