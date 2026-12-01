@@ -8,6 +8,33 @@
 
 ---
 
+## studio 0.51.0 (2026-12-01)
+
+Akkoord Mark 01-12 ("Breng uit"). Render blijft 0.6.1. Hoort bij api 0.37.0 (de route
+`GET /api/centraal/instanties`); met een oudere api werkt alles, alleen het beheer op de centrale
+blijft dan onzichtbaar.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Beheer op de centrale** (plan "Centrale server", stap 6; proef van Mark 30-11): *Gebruikers*
+  toont op een centrale het blok *Instanties* (gekoppelde instanties, hun hoogste rol, de laagste
+  Studio-versie). In *Toegang…* van een project geeft `naam@pf` geen waarschuwing meer, een
+  instantie die niet gekoppeld is wel, en *+ iedereen van pf* voegt `*@pf` toe.
+- **Een lijst die het formulier vastlegt, toont alleen dat formulier** (FORMULIER-WIDGET, merge
+  11920894): LijstDefinitie met `formulier_kiesbaar` uit; eerste gebruik de lijst *Mijlpalen
+  (tijdlijn Common Ground)*. De LijstDefinitie zelf komt met een replay-bestand (op pf door
+  FORMULIER-WIDGET).
+- **Exporteren: zelf map en naam kiezen**, en *Map → V3-bestand* (merge a58c5482).
+
+Getest op main: 1975 unittests; e2e 234 van 235 (spec 66 faalde één keer in de volle suite en
+slaagt apart 18 van 18: wankel, raakt deze wijzigingen niet).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.51.0` via `update.sh`.
+- pf: `pf.sh deploy` van main door FORMULIER-WIDGET, daarna de replay.
+
+---
+
 ## api 0.37.0 / devloop 0.40.0 (2026-12-01)
 
 Akkoord Mark 01-12. Devloop 0.40.0 = api 0.37.0 met de Studio van main (0.50.1 plus wat daar nog
