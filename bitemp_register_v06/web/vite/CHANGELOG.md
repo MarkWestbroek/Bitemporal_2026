@@ -7,6 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Inhoud-editor: kale stand** met `inhoud.html?kaal=1#/t/<type>`: geen zijmenu en een smalle balk (logo +
+  gebruiker). Voor wie één soort gegevens bijhoudt, zoals de mijlpalen (samen met een lijst die het formulier
+  vastlegt). De parameter blijft staan bij navigeren; inloggen en rechten blijven gelijk.
+- **Inhoud-editor: zijbalk vastpinnen of automatisch verbergen, en breedte slepen** (zoals de zijpanelen van
+  de Studio). Losgemaakt staat er een smalle rail; aanwijzen toont de zijbalk over de inhoud. Stand en breedte
+  (180–600 px) blijven per browser bewaard.
 
 ## [studio/v0.51.0] — 2026-12-01
 ### Veranderd

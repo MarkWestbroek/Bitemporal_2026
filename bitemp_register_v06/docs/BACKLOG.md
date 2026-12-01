@@ -1244,6 +1244,7 @@ Geen expliciete TODOs in de IDE .jsx/.js bestanden gevonden.
 | AUTH3 | **Organisatieregister opzetten** (bitemporeel, eigen domein): Organisatie, OrganisatieEenheid, Functie, Gebruiker, Lidmaatschap, met aanvang/einde | brainstorm 2026-05-13 |
 | AUTH4 | **PBAC ophangen aan organisatieregister**: PIP haalt principal-attributen direct uit het org-register; tijdsdimensie maakt "wie was er bevoegd op tijdstip t" beantwoordbaar | brainstorm 2026-05-13 |
 | AUTH5 | **AuthZEN tokens experimenteren**: PEP→PDP via OpenID AuthZEN evaluatie-API; vergelijken met directe Go-PDP | brainstorm 2026-05-13 |
+| AUTH6 | **FTV op gegevenstype: rechten per entiteit**, zodat een account alleen bij bepaalde typen kan, bv. een collega die alleen de Mijlpalen van de tijdlijn bijhoudt (§44). Nu kan dat alleen met een rol per domein (dan ziet ze heel CG) of met `REGISTRATIE_SCHRIJFFILTER="<account>=mijlpaal*"` (alleen schrijven, per account in `.env`, geen beleid). Gewenst: het beleid (PAP) zegt per gebruiker of rol welke typen gelezen/geschreven mogen worden; de PEP filtert schrijven op registratie en lezen op /full, GraphQL en de inhoud-editor (zijbalk alleen toegestane typen) | Mark 2026-12-01 |
 
 ### Documentatie by example
 
@@ -2217,4 +2218,6 @@ beheerders hebben toch al een pf-account voor het portfolio.
   2. de replays van stap 2, 3 en 4;
   3. de teksten laten nalezen, en *Openbaar* per mijlpaal aanzetten;
   4. de iframe op een testpagina in Pleio zetten.
-
+- **Simpel voor een collega (01-12):** de lijst `mijlpalen-common-ground` legt het formulier vast
+  (studio 0.51.0, replay op pf), en `inhoud.html?kaal=1#/t/mijlpalen` laat het zijmenu weg.
+  Rechten alleen op Mijlpaal kan nog niet: zie AUTH6 (FTV op gegevenstype).
