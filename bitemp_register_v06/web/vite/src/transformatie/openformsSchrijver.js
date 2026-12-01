@@ -204,29 +204,72 @@ export const ZAC_PRODUCTAANVRAAG = "zac-productaanvraag";
  * inlogwaarde één tak in een if/elif-keten: wie met DigiD inlogt krijgt alleen de
  * inpBsn-betrokkene, wie met eHerkenning inlogt alleen de kvkNummer-betrokkene.
  * Een lege identificatie zou op het schema falen; het sjabloon laat hem weg, wat
- * de koppeling per variabele (versie 2) niet kan. aanvraaggegevens = de
- * formuliergegevens per stap ({% json_summary %}); ZAC slaat de stappen plat.
- * Naar het voorbeeld van AI-INRICHTEN (01-12) en het voorbeeldformulier van ZAC.
+ * de koppeling per variabele (versie 2) niet kan. aanvraaggegevens: zie
+ * `zacAanvraaggegevens`. Naar het voorbeeld van AI-INRICHTEN (01-12) en het
+ * voorbeeldformulier van ZAC.
+ *
+ * @param {any} r - ZacRegistratie
+ * @param {{stap: string, key: string, type: string, multiple?: boolean}[]} [velden] - de componenten per stap;
+ *   zonder velden de samenvatting van Open Formulieren ({% json_summary %})
  */
-export function zacSjabloon(r) {
+export function zacSjabloon(r, velden = null) {
   const takken = (r.inlog || []).map(
     (m, i) => `{% ${i === 0 ? "if" : "elif"} variables.${m.variable_key} %}    {"${m.veld}": "{{ variables.${m.variable_key} }}", "rolOmschrijvingGeneriek": "${r.rol}"}\n`
   );
   const betrokkenen = takken.length ? `"betrokkenen": [\n${takken.join("")}{% endif %}  ]` : `"betrokkenen": []`;
-  const velden = [
+  const delen = [
     `"bron": {"naam": "${r.bronNaam}", "kenmerk": "{{ submission.public_reference }}"}`,
     `"type": "{{ productaanvraag_type }}"`,
-    `"aanvraaggegevens": {% json_summary %}`,
+    `"aanvraaggegevens": ${velden ? zacAanvraaggegevens(velden) : "{% json_summary %}"}`,
     `"taal": "nld"`,
     betrokkenen,
     ...(r.iotRapport ? [`"pdf": "{{ submission.pdf_url }}"`] : []),
     ...(r.iotBijlagen ? [`"bijlagen": {% uploaded_attachment_urls %}`] : []),
   ];
-  return `{\n${velden.map((v) => `  ${v}`).join(",\n")}\n}`;
+  return `{\n${delen.map((v) => `  ${v}`).join(",\n")}\n}`;
+}
+
+/**
+ * De waarde van één component in het sjabloon (tags van Open Formulieren 4.0.7,
+ * nagekeken door FUNDAMENT op ws 01-12):
+ * - bestand: alleen de bestandsnaam (`originalName`); het document zelf gaat via
+ *   de bijlagen. De hele upload-structuur (url, data, storage, …) hoort niet in
+ *   aanvraaggegevens: in een BPMN-zaaktype worden dat procesvariabelen.
+ *   Meer bestanden: een lijst van namen;
+ * - datum en tijdstip: `as_json` gebruikt json.dumps zonder Django-encoder en
+ *   faalt op date/datetime; daarom het `date`-filter (ISO), leeg → null;
+ * - de rest: `{% as_json %}` (tekst met escaping, getal, boolean, null, object).
+ * Een variabele die niet bestaat geeft "" (geen fout).
+ */
+function zacWaarde(v) {
+  const pad = `variables.${v.key}`;
+  if (v.type === "file") {
+    return v.multiple
+      ? `[{% for b in ${pad} %}{% as_json b.originalName %}{% if not forloop.last %}, {% endif %}{% endfor %}]`
+      : `{% as_json ${pad}.0.originalName %}`;
+  }
+  if (v.type === "date") return `{% if ${pad} %}"{{ ${pad}|date:'Y-m-d' }}"{% else %}null{% endif %}`;
+  if (v.type === "datetime") return `{% if ${pad} %}"{{ ${pad}|date:'c' }}"{% else %}null{% endif %}`;
+  return `{% as_json ${pad} %}`;
+}
+
+/**
+ * aanvraaggegevens per stap en per component, zoals {% json_summary %} het
+ * groepeert (stap-slug → {key: waarde}); ZAC slaat de stappen plat
+ * (ProductaanvraagService.extractAanvraaggegevens). Zelf opgebouwd in plaats van
+ * json_summary, zodat een bestand alleen zijn naam meegeeft (FUNDAMENT 01-12).
+ */
+export function zacAanvraaggegevens(velden) {
+  const perStap = new Map();
+  for (const v of velden) perStap.set(v.stap, [...(perStap.get(v.stap) || []), v]);
+  const stappen = [...perStap].map(
+    ([stap, lijst]) => `    ${JSON.stringify(stap)}: {\n${lijst.map((v) => `      ${JSON.stringify(v.key)}: ${zacWaarde(v)}`).join(",\n")}\n    }`
+  );
+  return stappen.length ? `{\n${stappen.join(",\n")}\n  }` : "{}";
 }
 
 /** De registratie-backend voor ZAC: Objects API versie 1 met een sjabloon (content_json). */
-const zacBackend = (r) => ({
+const zacBackend = (r, velden) => ({
   key: "objects_api",
   name: "Open Object (productaanvraag voor ZAC)",
   backend: "objects_api",
@@ -239,7 +282,7 @@ const zacBackend = (r) => ({
     update_existing_object: false,
     auth_attribute_path: [],
     productaanvraag_type: r.productaanvraagtype,
-    content_json: zacSjabloon(r),
+    content_json: zacSjabloon(r, velden),
     upload_submission_csv: false,
     ...(r.iotBijlagen || r.iotRapport ? { catalogue: { domain: "${CATALOGUS_DOMEIN}", rsin: "${CATALOGUS_RSIN}" } } : {}),
     ...(r.iotBijlagen ? { iot_attachment: r.iotBijlagen } : {}),
@@ -248,7 +291,7 @@ const zacBackend = (r) => ({
 });
 
 /** De registratie-backend naar Open Object (Objects API, versie 2), of die voor ZAC. */
-const objectsApiBackend = (r) => (r.route === ZAC_PRODUCTAANVRAAG ? zacBackend(r) : objectsApiBackendV2(r));
+const objectsApiBackend = (r, velden) => (r.route === ZAC_PRODUCTAANVRAAG ? zacBackend(r, velden) : objectsApiBackendV2(r));
 
 /** De registratie-backend naar Open Object (Objects API, versie 2): de GZAC-envelop. */
 const objectsApiBackendV2 = (r) => ({
@@ -311,6 +354,8 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
   const definities = [];
   const formStappen = [];
   const stapVerwijzingen = [];
+  // De componenten per stap, voor aanvraaggegevens in de ZAC-route.
+  const zacVelden = [];
   stappen.forEach((stap, index) => {
     const stapSlug = stap.data?.slug || stap.naam;
     const stapUuid = uuidVoor(`stap:${stapSlug}`);
@@ -327,6 +372,7 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
       keys.add(c.key);
       paden.set(el.sleutel, `/formDefinitions.json/${index}/configuration/components/${components.length}`);
       components.push(c);
+      zacVelden.push({ stap: stapSlug, key: c.key, type: c.type, multiple: c.multiple === true });
     }
     paden.set(stap.sleutel, `/formSteps.json/${index}`);
     const configuration = { display: "form", components };
@@ -426,7 +472,7 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
       auth_backends: inloggen.map((backend) => ({ backend, options: {} })),
       slug,
       url: formUrl,
-      registration_backends: registratie ? [objectsApiBackend(registratie)] : [],
+      registration_backends: registratie ? [objectsApiBackend(registratie, zacVelden)] : [],
       steps: stapVerwijzingen,
       translations: { nl: { ...VERTALING_LEEG, name: formulier.naam }, en: { ...VERTALING_LEEG } },
     },
