@@ -168,7 +168,11 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.36.1`** (2026-11-30: patch, *Ready for use* van een Initiatief-planning is niet meer
+- Backend: **`api/v0.37.0`** (2026-12-01: `GET /api/centraal/instanties` (centrale server, stap 6),
+  bestand-snapshots schrijven juiste wijzigingen, herstelscript voor bestaande rijen, `invarianten`
+  toont wijzigingen van vóór een modelwijziging als geschiedenis; geen schemawijziging;
+  devloop-image 0.40.0).
+- Daarvoor: `api/v0.36.1` (2026-11-30: patch, *Ready for use* van een Initiatief-planning is niet meer
   verplicht; geen schemawijziging).
 - Daarvoor: `api/v0.36.0` (2026-11-30: de instantie geeft een instantiebewijs af (stap 3), versiebewaking op
   de centrale (stap 5), entiteit Mijlpaal in het CG-domein; devloop-image 0.39.0).

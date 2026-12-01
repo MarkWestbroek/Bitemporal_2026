@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/handlers"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/invarianten"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/uptrace/bun/driver/pgdriver"
@@ -190,7 +191,7 @@ func TestInvariantenBestaandeDatabase(t *testing.T) {
 		t.Logf("typen in wijziging die het model niet kent (niet gecontroleerd): %s", strings.Join(res.OnbekendeTypen, ", "))
 	}
 	for _, b := range res.Bevindingen {
-		if b.Waarschuwing {
+		if b.Waarschuwing || b.Verweesd {
 			t.Log(b)
 		} else {
 			t.Error(b)
@@ -234,6 +235,7 @@ func TestInvariantenSlaanAan(t *testing.T) {
 		{"kolom-wijziging", "NatuurlijkPersoon_Naam_Data", `UPDATE ` + data + ` SET opvoer = opvoer + interval '1 second' WHERE ` + wie},
 		{"kolom-wijziging", "NatuurlijkPersoon", `UPDATE natuurlijkpersoon SET afvoer = now() WHERE id = 3`},
 		{"wijziging-rij", "NatuurlijkPersoon_Naam_Data", `DELETE FROM ` + data + ` WHERE ` + wie},
+		{"verweesd", "NatuurlijkPersoon_Naam_Data", `WITH weg AS (DELETE FROM ` + data + ` WHERE ` + wie + ` RETURNING 1) UPDATE wijziging SET entiteitnaam = 'VroegereEntiteit' WHERE representatienaam = 'NatuurlijkPersoon_Naam_Data' AND entiteit_id = '3' AND EXISTS (SELECT 1 FROM weg)`},
 		{"wijziging-tijd", "wijziging", `UPDATE wijziging SET tijdstip = tijdstip + interval '1 second' WHERE id = (SELECT min(id) FROM wijziging)`},
 		{"ongedaan", "wijziging", `UPDATE wijziging SET is_ongedaan_gemaakt = true WHERE id = (SELECT min(id) FROM wijziging)`},
 		{"volgorde", "NatuurlijkPersoon_Naam_Data", `UPDATE ` + data + ` SET afvoer = opvoer - interval '1 hour' WHERE ` + wie},
@@ -271,4 +273,51 @@ func TestInvariantenSlaanAan(t *testing.T) {
 	if err != nil || len(na.Bevindingen) != 0 {
 		t.Fatalf("database niet schoon na de proef: %v %v", err, na.Bevindingen)
 	}
+}
+
+// TestBestandSnapshotHoudtInvarianten: RegistreerBestandSnapshot (de snapshot bij een rebuild
+// of publicatie) schrijft buiten de registratie-engine om. Tot api 0.36.x gaf dat drie
+// wijzigingen met een verkeerde typenaam, zonder entiteit en met een nul-tijdstip (gevonden met
+// `invarianten` op common-ground, 01-12-2026). Nu: één wijziging per insert, de invarianten
+// blijven gelden, en de registratie is ongedaan te maken.
+func TestBestandSnapshotHoudtInvarianten(t *testing.T) {
+	if strings.TrimSpace(os.Getenv("REGRESSIE_DATABASE_URL")) == "" {
+		t.Skip("REGRESSIE_DATABASE_URL niet gezet; test overgeslagen")
+	}
+	o := nieuweRegressieOmgeving(t)
+	o.seedViaReplay()
+	ctx := context.Background()
+
+	for _, naam := range []string{"eerste.json", "tweede.json"} {
+		if err := handlers.RegistreerBestandSnapshot(ctx, o.db, handlers.BestandSnapshotParams{
+			Naam: naam, Categorie: model.IdeBestandCategorieModelSnapshot, Formaat: model.IdeBestandFormaatJSON,
+			MimeType: "application/json", Inhoud: `{"a":1}`, Opmerking: "test",
+		}); err != nil {
+			t.Fatalf("snapshot %s: %v", naam, err)
+		}
+	}
+	o.controleerInvarianten(t, "twee bestand-snapshots")
+
+	var regID int64
+	var aantal int
+	if err := o.db.NewRaw(`SELECT registratie_id, count(*) FROM wijziging WHERE entiteitnaam = 'IdeBestand' GROUP BY 1 ORDER BY 1 DESC LIMIT 1`).Scan(ctx, &regID, &aantal); err != nil {
+		t.Fatalf("wijzigingen lezen: %v", err)
+	}
+	if aantal != 5 {
+		t.Fatalf("verwacht 5 wijzigingen per snapshot (entiteit, twee hubs, twee data), kreeg %d", aantal)
+	}
+
+	status, _, raw := o.do("POST", "/registratie/", []byte(fmt.Sprintf(
+		`{"registratie": {"registratietype": "ongedaanmaking", "maakt_ongedaan_registratie_id": %d}}`, regID)))
+	if status != 201 {
+		t.Fatalf("ongedaanmaking van de snapshot: status %d: %s", status, kort(raw))
+	}
+	var actief int
+	if err := o.db.NewRaw(`SELECT (SELECT count(*) FROM idebestand WHERE opvoer IS NOT NULL) + (SELECT count(*) FROM idebestand_inhoud_data WHERE opvoer IS NOT NULL)`).Scan(ctx, &actief); err != nil {
+		t.Fatalf("rijen tellen: %v", err)
+	}
+	if actief != 2 {
+		t.Fatalf("na de ongedaanmaking hoort alleen de eerste snapshot nog een opvoer te hebben (2 rijen geteld), kreeg %d", actief)
+	}
+	o.controleerInvarianten(t, "de ongedaanmaking van een bestand-snapshot")
 }

@@ -288,9 +288,20 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		}
 	}
 
+	// Alles in één transactie: registratie, wijzigingen en rijen horen bij elkaar. Het slot op
+	// de tabel maakt MAX(id)+1 veilig als twee snapshots tegelijk komen.
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("transactie starten mislukt: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err = tx.ExecContext(ctx, "LOCK TABLE idebestand IN EXCLUSIVE MODE"); err != nil {
+		return fmt.Errorf("idebestand vergrendelen mislukt: %w", err)
+	}
+
 	// Bepaal volgend IdeBestand ID
 	var maxID int64
-	err := db.NewSelect().
+	err = tx.NewSelect().
 		TableExpr("idebestand").
 		ColumnExpr("COALESCE(MAX(id), 0)").
 		Scan(ctx, &maxID)
@@ -311,39 +322,40 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		Opmerking:       opmerking,
 		Tijdstip:        nu,
 	}
-	_, err = db.NewInsert().Model(&reg).Returning("*").Exec(ctx)
+	_, err = tx.NewInsert().Model(&reg).Returning("*").Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("registratie aanmaken mislukt: %w", err)
 	}
 	opvoerTijdstip := reg.Tijdstip
+	// Elke insert krijgt één eigen wijziging, met dezelfde sleutel als de registratie-engine
+	// (persisteerWijziging): typenaam zoals de MetaRegistry hem kent, entiteit, rel_id, versie en
+	// het tijdstip van de registratie. Tot api 0.36.x schreef deze functie drie wijzigingen met
+	// kleine letters, zonder entiteit en met een nul-tijdstip (gevonden met `invarianten` op
+	// common-ground, 01-12-2026); een ongedaanmaking kon die rijen dan niet terugvinden.
+	wijz := func(representatienaam, representatieID string, versie *int64) error {
+		return persisteerWijziging(ctx, tx, model.WijzigingstypeOpvoer, reg.ID, "IdeBestand",
+			strconv.FormatInt(nieuwID, 10), representatienaam, representatieID, versie, opvoerTijdstip)
+	}
 
 	// Wijziging 1: opvoer entiteit
-	wij1 := model.Wijziging{
-		RegistratieID:     reg.ID,
-		Wijzigingstype:    model.WijzigingstypeOpvoer,
-		Representatienaam: "idebestand",
-	}
-	_, err = db.NewInsert().Model(&wij1).Exec(ctx)
-	if err != nil {
+	versie1 := int64(1)
+	if err = wijz("", "", nil); err != nil {
 		return fmt.Errorf("wijziging entiteit aanmaken mislukt: %w", err)
 	}
 
 	// IdeBestand entiteit
 	ent := model.IdeBestand{ID: int(nieuwID), Opvoer: &opvoerTijdstip}
-	_, err = db.NewInsert().Model(&ent).Exec(ctx)
+	_, err = tx.NewInsert().Model(&ent).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("ide_bestand insert mislukt: %w", err)
 	}
 
 	// Wijziging 2: opvoer Meta hub + data
-	wij2 := model.Wijziging{
-		RegistratieID:     reg.ID,
-		Wijzigingstype:    model.WijzigingstypeOpvoer,
-		Representatienaam: "idebestand_meta_data",
-	}
-	_, err = db.NewInsert().Model(&wij2).Exec(ctx)
-	if err != nil {
+	if err = wijz("IdeBestand_Meta", "1", nil); err != nil {
 		return fmt.Errorf("wijziging meta aanmaken mislukt: %w", err)
+	}
+	if err = wijz("IdeBestand_Meta_Data", "1", &versie1); err != nil {
+		return fmt.Errorf("wijziging meta data aanmaken mislukt: %w", err)
 	}
 
 	metaHub := model.IdeBestand_Meta{
@@ -351,7 +363,7 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		Rel_ID:        1,
 		Opvoer:        &opvoerTijdstip,
 	}
-	_, err = db.NewInsert().Model(&metaHub).Exec(ctx)
+	_, err = tx.NewInsert().Model(&metaHub).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("meta hub insert mislukt: %w", err)
 	}
@@ -369,20 +381,17 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		Tags:            params.Tags,
 		Opvoer:          &opvoerTijdstip,
 	}
-	_, err = db.NewInsert().Model(&metaData).Exec(ctx)
+	_, err = tx.NewInsert().Model(&metaData).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("meta data insert mislukt: %w", err)
 	}
 
 	// Wijziging 3: opvoer Inhoud hub + data
-	wij3 := model.Wijziging{
-		RegistratieID:     reg.ID,
-		Wijzigingstype:    model.WijzigingstypeOpvoer,
-		Representatienaam: "idebestand_inhoud_data",
-	}
-	_, err = db.NewInsert().Model(&wij3).Exec(ctx)
-	if err != nil {
+	if err = wijz("IdeBestand_Inhoud", "1", nil); err != nil {
 		return fmt.Errorf("wijziging inhoud aanmaken mislukt: %w", err)
+	}
+	if err = wijz("IdeBestand_Inhoud_Data", "1", &versie1); err != nil {
+		return fmt.Errorf("wijziging inhoud data aanmaken mislukt: %w", err)
 	}
 
 	inhoudHub := model.IdeBestand_Inhoud{
@@ -390,7 +399,7 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		Rel_ID:        1,
 		Opvoer:        &opvoerTijdstip,
 	}
-	_, err = db.NewInsert().Model(&inhoudHub).Exec(ctx)
+	_, err = tx.NewInsert().Model(&inhoudHub).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("inhoud hub insert mislukt: %w", err)
 	}
@@ -407,9 +416,13 @@ func RegistreerBestandSnapshot(ctx context.Context, db *bun.DB, params BestandSn
 		VersieLabel:   params.VersieLabel,
 		Opvoer:        &opvoerTijdstip,
 	}
-	_, err = db.NewInsert().Model(&inhoudData).Exec(ctx)
+	_, err = tx.NewInsert().Model(&inhoudData).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("inhoud data insert mislukt: %w", err)
+	}
+
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("snapshot vastleggen mislukt: %w", err)
 	}
 
 	fmt.Printf("IdeBestand snapshot geregistreerd: id=%d, naam=%s, categorie=%s, grootte=%d bytes\n",
