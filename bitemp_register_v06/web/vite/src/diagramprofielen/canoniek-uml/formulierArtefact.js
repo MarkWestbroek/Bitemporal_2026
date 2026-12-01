@@ -26,7 +26,7 @@
  */
 import { formulierGraaf } from "../../transformatie/formulierGraaf.js";
 import { pasRegelsToe } from "../../transformatie/regels.js";
-import { planNaarOpenforms, OF_RELEASE } from "../../transformatie/openformsSchrijver.js";
+import { planNaarOpenforms, OF_RELEASE, ZAC_PRODUCTAANVRAAG } from "../../transformatie/openformsSchrijver.js";
 import { jcsHash } from "../../transformatie/jcs.js";
 import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
@@ -97,9 +97,16 @@ export async function maakFormulierArtefact({
   const uuids = new Map();
   for (const deel of delen) uuids.set(deel, alsUuid(await sha256Hex(`omnium-inrichting:formulier:${keuzes.identifier}:${deel}`)));
   // Eerst de aansluiting: daaruit volgt de registratie naar het objecttype.
-  const aansluiting = sluitAan({ graaf, keuzes, objecttype, diagnostics });
-  const registratie = objecttype ? registratieUit(aansluiting, objecttype, diagnostics, keuzes.registratie) : null;
-  if (!objecttype) diagnostics.push({ severity: "info", code: "FRM-GEEN-REGISTRATIE", message: "Geen objecttype meegegeven: het formulier registreert nergens (registration_backends leeg)", sourceId: null, path: null });
+  // Twee routes (registratie.route): de GZAC-envelop in ons eigen objecttype (standaard), of een
+  // productaanvraag die ZAC oppakt (besluit Mark 01-12, proef "zaak in ZAC" op waterstede).
+  const route = keuzes.registratie?.route || ROUTE_GZAC;
+  if (![ROUTE_GZAC, ZAC_PRODUCTAANVRAAG].includes(route)) {
+    diagnostics.push({ severity: "error", code: "FRM-ROUTE", message: `Onbekende registratie.route "${route}"; kies "${ROUTE_GZAC}" of "${ZAC_PRODUCTAANVRAAG}"`, sourceId: null, path: null });
+  }
+  const zac = route === ZAC_PRODUCTAANVRAAG;
+  const aansluiting = zac ? [] : sluitAan({ graaf, keuzes, objecttype, diagnostics });
+  const registratie = zac ? zacRegistratieUit(keuzes, diagnostics) : objecttype ? registratieUit(aansluiting, objecttype, diagnostics, keuzes.registratie) : null;
+  if (!objecttype && !zac) diagnostics.push({ severity: "info", code: "FRM-GEEN-REGISTRATIE", message: "Geen objecttype meegegeven: het formulier registreert nergens (registration_backends leeg)", sourceId: null, path: null });
 
   const geschreven = planNaarOpenforms(plan, { uuidVoor: (deel) => uuids.get(deel), ofRelease: keuzes.doelVersie || OF_RELEASE, registratie });
   diagnostics.push(...geschreven.diagnostics);
@@ -123,6 +130,13 @@ export async function maakFormulierArtefact({
       uitInlog: "Registratie: waarde uit de inlog (e-dienstmodel)",
     }[r.bron];
     if (geschreven.paden.has(sleutel)) traceregels.push({ bronGE: r.modelknoop, regel, doelPad: geschreven.paden.get(sleutel), actie: "aangemaakt" });
+  }
+  if (zac) {
+    // ZAC-route: de inlogwaarden en het type in het sjabloon; aanvraaggegevens is de hele inzending.
+    const regel = "Registratie: productaanvraag voor ZAC (e-dienstmodel)";
+    const pad = (sleutel) => geschreven.paden.get(sleutel) ?? null;
+    traceregels.push({ bronGE: "registratie:productaanvraagtype", regel, doelPad: pad("zac:type"), actie: "aangemaakt" });
+    for (const m of registratie.inlog) traceregels.push({ bronGE: m.modelknoop, regel, doelPad: pad(`zac:inlog:${m.variable_key}:${m.modelknoop}`), actie: "aangemaakt" });
   }
   for (const e of registratie?.envelop || []) {
     const pad = geschreven.paden.get(e.veld === "type" ? `vast:${e.variable_key}` : `envelop:${e.veld}`);
@@ -223,6 +237,50 @@ const inlogKeyUit = (tekst) => (String(tekst || "").match(/^auth_\w+/) || ["auth
  */
 const inlogVolgorde = (a, b) =>
   (a.inlogKey !== "auth_bsn") - (b.inlogKey !== "auth_bsn") || a.inlogKey.localeCompare(b.inlogKey) || a.modelknoop.localeCompare(b.modelknoop);
+
+const ROUTE_GZAC = "gzac-envelop";
+
+/** Het laatste deel van een modelpad naar de identificatie van een betrokkene in Productaanvraag-Dimpact. */
+const BETROKKENE_ID = { bsn: "inpBsn", kvkNummer: "kvkNummer", vestigingsnummer: "vestigingsNummer" };
+
+/**
+ * De registratie voor de ZAC-route (objecttype Productaanvraag-Dimpact, bestaat al
+ * in de stack: geen objecttype-artefact, geen aansluiting; de uitrol vult
+ * `${PRODUCTAANVRAAG_OBJECTTYPE}` en `${PRODUCTAANVRAAG_OBJECTTYPE_VERSION}` per
+ * omgeving). Uit het e-dienstmodel: `registratie.productaanvraagtype` (verplicht; in ZAC
+ * het productaanvraagtype), `registratie.rol` (standaard "initiator"),
+ * `registratie.uitInlog` (de betrokkene per inlogmiddel), `bijlagen` en `rapport`.
+ * Vaste waarden, bijAfronden en uitOpenFormulieren gelden alleen voor de GZAC-envelop.
+ */
+function zacRegistratieUit(keuzes, diagnostics) {
+  const r = keuzes.registratie || {};
+  const productaanvraagtype = String(r.productaanvraagtype || "").trim();
+  if (!productaanvraagtype) {
+    diagnostics.push({ severity: "error", code: "FRM-ZAC-TYPE", message: "Route zac-productaanvraag zonder registratie.productaanvraagtype: ZAC weet dan niet welk zaaktype het moet starten", sourceId: null, path: null });
+  }
+  for (const veld of ["vasteWaarden", "bijAfronden", "uitOpenFormulieren"].filter((v) => Object.keys(r[v] || {}).length)) {
+    diagnostics.push({ severity: "warning", code: "FRM-ZAC-GENEGEERD", message: `registratie.${veld} geldt niet voor de route zac-productaanvraag: aanvraaggegevens is de hele inzending, bron.kenmerk het inzendingskenmerk`, sourceId: null, path: null });
+  }
+  const inlog = [];
+  for (const [pad, tekst] of Object.entries(r.uitInlog || {})) {
+    const veld = BETROKKENE_ID[pad.split(".").pop()];
+    if (!veld) {
+      diagnostics.push({ severity: "warning", code: "FRM-ZAC-INLOG", message: `Inlogwaarde ${pad} is geen bsn, kvkNummer of vestigingsnummer: ZAC kent er geen betrokkene voor, ze blijft weg`, sourceId: pad, path: null });
+      continue;
+    }
+    inlog.push({ modelknoop: pad, inlogKey: inlogKeyUit(tekst), veld });
+  }
+  inlog.sort(inlogVolgorde);
+  return {
+    route: ZAC_PRODUCTAANVRAAG,
+    productaanvraagtype,
+    rol: r.rol || "initiator",
+    bronNaam: r.bronNaam || "open-formulieren",
+    inlog: inlog.map((a) => ({ variable_key: a.inlogKey, veld: a.veld, modelknoop: a.modelknoop })),
+    iotBijlagen: r.bijlagen?.informatieobjecttype || null,
+    iotRapport: r.rapport?.informatieobjecttype || null,
+  };
+}
 
 /** Variabele voor een waarde bij afronden: "Aanvraag.AanvraagIndiening.ingediendOp" → "afronden_ingediendOp". */
 const afrondKey = (pad) => `afronden_${pad.split(".").pop()}`;

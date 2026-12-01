@@ -10,6 +10,7 @@ import { valideerRegelset } from "../../transformatie/regels.js";
 import { maakFormulierArtefact } from "./formulierArtefact.js";
 import { CANONIEK_NAAR_FORMULIER } from "./formulierRegels.js";
 import { maakObjecttypeArtefact, verschillen } from "./objecttypeArtefact.js";
+import { toetsPlaatshouders } from "../../transformatie/inrichtingsBundel.js";
 
 const lees = (naam) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${naam}`, import.meta.url), "utf8"));
 const datatypen = JSON.parse(fs.readFileSync(new URL("../../../../../testdata/gegevenstypen.json", import.meta.url), "utf8")).datatypes;
@@ -290,4 +291,93 @@ test("twee waarden uit de inlog: eigen variabelen, BSN in de envelop uit auth_bs
   // Andere sleutelvolgorde, zelfde formulier.
   const bsnEerst = await gpkMetTweeInlog("bsn-eerst");
   assert.equal(bsnEerst.artefact.artefactInhoud.payloadHash, kvkEerst.artefact.artefactInhoud.payloadHash);
+});
+
+// Route zac-productaanvraag (besluit Mark 01-12, proef "zaak in ZAC" op waterstede): Objects API
+// versie 1 met een sjabloon in de vorm van Productaanvraag-Dimpact; geen objecttype-artefact nodig.
+async function gpkVoorZac(aanpassen = () => {}) {
+  const edienst = lees("cg-test/gpk-edienst.json");
+  const formulier = edienst.artefacten.find((a) => a.identifier === "gehandicaptenparkeerkaart-aanvragen");
+  formulier.inloggen = ["eherkenning", "digid"];
+  formulier.registratie = {
+    route: "zac-productaanvraag",
+    productaanvraagtype: "gehandicaptenparkeerkaart",
+    uitInlog: {
+      "Aanvraag.AanvraagPartij.Partij.PartijMaatschappelijkeActiviteit.kvkNummer": "auth_kvk (eHerkenning)",
+      "Aanvraag.AanvraagPartij.Partij.PartijNatuurlijkPersoon.bsn": "auth_bsn (DigiD)",
+    },
+    bijlagen: formulier.registratie.bijlagen,
+    rapport: formulier.registratie.rapport,
+  };
+  aanpassen(formulier);
+  return maakFormulierArtefact({ modelBestand, edienst, identifier: "gehandicaptenparkeerkaart-aanvragen", datatypen, referentielijsten, peiltijdstip: "2026-10-27T12:00:00Z", sha256Hex });
+}
+
+/** Het sjabloon invullen zoals Open Formulieren het zou doen, voor één inlog. */
+function vulSjabloonIn(sjabloon, { auth_bsn = "", auth_kvk = "" }) {
+  const variabelen = { auth_bsn, auth_kvk };
+  const zonderTakken = sjabloon.replace(/\{% if ([\s\S]*?)\{% endif %\}/, (blok) => {
+    const takken = [...blok.matchAll(/\{% (?:if|elif) variables\.(\w+) %\}([^\n]*\n)/g)];
+    const gekozen = takken.find(([, naam]) => variabelen[naam]);
+    return gekozen ? gekozen[2] : "";
+  });
+  return JSON.parse(
+    zonderTakken
+      .replace(/\{\{ variables\.(\w+) \}\}/g, (_, naam) => variabelen[naam])
+      .replace("{{ submission.public_reference }}", "OF-PROEF")
+      .replace("{{ productaanvraag_type }}", "gehandicaptenparkeerkaart")
+      .replace("{% json_summary %}", '{"stap": {"veld": "waarde"}}')
+      .replace("{{ submission.pdf_url }}", "https://voorbeeld/pdf")
+      .replace("{% uploaded_attachment_urls %}", '["https://voorbeeld/bijlage"]')
+  );
+}
+
+test("ZAC-route: Objects API versie 1 met een sjabloon voor Productaanvraag-Dimpact", async () => {
+  const { artefact, diagnostics } = await gpkVoorZac();
+  const p = artefact.artefactInhoud.payload;
+  const [backend] = p["forms.json"][0].registration_backends;
+  const o = backend.options;
+  assert.equal(o.version, 1);
+  // Het objecttype bestaat al in de stack: omgevingsgegevens, geen geheim en geen afhankelijkheid.
+  assert.equal(o.objecttype, "${PRODUCTAANVRAAG_OBJECTTYPE}");
+  assert.equal(o.objecttype_version, "${PRODUCTAANVRAAG_OBJECTTYPE_VERSION}");
+  assert.deepEqual(toetsPlaatshouders(artefact), []);
+  assert.equal(o.productaanvraag_type, "gehandicaptenparkeerkaart");
+  assert.equal(o.upload_submission_csv, false);
+  assert.equal(o.variables_mapping, undefined);
+  assert.equal(o.iot_attachment, "Bijlage");
+  assert.equal(o.iot_submission_report, "Aanvraagformulier");
+  // Geen vaste waarden of envelop: alles staat in het sjabloon.
+  assert.deepEqual(p["formVariables.json"], []);
+  assert.ok(!diagnostics.some((d) => d.severity === "error"), JSON.stringify(diagnostics.filter((d) => d.severity === "error")));
+
+  // DigiD: alleen de inpBsn-betrokkene; eHerkenning: alleen kvkNummer; zonder inlog: geen.
+  const digid = vulSjabloonIn(o.content_json, { auth_bsn: "999990755" });
+  assert.deepEqual(digid.betrokkenen, [{ inpBsn: "999990755", rolOmschrijvingGeneriek: "initiator" }]);
+  assert.deepEqual(digid.bron, { naam: "open-formulieren", kenmerk: "OF-PROEF" });
+  assert.equal(digid.type, "gehandicaptenparkeerkaart");
+  assert.deepEqual(digid.aanvraaggegevens, { stap: { veld: "waarde" } });
+  assert.equal(digid.pdf, "https://voorbeeld/pdf");
+  assert.deepEqual(digid.bijlagen, ["https://voorbeeld/bijlage"]);
+  assert.deepEqual(vulSjabloonIn(o.content_json, { auth_kvk: "12345678" }).betrokkenen, [{ kvkNummer: "12345678", rolOmschrijvingGeneriek: "initiator" }]);
+  assert.deepEqual(vulSjabloonIn(o.content_json, {}).betrokkenen, []);
+
+  // Trace: het type en beide inlogwaarden naar de opties.
+  const zacTrace = artefact.traceregels.filter((t) => t.regel === "Registratie: productaanvraag voor ZAC (e-dienstmodel)");
+  assert.equal(zacTrace.length, 3);
+  assert.ok(zacTrace.every((t) => t.doelPad?.startsWith("/forms.json/0/registration_backends/0/options/")));
+});
+
+test("ZAC-route: zonder productaanvraagtype een fout; zonder rapport geen pdf", async () => {
+  const zonderType = await gpkVoorZac((f) => { delete f.registratie.productaanvraagtype; });
+  assert.ok(zonderType.diagnostics.some((d) => d.code === "FRM-ZAC-TYPE" && d.severity === "error"));
+  const zonderRapport = await gpkVoorZac((f) => { delete f.registratie.rapport; f.registratie.vasteWaarden = { "Aanvraag.status": "x" }; });
+  const o = zonderRapport.artefact.artefactInhoud.payload["forms.json"][0].registration_backends[0].options;
+  assert.equal("pdf" in vulSjabloonIn(o.content_json, { auth_bsn: "999990755" }), false);
+  assert.ok(zonderRapport.diagnostics.some((d) => d.code === "FRM-ZAC-GENEGEERD"));
+});
+
+test("onbekende registratie.route is een fout", async () => {
+  const { diagnostics } = await gpkVoorZac((f) => { f.registratie.route = "iets-anders"; });
+  assert.ok(diagnostics.some((d) => d.code === "FRM-ROUTE" && d.severity === "error"));
 });

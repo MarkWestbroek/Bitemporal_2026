@@ -42,6 +42,11 @@
  * en `${OBJECTS_API_GROUP}`; bij bestanden ook `${CATALOGUS_DOMEIN}` en
  * `${CATALOGUS_RSIN}` (catalogus van het informatieobjecttype). Zo blijft het artefact omgevingsvrij.
  *
+ * **Route voor ZAC** (`registratie.route === "zac-productaanvraag"`, 01-12): in plaats daarvan een
+ * backend versie 1 met een `content_json`-sjabloon in de vorm van Productaanvraag-Dimpact
+ * (`zacSjabloon`); het objecttype is dan het omgevingsgegeven `${PRODUCTAANVRAAG_OBJECTTYPE}`.
+ * Zie docs/TRANSFORMATIES.md §11.6, "Route voor ZAC".
+ *
  * Nog niet: formulierlogica anders dan tonen-als; zie §11.6. Puur.
  */
 
@@ -155,6 +160,17 @@ function basisComponent(el) {
  * @property {string|null} [iotRapport]                  - informatieobjecttype (omschrijving) voor het inzendingsrapport
  */
 
+/**
+ * @typedef {Object} ZacRegistratie - route "zac-productaanvraag" (Objects API versie 1, sjabloon)
+ * @property {"zac-productaanvraag"} route
+ * @property {string} productaanvraagtype                - `type` in het object; in ZAC het productaanvraagtype
+ * @property {string} rol                                - rolOmschrijvingGeneriek van de aanvrager (initiator)
+ * @property {string} bronNaam                           - bron.naam in het object
+ * @property {{variable_key: string, veld: string, modelknoop?: string}[]} inlog - per inlogwaarde de betrokkene (inpBsn, kvkNummer, vestigingsNummer)
+ * @property {string|null} [iotBijlagen]
+ * @property {string|null} [iotRapport]
+ */
+
 /** Gebruikersvariabele voor een vaste waarde, zoals Open Formulieren hem exporteert. */
 const vasteVariabele = (formUrl, v) => ({
   form: formUrl,
@@ -179,8 +195,63 @@ const inlogMapping = (r) => r.inlog || (r.authPad ? [{ variable_key: "auth_bsn",
 /** De envelopvelden die de mapping vult; het type is al een vaste waarde. */
 const envelopMapping = (r) => (r.envelop || []).filter((e) => e.veld !== "type");
 
-/** De registratie-backend naar Open Object (Objects API, versie 2). */
-const objectsApiBackend = (r) => ({
+/** Registratieroute "zac-productaanvraag": een object dat ZAC als productaanvraag oppakt. */
+export const ZAC_PRODUCTAANVRAAG = "zac-productaanvraag";
+
+/**
+ * Het content_json-sjabloon (Django-template) voor Productaanvraag-Dimpact, zoals
+ * ZAC het leest (bron, type, aanvraaggegevens, betrokkenen, pdf, bijlagen). Per
+ * inlogwaarde één tak in een if/elif-keten: wie met DigiD inlogt krijgt alleen de
+ * inpBsn-betrokkene, wie met eHerkenning inlogt alleen de kvkNummer-betrokkene.
+ * Een lege identificatie zou op het schema falen; het sjabloon laat hem weg, wat
+ * de koppeling per variabele (versie 2) niet kan. aanvraaggegevens = de
+ * formuliergegevens per stap ({% json_summary %}); ZAC slaat de stappen plat.
+ * Naar het voorbeeld van AI-INRICHTEN (01-12) en het voorbeeldformulier van ZAC.
+ */
+export function zacSjabloon(r) {
+  const takken = (r.inlog || []).map(
+    (m, i) => `{% ${i === 0 ? "if" : "elif"} variables.${m.variable_key} %}    {"${m.veld}": "{{ variables.${m.variable_key} }}", "rolOmschrijvingGeneriek": "${r.rol}"}\n`
+  );
+  const betrokkenen = takken.length ? `"betrokkenen": [\n${takken.join("")}{% endif %}  ]` : `"betrokkenen": []`;
+  const velden = [
+    `"bron": {"naam": "${r.bronNaam}", "kenmerk": "{{ submission.public_reference }}"}`,
+    `"type": "{{ productaanvraag_type }}"`,
+    `"aanvraaggegevens": {% json_summary %}`,
+    `"taal": "nld"`,
+    betrokkenen,
+    ...(r.iotRapport ? [`"pdf": "{{ submission.pdf_url }}"`] : []),
+    ...(r.iotBijlagen ? [`"bijlagen": {% uploaded_attachment_urls %}`] : []),
+  ];
+  return `{\n${velden.map((v) => `  ${v}`).join(",\n")}\n}`;
+}
+
+/** De registratie-backend voor ZAC: Objects API versie 1 met een sjabloon (content_json). */
+const zacBackend = (r) => ({
+  key: "objects_api",
+  name: "Open Object (productaanvraag voor ZAC)",
+  backend: "objects_api",
+  options: {
+    version: 1,
+    objects_api_group: "${OBJECTS_API_GROUP}",
+    // Het objecttype bestaat al in de stack (geen artefact van ons): omgevingsgegevens, geen afhankelijkheid.
+    objecttype: "${PRODUCTAANVRAAG_OBJECTTYPE}",
+    objecttype_version: "${PRODUCTAANVRAAG_OBJECTTYPE_VERSION}",
+    update_existing_object: false,
+    auth_attribute_path: [],
+    productaanvraag_type: r.productaanvraagtype,
+    content_json: zacSjabloon(r),
+    upload_submission_csv: false,
+    ...(r.iotBijlagen || r.iotRapport ? { catalogue: { domain: "${CATALOGUS_DOMEIN}", rsin: "${CATALOGUS_RSIN}" } } : {}),
+    ...(r.iotBijlagen ? { iot_attachment: r.iotBijlagen } : {}),
+    ...(r.iotRapport ? { iot_submission_report: r.iotRapport } : {}),
+  },
+});
+
+/** De registratie-backend naar Open Object (Objects API, versie 2), of die voor ZAC. */
+const objectsApiBackend = (r) => (r.route === ZAC_PRODUCTAANVRAAG ? zacBackend(r) : objectsApiBackendV2(r));
+
+/** De registratie-backend naar Open Object (Objects API, versie 2): de GZAC-envelop. */
+const objectsApiBackendV2 = (r) => ({
   key: "objects_api",
   name: "Open Object",
   backend: "objects_api",
@@ -217,7 +288,7 @@ const objectsApiBackend = (r) => ({
 
 /**
  * @param {{elementen: any[]}} plan
- * @param {{uuidVoor: (deel: string) => string, ofRelease?: string, registratie?: Registratie|null}} opties
+ * @param {{uuidVoor: (deel: string) => string, ofRelease?: string, registratie?: Registratie|ZacRegistratie|null}} opties
  * @returns {{bestanden: Record<string, any>|null, paden: Map<string, string>, diagnostics: any[]}}
  */
 export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, registratie = null }) {
@@ -290,7 +361,13 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
     stapVerwijzingen.push({ uuid: stapUuid, slug: stapSlug, form_definition: stap.naam, index, literals: STAP_LITERALS, url: stapUrl, is_applicable: true });
   });
 
-  if (registratie) {
+  if (registratie?.route === ZAC_PRODUCTAANVRAAG) {
+    // ZAC-route: alles staat in het sjabloon; het type is een eigen optie.
+    const optiePad = (naam) => `/forms.json/0/registration_backends/0/options/${naam}`;
+    paden.set("zac:type", optiePad("productaanvraag_type"));
+    for (const m of registratie.inlog || []) paden.set(`zac:inlog:${m.variable_key}:${m.modelknoop ?? ""}`, optiePad("content_json"));
+    paden.set("zac:sjabloon", optiePad("content_json"));
+  } else if (registratie) {
     // Volgorde zoals objectsApiBackend: vaste waarden (lijst-aanzetten eerst), inlog, componenten, Open Formulieren.
     const mappingPad = (i) => `/forms.json/0/registration_backends/0/options/variables_mapping/${i}`;
     registratie.vast.forEach((v, i) => paden.set(`vast:${v.key}`, `/formVariables.json/${i}`));
@@ -361,7 +438,7 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
       "formDefinitions.json": definities,
       "formLogic.json": formLogic,
       "formSteps.json": formStappen,
-      "formVariables.json": registratie ? [...registratie.vast.map((v) => vasteVariabele(formUrl, v)), ...afrondVariabelen] : [],
+      "formVariables.json": registratie ? [...(registratie.vast || []).map((v) => vasteVariabele(formUrl, v)), ...afrondVariabelen] : [],
       "forms.json": forms,
     },
     paden,
