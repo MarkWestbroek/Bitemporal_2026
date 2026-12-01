@@ -1371,6 +1371,43 @@ De registratie staat ook in de trace (regels "Registratie: …"). Open Object
 neemt de paden in array-items aan (`partijen[0]`, `bijlagen[0]`; getoetst door
 FUNDAMENT 27-10).
 
+**Route voor ZAC: productaanvraag** (besluit Mark 01-12, proef "zaak in ZAC" op
+waterstede). Bovenstaande is de standaardroute `registratie.route:
+"gzac-envelop"`: het object in ons eigen objecttype, met de envelop voor GZAC.
+ZAC 5.9 leest die niet; het pakt alleen objecten van het objecttype
+*Productaanvraag-Dimpact* op (bron, type, aanvraaggegevens, betrokkenen, pdf,
+bijlagen). Met `registratie.route: "zac-productaanvraag"` schrijft de schrijver
+daarom een Objects API-backend **versie 1** met een sjabloon (`content_json`),
+naar het voorbeeld van AI-INRICHTEN (handwerk 01-12) en van ZAC's eigen
+voorbeeldformulier:
+
+- `bron` = {naam: `registratie.bronNaam` (standaard "open-formulieren"),
+  kenmerk: het inzendingskenmerk}; `type` = `productaanvraag_type` =
+  `registratie.productaanvraagtype` (verplicht, `FRM-ZAC-TYPE`; in ZAC het
+  productaanvraagtype dat het zaaktype kiest);
+- `aanvraaggegevens` = `{% json_summary %}` (de gegevens per stap; ZAC slaat de
+  stappen plat);
+- `betrokkenen`: per waarde uit `registratie.uitInlog` een tak in een
+  if/elif-keten, in dezelfde vaste volgorde als hierboven. Het laatste deel van
+  het modelpad kiest de identificatie (bsn → `inpBsn`, kvkNummer → `kvkNummer`,
+  vestigingsnummer → `vestigingsNummer`; anders `FRM-ZAC-INLOG`), met
+  `rolOmschrijvingGeneriek` = `registratie.rol` (standaard "initiator"). Wie met
+  DigiD inlogt krijgt alleen de bsn-betrokkene, wie met eHerkenning inlogt
+  alleen de kvk-betrokkene: het schema weigert een lege identificatie, en
+  alleen een sjabloon kan hem weglaten;
+- `pdf` alleen met `registratie.rapport`, `bijlagen` alleen met
+  `registratie.bijlagen` (dan ook de catalogus); geen csv.
+
+Het objecttype bestaat al in de stack en is geen artefact van ons: geen
+aansluiting, geen afhankelijkheid, en als omgevingsgegevens de plaatshouders
+`${PRODUCTAANVRAAG_OBJECTTYPE}` en `${PRODUCTAANVRAAG_OBJECTTYPE_VERSION}` (in
+`OMGEVING` van inrichtingsBundel.js). Vaste waarden, `bijAfronden` en
+`uitOpenFormulieren` gelden alleen voor de GZAC-envelop (`FRM-ZAC-GENEGEERD`).
+Een andere route is een fout (`FRM-ROUTE`). Omdat de route de payload
+verandert, is de keuze deel van het e-dienstmodel en niet van de omgeving:
+waterstede krijgt een eigen generatie of e-dienstversie. Nog niet in de keten
+beproefd; open is of Open Formulieren 4.0.7 (waterstede, pd) versie 1 nog kent.
+
 **Lijsten en volgorde** (derde inzending, FUNDAMENT 27-10). Open Formulieren
 schrijft de mapping in volgorde met glom (`Assign`, `missing=dict`): een
 indexpad als `["partijen", 0, "partijrol"]` werkt alleen in een lijst die al

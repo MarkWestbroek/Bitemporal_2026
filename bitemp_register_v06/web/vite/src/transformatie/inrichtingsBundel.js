@@ -44,7 +44,9 @@ import { importeerV3 } from "../diagramprofielen/canoniek-uml/serialisatie.js";
  */
 const PLAATSHOUDER = /\$\{(OBJECTTYPE_URL|OBJECTTYPE_VERSION|OBJECTTYPE_ID|ZAAKTYPE_URL|ROLTYPE_URL|STATUSTYPE_URL):([^:}]+)(?::[^}]*)?\}/g;
 const KAAL = /\$\{([A-Z][A-Z0-9_]*)\}/g;
-const OMGEVING = new Set(["OBJECTS_API_GROUP", "CATALOGUS_DOMEIN", "CATALOGUS_RSIN", "ORGANISATIE_RSIN"]);
+// PRODUCTAANVRAAG_OBJECTTYPE(_VERSION): het objecttype Productaanvraag-Dimpact dat ZAC leest (route
+// zac-productaanvraag van het formulier, 01-12); bestaat al in de stack, dus geen artefact en geen afhankelijkheid.
+const OMGEVING = new Set(["OBJECTS_API_GROUP", "CATALOGUS_DOMEIN", "CATALOGUS_RSIN", "ORGANISATIE_RSIN", "PRODUCTAANVRAAG_OBJECTTYPE", "PRODUCTAANVRAAG_OBJECTTYPE_VERSION"]);
 
 /**
  * Toetsen op de plaatshouders in de payload:
