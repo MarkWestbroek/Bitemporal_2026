@@ -5,7 +5,7 @@
 // Ontwerp: docs/plans/2026-11-12 Simulatie van BPMN en DMN met cm-objecten §12.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { openStudio } from "./helpers/studio.js";
+import { openStudio, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -43,8 +43,9 @@ test("scenario bewaren in het project, terugkiezen, afspelen en toetsen aan de v
   expect(na.diagrammen[0]).toEqual({ naam: "Simulatie", nodes: 10 });
   expect(na.diagrammen).toHaveLength(6);
   // In de projectboom staan ze samen in de map Simulatie, niet los in de root.
+  await laadModelleren(page);
   const inMap = await page.evaluate(async () => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const ms = useModellerenStore.getState();
     const map = Object.values(ms.mappen).find((m) => m.naam === "Simulatie");
     return map ? Object.entries(ms.plaatsing).filter(([k, v]) => v === map.id && k.startsWith("simulatiemodel05::")).length : -1;

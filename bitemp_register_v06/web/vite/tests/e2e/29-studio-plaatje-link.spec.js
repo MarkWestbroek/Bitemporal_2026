@@ -2,7 +2,7 @@
 // diagrammen als link mee (Confluence laat ingebedde plaatjes weg). De server is hier nagebootst:
 // we controleren wat Studio stuurt (PNG + herkomst) en wat er op het klembord komt (<img src=adres>).
 import { test, expect } from "@playwright/test";
-import { openStudio, zetModel, inStore } from "./helpers/studio.js";
+import { openStudio, zetModel, inStore, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -33,8 +33,9 @@ test("Kopieer met plaatjes als link: PNG naar de server, <img> met het adres op 
     return r.fulfill({ json: { beelden: ingetrokken ? [] : [meta("momentopname")] } });
   });
 
+  await laadModelleren(page);
   await page.evaluate(async () => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     // Project "op de server", zonder live-sync (geen poll/SSE in deze test).
     useModellerenStore.setState((s) => ({ project: { ...s.project, id: "test-beeld-01", serverVersie: 1, liveSync: false } }));
     const { merkHerkomst } = await import(location.origin + "/viz/react/src/transformatie/sjabloon/rijkKopieren.js");
@@ -101,8 +102,9 @@ test("Houd up to date: na een wijziging in het diagram gaat er vanzelf een nieuw
   await zetModel(page, { profielId: "usecase05", diagramId: "d_live", diagramNaam: "Live", elementen: [
     { id: "uc1", naam: "Boek lenen", type: "usecase", pos: { x: 300, y: 460 } },
   ] });
+  await laadModelleren(page);
   await page.evaluate(async () => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     useModellerenStore.setState((s) => ({ project: { ...s.project, id: "test-beeld-02", serverVersie: 1, liveSync: false } }));
   });
   // Bij openen één keer bijwerken (vangt wijzigingen buiten Studio om, bv. via de MCP).
@@ -139,8 +141,9 @@ test("SVG-link: de server tekent — geen plaatje mee, het .svg-adres op het kle
   await zetModel(page, { profielId: "usecase05", diagramId: "d_svg", diagramNaam: "Overzicht", elementen: [
     { id: "uc1", naam: "Boek lenen", type: "usecase", pos: { x: 300, y: 460 } },
   ] });
+  await laadModelleren(page);
   await page.evaluate(async () => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     // Project "op de server", zonder live-sync: de snapshot op verzoek doet dan niets.
     useModellerenStore.setState((s) => ({ project: { ...s.project, id: "test-beeld-03", serverVersie: 1, liveSync: false } }));
   });

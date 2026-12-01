@@ -77,11 +77,35 @@ export async function inStore(page, profielId, fn, arg = null) {
 
 /** De Modelleren-store (projectboom, selectie, mappen). */
 export async function inModelleren(page, body, arg = null) {
-  return page.evaluate(async ({ body, arg }) => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
-    return new Function("ms", "arg", body)(useModellerenStore, arg);
-  }, { body, arg });
+  const pad = MODELLEREN;
+  await laadModule(page, pad);
+  return page.evaluate(({ body, arg, pad }) => new Function("ms", "arg", body)(window.__e2eModules[pad].useModellerenStore, arg), { body, arg, pad });
 }
+
+/**
+ * Laad een module van de app met een echt module-script en bewaar haar op `window.__e2eModules`.
+ *
+ * Waarom niet `await import(...)` binnen `page.evaluate`: Chromium ruimt die lopende belofte af en
+ * toe op voordat ze klaar is ("Promise was collected"), en Playwright meldt dat als "Execution
+ * context was destroyed, most likely because of a navigation", terwijl er niets navigeert.
+ * Gemeten op 01-12-2026 met specs 35 en 61: 10 keer in 128 tests met de import in evaluate, 0 keer
+ * met een module-script. De belofte op `window` bewaren hielp niet (9 in 128).
+ */
+export async function laadModule(page, pad) {
+  if (await page.evaluate((pad) => !!window.__e2eModules?.[pad], pad)) return;
+  await page.addScriptTag({ type: "module", content: `import * as m from ${JSON.stringify(pad)}; (window.__e2eModules ??= {})[${JSON.stringify(pad)}] = m;` });
+  await page.waitForFunction((pad) => !!window.__e2eModules?.[pad], pad);
+}
+
+/** Het pad van de module met de Modelleren-store, zoals `laadModule` haar bewaart. */
+export const MODELLEREN = "/viz/react/src/studio/activities/modellerenActivity.jsx";
+
+/**
+ * Laad de Modelleren-module voor een `page.evaluate` die haar zelf leest:
+ * `window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"]`. Roep dit aan
+ * vlak voor die evaluate (na een herlaad is `window` leeg; een tweede aanroep kost niets).
+ */
+export const laadModelleren = (page) => laadModule(page, MODELLEREN);
 
 export const node = (page, id) => page.locator(`.react-flow__node[data-id="${id}"]`);
 

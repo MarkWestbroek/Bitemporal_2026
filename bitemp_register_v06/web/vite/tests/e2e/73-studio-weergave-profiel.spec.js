@@ -7,7 +7,7 @@
 //  3. Een icoon met de SVG-editor: het voorbeeld toont alleen de geschoonde SVG.
 //  4. Het geëxporteerde weergaveproject importeren: de mappen en alle vormen komen terug.
 import { test, expect } from "@playwright/test";
-import { openStudio, zetModel, inStore, node } from "./helpers/studio.js";
+import { openStudio, zetModel, inStore, node, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1700, height: 1000 } });
 
@@ -27,7 +27,8 @@ test("het weergaveproject openen, een vorm en icoon wijzigen en in de tool laden
   await expect(melding).toContainText("is een eigen project");
   await page.getByRole("button", { name: "Openen", exact: true }).click();
   await page.getByRole("button", { name: "Niet exporteren", exact: true }).click();
-  const projectId = await page.evaluate(async () => (await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx")).huidigProjectId());
+  await laadModelleren(page);
+  const projectId = await page.evaluate(async () => (window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"]).huidigProjectId());
   expect(projectId).toBe("omnium-weergaven");
   // Het "Leeg"-diagram van het vorige project is weg: het weergaveproject verving het.
   expect(await inStore(page, PROFIEL, `return !!store.getState().diagrams.leeg;`)).toBe(false);

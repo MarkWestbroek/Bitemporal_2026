@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { writeFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { openStudio, zetModel } from "./helpers/studio.js";
+import { openStudio, zetModel, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -112,10 +112,11 @@ test("canoniek model in een map → SHACL-shapes in de doelmap, met kruisverband
   const v3 = JSON.parse(readFileSync(path.resolve(hier, "../../src/diagramprofielen/canoniek-uml/fixtures/aanvraag/aanvraag-domein-v3.json"), "utf8"));
   await openStudio(page);
   await shacl(page, "return true;");
+  await laadModelleren(page);
   const kaart = await page.evaluate(async (v3) => {
     const { importeerV3 } = await import(location.origin + "/viz/react/src/diagramprofielen/canoniek-uml/serialisatie.js");
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
     const st = getProfieltype("diagram05").useStore;
     st.getState().laadModel(importeerV3(v3));
@@ -135,9 +136,10 @@ test("canoniek model in een map → SHACL-shapes in de doelmap, met kruisverband
   await page.getByRole("button", { name: "Uitvoeren" }).click();
   await expect(page.getByText(/11 node shapes in "Aanvraag \(SHACL\)", 12 kruisverbanden/)).toBeVisible();
 
+  await laadModelleren(page);
   const uit = await page.evaluate(async (kaart) => {
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useKruisStore } = await import(location.origin + "/viz/react/src/studio/activities/koppelingenActivity.jsx");
     const st = getProfieltype("shacl05").useStore.getState();
     const pre = `cs_${kaart.bron}_`.replace(/[^A-Za-z0-9_-]+/g, "_");
@@ -157,8 +159,9 @@ test("canoniek model in een map → SHACL-shapes in de doelmap, met kruisverband
 test("SHACL importeren via het transformatiepaneel", async ({ page }) => {
   await openStudio(page);
   await shacl(page, "return true;");
+  await laadModelleren(page);
   const map = await page.evaluate(async () => {
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
     const id = ms.getState().nieuweMap("SHACL");
     useTransformStore.getState().sluiten();
@@ -179,8 +182,9 @@ test("SHACL importeren via het transformatiepaneel", async ({ page }) => {
 test("SHACL-shapes → canoniek model: ODRL 2.2 als UML-diagram", async ({ page }) => {
   await openStudio(page);
   await shacl(page, "return true;");
+  await laadModelleren(page);
   const kaart = await page.evaluate(async () => {
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
     const bron = ms.getState().nieuweMap("SHACL");
     const doel = ms.getState().nieuweMap("ODRL als UML");
@@ -206,9 +210,10 @@ test("SHACL-shapes → canoniek model: ODRL 2.2 als UML-diagram", async ({ page 
   await page.getByRole("button", { name: "Uitvoeren" }).click();
   await expect(page.getByText(/18 entiteiten, 31 relaties, 6 generalisaties in "ODRL 2\.2 — kern van het informatiemodel \(testbestand\) \(UML\)"/)).toBeVisible();
 
+  await laadModelleren(page);
   const uit = await page.evaluate(async (kaart) => {
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useKruisStore } = await import(location.origin + "/viz/react/src/studio/activities/koppelingenActivity.jsx");
     const st = getProfieltype("diagram05").useStore.getState();
     const pre = `vs_${kaart.bron}_`.replace(/[^A-Za-z0-9_-]+/g, "_");
@@ -237,8 +242,9 @@ test("SHACL-shapes → canoniek model: ODRL 2.2 als UML-diagram", async ({ page 
 test("layout overnemen: SHACL-diagram geschikt zoals het canonieke model", async ({ page }) => {
   await openStudio(page);
   await shacl(page, "return true;");
+  await laadModelleren(page);
   const kaart = await page.evaluate(async () => {
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { getTransformaties } = await import(location.origin + "/viz/react/src/studio/activities/transformatieRegistry.js");
     const bron = ms.getState().nieuweMap("SHACL");
     const cm = ms.getState().nieuweMap("CM");

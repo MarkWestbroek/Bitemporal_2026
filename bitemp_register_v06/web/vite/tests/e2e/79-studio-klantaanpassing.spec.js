@@ -4,7 +4,7 @@
 //  2. Klantaanpassingen… → op een nieuwe basis zetten: de wijziging die de basis zelf overnam
 //     valt uit de delta; vastleggen op de nieuwe basisversie.
 import { test, expect } from "@playwright/test";
-import { openStudio } from "./helpers/studio.js";
+import { openStudio, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -57,7 +57,8 @@ test("vastleggen: zonder wijziging niets, na één wijziging precies die in de d
   // Alleen als het huidige project inhoud had, vraagt de Studio eerst om te exporteren.
   const nietExporteren = page.getByRole("button", { name: "Niet exporteren", exact: true });
   if (await nietExporteren.waitFor({ timeout: 1500 }).then(() => true, () => false)) await nietExporteren.click();
-  await expect.poll(() => page.evaluate(async () => (await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx")).huidigProjectId())).toBe("omnium-sidecar");
+  await laadModelleren(page);
+  await expect.poll(() => page.evaluate(async () => (window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"]).huidigProjectId())).toBe("omnium-sidecar");
 
   // Zonder wijziging: niets vast te leggen.
   await projectMenu(page, "Klantaanpassing vastleggen…");

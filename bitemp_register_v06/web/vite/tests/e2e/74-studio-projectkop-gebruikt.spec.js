@@ -6,7 +6,7 @@
 //  3. Starten uit het project (stap 6, lokaal): bewaard voor het starten, na een herlaad tekent de
 //     tool met de weergaven uit het project; zonder die stand weer met de code.
 import { test, expect } from "@playwright/test";
-import { openStudio, zetModel } from "./helpers/studio.js";
+import { openStudio, zetModel, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -37,8 +37,9 @@ test("een project gemaakt met een ander weergaveproject: waarschuwing bij het op
   await expect(melding).toContainText('weergaven: gemaakt met 0.3.0 uit "Omnium weergaven", nu uit de code');
   await melding.getByRole("button", { name: "OK" }).click();
   // Het project is wel open, en bij het bewaren noteert het wat er nu geladen is.
+  await laadModelleren(page);
   const kop = await page.evaluate(async () => {
-    const m = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const m = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     return m.huidigProjectKop();
   });
   expect(kop.id).toBe("proef-gebruikt");
@@ -52,7 +53,8 @@ test("het weergaveproject: soort en versie in de kop, zichtbaar in Projectinform
   await page.getByRole("menuitem", { name: "Open het weergaveproject van de tool", exact: true }).click();
   await page.getByRole("button", { name: "Openen", exact: true }).click();
   await page.getByRole("button", { name: "Niet exporteren", exact: true }).click();
-  const kop = await page.evaluate(async () => (await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx")).huidigProjectKop());
+  await laadModelleren(page);
+  const kop = await page.evaluate(async () => (window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"]).huidigProjectKop());
   expect(kop.soort).toBe("weergaven");
   expect(kop.versie).toBeTruthy();
   await page.locator('[data-tour="menu-project"]').first().click();

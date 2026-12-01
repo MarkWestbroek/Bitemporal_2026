@@ -78,6 +78,15 @@ PLAYWRIGHT_BASE_URL=http://localhost:5175 PLAYWRIGHT_API_URL=http://127.0.0.1:9 
 HTML5-slepen). Na een codewijziging in een draaiende dev-server: eerst herstarten, anders laden
 de tests via HMR een tweede module-instantie.
 
+**Geen `await import(...)` van `modellerenActivity.jsx` binnen `page.evaluate`.** Chromium ruimt
+die lopende belofte af en toe op ("Promise was collected"); Playwright meldt dat als "Execution
+context was destroyed, most likely because of a navigation", terwijl er niets navigeert. Dat maakte
+specs 35 en 61 wankel (01-12-2026: 10 keer in 128 tests, 0 keer na de aanpassing). Gebruik
+`inModelleren(page, body)`, of roep vlak voor de evaluate `await laadModelleren(page)` aan en lees
+de module uit `window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"]`.
+Voor een andere module: `laadModule(page, pad)`. De imports van andere modules in de specs zijn
+niet omgezet; ze zijn niet zien falen.
+
 ## Builden naar door Gin geserveerde map
 
 - `npm run build`
