@@ -45,7 +45,7 @@ import ToegangDiagram from "./ToegangDiagram.jsx";
 import { registreerToegangsregelProfiel } from "../../diagramprofielen/toegangsregel/index.js";
 import { registreerToegangsregelIconen } from "../../diagramprofielen/toegangsregel/iconen.jsx";
 import { beleidNaarDiagramModel, kruisverbandenUit, naarCoreModel, mergeCoreModel, PROFIELTYPE_TOEGANGSREGELS } from "../../diagramprofielen/toegangsregel/adapter.js";
-import { koppelArchimate, PROFIELTYPE_ARCHIMATE } from "../../diagramprofielen/toegangsregel/archimateKoppeling.js";
+import { koppelArchimate, zoekDoel, PROFIELTYPE_ARCHIMATE } from "../../diagramprofielen/toegangsregel/archimateKoppeling.js";
 import { terugNaarTekst } from "../../diagramprofielen/toegangsregel/terugweg.js";
 import { resolveerKolommen, PROFIELTYPE_CANONIEK_MOTOR } from "../../diagramprofielen/toegangsregel/canoniekResolutie.js";
 import { PROFIEL_CANONIEK } from "../../diagramprofielen/toegangsregel/adapter.js";
@@ -140,6 +140,21 @@ function ToegangProvider({ children }) {
     [resultaat, veldIndex]
   );
   const controleFouten = geresolved?.fouten || [];
+  // Het doel is een ArchiMate Goal (besluit Mark 23-11): zoek het op in het ArchiMate-model van
+  // dit project. Geen blokkade: zonder Goal blijft het doel vrije tekst, met een melding.
+  const [archimateElementen, setArchimateElementen] = useState(null);
+  useEffect(() => {
+    const store = getProfieltype(PROFIELTYPE_ARCHIMATE)?.useStore;
+    if (!store) return undefined;
+    const lees = () => setArchimateElementen(store.getState().elements || {});
+    lees();
+    return store.subscribe(lees);
+  }, []);
+  const doelZoek = useMemo(
+    () => (resultaat.beleid?.doel && archimateElementen ? zoekDoel(resultaat.beleid, Object.values(archimateElementen)) : null),
+    [resultaat, archimateElementen]
+  );
+  const doelMeldingen = useMemo(() => (doelZoek?.melding ? [doelZoek.melding] : []), [doelZoek]);
   const odrl = useMemo(
     // Eén export (ODRL-AP-NL); Turtle en JSON-LD zijn twee schrijfvormen van dezelfde inhoud.
     () => (resultaat.ok ? toegangsspraakNaarOdrl(geresolved?.beleid || resultaat.beleid) : null),
@@ -383,11 +398,12 @@ function ToegangProvider({ children }) {
         const profiel = getProfieltype(PROFIELTYPE_ARCHIMATE);
         if (!profiel?.useStore) return;
         const st = profiel.useStore.getState();
-        const { toeTeVoegen, links } = koppelArchimate(beleid, Object.values(st.elements || {}));
+        const { toeTeVoegen, links, meldingen } = koppelArchimate(beleid, Object.values(st.elements || {}));
         for (const el of toeTeVoegen) {
           st.addElement({ ...el, compartimenten: [], data: {} });
         }
         voegKruisverbandenToe(links);
+        if (meldingen.length) window.alert(`Niet alles is gekoppeld:\n- ${meldingen.join("\n- ")}`);
       }),
     ];
     return () => af.forEach((off) => off());
@@ -401,7 +417,7 @@ function ToegangProvider({ children }) {
         editorWrapRef, invoegOpCursor,
         suggesties, setSuggesties, actieveIndex, setActieveIndex,
         bijwerkSuggesties, pasSuggestieToe, actieveGegevens, setActieveGegevens,
-        toonGegevensOpPositie, focusVeldpad, terugMeldingen, setTerugMeldingen, veldIndex,
+        toonGegevensOpPositie, focusVeldpad, terugMeldingen, setTerugMeldingen, veldIndex, doelZoek, doelMeldingen,
       }}
     >
       {children}
@@ -436,7 +452,7 @@ function ToegangSidebar() {
   );
 }
 
-function FoutenPaneel({ fouten, controleFouten, terugMeldingen = [] }) {
+function FoutenPaneel({ fouten, controleFouten, terugMeldingen = [], doelMeldingen = [] }) {
   return (
     <div
       style={{
@@ -461,6 +477,12 @@ function FoutenPaneel({ fouten, controleFouten, terugMeldingen = [] }) {
         <div key={`c${i}`} style={{ marginBottom: 4 }}>
           <span style={{ color: "#f59e0b", fontWeight: 600 }}>Controle: </span>
           {fout.bericht}
+        </div>
+      ))}
+      {doelMeldingen.map((melding, i) => (
+        <div key={`d${i}`} style={{ marginBottom: 4 }} data-testid="doel-melding">
+          <span style={{ color: "#f59e0b", fontWeight: 600 }}>Doel: </span>
+          {melding}
         </div>
       ))}
       {terugMeldingen.map((melding, i) => (
@@ -512,7 +534,7 @@ function ToegangMain() {
     editorWrapRef, invoegOpCursor,
     suggesties, setSuggesties, actieveIndex, setActieveIndex,
     bijwerkSuggesties, pasSuggestieToe, actieveGegevens, setActieveGegevens,
-    toonGegevensOpPositie, terugMeldingen, veldIndex,
+    toonGegevensOpPositie, terugMeldingen, veldIndex, doelMeldingen,
   } = useContext(Ctx);
 
   const highlight = useCallback(
@@ -668,8 +690,8 @@ function ToegangMain() {
             {suggesties.length > 0 && (
               <SuggestieBalk suggesties={suggesties} actieveIndex={actieveIndex} onKies={pasSuggestieToe} />
             )}
-            {(!resultaat.ok || controleFouten.length > 0 || terugMeldingen.length > 0) && (
-              <FoutenPaneel fouten={resultaat.fouten} controleFouten={controleFouten} terugMeldingen={terugMeldingen} />
+            {(!resultaat.ok || controleFouten.length > 0 || terugMeldingen.length > 0 || doelMeldingen.length > 0) && (
+              <FoutenPaneel fouten={resultaat.fouten} controleFouten={controleFouten} terugMeldingen={terugMeldingen} doelMeldingen={doelMeldingen} />
             )}
           </>
         ) : activeTab === "diagram" ? (

@@ -9,6 +9,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Toegang: het doel is een ArchiMate Goal** (25-11): de activiteit Toegang zoekt het doel uit de kop van een
+  beleid op als Goal in het ArchiMate-model van het project, op naam of op uuid. Staat het er niet, staat het er
+  vaker dan één keer of heeft het Goal nog geen uuid, dan staat dat als melding *Doel:* onder de tekst. De melding
+  blokkeert niets. *Koppel aan ArchiMate* kiest niet meer willekeurig bij twee Goals met dezelfde naam.
 - **Simulatie: voorwaarden in de verwachting** (24-11): naast een precieze waarde kan een scenario nu verwachten
   dat een waarde groter of kleiner is (`{"leges": {">": 100}}`), tussen twee grenzen ligt, ongelijk is, in een
   lijst staat, gevuld of leeg is, of iets bevat. De afloop, de testset en de tekening tonen het leesbaar

@@ -214,6 +214,30 @@ terug uit Modelleren*, *Kruisverbanden registreren*, *Koppel aan ArchiMate*.
 Ontwerp en stappenplan: `docs/plans/2026-07-24 Toegangsregel-profiel
 (ontwerp).md`.
 
+**Het doel is een ArchiMate Goal (2026-11-25).** `Doel:` in de kop van een beleid
+verwijst naar een Goal in het ArchiMate-model (besluit Mark 23-11; plan
+`docs/plans/2026-11-23 Doel als kruisverband naar ArchiMate Goal (voorstel).md`,
+stap 1). `zoekDoel` in `archimateKoppeling.js` zoekt het Goal op naam
+(hoofdletterongevoelig), of op uuid als het beleid een uuid noemt. De activiteit
+Toegang toont de uitkomst als melding *Doel:* onder de tekst:
+
+| Uitkomst | Melding | Gevolg |
+|---|---|---|
+| één Goal met een uuid | geen | het doel is gekoppeld |
+| één Goal zonder uuid | het Goal heeft nog geen uuid | de binding blijft de naam |
+| geen Goal | het doel staat niet in het ArchiMate-model | het doel is vrije tekst |
+| meer dan één Goal met die naam | geef de Goals een eigen naam of noem de uuid | *Koppel aan ArchiMate* legt geen kruisverband |
+
+De melding blokkeert niets: de bundel en de ODRL-export werken zoals voorheen.
+*Koppel aan ArchiMate* hergebruikt het gevonden Goal en maakt bij een onbekende
+naam nog steeds een nieuw Goal; bij een onbekende uuid of bij meer dan één Goal
+maakt het niets en meldt het dat.
+
+Nog niet gebouwd: de bundel en de ODRL-export binden nog op de tekst van het doel,
+niet op de uuid (stap 2 van het plan). En `zoekDoel` kijkt in het ArchiMate-model
+van het **eigen project**; Goals in een apart architectuurproject van de
+organisatie vindt het nog niet.
+
 Ontwerpkeuzes: LL(1)-achtige grammatica (één functie per regel), operatoren
 als data (longest match; bijzins-grenswoorden afgeleid uit het register),
 nesting via bullet-insprong uit de tokenizer, spans los van de AST (AST blijft

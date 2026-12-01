@@ -319,7 +319,9 @@ Open:
 
 ## 8. Stappen, na akkoord
 
-Mark gaf op 25-11 akkoord op stap 1.
+Mark gaf op 25-11 akkoord op stap 1. Die is gebouwd op de branch `feat/doel-zoekt-goal` (`zoekDoel` in
+`archimateKoppeling.js`, melding *Doel:* in de activiteit Toegang; zie `docs/TOEGANGSSPRAAK.md` §2). Het zoekt in
+het ArchiMate-model van het eigen project; een apart architectuurproject (besluit 2) vindt het nog niet.
 
 | Stap | Wat | Wie |
 |---|---|---|
