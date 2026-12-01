@@ -177,7 +177,7 @@ dat, en forceert `git branch -D` het (met opzet).
 - Backend: **`api/v0.37.0`** (2026-12-01: `GET /api/centraal/instanties` (centrale server, stap 6),
   bestand-snapshots schrijven juiste wijzigingen, herstelscript voor bestaande rijen, `invarianten`
   toont wijzigingen van vóór een modelwijziging als geschiedenis; geen schemawijziging;
-  devloop-image 0.40.0).
+  devloop-image 0.40.0; 0.40.1 = dezelfde api met studio 0.52.0).
 - Daarvoor: `api/v0.36.1` (2026-11-30: patch, *Ready for use* van een Initiatief-planning is niet meer
   verplicht; geen schemawijziging).
 - Daarvoor: `api/v0.36.0` (2026-11-30: de instantie geeft een instantiebewijs af (stap 3), versiebewaking op
