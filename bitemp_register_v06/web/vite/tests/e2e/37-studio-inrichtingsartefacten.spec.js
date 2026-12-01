@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { openStudio, zetModel, inModelleren } from "./helpers/studio.js";
+import { openStudio, zetModel, inModelleren, laadModelleren } from "./helpers/studio.js";
 
 const FIX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/diagramprofielen/canoniek-uml/fixtures/cg-test");
 const fix = (naam) => path.join(FIX, naam);
@@ -109,10 +109,11 @@ test("vergelijken met het register: ongewijzigd, gewijzigd, nieuw", async ({ pag
 test("zonder V3-bestand: zelfde payloads als uit het bestand", async ({ page }) => {
   await openPaneel(page);
   const v3 = JSON.parse(fs.readFileSync(fix("inrichten-domeinen-v3.json"), "utf8"));
+  await laadModelleren(page);
   await page.evaluate(async (v3) => {
     const { importeerV3 } = await import(location.origin + "/viz/react/src/diagramprofielen/canoniek-uml/serialisatie.js");
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
     const st = getProfieltype("diagram05").useStore;
     st.getState().laadModel(importeerV3(v3));
@@ -167,10 +168,11 @@ test("Map → V3-bestand met Opslaan als…: invoer staat apart, het resultaat g
   await expect(page.getByText("V3-model als invoer (leeg = canoniek model uit de map)")).toBeVisible();
 
   const v3 = JSON.parse(fs.readFileSync(fix("inrichten-domeinen-v3.json"), "utf8"));
+  await laadModelleren(page);
   await page.evaluate(async (v3) => {
     const { importeerV3 } = await import(location.origin + "/viz/react/src/diagramprofielen/canoniek-uml/serialisatie.js");
     const { getProfieltype } = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const { useTransformStore } = await import(location.origin + "/viz/react/src/studio/activities/TransformatiePaneel.jsx");
     const st = getProfieltype("diagram05").useStore;
     st.getState().laadModel(importeerV3(v3));

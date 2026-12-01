@@ -66,7 +66,8 @@ test("plakken als hetzelfde element: id en uuid blijven; wat er al staat wordt n
 test("plakken als kopie (Ctrl+Shift+V): nieuwe id's, een eigen uuid", async ({ page }) => {
   await zetModel(page, { profielId: "diagram05", diagramId: "doel", diagramNaam: "Doel", elementen: [] });
   await page.keyboard.press("Control+Shift+v");
-  await expect.poll(async () => (await entiteiten(page)).length).toBe(2);
+  // De uuid komt een tel na het plakken (uuidAanvulling plant hem in): wacht tot beide er zijn.
+  await expect.poll(async () => (await entiteiten(page)).filter((e) => e[2]).length).toBe(2);
   const uit = await entiteiten(page);
   expect(uit.map((e) => e[1]).sort()).toEqual(["Aanvraag", "Partij"]);
   // Projectformaat 4: de kopie krijgt een eigen (afgeleide) uuid, nooit die van het origineel.

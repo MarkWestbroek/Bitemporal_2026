@@ -8,13 +8,13 @@
 // Draaien: zie helpers/studio.js (eigen dev-server, API gemockt).
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { openStudio, zetModel } from "./helpers/studio.js";
+import { openStudio, zetModel, laadModelleren } from "./helpers/studio.js";
 
 /** Wat de tab in het geheugen heeft: "project-id: entiteit, entiteit". */
-const stand = (page) =>
+const stand = (page) => laadModelleren(page).then(() =>
   page.evaluate(async () => {
     const base = location.origin + "/viz/react/";
-    const { useModellerenStore } = await import(base + "src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     const reg = await import(base + "src/studio/profieltypeRegistry.js");
     let p = null;
     for (let i = 0; i < 100 && !p; i++) {
@@ -23,7 +23,7 @@ const stand = (page) =>
     }
     const namen = Object.values(p.useStore.getState().elements).filter((e) => e.elementType === "entiteit").map((e) => e.naam).sort();
     return `${useModellerenStore.getState().project.id}: ${namen.join(", ")}`;
-  });
+  }));
 
 /** Wat een snapshot naar de server zou sturen (Exporteer project is dezelfde inhoud). */
 async function exporteer(page) {
@@ -35,11 +35,11 @@ async function exporteer(page) {
   return { ruw: d, kort: `${d.project.id}: ${namen.join(", ")}` };
 }
 
-const zetProject = (page, id, naam) =>
+const zetProject = (page, id, naam) => laadModelleren(page).then(() =>
   page.evaluate(async ({ id, naam }) => {
-    const { useModellerenStore } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     useModellerenStore.getState().zetProject({ id, naam });
-  }, { id, naam });
+  }, { id, naam }));
 
 async function herlaad(page) {
   await page.bringToFront();

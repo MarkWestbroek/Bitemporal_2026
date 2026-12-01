@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { openStudio, zetModel } from "./helpers/studio.js";
+import { openStudio, zetModel, laadModelleren } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -86,8 +86,9 @@ const LIJST = path.resolve(hier, "../../src/diagramprofielen/cedar/fixtures/pabc
 test("Toegangsspraak heen en terug in een map; ongewijzigde policies letterlijk; ODRL-AP-NL", async ({ page }) => {
   await openStudio(page);
   await cedar(page, "return true;");
+  await laadModelleren(page);
   const map = await page.evaluate(async () => {
-    const { useModellerenStore: ms } = await import(location.origin + "/viz/react/src/studio/activities/modellerenActivity.jsx");
+    const { useModellerenStore: ms } = window.__e2eModules["/viz/react/src/studio/activities/modellerenActivity.jsx"];
     return ms.getState().nieuweMap("PABC");
   });
   const run = (richting, id, arg) =>
