@@ -15,6 +15,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de Studio). Losgemaakt staat er een smalle rail; aanwijzen toont de zijbalk over de inhoud. Stand en breedte
   (180–600 px) blijven per browser bewaard.
 
+### Gerepareerd
+- **Formulier met twee inlogmiddelen** (01-12, AI-INRICHTEN, evenementenvergunning Waterstede): elke waarde
+  uit `registratie.uitInlog` krijgt een eigen regel in de mapping met haar eigen variabele (`auth_bsn`,
+  `auth_kvk`); eerder telde alleen de eerste, en die vulde ook het BSN van de envelop (bij DigiD bleef dat
+  leeg). Het BSN van de envelop komt nu altijd uit `auth_bsn`, en het formulier hangt niet meer af van de
+  sleutelvolgorde in het e-dienstmodel. `FRM-INLOG` meldt dat het veld van het andere inlogmiddel een lege
+  tekst krijgt.
+
 ## [studio/v0.51.0] — 2026-12-01
 ### Veranderd
 - **Inhoud-editor: een lijst die het formulier vastlegt, toont alleen dat formulier** (LijstDefinitie met

@@ -146,8 +146,9 @@ function basisComponent(el) {
  * @property {{variable_key: string, target_path: (string|number)[]}[]} mapping - componenten
  * @property {{key: string, waarde: any, target_path: (string|number)[]}[]} vast - vaste waarden
  * @property {{variable_key: string, target_path: (string|number)[]}[]} uitOF - variabelen van Open Formulieren zelf
- * @property {(string|number)[]|null} authPad            - waar de BSN uit de inlog landt
- * @property {string} [authVariabele]                     - statische variabele met het BSN (auth_bsn)
+ * @property {(string|number)[]|null} authPad            - auth_attribute_path: waar het BSN uit de inlog landt
+ * @property {{variable_key: string, target_path: (string|number)[], modelknoop?: string}[]} [inlog] - elke waarde uit de inlog
+ *   met haar eigen statische variabele (auth_bsn, auth_kvk); zonder deze lijst alleen auth_bsn op authPad
  * @property {{key: string, waarde: string, target_path: (string|number)[]}[]} [bijAfronden] - waarde bij afronden (logica-regel)
  * @property {string|null} [iotBijlagen]                 - informatieobjecttype (omschrijving) voor bestanden
  * @property {{veld: string, variable_key: string, target_path: (string|number)[]}[]} [envelop] - envelop van het objecttype; `type` staat ook onder vast en komt niet nog eens in de mapping
@@ -172,6 +173,9 @@ const vasteVariabele = (formUrl, v) => ({
   initial_value: v.waarde,
 });
 
+/** De waarden uit de inlog in de mapping; zonder `inlog` (oudere aanroepers) alleen auth_bsn op authPad. */
+const inlogMapping = (r) => r.inlog || (r.authPad ? [{ variable_key: "auth_bsn", target_path: r.authPad }] : []);
+
 /** De envelopvelden die de mapping vult; het type is al een vaste waarde. */
 const envelopMapping = (r) => (r.envelop || []).filter((e) => e.veld !== "type");
 
@@ -194,7 +198,7 @@ const objectsApiBackend = (r) => ({
     // (alleen eigenaarschap bij update_existing_object): het BSN expliciet.
     variables_mapping: [
       ...r.vast.map((v) => ({ variable_key: v.key, target_path: v.target_path })),
-      ...(r.authPad ? [{ variable_key: r.authVariabele || "auth_bsn", target_path: r.authPad }] : []),
+      ...inlogMapping(r).map((m) => ({ variable_key: m.variable_key, target_path: m.target_path })),
       ...r.mapping,
       ...(r.uitOF || []),
       ...(r.bijAfronden || []).map((b) => ({ variable_key: b.key, target_path: b.target_path })),
@@ -290,8 +294,9 @@ export function planNaarOpenforms(plan, { uuidVoor, ofRelease = OF_RELEASE, regi
     // Volgorde zoals objectsApiBackend: vaste waarden (lijst-aanzetten eerst), inlog, componenten, Open Formulieren.
     const mappingPad = (i) => `/forms.json/0/registration_backends/0/options/variables_mapping/${i}`;
     registratie.vast.forEach((v, i) => paden.set(`vast:${v.key}`, `/formVariables.json/${i}`));
-    const inlog = registratie.authPad ? 1 : 0;
-    if (inlog) paden.set("auth", mappingPad(registratie.vast.length));
+    const inlogRegels = inlogMapping(registratie);
+    const inlog = inlogRegels.length;
+    inlogRegels.forEach((m, i) => paden.set(`auth:${m.variable_key}:${m.modelknoop ?? ""}`, mappingPad(registratie.vast.length + i)));
     registratie.mapping.forEach((m, i) => {
       if (!keys.has(m.variable_key)) diagnostics.push({ severity: "warning", code: "OFS-MAPPING", message: `Mapping voor onbekende component "${m.variable_key}"`, sourceId: null, path: null });
       paden.set(`mapping:${m.variable_key}`, mappingPad(registratie.vast.length + inlog + i));

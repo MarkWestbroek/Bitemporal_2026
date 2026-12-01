@@ -1344,10 +1344,17 @@ objecttype erbij schrijft de schrijver een `objects_api`-backend (versie 2):
 - per vaste waarde (`registratie.vasteWaarden`) een gebruikersvariabele
   `vast_<pad>` in `formVariables.json` met de waarde als `initial_value`, plus
   zijn mapping;
-- de BSN uit de inlog (`registratie.uitInlog`) via de statische variabele
-  `auth_bsn` in de mapping; `auth_attribute_path` blijft staan, maar schrijft
-  in 4.0.3 niets in het object (alleen eigenaarschap bij
-  `update_existing_object`);
+- de waarden uit de inlog (`registratie.uitInlog` {modelpad: `"auth_bsn (DigiD)"`})
+  elk met hun eigen statische variabele in de mapping (`auth_bsn`, `auth_kvk`, …).
+  Het BSN van de envelop komt altijd uit `auth_bsn`. `auth_attribute_path` is één
+  pad: dat van `auth_bsn`, anders de eerste waarde; het schrijft in 4.0.3 niets
+  in het object (alleen eigenaarschap bij `update_existing_object`). De volgorde
+  ligt vast (eerst `auth_bsn`, dan op variabele en modelpad), los van de
+  sleutelvolgorde in het e-dienstmodel, zodat dezelfde e-dienst-hash hetzelfde
+  formulier geeft. Bij twee inlogmiddelen (bv. DigiD en eHerkenning) krijgt wie
+  met het ene inlogt in het veld van het andere een lege tekst: Open Formulieren
+  kan een regel in de mapping niet overslaan. De waarschuwing `FRM-INLOG` zegt
+  dat (AI-INRICHTEN 01-12, evenementenvergunning Waterstede);
 - waarden die Open Formulieren zelf kent (`registratie.uitOpenFormulieren`
   {modelpad: variabele}) direct in de `variables_mapping`: voor de GPK
   registratievariabele `public_reference` → aanvraagnummer (het
