@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.52.0] — 2026-12-01
 ### Toegevoegd
 - **Inhoud-editor: kale stand** met `inhoud.html?kaal=1#/t/<type>`: geen zijmenu en een smalle balk (logo +
   gebruiker). Voor wie één soort gegevens bijhoudt, zoals de mijlpalen (samen met een lijst die het formulier

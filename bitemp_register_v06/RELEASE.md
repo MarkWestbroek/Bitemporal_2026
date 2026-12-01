@@ -8,6 +8,31 @@
 
 ---
 
+## studio 0.52.0 (2026-12-01)
+
+Akkoord Mark 01-12 ("wacht even op TRANSFORMATIES en breng daarna uit als 0.52.0"). Api blijft
+0.37.0, render blijft 0.6.1 (geen wijziging aan een tekenaar of aan `render-svc/`).
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Inhoud-editor: kale stand** (`inhoud.html?kaal=1`) en **zijbalk vastpinnen, automatisch
+  verbergen en breedte slepen** (FORMULIER-WIDGET, merge f595df76).
+- **Toegang: het doel is een ArchiMate Goal**: de activiteit zoekt het doel van een beleid op als
+  Goal, op naam of uuid, en meldt *Doel:* als dat niet eenduidig lukt (TRANSFORMATIES, merge 6b07a1e9).
+- **Formulier met twee inlogmiddelen**: elke waarde uit `registratie.uitInlog` een eigen regel in
+  de mapping; het BSN van de envelop altijd uit `auth_bsn` (TRANSFORMATIES, merge 2b695948). Raakt
+  de inrichtingsexport; het formulier van de GPK blijft gelijk (zelfde payloadHash).
+
+Getest op main: 1980 unittests. E2E 233 van 235: specs 35 en 61 faalden met "pagina navigeerde
+tijdens de test". Herhaald falen ze wisselend, en op de stand van 0.51.0 even vaak (2 van 36):
+bestaande wankelheid, geen gevolg van deze release. Nog uit te zoeken.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.52.0`, alleen de frontend (`pull frontend`, `up -d --no-deps frontend`).
+- pf: `pf.sh deploy` van main (FORMULIER-WIDGET of BACKEND).
+
+---
+
 ## studio 0.51.0 (2026-12-01)
 
 Akkoord Mark 01-12 ("Breng uit"). Render blijft 0.6.1. Hoort bij api 0.37.0 (de route

@@ -61,7 +61,10 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.51.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.52.0`**
+  (2026-12-01: inhoud-editor met kale stand en een zijbalk die je vastpint of versleept, Toegang zoekt het doel
+  op als ArchiMate Goal, reparatie formulier met twee inlogmiddelen; api blijft 0.37.0, render blijft 0.6.1),
+  na `studio/v0.51.0`
   (2026-12-01: beheer op de centrale (blok *Instanties*, `naam@instantie` in de projecttoegang), een lijst die het
   formulier vastlegt toont alleen dat formulier, bij exporteren zelf map en naam kiezen; bij api 0.37.0, render
   blijft 0.6.1), na `studio/v0.50.1`
