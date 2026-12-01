@@ -14,6 +14,8 @@
 import React, { useEffect, useState } from "react";
 import { haalToegangOp, zetToegang, toegangVoorOpslaan, opCentraleAls } from "./projectSync.js";
 import { apiBase } from "../studioUtils";
+import { centraleInstanties } from "../sync/centrale.js";
+import { soortSubject, vasteRijTekst } from "./toegangSubject.js";
 
 const invoer = { font: "inherit", fontSize: 12, padding: "2px 6px", border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 6, background: "var(--s-bg, transparent)", color: "inherit" };
 
@@ -39,7 +41,17 @@ export default function ProjectToegang({ project, knop, onKlaar, opCentrale = fa
     };
   }, [opCentrale]);
   const lijstId = `project-toegang-gebruikers-${project.id}`;
-  const onbekend = (s) => !!gebruikers && s.trim() !== "" && s.trim() !== "*" && !gebruikers.includes(s.trim());
+  // Is deze server een centrale, dan kunnen ook gebruikers van een gekoppelde instantie toegang
+  // krijgen: `naam@instantie`, of `*@instantie` voor de hele instantie (plan 2026-11-30, stap 6).
+  const [instanties, setInstanties] = useState(null); // namen, of null = (nog) onbekend
+  useEffect(() => {
+    let weg = false;
+    if (opCentrale) return undefined; // vanaf een instantie weten we niet welke instanties de centrale kent
+    centraleInstanties().then((d) => { if (!weg) setInstanties(d.instanties.map((i) => i.naam)); });
+    return () => { weg = true; };
+  }, [opCentrale]);
+  const soort = (s) => soortSubject(s, { gebruikers, instanties });
+  const onbekend = (s) => soort(s).onbekend !== "";
 
   useEffect(() => {
     opCentraleAls(opCentrale, () => haalToegangOp(project.id))
@@ -82,11 +94,12 @@ export default function ProjectToegang({ project, knop, onKlaar, opCentrale = fa
           {rijen.length === 0 && <div style={{ opacity: 0.7, marginBottom: 6 }}>Nog niemand anders.</div>}
           {rijen.map((r, i) => (
             <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-              {r.subject === "*"
-                ? <span style={{ flex: 1 }}>Iedereen die is ingelogd</span>
+              {vasteRijTekst(r.subject)
+                ? <span style={{ flex: 1, ...(onbekend(r.subject) ? { color: "#b45309" } : {}) }} data-subject={r.subject}>{vasteRijTekst(r.subject)}</span>
                 : <input style={{ ...invoer, flex: 1, ...(onbekend(r.subject) ? { borderColor: "#d97706" } : {}) }} value={r.subject}
                     placeholder={gebruikers ? "kies of typ een gebruikersnaam" : "gebruikersnaam"} aria-label="Gebruikersnaam"
-                    list={gebruikers ? lijstId : undefined} title={onbekend(r.subject) ? "Geen bestaande gebruiker met deze naam" : undefined}
+                    list={gebruikers ? lijstId : undefined}
+                    title={soort(r.subject).onbekend === "instantie" ? "Deze instantie is niet aan deze centrale gekoppeld" : onbekend(r.subject) ? "Geen bestaande gebruiker met deze naam" : undefined}
                     onChange={(e) => zet(i, { subject: e.target.value })} />}
               <select style={invoer} value={r.recht} aria-label="Recht" onChange={(e) => zet(i, { recht: e.target.value })}>
                 <option value="lezen">lezen</option>
@@ -100,12 +113,27 @@ export default function ProjectToegang({ project, knop, onKlaar, opCentrale = fa
               {gebruikers.map((g) => <option key={g} value={g} />)}
             </datalist>
           )}
-          {rijen.some((r) => onbekend(r.subject)) && (
+          {rijen.some((r) => soort(r.subject).onbekend === "gebruiker") && (
             <div style={{ color: "#b45309", marginBottom: 4 }}>Een of meer namen horen niet bij een bestaande gebruiker.</div>
+          )}
+          {rijen.some((r) => soort(r.subject).onbekend === "instantie") && (
+            <div style={{ color: "#b45309", marginBottom: 4 }} data-testid="toegang-onbekende-instantie">
+              Een of meer rijen noemen een instantie die niet aan deze centrale is gekoppeld{instanties?.length ? ` (gekoppeld: ${instanties.join(", ")})` : ""}.
+            </div>
+          )}
+          {!opCentrale && instanties?.length > 0 && (
+            <div style={{ opacity: 0.8, marginBottom: 4 }} data-testid="toegang-instanties-uitleg">
+              Iemand van een andere instantie: typ <code>naam@{instanties[0]}</code>. Die gebruiker staat niet in de lijst hier; zijn eigen
+              instantie staat voor hem in.
+            </div>
           )}
           <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" style={knop} onClick={() => { setBewaard(false); setRijen([...rijen, { subject: "", recht: "schrijven" }]); }}>+ gebruiker</button>
             {!iedereen && <button type="button" style={knop} onClick={() => { setBewaard(false); setRijen([...rijen, { subject: "*", recht: "lezen" }]); }}>+ iedereen</button>}
+            {(instanties || []).filter((i) => !rijen.some((r) => r.subject === `*@${i}`)).map((i) => (
+              <button key={i} type="button" style={knop} title={`Iedereen van ${i} die naar de centrale mag`}
+                onClick={() => { setBewaard(false); setRijen([...rijen, { subject: `*@${i}`, recht: "lezen" }]); }}>+ iedereen van {i}</button>
+            ))}
             <span style={{ flex: 1 }} />
             {bewaard && <span role="status" style={{ color: "#15803d" }}>Opgeslagen</span>}
             <button type="button" style={{ ...knop, fontWeight: 600 }} onClick={opslaan}>Opslaan</button>

@@ -8,6 +8,18 @@
 
 ---
 
+## Nog niet uitgebracht (api)
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **`GET /api/centraal/instanties`** (plan "Centrale server", stap 6; Mark 30-11): op de centrale
+  de vertrouwde instanties met hun plafond, het eigen adres en de laagste Studio-versie, zonder
+  sleutels. Voor ingelogde eigen accounts; een gebruiker van een andere instantie krijgt 401. Op
+  een server die geen centrale is, is de lijst leeg. De Studio gebruikt het in *Gebruikers* en in
+  het toegangspaneel van een project.
+
+---
+
 ## api 0.36.1 (2026-11-30)
 
 Akkoord Mark 30-11 (*Ready for use*: "optioneel maken"). Patch op 0.36.0; devloop-image niet opnieuw

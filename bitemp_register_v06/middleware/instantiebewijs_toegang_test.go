@@ -171,3 +171,31 @@ func TestJWTAuthMiddleware_Instantiebewijs(t *testing.T) {
 		t.Errorf("lokaal account met een e-mailadres als naam: verwacht 200, kreeg %d", code)
 	}
 }
+
+func TestOverzichtInstanties(t *testing.T) {
+	pub, _ := testSleutel(t)
+	sleutel := base64.RawURLEncoding.EncodeToString(pub)
+	t.Setenv(InstantiesEnv, "pf="+sleutel+":ontwerper;fundament="+sleutel+":lezer")
+	t.Setenv(CentraalEigenURLEnv, "https://Centrale.voorbeeld.test/")
+	t.Setenv(MinStudioEnv, "0.50.0")
+	lijst, eigen, min, err := OverzichtInstanties()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lijst) != 2 || lijst[0] != (InstantieOverzicht{"fundament", "lezer"}) || lijst[1] != (InstantieOverzicht{"pf", "ontwerper"}) {
+		t.Fatalf("onverwacht: %+v", lijst)
+	}
+	if eigen != "https://centrale.voorbeeld.test" || min != "0.50.0" {
+		t.Fatalf("%q %q", eigen, min)
+	}
+	// Een ongeldige lijst: een fout en geen instanties (fail-closed), ook hier.
+	t.Setenv(InstantiesEnv, "pf=kapot:ontwerper")
+	if lijst, _, _, err := OverzichtInstanties(); err == nil || len(lijst) != 0 {
+		t.Fatalf("ongeldig: %+v %v", lijst, err)
+	}
+	// Geen centrale: leeg, geen fout.
+	t.Setenv(InstantiesEnv, "")
+	if lijst, _, _, err := OverzichtInstanties(); err != nil || len(lijst) != 0 {
+		t.Fatalf("leeg: %+v %v", lijst, err)
+	}
+}

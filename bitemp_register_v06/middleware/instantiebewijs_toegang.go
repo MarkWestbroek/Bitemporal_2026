@@ -168,3 +168,27 @@ func BeschrijfInstanties() string {
 	sort.Strings(delen)
 	return fmt.Sprintf("centrale voor de instanties: %s; eigen adres %s", strings.Join(delen, ", "), normaliseerCentrale(os.Getenv(CentraalEigenURLEnv)))
 }
+
+// InstantieOverzicht: een vertrouwde instantie zonder haar sleutel, voor het beheerscherm.
+type InstantieOverzicht struct {
+	Naam    string `json:"naam"`
+	Plafond string `json:"plafond"`
+}
+
+// OverzichtInstanties geeft de vertrouwde instanties op naam (zonder sleutels), het eigen adres
+// en de laagste Studio-versie die mag schrijven. Een fout betekent: CENTRAAL_INSTANTIES is
+// ongeldig en geen enkele instantie wordt vertrouwd.
+func OverzichtInstanties() (instanties []InstantieOverzicht, eigenURL, minStudio string, err error) {
+	alle, err := huidigeInstanties()
+	eigenURL = normaliseerCentrale(os.Getenv(CentraalEigenURLEnv))
+	minStudio = MinStudio()
+	if err != nil {
+		return nil, eigenURL, minStudio, err
+	}
+	instanties = make([]InstantieOverzicht, 0, len(alle))
+	for naam, i := range alle {
+		instanties = append(instanties, InstantieOverzicht{Naam: naam, Plafond: i.Plafond})
+	}
+	sort.Slice(instanties, func(a, b int) bool { return instanties[a].Naam < instanties[b].Naam })
+	return instanties, eigenURL, minStudio, nil
+}

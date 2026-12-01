@@ -205,3 +205,27 @@ func ZetCentraalHandler() gin.HandlerFunc {
 		c.JSON(http.StatusOK, gin.H{"gebruiker_id": id, "mag_centraal": *req.Toegestaan})
 	}
 }
+
+// CentraalInstantiesHandler verwerkt GET /api/centraal/instanties (ingelogd, op de centrale): de
+// instanties die deze centrale vertrouwt, met hun plafond. Zonder sleutels. De Studio gebruikt het
+// in Gebruikers (het blok Instanties) en in het toegangspaneel van een project (`naam@instantie`,
+// `*@instantie`). Is deze server geen centrale, dan is de lijst leeg.
+func CentraalInstantiesHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		claims := middleware.GetClaims(c)
+		if claims == nil || claims.ViaInstantie != "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Niet ingelogd.", "reden": "niet_ingelogd"})
+			return
+		}
+		instanties, eigenURL, minStudio, err := middleware.OverzichtInstanties()
+		antwoord := gin.H{"instanties": instanties, "eigen_url": eigenURL, "min_studio": minStudio}
+		if err != nil {
+			// De reden staat in het log van de server (opstartregel); hier alleen dat het mis is.
+			antwoord["instanties"] = []middleware.InstantieOverzicht{}
+			antwoord["fout"] = "De lijst van instanties op deze centrale is ongeldig; geen enkele instantie wordt vertrouwd. Vraag de beheerder van de server."
+		} else if len(instanties) > 0 && eigenURL == "" {
+			antwoord["fout"] = "Het eigen adres van deze centrale ontbreekt; geen enkel bewijs wordt aanvaard. Vraag de beheerder van de server."
+		}
+		c.JSON(http.StatusOK, antwoord)
+	}
+}

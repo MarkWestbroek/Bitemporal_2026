@@ -66,6 +66,35 @@ export function centraleToegang({ vers = false } = {}) {
   return belofte;
 }
 
+/** @type {Promise<any> | null} */
+let instantiesBelofte = null;
+
+/**
+ * De instanties die déze server als centrale vertrouwt (GET /api/centraal/instanties): namen en
+ * plafond, zonder sleutels. Voor het beheer op de centrale. Gooit niet; geen centrale of een
+ * oudere API = een lege lijst.
+ * @returns {Promise<{instanties: Array<{naam: string, plafond: string}>, eigen_url?: string, min_studio?: string, fout?: string}>}
+ */
+export function centraleInstanties({ vers = false } = {}) {
+  if (instantiesBelofte && !vers) return instantiesBelofte;
+  const belofte = (async () => {
+    try {
+      const resp = await omgeving.fetch(`${omgeving.basis()}/api/centraal/instanties`, { credentials: "include" });
+      if (!resp.ok) return { instanties: [], onbekend: true };
+      const json = await resp.json();
+      return { ...json, instanties: Array.isArray(json?.instanties) ? json.instanties : [] };
+    } catch {
+      return { instanties: [], onbekend: true };
+    }
+  })();
+  instantiesBelofte = belofte;
+  // Zonder antwoord (offline, nog niet ingelogd) de volgende keer opnieuw vragen.
+  belofte.then((t) => {
+    if (t.onbekend && instantiesBelofte === belofte) instantiesBelofte = null;
+  });
+  return belofte;
+}
+
 /** Het bewaarde bewijs is nog bruikbaar (ruim genoeg voor het verloopt). Zuiver op `nu`. */
 export function bewijsBruikbaar(s, nu) {
   return !!s && nu < s.geldigTot - VERNIEUW_MARGE_MS;
@@ -138,4 +167,5 @@ export function _configureerVoorTest(patch = {}) {
   stand = null;
   bezig = null;
   toegangBelofte = null;
+  instantiesBelofte = null;
 }

@@ -1124,8 +1124,15 @@ De permissie geeft de beheerder in de Studio: *Gebruikers* → het vinkje *naar 
 gebruiker (stap 6, het lokale deel). Het vinkje staat er alleen als de instantie aan een centrale
 hangt, en is geblokkeerd bij een gebruikersnaam die op de centrale niet kan bestaan.
 
-Nog niet gebouwd (plan, de rest van stap 6): een scherm op de centrale voor de instanties, hun
-plafond en het minimum. Die staan in omgevingsvariabelen.
+Op de centrale (de rest van stap 6): `GET /api/centraal/instanties` (ingelogd, alleen eigen
+accounts) geeft de vertrouwde instanties met hun plafond, het eigen adres en de laagste
+Studio-versie; nooit de sleutels. De Studio toont ze in *Gebruikers* (het blok *Instanties*) en
+gebruikt ze in het toegangspaneel van een project: `naam@pf` geeft geen waarschuwing meer, en
+*+ iedereen van pf* voegt `*@pf` toe. Een gebruiker van een instantie staat niet in de
+gebruikerslijst van de centrale: hij is er geen account.
+
+Wijzigen (een instantie erbij, een ander plafond, het minimum) gaat nog in de configuratie van de
+server en vraagt een herstart; daar is geen scherm voor.
 
 ---
 
