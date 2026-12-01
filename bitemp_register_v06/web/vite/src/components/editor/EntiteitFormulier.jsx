@@ -561,13 +561,20 @@ export default function EntiteitFormulier() {
     }
   };
 
+  // Alleen het formulier: een LijstDefinitie legt het formulier vast (formulier_kiesbaar uit). Dan
+  // geen samenvattingskaart, geen keuzelijst en geen GE-blokken met Wijzigen/Corrigeren/Beëindigen
+  // eronder: wie via zo'n lijst werkt (bv. een collega die alleen mijlpalen bijhoudt) ziet één
+  // formulier met één knop Opslaan. Via de lijst "automatisch" blijft alles bereikbaar.
+  const alleenFormulier = formulierVast && customWeergave && Boolean(customLayout) && customVelden.length > 0;
+  const lijstParam = searchParams.get("lijst");
+
   return (
     <div>
       {/* Header */}
       <div style={{ display: "flex", alignItems: "baseline", gap: "1rem", marginBottom: "1rem" }}>
         <button
           className="utrecht-button utrecht-button--secondary-action"
-          onClick={() => navigate(`/t/${typeMeta.padnaam || typeMeta.meervoud || typePad}`)}
+          onClick={() => navigate(`/t/${typeMeta.padnaam || typeMeta.meervoud || typePad}${lijstParam ? `?lijst=${encodeURIComponent(lijstParam)}` : ""}`)}
         >
           ← Terug naar overzicht
         </button>
@@ -582,6 +589,7 @@ export default function EntiteitFormulier() {
       </div>
 
       {/* Entiteit ID en formele tijd — compact weergave */}
+      {!alleenFormulier && (
       <div className="cg-form-card">
         <div className="cg-form-section">
           <div className="cg-form-section__title" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -654,6 +662,7 @@ export default function EntiteitFormulier() {
           )}
         </div>
       </div>
+      )}
 
       {/* Bewerken via: standaard (alle gegevenselementen) of een actieve FormulierDefinitie. */}
       {(alleFormulieren.length > 0 || standaardFD.layout) && !customLayoutLoading && !formulierVast && (
@@ -741,8 +750,8 @@ export default function EntiteitFormulier() {
         </div>
       )}
 
-      {/* Onderliggende GE's en relaties */}
-      {onderliggende.map((child) => {
+      {/* Onderliggende GE's en relaties (niet als een lijst alleen het formulier toont) */}
+      {!alleenFormulier && onderliggende.map((child) => {
         const childMeta = typeMetaByTypenaam?.[child.doeltype];
         if (!childMeta) return null;
 

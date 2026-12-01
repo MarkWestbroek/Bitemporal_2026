@@ -387,6 +387,11 @@ en aanvang/einde.
 - **`formulier_kiesbaar`** (boolean) bepaalt of de gebruiker daarna via *Bewerken via* een ander
   actief formulier mag kiezen. Het formulier hierboven is dan alleen de standaardkeuze. Staat hij
   uit, dan verdwijnt de keuzelijst.
+  Sinds 01-12-2026 (eerstvolgende studio-release na 0.50.1) toont de detailpagina dan **alleen het formulier**: geen samenvattingskaart en
+  geen GE-blokken met *Wijzigen / Corrigeren / Beëindigen*, alleen *Opslaan*. *Terug naar
+  overzicht* gaat terug naar dezelfde lijst. Bedoeld voor wie één soort gegevens bijhoudt, zoals de
+  mijlpalen van de tijdlijn (`replay files/registraties-replay-init-lijstdefinitie-mijlpalen-common-ground-2026-11-30.json`,
+  code `mijlpalen-common-ground`). Alle gegevenselementen blijven bereikbaar via de lijst *automatisch*.
 - **In de inhoud-editor** staat boven het overzicht een keuzelijst *Lijst*:
   - `?lijst=<code of id>` kiest een lijst;
   - `?lijst=automatisch` geeft het automatische overzicht;
