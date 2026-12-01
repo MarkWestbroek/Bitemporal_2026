@@ -9,6 +9,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Beheer op de centrale** (30-11, plan "Centrale server", stap 6): *Gebruikers* toont op een centrale het
+  blok *Instanties* (welke instanties gekoppeld zijn, hun hoogste rol en de laagste Studio-versie). In
+  *Toegang…* van een project geeft `naam@pf` geen waarschuwing meer, en *+ iedereen van pf* geeft een hele
+  instantie toegang. Vraagt api met `GET /api/centraal/instanties`; met een oudere api verandert er niets.
 - **Exporteren: zelf kiezen waar en onder welke naam** (30-11, vraag Mark: "bij exporteren kan ik niet zelf een
   bestand aanmaken"). Onder *Doel* in het transformatiepaneel kies je nu tussen de downloadmap en **zelf map en naam
   kiezen (Opslaan als…)**, ook een nieuw bestand. Werkt in Chrome en Edge; in andere browsers blijft het de
