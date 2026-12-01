@@ -109,6 +109,10 @@ services:
       # komma-gescheiden). Een besluit van de instantie, dus in /srv/omnium-pf/.env; zonder waarde
       # alleen FD 2 "Aanmelding initiatief" (POST /aanmelding/2, aanmelden.html?formulier=2).
       OPENBARE_FORMULIEREN: "${OPENBARE_FORMULIEREN:-2}"
+      # Schrijffilter per account (api 0.33.0+, AUTH_DEVELOPER_GUIDE "Schrijffilter per account"):
+      # <account>=<patroon>,…; meer accounts met ';'. Zo'n account mag alleen POST /registratie/ met
+      # die typen, bv. een collega die alleen de mijlpalen bijhoudt: "collega=mijlpaal*". In .env.
+      REGISTRATIE_SCHRIJFFILTER: "${REGISTRATIE_SCHRIJFFILTER:-}"
       # Notificaties (NORA/FDS, CloudEvents): source-URN en SMTP komen uit /srv/omnium-pf/.env
       NOTIFICATIE_SOURCE: "${NOTIFICATIE_SOURCE:-}"
       NOTIFICATIE_TYPE_PREFIX: "nl.commonground-portfolio"

@@ -394,7 +394,11 @@ en aanvang/einde.
   code `mijlpalen-common-ground`). Alle gegevenselementen blijven bereikbaar via de lijst *automatisch*.
   Wil je ook het zijmenu kwijt, gebruik dan de **kale stand**: `inhoud.html?kaal=1#/t/mijlpalen`
   (smalle balk met alleen logo en gebruiker; navigeren houdt de stand vast). Rechten alleen op één
-  gegevenstype kunnen nog niet: zie BACKLOG AUTH6.
+  gegevenstype kunnen nog niet: zie BACKLOG AUTH6. Tot dan: geef het account de rol **bouwer** (de
+  inhoud-editor en `POST /registratie/` vragen die; *modelleur* is niet genoeg) en beperk het met
+  `REGISTRATIE_SCHRIJFFILTER="<account>=mijlpaal*"` in de `.env` van de instantie (op pf doorgegeven
+  in `docker-compose.pf.yml`; zie AUTH_DEVELOPER_GUIDE, *Schrijffilter per account*). Dan mag het
+  account alleen Mijlpaal-typen registreren en krijgt elke andere schrijfroute 403.
 - **In de inhoud-editor** staat boven het overzicht een keuzelijst *Lijst*:
   - `?lijst=<code of id>` kiest een lijst;
   - `?lijst=automatisch` geeft het automatische overzicht;
