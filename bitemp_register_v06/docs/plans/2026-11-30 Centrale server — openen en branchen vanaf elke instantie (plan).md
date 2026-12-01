@@ -1,6 +1,6 @@
 # Centrale server — openen en branchen vanaf elke instantie (plan)
 
-**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 t/m 5 en het vinkje van stap 6 uitgebracht (api 0.36.0, studio 0.50.0, 30-11); pf is aan app gekoppeld (30-11, §6c); het beheer op de centrale (rest van stap 6) is gebouwd (30-11), nog niet uitgebracht
+**Datum:** 30-11-2026 · **Vraag van:** Mark · **Status:** stap 1 t/m 5 en het vinkje van stap 6 uitgebracht (api 0.36.0, studio 0.50.0, 30-11); pf is aan app gekoppeld (30-11, §6c); het beheer op de centrale (rest van stap 6) is uitgebracht (01-12: api 0.37.0, studio 0.51.0)
 
 Vervolg op [Sidecar-project — weergaven en starten uit het project](<2026-11-21 Sidecar-project — weergaven en starten uit het project (voorstel).md>) §8
 en [ADR-0003](../architectuur/adr/0003-centrale-plek-leestoken-vastpinnen.md).

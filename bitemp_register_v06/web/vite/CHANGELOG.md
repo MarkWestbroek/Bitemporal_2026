@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.51.0] — 2026-12-01
 ### Veranderd
 - **Inhoud-editor: een lijst die het formulier vastlegt, toont alleen dat formulier** (LijstDefinitie met
   `formulier_kiesbaar` uit). Geen samenvattingskaart en geen GE-blokken met *Wijzigen / Corrigeren /
