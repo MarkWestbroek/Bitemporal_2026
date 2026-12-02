@@ -48,8 +48,17 @@
  * naar iets anders dan een activiteit blijft weg (melding). Met een engine-regelset alleen als die
  * `data: true` zet; anders is data notatie (info-melding), zodat een uitrol niet ongemerkt verandert.
  *
- * Nog niet: notities, boundary events en de inhoud van subprocessen. Die geven een melding
- * `BPMN-SCHRIJVER` en blijven weg.
+ * Voor een engine nog niet: notities, boundary events en de inhoud van subprocessen. Die geven een
+ * melding `BPMN-SCHRIJVER` en blijven weg.
+ *
+ * **Volledig** (03-12, de losse export; docs/TRANSFORMATIES.md §12.2): met `volledig` en zonder
+ * engine-regelset is niets notatie. Elke pool wordt een `participant` in een `collaboration`, met
+ * een eigen `process` als hij inhoud heeft; lanes worden een `laneSet`; een boundary event een
+ * `boundaryEvent` op zijn gastheer; message flows, notities (`textAnnotation` + `association`) en
+ * data gaan mee; de inhoud van een subproces (zijn eigen diagram, `gedragDiagramId`) komt ín het
+ * `subProcess`, met een eigen `BPMNDiagram`. De id's uit de XML blijven zoals ze waren (`bpmnId`,
+ * en `bronId` voor wat de engine-uitvoer geen bpmnId geeft). Zonder `volledig` verandert er niets
+ * aan de uitvoer: de rondgang met een engine en de hashes van de artefacten blijven gelijk.
  *
  * Puur: geen DOM nodig, de uitvoer is tekst.
  */
@@ -83,7 +92,7 @@ const SOORT_DEFINITIE = {
   terminate: "terminateEventDefinition",
 };
 /** Standaardmaat in BPMNDI als het diagram er geen heeft (events en gateways hebben een vaste maat). */
-const STANDAARD_MAAT = { event: { width: 36, height: 36 }, gateway: { width: 50, height: 50 }, taak: { width: 100, height: 80 }, "data-object": { width: 36, height: 50 }, "data-store": { width: 50, height: 50 } };
+const STANDAARD_MAAT = { event: { width: 36, height: 36 }, gateway: { width: 50, height: 50 }, taak: { width: 100, height: 80 }, "data-object": { width: 36, height: 50 }, "data-store": { width: 50, height: 50 }, pool: { width: 600, height: 250 }, lane: { width: 570, height: 125 }, notitie: { width: 100, height: 30 } };
 const DATA_TYPEN = new Set(["data-object", "data-store"]);
 
 const NS = {
@@ -242,9 +251,13 @@ export const midden = (v) => ({ x: v.x + v.width / 2, y: v.y + v.height / 2 });
  *   er een te starten (`berichten.werpen`)
  * @param {(ref: {profielId: string, elementId: string}) => string|null} [invoer.typeNaam] - de naam van het type
  *   van een data-object (structureRef); standaard het elementId van de verwijzing
+ * @param {boolean} [invoer.volledig] - de losse export (zonder engine-regelset): pools als deelnemers met elk hun
+ *   proces, lanes, boundary events, message flows, notities en de inhoud van subprocessen gaan mee, en de id's
+ *   uit de XML blijven zoals ze waren. Zonder: de uitvoer voor een engine, waarin dat notatie is
  * @returns {{xml: string, ids: Map<string,string>, diagnostics: any[]}}
  */
-export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http://bpmn.io/schema/bpmn", engine = null, beslissingen = {}, wekbareBerichten = new Set(), typeNaam = (ref) => ref?.elementId || null }) {
+export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http://bpmn.io/schema/bpmn", engine = null, beslissingen = {}, wekbareBerichten = new Set(), typeNaam = (ref) => ref?.elementId || null, volledig = false }) {
+  if (volledig && engine) throw new Error("De volledige BPMN (pools, lanes, notities) is voor de losse export, zonder engine-regelset.");
   const diagnostics = [];
   const meld = (message, sourceId = null) => diagnostics.push({ severity: "warning", code: "BPMN-SCHRIJVER", message, sourceId, path: null });
   const diagram = diagramId ? model.diagrams?.[diagramId] : Object.values(model.diagrams || {})[0];
@@ -253,55 +266,152 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
   const info = (message, sourceId = null) => diagnostics.push({ severity: "info", code: "BPMN-SCHRIJVER", message, sourceId, path: null });
 
   // ── Deelnemers buiten het proces (pools): met inhoud overgeslagen ──
-  const { buiten, procesPool } = deelnemersBuitenProces(model, diagram);
+  // Volledig: elke pool is een deelnemer met zijn eigen proces; niets valt weg.
+  const stand = deelnemersBuitenProces(model, diagram);
+  const buiten = volledig ? new Set() : stand.buiten;
+  const procesPool = stand.procesPool;
   for (const id of buiten) {
     const el = model.elements[id];
     if (el?.elementType === "pool") info(`Pool "${el.naam || el.id}" is een deelnemer buiten het proces; met zijn inhoud overgeslagen (notatie)`, el.id);
   }
 
+  // ── Lidmaatschap (volledig): pool → lane → knoop via `bevat`; een boundary event via zijn gastheer ──
+  const ouder = new Map();
+  if (volledig) for (const e of Object.values(model.elements || {})) if (e.elementType === "bevat" && e.source && e.target) ouder.set(e.target, e.source);
+  const poolsOpDiagram = new Set(volledig ? (diagram.nodes || []).map((n) => n.elementId).filter((id) => model.elements?.[id]?.elementType === "pool") : []);
+  /**
+   * Waar een element thuishoort: "" = het proces zonder pool, `pool:<id>` = het proces van die
+   * pool, `sub:<id>` = de inhoud van dat subproces. Zonder `volledig` is er één proces ("").
+   */
+  const scopeVan = (el) => {
+    if (!volledig) return "";
+    const gezien = new Set();
+    for (let p = ouder.get(el.elementType === "boundary-event" ? el.data?.randVan : el.id); p && !gezien.has(p); p = ouder.get(p)) {
+      gezien.add(p);
+      if (poolsOpDiagram.has(p)) return `pool:${p}`;
+    }
+    return "";
+  };
+
   // ── Knopen en verbindingen op dit diagram ──
+  // `vlak`: null = dit diagram; anders het subproces waarvan dit de inhoud is (eigen BPMNDiagram).
   const opDiagram = new Map();
   /** Data-objecten en data stores op dit diagram (eigen BPMN-vorm, zie de kop). */
   const dataOpDiagram = new Map();
-  for (const n of diagram.nodes || []) {
-    const el = model.elements?.[n.elementId];
-    if (!el || buiten.has(el.id)) continue;
-    if (DATA_TYPEN.has(el.elementType)) {
-      // Met een engine-regelset alleen als die erom vraagt (`data: true`): Operaton maakt van een
-      // dataObject met een type procesvariabelen; dat is een keuze voor de uitrol, niet stilzwijgend.
-      if (engine && !engine.data) {
-        info(`${el.elementType} "${el.naam || el.id}" is notatie voor deze engine (de regelset schrijft geen data)`, el.id);
+  /** Volledig: pools en lanes, notities, en de subprocessen waarvan de inhoud nog verzameld moet worden. */
+  const banen = new Map();
+  const notities = new Map();
+  const wachtrij = [];
+  const verzamel = (dg, vlak, subScope) => {
+    const plek = new Map();
+    for (const n of dg.nodes || []) if (!plek.has(n.elementId)) plek.set(n.elementId, n.position);
+    for (const n of dg.nodes || []) {
+      const el = model.elements?.[n.elementId];
+      if (!el || buiten.has(el.id)) continue;
+      if (vlak && (opDiagram.has(el.id) || dataOpDiagram.has(el.id) || notities.has(el.id))) continue; // al op een hoger vlak
+      const scope = subScope ?? scopeVan(el);
+      if (DATA_TYPEN.has(el.elementType)) {
+        // Met een engine-regelset alleen als die erom vraagt (`data: true`): Operaton maakt van een
+        // dataObject met een type procesvariabelen; dat is een keuze voor de uitrol, niet stilzwijgend.
+        if (engine && !engine.data) {
+          info(`${el.elementType} "${el.naam || el.id}" is notatie voor deze engine (de regelset schrijft geen data)`, el.id);
+          continue;
+        }
+        const maat = n.size || STANDAARD_MAAT[el.elementType];
+        dataOpDiagram.set(el.id, { el, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height }, scope, vlak });
         continue;
       }
-      const maat = n.size || STANDAARD_MAAT[el.elementType];
-      dataOpDiagram.set(el.id, { el, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height } });
-      continue;
+      if (volledig && (el.elementType === "pool" || el.elementType === "lane")) {
+        if (vlak) meld(`${el.elementType} "${el.naam || el.id}" staat in een subproces; daar kent BPMN geen pools of lanes`, el.id);
+        else {
+          const maat = n.size || STANDAARD_MAAT[el.elementType];
+          banen.set(el.id, { el, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height } });
+        }
+        continue;
+      }
+      if (volledig && el.elementType === "notitie") {
+        const maat = n.size || STANDAARD_MAAT.notitie;
+        notities.set(el.id, { el, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height }, scope, vlak });
+        continue;
+      }
+      const rand = volledig && el.elementType === "boundary-event";
+      const tag = rand ? "boundaryEvent" : tagVan(el);
+      if (!tag) {
+        if (el.id === procesPool) info(`Pool "${el.naam || el.id}" is het proces; de pool zelf is notatie`, el.id);
+        else if (el.elementType === "lane") info(`Lane "${el.naam || el.id}" is notatie; haar leden staan in het proces`, el.id);
+        else meld(`${el.elementType} "${el.naam || el.id}" schrijft de BPMN-schrijver (nog) niet`, el.id);
+        continue;
+      }
+      if (el.elementType === "subproces" && el.data?.gedragDiagramId) {
+        if (volledig) wachtrij.push(el);
+        else meld(`De inhoud van subproces "${el.naam}" blijft weg (alleen samengevouwen)`, el.id);
+      }
+      const maat = n.size || STANDAARD_MAAT[rand ? "event" : maatSoort(el.elementType)];
+      // Een boundary event staat in het model relatief aan zijn gastheer; BPMNDI wil de plek op het vlak.
+      const gastheer = rand ? plek.get(el.data?.randVan) : null;
+      const x = n.position.x + (gastheer?.x || 0);
+      const y = n.position.y + (gastheer?.y || 0);
+      opDiagram.set(el.id, { el, tag, vorm: { x, y, width: maat.width, height: maat.height }, scope, vlak });
     }
-    const tag = tagVan(el);
-    if (!tag) {
-      if (el.id === procesPool) info(`Pool "${el.naam || el.id}" is het proces; de pool zelf is notatie`, el.id);
-      else if (el.elementType === "lane") info(`Lane "${el.naam || el.id}" is notatie; haar leden staan in het proces`, el.id);
-      else meld(`${el.elementType} "${el.naam || el.id}" schrijft de BPMN-schrijver (nog) niet`, el.id);
-      continue;
+  };
+  verzamel(diagram, null, null);
+  // Volledig: de inhoud van een subproces staat op zijn eigen diagram en komt in het subproces.
+  const metInhoud = new Set();
+  for (let i = 0; i < wachtrij.length; i += 1) {
+    const sub = wachtrij[i];
+    const dg = model.diagrams?.[sub.data.gedragDiagramId];
+    if (!dg) meld(`De inhoud van subproces "${sub.naam || sub.id}" staat niet in dit model; alleen samengevouwen geschreven`, sub.id);
+    else if (dg.id === diagram.id || metInhoud.has(sub.id)) continue;
+    else {
+      metInhoud.add(sub.id);
+      verzamel(dg, sub.id, `sub:${sub.id}`);
     }
-    if (el.elementType === "subproces" && el.data?.gedragDiagramId) meld(`De inhoud van subproces "${el.naam}" blijft weg (alleen samengevouwen)`, el.id);
-    const maat = n.size || STANDAARD_MAAT[maatSoort(el.elementType)];
-    opDiagram.set(el.id, { el, tag, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height } });
   }
+  // Een boundary event zonder gastheer op het diagram kan nergens aan hangen.
+  for (const [id, k] of [...opDiagram]) {
+    if (k.tag !== "boundaryEvent" || opDiagram.has(k.el.data?.randVan)) continue;
+    meld(`Boundary event "${k.el.naam || id}" heeft geen gastheer op dit diagram; overgeslagen`, id);
+    opDiagram.delete(id);
+  }
+
   const flows = Object.values(model.elements || {}).filter((e) => e.source && opDiagram.has(e.source) && opDiagram.has(e.target));
   // Message flows zijn notatie: de engine correleert een bericht op naam en businessKey.
   const opDitDiagram = new Set((diagram.nodes || []).map((n) => n.elementId));
-  for (const e of Object.values(model.elements || {})) {
-    if (e.elementType === "message-flow" && (opDitDiagram.has(e.source) || opDitDiagram.has(e.target))) info(`Message flow "${e.naam || e.id}" is notatie; de engine correleert berichten op naam`, e.id);
+  if (!volledig) {
+    for (const e of Object.values(model.elements || {})) {
+      if (e.elementType === "message-flow" && (opDitDiagram.has(e.source) || opDitDiagram.has(e.target))) info(`Message flow "${e.naam || e.id}" is notatie; de engine correleert berichten op naam`, e.id);
+    }
   }
   for (const e of flows) if (e.elementType !== "sequence-flow" && e.elementType !== "message-flow") meld(`${e.elementType} "${e.naam || e.id}" schrijft de BPMN-schrijver (nog) niet`, e.id);
-  const seq = flows.filter((e) => e.elementType === "sequence-flow");
+  const seq = flows.filter((e) => {
+    if (e.elementType !== "sequence-flow") return false;
+    if (opDiagram.get(e.source).scope === opDiagram.get(e.target).scope) return true;
+    meld(`Sequence flow "${e.naam || e.id}" kruist de grens van een pool of subproces; overgeslagen`, e.id);
+    return false;
+  });
+  // Volledig: message flows (tussen knopen en pools op dit diagram) en notitie-lijnen.
+  const isPool = (id) => banen.get(id)?.el.elementType === "pool";
+  const eindpunt = (id) => (opDiagram.has(id) && !opDiagram.get(id).vlak) || isPool(id);
+  const berichtstromen = !volledig ? [] : Object.values(model.elements || {}).filter((e) => e.elementType === "message-flow" && eindpunt(e.source) && eindpunt(e.target));
+  if (berichtstromen.length && !poolsOpDiagram.size) {
+    for (const e of berichtstromen) meld(`Message flow "${e.naam || e.id}" vraagt pools op het diagram; overgeslagen`, e.id);
+    berichtstromen.length = 0;
+  }
+  /** De vorm van alles waar een lijn aan kan hangen, met het vlak waarop het staat. */
+  const vormVan = (id) => opDiagram.get(id) || dataOpDiagram.get(id) || notities.get(id) || (banen.has(id) ? { ...banen.get(id), vlak: null } : null);
+  const notitielijnen = !volledig
+    ? []
+    : Object.values(model.elements || {}).filter((e) => e.elementType === "notitielijn" && (notities.has(e.source) || notities.has(e.target)) && vormVan(e.source) && vormVan(e.target) && vormVan(e.source).vlak === vormVan(e.target).vlak);
 
   // ── Id's: bpmnId, anders uit de naam, uniek ──
+  // Volledig: de id uit de XML blijft zoals hij was (ook met hoofdletters); `bronId` is de id van
+  // een element waar de engine-uitvoer geen bpmnId voor kent (gateway, subproces, data).
   const ids = new Map();
   const gebruikt = new Set([proces.id]);
+  const NCNAME = /^[A-Za-z_][\w.-]*$/;
   const geefId = (el, reserve) => {
-    let basis = bpmnIdUit(el.data?.bpmnId) || bpmnIdUit(el.naam) || bpmnIdUit(reserve) || bpmnIdUit(el.id);
+    const eigen = volledig ? [el.data?.bpmnId, el.data?.bronId].find((x) => typeof x === "string" && NCNAME.test(x)) : null;
+    let basis = eigen || bpmnIdUit(el.data?.bpmnId) || bpmnIdUit(el.naam) || bpmnIdUit(reserve) || bpmnIdUit(el.id);
     let id = basis;
     for (let i = 2; gebruikt.has(id); i += 1) id = `${basis}-${i}`;
     if (el.data?.bpmnId && id !== el.data.bpmnId) meld(`bpmnId "${el.data.bpmnId}" is dubbel of ongeldig; geschreven als "${id}"`, el.id);
@@ -311,6 +421,17 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
   for (const { el } of opDiagram.values()) geefId(el);
   for (const { el } of dataOpDiagram.values()) geefId(el);
   seq.forEach((e, i) => geefId({ ...e, naam: "" }, `flow-${i + 1}`));
+  for (const { el } of banen.values()) geefId(el, el.elementType);
+  [...notities.values()].forEach(({ el }, i) => geefId({ ...el, naam: "" }, `notitie-${i + 1}`));
+  berichtstromen.forEach((e, i) => geefId({ ...e, naam: "" }, `bericht-${i + 1}`));
+  notitielijnen.forEach((e, i) => geefId({ ...e, naam: "" }, `notitielijn-${i + 1}`));
+  /** Een vrije id voor iets dat geen element is (proces van een pool, collaboration, laneSet). */
+  const vrijId = (basis) => {
+    let id = basis;
+    for (let i = 2; gebruikt.has(id); i += 1) id = `${basis}-${i}`;
+    gebruikt.add(id);
+    return id;
+  };
 
   // ── Data: typen, lijnen per activiteit ──
   /** @type {Map<string, string>} typenaam → itemDefinition-id */
@@ -382,10 +503,18 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
     if (naam && !berichten.has(naam)) berichten.set(naam, `Message_${bpmnIdUit(naam) || berichten.size + 1}`);
   }
 
-  // ── Proces ──
-  const r = [];
+  // ── Per proces (of subproces) de regels, in de volgorde van het BPMN-schema ──
+  /** scope → { io, banen (laneSet), knopen, data, flows, artefacten } */
+  const scopes = new Map();
+  const sc = (sleutel) =>
+    scopes.get(sleutel) ||
+    scopes
+      .set(sleutel, { io: { in: /** @type {string[]} */ ([]), uit: /** @type {string[]} */ ([]), inIds: /** @type {string[]} */ ([]), uitIds: /** @type {string[]} */ ([]) }, banen: [], knopen: [], data: [], flows: [], artefacten: [] })
+      .get(sleutel);
+  sc("");
+
   const naamVan = (el) => (el.naam ? el.naam : undefined);
-  for (const { el, tag } of opDiagram.values()) {
+  for (const { el, tag, scope } of opDiagram.values()) {
     const id = ids.get(el.id);
     const meervoudig = el.data?.meervoudig;
     const werpt = el.data?.soort === "bericht" && (tag === "intermediateThrowEvent" || tag === "endEvent");
@@ -396,6 +525,10 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
     const regel = werpt ? (wek ? eng.berichten.wekken : eng.berichten?.werpen) || {} : taakRegel(tag);
     const a = { id, name: naamVan(el) };
     if (tag === "callActivity") a.calledElement = el.data.aangeroepenProces;
+    if (tag === "boundaryEvent") {
+      a.attachedToRef = ids.get(el.data.randVan);
+      if (el.data?.onderbrekend === false || el.data?.onderbrekend === "false") a.cancelActivity = "false";
+    }
     Object.assign(a, metNs({ ...regel.attributen }));
     // Engine-attributen met een waarde uit het model (bv. decisionRef uit data.beslissing).
     for (const u of regel.uitData || []) {
@@ -425,7 +558,7 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       for (const x of dl.uit) kinderen.push(`<bpmn:dataOutputAssociation id="${x.id}"><bpmn:targetRef>${x.data}</bpmn:targetRef></bpmn:dataOutputAssociation>`);
     }
     const definitie = SOORT_DEFINITIE[el.data?.soort];
-    if (definitie && EVENT_TAG[el.elementType]) {
+    if (definitie && (EVENT_TAG[el.elementType] || tag === "boundaryEvent")) {
       const d = { id: `${id}-definitie`, messageRef: bericht ? berichten.get(bericht) : undefined };
       // Wat de engine bij het werpen doet; {bericht} = de naam als tekst ('naam'), of bij een
       // variabele naam (${beoordelingsbericht}) de expressie uit berichten.variabel.
@@ -495,25 +628,25 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       ext.push(`<${io.tag}>`, ...io.regels.map((x) => `  ${x}`), `</${io.tag}>`);
     }
     if (ext.length) kinderen.unshift(`<bpmn:extensionElements>`, ...ext.map((x) => `  ${x}`), `</bpmn:extensionElements>`);
-    r.push(`    <bpmn:${tag}${attrs(a)}>`);
-    for (const k of kinderen) r.push(`      ${k}`);
-    r.push(`    </bpmn:${tag}>`);
+    sc(scope).knopen.push({ elId: el.id, tag, a, kinderen });
   }
   // ── Data in het proces ──
-  const io = { in: /** @type {string[]} */ ([]), uit: /** @type {string[]} */ ([]), inIds: /** @type {string[]} */ ([]), uitIds: /** @type {string[]} */ ([]) };
   /** dataStore-definities (op definitions-niveau) */
   const opslag = [];
-  for (const { el } of dataOpDiagram.values()) {
+  for (const { el, scope } of dataOpDiagram.values()) {
     const id = ids.get(el.id);
     const item = itemVan(el);
     const toestand = String(el.data?.toestand || "").trim();
     const staat = toestand ? `<bpmn:dataState id="${id}-toestand" name="${esc(toestand)}" />` : "";
     const verzameling = el.data?.verzameling ? "true" : undefined;
     const met = (tag, a) => (staat ? [`    <bpmn:${tag}${attrs(a)}>`, `      ${staat}`, `    </bpmn:${tag}>`] : [`    <bpmn:${tag}${attrs(a)} />`]);
+    const r = sc(scope).data;
+    const io = sc(scope).io;
     if (el.elementType === "data-store") {
       opslag.push(`  <bpmn:dataStore${attrs({ id: `DataStore_${id}`, name: el.naam || undefined, itemSubjectRef: item })} />`);
       r.push(...met("dataStoreReference", { id, name: el.naam || undefined, dataStoreRef: `DataStore_${id}` }));
-    } else if (el.data?.rol === "invoer" || el.data?.rol === "uitvoer") {
+    } else if ((el.data?.rol === "invoer" || el.data?.rol === "uitvoer") && !scope.startsWith("sub:")) {
+      // De invoer en uitvoer van het proces; binnen een subproces is het een gewoon data-object.
       const invoer = el.data.rol === "invoer";
       const regels = met(invoer ? "dataInput" : "dataOutput", { id, name: el.naam || undefined, itemSubjectRef: item, isCollection: verzameling }).map((x) => `  ${x}`);
       (invoer ? io.in : io.uit).push(...regels);
@@ -523,19 +656,10 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       r.push(...met("dataObjectReference", { id, name: el.naam || undefined, dataObjectRef: `DataObject_${id}` }));
     }
   }
-  if (io.inIds.length || io.uitIds.length) {
-    r.unshift(
-      `    <bpmn:ioSpecification id="${proces.id}-io">`,
-      ...io.in,
-      ...io.uit,
-      `      <bpmn:inputSet id="${proces.id}-invoer">${io.inIds.map((x) => `<bpmn:dataInputRefs>${x}</bpmn:dataInputRefs>`).join("")}</bpmn:inputSet>`,
-      `      <bpmn:outputSet id="${proces.id}-uitvoer">${io.uitIds.map((x) => `<bpmn:dataOutputRefs>${x}</bpmn:dataOutputRefs>`).join("")}</bpmn:outputSet>`,
-      `    </bpmn:ioSpecification>`,
-    );
-  }
 
   let xsi = false;
   for (const e of seq) {
+    const r = sc(opDiagram.get(e.source).scope).flows;
     const a = { id: ids.get(e.id), name: e.naam || undefined, sourceRef: ids.get(e.source), targetRef: ids.get(e.target) };
     if (e.data?.conditie) {
       xsi = true;
@@ -553,30 +677,116 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
     } else r.push(`    <bpmn:sequenceFlow${attrs(a)} />`);
   }
 
-  // ── BPMNDI ──
-  const di = [];
-  for (const { el, vorm } of opDiagram.values()) {
-    const id = ids.get(el.id);
-    di.push(`      <bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}"><dc:Bounds${attrs({ x: vorm.x, y: vorm.y, width: vorm.width, height: vorm.height })} /></bpmndi:BPMNShape>`);
+  // ── Volledig: lanes per proces, notities met hun lijnen, en de collaboration ──
+  const heeftInhoud = (s) => !!s && !!(s.knopen.length || s.data.length || s.flows.length || s.banen.length || s.artefacten.length || s.io.inIds.length || s.io.uitIds.length);
+  /** De lanes direct onder `ouderId` (een pool of een lane; null = buiten elke pool), als regels. */
+  const laneRegels = (ouderId, inspring) => {
+    const uit = [];
+    for (const { el } of banen.values()) {
+      if (el.elementType !== "lane") continue;
+      const o = ouder.get(el.id);
+      if ((banen.has(o) ? o : null) !== ouderId) continue;
+      uit.push(`${inspring}<bpmn:lane${attrs({ id: ids.get(el.id), name: naamVan(el) })}>`);
+      for (const k of opDiagram.values()) {
+        const lid = k.tag === "boundaryEvent" ? k.el.data?.randVan : k.el.id;
+        if (!k.vlak && ouder.get(lid) === el.id) uit.push(`${inspring}  <bpmn:flowNodeRef>${ids.get(k.el.id)}</bpmn:flowNodeRef>`);
+      }
+      const kinderen = laneRegels(el.id, `${inspring}    `);
+      if (kinderen.length) uit.push(`${inspring}  <bpmn:childLaneSet${attrs({ id: vrijId(`LaneSet_${ids.get(el.id)}`) })}>`, ...kinderen, `${inspring}  </bpmn:childLaneSet>`);
+      uit.push(`${inspring}</bpmn:lane>`);
+    }
+    return uit;
+  };
+  for (const sleutel of ["", ...[...poolsOpDiagram].map((p) => `pool:${p}`)]) {
+    const lanes = laneRegels(sleutel ? sleutel.slice(5) : null, "      ");
+    if (lanes.length) sc(sleutel).banen.push(`    <bpmn:laneSet${attrs({ id: vrijId(`LaneSet_${sleutel ? ids.get(sleutel.slice(5)) : proces.id}`) })}>`, ...lanes, `    </bpmn:laneSet>`);
   }
-  for (const { el, vorm } of dataOpDiagram.values()) {
-    const id = ids.get(el.id);
-    di.push(`      <bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}"><dc:Bounds${attrs({ x: vorm.x, y: vorm.y, width: vorm.width, height: vorm.height })} /></bpmndi:BPMNShape>`);
+  const samenwerking = poolsOpDiagram.size ? { id: vrijId(`Collaboration_${proces.id}`), artefacten: /** @type {string[]} */ ([]) } : null;
+  /** Waar een notitie of notitie-lijn komt: in haar subproces, anders in de collaboration of het proces. */
+  const artefactRegels = (k) => (k.vlak ? sc(k.scope).artefacten : samenwerking ? samenwerking.artefacten : sc("").artefacten);
+  for (const k of notities.values()) {
+    artefactRegels(k).push(`    <bpmn:textAnnotation${attrs({ id: ids.get(k.el.id) })}>`, `      <bpmn:text>${esc(k.el.data?.tekst || k.el.naam || "")}</bpmn:text>`, `    </bpmn:textAnnotation>`);
   }
-  for (const a of associaties) {
-    const d = dataOpDiagram.get(a.data).vorm;
-    const t = opDiagram.get(a.taak).vorm;
-    const [van, naar] = a.uit ? [t, d] : [d, t];
-    di.push(`      <bpmndi:BPMNEdge id="${a.id}_di" bpmnElement="${a.id}"><di:waypoint x="${randpunt(van, midden(naar)).x}" y="${randpunt(van, midden(naar)).y}" /><di:waypoint x="${randpunt(naar, midden(van)).x}" y="${randpunt(naar, midden(van)).y}" /></bpmndi:BPMNEdge>`);
+  for (const e of notitielijnen) {
+    // De notitie is de bron van de lijn (zo leest de import haar terug).
+    const [van, naar] = notities.has(e.source) ? [e.source, e.target] : [e.target, e.source];
+    artefactRegels(notities.get(van)).push(`    <bpmn:association${attrs({ id: ids.get(e.id), sourceRef: ids.get(van), targetRef: ids.get(naar) })} />`);
   }
-  for (const e of seq) {
-    const id = ids.get(e.id);
-    const bron = opDiagram.get(e.source).vorm;
-    const doel = opDiagram.get(e.target).vorm;
+
+  // Elk proces zijn id: het gevraagde id is voor het proces zonder pool, anders voor de pool met het proces.
+  const poolScopes = [...poolsOpDiagram].map((p) => `pool:${p}`).filter((s) => heeftInhoud(scopes.get(s)));
+  const hoofd = !volledig || heeftInhoud(scopes.get("")) || !poolScopes.length ? "" : poolScopes.includes(`pool:${procesPool}`) ? `pool:${procesPool}` : poolScopes[0];
+  const procesId = new Map([[hoofd, proces.id]]);
+  for (const s of poolScopes) if (!procesId.has(s)) procesId.set(s, vrijId(bpmnIdUit(`proces-${model.elements[s.slice(5)].naam || ids.get(s.slice(5))}`) || "proces"));
+  if (samenwerking && hoofd === "" && heeftInhoud(scopes.get(""))) info("Er staan elementen buiten de pools; die komen in een eigen proces zonder deelnemer");
+
+  /** De regels van een proces of subproces; de inhoud van een subproces staat in het subproces. */
+  const scopeRegels = (sleutel, eigenId) => {
+    const s = scopes.get(sleutel);
+    if (!s) return [];
+    const uit = [];
+    if (s.io.inIds.length || s.io.uitIds.length) {
+      uit.push(
+        `    <bpmn:ioSpecification id="${eigenId}-io">`,
+        ...s.io.in,
+        ...s.io.uit,
+        `      <bpmn:inputSet id="${eigenId}-invoer">${s.io.inIds.map((x) => `<bpmn:dataInputRefs>${x}</bpmn:dataInputRefs>`).join("")}</bpmn:inputSet>`,
+        `      <bpmn:outputSet id="${eigenId}-uitvoer">${s.io.uitIds.map((x) => `<bpmn:dataOutputRefs>${x}</bpmn:dataOutputRefs>`).join("")}</bpmn:outputSet>`,
+        `    </bpmn:ioSpecification>`,
+      );
+    }
+    uit.push(...s.banen);
+    for (const k of s.knopen) {
+      uit.push(`    <bpmn:${k.tag}${attrs(k.a)}>`);
+      for (const x of k.kinderen) uit.push(`      ${x}`);
+      for (const x of scopeRegels(`sub:${k.elId}`, ids.get(k.elId))) uit.push(`  ${x}`);
+      uit.push(`    </bpmn:${k.tag}>`);
+    }
+    uit.push(...s.data, ...s.flows, ...s.artefacten);
+    return uit;
+  };
+
+  // ── BPMNDI: per vlak (dit diagram, en de inhoud van elk subproces) de vormen en de lijnen ──
+  const grenzen = (v) => `<dc:Bounds${attrs({ x: v.x, y: v.y, width: v.width, height: v.height })} />`;
+  const lijn = (id, punten) => `      <bpmndi:BPMNEdge id="${id}_di" bpmnElement="${id}">${punten.map((p) => `<di:waypoint x="${p.x}" y="${p.y}" />`).join("")}</bpmndi:BPMNEdge>`;
+  const metKnikken = (e, bron, doel) => {
     const knikken = (e.data?.knikken || []).map((p) => ({ x: p.x, y: p.y }));
-    const punten = [randpunt(bron, knikken[0] || midden(doel)), ...knikken, randpunt(doel, knikken[knikken.length - 1] || midden(bron))];
-    di.push(`      <bpmndi:BPMNEdge id="${id}_di" bpmnElement="${id}">${punten.map((p) => `<di:waypoint x="${p.x}" y="${p.y}" />`).join("")}</bpmndi:BPMNEdge>`);
-  }
+    return [randpunt(bron, knikken[0] || midden(doel)), ...knikken, randpunt(doel, knikken[knikken.length - 1] || midden(bron))];
+  };
+  const diRegels = (vlak) => {
+    const di = [];
+    if (!vlak) for (const { el, vorm } of banen.values()) di.push(`      <bpmndi:BPMNShape id="${ids.get(el.id)}_di" bpmnElement="${ids.get(el.id)}" isHorizontal="true">${grenzen(vorm)}</bpmndi:BPMNShape>`);
+    for (const k of opDiagram.values()) {
+      if (k.vlak !== vlak) continue;
+      const id = ids.get(k.el.id);
+      // Een subproces met inhoud staat samengevouwen op dit vlak; zijn inhoud heeft een eigen diagram.
+      const gevouwen = metInhoud.has(k.el.id) ? ` isExpanded="false"` : "";
+      di.push(`      <bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}"${gevouwen}>${grenzen(k.vorm)}</bpmndi:BPMNShape>`);
+    }
+    for (const k of dataOpDiagram.values()) {
+      if (k.vlak !== vlak) continue;
+      const id = ids.get(k.el.id);
+      di.push(`      <bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}">${grenzen(k.vorm)}</bpmndi:BPMNShape>`);
+    }
+    for (const k of notities.values()) if (k.vlak === vlak) di.push(`      <bpmndi:BPMNShape id="${ids.get(k.el.id)}_di" bpmnElement="${ids.get(k.el.id)}">${grenzen(k.vorm)}</bpmndi:BPMNShape>`);
+    for (const a of associaties) {
+      if (opDiagram.get(a.taak).vlak !== vlak || dataOpDiagram.get(a.data).vlak !== vlak) continue;
+      const d = dataOpDiagram.get(a.data).vorm;
+      const t = opDiagram.get(a.taak).vorm;
+      const [van, naar] = a.uit ? [t, d] : [d, t];
+      di.push(`      <bpmndi:BPMNEdge id="${a.id}_di" bpmnElement="${a.id}"><di:waypoint x="${randpunt(van, midden(naar)).x}" y="${randpunt(van, midden(naar)).y}" /><di:waypoint x="${randpunt(naar, midden(van)).x}" y="${randpunt(naar, midden(van)).y}" /></bpmndi:BPMNEdge>`);
+    }
+    for (const e of seq) {
+      if (opDiagram.get(e.source).vlak !== vlak) continue;
+      di.push(lijn(ids.get(e.id), metKnikken(e, opDiagram.get(e.source).vorm, opDiagram.get(e.target).vorm)));
+    }
+    if (!vlak) for (const e of berichtstromen) di.push(lijn(ids.get(e.id), metKnikken(e, vormVan(e.source).vorm, vormVan(e.target).vorm)));
+    for (const e of notitielijnen) {
+      const [van, naar] = notities.has(e.source) ? [e.source, e.target] : [e.target, e.source];
+      if (vormVan(van).vlak === vlak) di.push(lijn(ids.get(e.id), metKnikken(e, vormVan(van).vorm, vormVan(naar).vorm)));
+    }
+    return di;
+  };
 
   // ── Definities ──
   const procesAttr = { id: proces.id, name: proces.naam || diagram.naam || undefined, ...metNs(eng.proces || {}) };
@@ -586,20 +796,42 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
     if (!eng.namespaces?.[p]) throw new Error(`Engine-regelset gebruikt prefix "${p}" zonder namespace.`);
     ns[`xmlns:${p}`] = eng.namespaces[p];
   }
+  const processen = [];
+  for (const sleutel of ["", ...poolScopes]) {
+    if (sleutel === "" && sleutel !== hoofd && !heeftInhoud(scopes.get(""))) continue;
+    const kop = sleutel === hoofd ? procesAttr : { id: procesId.get(sleutel), name: model.elements[sleutel.slice(5)]?.naam || undefined };
+    processen.push(`  <bpmn:process${attrs(kop)}>`, ...scopeRegels(sleutel, procesId.get(sleutel)), `  </bpmn:process>`);
+  }
+  const collaboration = [];
+  if (samenwerking) {
+    collaboration.push(`  <bpmn:collaboration${attrs({ id: samenwerking.id })}>`);
+    for (const p of poolsOpDiagram) collaboration.push(`    <bpmn:participant${attrs({ id: ids.get(p), name: naamVan(model.elements[p]), processRef: procesId.get(`pool:${p}`) })} />`);
+    for (const e of berichtstromen) collaboration.push(`    <bpmn:messageFlow${attrs({ id: ids.get(e.id), name: e.naam || undefined, sourceRef: ids.get(e.source), targetRef: ids.get(e.target) })} />`);
+    collaboration.push(...samenwerking.artefacten, `  </bpmn:collaboration>`);
+  }
+  const vlakId = samenwerking ? samenwerking.id : proces.id;
+  const diagrammen = [
+    // Volledig: het diagram draagt zijn naam, zodat een import met meer diagrammen hem terugvindt.
+    `  <bpmndi:BPMNDiagram${attrs({ id: `BPMNDiagram_${proces.id}`, name: volledig ? diagram.naam : undefined })}>`,
+    `    <bpmndi:BPMNPlane id="BPMNPlane_${proces.id}" bpmnElement="${vlakId}">`,
+    ...diRegels(null),
+    `    </bpmndi:BPMNPlane>`,
+    `  </bpmndi:BPMNDiagram>`,
+  ];
+  for (const sub of metInhoud) {
+    const id = ids.get(sub);
+    if (!id) continue;
+    diagrammen.push(`  <bpmndi:BPMNDiagram${attrs({ id: `BPMNDiagram_${id}`, name: model.elements[sub]?.naam || undefined })}>`, `    <bpmndi:BPMNPlane id="BPMNPlane_${id}" bpmnElement="${id}">`, ...diRegels(sub), `    </bpmndi:BPMNPlane>`, `  </bpmndi:BPMNDiagram>`);
+  }
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<bpmn:definitions${attrs({ ...ns, id: `Definitions_${proces.id}`, targetNamespace })}>`,
     ...[...items].map(([naam, id]) => `  <bpmn:itemDefinition${attrs({ id, structureRef: naam })} />`),
     ...[...berichten].map(([naam, id]) => `  <bpmn:message${attrs({ id, name: naam })} />`),
     ...opslag,
-    `  <bpmn:process${attrs(procesAttr)}>`,
-    ...r,
-    `  </bpmn:process>`,
-    `  <bpmndi:BPMNDiagram id="BPMNDiagram_${proces.id}">`,
-    `    <bpmndi:BPMNPlane id="BPMNPlane_${proces.id}" bpmnElement="${proces.id}">`,
-    ...di,
-    `    </bpmndi:BPMNPlane>`,
-    `  </bpmndi:BPMNDiagram>`,
+    ...collaboration,
+    ...processen,
+    ...diagrammen,
     `</bpmn:definitions>`,
     "",
   ].join("\n");

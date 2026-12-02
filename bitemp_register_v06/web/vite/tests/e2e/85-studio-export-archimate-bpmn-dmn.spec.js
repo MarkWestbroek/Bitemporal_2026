@@ -87,19 +87,31 @@ test("DMN: het DRD gaat als één .dmn naar buiten, met requirements en opmaak",
   await expect(page.getByText(/Krediet\.dmn geschreven: 2 beslissingen/)).toBeVisible();
 });
 
-test("BPMN: één diagram gaat als kale BPMN 2.0 naar buiten", async ({ page }) => {
+test("BPMN: pools, lanes, boundary event, subproces, message flow, notitie en data gaan mee", async ({ page }) => {
   await importeerEnOpenExport(page, {
     profielId: "bpmnMotor05",
     importId: "import-bpmn-xml",
-    naam: "Aanvraag oppakken.bpmn",
-    tekst: fixture("canoniek-uml/fixtures/cg-test/gzac-handwerk/bpmn/aanvraag-oppakken.bpmn"),
+    naam: "Bestelling.bpmn",
+    tekst: fixture("bpmn/fixtures/bestelling.bpmn"),
     mapNaam: "Processen",
   });
   const { naam, tekst } = await exporteer(page, "BPMN-model → BPMN 2.0 XML");
-  expect(naam).toMatch(/\.bpmn$/);
+  // Eén bestand: het diagram van het subproces zit in het subproces.
+  expect(naam).toBe("Bestelling.bpmn");
   expect(tekst).toContain('xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"');
-  expect(tekst).toContain("<bpmn:process ");
   expect(tekst).not.toContain("camunda");
-  expect(tekst.match(/<bpmndi:BPMNShape /g).length).toBeGreaterThan(3);
-  await expect(page.getByText(/geschreven: 1 proces/)).toBeVisible();
+  expect(tekst.match(/<bpmn:participant /g)).toHaveLength(2);
+  expect(tekst.match(/<bpmn:process /g)).toHaveLength(2);
+  expect(tekst.match(/<bpmn:lane /g)).toHaveLength(2);
+  expect(tekst).toContain('<bpmn:boundaryEvent id="Boundary_timer" name="Na 2 dagen" attachedToRef="Sub_verzenden" cancelActivity="false">');
+  expect(tekst).toContain('<bpmn:messageFlow id="MF_bestelling" name="bestelling" sourceRef="Taak_bestellen" targetRef="Start_ontvangen" />');
+  expect(tekst).toContain("<bpmn:text>Betaling via iDEAL</bpmn:text>");
+  expect(tekst).toMatch(/<bpmn:association id="[^"]+" sourceRef="Ann_1" targetRef="Taak_betalen" \/>/);
+  expect(tekst).toContain('<bpmn:dataObjectReference id="Data_order" name="Order"');
+  expect(tekst).toContain('<bpmn:dataStoreReference id="Store_hr" name="Handelsregister"');
+  expect(tekst).toMatch(/<bpmn:dataOutputAssociation id="[^"]+"><bpmn:targetRef>Data_order<\/bpmn:targetRef>/);
+  // De inhoud van het subproces staat erin, met een eigen vlak.
+  expect(tekst).toMatch(/<bpmn:subProcess id="Sub_verzenden" name="Verzenden">[\s\S]*<bpmn:task id="Taak_inpakken" name="Inpakken">[\s\S]*<\/bpmn:subProcess>/);
+  expect(tekst).toContain('<bpmndi:BPMNPlane id="BPMNPlane_Sub_verzenden" bpmnElement="Sub_verzenden">');
+  await expect(page.getByText(/Bestelling\.bpmn geschreven: 1 proces/)).toBeVisible();
 });

@@ -160,7 +160,9 @@ export function planNaarCoreModel(graaf, plan, { prefix, diagramTypeId, elementT
       const opDit = alleKnoopIds.filter((id) => di.vormen?.[[...idVan.entries()].find(([, v]) => v === id)?.[0]]);
       const hoofd = opDit.filter((id) => !subprocesVan.has(id));
       const naam = di.naam || (diagrammen.length > 1 ? `${basisnaam} ${index + 1}` : basisnaam);
-      maakDiagram(naam, hoofd, di.vormen, di.lijnen, di.id);
+      // Een diagram met alleen de inhoud van een subproces (BPMN: een eigen BPMNDiagram per
+      // samengevouwen subproces) is geen hoofddiagram: het wordt hieronder het diagram van het subproces.
+      if (hoofd.length || opDit.length === 0) maakDiagram(naam, hoofd, di.vormen, di.lijnen, di.id);
       // Uitgeklapte subprocessen: eigen diagram per subproces, gekoppeld via gedragDiagramId.
       const perSub = new Map();
       for (const id of opDit) if (subprocesVan.has(id)) {

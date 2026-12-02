@@ -7,10 +7,11 @@
  * (exit-garantie, 02-12).
  *
  * Eén diagram geeft één .bpmn; meer diagrammen één zip met een bestand per
- * diagram, omdat de schrijver per diagram één proces schrijft. De process-id
- * komt uit de naam van het diagram. Wat de schrijver nog niet kan (notities,
- * boundary events, de inhoud van subprocessen; pools en lanes zijn notatie)
- * komt als melding terug, per diagram.
+ * diagram. De schrijver draait hier `volledig` (03-12): pools worden deelnemers
+ * met elk hun proces, en lanes, boundary events, message flows, notities en
+ * data gaan mee. De inhoud van een subproces staat in Omnium op een eigen
+ * diagram; die komt ín het subproces (met een eigen BPMNDiagram) en krijgt dus
+ * geen eigen bestand. De process-id komt uit de naam van het diagram.
  *
  * Stores worden geïnjecteerd (patroon shaclRegistry.js).
  */
@@ -38,13 +39,26 @@ export function bpmnModelNaarXml(model, { targetNamespace, typeNaam } = {}) {
     verzameling.add(waarde);
     return waarde;
   };
-  const meer = Object.keys(model?.diagrams || {}).length > 1;
-  for (const diagram of Object.values(model?.diagrams || {})) {
+  // Het diagram van een subproces dat zelf op een ander diagram van de map staat, zit al in dat bestand.
+  const alle = Object.values(model?.diagrams || {});
+  const ingebed = new Set();
+  for (const d of alle) {
+    for (const n of d.nodes || []) {
+      const doel = model.elements?.[n.elementId]?.data?.gedragDiagramId;
+      if (doel && doel !== d.id && model.diagrams[doel]) ingebed.add(doel);
+    }
+  }
+  // Wijzen subprocessen in een kring naar elkaars diagram, dan blijft er niets over: schrijf ze dan los.
+  const diagrammen = alle.filter((d) => !ingebed.has(d.id));
+  const teSchrijven = diagrammen.length ? diagrammen : alle;
+  const meer = teSchrijven.length > 1;
+  for (const diagram of teSchrijven) {
     const procesId = uniek(procesIds, bpmnIdUit(diagram.naam) || bpmnIdUit(diagram.id) || "proces");
     const uit = schrijfBpmn({
       model,
       diagramId: diagram.id,
       proces: { id: procesId, naam: diagram.naam || procesId },
+      volledig: true,
       ...(targetNamespace ? { targetNamespace } : {}),
       ...(typeNaam ? { typeNaam } : {}),
     });
@@ -66,9 +80,9 @@ export function registreerBpmnXmlExport({ getProfieltypen = () => [], collectMap
     profielTypes: [BPMN_PROFIEL_ID],
     toelichting:
       "Schrijft elk BPMN-diagram van deze map als BPMN 2.0-bestand (.bpmn) met de diagramopmaak (BPMNDI), zonder " +
-      "engine-toevoegingen; in te lezen in bpmn.io, Camunda Modeler en Sparx EA. Eén diagram geeft één bestand, meer " +
-      "diagrammen een zip. Pools en lanes zijn notatie; notities, boundary events en de inhoud van subprocessen " +
-      "schrijft de export nog niet (melding per geval).",
+      "engine-toevoegingen; in te lezen in bpmn.io, Camunda Modeler en Sparx EA. Pools, lanes, boundary events, " +
+      "message flows, notities en data gaan mee; de inhoud van een subproces komt in het subproces. Eén diagram " +
+      "geeft één bestand, meer diagrammen een zip.",
     opties: [{ key: "targetNamespace", label: "Target namespace", datatype: "string", default: "http://omnium-ide.nl/schema/bpmn" }],
     run: async ({ bronMap, mapNaam, opties = {} }) => {
       const deel = collectMapModel(bronMap)?.[BPMN_PROFIEL_ID];
