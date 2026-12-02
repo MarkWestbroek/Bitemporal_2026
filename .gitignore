@@ -18,3 +18,16 @@ __pycache__/
 # VS Code-workspace-instellingen: persoonlijk en per machine (zoom, Copilot-goedkeuringen,
 # lokale databaseverbinding). launch.json en tasks.json blijven wel getrackt.
 .vscode/settings.json
+
+# Gebouwde binaries en image-archieven: worden gebouwd, niet gecommit (opruiming 03-12-2026).
+*.exe
+*.exe~
+__debug_bin*
+*.tar
+
+# OS-ruis
+.DS_Store
+Thumbs.db
+
+# Tijdelijke parkeerplek voor video's die uit de repo zijn gehaald
+/_videos/
