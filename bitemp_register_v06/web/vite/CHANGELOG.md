@@ -16,6 +16,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   het de GZAC-envelop. *aanvraaggegevens* staan per stap en per veld in het sjabloon: een bestand geeft alleen
   zijn naam, geen upload-structuur (url, data, …); datum en tijdstip als ISO-tekst.
 
+### Gerepareerd
+- **Frontend-image achter een port-forward** (03-12, melding PLUGIN): `/` en `/viz` verwezen door naar een
+  absolute URL zonder poort (`http://localhost/viz/react/`), zodat de Studio achter
+  `kubectl port-forward … 8081:80` niet opende. De doorverwijzing is nu relatief (`Location: /viz/react/`;
+  nginx `absolute_redirect off` in `deploy/frontend/default.conf.template`). Achter een gateway op 443 speelde
+  het niet.
+
 ## [studio/v0.52.0] — 2026-12-01
 ### Toegevoegd
 - **Inhoud-editor: kale stand** met `inhoud.html?kaal=1#/t/<type>`: geen zijmenu en een smalle balk (logo +
