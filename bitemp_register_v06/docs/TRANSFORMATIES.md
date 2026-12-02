@@ -57,7 +57,7 @@ bron- en doelelement.
 | import | **BPMN 2.0 XML → BPMN-model** (bpmn-motor) | **lezer + regelset + toepasser** (§10) — mét BPMNDI-diagramlaag |
 | import | **DMN XML → DMN DRD-model** | **lezer + regelset + toepasser** (§10) — mét DMNDI |
 | export | **ArchiMate-model → ArchiMate Model Exchange (XML)** | code: schrijver (`archimate/exchange/schrijfExchange.js`), rondreis met de import; XSD-valide (§12) |
-| export | **BPMN-model → BPMN 2.0 XML** (los, zonder engine) | de schrijver van §11.11 zonder regelset, een bestand per diagram (`bpmn/bpmnXmlExport.js`, §12) |
+| export | **BPMN-model → BPMN 2.0 XML** (los, zonder engine) | de schrijver van §11.11 in de modus `volledig`: pools, lanes, boundary events, message flows, notities, data en de inhoud van subprocessen; rondreis met de import, XSD-valide (`bpmn/bpmnXmlExport.js`, §12.2) |
 | export | **DMN DRD-model → DMN XML** (los, het hele DRD) | code: schrijver (`dmn-drd/drdXmlSchrijver.js`) met de beslistabel-schrijver van §11.12; XSD-valide (§12) |
 | transform | Kopieer map-inhoud naar een map | code |
 | transform | **Layout overnemen in de doelmap** (elke taal): diagrammen in de doelmap geschikt zoals die in de bronmap, via kruisverbanden (anders op naam), geschaald naar de doosmaten van de tekenaar, overlap weg | code (`studio/activities/layoutOvernemen.js`), aanleiding: SHACL-diagram zoals het geordende ODRL-CM (plan *Linked data als M2* §12 fase 3b) |
@@ -2772,7 +2772,7 @@ anders dan een map.
 | Export | Schrijver (puur) | Aansluiting | Uitvoer |
 |---|---|---|---|
 | ArchiMate-model → ArchiMate Model Exchange | `diagramprofielen/archimate/exchange/schrijfExchange.js` | `archimateExport.js`; wiring `studio/activities/archimateTransformaties.js` | één `.xml` voor de map |
-| BPMN-model → BPMN 2.0 XML | `transformatie/bpmnXmlSchrijver.js` (zonder engine-regelset) | `diagramprofielen/bpmn/bpmnXmlExport.js`; wiring `bpmnDmnTransformaties.js` | één `.bpmn` per diagram; meer diagrammen in een zip |
+| BPMN-model → BPMN 2.0 XML | `transformatie/bpmnXmlSchrijver.js` (zonder engine-regelset, `volledig`) | `diagramprofielen/bpmn/bpmnXmlExport.js`; wiring `bpmnDmnTransformaties.js` | één `.bpmn` per diagram (het diagram van een subproces zit in het bestand van zijn ouder); meer diagrammen in een zip |
 | DMN DRD-model → DMN XML | `diagramprofielen/dmn-drd/drdXmlSchrijver.js` | `dmnXmlExport.js`; wiring `bpmnDmnTransformaties.js` | één `.dmn` voor de map |
 
 ### 12.1 ArchiMate Model Exchange
@@ -2802,17 +2802,49 @@ hetzelfde, maar een ander pakket weet niet dat een node in een andere ligt); de 
 
 ### 12.2 BPMN 2.0 XML
 
-Geen nieuwe schrijver: `schrijfBpmn` zonder engine-regelset schrijft kale BPMN 2.0 met BPMNDI. De
-aansluiting roept hem per diagram aan (de schrijver kent één proces per diagram), met de naam van
-het diagram als process-id, en zet bij meer diagrammen de diagramnaam voor elke melding. Het type
-van een data-object gaat mee als de naam van het element waarnaar het verwijst.
+Geen tweede schrijver: `schrijfBpmn` heeft een modus **`volledig`** (03-12), alleen zonder
+engine-regelset. De aansluiting roept hem per diagram aan, met de naam van het diagram als
+process-id. Het type van een data-object gaat mee als de naam van het element waarnaar het verwijst.
 
-De beperkingen zijn die van de schrijver (§11.11) en komen als melding terug: pools, lanes en
-message flows zijn notatie en vallen weg; notities, boundary events en de inhoud van een
-subproces schrijft hij nog niet (een uitgeklapt subproces heeft een eigen diagram en komt dus als
-eigen bestand mee). Een `bpmnId` met hoofdletters wordt in kleine letters geschreven. Voor een
-volwaardige uitwisseling van procesmodellen met pools en lanes is dit dus nog niet genoeg; dat is
-het eerstvolgende werk aan de schrijver.
+Zonder `volledig` is de uitvoer die voor een engine (§11.11): pools, lanes, message flows en
+notities zijn daar notatie, en dat blijft zo. De uitvoer voor een engine is door deze wijziging
+niet veranderd: op alle BPMN-fixtures, met en zonder regelset, zijn XML, meldingen en id's
+byte-gelijk aan die van vóór de wijziging (33 vergelijkingen).
+
+Wat `volledig` schrijft:
+
+| In het model | In het bestand |
+|---|---|
+| pool | `participant` in een `collaboration`; heeft de pool inhoud, dan een eigen `process` (`processRef`); een lege pool is een black box |
+| lane (ook genest) | `laneSet`/`lane` met `flowNodeRef` per lid; een geneste lane in een `childLaneSet` |
+| boundary event (`data.randVan`) | `boundaryEvent` met `attachedToRef`, `cancelActivity="false"` als hij niet onderbreekt, en zijn event-definitie; het hoort in het proces en de lane van zijn gastheer |
+| message flow | `messageFlow` in de collaboration, tussen knopen of pools |
+| notitie en notitie-lijn | `textAnnotation` en `association` (de notitie is de bron), in de collaboration of in het proces |
+| data-object, data store, data-lijn | zoals §11.11, nu in het proces van hun pool |
+| subproces met een eigen diagram (`gedragDiagramId`) | de inhoud staat ín het `subProcess`; het subproces staat samengevouwen op het diagram van zijn ouder en zijn inhoud op een eigen `BPMNDiagram` (het vlak wijst naar het subproces, zoals bpmn.io dat doet) |
+
+- **Processen en id's.** Elementen buiten elke pool vormen het proces met het gevraagde id; staat
+  alles in pools, dan krijgt de pool met de meeste stroomelementen dat id en de andere pools een id
+  uit hun naam. Een sequence flow die een pool- of subprocesgrens kruist is geen geldige BPMN en
+  wordt met een melding overgeslagen.
+- **De id's uit de XML blijven staan**, ook met hoofdletters (de engine-uitvoer schrijft kleine
+  letters). De regelset van de import (versie 4) bewaart daarvoor `bpmnId` ook op een boundary
+  event, pool, lane, notitie en message flow, en **`bronId`** op een gateway, subproces en
+  data-element. `bronId` leest alleen de losse export: zo krijgt een rondreis dezelfde id's zonder
+  dat de id's in de uitvoer voor een engine veranderen.
+- **Diagramlaag.** Een boundary event staat in het model relatief aan zijn gastheer; BPMNDI krijgt
+  de plek op het vlak. Pools en lanes zijn horizontaal. Het diagram draagt zijn naam.
+
+**Import bijgewerkt** (nodig voor de rondreis): een `BPMNDiagram` met alleen de inhoud van een
+subproces gaf er een leeg hoofddiagram bij (`planNaarCoreModel.js`); een notitie in een subproces
+kwam op het hoofddiagram (`bpmnXml.js`); een boundary event met een bericht verloor de berichtnaam
+(regelset).
+
+Niet mee, met een melding: een pool of lane binnen een subproces, een boundary event zonder
+gastheer op het diagram, een message flow zonder pools, en een data-lijn naar iets anders dan een
+activiteit. Een conditie die geen CEL is gaat ongewijzigd door (melding `BPMN-CONDITIE`). Bij een
+import worden event-subprocessen, groepen en choreografieën niet gelezen; die komen dus ook niet
+terug.
 
 ### 12.3 DMN XML (het hele DRD)
 
@@ -2840,10 +2872,13 @@ de fixture). Hij leest nu beide.
 - **Rondreis** per formaat (import → export → import geeft hetzelfde model, zonder ids):
   `schrijfExchange.test.js` (alle vier de Exchange-fixtures), `drdXmlSchrijver.test.js`
   (`kredietbeoordeling.dmn`), `bpmnXmlExport.test.js` (de GZAC-processen: dezelfde knopen en
-  stromen als de bron).
+  stromen als de bron) en `bpmnRondreis.test.js` (`bestelling.bpmn`: pools, lanes, boundary event,
+  subproces, message flow, notitie en data; hetzelfde model en dezelfde id's).
+- **bpmn.io**: de uitvoer van `bestelling.bpmn` is op 03-12 gelezen met bpmn-moddle (de parser van
+  bpmn.io en Camunda Modeler): geen waarschuwingen, geen losse verwijzingen. Handmatig, zoals de XSD.
 - **XSD**: de uitvoer van de fixtures en van een eigen model per formaat is op 02-12 gevalideerd
   tegen de officiële schema's (ArchiMate 3.1 `archimate3_Diagram.xsd`, DMN 1.3 `DMN13.xsd`,
-  BPMN 2.0 `BPMN20.xsd`) met lxml: elf bestanden, alle geldig. Dat is een handmatige controle; de
+  BPMN 2.0 `BPMN20.xsd`) met lxml: alle geldig, op 03-12 opnieuw voor de volledige BPMN. Dat is een handmatige controle; de
   schema's staan niet in de repo en de suite draait haar niet.
 - **In de Studio**: `tests/e2e/85-studio-export-archimate-bpmn-dmn.spec.js` importeert elk formaat
   en exporteert het via het paneel (download).

@@ -75,11 +75,12 @@ export function leesBpmn(tekst, opties = {}) {
     for (const as of kinderen(collab, "association")) voegAssociatieToe(as);
   }
 
-  function voegAnnotatieToe(ta, groep) {
+  function voegAnnotatieToe(ta, groep, subproces = null) {
     const id = attr(ta, "id");
     if (!id || knoopIds.has(id)) return;
     knoopIds.add(id);
-    knopen.push({ id, tekst: tekstVan(ta, "text"), aard: "textAnnotation", groep });
+    // Een notitie in een subproces hoort op het diagram van dat subproces.
+    knopen.push({ id, tekst: tekstVan(ta, "text"), aard: "textAnnotation", groep, ...(subproces ? { subproces } : {}) });
   }
   function voegAssociatieToe(as) {
     verbindingen.push({ id: attr(as, "id"), bron: attr(as, "sourceRef"), doel: attr(as, "targetRef"), aard: "association", label: "" });
@@ -137,7 +138,7 @@ export function leesBpmn(tekst, opties = {}) {
           continue;
         }
         if (aard === "textAnnotation") {
-          voegAnnotatieToe(el, laneVanKnoop.get(id) || pool);
+          voegAnnotatieToe(el, laneVanKnoop.get(id) || pool, subproces);
           continue;
         }
         // De invoer en uitvoer van het proces (ioSpecification): een data-object met rol (16-11).

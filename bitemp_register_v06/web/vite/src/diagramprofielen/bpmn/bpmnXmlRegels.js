@@ -41,9 +41,14 @@ for (const [aard, type] of EVENTS) {
 }
 const boundaryRegels = [];
 for (const [definitie, soort] of SOORTEN) {
-  boundaryRegels.push({ naam: `boundaryEvent (${definitie})`, bij: "knoop", als: { aard: "boundaryEvent", eventDefinitie: definitie }, maak: { type: "boundary-event", data: { soort, onderbrekend: "{onderbrekend}" } } });
+  boundaryRegels.push({ naam: `boundaryEvent (${definitie})`, bij: "knoop", als: { aard: "boundaryEvent", eventDefinitie: definitie }, maak: { type: "boundary-event", data: { soort, onderbrekend: "{onderbrekend}", bpmnId: "{id}", ...(definitie === "message" ? { bericht: "{bericht}" } : {}) } } });
 }
-boundaryRegels.push({ naam: "boundaryEvent", bij: "knoop", als: { aard: "boundaryEvent" }, maak: { type: "boundary-event", data: { soort: "", onderbrekend: "{onderbrekend}" } } });
+boundaryRegels.push({ naam: "boundaryEvent", bij: "knoop", als: { aard: "boundaryEvent" }, maak: { type: "boundary-event", data: { soort: "", onderbrekend: "{onderbrekend}", bpmnId: "{id}" } } });
+
+// bronId: de id uit de XML van een element waar de engine-uitvoer geen bpmnId voor kent (gateway,
+// subproces, data). Alleen de losse export (`schrijfBpmn` met `volledig`) leest hem, zodat een
+// rondreis dezelfde id's geeft zonder dat de uitvoer voor een engine verandert (03-12).
+const BRON_ID = { bronId: "{id}" };
 
 /** BPMN-taakelement → `taakSoort` (BPMN 2.0 §10.3). */
 const TAKEN = [
@@ -72,34 +77,34 @@ const SUBPROCESSEN = ["subProcess", "adHocSubProcess", "transaction"];
 
 export const BPMN_XML_NAAR_BPMN = {
   id: "bpmn-xml-naar-bpmn-motor",
-  versie: 3,
+  versie: 4,
   titel: "BPMN 2.0 XML → BPMN-profiel",
   bron: "bpmn-xml",
   doel: "bpmn-motor",
   regels: [
     // ── Knopen ──
     ...taakRegels,
-    { naam: "Subproces", bij: "knoop", als: { aard: SUBPROCESSEN }, maak: { type: "subproces", data: { bpmnAard: "{aard}" } } },
+    { naam: "Subproces", bij: "knoop", als: { aard: SUBPROCESSEN }, maak: { type: "subproces", data: { bpmnAard: "{aard}", ...BRON_ID } } },
     ...eventRegels,
     ...boundaryRegels,
-    { naam: "Exclusieve gateway", bij: "knoop", als: { aard: "exclusiveGateway" }, maak: { type: "exclusief" } },
-    { naam: "Parallelle gateway", bij: "knoop", als: { aard: "parallelGateway" }, maak: { type: "parallel" } },
-    { naam: "Inclusieve gateway", bij: "knoop", als: { aard: "inclusiveGateway" }, maak: { type: "inclusief" } },
-    { naam: "Event-based gateway", bij: "knoop", als: { aard: "eventBasedGateway" }, maak: { type: "event-gateway" } },
-    { naam: "Complexe gateway", bij: "knoop", als: { aard: "complexGateway" }, maak: { type: "complex" } },
-    { naam: "Data-object", bij: "knoop", als: { aard: ["dataObjectReference", "dataObject"] }, maak: { type: "data-object", data: { verzameling: "{verzameling}", toestand: "{toestand}", typeNaam: "{typeNaam}" } } },
+    { naam: "Exclusieve gateway", bij: "knoop", als: { aard: "exclusiveGateway" }, maak: { type: "exclusief", data: BRON_ID } },
+    { naam: "Parallelle gateway", bij: "knoop", als: { aard: "parallelGateway" }, maak: { type: "parallel", data: BRON_ID } },
+    { naam: "Inclusieve gateway", bij: "knoop", als: { aard: "inclusiveGateway" }, maak: { type: "inclusief", data: BRON_ID } },
+    { naam: "Event-based gateway", bij: "knoop", als: { aard: "eventBasedGateway" }, maak: { type: "event-gateway", data: BRON_ID } },
+    { naam: "Complexe gateway", bij: "knoop", als: { aard: "complexGateway" }, maak: { type: "complex", data: BRON_ID } },
+    { naam: "Data-object", bij: "knoop", als: { aard: ["dataObjectReference", "dataObject"] }, maak: { type: "data-object", data: { verzameling: "{verzameling}", toestand: "{toestand}", typeNaam: "{typeNaam}", ...BRON_ID } } },
     // De invoer en uitvoer van het proces (ioSpecification, 16-11): een data-object met rol.
-    { naam: "Data-invoer van het proces", bij: "knoop", als: { aard: ["dataInput", "dataOutput"] }, maak: { type: "data-object", data: { verzameling: "{verzameling}", toestand: "{toestand}", rol: "{rol}", typeNaam: "{typeNaam}" } } },
-    { naam: "Data store", bij: "knoop", als: { aard: "dataStoreReference" }, maak: { type: "data-store", data: { toestand: "{toestand}", typeNaam: "{typeNaam}" } } },
-    { naam: "Tekstannotatie", bij: "knoop", als: { aard: "textAnnotation" }, maak: { type: "notitie", naam: "", data: { tekst: "{tekst}" } } },
+    { naam: "Data-invoer van het proces", bij: "knoop", als: { aard: ["dataInput", "dataOutput"] }, maak: { type: "data-object", data: { verzameling: "{verzameling}", toestand: "{toestand}", rol: "{rol}", typeNaam: "{typeNaam}", ...BRON_ID } } },
+    { naam: "Data store", bij: "knoop", als: { aard: "dataStoreReference" }, maak: { type: "data-store", data: { toestand: "{toestand}", typeNaam: "{typeNaam}", ...BRON_ID } } },
+    { naam: "Tekstannotatie", bij: "knoop", als: { aard: "textAnnotation" }, maak: { type: "notitie", naam: "", data: { tekst: "{tekst}", bpmnId: "{id}" } } },
 
     // ── Groepen ──
-    { naam: "Pool", bij: "groep", als: { aard: "participant" }, maak: { type: "pool" } },
-    { naam: "Lane", bij: "groep", als: { aard: "lane" }, maak: { type: "lane" } },
+    { naam: "Pool", bij: "groep", als: { aard: "participant" }, maak: { type: "pool", data: { bpmnId: "{id}" } } },
+    { naam: "Lane", bij: "groep", als: { aard: "lane" }, maak: { type: "lane", data: { bpmnId: "{id}" } } },
 
     // ── Verbindingen ──
     { naam: "Sequence flow", bij: "verbinding", als: { aard: "sequenceFlow" }, maak: { type: "sequence-flow", naam: "{label}", data: { conditie: "{conditie}", standaard: "{standaard}", bpmnId: "{id}" } } },
-    { naam: "Message flow", bij: "verbinding", als: { aard: "messageFlow" }, maak: { type: "message-flow", naam: "{label}" } },
+    { naam: "Message flow", bij: "verbinding", als: { aard: "messageFlow" }, maak: { type: "message-flow", naam: "{label}", data: { bpmnId: "{id}" } } },
     { naam: "Data-invoer", bij: "verbinding", als: { aard: "dataInputAssociation" }, maak: { type: "data-associatie" } },
     { naam: "Data-uitvoer", bij: "verbinding", als: { aard: "dataOutputAssociation" }, maak: { type: "data-associatie" } },
     // Annotatie-lijn: de notitie is altijd de bron van onze notitie-lijn.
