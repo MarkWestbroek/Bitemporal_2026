@@ -56,6 +56,9 @@ bron- en doelelement.
 | import | **Mermaid flowchart → use case-model** | **lezer + regelset + toepasser** (§3, §6) |
 | import | **BPMN 2.0 XML → BPMN-model** (bpmn-motor) | **lezer + regelset + toepasser** (§10) — mét BPMNDI-diagramlaag |
 | import | **DMN XML → DMN DRD-model** | **lezer + regelset + toepasser** (§10) — mét DMNDI |
+| export | **ArchiMate-model → ArchiMate Model Exchange (XML)** | code: schrijver (`archimate/exchange/schrijfExchange.js`), rondreis met de import; XSD-valide (§12) |
+| export | **BPMN-model → BPMN 2.0 XML** (los, zonder engine) | de schrijver van §11.11 zonder regelset, een bestand per diagram (`bpmn/bpmnXmlExport.js`, §12) |
+| export | **DMN DRD-model → DMN XML** (los, het hele DRD) | code: schrijver (`dmn-drd/drdXmlSchrijver.js`) met de beslistabel-schrijver van §11.12; XSD-valide (§12) |
 | transform | Kopieer map-inhoud naar een map | code |
 | transform | **Layout overnemen in de doelmap** (elke taal): diagrammen in de doelmap geschikt zoals die in de bronmap, via kruisverbanden (anders op naam), geschaald naar de doosmaten van de tekenaar, overlap weg | code (`studio/activities/layoutOvernemen.js`), aanleiding: SHACL-diagram zoals het geordende ODRL-CM (plan *Linked data als M2* §12 fase 3b) |
 | import | **SHACL (Turtle) → SHACL-model** | code: eigen Turtle-lezer + adapter met lint (`shacl/shaclRegistry.js`); ook in het menu van de SHACL-activiteit |
@@ -2757,3 +2760,92 @@ JSON-rolnaam = meervoud van het GE) is leesbaarheid; een geërfd GE staat onder 
 **Omzetten** (eenmalig, en de toets): `stappenNaarFd(keuzes, {core, studioIds})` maakt van de
 stappen van een e-dienst een FD-layout. Voor GPK geldt: stappen → FD → stappen is gelijk, en de
 export uit de FD geeft voor elk artefact dezelfde payloadHash als uit de JSON (`fdFormulier.test.js`).
+
+## 12. Losse export naar open standaarden: ArchiMate, BPMN, DMN (2026-12-02)
+
+Aanleiding: de exit-garantie. Een gebruiker moet zijn modellen zonder ons kunnen meenemen in het
+uitwisselformaat van de taal zelf. Voor ArchiMate bestond alleen de import; BPMN en DMN gingen
+alleen als inrichtingsartefact voor een engine de deur uit (§11.11, §11.12), gebonden aan een
+e-dienst. Deze drie exports staan in **Modelleren ▸ Transformeren ▸ Exporteren** en vragen niets
+anders dan een map.
+
+| Export | Schrijver (puur) | Aansluiting | Uitvoer |
+|---|---|---|---|
+| ArchiMate-model → ArchiMate Model Exchange | `diagramprofielen/archimate/exchange/schrijfExchange.js` | `archimateExport.js`; wiring `studio/activities/archimateTransformaties.js` | één `.xml` voor de map |
+| BPMN-model → BPMN 2.0 XML | `transformatie/bpmnXmlSchrijver.js` (zonder engine-regelset) | `diagramprofielen/bpmn/bpmnXmlExport.js`; wiring `bpmnDmnTransformaties.js` | één `.bpmn` per diagram; meer diagrammen in een zip |
+| DMN DRD-model → DMN XML | `diagramprofielen/dmn-drd/drdXmlSchrijver.js` | `dmnXmlExport.js`; wiring `bpmnDmnTransformaties.js` | één `.dmn` voor de map |
+
+### 12.1 ArchiMate Model Exchange
+
+De terugweg van `parseExchange.js` + `naarCoreModel.js`. Namespace `…/archimate/3.0/` met het
+3.1-schema als `schemaLocation`, zoals Archi schrijft.
+
+- **Elementen en relaties**: de omgekeerde typetabel van de import (`typeMapping.js`); een junction
+  wordt `AndJunction` of `OrJunction` naar `data.soort`; `toegang` → `accessType`, `invloed` →
+  `modifier`. Een relatie mag een relatie als uiteinde hebben.
+- **Wat een eerdere import bewaarde** (`data.exchange`) gaat terug: de oorspronkelijke identifier,
+  meertalige namen en de properties met hun definities. Is de naam of beschrijving in Omnium
+  gewijzigd, dan wint die, in de exporttaal (optie `taal`, standaard `nl`).
+- **Identifiers** zijn `xs:ID`'s: een id die geen NCName is (bv. `amx:…` of een id die met een
+  cijfer begint) krijgt een voorvoegsel en wordt uniek gemaakt over het hele bestand.
+- **Views**: een node per voorkomen (positie, maat, vulkleur uit `data.kleur`), een connection per
+  zichtbare relatie tussen twee voorkomens (`connectorVoorkomens` kiest het paar,
+  `verborgenConnectoren` laat haar weg), knikpunten (`data.knikken`) als bendpoints. Een notitie
+  wordt een `Label`, een kader een `Container`, een notitielijn een kale `Line`.
+- **Niet-negatieve coördinaten**: het schema staat geen negatieve x/y toe. Een view met negatieve
+  posities schuift als geheel op; de onderlinge afstanden blijven gelijk.
+
+Niet mee, elk met een melding of bewust: elementtypen die ArchiMate niet kent (superprofiel);
+**nesting in de view** (alle nodes staan naast elkaar met absolute coördinaten: het tekent
+hetzelfde, maar een ander pakket weet niet dat een node in een andere ligt); de mappenstructuur
+(`organizations`); lijnstijlen.
+
+### 12.2 BPMN 2.0 XML
+
+Geen nieuwe schrijver: `schrijfBpmn` zonder engine-regelset schrijft kale BPMN 2.0 met BPMNDI. De
+aansluiting roept hem per diagram aan (de schrijver kent één proces per diagram), met de naam van
+het diagram als process-id, en zet bij meer diagrammen de diagramnaam voor elke melding. Het type
+van een data-object gaat mee als de naam van het element waarnaar het verwijst.
+
+De beperkingen zijn die van de schrijver (§11.11) en komen als melding terug: pools, lanes en
+message flows zijn notatie en vallen weg; notities, boundary events en de inhoud van een
+subproces schrijft hij nog niet (een uitgeklapt subproces heeft een eigen diagram en komt dus als
+eigen bestand mee). Een `bpmnId` met hoofdletters wordt in kleine letters geschreven. Voor een
+volwaardige uitwisseling van procesmodellen met pools en lanes is dit dus nog niet genoeg; dat is
+het eerstvolgende werk aan de schrijver.
+
+### 12.3 DMN XML (het hele DRD)
+
+`dmnArtefact.js` schrijft één beslissing met haar keten, en eist een e-dienst en een objecttype.
+`schrijfDrd` schrijft het model zoals het is: elke beslissing (ook zonder tabel, met `question` en
+`description`), invoergegevens, business knowledge models, kennisbronnen, de drie soorten
+requirements bij het element dat ze draagt, notities als `textAnnotation` met een `association`,
+en per diagram een `DMNDiagram` met vormen en lijnen (knikpunten als waypoints).
+
+Een beslissing met een beslistabel krijgt haar `decisionTable` van dezelfde code als het artefact:
+`schrijfBeslistabel` is daarvoor uit `schrijfBeslissing` gehaald (`transformatie/dmnXmlSchrijver.js`;
+de uitvoer van het artefact is byte-gelijk gebleven). Invoerexpressies gaan dus van CEL naar FEEL,
+en een kolom die het resultaat van een andere beslissing leest, heet naar de uitvoer daarvan.
+
+Id's komen uit de naam (de import bewaart de id's uit de XML niet): een rondreis geeft dezelfde
+inhoud met andere id's. Kaders (`boundary`) en kleuren gaan niet mee; een verbinding die DMN niet
+kent (bv. een knowledge requirement vanaf een invoergegeven) wordt gemeld en overgeslagen.
+
+**Lezer bijgewerkt**: DMN schrijft de uiteinden van een `association` als kind
+(`<sourceRef href="#id"/>`); de lezer (`dmnXml.js`) las alleen het attribuut (de BPMN-vorm, zoals in
+de fixture). Hij leest nu beide.
+
+### 12.4 Toetsen
+
+- **Rondreis** per formaat (import → export → import geeft hetzelfde model, zonder ids):
+  `schrijfExchange.test.js` (alle vier de Exchange-fixtures), `drdXmlSchrijver.test.js`
+  (`kredietbeoordeling.dmn`), `bpmnXmlExport.test.js` (de GZAC-processen: dezelfde knopen en
+  stromen als de bron).
+- **XSD**: de uitvoer van de fixtures en van een eigen model per formaat is op 02-12 gevalideerd
+  tegen de officiële schema's (ArchiMate 3.1 `archimate3_Diagram.xsd`, DMN 1.3 `DMN13.xsd`,
+  BPMN 2.0 `BPMN20.xsd`) met lxml: elf bestanden, alle geldig. Dat is een handmatige controle; de
+  schema's staan niet in de repo en de suite draait haar niet.
+- **In de Studio**: `tests/e2e/85-studio-export-archimate-bpmn-dmn.spec.js` importeert elk formaat
+  en exporteert het via het paneel (download).
+
+Niet beproefd: het inlezen van de uitvoer in Archi, Camunda Modeler of Sparx EA zelf.

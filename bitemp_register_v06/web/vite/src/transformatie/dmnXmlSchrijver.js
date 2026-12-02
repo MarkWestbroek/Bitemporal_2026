@@ -83,6 +83,27 @@ export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.
 
 /** Eén `dmn:decision` met haar vereisten en tabel, als regels. */
 function schrijfBeslissing(beslissing, diagnostics) {
+  const id = beslissing.id;
+  const r = [];
+  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || beslissing.tabel?.naam || id })}>`);
+  for (const v of beslissing.vereistIds || []) {
+    r.push(`    <dmn:informationRequirement${attrs({ id: `${id}-vereist-${v}` })}>`);
+    r.push(`      <dmn:requiredDecision${attrs({ href: `#${v}` })} />`);
+    r.push(`    </dmn:informationRequirement>`);
+  }
+  r.push(...schrijfBeslistabel(beslissing, diagnostics));
+  r.push(`  </dmn:decision>`);
+  return r;
+}
+
+/**
+ * De `dmn:decisionTable` van een beslissing, als regels (ingesprongen als kind van `dmn:decision`).
+ * Los beschikbaar voor de DRD-schrijver (`drdXmlSchrijver.js`), die de beslissing zelf schrijft.
+ * @param {{id: string, tabel: any}} beslissing
+ * @param {any[]} diagnostics
+ * @returns {string[]}
+ */
+export function schrijfBeslistabel(beslissing, diagnostics) {
   const meld = (message, sourceId = null) => diagnostics.push({ severity: "warning", code: "DMN-SCHRIJVER", message, sourceId, path: null });
   const tabel = beslissing.tabel || {};
   const inputs = tabel.inputs || [];
@@ -92,12 +113,6 @@ function schrijfBeslissing(beslissing, diagnostics) {
 
   const id = beslissing.id;
   const r = [];
-  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || tabel.naam || id })}>`);
-  for (const v of beslissing.vereistIds || []) {
-    r.push(`    <dmn:informationRequirement${attrs({ id: `${id}-vereist-${v}` })}>`);
-    r.push(`      <dmn:requiredDecision${attrs({ href: `#${v}` })} />`);
-    r.push(`    </dmn:informationRequirement>`);
-  }
   r.push(`    <dmn:decisionTable${attrs({ id: `${id}-tabel`, hitPolicy })}>`);
   inputs.forEach((c, i) => {
     const naam = c.naam || c.fieldRef?.veldnaam;
@@ -136,6 +151,5 @@ function schrijfBeslissing(beslissing, diagnostics) {
     r.push(`      </dmn:rule>`);
   }
   r.push(`    </dmn:decisionTable>`);
-  r.push(`  </dmn:decision>`);
   return r;
 }
