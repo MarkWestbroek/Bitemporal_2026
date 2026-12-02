@@ -28,6 +28,7 @@ import SilhouetTekenaar, { polygonNaarPunten, puntenNaarPad } from "./silhouetTe
 import { extraheerSilhouet } from "./silhouetExtractie.js";
 import ActiviteitenInstellingen from "../ActiviteitenInstellingen.jsx";
 import ProfieltypenInstellingen from "../ProfieltypenInstellingen.jsx";
+import ProfielsetsInstellingen from "../ProfielsetsInstellingen.jsx";
 import ExportInstellingen from "../ExportInstellingen.jsx";
 import SamenwerkenInstellingen from "../SamenwerkenInstellingen.jsx";
 import SneltoetsenInstellingen from "../SneltoetsenInstellingen.jsx";
@@ -493,6 +494,16 @@ function Main() {
       </div>
       <div style={sectie}>
         <ActiviteitenInstellingen />
+      </div>
+
+      <div style={{ padding: "12px 16px 0", borderTop: "1px solid var(--s-border, #cbd5e1)" }}>
+        <h2 style={{ margin: "0 0 2px" }}>Talen</h2>
+        <p style={{ margin: 0, color: "var(--s-fg-muted, #64748b)", fontSize: 13 }}>
+          Welke talen de Studio je aanbiedt in de boom en in de menu's. Een voorkeur, geen beperking.
+        </p>
+      </div>
+      <div style={sectie}>
+        <ProfielsetsInstellingen />
       </div>
 
       <div style={{ padding: "12px 16px 0", borderTop: "1px solid var(--s-border, #cbd5e1)" }}>

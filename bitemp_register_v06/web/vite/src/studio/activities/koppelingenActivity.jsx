@@ -20,6 +20,7 @@
  * klassieke editors (bpmn.io/dmn-js) doen nog niet mee — hun elementen leven
  * buiten de profiel-stores.
  */
+import { metProfielkeuze } from "../beheerZichtRegels.js";
 import React, { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { koppelStore, kruisNet, KRUIS_VELDEN } from "../sync/operaties.js";
@@ -489,7 +490,8 @@ function CelMenu({ menu, sluit }) {
 // ── Sidebar: bron/doel-keuze + soort + legenda ──────────────────────
 function Keuze({ label, waarde, onChange, andere }) {
   useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
-  const opties = traceerbaar();
+  // De talen die de gebruiker aan heeft staan (profielsets.js); de gekozen taal blijft erbij.
+  const opties = traceerbaar().filter((p) => p.id === waarde || metProfielkeuze([p]).length > 0);
   return (
     <label style={{ display: "block", padding: "6px 10px", fontSize: 12 }}>
       <span style={{ display: "block", color: "var(--s-fg-muted)", marginBottom: 3 }}>{label}</span>

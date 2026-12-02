@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Talen kiezen (profielsets)** (03-12, plan "Profielsets", stap 1 en 2): in *Studio-instellingen → Talen*
+  zet je *Toon alle talen* uit en kies je per set (Gegevens, Processen en regels, Koppelvlakken, Toegang,
+  Architectuur, Inrichten, UML uitgebreid, Ontwerper) of per taal wat de Studio je aanbiedt in de boom, op de
+  startpagina, in *Nieuw diagram* en *Nieuw element*, in Koppelingen en bij de assistent. Het is een voorkeur:
+  een taal die uit staat blijft werken en blijft zichtbaar in een project dat er inhoud in heeft. *Meer talen…*
+  brengt je naar het scherm. Zonder keuze verandert er niets. De keuze staat in de browser; voorinstellen door
+  de beheerder volgt (vraagt een nieuwe api).
 - **Formulier: registratieroute voor ZAC** (01-12, besluit Mark, proef "zaak in ZAC" op waterstede): met
   `registratie.route: "zac-productaanvraag"` in het e-dienstmodel registreert het formulier een productaanvraag
   in het objecttype *Productaanvraag-Dimpact*, dat ZAC oppakt (Objects API versie 1 met een sjabloon). De
@@ -15,6 +22,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   lege waarde). Het objecttype is een omgevingsgegeven (`${PRODUCTAANVRAAG_OBJECTTYPE}`). Zonder route blijft
   het de GZAC-envelop. *aanvraaggegevens* staan per stap en per veld in het sjabloon: een bestand geeft alleen
   zijn naam, geen upload-structuur (url, data, …); datum en tijdstip als ISO-tekst.
+
+### Gerepareerd
+- **Frontend-image achter een port-forward** (03-12, melding PLUGIN): `/` en `/viz` verwezen door naar een
+  absolute URL zonder poort (`http://localhost/viz/react/`), zodat de Studio achter
+  `kubectl port-forward … 8081:80` niet opende. De doorverwijzing is nu relatief (`Location: /viz/react/`;
+  nginx `absolute_redirect off` in `deploy/frontend/default.conf.template`). Achter een gateway op 443 speelde
+  het niet.
 
 ## [studio/v0.52.0] — 2026-12-01
 ### Toegevoegd

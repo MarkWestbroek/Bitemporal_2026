@@ -27,6 +27,11 @@ server {
     root /usr/share/nginx/html;
     client_max_body_size 20m;
 
+    # Doorverwijzingen relatief houden (Location: /viz/react/). Anders bouwt nginx een absolute
+    # URL met de eigen poort (80, dus zonder poort), en dan werkt de frontend niet achter een
+    # port-forward of een proxy op een andere poort (melding PLUGIN, 03-12-2026).
+    absolute_redirect off;
+
     # De API per verzoek opzoeken in plaats van eenmalig bij het starten. Zonder dit onthoudt
     # nginx het IP-adres van de API-container; wordt die opnieuw aangemaakt (nieuw IP), dan geeft
     # de frontend 502 tot hij zelf herstart wordt. Met een variabele in proxy_pass gebruikt nginx

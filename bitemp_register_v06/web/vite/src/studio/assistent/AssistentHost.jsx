@@ -20,6 +20,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { menuBus } from "../menuBus";
 import { getProfieltypen, getProfieltype } from "../profieltypeRegistry";
+import { metProfielkeuze } from "../beheerZichtRegels.js";
 import { apiBase } from "../studioUtils";
 import { useAiInstellingen } from "../../shared/ai/useAiInstellingen";
 import { actiefProfiel } from "../../shared/ai/aiProfielen";
@@ -43,7 +44,7 @@ const leesTalen = () => {
 const bewaarTalen = (ids) => { try { localStorage.setItem(LAATSTE_TALEN, JSON.stringify(ids)); } catch { /* */ } };
 
 /** Profielen waarin de assistent kan modelleren (eigen motor, met relaties). */
-const modelTalen = () => getProfieltypen().filter((p) => !p.vasteDocumenten && (p.descriptor?.elementTypes || []).some((t) => t.isConnector));
+const modelTalen = () => metProfielkeuze(getProfieltypen()).filter((p) => !p.vasteDocumenten && (p.descriptor?.elementTypes || []).some((t) => t.isConnector));
 
 /**
  * Maten van de knopen zoals het canvas ze tekent (voorkomen-id → {w, h}), zodat uitlijnen
