@@ -12,6 +12,7 @@
  * Onder water één React Flow-canvas dat leest uit `useKruisStore` (links,
  * posities) en de per-profiel-stores (element-namen/typen/kleur).
  */
+import { metProfielkeuze } from "../beheerZichtRegels.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
@@ -135,7 +136,7 @@ function EdgeMenu({ menu, sluit }) {
 function NodePicker({ onKies }) {
   const [profielId, setProfielId] = useState("");
   const [elementId, setElementId] = useState("");
-  const profielen = traceerbaar();
+  const profielen = metProfielkeuze(traceerbaar());
   const p = profielId ? getProfieltype(profielId) : null;
   const elementen = p
     ? Object.values(p.useStore.getState().elements)

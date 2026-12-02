@@ -20,7 +20,7 @@ import { create } from "zustand";
 import { menuBus } from "../menuBus";
 import { registreerMeldContext } from "../meldContext.js";
 import { zetUuidContext, planUuidAanvulling } from "../uuidAanvulling.js";
-import { useBeheerZicht, zetBeheerZicht, zichtbareProfielen } from "../beheerZicht.js";
+import { useBeheerZicht, zetBeheerZicht, zichtbareProfielen, aangebodenProfielen, metProfielkeuze, useProfielkeuze, useTalenInGebruik } from "../beheerZicht.js";
 import { useMarksStore, marksVanProject, marksVoorWerkruimte, laadMarksUitWerkruimte, opEigenWijziging } from "../marksStore.js";
 import { heeftMarks } from "../../marks/marks.js";
 import { veldCompartimenten } from "../assistent/assistentKern.js";
@@ -1648,10 +1648,21 @@ function plakDiagramItems(ouderSleutel) {
  * Submenu-items "Nieuw diagram ▸": één per profieltype dat documenten kan
  * aanmaken; het nieuwe diagram landt meteen in de gegeven map (of los).
  */
+/**
+ * De regel onderaan een keuzemenu als er talen verborgen zijn (profielsets.js): de weg naar het
+ * scherm waar je ze aanzet.
+ */
+function meerTalenItem(alle, getoond) {
+  if (getoond.length >= alle.length) return [];
+  return [{ label: "Meer talen…", onClick: () => useStudioStore.getState().setActief("studio-instellingen") }];
+}
+
 function nieuwDiagramItems(mapId) {
-  // Klassieke editors (dmn-js, bpmn.io) alleen voor een beheerder (beheerZicht.js, 16-11).
-  return zichtbareProfielen(getProfieltypen())
-    .filter((p) => !p.vasteDocumenten)
+  // Klassieke editors (dmn-js, bpmn.io) alleen voor een beheerder (beheerZicht.js, 16-11); daarna
+  // de talen die de gebruiker aan heeft staan (profielsets.js).
+  const alle = zichtbareProfielen(getProfieltypen()).filter((p) => !p.vasteDocumenten);
+  const getoond = metProfielkeuze(alle);
+  return getoond
     .map((p) => ({
       label: p.label,
       onClick: async () => {
@@ -1667,7 +1678,8 @@ function nieuwDiagramItems(mapId) {
         if (mapId) s.plaatsDiagram(tabId(p.id, id), mapId);
         s.openTab(p.id, id);
       },
-    }));
+    }))
+    .concat(meerTalenItem(alle, getoond));
 }
 
 /** Alle nazaat-map-ids van een map (voor uitsluiting bij verplaatsen). */
@@ -1753,7 +1765,8 @@ async function maakElementInBoom(profiel, et, { ouderSleutel = null, containerId
  * (bv. alleen wat een container mag bevatten); `doe(profiel, et)` maakt het element.
  */
 function nieuwElementItems({ filter = () => true, doe }) {
-  return getProfieltypen()
+  // Alleen de talen die de gebruiker aan heeft staan, of die in dit project in gebruik zijn.
+  return metProfielkeuze(getProfieltypen())
     .map((p) => ({ p, typen: maakbareTypen(p).filter((et) => filter(p, et)) }))
     .filter(({ typen }) => typen.length)
     .map(({ p, typen }) => ({
@@ -2731,7 +2744,11 @@ function Sidebar({ talen = null } = {}) {
   useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
   const beheer = useBeheerZicht();
   zetBeheerZicht(beheer);
-  const alleProfielen = zichtbareProfielen(getProfieltypen(), beheer);
+  // Een zicht op vaste talen (Profielen, Transformaties) negeert de keuze van de gebruiker; de
+  // gewone boom toont wat aan staat of in dit project in gebruik is (profielsets.js).
+  const keuze = useProfielkeuze();
+  useTalenInGebruik(talen ? null : keuze);
+  const alleProfielen = talen ? zichtbareProfielen(getProfieltypen(), beheer) : aangebodenProfielen(getProfieltypen(), beheer, keuze);
   const profielen = talen ? alleProfielen.filter((p) => talen.includes(p.id)) : alleProfielen;
   const scrollRef = React.useRef(null);
   useEffect(() => {
@@ -3387,7 +3404,11 @@ function LegeStaat() {
   useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
   const openTab = useModellerenStore((s) => s.openTab);
   // Klassieke editors alleen voor een beheerder (beheerZicht.js). Een nieuw diagram komt in de root.
-  const profielen = zichtbareProfielen(getProfieltypen(), useBeheerZicht());
+  const keuze = useProfielkeuze();
+  useTalenInGebruik(keuze);
+  const beheer = useBeheerZicht();
+  const profielen = aangebodenProfielen(getProfieltypen(), beheer, keuze);
+  const verborgen = zichtbareProfielen(getProfieltypen(), beheer).length - profielen.length;
   return (
     <div className="studio-modelleren__leeg">
       <p>
@@ -3425,6 +3446,14 @@ function LegeStaat() {
       </div>
       ))}
       </div>
+      {verborgen > 0 && (
+        <p data-testid="meer-talen" style={{ fontSize: 12, color: "var(--s-fg-muted, #64748b)" }}>
+          Je ziet een deel van de talen.{" "}
+          <button type="button" style={{ font: "inherit", color: "var(--s-accent, #6366f1)", background: "none", border: 0, padding: 0, cursor: "pointer", textDecoration: "underline" }} onClick={() => useStudioStore.getState().setActief("studio-instellingen")}>
+            Meer talen…
+          </button>
+        </p>
+      )}
     </div>
   );
 }

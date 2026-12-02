@@ -10,9 +10,12 @@
  * Naast de hook een modulevariabele, voor menu's die buiten React worden opgebouwd
  * (`nieuwDiagramItems`); de zijbalk houdt hem bij.
  */
-import { useContext } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { AuthContext } from "../context/AuthContext.jsx";
 import { isBeheerder } from "../shared/rollen.js";
+import { abonneerOpProfielkeuze, profielkeuze, profielkeuzeVersie, zetProfielGebruiker } from "./profielsets.js";
+import { abonneerOpProfieltypen, getProfieltypen, profieltypenVersie } from "./profieltypeRegistry.js";
+import { profielInGebruik } from "./beheerZichtRegels.js";
 
 /** Beheerder, of login uit. Buiten een AuthProvider: nee. */
 export function useBeheerZicht() {
@@ -21,4 +24,41 @@ export function useBeheerZicht() {
   return !auth.authEnabled || isBeheerder(auth.gebruiker?.rol);
 }
 
-export { zetBeheerZicht, heeftBeheerZicht, zichtbareProfielen } from "./beheerZichtRegels.js";
+/**
+ * De keuze van talen van de ingelogde gebruiker (profielsets.js); null = alle talen. De component
+ * tekent opnieuw als de keuze verandert.
+ */
+export function useProfielkeuze() {
+  const auth = useContext(AuthContext);
+  const naam = auth?.gebruiker?.gebruikersnaam || "";
+  useEffect(() => {
+    zetProfielGebruiker(naam);
+  }, [naam]);
+  useSyncExternalStore(abonneerOpProfielkeuze, profielkeuzeVersie);
+  return profielkeuze();
+}
+
+const talenInGebruik = () => getProfieltypen().filter(profielInGebruik).map((p) => p.id).join(",");
+
+/**
+ * Teken opnieuw zodra een taal inhoud krijgt of verliest. Een taal die uit staat, is niet in de
+ * boom getekend en meldt zich dus niet vanzelf als bv. een import haar vult. Zonder keuze is er
+ * niets verborgen en luisteren we nergens naar.
+ * @param {object|null} keuze
+ */
+export function useTalenInGebruik(keuze) {
+  const versie = useSyncExternalStore(abonneerOpProfieltypen, profieltypenVersie);
+  const [stand, setStand] = useState(talenInGebruik);
+  useEffect(() => {
+    if (!keuze) return undefined;
+    const bij = () => setStand(talenInGebruik());
+    bij();
+    const af = getProfieltypen()
+      .filter((p) => !p.klassiek && p.useStore?.subscribe)
+      .map((p) => p.useStore.subscribe(bij));
+    return () => af.forEach((f) => f());
+  }, [keuze, versie]);
+  return stand;
+}
+
+export { zetBeheerZicht, heeftBeheerZicht, zichtbareProfielen, aangebodenProfielen, metProfielkeuze, profielInGebruik } from "./beheerZichtRegels.js";

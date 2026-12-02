@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Talen kiezen (profielsets)** (03-12, plan "Profielsets", stap 1 en 2): in *Studio-instellingen → Talen*
+  zet je *Toon alle talen* uit en kies je per set (Gegevens, Processen en regels, Koppelvlakken, Toegang,
+  Architectuur, Inrichten, UML uitgebreid, Ontwerper) of per taal wat de Studio je aanbiedt in de boom, op de
+  startpagina, in *Nieuw diagram* en *Nieuw element*, in Koppelingen en bij de assistent. Het is een voorkeur:
+  een taal die uit staat blijft werken en blijft zichtbaar in een project dat er inhoud in heeft. *Meer talen…*
+  brengt je naar het scherm. Zonder keuze verandert er niets. De keuze staat in de browser; voorinstellen door
+  de beheerder volgt (vraagt een nieuwe api).
 - **Formulier: registratieroute voor ZAC** (01-12, besluit Mark, proef "zaak in ZAC" op waterstede): met
   `registratie.route: "zac-productaanvraag"` in het e-dienstmodel registreert het formulier een productaanvraag
   in het objecttype *Productaanvraag-Dimpact*, dat ZAC oppakt (Objects API versie 1 met een sjabloon). De

@@ -571,6 +571,24 @@ te wijzigen.
 > boom, op de startpagina en in *Nieuw diagram* (`studio/beheerZicht.js`). Het elementenvak onderaan
 > heet nu "<taal> — niet op een diagram" (de wezen) en verdwijnt zolang er geen wezen zijn.
 >
+> **Profielsets (2026-12-03, plan `docs/plans/2026-12-02 Profielsets …`, stap 1 en 2):** de
+> gebruiker kiest in *Studio-instellingen → Talen* welke talen de Studio aanbiedt: per set
+> (Gegevens, Processen en regels, Koppelvlakken, Toegang, Architectuur, Inrichten, UML uitgebreid,
+> Ontwerper) of per taal. Het is een voorkeur, geen beperking. De regels staan in
+> `studio/profielsets.js` (zuiver, met tests): zonder keuze alles; een taal staat aan als een van
+> haar sets aan staat of als ze los is aangezet; een taal met inhoud in het open project blijft
+> altijd zichtbaar (`profielInGebruik`). De keuze staat in localStorage per gebruikersnaam
+> (`studio05-profielkeuze:<naam>`); voorinstellen door de beheerder vraagt een veld bij het account
+> (stap 3 en 4, nog niet gebouwd).
+> Het filter zit **alleen waar je een taal kiest**: de boom, de startpagina en *Nieuw diagram*
+> (`aangebodenProfielen` in `beheerZichtRegels.js`), *Nieuw element* in de boom, de taalkeuze in
+> Koppelingen (matrix en grafisch) en de talen van de assistent (`metProfielkeuze`). Waar de Studio
+> rekent (trace, doorklikken, verwezen-door, simulatie, import, export, sync, MCP) blijven alle talen
+> meedoen; gebruik daar `getProfieltypen()` en nooit het filter. De zichten Profielen en
+> Transformaties negeren de keuze. Onderaan *Nieuw diagram* en op de startpagina staat *Meer talen…*
+> zodra er iets verborgen is. Een nieuwe taal deel je in door haar id in een set in `PROFIELSETS` te
+> zetten; zonder indeling valt ze in *Ontwerper*. E2E `85-studio-profielsets.spec.js`.
+>
 > **Consolidatie fase 3 v0 (2026-07-12) — vrije mappen + bewerkbare
 > profielstijl:** de Modelleren-browser heeft nu een **vrije mappenboom**
 > (Sparx-principe: de indeling is van de gebruiker) — mappen maken/nesten,
