@@ -48,7 +48,9 @@ export function leesDmn(tekst, opties = {}) {
     const aard = lokaal(el);
     const id = attr(el, "id");
     if (aard === "association") {
-      verbindingen.push({ id: id || `assoc_${++teller}`, bron: attr(el, "sourceRef"), doel: attr(el, "targetRef"), aard, label: "" });
+      // DMN schrijft de uiteinden als kind (`<sourceRef href="#id"/>`); het attribuut (zoals BPMN) lezen we ook.
+      const eind = (naam) => attr(el, naam) || idUitHref(attr(kind(el, naam), "href"));
+      verbindingen.push({ id: id || `assoc_${++teller}`, bron: eind("sourceRef"), doel: eind("targetRef"), aard, label: "" });
       continue;
     }
     if (!KNOPEN.has(aard)) {

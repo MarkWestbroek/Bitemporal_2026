@@ -218,7 +218,7 @@ function tagVan(el) {
 const maatSoort = (t) => (EVENT_TAG[t] ? "event" : GATEWAY_TAG[t] ? "gateway" : "taak");
 
 /** Snijpunt van de lijn middelpunt → p met de rand van de rechthoek (vorm). */
-function randpunt(v, p) {
+export function randpunt(v, p) {
   const cx = v.x + v.width / 2;
   const cy = v.y + v.height / 2;
   const dx = p.x - cx;
@@ -227,7 +227,7 @@ function randpunt(v, p) {
   const t = Math.min(dx ? v.width / 2 / Math.abs(dx) : Infinity, dy ? v.height / 2 / Math.abs(dy) : Infinity);
   return { x: Math.round(cx + dx * t), y: Math.round(cy + dy * t) };
 }
-const midden = (v) => ({ x: v.x + v.width / 2, y: v.y + v.height / 2 });
+export const midden = (v) => ({ x: v.x + v.width / 2, y: v.y + v.height / 2 });
 
 /**
  * @param {Object} invoer
