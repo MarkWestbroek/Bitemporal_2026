@@ -45,3 +45,14 @@ func TestSchoneNaamEnUUID(t *testing.T) {
 		t.Errorf("uuid: %s %s", a, b)
 	}
 }
+
+// De status "klaar" (klaar om op te pakken, HELP-5) staat in het model tussen nieuw en
+// in_behandeling; de handler kent precies de statussen van het model.
+func TestStatussenUitHetModel(t *testing.T) {
+	if got := strings.Join(Statussen(), ","); got != "nieuw,klaar,in_behandeling,opgelost,afgewezen,dubbel" {
+		t.Fatalf("statussen: %s", got)
+	}
+	if !bekendeStatus("klaar") || bekendeStatus("onzin") || bekendeStatus("") {
+		t.Fatal("bekendeStatus klopt niet met het model")
+	}
+}

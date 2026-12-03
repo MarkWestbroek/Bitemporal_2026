@@ -180,7 +180,9 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.38.0`** (2026-12-03: Studio-voorkeuren per account: tabel `gebruiker_voorkeuren`,
+- Backend: **`api/v0.39.0`** (2026-12-03: meldingstatus `klaar` (klaar om op te pakken); `GET /api/meldingen` geeft
+  `statussen` uit het model, `PUT …/behandeling` toetst daartegen; geen schemawijziging; devloop-image 0.42.0
+  met studio 0.55.0), na **`api/v0.38.0`** (2026-12-03: Studio-voorkeuren per account: tabel `gebruiker_voorkeuren`,
   `voorkeuren` in `/api/auth/me` en `/status`, `PUT /api/auth/voorkeuren`, `PUT /api/gebruikers/:id/voorkeuren`,
   voorkeuren in de uitnodiging; schemawijziging vanzelf bij de opstart; devloop-image 0.41.0 met studio 0.54.0), na **`api/v0.37.0`** (2026-12-01: `GET /api/centraal/instanties` (centrale server, stap 6),
   bestand-snapshots schrijven juiste wijzigingen, herstelscript voor bestaande rijen, `invarianten`
