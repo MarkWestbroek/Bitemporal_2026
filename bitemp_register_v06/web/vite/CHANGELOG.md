@@ -7,6 +7,10 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Vormenbibliotheek: blok *Lijstweergaven* met de tijdlijn** (`vormen.html`). De lijstweergave
+  `"weergave": "tijdlijn"` op voorbeelddata (mijlpalen van Common Ground), met de `tabelConfig` erbij. Geen
+  veldvorm, dus niet in het VORMEN-register; dezelfde `TijdlijnWeergave` als de publicatiepagina.
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd

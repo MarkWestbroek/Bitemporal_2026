@@ -226,6 +226,10 @@ Mijlpaal), replay `registraties-replay-init-weergavedefinitie-tijdlijn-common-gr
 - Alleen mijlpalen met *Openbaar* aan verschijnen (QueryDefinitie `publieke-mijlpalen`).
 - Zie BACKLOG §44.
 
+**In de vormenbibliotheek** (`vormen.html`, sinds 03-12-2026): onderaan het blok *Lijstweergaven*
+met de tijdlijn op voorbeelddata (`MIJLPALEN` in `vormen/showcase/voorbeelddata.js`) en de
+bijbehorende `tabelConfig`. Zonder API; dezelfde `TijdlijnWeergave` als de publicatiepagina.
+
 ## Markdown die werkt
 
 | Markdown | Opmerking |
