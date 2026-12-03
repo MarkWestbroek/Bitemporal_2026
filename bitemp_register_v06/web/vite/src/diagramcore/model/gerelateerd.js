@@ -126,7 +126,7 @@ export function kruisGraaf({ eigenProfielId, startIds, links, bronVan }) {
   let alle = [];
   for (let ronde = 0; ronde < 50; ronde++) {
     alle = [...(links || [])];
-    for (const [pid, bron] of talen) if (bron) alle.push(...afgeleideKoppelingen({ profielId: pid, elements: bron.elements, elementTypes: bron.descriptor?.elementTypes }));
+    for (const [pid, bron] of talen) if (bron) alle.push(...afgeleideKoppelingen({ profielId: pid, elements: bron.elements, elementTypes: bron.descriptor?.elementTypes, fieldTypes: bron.descriptor?.fieldTypes }));
     let erbij = false;
     for (const l of alle) {
       if (!l?.rij || !l?.kolom) continue;

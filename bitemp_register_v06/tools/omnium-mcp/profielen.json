@@ -5555,24 +5555,44 @@
       "nummer",
       "status",
       "datum",
-      "beslissers",
-      "geraadpleegd",
-      "geinformeerd",
       "context",
-      "beslisfactoren",
       "besluit",
-      "gevolgen",
       "bevestiging",
       "meerInformatie"
+     ],
+     "velden": [
+      {
+       "id": "betrokkenen",
+       "soort": "attribuut",
+       "fieldType": "betrokkene"
+      },
+      {
+       "id": "beslisfactoren",
+       "soort": "attribuut",
+       "fieldType": "beslisfactor"
+      },
+      {
+       "id": "gevolgen",
+       "soort": "attribuut",
+       "fieldType": "gevolg"
+      }
      ]
     },
     {
      "id": "optie",
      "label": "Optie",
      "omschrijving": "Een overwogen optie bij een besluit, met voor- en nadelen. De gekozen optie hangt aan de lijn 'kiest'.",
-     "eigenschappen": [
-      "voordelen",
-      "nadelen"
+     "velden": [
+      {
+       "id": "voordelen",
+       "soort": "attribuut",
+       "fieldType": "argument"
+      },
+      {
+       "id": "nadelen",
+       "soort": "attribuut",
+       "fieldType": "argument"
+      }
      ]
     },
     {

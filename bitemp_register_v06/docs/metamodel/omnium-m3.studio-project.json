@@ -92,7 +92,9 @@
       "el::puurUml05::m__LeesRichting": "map__Omnium_M3",
       "el::puurUml05::m__VormBoomTag": "map__Omnium_M3",
       "el::puurUml05::m__Uitlijning": "map__Omnium_M3",
-      "el::puurUml05::m__TekstAnker": "map__Omnium_M3"
+      "el::puurUml05::m__TekstAnker": "map__Omnium_M3",
+      "el::puurUml05::m__RegelAnker": "map__Omnium_M3",
+      "el::puurUml05::m__RegelPlek": "map__Omnium_M3"
     },
     "plaatsingVolgorde": [
       "el::puurUml05::pkg__Definitie",
@@ -172,7 +174,9 @@
       "el::puurUml05::m__LeesRichting",
       "el::puurUml05::m__VormBoomTag",
       "el::puurUml05::m__Uitlijning",
-      "el::puurUml05::m__TekstAnker"
+      "el::puurUml05::m__TekstAnker",
+      "el::puurUml05::m__RegelAnker",
+      "el::puurUml05::m__RegelPlek"
     ]
   },
   "kruisverbanden": [],
@@ -2459,9 +2463,27 @@
                   "naam": "anker",
                   "fieldType": "attribuut",
                   "data": {
-                    "typeLabel": "TekstAnker",
+                    "typeLabel": "RegelAnker",
                     "kardinaliteit": "0..1",
-                    "beschrijving": "uitlijning van de regel (standaard links)"
+                    "beschrijving": "uitlijning van de regel (standaard links); \"uiteinden\" = het eerste deel links, de rest tegen de rechterrand (nummer links, status rechts)"
+                  }
+                },
+                {
+                  "naam": "plek",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "RegelPlek",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "\"kop\" = boven het stereotype en de naam (03-12)"
+                  }
+                },
+                {
+                  "naam": "maxRegels",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "number",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "lopende tekst: hooguit zoveel regels, de rest als …; de volledige tekst staat dan als hint (`<title>`) op de regel"
                   }
                 },
                 {
@@ -3780,6 +3802,11 @@
                   "data": {}
                 },
                 {
+                  "naam": "title",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
                   "naam": "defs",
                   "fieldType": "literal",
                   "data": {}
@@ -3854,6 +3881,56 @@
           ],
           "data": {
             "beschrijving": "Horizontale uitlijning van tekst."
+          }
+        },
+        "m__RegelAnker": {
+          "id": "m__RegelAnker",
+          "naam": "RegelAnker",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "links",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "midden",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "uiteinden",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Uitlijning van een InhoudsRegel; uiteinden = het eerste deel links, de rest tegen de rechterrand."
+          }
+        },
+        "m__RegelPlek": {
+          "id": "m__RegelPlek",
+          "naam": "RegelPlek",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "kop",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Waar een InhoudsRegel staat; kop = boven het stereotype en de naam."
           }
         },
         "as__DiagramType__style": {
@@ -4889,6 +4966,24 @@
           "target": "m__TekstAnker",
           "compartimenten": [],
           "data": {}
+        },
+        "bv__Implementatie__RegelAnker": {
+          "id": "bv__Implementatie__RegelAnker",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Implementatie",
+          "target": "m__RegelAnker",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Implementatie__RegelPlek": {
+          "id": "bv__Implementatie__RegelPlek",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Implementatie",
+          "target": "m__RegelPlek",
+          "compartimenten": [],
+          "data": {}
         }
       },
       "diagrams": {
@@ -5775,7 +5870,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 116
+                "height": 148
               }
             },
             {
@@ -5863,7 +5958,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 276
+                "height": 292
               }
             },
             {
@@ -5886,6 +5981,28 @@
               "size": {
                 "width": 180,
                 "height": 84
+              }
+            },
+            {
+              "elementId": "m__RegelAnker",
+              "position": {
+                "x": 40,
+                "y": 1416
+              },
+              "size": {
+                "width": 180,
+                "height": 100
+              }
+            },
+            {
+              "elementId": "m__RegelPlek",
+              "position": {
+                "x": 268,
+                "y": 1416
+              },
+              "size": {
+                "width": 180,
+                "height": 68
               }
             },
             {

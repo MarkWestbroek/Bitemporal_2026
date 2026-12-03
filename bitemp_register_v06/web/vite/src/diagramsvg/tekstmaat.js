@@ -58,3 +58,15 @@ export function breekAf(tekst, grootte, maxBreedte, opts) {
   }
   return regels;
 }
+
+/**
+ * Kap `tekst` af op `maxBreedte` met een beletselteken (…). Past de tekst, dan komt hij
+ * ongewijzigd terug. Voor één regel (een veldregel, de laatste regel van een afgekapte tekst).
+ */
+export function kapAf(tekst, grootte, maxBreedte, opts) {
+  const t = String(tekst ?? "");
+  if (!Number.isFinite(maxBreedte) || tekstBreedte(t, grootte, opts) <= maxBreedte) return t;
+  let kort = t;
+  while (kort.length > 1 && tekstBreedte(`${kort}…`, grootte, opts) > maxBreedte) kort = kort.slice(0, -1);
+  return `${kort.trimEnd()}…`;
+}

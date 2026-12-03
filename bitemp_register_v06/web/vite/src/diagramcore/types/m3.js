@@ -542,7 +542,7 @@ export const M3_KLASSEN = [
     pakket: "Implementatie",
     soort: "datatype",
     typedef: true,
-    eigenschappen: [e("delen", "InhoudsDeel", "1..*"), e("divider", "boolean"), e("anker", "TekstAnker"), e("grootte", "number")],
+    eigenschappen: [e("delen", "InhoudsDeel", "1..*"), e("divider", "boolean"), e("anker", "RegelAnker"), e("plek", "RegelPlek"), e("maxRegels", "number"), e("grootte", "number")],
   },
   {
     naam: "InhoudsDeel",
@@ -684,6 +684,8 @@ export const M3_ENUMERATIES = [
   { naam: "VormBoomTag", pakket: "Implementatie", waarden: [...VORMBOOM_TAGS], uitleg: "De SVG-tags die een VormBoom mag gebruiken.", bron: "diagramcore/types/shapeType.js (VORMBOOM_TAGS)" },
   { naam: "Uitlijning", pakket: "Implementatie", waarden: ["boven", "midden"], uitleg: "Inhoud bovenaan of in het midden van een Vak." },
   { naam: "TekstAnker", pakket: "Implementatie", waarden: ["midden", "links"], uitleg: "Horizontale uitlijning van tekst." },
+  { naam: "RegelAnker", pakket: "Implementatie", waarden: ["links", "midden", "uiteinden"], uitleg: "Uitlijning van een InhoudsRegel; uiteinden = het eerste deel links, de rest tegen de rechterrand." },
+  { naam: "RegelPlek", pakket: "Implementatie", waarden: ["kop"], uitleg: "Waar een InhoudsRegel staat; kop = boven het stereotype en de naam." },
 ];
 
 /** Opzoeken op naam. */

@@ -13,21 +13,29 @@
  * EA-lezer. ArchiMate en het Enterprise Metamodel van TOGAF kennen geen besluit als entiteit;
  * een besluit verwijst daarheen met `raakt`.
  *
- * MADR-kop → veld:
- *   status / date / decision-makers / consulted / informed → status, datum, beslissers,
- *     geraadpleegd, geinformeerd
- *   Context and Problem Statement → context
- *   Decision Drivers → beslisfactoren
+ * Vorm (Mark 03-12): wat één keer voorkomt is een eigenschap van het besluit (nummer, status,
+ * datum, context, besluit); wat meer keer voorkomt is een regel in een compartiment, zoals een
+ * attribuut in UML (betrokkenen, beslisfactoren, gevolgen; voor- en nadelen op de optie). Een regel
+ * is vrije tekst met een optionele verwijzing naar een element in een andere taal: een gevolg dat
+ * bij meer besluiten hoort is dan één element elders (een requirement, een gap, een work package),
+ * een betrokkene een actor of rol. Die verwijzing is een afgeleid kruisverband
+ * (diagramcore/model/afgeleideKoppelingen.js), geen los bewaarde lijn.
+ *
+ * MADR-kop → plek:
+ *   status / date → status, datum (eigenschap)
+ *   decision-makers / consulted / informed → compartiment betrokkenen, met de rol per regel
+ *   Context and Problem Statement → context (eigenschap)
+ *   Decision Drivers → compartiment beslisfactoren
  *   Considered Options → de opties aan de lijn `overweegt`
  *   Decision Outcome → besluit (tekst met de reden); de gekozen optie staat alleen in de lijn
  *     `kiest`, niet ook in een veld (één bron)
- *   Consequences → gevolgen
- *   Confirmation → bevestiging
- *   Pros and Cons of the Options → voordelen, nadelen op de optie
- *   More Information → meerInformatie
+ *   Consequences → compartiment gevolgen, met goed/slecht/neutraal per regel
+ *   Confirmation → bevestiging (eigenschap)
+ *   Pros and Cons of the Options → compartimenten voordelen en nadelen op de optie
+ *   More Information → meerInformatie (eigenschap)
  */
 import { KLEUR_VELD, NOTITIE, BOUNDARY, notitielijn, bevat, pakket } from "../uml2Basis.js";
-import { besluitInhoud, optieInhoud } from "./vormen.js";
+import { besluitInhoud } from "./vormen.js";
 
 export const ADR_ID = "adr";
 
@@ -39,6 +47,70 @@ export const STATUS_OPTIES = [
   { waarde: "afgewezen", label: "afgewezen" },
   { waarde: "verouderd", label: "verouderd" },
   { waarde: "vervangen", label: "vervangen" },
+];
+
+/** Een optionele verwijzing op een regel; met `koppelsoort` is het een afgeleid kruisverband. */
+const verwijzing = (koppelsoort, extra = {}) => ({ key: "verwijzing", label: "verwijst naar", datatype: "element-verwijzing", koppelsoort, ...extra });
+
+/**
+ * De regels in de compartimenten. De viewer "naam-type" toont de tekst links en `typeLabel` rechts
+ * (de rol van een betrokkene, goed/slecht bij een gevolg).
+ * @type {import("../../diagramcore/types/schema.js").FieldType[]}
+ */
+export const fieldTypes = [
+  {
+    id: "betrokkene",
+    viewer: "naam-type",
+    properties: [
+      { key: "naam", label: "wie", datatype: "string", verplicht: true },
+      {
+        key: "typeLabel",
+        label: "rol",
+        datatype: "keuze",
+        opties: [
+          { waarde: "beslisser", label: "beslisser" },
+          { waarde: "geraadpleegd", label: "geraadpleegd" },
+          { waarde: "geïnformeerd", label: "geïnformeerd" },
+        ],
+      },
+      // Een actor of rol uit een architectuurmodel; zonder verwijzing is het gewoon een naam.
+      verwijzing("heeft te maken met", { label: "actor of rol", profielen: ["archimate05", "archimate4", "togaf05"] }),
+    ],
+  },
+  {
+    id: "beslisfactor",
+    viewer: "naam-type",
+    properties: [
+      { key: "naam", label: "factor", datatype: "string", verplicht: true },
+      // Een driver, principe of eis waar het besluit uit voortkomt.
+      verwijzing("komt voort uit"),
+    ],
+  },
+  {
+    id: "gevolg",
+    viewer: "naam-type",
+    properties: [
+      { key: "naam", label: "gevolg", datatype: "string", verplicht: true },
+      {
+        key: "typeLabel",
+        label: "soort",
+        datatype: "keuze",
+        opties: [
+          { waarde: "", label: "(geen)" },
+          { waarde: "goed", label: "goed" },
+          { waarde: "slecht", label: "slecht" },
+          { waarde: "neutraal", label: "neutraal" },
+        ],
+      },
+      // Een requirement, gap, work package of ander besluit: zo hoort één gevolg bij meer besluiten.
+      verwijzing("heeft te maken met"),
+    ],
+  },
+  {
+    id: "argument",
+    viewer: "naam-type",
+    properties: [{ key: "naam", label: "argument", datatype: "string", verplicht: true }],
+  },
 ];
 
 /** Wat een besluit kan raken of waar het uit voortkomt. */
@@ -76,7 +148,6 @@ export const elementTypes = [
     label: "Besluit",
     omschrijving: "Een architectuurbeslissing (ADR) in de vorm van MADR: context, overwogen opties, het besluit en de gevolgen.",
     kort: "ADR",
-    stereotype: "«besluit»",
     icoon: "adr-besluit",
     shape: "adr-besluit",
     kleur: "#e0f2fe",
@@ -84,16 +155,16 @@ export const elementTypes = [
       { key: "nummer", label: "nummer", datatype: "string", placeholder: "bijv. ADR-0015" },
       { key: "status", label: "status", datatype: "keuze", opties: STATUS_OPTIES },
       { key: "datum", label: "datum", datatype: "string", placeholder: "jjjj-mm-dd" },
-      { key: "beslissers", label: "beslissers", datatype: "string", placeholder: "wie besloot" },
-      { key: "geraadpleegd", label: "geraadpleegd", datatype: "string" },
-      { key: "geinformeerd", label: "geïnformeerd", datatype: "string" },
       { key: "context", label: "context en probleemstelling", datatype: "tekst" },
-      { key: "beslisfactoren", label: "beslisfactoren", datatype: "tekst", placeholder: "één per regel" },
       { key: "besluit", label: "besluit en reden", datatype: "tekst", placeholder: "wat is besloten en waarom; de gekozen optie hangt aan 'kiest'" },
-      { key: "gevolgen", label: "gevolgen", datatype: "tekst", placeholder: "goed: …  /  slecht: …" },
       { key: "bevestiging", label: "bevestiging", datatype: "tekst", placeholder: "hoe stellen we vast dat het besluit is uitgevoerd" },
       { key: "meerInformatie", label: "meer informatie", datatype: "tekst", placeholder: "bronnen, verwijzingen" },
       KLEUR_VELD,
+    ],
+    compartments: [
+      { id: "betrokkenen", label: "betrokkenen", fieldType: "betrokkene" },
+      { id: "beslisfactoren", label: "beslisfactoren", fieldType: "beslisfactor" },
+      { id: "gevolgen", label: "gevolgen", fieldType: "gevolg" },
     ],
     hooks: { inhoudsregels: besluitInhoud },
   },
@@ -106,12 +177,11 @@ export const elementTypes = [
     icoon: "adr-optie",
     shape: "adr-optie",
     kleur: "#f8fafc",
-    properties: [
-      { key: "voordelen", label: "voordelen", datatype: "tekst", placeholder: "één per regel" },
-      { key: "nadelen", label: "nadelen", datatype: "tekst", placeholder: "één per regel" },
-      KLEUR_VELD,
+    properties: [KLEUR_VELD],
+    compartments: [
+      { id: "voordelen", label: "voordelen", fieldType: "argument" },
+      { id: "nadelen", label: "nadelen", fieldType: "argument" },
     ],
-    hooks: { inhoudsregels: optieInhoud },
   },
   {
     // Element van elders (component, requirement, principe, profiel, …) waar het besluit over gaat.
@@ -151,10 +221,13 @@ export const elementTypes = [
 export const adrDiagramType = {
   id: ADR_ID,
   label: "Besluiten (ADR)",
+  // 2.0.0 (03-12): beslissers, beslisfactoren en gevolgen zijn regels in een compartiment geworden
+  // (eigenschappen weg = major); voor- en nadelen van een optie idem.
+  versie: "2.0.0",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   hierarchie: "bevat",
-  fieldTypes: [],
+  fieldTypes,
   elementTypes,
   taakbalken: [
     { id: "maken", label: "Maken", acties: "elementTypes" },

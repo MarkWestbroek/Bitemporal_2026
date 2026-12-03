@@ -393,7 +393,8 @@
  *   `extraHoogte` (maat.js), `vulling`/`rand` (vaste kleuren), `kleurAls: "rand"` (de eigen
  *   kleur van het element kleurt de rand, niet het vlak; de typekleur telt dan niet — kaders),
  *   `naamOnderstreept` (object-notatie), `typePrefix` (vóór het type van een veldregel: "= " bij
- *   een slot), `stereotype: false` (geen stereotyperegel) en `klasse` (een CSS-klasse op het
+ *   een slot), `stereotype: false` (geen stereotyperegel), `veldAfkappen` (een veldregel die niet past eindigt
+ *   op …, met de volledige tekst als hint; 03-12) en `klasse` (een CSS-klasse op het
  *   canvas, bv. `dc-punt-node`).
  *   Een vorm kan hier ook als gegevens staan: `figuur: {viewBox, kinderen}` voor de
  *   bibliotheek-renderer "figuur" (ArchiMate-symbolen als vorm)
@@ -498,7 +499,11 @@
  *   (vaste breedte), "tekst" (als enige deel: wordt afgebroken over meer regels),
  *   "kardinaliteit"/"constraint"/"staart" (gedempt)
  * @property {boolean} [divider]            - een scheidslijn boven deze regel
- * @property {"links"|"midden"} [anker]     - uitlijning van de regel (standaard links)
+ * @property {"links"|"midden"|"uiteinden"} [anker] - uitlijning van de regel (standaard links);
+ *   "uiteinden" = het eerste deel links, de rest tegen de rechterrand (nummer links, status rechts)
+ * @property {"kop"} [plek]                - "kop" = boven het stereotype en de naam (03-12)
+ * @property {number} [maxRegels]          - lopende tekst: hooguit zoveel regels, de rest als …;
+ *   de volledige tekst staat dan als hint (`<title>`) op de regel
  * @property {number} [grootte]             - lettergrootte (standaard 11)
  */
 
