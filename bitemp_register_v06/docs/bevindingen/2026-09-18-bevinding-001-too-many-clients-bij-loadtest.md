@@ -4,7 +4,7 @@
 |---|---|
 | Datum | 2026-09-18 |
 | Gevonden in | Testsuite np-loc → tab *Load & performance* (`/admin/regressie`, poort 8099) |
-| Test | `TestLoadNpLoc` ([regressie_load_test.go](../regressie_load_test.go)), `LOAD_SCENARIO=30` |
+| Test | `TestLoadNpLoc` ([regressie_load_test.go](../../regressie_load_test.go)), `LOAD_SCENARIO=30` |
 | Scenario | 30 — load: NP registreren en teruglezen |
 | Profiel | **100 vus × 2 iteraties** (UI-override; scenario-default is 8 × 25) |
 | Ernst | Middel: in productie kan een piek in verkeer Postgres uitputten |
@@ -50,10 +50,10 @@ ERROR: GET /natuurlijk_personen/600002: kon NatuurlijkPersoon niet ophalen: FATA
   of in de bitemporele queries. De handler krijgt geen verbinding en geeft 500 terug.
 - De database wordt geopend met `sql.OpenDB(pgdriver.NewConnector(...))` **zonder**
   `SetMaxOpenConns`:
-  - in de test: [regressie_np_loc_test.go:105](../regressie_np_loc_test.go#L105)
+  - in de test: [regressie_np_loc_test.go:105](../../regressie_np_loc_test.go#L105)
     (`nieuweRegressieOmgevingMet`, ook gebruikt door `TestLoadNpLoc`);
-  - in de applicatie: [main.go:259](../main.go#L259) (en de admin-DB op
-    [main.go:283](../main.go#L283)).
+  - in de applicatie: [main.go:259](../../main.go#L259) (en de admin-DB op
+    [main.go:283](../../main.go#L283)).
   Bij Go's `database/sql` betekent `MaxOpenConns = 0` **onbeperkt**.
 - Met 100 gelijktijdige vus opent de pool bij een piek ongeveer 100 verbindingen. Samen met
   verbindingen die al openstaan (admin-DB, pgAdmin, andere processen) gaat dat net over de
@@ -102,8 +102,8 @@ Dezelfde oorzaak kwam dezelfde ochtend los hiervan boven bij het bouwen van de g
 (sc 33), daar als uitputting van tijdelijke poorten op Windows: ruim 15.000 sockets in `TIME_WAIT`
 omdat de pool maar twee idle verbindingen aanhield en dus per query opnieuw verbond.
 
-- **Fix:** [db_pool.go](../db_pool.go) met `configureerPool`, aangeroepen in [main.go](../main.go)
-  én in de testomgeving ([regressie_np_loc_test.go](../regressie_np_loc_test.go)), zodat een loadtest
+- **Fix:** [db_pool.go](../../db_pool.go) met `configureerPool`, aangeroepen in [main.go](../../main.go)
+  én in de testomgeving ([regressie_np_loc_test.go](../../regressie_np_loc_test.go)), zodat een loadtest
   meet wat de app doet. Instelbaar via `DB_MAX_OPEN_CONNS` (default 25), `DB_MAX_IDLE_CONNS`
   (default gelijk aan open), `DB_CONN_MAX_LIFETIME` (30m) en `DB_CONN_MAX_IDLE_TIME` (5m);
   gedocumenteerd in `.env.example` en `docs/REGRESSIETEST.md`.

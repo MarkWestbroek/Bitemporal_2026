@@ -93,7 +93,7 @@ Componenten lezen typeMeta uit context
 |---|---|
 | `web/vite/inhoud.html` | HTML entry point. Laadt `src/editor/main.jsx` |
 | `web/vite/src/editor/main.jsx` | SPA root: HashRouter, SchemaProvider, layout (header + sidebar + main), ErrorBoundary |
-| `web/vite/public/common-ground-logo.svg` | Common Ground logo (gekopieerd uit `visuals/`) |
+| `web/vite/public/common-ground-logo.svg` | Common Ground logo (gekopieerd uit `docs/img/common-ground/`) |
 
 ### 3.2 Context
 

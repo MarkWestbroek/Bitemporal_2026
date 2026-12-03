@@ -354,6 +354,66 @@ API's in Omnium draaien en dat processen, beslistabellen en formulieren worden u
 een zaak- en procesplatform. Verwerkt in de root-README, `publiccode.yml`, de GitHub-beschrijving
 en de banners (`og-image`, `og-square`). **Nog niet** in de landing page (`index.html`).
 
+### Restanten in de root van v06 (3 december)
+
+Op branch `chore/v06-root-restanten`. Verplaatst: `json/` → `docs/archief/json-voorbeelden-2026-03/`,
+`visuals/` → `docs/img/common-ground/`, `test/` → `docs/bevindingen/`, `demos/` →
+`docs/voorbeelden/demos/`, `metamodel_v3.json` → `testdata/`, `configuratie_model.json` en
+`ide_bestanden_model.json` → `docs/voorbeelden/modellen/`, het ene bestand uit `_tmp/` naar
+`docs/archief/`. `Makefile` verwijderd (drie triviale doelen, door niets gebruikt). Twee tests en
+`launch.json` lezen `metamodel_v3.json` en de orphan-demo's op hun nieuwe plek; `go build`,
+`go test ./celexpr/` en de twee frontend-tests (29 gevallen) slagen. De root van v06 gaat van 40
+naar 35 mappen en van 47 naar 43 bestanden.
+
+### Vervolgopties (bewaard, niet uitgevoerd)
+
+De root van `bitemp_register_v06` telt daarna nog 35 mappen, waarvan 19 Go-pakketten, en 43
+losse bestanden, waarvan 20 Go-bestanden van `package main` en 14 Docker-bestanden.
+
+1. **Weinig gebruikte compose-bestanden naar `deploy/`** (middelmatig). `docker-compose.yml` en
+   `docker-compose.devloop.yml` blijven in de root; `truenas`, `auth`, `split` en de vier
+   `*-only`-varianten verhuizen. Vraagt aanpassing van de relatieve paden (build-context,
+   volumes, de `authz/`-koppelingen) en van `docs/docker.md`. Moet nagelopen worden door wie de
+   varianten gebruikt; ze zijn niet allemaal te testen vanuit één werkplek.
+2. **De server naar `cmd/`** (middelmatig tot groot). De enige manier om de 20 Go-bestanden
+   (`main.go`, `db_*.go`, `invarianten_cmd.go`, de tests en de elf `regressie_*_test.go`) uit de
+   root te krijgen: Go staat niet toe dat één pakket over mappen verdeeld is. Raakt alle
+   Dockerfiles, `launch.json`, de scripts, de documentatie (`go run .`) en de zelf-herbouwende
+   devloop (`handlers/rebuild_core.go`). Werk voor BACKEND, met de hele regressiesuite erna.
+3. **De Go-pakketten onder `internal/`** (groot, nu niet). De root toont dan alleen `cmd`,
+   `internal`, `web`, `docs` en enkele andere. Elk importpad verandert, ook in wat de
+   codegenerator uitschrijft en in `_baseline/`; botst met elke openstaande branch.
+4. **Testgegevens bundelen**: `testdata/`, `regressie/`, `replay files/` en `perf-results/` onder
+   één map. Vijftien tot twintig bestanden verwijzen naar die paden.
+5. **Geschiedenis herschrijven** (§3, optie C): `.git` is 692 MB, vooral door oude
+   debug-binaries. Alleen op een moment zonder open zijbranches.
+6. **CI**: er is geen GitHub-workflow. Een eenvoudige (`go build`, `go test ./...`, `npm test`)
+   geeft een bezoeker een groen vinkje en vangt kapotte merges.
+7. **`bitemp_register_v06` hernoemen** en **frontend en backend splitsen**: zie §4.2, later.
+8. **Resterende kapotte links** (15): tien zijn geen links, twee staan in `docs/backups/`, drie
+   wijzen naar iets dat niet meer bestaat.
+
+### Branches nagelopen (3 december)
+
+Lokaal 298 branches, op GitHub 9. De wildgroei is dus lokaal; GitHub is al klein.
+
+- **271 lokale branches zijn gemerged in `main` en nergens uitgecheckt**: veilig te verwijderen
+  (`git branch -d` weigert zelf als er toch iets ontbreekt).
+- **22 gemergde branches staan uitgecheckt in een worktree** van een andere sessie: laten staan.
+- **Vier lokale branches zijn niet gemerged:**
+  - `feat/toegang-verzoekzijde` (24-11, 14 commits, worktree `_toegangD`): lopend werk.
+  - `feat/ai-voorbeeld-portfolio` (05-10, 2 commits): de inhoud zit al in `main` (via
+    cherry-pick); veilig te verwijderen met `-D`.
+  - `chore/env-uit-git` (16-09, 1 commit: `.env` uit git, `.env.example` aangevuld): niet in
+    `main`; beoordelen.
+  - `docs/backend-structuur-review-2026-10-31` (08-11, 1 commit: een chat-export van 982
+    regels): niet in `main`; beoordelen.
+- **Op GitHub:** zes gemergde branches (`feat/gebruikersbeheer-model`, `feat/ea-merge-review`,
+  `feat/ea-qea-lezer`, `feat/popups-inline`, `claude/simulatie-bpmn-dmn-cm`, `feat/cg-mijlpaal`)
+  kunnen weg. `origin/odrl-viewer-voorbeelden` (05-10, 1 commit) is niet gemerged. De remote
+  `uml-editor` (maart) is een aparte, oude koppeling met drie eigen commits.
+- Er staat één stash.
+
 ## 8. Oorspronkelijke keuzes
 
 1. **v01–v05:** archief-repo mét tag (aanbevolen), alleen een tag, of toch één map `historie/` in

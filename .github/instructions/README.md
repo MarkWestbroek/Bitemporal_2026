@@ -27,6 +27,6 @@ Houd rekening met de MetaRegistry, dynamische schema/API-aanpak en documentatiep
 ## Bestaande bronnen met extra chatcontext
 
 - `bitemp_register_v06/docs/ai-chats/`
-- `bitemp_register_v06/json/instructies schrijven code voor registratie handler (1).txt`
+- `bitemp_register_v06/docs/archief/json-voorbeelden-2026-03/instructies schrijven code voor registratie handler (1).txt`
 
 Als later meer herbruikbare startprompts nodig zijn, is `.github/prompts/` de logische volgende stap.

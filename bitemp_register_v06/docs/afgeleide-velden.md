@@ -107,7 +107,7 @@ Dit is herbruikbaar in zowel de Index- als de Tijdlijnvisualisatie.
 | `afleidingsregel`     | string  | verplicht | De expressie                                       |
 | `isWeergaveVeld`      | boolean | `false`   | Toon op visuele kaarten (Index/Tijdlijn)          |
 
-### Compleet voorbeeld uit `metamodel_v3.json`
+### Compleet voorbeeld uit `testdata/metamodel_v3.json`
 
 ```json
 {
@@ -466,7 +466,7 @@ Checklist bij troubleshooting:
 
 | Bestand | Rol |
 |---------|-----|
-| `metamodel_v3.json` | Productie V3-model met afgeleide velden op NatuurlijkPersoon |
+| `testdata/metamodel_v3.json` | Productie V3-model met afgeleide velden op NatuurlijkPersoon |
 | `uml-editor/src/metamodel/types.js` | `AFLEIDINGSTALEN` constante, factory-functies `maakLeegVeld()` en `maakLeegAfgeleidVeld()` (met `isWeergaveVeld`), `afgeleideVeldNaarV3()` helper, V3-export (`veldNaarV3()`, `editorNaarV3Model()`) en import (`schemaResponseNaarEditor()`) |
 
 ### Converters

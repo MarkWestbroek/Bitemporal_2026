@@ -26,8 +26,8 @@ Dit is een proof of concept, geen productieplatform.
 | `deploy/`, `Dockerfile*`, `docker-compose*.yml` | images en uitrol |
 | `docs/` | alle documentatie; begin bij de [wegwijzer](docs/README.md) |
 
-De `regressie_*_test.go`-bestanden staan in de root omdat ze `package main` testen; Go eist dat
-tests in de map van hun pakket staan.
+De Go-bestanden in de root (`main.go`, `db_*.go`, de `regressie_*_test.go`) vormen samen
+`package main`; Go eist dat de bestanden en tests van één pakket in dezelfde map staan.
 
 ## Vereisten
 

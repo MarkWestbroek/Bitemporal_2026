@@ -4,7 +4,7 @@
 |---|---|
 | Datum | 2026-09-21 |
 | Gevonden in | loadtest sc 33 (lezen terwijl er geregistreerd wordt), direct na de merge van `main` + `fix/enkelvoudige-hub-afvoer` in `chore/be-code-review` |
-| Test | `TestLoadNpLoc` ([regressie_load_test.go](../regressie_load_test.go)), `LOAD_SCENARIO=33`, standaardinstellingen (1 schrijver, 12 lezers, kleine seed) |
+| Test | `TestLoadNpLoc` ([regressie_load_test.go](../../regressie_load_test.go)), `LOAD_SCENARIO=33`, standaardinstellingen (1 schrijver, 12 lezers, kleine seed) |
 | Ernst | **Hoog.** De opgeslagen data is correct, maar een lezer kan een antwoord krijgen dat op géén enkel moment de werkelijke toestand van het register was. Voor een bitemporeel register is "wat gold er op het moment van lezen" de kern van de belofte |
 | Status | **Open, geparkeerd tot na de merge van `chore/be-code-review` naar `main`** (besluit Mark, 2026-09-21). Oorzaak vastgesteld, richting gekozen, nog niet gebouwd |
 | Gemeld door | Claude-sessie (BE-review, 2026-09-21) |

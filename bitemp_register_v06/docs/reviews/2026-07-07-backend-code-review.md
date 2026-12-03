@@ -79,7 +79,7 @@
 > 16. 🆕→✅ **Connectiepool niet ingesteld** (gevonden met de loadtests, 2026-09-18). `database/sql` hield twee idle
 >     verbindingen aan en opende onbeperkt nieuwe: 500's met `too many clients already` bij 100 gelijktijdige
 >     gebruikers, en voortdurend opnieuw verbinden. Gefixt in `db_pool.go` (`DB_MAX_OPEN_CONNS`, default 25; app én
->     testomgeving): leesdoorvoer ×3, p95 87 → 23 ms op 2000 NP's. Zie `test/2026-09-18-bevinding-001-…md`.
+>     testomgeving): leesdoorvoer ×3, p95 87 → 23 ms op 2000 NP's. Zie `docs/bevindingen/2026-09-18-bevinding-001-…md`.
 > 17. 🆕→✅ **Dubbel entiteit-id bij opvoer gaf 500 met de ruwe SQL-fout** (`SQLSTATE=23505`, constraintnaam in de body).
 >     Gefixt: 409 zonder SQL-tekst (`handlers/db_conflict.go`); regressie-sc 18 is strikt.
 > 18. 🆕→✅ **Botsing tussen schrijvers op hetzelfde record gaf 500 met SQL-tekst**: `23P01` (de enkelvoudig-constraint
