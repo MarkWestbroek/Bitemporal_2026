@@ -7,7 +7,7 @@
  * `camunda:`-namespace gebruikt.
  *
  * Stap 4 van de "driehoek proces – regels – data".
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md (§4.3, §5).
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md (§4.3, §5).
  *
  * Resulterende XML op een event:
  *   <bpmn:extensionElements>

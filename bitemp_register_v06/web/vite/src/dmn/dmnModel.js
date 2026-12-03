@@ -5,7 +5,7 @@
  * Dit is bewust géén volledige DMN/FEEL-implementatie. Het doel is de
  * "driehoek proces – regels – data" te bewijzen: een DMN-kolom kan niet bestaan
  * zonder een veld uit het metamodel. Zie
- * process_engine_v01/docs/driehoek-proces-regels-data.md.
+ * bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md.
  *
  * Datamodel:
  *   DecisionTable {

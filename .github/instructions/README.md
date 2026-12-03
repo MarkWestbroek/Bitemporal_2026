@@ -7,7 +7,6 @@ De hoofdinstructies blijven staan in [.github/copilot-instructions.md](../copilo
 ## Huidige indeling
 
 - `v06-active.instructions.md`: extra context voor werk in `bitemp_register_v06/`
-- `v05-reference.instructions.md`: extra context voor werk in `bitemporal_go_API_v05/`
 
 ## Aanbevolen chat-start
 
@@ -20,16 +19,14 @@ Voor een nieuwe chat werkt deze volgorde het best:
 Compact startvoorbeeld voor v06:
 
 ```text
-Werk in bitemp_register_v06 met v05 alleen als referentie.
+Werk in bitemp_register_v06.
 Lees eerst de relevante code en noem daarna kort je plan.
 Houd rekening met de MetaRegistry, dynamische schema/API-aanpak en documentatieplicht.
 ```
 
 ## Bestaande bronnen met extra chatcontext
 
-- `prompts.txt`
 - `bitemp_register_v06/docs/ai-chats/`
 - `bitemp_register_v06/json/instructies schrijven code voor registratie handler (1).txt`
-- `bitemporal_go_API_v05/json/instructies schrijven code voor registratie handler (1).txt`
 
 Als later meer herbruikbare startprompts nodig zijn, is `.github/prompts/` de logische volgende stap.

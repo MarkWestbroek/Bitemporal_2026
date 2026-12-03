@@ -5,7 +5,9 @@ inhoudelijke domein- en architectuurcontext staat in de bestaande instructiebest
 
 ## Actieve versie & bestaande instructies
 
-- De **actieve** versie is `bitemp_register_v06/`. Versies v01–v05 zijn archief (v05 = referentie).
+- De **actieve** versie is `bitemp_register_v06/`. Versies v01–v05 staan sinds 03-12-2026
+  niet meer in deze repo: zie de tag `archief/v01-v05` of de privé-repo `Bitemporal_2026-archief`
+  (`historie/README.md`).
 - Lees voor domein/architectuur eerst:
   - `.github/copilot-instructions.md` (bitemporeel model, hub+_Data patroon, tijdreizen, …)
   - `.github/instructions/v06-active.instructions.md`

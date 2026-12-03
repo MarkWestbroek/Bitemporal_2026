@@ -10,7 +10,7 @@
  *   - kies een veld  → welke regels (DMN) en processtappen/berichten raken het?
  *   - kies een artefact → welke andere artefacten delen er een veld mee?
  *
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md §8.7.
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md §8.7.
  *
  * Invoer: een lijst "artefacten", elk in zijn eigen native vorm:
  *   { soort: "dmn",         naam, inputs:[{fieldRef}], outputs:[{fieldRef}] }

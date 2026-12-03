@@ -6,7 +6,7 @@
  * Onderdeel van de "driehoek proces – regels – data": dit ene component wordt
  * gebruikt in de DMN-editor (input/output-binding), de BPMN-editor
  * (berichttype-samenstelling) en overal waar een veldreferentie nodig is.
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md.
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md.
  *
  * Datacontract: een FieldRef (zie modelTree.js → maakFieldRef).
  *

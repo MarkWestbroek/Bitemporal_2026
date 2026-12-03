@@ -1,6 +1,6 @@
 # Copilot Instructions — Bitemporeel Register v06
 
-De actieve versie is `bitemp_register_v06/`. Eerdere versies (v01–v05) zijn archief; v05 dient als referentie.
+De actieve versie is `bitemp_register_v06/`. Eerdere versies (v01–v05) staan niet meer in deze repo: ze zijn te vinden onder de tag `archief/v01-v05` en in de privé-repo `Bitemporal_2026-archief`.
 
 ## Algemene instructies
 Documenteer altijd alle wijzigingen in duidelijke comments in de code en in (vaak specifiek per onderwerp benoemde of anders de generieke readme) markdown files.

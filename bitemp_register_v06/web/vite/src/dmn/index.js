@@ -1,7 +1,7 @@
 /**
  * DMN-beslistabel met binding aan het canoniek model (FieldRef).
  * Stap 2 van de "driehoek proces – regels – data".
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md.
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md.
  */
 export { default as DmnTableEditor } from "./DmnTableEditor.jsx";
 export { default as DmnModeler } from "./DmnModeler.jsx";

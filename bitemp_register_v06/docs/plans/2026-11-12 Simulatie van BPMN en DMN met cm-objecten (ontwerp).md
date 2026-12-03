@@ -305,7 +305,7 @@ niet na.
 | CEL-subset-evaluator (paden, vergelijkingen, lambda's over lijsten) | `web/vite/src/shared/celEvaluator.js` |
 | CEL-contextvelden uit het canonieke model | `web/vite/src/diagramprofielen/canoniek-uml/celContext.js` |
 | Berichttype op events en Procescontract op proces en call activity | `web/vite/src/bpmn/bpmnBinding.js`, `procesContract.js` |
-| Achtergrond van de koppeling proces, regels en data | `process_engine_v01/docs/driehoek-proces-regels-data.md` |
+| Achtergrond van de koppeling proces, regels en data | `bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md` |
 | Testmodellen GPK: `inrichten-bpmn.bpmn-model.json` (drie processen, stand van de stack), `gpk-beslissingen.dmn-model.json`, `gpk-edienst.json`, `inrichten-domeinen-v3.json` (het cm) | `web/vite/src/diagramprofielen/canoniek-uml/fixtures/cg-test/` |
 | Typen en velden van het cm zonder scherm (`pickerTypesUitV3`, `fieldRefsOpUuid`) | `web/vite/src/modelpicker/` |
 | Hash over een model (sha256 over JCS) | `web/vite/src/transformatie/jcs.js` |

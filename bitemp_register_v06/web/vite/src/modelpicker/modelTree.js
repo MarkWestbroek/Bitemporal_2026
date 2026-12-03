@@ -4,7 +4,7 @@
  * FieldRef-structuur die de ModelPicker naar buiten emit.
  *
  * Een FieldRef is de verwijzing naar één veld in het canoniek model (zie
- * process_engine_v01/docs/driehoek-proces-regels-data.md):
+ * bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md):
  *
  *   {
  *     typenaam,        // type dat het veld bezit (bv. "NP_Naam_Data")
