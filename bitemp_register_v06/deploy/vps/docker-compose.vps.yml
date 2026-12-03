@@ -128,6 +128,16 @@ services:
       # Zonder SMTP verschijnt de link alleen in het scherm. Uitzetten: UITNODIGEN_ENABLED=false in .env.
       UITNODIGEN_ENABLED: ${UITNODIGEN_ENABLED:-true}
       STUDIO_BASIS_URL: ${STUDIO_BASIS_URL:-https://app.omnium-ide.nl}
+      # SMTP voor de uitnodigingsmail (en e-mailnotificaties): waarden uit /srv/omnium/.env.
+      # Mailbox noreply@omnium-ide.nl bij quickhost (Plesk), server cordelia.exsilia.net:465;
+      # SPF/DKIM/DMARC staan in de DNS bij mijn.host (04-12-2026). Leeg = geen mail, link in het scherm.
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-465}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_FROM_NAAM: "${SMTP_FROM_NAAM:-Omnium Studio}"
+      SMTP_HELO: "${SMTP_HELO:-app.omnium-ide.nl}"
       # AI-proxy voor de Studio-assistent (handlers/ai_proxy.go, docs/AI_ASSISTENT.md): de
       # sleutel van de eigenaar in /srv/omnium/.env (chmod 600); uit (503) zolang die leeg is.
       # Toegangscodes (alleen hashes) en verbruik op het volume hieronder, zoals pf.
