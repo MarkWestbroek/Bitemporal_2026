@@ -30,6 +30,7 @@ import { registreerOas31, OAS31_ID } from "../web/vite/src/diagramprofielen/oas3
 import { registreerObject, objectDiagramType } from "../web/vite/src/diagramprofielen/object/index.js";
 import { registreerPuurUml, PUUR_UML_ID } from "../web/vite/src/diagramprofielen/puur-uml/index.js";
 import { registreerRequirements, requirementsDiagramType } from "../web/vite/src/diagramprofielen/requirements/index.js";
+import { registreerAdr, ADR_ID } from "../web/vite/src/diagramprofielen/adr/index.js";
 import { registreerSimulatie, SIMULATIE_ID } from "../web/vite/src/diagramprofielen/simulatie/index.js";
 import { registreerShacl, SHACL_ID } from "../web/vite/src/diagramprofielen/shacl/index.js";
 import { registreerCedar, CEDAR_ID } from "../web/vite/src/diagramprofielen/cedar/index.js";
@@ -74,6 +75,7 @@ const PROFIELEN = [
   ["object05", registreerObject, objectDiagramType.id],
   ["puurUml05", registreerPuurUml, PUUR_UML_ID],
   ["requirements05", registreerRequirements, requirementsDiagramType.id],
+  ["adr05", registreerAdr, ADR_ID],
   ["sequence05", registreerSequence, SEQUENCE_ID],
   ["shacl05", registreerShacl, SHACL_ID],
   ["cedar05", registreerCedar, CEDAR_ID],

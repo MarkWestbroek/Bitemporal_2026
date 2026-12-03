@@ -2793,6 +2793,283 @@
    ]
   },
   {
+   "id": "adr05",
+   "naam": "Besluiten (ADR)",
+   "diagramTypeId": "adr",
+   "elementen": [
+    {
+     "id": "besluit",
+     "label": "Besluit",
+     "omschrijving": "Een architectuurbeslissing (ADR) in de vorm van MADR: context, overwogen opties, het besluit en de gevolgen.",
+     "uitwerking": true,
+     "eigenschappen": [
+      "nummer",
+      "status",
+      "datum",
+      "beslissers",
+      "geraadpleegd",
+      "geinformeerd",
+      "context",
+      "beslisfactoren",
+      "besluit",
+      "gevolgen",
+      "bevestiging",
+      "meerInformatie"
+     ]
+    },
+    {
+     "id": "optie",
+     "label": "Optie",
+     "omschrijving": "Een overwogen optie bij een besluit, met voor- en nadelen. De gekozen optie hangt aan de lijn 'kiest'.",
+     "eigenschappen": [
+      "voordelen",
+      "nadelen"
+     ]
+    },
+    {
+     "id": "verwijzing",
+     "label": "Verwijzing",
+     "omschrijving": "Element uit een ander model waar een besluit over gaat of uit voortkomt; alleen als verwijzing.",
+     "eigenschappen": [
+      "stereotype",
+      "instantieVan"
+     ]
+    },
+    {
+     "id": "package",
+     "label": "Package",
+     "omschrijving": "Groepeert elementen; erin slepen legt het lidmaatschap.",
+     "container": "bevat",
+     "uitwerking": true,
+     "leden": [
+      "besluit",
+      "optie",
+      "verwijzing",
+      "package"
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader",
+     "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "overweegt",
+     "label": "Overweegt",
+     "omschrijving": "Het besluit heeft deze optie overwogen.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "optie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "kiest",
+     "label": "Kiest",
+     "omschrijving": "Het besluit kiest deze optie (MADR: de gekozen optie).",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "optie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "vervangt",
+     "label": "Vervangt",
+     "omschrijving": "Het nieuwe besluit vervangt het oude; het oude krijgt de status vervangen en blijft staan.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "werktUit",
+     "label": "Werkt uit",
+     "omschrijving": "Het bron-besluit werkt het doel-besluit verder uit.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hangtSamen",
+     "label": "Hangt samen met",
+     "omschrijving": "De twee besluiten hangen samen, zonder dat het ene uit het andere volgt.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "raakt",
+     "label": "Raakt",
+     "omschrijving": "Het besluit gaat over dit element (of komt eruit voort).",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "verwijzing"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "besluit",
+        "optie",
+        "verwijzing",
+        "package",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "besluit"
+    },
+    {
+     "id": "optie"
+    },
+    {
+     "id": "verwijzing"
+    },
+    {
+     "id": "package",
+     "containerVoor": "bevat"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "overweegt",
+     "isConnector": true
+    },
+    {
+     "id": "kiest",
+     "isConnector": true
+    },
+    {
+     "id": "vervangt",
+     "isConnector": true
+    },
+    {
+     "id": "werktUit",
+     "isConnector": true
+    },
+    {
+     "id": "hangtSamen",
+     "isConnector": true
+    },
+    {
+     "id": "raakt",
+     "isConnector": true
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "bevat",
+     "isConnector": true,
+     "aard": "insluiting"
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
    "id": "bpmnMotor05",
    "naam": "BPMN",
    "diagramTypeId": "bpmn-motor",

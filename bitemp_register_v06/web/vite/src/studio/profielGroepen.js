@@ -32,6 +32,8 @@ export const PROFIEL_GROEPEN = [
   },
   { id: "gegevens", naam: "Gegevensmodellering", profielen: ["canoniek-uml", "mim12", "erd"] },
   { id: "archimate", naam: "ArchiMate", profielen: ["archimate"] },
+  // Besluiten (ADR) en TOGAF (profiel van M2, 03-12) staan bij de architectuur.
+  { id: "architectuur", naam: "Architectuur", profielen: ["adr", "togaf"] },
   { id: "schemas", naam: "Schema's", profielen: ["graphql-schema", "oas31", "wsdl", "xsd"] },
   { id: "business", naam: "Business", profielen: ["bpmn-motor", "cmmn", "dmn-drd", "business"] },
   { id: "ui", naam: "UI", profielen: ["formulier"] },

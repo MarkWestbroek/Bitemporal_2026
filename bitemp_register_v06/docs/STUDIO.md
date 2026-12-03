@@ -498,6 +498,22 @@ te wijzigen.
 > `studio/MeldenHost.jsx`; de context komt uit `studio/meldContext.js` (Modelleren levert project,
 > pad en onderwerp-id). Backend: package `meldingen`.
 >
+> **Profiel Besluiten (ADR) (2026-12-03, BACKLOG ADR-1):** architectuurbeslissingen zijn een eigen
+> M2-profiel (`diagramprofielen/adr/`, activiteit `adr05`), in de vorm van **MADR** (Markdown
+> Architectural Decision Records; besluit Mark 03-12). MADR is een sjabloon, geen norm: de velden van
+> het *besluit* volgen de koppen van het sjabloon en zijn alle optioneel. Een overwogen *optie* is een
+> eigen element met voor- en nadelen; de gekozen optie staat alleen in de lijn *kiest*, niet ook in
+> een veld. Tussen besluiten lopen *vervangt*, *werkt uit* en *hangt samen met*. Een besluit *raakt*
+> een `verwijzing` naar een element in een andere taal; dat veld heeft de koppelsoort *heeft te maken
+> met*, dus het is een afgeleid kruisverband: het tekent als lijn zodra beide uiteinden op een
+> diagram staan en *Gerelateerde elementen* volgt het (in de koppelingen-matrix staat een afgeleid
+> kruisverband nog niet). De doos toont nummer, besluit
+> en status met datum; de lange teksten staan in het eigenschappenpaneel. Geen eigen profiel in
+> Requirements (contract met de EA-lezer), en geen element in ArchiMate of het TOGAF-metamodel: die
+> kennen geen besluit. Nog niet gedaan: een documentsjabloon dat een besluit als MADR-markdown
+> afdrukt, een melding als de status *vervangen* en een lijn *vervangt* elkaar tegenspreken, en het
+> omzetten van de veertien ADR's op app (nu requirements).
+>
 > **Meldingen-overzicht voor de beheerder (2026-12-03, BACKLOG HELP-5):** wie alle meldingen mag
 > zien, krijgt onderin de activiteitenbalk een knop met het aantal openstaande meldingen
 > (`MeldingenKnop` in `ActivityBar.jsx`; telt opnieuw na een wijziging in deze Studio en elke vijf

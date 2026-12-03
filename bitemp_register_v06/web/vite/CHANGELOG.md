@@ -13,6 +13,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   filter op status en soort, zoeken en sorteren op de kolomkoppen; een rij klapt open om te reageren en te
   behandelen. De status *klaar om op te pakken* verschijnt zodra de api hem kent. Een melder houdt de
   eenvoudige lijst.
+- **Profiel Besluiten (ADR)** (03-12, BACKLOG ADR-1): architectuurbeslissingen als model, in de vorm van MADR.
+  Een *besluit* heeft status, datum, beslissers, context, beslisfactoren, besluit en reden, gevolgen,
+  bevestiging en meer informatie; een *optie* heeft voor- en nadelen. Lijnen: *overweegt* en *kiest* (naar
+  een optie), *vervangt*, *werkt uit* en *hangt samen met* (tussen besluiten), *raakt* (naar een verwijzing
+  naar een element in een andere taal; dat is meteen een afgeleid kruisverband: een lijn zodra beide op een
+  diagram staan, en te volgen in *Gerelateerde elementen*). De taal staat in de set
+  *Architectuur* en is ook in de render-service en de MCP bekend (`adr05`).
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd
