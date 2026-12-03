@@ -7,6 +7,8 @@ ArchiMate 4 als M2-profiel, **naast** het 3.2-profiel (`archimate05`). Besluit, 
 - `descriptor.js` — de descriptor; multipliciteit op de relaties (`geldigeMultipliciteit`).
 - `index.js` — registratie; de vorm van een specialisatie (doos met stereotype).
 - `van32.js` — een 3.2-model omzetten naar 4 (transformatie *ArchiMate 3.2-model → ArchiMate 4*).
+- `exchangeImport.js` — een uitwisselbestand van 3.x in één stap als 4-model (er is nog geen
+  uitwisselformaat voor ArchiMate 4; geen export).
 - Gedeeld met 3.2: `../archimate/typen.js` (basistype, relaties), iconen en vormen.
 
 - `relatietabel.js` — de relatietabel van de specificatie (bijlage B.5) als gegevens (`cel`,
