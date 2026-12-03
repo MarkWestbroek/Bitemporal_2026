@@ -15,13 +15,16 @@
  *   een connection per zichtbare relatie (met knikpunten als bendpoints),
  *   notities als Label, kaders als Container, notitielijnen als kale lijn.
  *
+ * - nesting in de view (03-12): een node die geheel binnen een andere ligt,
+ *   staat in het bestand in die node; coördinaten blijven absoluut;
+ * - mappen (`organizations`, 03-12): een view in de map van het project
+ *   (`mapVan`), een element in de map uit een eerdere import (`exchange.map`)
+ *   en anders in de map van het project.
+ *
  * Wat niet meegaat (elk met een melding):
  * - elementtypen die ArchiMate niet kent (uit het superprofiel, bv. een
  *   constraint-annotatie of een diagramverwijzing);
- * - nesting in de view: alle nodes staan naast elkaar met absolute
- *   coördinaten. Dat tekent hetzelfde, maar een ander pakket weet dan niet
- *   dat een node "in" een andere ligt;
- * - de mappenstructuur (`organizations`) en lijnstijlen.
+ * - lijnstijlen.
  *
  * Coördinaten zijn in het formaat niet-negatieve gehele getallen: een view met
  * negatieve posities schuift als geheel op (zoals Archi dat doet).
@@ -109,7 +112,9 @@ function kleurRegel(hex, inspring) {
 
 /**
  * @param {{elements: Record<string, any>, diagrams?: Record<string, any>}} model - core-model van het ArchiMate-profiel
- * @param {{naam?: string, identifier?: string, taal?: string}} [opties]
+ * @param {{naam?: string, identifier?: string, taal?: string, nesting?: boolean, mapVan?: (soort: "element"|"diagram", id: string) => string[]|null}} [opties]
+ *   `nesting: false` schrijft alle nodes naast elkaar; `mapVan` geeft het pad van mapnamen waarin een
+ *   element, relatie of diagram staat (null = volgens de eerdere import, of geen map)
  * @returns {{xml: string, diagnostics: any[], stats: {elementen: number, relaties: number, views: number, overgeslagen: number}}}
  */
 export function naarExchangeXml(model, opties = {}) {
@@ -197,6 +202,33 @@ export function naarExchangeXml(model, opties = {}) {
     else relatieRegels.push(`    <relationship${kop} />`);
   }
 
+  // ── Mappen (`organizations`) ──
+  // Een view staat in de map die de aanroeper aanwijst (`mapVan`: de mappen van het project),
+  // anders in de map uit een eerdere import (`exchange.map`). Voor een element of relatie is het
+  // andersom: in het project volgt een element zijn diagram (het staat dus altijd in de map van
+  // dat diagram), terwijl het bronpakket elementen in eigen mappen ordent; de map uit de import
+  // gaat daarom voor. Wat in geen map staat, krijgt geen item: het ontvangende pakket zet het dan
+  // in zijn standaardmap.
+  const mapWortel = { kinderen: new Map(), refs: [] };
+  const inMap = (pad, ref) => {
+    if (!Array.isArray(pad) || !pad.length || !ref) return;
+    let map = mapWortel;
+    for (const naam of pad) {
+      if (!map.kinderen.has(naam)) map.kinderen.set(naam, { kinderen: new Map(), refs: [] });
+      map = map.kinderen.get(naam);
+    }
+    map.refs.push(ref);
+  };
+  for (const el of lijst) if (conceptId.has(el.id)) inMap(el.data?.exchange?.map || opties.mapVan?.("element", el.id), conceptId.get(el.id));
+  const mapRegels = (map, inspring) =>
+    [...map.kinderen].flatMap(([naam, kind]) => [
+      `${inspring}<item>`,
+      `${inspring}  <label${attrs({ "xml:lang": taal })}>${esc(naam)}</label>`,
+      ...mapRegels(kind, `${inspring}  `),
+      ...kind.refs.map((ref) => `${inspring}  <item${attrs({ identifierRef: ref })} />`),
+      `${inspring}</item>`,
+    ]);
+
   // ── Views ──
   const viewRegels = [];
   for (const diagram of Object.values(model?.diagrams || {})) {
@@ -211,7 +243,10 @@ export function naarExchangeXml(model, opties = {}) {
       if (!soort) continue; // al gemeld bij de elementen
       const maat = n.size || (el.elementType === "junction" ? JUNCTION_MAAT : STANDAARD_MAAT);
       const id = nieuwId(n.exchange?.identifier || n.nodeId || `${diagram.id}-${el.id}`, "node-");
-      nodes.push({ id, el, soort, x: n.position?.x || 0, y: n.position?.y || 0, w: maat.width, h: maat.height });
+      // Staat het voorkomen nog waar de import het neerzette, dan geldt de nesting uit de bron.
+      const bron = n.exchange?.raw?.attributes;
+      const opBronplek = typeof n.exchange?.ouder === "string" && bron && Number(bron.x) === (n.position?.x || 0) && Number(bron.y) === (n.position?.y || 0);
+      nodes.push({ id, el, soort, x: n.position?.x || 0, y: n.position?.y || 0, w: maat.width, h: maat.height, bronId: n.exchange?.identifier || null, bronOuder: opBronplek ? n.exchange.ouder : null });
       if (!perElement.has(el.id)) perElement.set(el.id, []);
       perElement.get(el.id).push(id);
       perNode.set(n.nodeId || n.elementId, id);
@@ -250,16 +285,41 @@ export function naarExchangeXml(model, opties = {}) {
     const px = (v) => Math.round(v + dx);
     const py = (v) => Math.round(v + dy);
 
-    viewRegels.push(`      <view${attrs({ identifier: nieuwId(diagram.exchange?.identifier || diagram.id, "view-"), "xsi:type": "Diagram" })}>`);
-    viewRegels.push(...langRegels("name", diagram.naam || diagram.id, diagram.exchange?.names, taal, "        "));
-    viewRegels.push(...langRegels("documentation", "", diagram.exchange?.documentation, taal, "        "));
+    // Nesting: een node die geheel binnen een andere ligt, staat in het bestand in die node (de
+    // kleinste die hem omvat). Het model kent geen nesting op het diagram; de plek op het diagram
+    // is wat de gebruiker ziet. Een voorkomen uit een eerdere import dat niet verplaatst is, houdt
+    // de nesting uit de bron (ook "los op de view", al ligt het binnen een andere node).
+    // Coördinaten blijven absoluut. Een notitie of junction omvat niets.
+    const kanOmvatten = (n) => n.soort === "Container" || (n.soort === "Element" && n.el.elementType !== "junction");
+    const omvat = (a, b) => a !== b && b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h && a.w * a.h > b.w * b.h;
+    const kinderenVan = new Map();
+    const wortels = [];
     for (const n of nodes) {
+      let ouder = null;
+      if (opties.nesting === false) ouder = null;
+      else if (n.bronOuder !== null) ouder = n.bronOuder ? nodes.find((a) => a !== n && a.bronId === n.bronOuder) || null : null;
+      else for (const a of nodes) if (kanOmvatten(a) && omvat(a, n) && (!ouder || a.w * a.h < ouder.w * ouder.h)) ouder = a;
+      if (!ouder) wortels.push(n);
+      else if (kinderenVan.has(ouder)) kinderenVan.get(ouder).push(n);
+      else kinderenVan.set(ouder, [n]);
+    }
+    const nodeRegels = (n, inspring) => {
       const kop = attrs({ identifier: n.id, elementRef: n.soort === "Element" ? conceptId.get(n.el.id) : undefined, "xsi:type": n.soort, x: px(n.x), y: py(n.y), w: Math.max(1, Math.round(n.w)), h: Math.max(1, Math.round(n.h)) });
       const tekst = n.soort === "Label" ? n.el.data?.tekst || n.el.naam || "" : n.soort === "Container" ? n.el.naam || "" : "";
-      const binnen = [...(tekst ? [`          <label${attrs({ "xml:lang": taal })}>${esc(tekst)}</label>`] : []), ...kleurRegel(n.el.data?.kleur, "          ")];
-      if (binnen.length) viewRegels.push(`        <node${kop}>`, ...binnen, `        </node>`);
-      else viewRegels.push(`        <node${kop} />`);
-    }
+      const binnen = [
+        ...(tekst ? [`${inspring}  <label${attrs({ "xml:lang": taal })}>${esc(tekst)}</label>`] : []),
+        ...kleurRegel(n.el.data?.kleur, `${inspring}  `),
+        ...(kinderenVan.get(n) || []).flatMap((kind) => nodeRegels(kind, `${inspring}  `)),
+      ];
+      return binnen.length ? [`${inspring}<node${kop}>`, ...binnen, `${inspring}</node>`] : [`${inspring}<node${kop} />`];
+    };
+
+    const viewId = nieuwId(diagram.exchange?.identifier || diagram.id, "view-");
+    inMap(opties.mapVan?.("diagram", diagram.id) || diagram.exchange?.map, viewId);
+    viewRegels.push(`      <view${attrs({ identifier: viewId, "xsi:type": "Diagram" })}>`);
+    viewRegels.push(...langRegels("name", diagram.naam || diagram.id, diagram.exchange?.names, taal, "        "));
+    viewRegels.push(...langRegels("documentation", "", diagram.exchange?.documentation, taal, "        "));
+    for (const n of wortels) viewRegels.push(...nodeRegels(n, "        "));
     for (const c of connections) {
       const relatie = conceptId.get(c.el.id);
       const kop = attrs({ identifier: c.id, relationshipRef: relatie, "xsi:type": relatie ? "Relationship" : "Line", source: c.bron, target: c.doel });
@@ -275,6 +335,7 @@ export function naarExchangeXml(model, opties = {}) {
     `  <name${attrs({ "xml:lang": taal })}>${esc(opties.naam || "ArchiMate-model")}</name>`,
     ...(elementRegels.length ? [`  <elements>`, ...elementRegels, `  </elements>`] : []),
     ...(relatieRegels.length ? [`  <relationships>`, ...relatieRegels, `  </relationships>`] : []),
+    ...(mapWortel.kinderen.size ? [`  <organizations>`, ...mapRegels(mapWortel, "    "), `  </organizations>`] : []),
     ...(definities.size
       ? [`  <propertyDefinitions>`, ...[...definities.values()].flatMap((d) => [`    <propertyDefinition${attrs({ identifier: d.id, type: d.type })}>`, `      <name${attrs({ "xml:lang": taal })}>${esc(d.naam)}</name>`, `    </propertyDefinition>`]), `  </propertyDefinitions>`]
       : []),

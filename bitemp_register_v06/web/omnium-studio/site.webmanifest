@@ -1,7 +1,7 @@
 {
   "name": "Omnium Studio",
   "short_name": "Omnium",
-  "description": "Eén rondom blik op je hele informatievoorziening — gegevens, processen, regels, connectiviteit, autorisatie en basisgegevens in één geïntegreerde IDE.",
+  "description": "Wat je modelleert, werkt. Register en API's uit je informatiemodel; processen, regels en formulieren uit BPMN en DMN.",
   "lang": "nl",
   "start_url": "/",
   "display": "standalone",

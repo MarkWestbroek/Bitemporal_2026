@@ -34,6 +34,7 @@ export function registreerArchimateImport({
     opties: [
       { key: "taal", label: "Voorkeurstaal", datatype: "string", default: "nl" },
       { key: "stijlen", label: "Kleuren uit views overnemen", datatype: "boolean", default: true },
+      { key: "mappen", label: "Mappen uit het bestand overnemen", datatype: "boolean", default: true },
     ],
     run: async ({ bron, doelMap, opties = {} }) => {
       if (!bron?.tekst) throw new Error("Kies een ArchiMate Exchange-bestand.");
@@ -51,17 +52,36 @@ export function registreerArchimateImport({
       // Mapplaatsing volgt pas als die atomaire modelmutatie geslaagd is.
       profielState.importeerModel(core, { modus: "toevoegen" });
       const diagramIds = Object.keys(core.diagrams);
+      // Mappen uit het bestand (`organizations`, 03-12): een view en een element zonder view komen
+      // in een submap van de doelmap met de naam uit het bestand; een bestaande submap met die naam
+      // wordt hergebruikt. Elementen op een view volgen hun diagram in de boom; hun map blijft als
+      // bronmetadata bewaard (`exchange.map`) en gaat bij een export terug.
+      const metMappen = opties.mappen !== false;
+      const mapPerPad = new Map();
+      const mapVoor = (pad) => {
+        if (!metMappen || !Array.isArray(pad) || !pad.length) return doelMap;
+        const sleutel = pad.join("\u0000");
+        if (mapPerPad.has(sleutel)) return mapPerPad.get(sleutel);
+        let huidig = doelMap;
+        for (const naam of pad) {
+          const staat = getModellerenState();
+          const bestaand = Object.values(staat.mappen || {}).find((m) => m.ouderId === huidig && m.naam === naam);
+          huidig = bestaand ? bestaand.id : staat.nieuweMap(naam, huidig);
+        }
+        mapPerPad.set(sleutel, huidig);
+        return huidig;
+      };
       for (const diagramId of diagramIds) {
-        modelleren.plaatsDiagram(`archimate05::${diagramId}`, doelMap);
+        modelleren.plaatsDiagram(`archimate05::${diagramId}`, mapVoor(core.diagrams[diagramId].exchange?.map));
       }
       for (const elementId of core.stats.ongevisualiseerdeElementIds) {
-        modelleren.plaatsDiagram(`el::archimate05::${elementId}`, doelMap);
+        modelleren.plaatsDiagram(`el::archimate05::${elementId}`, mapVoor(core.elements[elementId]?.data?.exchange?.map));
       }
 
       const waarschuwingen = core.diagnostics.filter((item) => item.severity === "warning").length;
       return {
         status: waarschuwingen ? "warning" : "success",
-        summary: `${core.stats.views} views, ${core.stats.modelElementen} elementen en ${core.stats.relaties} relaties geïmporteerd`,
+        summary: `${core.stats.views} views, ${core.stats.modelElementen} elementen en ${core.stats.relaties} relaties geïmporteerd${mapPerPad.size ? `, in ${mapPerPad.size} ${mapPerPad.size === 1 ? "map" : "mappen"}` : ""}`,
         diagnostics: core.diagnostics,
         created: {
           profielId: "archimate05",

@@ -1,198 +1,197 @@
-# Omnium Studio en het bitemporele register
+<p align="center">
+  <img src="bitemp_register_v06/web/omnium-studio/assets/og-image.png" alt="Omnium Studio — wat je modelleert, werkt" width="720">
+</p>
 
-Deze repository bevat de ontwikkeling van een proof of concept voor een
-**bitemporeel register** tot een kleine, modelgedreven **online IDE**. De
-actieve ontwikkelversie staat in
-[`bitemp_register_v06/`](bitemp_register_v06/README.md). De eerdere versies v01 tot en met v05 staan in een apart archief; zie
-[`historie/`](historie/README.md).
+# Omnium Studio
 
-De kern is nog steeds dezelfde: één expliciet informatiemodel stuurt niet
-alleen de opslag aan, maar ook API's, regels, processen, berichten, formulieren
-en visualisaties. De werkbank waarin die modellen worden gemaakt en met elkaar
-worden verbonden heet **Omnium Studio**.
+> **In English.** *What you model, runs.* Omnium Studio is an open-source, model-driven workbench
+> where what you model also runs. Your information model becomes a running **bitemporal
+> register**, with REST, GraphQL and OpenAPI. Your process and decision models (BPMN, DMN) become
+> the processes, decision tables and forms you deploy to your case and process platform. You
+> model data, processes, rules, APIs and access policy in one place, in the languages you already
+> use (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI and more), and take your models with you in the
+> exchange format of each standard. Aimed at Dutch government (Common Ground); a research and
+> development environment, not yet a production platform. The documentation is in Dutch.
 
-> **Status:** dit is een breed proof of concept en een onderzoeksomgeving, geen
-> productieplatform. Het bitemporele register, het V3-modelformaat, de
-> MetaRegistry, REST/GraphQL-generatie en verschillende editors werken. Een
-> aantal modelprofielen en koppelingen is nog preview. ArchiMate Exchange-import
-> bestaat; export en volledige Archi-/XMI-roundtrips staan nog op de roadmap.
+**Wat je modelleert, werkt.** Register en API's uit je informatiemodel. Processen, regels en
+formulieren uit BPMN en DMN.
 
-Begin als nieuwe lezer met de [walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md).
-De [integrale review van 30 september 2026](bitemp_register_v06/docs/reviews/2026-09-30-omnium-integrale-review.md)
-beschrijft de huidige beperkingen, testresultaten en voorgestelde prioriteiten.
+Omnium Studio is een open-source, modelgedreven werkbank waarin wat je modelleert ook werkt. Uit
+je informatiemodel volgt een draaiend **bitemporeel register**, met REST, GraphQL en OpenAPI. Uit
+je proces- en beslismodellen (BPMN, DMN) volgen de processen, beslistabellen en formulieren die je
+uitrolt naar je zaak- en procesplatform. Je modelleert gegevens, processen, regels, API's en
+toegangsbeleid op één plek en in samenhang, in de talen die je al gebruikt (UML, MIM, ArchiMate,
+BPMN, DMN, OpenAPI en meer), zodat ze niet uit elkaar lopen. Je modellen blijven van jou: ze gaan
+in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
 
-## Van register-POC naar modelleeromgeving
+- **Website:** [omnium-ide.nl](https://omnium-ide.nl/)
+- **De werkbank zelf:** [app.omnium-ide.nl](https://app.omnium-ide.nl/) (toegang op uitnodiging)
+- **Eerste kennismaking:** de [walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md)
 
-Het project begon met de vraag hoe gegevens zodanig kunnen worden vastgelegd
-dat zowel hun **registratiegeschiedenis** als hun **geldigheid in de
-werkelijkheid** opvraagbaar blijft. Het register gebruikt daarvoor twee
-tijdsdimensies:
+> **Status:** Omnium is een onderzoeks- en ontwikkelomgeving en nog geen productieplatform.
+> Het register, de API's uit het model en de werkbank werken; een deel van de modeltalen en
+> koppelingen is nog in opbouw. De code valt onder de EUPL-1.2 en draait met Docker Compose op je
+> eigen server. De
+> [integrale review van 30 september 2026](bitemp_register_v06/docs/reviews/2026-09-30-omnium-integrale-review.md)
+> beschrijft de beperkingen van dat moment.
 
-- **formele tijd**: wanneer werd iets geregistreerd, gecorrigeerd of afgevoerd;
-- **materiële tijd**: vanaf en tot wanneer geldt het gegeven in de werkelijkheid.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png">
+  <img src="bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht-licht.png" alt="Omnium Studio: het gegevensmodel van een demo-gemeente in de werkbank, met projectboom, diagram en eigenschappen">
+</picture>
 
-Commando's leggen registraties en wijzigingen vast; query's reconstrueren de
-gewenste toestand op een formeel tijdstip. Dat sluit aan op een
-CQRS-benadering: schrijven bewaart de betekenisvolle registratiehandeling en
-lezen levert een daarvan afgeleide toestand. Generiek materieel queryen is nog
-vervolgwerk; ook consistente samengestelde reads staan op de hardeningbacklog.
-Correcties en ongedaanmakingen blijven onderdeel van de audit trail.
+## Wat kun je ermee
 
-De gegevensdefinitie kwam aanvankelijk uit een aangevuld UML-klassediagram: een
-dun profiel boven op UML met concretere concepten voor **entiteit**,
-**gegevenselement**, **relatie**, **referentielijst** en
-**referentielijstitem**, aangevuld met afgeleide velden en validatieregels. In
-dit project heet dat het **canonieke model**.
+| Gebied | Wat het doet |
+|---|---|
+| **Bitemporeel register** | Registreren, corrigeren en ongedaan maken met volledige audit trail. Twee tijdassen: wanneer iets is vastgelegd (formele tijd) en wanneer het in de werkelijkheid geldt (materiële tijd). Tijdreizen naar elk formeel peilmoment. |
+| **API's uit het model** | REST, GraphQL en OpenAPI 3.1 worden uit het gegevensmodel afgeleid; er is geen handgeschreven code per entiteit. |
+| **Modelleren** | Een projectboom met diagrammen in de talen die je al gebruikt: het canonieke gegevensmodel, UML, MIM, ERD, ArchiMate, SysML, BPMN, DMN, CMMN, OpenAPI, GraphQL, XSD/WSDL, SHACL en gedragsdiagrammen. Eigen talen maak je met de profiel-ontwerper. |
+| **Processen en regels** | BPMN-processen en DMN-beslissingen, gekoppeld aan velden en berichten uit het gegevensmodel. |
+| **Formulieren en weergaven** | Formulieren, lijsten en publicatiepagina's zijn zelf gegevens in het register, met een bibliotheek van invoer- en weergavevormen. |
+| **Toegang** | Toegangsregels in gecontroleerd Nederlands (Toegangsspraak), gecontroleerd tegen het model, uit te wisselen als ODRL, en afdwingbaar op het leespad van de API. |
+| **Transformaties** | Afbeeldingen tussen modeltalen, bijvoorbeeld OpenAPI naar het canonieke model, of het canonieke model naar GraphQL. De verbanden tussen de modellen blijven zichtbaar. |
+| **Open standaarden in en uit** | Import en export in het uitwisselformaat van de standaard zelf: ArchiMate Model Exchange, BPMN 2.0 XML, DMN XML, OpenAPI, GraphQL SDL, SHACL (Turtle) en ODRL (JSON-LD). De terugreis via pakketten als Archi is nog niet in die pakketten zelf beproefd. |
+| **Koppelingen** | Een render-API die diagrammen als SVG levert, en een MCP-server waarmee een AI-assistent modellen kan lezen en bewerken. |
 
-Vervolgens werd dat model de directe bron voor meer dan alleen tabellen:
+## Hoe het werkt
 
-- dynamische REST- en GraphQL-API's en OpenAPI-documentatie;
-- invoer- en uitvoergegevens van DMN-beslissingen;
-- gegevens in BPMN-events, in het bijzonder messages en signals;
-- schema-gedreven invoer, validatie, referentielijsten en formulieren;
-- codegeneratie, diagrammen, tijdlijnen en andere visualisaties.
+### Het algemene mechanisme: talen, modellen en afbeeldingen
 
-Om meerdere modelsoorten op dezelfde manier te kunnen beschrijven is een
-**metametamodel (MMM)** toegevoegd. Daardoor is de diagrammotor niet meer
-gebonden aan één UML-profiel: een profiel definieert zelf zijn elementtypen,
-relaties, eigenschappen, vormen en regels. Dezelfde motor ondersteunt nu onder
-meer het canonieke model, UML, MIM, OpenAPI, ERD, ArchiMate, SysML, BPMN, DMN,
-CMMN, state machines, activity-, sequence- en use-casediagrammen. Met de
-profiel-editor en profiel-ontwerper kunnen ook eigen modelprofielen worden
-gemaakt.
+Het plaatje hieronder is een kruis. **Van boven naar beneden** lopen de vier niveaus waarop
+Omnium werkt: het metametamodel legt vast hoe je een modeltaal beschrijft, een modeltaal (UML,
+BPMN, ArchiMate, …) is zo'n beschrijving, een model is wat jij in die taal maakt, en de gegevens
+in een register dat een model uitvoert zijn het laagste niveau. Omdat elke taal op dezelfde
+manier beschreven is, tekent één diagrammotor ze allemaal.
 
-Dat maakt v06 feitelijk een compacte online IDE: **Omnium Studio** brengt
-modelleren, projectstructuur, modelprofielen, API's, beslissingen, processen,
-berichten, formulieren, registerinhoud en beheer bijeen in één werkbank.
+**Van links naar rechts**, op het niveau van de modellen, loopt wat er met een model gebeurt:
+het komt binnen, wordt omgezet en gaat naar buiten. Dat zijn drie keer hetzelfde soort stap: een
+afbeelding tussen twee talen.
 
-## Eén model als verbindende laag
+```mermaid
+flowchart TB
+    subgraph M3["M3 · metametamodel"]
+        MMM["Hoe je een modeltaal beschrijft"]
+    end
+    subgraph M2["M2 · modeltalen"]
+        Talen["UML · MIM · ArchiMate · BPMN · DMN · OpenAPI · meer"]
+    end
+    subgraph M1["M1 · modellen"]
+        direction LR
+        Bron["Extern formaat<br/>ArchiMate Exchange · BPMN XML<br/>DMN XML · OpenAPI · Turtle"]
+        A["Model<br/>in taal A"]
+        B["Model<br/>in taal B"]
+        Doel["Extern formaat<br/>of andere uitvoer<br/>XML · JSON · Turtle · code"]
+        Bron -->|import| A
+        A -->|transformatie| B
+        B -->|export| Doel
+    end
+    subgraph M0["M0 · gegevens"]
+        Data["Wat er in een register staat dat een model uitvoert"]
+    end
+    M3 -->|beschrijft| M2
+    M2 -->|taal van| M1
+    M1 -->|uitgevoerd als| M0
+```
+
+- **Import** leest een extern formaat in als model, in de taal die bij dat formaat hoort.
+- **Transformatie** maakt van een model in de ene taal een model in een andere, bijvoorbeeld van
+  OpenAPI naar het canonieke gegevensmodel of van het canonieke model naar SHACL. De verbanden
+  tussen bron en doel blijven bewaard, zodat je kunt nagaan wat waaruit is voortgekomen.
+- **Export** schrijft een model weg, in het uitwisselformaat van de standaard of als iets anders
+  dat uit het model volgt.
+
+Een nieuwe taal of een nieuw formaat toevoegen is daardoor een beschrijving plus een afbeelding,
+geen aanpassing van de motor. Zie [transformaties](bitemp_register_v06/docs/TRANSFORMATIES.md).
+
+### Een bijzonder geval: van canoniek model naar draaiend register
+
+Het **canonieke model** is de taal voor gegevens: entiteiten, gegevenselementen, relaties,
+referentielijsten en de twee tijdassen. De keten van dat model naar een draaiend register is een
+toepassing van hetzelfde mechanisme, met als uitvoer geen bestand maar een werkende dienst.
 
 ```mermaid
 flowchart LR
-	MMM[Metametamodel] --> Profielen[Modelprofielen]
-	Profielen --> Canoniek[Canoniek model]
-	Profielen --> Overige[UML · ArchiMate · SysML · BPMN · DMN · meer]
-
-	Canoniek --> Registry[MetaRegistry en V3 JSON]
-	Registry --> Opslag[(Bitemporeel register)]
-	Registry --> REST[REST + OpenAPI 3.1]
-	Registry --> GraphQL[GraphQL]
-	Registry --> DMN[DMN input/output]
-	Registry --> BPMN[BPMN messages/signals]
-	Registry --> Forms[Formulieren]
-	Registry --> Viz[Diagrammen en visualisaties]
+    Canoniek["Canoniek model"] -->|"publiceren en genereren"| Registry["MetaRegistry en V3 JSON"]
+    Registry --> Opslag[("Bitemporeel register")]
+    Registry --> REST["REST + OpenAPI 3.1"]
+    Registry --> GraphQL["GraphQL"]
+    Registry --> Forms["Formulieren"]
+    Registry --> DMN["Invoer en uitvoer van DMN-beslissingen"]
+    Registry --> BPMN["Gegevens in BPMN-berichten"]
+    Registry --> Viz["Diagrammen en visualisaties"]
 ```
 
-V3 JSON is het platformonafhankelijke uitwisselformaat van het canonieke
-model. In de draaiende Go-applicatie is de **MetaRegistry** de runtimebron voor
-typen en hun gedrag. Generieke handlers, routes, GraphQL, OpenAPI, codegen en
-de schema-gedreven frontend lezen uit diezelfde metadata. Voor geversioneerde
-inhoud gebruikt v06 het **Hub + `_Data`-patroon**: een stabiel associatief
-anker, geversioneerde inhoud en afzonderlijke materiële aanvang/einde-plumbing.
+V3 JSON is het uitwisselformaat van het canonieke model. In de draaiende applicatie is de
+**MetaRegistry** de bron voor typen en hun gedrag: routes, GraphQL, OpenAPI, codegeneratie en de
+frontend lezen uit dezelfde metadata.
 
-## Wat Omnium Studio demonstreert
+Proces- en beslismodellen volgen dezelfde weg met een ander eindpunt: BPMN-processen,
+DMN-beslistabellen en formulieren worden geëxporteerd en uitgerold naar een zaak- en
+procesplatform, waar ze draaien.
 
-| Gebied | Mogelijkheden | Stand |
-|---|---|---|
-| Bitemporeel register | registreren, corrigeren, ongedaan maken, formeel tijdreizen en materiële aanvang/einde | werkend POC; generiek materieel queryen en read-consistentie nog open |
-| Canoniek model | entiteiten, gegevenselementen, relaties, referentielijsten, afleidingen en validatie | werkend |
-| Modelgedreven API | dynamische REST-routes, GraphQL en OpenAPI 3.1 vanuit de MetaRegistry | werkend |
-| Omnium Studio | projectbrowser, diagramtabs, inspectors, activiteiten, import/export en publicatie | werkend/doorontwikkeld |
-| Profielen via MMM | declaratieve diagrammotor en zelf te definiëren modelprofielen | preview |
-| Standaardnotaties | UML, MIM, OAS, ERD, ArchiMate, SysML, BPMN, DMN, CMMN en gedragsdiagrammen | per profiel actief of preview |
-| Beslissingen en processen | DMN-tabellen/DRD en BPMN-processen, gekoppeld aan modelvelden en berichttypen | werkend POC |
-| Formulieren | schema-gedreven formulieren, bitemporele formulierdefinities en visuele formuliereditor | werkend POC |
-| Toegangsspraak | klare-taal toegangsregels, modelcontrole, diagramprojectie en ODRL JSON-LD-export | werkend prototype |
-| Interoperabiliteit | V3 JSON, OpenAPI JSON/YAML, BPMN XML, DMN XML en enkele profielspecifieke imports | gedeeltelijk |
+## Zelf draaien
 
-### Toegangsspraak en ODRL
-
-De activiteit **Toegangverlening** voegt een gecontroleerde Nederlandse taal
-toe voor toegangsbeleid: wie mag welke gegevens voor welke handeling gebruiken,
-onder welke voorwaarden en verplichtingen. De editor parseert en controleert
-die tekst tegen het canonieke model, visualiseert regels als model en
-projecteert ze naar ODRL JSON-LD. Dit werk sluit aan op FTV en het Register
-Toegangsbeleid. Een runtime PDP, identiteitsbeheer en volledige vertaling naar
-bijvoorbeeld Rego of Cedar zijn nadrukkelijk vervolgwerk.
-
-### Formulierdefinities
-
-Formulieren worden uit modelmetadata opgebouwd, maar kunnen ook een eigen
-definitie voor indeling, groepen, labels, voorwaardelijkheid en herhaling
-krijgen. Die formulierdefinities kunnen zelf bitemporeel in het register worden
-vastgelegd. Als demonstratie van de profielarchitectuur is dezelfde definitie
-ook als diagramprofiel te bekijken en te bewerken.
-
-## Architectuurmodellen
-
-De architectuur is in meerdere, bewust overlappende vormen vastgelegd:
-
-- [architectuuroverzicht en leeswijzer](bitemp_register_v06/docs/diagrammen/architectuur-overzicht.md);
-- [ArchiMate Exchange-model](bitemp_register_v06/docs/diagrammen/omnium-studio-architectuur.archimate.xml), te importeren in Archi;
-- [Mermaid-architectuurdiagrammen](bitemp_register_v06/docs/diagrammen/omnium-studio-architectuur.mmd), bruikbaar als documentatie en invoer voor de Mermaid-import;
-- [PlantUML UML-diagrammen](bitemp_register_v06/docs/diagrammen/omnium-studio-architectuur.puml), met component-, deployment- en sequencediagrammen.
-
-De eigen ArchiMate-profielactiviteit kan ArchiMate modelleren en de geïntegreerde
-modelleeromgeving heeft inmiddels een ArchiMate Exchange-import met adaptertests.
-Exchange-export en de volledige terugreis via Archi zijn nog vervolgwerk. XMI
-import/export is eveneens nog niet compleet; voor UML zijn Mermaid en PlantUML
-op dit moment de transparantere bronformaten.
-
-## Begin hier
-
-| Onderwerp | Documentatie |
-|---|---|
-| Omnium Studio | [`docs/STUDIO.md`](bitemp_register_v06/docs/STUDIO.md) |
-| Studio-diagrammotor en profielen | [`docs/STUDIO-05-verslag.md`](bitemp_register_v06/docs/STUDIO-05-verslag.md) |
-| Stand van de modelnotaties | [`docs/plans/2026-07-29 Overdracht Notaties — diagramprofielen (status).md`](bitemp_register_v06/docs/plans/2026-07-29%20Overdracht%20Notaties%20%E2%80%94%20diagramprofielen%20%28status%29.md) |
-| Canoniek V3-model en codegen | [`docs/CODEGEN.md`](bitemp_register_v06/docs/CODEGEN.md) |
-| Hub + `_Data`-patroon | [`ONTWERP_DATA_PATTERN.md`](bitemp_register_v06/ONTWERP_DATA_PATTERN.md) |
-| Bitemporele registratiepatronen | [`docs/registratie-patronen.md`](bitemp_register_v06/docs/registratie-patronen.md) |
-| GraphQL | [`GRAPHQL.md`](bitemp_register_v06/GRAPHQL.md) |
-| OpenAPI 3.1 | [`docs/OPENAPI.md`](bitemp_register_v06/docs/OPENAPI.md) |
-| IDE en V3 import/export | [`docs/IDE.md`](bitemp_register_v06/docs/IDE.md) |
-| Visuele formulieren | [`docs/plans/2026-07-25 Overdracht Formulieren (laptop).md`](bitemp_register_v06/docs/plans/2026-07-25%20Overdracht%20Formulieren%20%28laptop%29.md) |
-| Toegangsspraak en ODRL | [`docs/TOEGANGSSPRAAK.md`](bitemp_register_v06/docs/TOEGANGSSPRAAK.md) |
-| Devloop en self-rebuild | [`docs/DEVLOOP.md`](bitemp_register_v06/docs/DEVLOOP.md) |
-| Docker en deployment | [`docker.md`](bitemp_register_v06/docker.md) |
-| Backlog | [`docs/BACKLOG.md`](bitemp_register_v06/docs/BACKLOG.md) |
-
-## Lokaal draaien
-
-Voor de actieve versie zijn Go, Node.js en PostgreSQL nodig. De repository bevat
-ook meerdere Docker Compose-profielen.
+Met Docker (API, database en bestandsopslag in één keer):
 
 ```sh
-# API, standaard op http://localhost:8082
 cd bitemp_register_v06
+docker compose -f docker-compose.devloop.yml up --build
+```
+
+De API luistert dan op `http://localhost:8182`; de werkbank staat op
+`http://localhost:8182/viz/react/studio.html`.
+
+Zonder Docker heb je Go, Node.js en PostgreSQL nodig. Gebruik een eigen, lege
+ontwikkeldatabase: de API maakt bij het starten tabellen aan.
+
+```sh
+# API, op http://localhost:8082
+cd bitemp_register_v06
+cp .env.example .env      # vul de database-instellingen in
 go run .
 
 # frontend, in een tweede terminal
 cd bitemp_register_v06/web/vite
-npm install
-npm run dev -- --host
+npm ci
+npm run dev
 ```
 
-Belangrijke lokale ingangen:
+Open daarna `http://localhost:5174/viz/react/studio.html`. De stappen staan uitgebreider in de
+[walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md) en de
+[README van de codebase](bitemp_register_v06/README.md).
 
-| Functie | URL |
+## Waar staat wat
+
+| Map | Inhoud |
 |---|---|
-| Omnium Studio | `http://localhost:8082/viz/react/studio.html` |
-| Registervisualisatie | `http://localhost:8082/viz/react/` |
-| GraphiQL | `http://localhost:8082/graphql` |
-| Swagger UI | `http://localhost:8082/swagger` |
-| ReDoc | `http://localhost:8082/redoc` |
-| OpenAPI | `http://localhost:8082/openapi.json` |
-
-Zie voor de volledige ontwikkelcyclus, publicatie, codegeneratie en herstelpaden
-de [devloop-handleiding](bitemp_register_v06/docs/DEVLOOP.md).
-
-## Repository-indeling
-
-| Map | Rol |
-|---|---|
-| [`bitemp_register_v06/`](bitemp_register_v06/) | actieve codebase en documentatie van Omnium Studio en het register |
-| [`historie/`](historie/README.md) | het begin van het project (het bitemporele patroon in SQL) en de verwijzing naar het archief met v01–v05 |
+| [`bitemp_register_v06/`](bitemp_register_v06/) | de codebase: het register en de API (Go), de werkbank (`web/vite`), de render-dienst, de MCP-server en alle documentatie (`docs/`) |
+| [`historie/`](historie/README.md) | het begin van het project: het bitemporele patroon in SQL, en de verwijzing naar het archief met de versies v01–v05 |
 | [`bronmateriaal/`](bronmateriaal/) | bronmateriaal en referentiedocumenten (BRP) |
 
-Nieuwe ontwikkeling hoort in `bitemp_register_v06/`.
+De mapnaam `bitemp_register_v06` is historisch: het is de zesde versie van wat begon als een
+bitemporeel register en uitgroeide tot de werkbank.
+
+## Verder lezen
+
+| Je wilt | Lees |
+|---|---|
+| begrijpen wat je voor je hebt | [walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md) |
+| de werkbank leren kennen | [Studio](bitemp_register_v06/docs/STUDIO.md) |
+| het register en de twee tijdassen begrijpen | [registratiepatronen](bitemp_register_v06/docs/registratie-patronen.md) en het [Hub + `_Data`-patroon](bitemp_register_v06/docs/ONTWERP_DATA_PATTERN.md) |
+| de API gebruiken | [API-referentie](bitemp_register_v06/docs/API_REFERENCE.md), [GraphQL](bitemp_register_v06/docs/GRAPHQL.md), [OpenAPI](bitemp_register_v06/docs/OPENAPI.md) |
+| van model naar draaiend register | [codegeneratie](bitemp_register_v06/docs/CODEGEN.md) en de [devloop](bitemp_register_v06/docs/DEVLOOP.md) |
+| toegangsbeleid schrijven | [Toegangsspraak](bitemp_register_v06/docs/TOEGANGSSPRAAK.md) |
+| modellen omzetten tussen talen | [transformaties](bitemp_register_v06/docs/TRANSFORMATIES.md) |
+| de architectuur en de besluiten zien | [architectuur](bitemp_register_v06/docs/architectuur/README.md) en de [ADR's](bitemp_register_v06/docs/architectuur/adr/) |
+| het zelf hosten | [Docker](bitemp_register_v06/docs/docker.md) en [VPS-uitrol](bitemp_register_v06/docs/VPS_DEPLOYMENT.md) |
+| alle documentatie op een rij | [wegwijzer](bitemp_register_v06/docs/README.md) |
+| weten wat er nog open staat | [backlog](bitemp_register_v06/docs/BACKLOG.md) |
+| weten hoe het zo gegroeid is | [historie](historie/README.md) |
+
+De map `docs/ai-chats/` bevat het werkjournaal: transcripten en samenvattingen van de
+AI-sessies waarin veel ontwerpkeuzes zijn gemaakt. Dat is achtergrond, geen handleiding.
+
+## Licentie
+
+[EUPL-1.2](LICENSE). Onderdelen van derden houden hun eigen licentie.

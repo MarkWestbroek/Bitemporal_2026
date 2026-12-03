@@ -46,7 +46,7 @@ In v06 is het **Hub + _Data** patroon geïntroduceerd, een wezenlijk verschil me
 
 Alle `opvoer`/`afvoer` waarden zijn **afgeleid** uit wijzigingen + registratie; ze worden nooit direct opgeslagen.
 
-Zie `ONTWERP_DATA_PATTERN.md` voor het volledige ontwerp.
+Zie `docs/ONTWERP_DATA_PATTERN.md` voor het volledige ontwerp.
 
 ### Representatietypes
 
@@ -390,10 +390,10 @@ Er zijn VS Code tasks gedefinieerd voor build, test, coverage en devloop (zie `.
 | `docs/dynamische-graphql-laag.md`    | GraphQL-laag implementatie                      |
 | `docs/3D_UNIVERSUM.md`              | 3D visualisatie                                 |
 | `docs/frontend-viz-design.md`        | Frontend visualisatie-ontwerp                   |
-| `ONTWERP_DATA_PATTERN.md`           | Hub + _Data patroon                             |
-| `afgeleide-velden.md`               | Afgeleide velden ontwerp                        |
-| `materiele_tijd.md`                  | Materiële tijdsplumbing                         |
-| `GRAPHQL.md`                         | GraphQL overzicht                               |
+| `docs/ONTWERP_DATA_PATTERN.md`         | Hub + _Data patroon                             |
+| `docs/afgeleide-velden.md`               | Afgeleide velden ontwerp                        |
+| `docs/materiele_tijd.md`                  | Materiële tijdsplumbing                         |
+| `docs/GRAPHQL.md`                         | GraphQL overzicht                               |
 | `RELEASE.md`                         | Release notes                                   |
 | `uml-editor/README.md`             | UML-editor features en gebruik                  |
 | `autoriseren/autoriseren.md`        | Autorisatie-ontwerp (PBAC)                      |

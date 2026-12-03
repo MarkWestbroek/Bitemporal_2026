@@ -589,6 +589,19 @@ te wijzigen.
 > zodra er iets verborgen is. Een nieuwe taal deel je in door haar id in een set in `PROFIELSETS` te
 > zetten; zonder indeling valt ze in *Ontwerper*. E2E `85-studio-profielsets.spec.js`.
 >
+> **Profielsets bij het account (2026-12-03, stap 4; vraagt api 0.38.0):** de server bewaart per
+> account een vrij object `voorkeuren`; de keuze van talen staat erin als `profielkeuze`. De
+> inlogstatus geeft het mee (`AuthContext`: `gebruiker.voorkeuren`), en `profielsets.js`
+> (`neemServerVoorkeuren`) maakt de server dan de bron; een wijziging gaat terug met
+> `PUT /api/auth/voorkeuren` (andere sleutels blijven staan). De browser houdt een kopie. Een keuze
+> die iemand al in de browser had van vóór de server ze bewaarde, gaat één keer mee. Mislukt het
+> bewaren (offline, of `naam@instantie` op een centrale: 409), dan geldt de keuze in deze browser.
+> Met een api zonder `voorkeuren` blijft alles zoals in stap 1 en verschijnt er niets in
+> *Gebruikers*. De beheerder stelt in *Gebruikers* de sets in (`TalenKeuze.jsx`): bij aanmaken en
+> uitnodigen (standaard Gegevens en Processen en regels) en per gebruiker met *Talen…*
+> (`PUT /api/gebruikers/:id/voorkeuren`). Het geldt voor de gebruiker bij de volgende keer inloggen
+> of herladen. Bestaande accounts houden alle talen.
+>
 > **Consolidatie fase 3 v0 (2026-07-12) — vrije mappen + bewerkbare
 > profielstijl:** de Modelleren-browser heeft nu een **vrije mappenboom**
 > (Sparx-principe: de indeling is van de gebruiker) — mappen maken/nesten,

@@ -58,6 +58,8 @@ export function AuthProvider({ children }) {
           gebruikersnaam: data.gebruikersnaam,
           rol: data.rol,
           email: data.email,
+          // Studio-voorkeuren van het account (api 0.38.0); afwezig bij een oudere api.
+          voorkeuren: data.voorkeuren,
         });
       } else {
         setGebruiker(null);

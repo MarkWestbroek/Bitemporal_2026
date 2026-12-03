@@ -13,7 +13,19 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { AuthContext } from "../context/AuthContext.jsx";
 import { isBeheerder } from "../shared/rollen.js";
-import { abonneerOpProfielkeuze, profielkeuze, profielkeuzeVersie, zetProfielGebruiker } from "./profielsets.js";
+import { abonneerOpProfielkeuze, profielkeuze, profielkeuzeVersie, zetProfielGebruiker, neemServerVoorkeuren, zetVoorkeurenZender } from "./profielsets.js";
+import { apiBase } from "../shared/apiBase.js";
+
+// De keuze van talen gaat naar het account op de server (api 0.38.0; profielsets.js).
+zetVoorkeurenZender(async (voorkeuren) => {
+  const res = await fetch(`${apiBase()}/api/auth/voorkeuren`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ voorkeuren }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+});
 import { abonneerOpProfieltypen, getProfieltypen, profieltypenVersie } from "./profieltypeRegistry.js";
 import { profielInGebruik } from "./beheerZichtRegels.js";
 
@@ -31,9 +43,11 @@ export function useBeheerZicht() {
 export function useProfielkeuze() {
   const auth = useContext(AuthContext);
   const naam = auth?.gebruiker?.gebruikersnaam || "";
+  const vanServer = auth?.gebruiker?.voorkeuren;
   useEffect(() => {
     zetProfielGebruiker(naam);
-  }, [naam]);
+    neemServerVoorkeuren(vanServer);
+  }, [naam, vanServer]);
   useSyncExternalStore(abonneerOpProfielkeuze, profielkeuzeVersie);
   return profielkeuze();
 }

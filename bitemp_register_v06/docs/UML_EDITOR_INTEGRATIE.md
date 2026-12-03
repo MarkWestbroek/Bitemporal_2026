@@ -10,7 +10,7 @@
 > Git-subtree-integratie. Padverwijzingen naar `uml-editor/...` lezen tegenwoordig
 > als `web/vite/src/umleditor/...`.
 >
-> Zie ook [`docs/ASOC.md`](docs/ASOC.md) voor de single-source-of-truth regel
+> Zie ook [`docs/ASOC.md`](ASOC.md) voor de single-source-of-truth regel
 > die bepaalt of een relatie als associatieklasse (ASOC) of collapsed wordt
 > getekend.
 
@@ -206,7 +206,7 @@ Als je editor en API op elkaar wilt afstemmen:
 
 ## Relevante bestanden
 
-- `bitemp_register_v06/UML_EDITOR_INTEGRATIE.md`
+- `bitemp_register_v06/docs/UML_EDITOR_INTEGRATIE.md`
 - `bitemp_register_v06/uml-editor/README.md`
 - `bitemp_register_v06/web/vite/README.md`
 - `bitemp_register_v06/web/vite/vite.config.js`

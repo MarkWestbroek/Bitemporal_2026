@@ -13,7 +13,7 @@
  * - **Zonder keuze verandert er niets**: geen keuze = alle talen.
  *
  * Dit bestand is zuiver (geen React), dus testbaar in node. De keuze staat in localStorage, per
- * gebruikersnaam; de voorinstelling door de beheerder op de server is stap 3 en 4 van het plan.
+ * gebruikersnaam, en met api 0.38.0 of nieuwer ook bij het account op de server (onderaan).
  */
 
 /**
@@ -154,6 +154,8 @@ export function zetProfielGebruiker(gebruikersnaam) {
   const naam = String(gebruikersnaam || "");
   if (naam === _gebruiker) return;
   _gebruiker = naam;
+  _serverVoorkeuren = null;
+  _genomen = undefined;
   laad();
   meld();
 }
@@ -172,6 +174,7 @@ export function zetProfielkeuze(keuze) {
   } catch {
     /* geen opslag: de keuze geldt tot de pagina sluit */
   }
+  stuur();
   meld();
 }
 
@@ -184,4 +187,91 @@ export function abonneerOpProfielkeuze(fn) {
 /** Snapshot voor useSyncExternalStore. */
 export function profielkeuzeVersie() {
   return _versie;
+}
+
+// ── De keuze bij het account op de server (stap 3 en 4 van het plan; api 0.38.0) ─────────────
+//
+// De server bewaart per account een vrij object `voorkeuren`; de keuze van talen staat erin als
+// `profielkeuze`. Met een api die dat kent is de server de bron (zo kan de beheerder voorinstellen
+// en reist de keuze mee naar een ander apparaat); de browser houdt een kopie voor als de server
+// niet antwoordt. Met een oudere api (geen `voorkeuren` in de inlogstatus) blijft alles in de
+// browser, zoals in stap 1.
+
+/** @type {Record<string, any>|null} het object van de server, of null = de server kent het niet */
+let _serverVoorkeuren = null;
+/** @type {((voorkeuren: Record<string, any>) => Promise<any>)|null} */
+let _zender = null;
+/** Het laatst verwerkte antwoord van de server (op identiteit). */
+let _genomen;
+
+const VLAG = "studio05-profielkeuze-server";
+const vlagSleutel = () => (_gebruiker ? `${VLAG}:${_gebruiker}` : VLAG);
+
+/** Hoe de keuze naar de server gaat (PUT /api/auth/voorkeuren); gezet door beheerZicht.js. */
+export function zetVoorkeurenZender(fn) {
+  _zender = fn;
+}
+
+/** `voorkeuren` met deze keuze erin; de andere sleutels blijven staan. Zuiver. */
+export function voorkeurenMetKeuze(voorkeuren, keuze) {
+  const { profielkeuze: _weg, ...rest } = voorkeuren && typeof voorkeuren === "object" ? voorkeuren : {};
+  const k = keuze ? leesKeuze(keuze) : null;
+  return k ? { ...rest, profielkeuze: k } : rest;
+}
+
+function stuur() {
+  if (!_serverVoorkeuren || !_zender) return;
+  _serverVoorkeuren = voorkeurenMetKeuze(_serverVoorkeuren, _keuze);
+  // Mislukt het (offline, of naam@instantie op een centrale: 409), dan geldt de keuze in deze browser.
+  Promise.resolve()
+    .then(() => _zender?.(_serverVoorkeuren || {}))
+    .catch(() => {});
+}
+
+/**
+ * De voorkeuren uit de inlogstatus. `undefined` = een api die ze niet kent: niets doen.
+ * Anders is de server de bron, met één uitzondering: wie in deze browser al een keuze had van vóór
+ * de server ze bewaarde, en op de server nog niets heeft staan, neemt die keuze één keer mee.
+ * @param {Record<string, any>|undefined|null} voorkeuren
+ */
+export function neemServerVoorkeuren(voorkeuren) {
+  // Eén keer per antwoord van de server: de inlogstatus blijft hetzelfde object zolang er niet
+  // opnieuw is ingelogd, en mag een keuze van daarna niet terugdraaien.
+  if (voorkeuren === _genomen) return;
+  _genomen = voorkeuren;
+  if (voorkeuren === undefined || voorkeuren === null || typeof voorkeuren !== "object") {
+    _serverVoorkeuren = null;
+    return;
+  }
+  _serverVoorkeuren = { ...voorkeuren };
+  const vanServer = leesKeuze(voorkeuren.profielkeuze);
+  let gezien = false;
+  try {
+    gezien = opslag()?.getItem(vlagSleutel()) === "1";
+    opslag()?.setItem(vlagSleutel(), "1");
+  } catch {
+    /* geen opslag */
+  }
+  if (!vanServer && _keuze && !gezien) {
+    stuur();
+    return;
+  }
+  const was = JSON.stringify(_keuze);
+  _keuze = vanServer;
+  try {
+    if (_keuze) opslag()?.setItem(sleutel(_gebruiker), JSON.stringify(_keuze));
+    else opslag()?.removeItem(sleutel(_gebruiker));
+  } catch {
+    /* geen opslag */
+  }
+  if (JSON.stringify(_keuze) !== was) meld();
+}
+
+/** Voor tests: de stand terugzetten, met een eigen opslag. */
+export function _herstelVoorTest() {
+  _gebruiker = "";
+  _keuze = null;
+  _serverVoorkeuren = null;
+  _genomen = undefined;
+  _zender = null;
 }

@@ -638,7 +638,7 @@ Een domein dat voorheen bestond wordt niet meer meegenomen.
 
 > **Status:** Het basisdomein `register` kan nooit verwijderd worden. Er is nog geen flow in de frontend voor het verwijderen van een domein. Dit staat op de backlog als **DM7** (zie [BACKLOG.md](BACKLOG.md)). Handmatig is het mogelijk door de 7 domeinbestanden en de relevante regels in `datatype_aliases.go` en `metaregistry_plumbing.go` te verwijderen.
 >
-> **Zie ook:** Voor het bouwen van een Docker-image met een **deelverzameling** van domeinen (zonder een domein definitief te verwijderen) bestaat het selectieve-build script `scripts/selectieve-build.ps1`. Dit verplaatst tijdelijk de codegen-bestanden van uitgesloten domeinen en commentarieert hun init-calls uit in `metaregistry_plumbing.go`. Zie [docker.md §2C](../docker.md#2c-selectieve-domeinbuild-deelverzameling-van-modellen).
+> **Zie ook:** Voor het bouwen van een Docker-image met een **deelverzameling** van domeinen (zonder een domein definitief te verwijderen) bestaat het selectieve-build script `scripts/selectieve-build.ps1`. Dit verplaatst tijdelijk de codegen-bestanden van uitgesloten domeinen en commentarieert hun init-calls uit in `metaregistry_plumbing.go`. Zie [docker.md §2C](docker.md#2c-selectieve-domeinbuild-deelverzameling-van-modellen).
 
 ### Rebuild-flow per scenario (visueel)
 

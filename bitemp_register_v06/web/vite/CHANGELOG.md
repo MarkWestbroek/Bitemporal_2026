@@ -2,12 +2,29 @@
 
 Alle noemenswaardige wijzigingen aan de web-frontend (`web/vite/`: Studio-werkbank,
 inhoud-editor, publicatie, IDE). Formaat: [Keep a Changelog](https://keepachangelog.com);
-versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `studio/`).
+versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefix `studio/`).
 
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Talen voorinstellen per account** (03-12, plan "Profielsets", stap 4; vraagt api 0.38.0): de keuze van
+  talen staat nu bij het account op de server en reist mee naar een ander apparaat. De beheerder stelt in
+  *Gebruikers* de sets in: bij aanmaken en uitnodigen (standaard *Gegevens* en *Processen en regels*) en per
+  gebruiker met *Talen…*. De gebruiker kan het zelf blijven wijzigen. Bestaande accounts houden alle talen. Met
+  een oudere api verandert er niets: de keuze blijft in de browser.
+
+## [studio/v0.53.0] — 2026-12-03
+### Toegevoegd
+- **Exporteren naar ArchiMate Exchange, BPMN 2.0 XML en DMN XML** (02-12, OMNIUM-MARKETING;
+  `docs/TRANSFORMATIES.md` §12): in *Modelleren → Transformeren → Exporteren*, zonder e-dienst. Een
+  ArchiMate-model naar ArchiMate Model Exchange (XML), een DMN DRD-model naar DMN XML (het hele DRD met
+  beslistabellen en DMNDI), een BPMN-model naar BPMN 2.0 XML. De BPMN-export is een rondreis: pools, lanes,
+  boundary events, message flows, notities, data en subprocesinhoud komen mee. De uitvoer voor een engine
+  (GZAC-artefacten) is ongewijzigd. In de import: de regelset *BPMN XML → BPMN-profiel* is versie 4 (bewaart
+  `bpmnId`/`bronId` op meer elementen), een BPMNDiagram met alleen subprocesinhoud geeft geen leeg diagram
+  meer, een notitie in een subproces komt op het diagram van dat subproces, en de DMN-lezer leest een
+  association met `sourceRef`/`targetRef` als kind-element.
 - **Talen kiezen (profielsets)** (03-12, plan "Profielsets", stap 1 en 2): in *Studio-instellingen → Talen*
   zet je *Toon alle talen* uit en kies je per set (Gegevens, Processen en regels, Koppelvlakken, Toegang,
   Architectuur, Inrichten, UML uitgebreid, Ontwerper) of per taal wat de Studio je aanbiedt in de boom, op de
@@ -1401,7 +1418,7 @@ tekenaar hieronder (stap 5); zie `RELEASE.md` en `docs/RENDER_API.md`.
   aanvang, met aanvang, einde en het label **nu**; **+ Nieuw voorkomen** legt een opvolger vast
   (de engine geeft het vorige automatisch een einde). Bij tijdprecisie `tijdstip` vul je datum én
   tijd in (RFC 3339 naar de API). Aanvang of einde corrigeren wordt een eigen opvoer op
-  `_Aanvang`/`_Einde`. Zie [`docs/inhoud-editor-technisch.md`](../docs/inhoud-editor-technisch.md) §8b.
+  `_Aanvang`/`_Einde`. Zie [`docs/inhoud-editor-technisch.md`](../../docs/inhoud-editor-technisch.md) §8b.
 - **Tijdprecisie in het canonieke profiel** (27-10, besluit Mark met BACKEND). Naast
   `materieel` op entiteit, gegevenselement en relatie: `tijdprecisie` datum (standaard) of
   tijdstip (aanvang en einde als RFC 3339-tijdstip). V3 → Studio → V3 rondreis (ook in
@@ -1439,13 +1456,13 @@ tekenaar hieronder (stap 5); zie `RELEASE.md` en `docs/RENDER_API.md`.
   `transformatie/openformsSchrijver.js`; de runner `scripts/maak_inrichtingsartefact.mjs` kiest
   op de artefactsoort. Registratie naar Open Object met plaatshouders voor wat per omgeving
   verschilt (objecttype-url en -versie, Objects API-groep); inloggen verplicht op de eerste
-  stapdefinitie. Zie [`docs/TRANSFORMATIES.md`](../docs/TRANSFORMATIES.md) §11.6.
+  stapdefinitie. Zie [`docs/TRANSFORMATIES.md`](../../docs/TRANSFORMATIES.md) §11.6.
 - **Objecttype: overerving en partijen met een rol** (27-10, regelset canoniek-naar-objecttype
   0.2.0). Een subtype (`erft`) geeft één schema met de velden van de ouder; een relatie met eigen
   velden (AanvraagPartij met `partijrol`) wordt een lijst van {partijrol, partij}; velden binnen
   het doel van een relatie zijn niet verplicht; het e-dienstmodel kan namen geven
   (`projectie.namen`). Eerste gebruik: aanvraag v2 en de gehandicaptenparkeerkaart-aanvraag. Zie
-  [`docs/TRANSFORMATIES.md`](../docs/TRANSFORMATIES.md) §11.5.
+  [`docs/TRANSFORMATIES.md`](../../docs/TRANSFORMATIES.md) §11.5.
 - **Inrichting van e-diensten: objecttype uit het canonieke model** (25-10). Een transformatie
   "canoniek model + e-dienst → objecttype (JSON Schema)" voor Open Object, als artefact in de vorm
   van het inrichting-register op Fundament (herkomst, trace per modelknoop, hash = sha256 over
@@ -1453,7 +1470,7 @@ tekenaar hieronder (stap 5); zie `RELEASE.md` en `docs/RENDER_API.md`.
   en met een bestaand artefact vergelijkt. Nieuw in `src/transformatie/`: `v3Graaf.js`
   (samengestelde bron), `jsonSchemaSchrijver.js`, `jcs.js`. De gedeelde datatypen staan als
   snapshot in `testdata/gegevenstypen.json`, bewaakt door een Go-test. Zie
-  [`docs/TRANSFORMATIES.md`](../docs/TRANSFORMATIES.md) §11.
+  [`docs/TRANSFORMATIES.md`](../../docs/TRANSFORMATIES.md) §11.
 
 ## [studio/v0.24.0] — 2026-10-23
 
@@ -2275,7 +2292,7 @@ Samenwerken aan een project, eerste trede: het Studio-project krijgt een naam en
 als geheel naar de server en terug (api 0.11.0). Daaronder ligt de operatielaag die elke
 modelwijziging als benoemde operatie vastlegt (nog niet verzonden). Plus projectboom-fixes uit
 gebruik. Zie `docs/plans/2026-10-07 Projectsync — eenmalig naar de server, daarna operaties als
-events (plan).md` en [`docs/STUDIO.md`](../docs/STUDIO.md) (project op de server, 2026-10-07).
+events (plan).md` en [`docs/STUDIO.md`](../../docs/STUDIO.md) (project op de server, 2026-10-07).
 
 ### Toegevoegd
 - **Project op de server** (07-10): menu *Project* toont de projectnaam en de sync-stand en heeft
@@ -2306,7 +2323,7 @@ events (plan).md` en [`docs/STUDIO.md`](../docs/STUDIO.md) (project op de server
 Canvas-bediening in Omnium Studio: inline hernoemen (ook van velden en relatienamen), een
 verbind-modus vanaf het hele vlak, kaders die hun inhoud meeslepen, en een reeks kleine ergernissen
 uit gebruik. Alleen frontend; api blijft 0.10.0, render-svc 0.1.0. Details per onderdeel in
-[`docs/STUDIO.md`](../docs/STUDIO.md) (canvas-bediening, 2026-10-07) en BACKLOG §31.11.
+[`docs/STUDIO.md`](../../docs/STUDIO.md) (canvas-bediening, 2026-10-07) en BACKLOG §31.11.
 
 ### Toegevoegd
 - **Inline hernoemen** (07-10): op het canvas met **F2**, dubbelklik, of een klik op de naam, op een
@@ -2331,7 +2348,7 @@ uit gebruik. Alleen frontend; api blijft 0.10.0, render-svc 0.1.0. Details per o
   toelichtingen als notities. Roundtrip getest: import → export → import geeft hetzelfde model en
   een tweede export dezelfde tekst. Nieuw in `src/transformatie/`: `modelNaarGraaf.js` (graafbeeld
   van een model als bron voor een regelset) en `mermaidSchrijver.js` (de Mermaid-schrijver). Zie
-  [`docs/TRANSFORMATIES.md`](../docs/TRANSFORMATIES.md) §6.
+  [`docs/TRANSFORMATIES.md`](../../docs/TRANSFORMATIES.md) §6.
 
 ### Gewijzigd
 - Naamloze kleine vormen (begin/eind, gateway) heten in lijsten naar hun type, "(Begin)", niet naar
@@ -2396,7 +2413,7 @@ api 0.9.0 in [`RELEASE.md`](../../RELEASE.md).
   systeemkaders, include/extend/generalisatie; notities worden de toelichting van hun element.
   - Eerste transformatie in de vorm lezer → regelset → toepasser (`src/transformatie/`); de
     afbeelding staat als leesbare regels in `diagramprofielen/usecase/mermaidRegels.js`. Zie
-    [`docs/TRANSFORMATIES.md`](../docs/TRANSFORMATIES.md).
+    [`docs/TRANSFORMATIES.md`](../../docs/TRANSFORMATIES.md).
   - Transformatiepaneel: bij importeren kan de bron ook geplakt worden.
   - Use case-profiel: eigenschap *Toelichting* op actor, use case en systeemkader; een
     systeemkader mag een systeemkader bevatten; een lange actornaam breekt niet meer op de
@@ -2412,7 +2429,7 @@ api 0.9.0 in [`RELEASE.md`](../../RELEASE.md).
 - **SVG-tekenaar voor modeldiagrammen** (30-09): `src/diagramsvg` tekent een V3-model als pure SVG,
   zonder DOM en zonder `<foreignObject>`, met dezelfde mapping en auto-layout als de Studio.
   - De render-API van de backend gebruikt hem via de sidecar `render-svc`; zie
-    [`docs/RENDER_API.md`](../docs/RENDER_API.md).
+    [`docs/RENDER_API.md`](../../docs/RENDER_API.md).
   - Keuze van de weergave: een opgeslagen diagram, één domein of een lijst entiteiten; licht,
     donker of meebewegend met de site via CSS-variabelen. Dezelfde invoer geeft byte-gelijke SVG.
 - **Kaart van Nederland: toetsenbord en zoeken** (28-09).

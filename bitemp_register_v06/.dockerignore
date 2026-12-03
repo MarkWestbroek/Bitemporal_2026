@@ -24,7 +24,6 @@ render-svc/dist
 
 *.md
 !README.md
-!docker.md
 !RELEASE.md
 
 *.tar

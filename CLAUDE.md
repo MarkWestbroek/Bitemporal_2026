@@ -11,12 +11,13 @@ inhoudelijke domein- en architectuurcontext staat in de bestaande instructiebest
 - Lees voor domein/architectuur eerst:
   - `.github/copilot-instructions.md` (bitemporeel model, hub+_Data patroon, tijdreizen, …)
   - `.github/instructions/v06-active.instructions.md`
-  - de meest specifieke `docs/*.md` van het onderdeel waaraan je werkt (bv. `bitemp_register_v06/docs/STUDIO.md`).
+  - de meest specifieke `docs/*.md` van het onderdeel waaraan je werkt (bv. `bitemp_register_v06/docs/STUDIO.md`);
+    `bitemp_register_v06/docs/README.md` is de wegwijzer.
 
 Deze CLAUDE.md vult die aan; het herhaalt ze niet.
 
 **Databasestructuur:** staat in `.github/copilot-instructions.md` (§Domein, §Hub + _Data) en
-`bitemp_register_v06/ONTWERP_DATA_PATTERN.md`. Formele tijd leeft alleen in `wijziging` +
+`bitemp_register_v06/docs/ONTWERP_DATA_PATTERN.md`. Formele tijd leeft alleen in `wijziging` +
 `registratie`, en elke insert (hub, _Data, _Aanvang, _Einde) heeft één eigen wijziging.
 **Hard verwijderen** (alleen lokaal, nooit via een replay) betekent dus: de records, hun
 `wijziging`-rijen en de registraties die dan leeg raken. Controleer eerst op registraties die
@@ -52,7 +53,7 @@ relevante `README.md`. Liefst Nederlands, in lijn met de bestaande docs.
 ## Belangrijke chats archiveren
 
 Bewaar betekenisvolle AI-chats (Copilot én Claude) als markdown in
-`bitemp_register_v06/docs/ai-chats/` (volg `doc/copilot-chats/` als het werk daar speelt):
+`bitemp_register_v06/docs/ai-chats/`:
 
 - **Volledige transcript** → `exports/`, **korte samenvatting** → `summaries/`
   (template: `templates/chat-summary-template.md`).

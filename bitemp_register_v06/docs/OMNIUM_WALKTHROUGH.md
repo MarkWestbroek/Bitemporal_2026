@@ -38,7 +38,7 @@ betekenisvolle mapping expliciet.
    bevat ook historische uitbreidingen; de review geeft de actuele kanttekeningen.
 3. [Architectuuroverzicht](diagrammen/architectuur-overzicht.md): samenhang tussen
    werkbank, modellen, API en opslag.
-4. [Hub + Data](../ONTWERP_DATA_PATTERN.md): alleen nodig als je de registerruntime
+4. [Hub + Data](ONTWERP_DATA_PATTERN.md): alleen nodig als je de registerruntime
    wilt begrijpen. Begin hier niet als je uitsluitend wilt modelleren.
 5. [Codegen](CODEGEN.md) en [devloop](DEVLOOP.md): pas bij publiceren/uitvoeren.
 
@@ -64,7 +64,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Vul lokaal de database- en overige instellingen in volgens het voorbeeldbestand
-en de [deploymentdocumentatie](../docker.md). Deel geen credentials in een issue
+en de [deploymentdocumentatie](docker.md). Deel geen credentials in een issue
 of chatexport. Een demo met auth-uit is geen productieconfiguratie.
 
 Start de API vanuit de v06-map:

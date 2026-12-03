@@ -2,6 +2,50 @@
 
 Hier staat het begin van het project en de weg naar de eerdere versies.
 
+## Van register-POC naar modelleeromgeving
+
+Het project begon met de vraag hoe gegevens zodanig kunnen worden vastgelegd
+dat zowel hun **registratiegeschiedenis** als hun **geldigheid in de
+werkelijkheid** opvraagbaar blijft. Het register gebruikt daarvoor twee
+tijdsdimensies:
+
+- **formele tijd**: wanneer werd iets geregistreerd, gecorrigeerd of afgevoerd;
+- **materiële tijd**: vanaf en tot wanneer geldt het gegeven in de werkelijkheid.
+
+Commando's leggen registraties en wijzigingen vast; query's reconstrueren de
+gewenste toestand op een formeel tijdstip. Dat sluit aan op een
+CQRS-benadering: schrijven bewaart de betekenisvolle registratiehandeling en
+lezen levert een daarvan afgeleide toestand. Generiek materieel queryen is nog
+vervolgwerk; ook consistente samengestelde reads staan op de hardeningbacklog.
+Correcties en ongedaanmakingen blijven onderdeel van de audit trail.
+
+De gegevensdefinitie kwam aanvankelijk uit een aangevuld UML-klassediagram: een
+dun profiel boven op UML met concretere concepten voor **entiteit**,
+**gegevenselement**, **relatie**, **referentielijst** en
+**referentielijstitem**, aangevuld met afgeleide velden en validatieregels. In
+dit project heet dat het **canonieke model**.
+
+Vervolgens werd dat model de directe bron voor meer dan alleen tabellen:
+
+- dynamische REST- en GraphQL-API's en OpenAPI-documentatie;
+- invoer- en uitvoergegevens van DMN-beslissingen;
+- gegevens in BPMN-events, in het bijzonder messages en signals;
+- schema-gedreven invoer, validatie, referentielijsten en formulieren;
+- codegeneratie, diagrammen, tijdlijnen en andere visualisaties.
+
+Om meerdere modelsoorten op dezelfde manier te kunnen beschrijven is een
+**metametamodel (MMM)** toegevoegd. Daardoor is de diagrammotor niet meer
+gebonden aan één UML-profiel: een profiel definieert zelf zijn elementtypen,
+relaties, eigenschappen, vormen en regels. Dezelfde motor ondersteunt nu onder
+meer het canonieke model, UML, MIM, OpenAPI, ERD, ArchiMate, SysML, BPMN, DMN,
+CMMN, state machines, activity-, sequence- en use-casediagrammen. Met de
+profiel-editor en profiel-ontwerper kunnen ook eigen modelprofielen worden
+gemaakt.
+
+Dat maakt v06 feitelijk een compacte online IDE: **Omnium Studio** brengt
+modelleren, projectstructuur, modelprofielen, API's, beslissingen, processen,
+berichten, formulieren, registerinhoud en beheer bijeen in één werkbank.
+
 ## Het begin: het bitemporele patroon in SQL
 
 [`hrv4-sql/`](hrv4-sql/) bevat de SQL waarmee het idee in januari 2026 is uitgeprobeerd, nog zonder
