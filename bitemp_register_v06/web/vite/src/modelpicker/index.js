@@ -2,7 +2,7 @@
  * ModelPicker — herbruikbaar paneel dat het canoniek model toont en
  * veld-referenties (FieldRefs) laat kiezen/slepen.
  *
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md voor de visie
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md voor de visie
  * (driehoek proces – regels – data) en het FieldRef-contract.
  */
 export { default as ModelPicker, FIELDREF_MIME } from "./ModelPicker.jsx";

@@ -9,7 +9,7 @@
  * berichttype is per definitie een view op het metamodel — zo kan data nooit
  * buiten het canoniek model bestaan.
  *
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md (§3, §5).
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md (§3, §5).
  *
  * Datamodel:
  *   Berichttype {

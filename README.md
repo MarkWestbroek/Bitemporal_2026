@@ -3,9 +3,8 @@
 Deze repository bevat de ontwikkeling van een proof of concept voor een
 **bitemporeel register** tot een kleine, modelgedreven **online IDE**. De
 actieve ontwikkelversie staat in
-[`bitemp_register_v06/`](bitemp_register_v06/README.md). De mappen v01 tot en
-met v05 laten de aanloop en eerdere ontwerpkeuzes zien; v05 is alleen nog een
-referentie.
+[`bitemp_register_v06/`](bitemp_register_v06/README.md). De eerdere versies v01 tot en met v05 staan in een apart archief; zie
+[`historie/`](historie/README.md).
 
 De kern is nog steeds dezelfde: één expliciet informatiemodel stuurt niet
 alleen de opslag aan, maar ook API's, regels, processen, berichten, formulieren
@@ -193,12 +192,7 @@ de [devloop-handleiding](bitemp_register_v06/docs/DEVLOOP.md).
 | Map | Rol |
 |---|---|
 | [`bitemp_register_v06/`](bitemp_register_v06/) | actieve codebase en documentatie van Omnium Studio en het register |
-| [`bitemporal_go_API_v05/`](bitemporal_go_API_v05/) | laatste referentie vóór de v06-architectuur |
-| `bitemporal_go_API_v01/` t/m `v04/` | historische iteraties van het register-POC |
-| [`Bitemp2026-PG/`](Bitemp2026-PG/) | PostgreSQL DDL, views en query-experimenten |
-| [`HRv4-SQLLite/`](HRv4-SQLLite/) | eerdere SQLite-variant van het gegevensmodel |
-| [`process_engine_v01/`](process_engine_v01/) | afzonderlijk historisch procesengine-experiment |
-| [`Source_material/`](Source_material/) | bronmateriaal en referentiedocumenten |
+| [`historie/`](historie/README.md) | het begin van het project (het bitemporele patroon in SQL) en de verwijzing naar het archief met v01–v05 |
+| [`bronmateriaal/`](bronmateriaal/) | bronmateriaal en referentiedocumenten (BRP) |
 
-Nieuwe ontwikkeling hoort in `bitemp_register_v06/`; de overige versiemappen
-zijn geschiedenis en vergelijkingsmateriaal.
+Nieuwe ontwikkeling hoort in `bitemp_register_v06/`.

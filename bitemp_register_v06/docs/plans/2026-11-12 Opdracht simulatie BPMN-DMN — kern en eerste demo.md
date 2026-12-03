@@ -10,7 +10,7 @@ eerst helemaal; deze opdracht herhaalt het niet.
 
 Lees daarna `CLAUDE.md`, `.github/copilot-instructions.md`,
 `bitemp_register_v06/docs/STUDIO.md` en
-`process_engine_v01/docs/driehoek-proces-regels-data.md`, en in de repo
+`bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md`, en in de repo
 Fundament `docs/cg-stack-voor-simulatie.md`: wat de echte CG-stack met een
 GPK-aanvraag doet, per stap in cm-termen, met vijf scenario's om tegen te
 ijken. De simulatie speelt die stack na.

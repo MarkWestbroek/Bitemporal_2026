@@ -146,7 +146,7 @@ Voor bestaande omgevingen kun je dit uit laten (`AUTO_CREATE_DATABASE=false` of 
 
 ## 2. Image bouwen
 
-Ga naar de map `bitemporal_go_API_v05` en build de image.
+Ga naar de map `bitemp_register_v06` en build de image.
 
 De Dockerfile bouwt nu zelf:
 - de Go API binary

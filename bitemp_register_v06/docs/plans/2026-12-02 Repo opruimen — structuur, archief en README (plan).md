@@ -265,7 +265,7 @@ verplaatsen van docs waar wel in gewerkt wordt wel. Daarom zit dat laatste in ee
   verwijst: `demos/2026-03-12 23u37 Demo visualisatietool.mp4` (35 MB; kopieën in v04 en v05 gaan
   mee naar het archief), drie opnamen in `docs/plans/3D universe/` (39, 10 en 8 MB) en
   `_tmp/2026-07-24_01-56-36 align.mp4` (0,8 MB).
-- **`historie/` en `bronmateriaal/`** in de root of onder `docs/`: nog open.
+- **`historie/` en `bronmateriaal/`** komen in de root.
 
 ### Stand fase 1 (3 december)
 
@@ -275,6 +275,26 @@ nog niet gecommit: 3.812 bestanden verwijderd (15 scripts en `prompts.txt`, `_tm
 verplaatst naar `bitemp_register_v06/model-exchange/`, root-`.gitignore` aangevuld. Getrackt:
 13.408 → 9.596 bestanden; werkmap 770 → 568 MB. `go build ./...` en `go vet ./...` slagen.
 De video's staan als losse kopie in `D:\Git\Bitemporal_2026\_videos\` (niet getrackt).
+
+### Stand fase 2 (3 december)
+
+- **Archief:** privé-repo `Bitemporal_2026-archief` gevuld met v01–v05, `process_engine_v01`,
+  `HRv4-SQLLite` en `Bitemp2026-PG` (115 commits, per map gecontroleerd identiek aan de bron) plus
+  een README. Tag `archief/v01-v05` staat op `f1d856e7` en is gepusht.
+- **Valkuil bij `git filter-repo` op Windows:** de vroege geschiedenis bevat een mapnaam met een
+  spatie aan het eind (`bitemporal_go_API_v01/model/nested `, afkomstig van de Mac). `git
+  fast-import` weigert die en filter-repo stopt met `OSError: [Errno 22]`. Oplossing: in de
+  wegwerpkloon `git config core.protectNTFS false`.
+- **Branch `chore/repo-opruimen-fase2`** (worktree `D:\Git\Bitemporal_2026_repo`): de
+  gearchiveerde mappen verwijderd; `HRv4-SQLLite` → `historie/hrv4-sql/` met de drie afwijkende
+  PostgreSQL-bestanden in `postgres/`; `Source_material` → `bronmateriaal/`; vier
+  ontwerpdocumenten van de procesmotor naar `docs/ontwerpgedachten/process-engine-v01/`;
+  verwijzingen bijgewerkt (twaalf bronbestanden, twee plannen, `CLAUDE.md`, de
+  Copilot-instructies, `launch.json`, root-`README.md`, `docker.md`). Getrackt: 9.612 → 3.513
+  bestanden; werkmap 568 → 151 MB.
+- **Bewust niet aangeraakt:** `.vscode/tasks.json` (verwijst in de getrackte versie nog naar v05,
+  maar staat lokaal op skip-worktree), `performance_test.md` (v05-paden; gaat mee in fase 3), en
+  historische vermeldingen in `BACKLOG.md`, `RELEASE.md` en oude plannen.
 
 ## 8. Oorspronkelijke keuzes
 

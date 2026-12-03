@@ -10,7 +10,7 @@
  * laatste liet ooit een niet-gemodelleerde `Plaats`-kolom ongemerkt meeliften.
  *
  * Geen bpmn-js-afhankelijkheid; de modeler-integratie zit in BpmnEditor.jsx.
- * Zie process_engine_v01/docs/driehoek-proces-regels-data.md (§3, §4.3, §5).
+ * Zie bitemp_register_v06/docs/ontwerpgedachten/process-engine-v01/driehoek-proces-regels-data.md (§3, §4.3, §5).
  */
 
 import { eventKind } from "./bpmnBinding.js";
