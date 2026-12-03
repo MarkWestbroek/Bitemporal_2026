@@ -43,6 +43,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata" // de alpine-image heeft geen tijdzonedatabase; datumTijdNL heeft Europe/Amsterdam nodig
 
 	"github.com/gin-gonic/gin"
 
@@ -189,8 +190,37 @@ func uitnodigingMail(in *uitnodigingInvoer, door, link string, verloopt time.Tim
 	tekst = fmt.Sprintf("%s,\n\n%s nodigt je uit om Omnium Studio te proberen, als %s.\n\n"+
 		"%s\n%s\n\n"+
 		"De link werkt tot %s en maar één keer. Verwachtte je deze mail niet, dan kun je hem negeren.\n",
-		aanhef, door, in.Rol, kies, link, verloopt.Format("2 januari 2006 15:04"))
+		aanhef, door, in.Rol, kies, link, datumTijdNL(verloopt))
 	return
+}
+
+var maandenNL = [...]string{"januari", "februari", "maart", "april", "mei", "juni",
+	"juli", "augustus", "september", "oktober", "november", "december"}
+
+// datumTijdNL schrijft een tijdstip voor een lezer: "10 december 2026 00:30", in Nederlandse
+// tijd. Niet met time.Format: Go kent geen Nederlandse maandnamen, en een layout als
+// "2 januari 2006" drukt het woord "januari" letterlijk af (de mail zei tot 04-12-2026 dus
+// altijd "januari"). De tijdzonedatabase is meegebakken (time/tzdata); lukt laden toch niet, dan UTC met die aanduiding.
+func datumTijdNL(t time.Time) string {
+	zone := ""
+	if loc, err := time.LoadLocation("Europe/Amsterdam"); err == nil {
+		t = t.In(loc)
+	} else {
+		t, zone = t.UTC(), " UTC"
+	}
+	return fmt.Sprintf("%d %s %d %02d:%02d%s", t.Day(), maandenNL[t.Month()-1], t.Year(), t.Hour(), t.Minute(), zone)
+}
+
+// uitnodigerNaam is de naam waarmee de uitnodiger in de mail staat: de weergavenaam van het
+// account als die er is ("Mark Westbroek"), anders de gebruikersnaam.
+func uitnodigerNaam(ctx context.Context, gebruikersnaam string, nu time.Time) string {
+	if gebruikersnaam == "" {
+		return ""
+	}
+	if s, err := Zoek(ctx, gebruikersnaam, nu); err == nil && s != nil && strings.TrimSpace(s.Weergavenaam) != "" {
+		return strings.TrimSpace(s.Weergavenaam)
+	}
+	return gebruikersnaam
 }
 
 // UitnodigingenLijstHandler — GET /api/gebruikers/uitnodigingen (beheerder)
@@ -285,7 +315,7 @@ func UitnodigingMakenHandler() gin.HandlerFunc {
 		link := uitnodigingLink(c, token)
 		gemaild, mailfout := false, ""
 		if cfg := notificaties.ConfigUitEnv(); cfg.SMTP.Host != "" {
-			onderwerp, tekst := uitnodigingMail(&in, door, link, u.Verloopt)
+			onderwerp, tekst := uitnodigingMail(&in, uitnodigerNaam(ctx, door, nu), link, u.Verloopt)
 			if err := notificaties.VerstuurEmail(cfg.SMTP, in.Email, onderwerp, tekst); err != nil {
 				mailfout = err.Error()
 				fmt.Printf("WARN: uitnodiging %d mailen mislukt: %v\n", u.ID, err)

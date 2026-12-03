@@ -80,3 +80,26 @@ func TestTokenEnStatus(t *testing.T) {
 		t.Error("geaccepteerd gaat voor")
 	}
 }
+
+// De mail zei tot 04-12-2026 altijd "januari" (layout "2 januari 2006": Go drukt dat woord
+// letterlijk af) en gaf de tijd in UTC.
+func TestDatumTijdNL(t *testing.T) {
+	gevallen := map[string]string{
+		"2026-12-10T23:30:00Z": "11 december 2026 00:30", // wintertijd: UTC+1, over middernacht
+		"2026-07-01T10:05:00Z": "1 juli 2026 12:05",      // zomertijd: UTC+2
+		"2027-01-10T08:00:00Z": "10 januari 2027 09:00",
+	}
+	for in, wil := range gevallen {
+		tijd, err := time.Parse(time.RFC3339, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kreeg := datumTijdNL(tijd); kreeg != wil {
+			t.Errorf("datumTijdNL(%s) = %q, wil %q", in, kreeg, wil)
+		}
+	}
+	_, tekst := uitnodigingMail(&uitnodigingInvoer{Rol: "lezer"}, "Mark Westbroek", "https://x/#t", time.Date(2026, 12, 10, 23, 30, 0, 0, time.UTC))
+	if !strings.Contains(tekst, "Mark Westbroek nodigt je uit") || !strings.Contains(tekst, "tot 11 december 2026 00:30") {
+		t.Fatalf("mailtekst: %s", tekst)
+	}
+}
