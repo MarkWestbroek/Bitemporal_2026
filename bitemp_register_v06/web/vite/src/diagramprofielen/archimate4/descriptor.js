@@ -11,8 +11,9 @@
  *    die van het 3.2-profiel: een 3.2-model past zonder omnummeren;
  *  - de elf relaties, gedeeld met 3.2 (`../archimate/typen.js`), met **multipliciteit** op beide
  *    uiteinden (§5.6: `1`, `*`, `n..m`), getoond bij het uiteinde;
- *  - nog permissief: elke relatie mag tussen alle elementen. De relatietabel (bijlage B.5) is
- *    fase 2 van het plan.
+ *  - de **relatietabel** van de specificatie (bijlage B.5, `relatietabel.js`) via de hook
+ *    `magVerbinden`: een relatie mag alleen waar de tabel haar toestaat, direct of afgeleid.
+ *    Een specialisatie volgt haar concept; de junction mag aan elke relatie.
  *
  * Pure `.js` (node-testbaar); registratie, iconen en vormen in `index.js`.
  */
@@ -20,6 +21,7 @@ import { BASIS_ID, basisType, elementTypeVan, junctionEnKader, relatieTypen } fr
 import { VORM_SHAPES } from "../archimate/vormSet.js";
 import { BLOK_KLEUR } from "../archimate/blokSet.js";
 import { CONCEPTEN, SPECIALISATIES, SPECIALISATIE_VAN, FACETTEN, DOMEIN_GROEP, facettenVan4 } from "./elementen.js";
+import { cel, magRelatie } from "./relatietabel.js";
 
 export const ARCHIMATE4_ID = "archimate4";
 
@@ -71,6 +73,33 @@ export function geldigeMultipliciteit(tekst) {
   return !!m && (m[2] === "*" || Number(m[2]) > Number(m[1]));
 }
 
+/** Het concept van een elementtype: een specialisatie telt als haar concept. */
+const conceptVan = (elementType) => SPECIALISATIE_VAN[elementType] || elementType;
+
+/**
+ * Mag dit relatietype tussen deze twee elementtypen, volgens de relatietabel? Een specialisatie
+ * volgt haar concept; de junction (tussenstation voor relaties van hetzelfde type) mag altijd.
+ * Een type buiten de tabel (kader) laat de beslissing aan de verbindingsregels.
+ * @param {string} relatie @param {string} bronType @param {string} doelType
+ */
+export function magVolgensTabel(relatie, bronType, doelType) {
+  if (bronType === "junction" || doelType === "junction") return true;
+  const bron = conceptVan(bronType);
+  const doel = conceptVan(doelType);
+  if (!cel(bron, doel)) return true;
+  return magRelatie(relatie, bron, doel);
+}
+
+/**
+ * Een relatie met de relatietabel als M3-hook `magVerbinden`, bovenop de ene verbindingsregel
+ * "tussen alle elementen". Bewust geen verbindingsregel per paar: het Profiel-ontwerp en het
+ * sidecar-project tekenen elk paar als lijn, en dat zijn er hier duizenden.
+ */
+const metTabel = (t) => ({
+  ...t,
+  hooks: { ...(t.hooks || {}), magVerbinden: (bron, doel) => magVolgensTabel(t.id, bron?.elementType, doel?.elementType) },
+});
+
 /** Een relatie met multipliciteit: twee eigenschappen en hun label bij het uiteinde. */
 const metMultipliciteit = (t) => ({
   ...t,
@@ -99,7 +128,7 @@ export const elementTypes = [
   ...CONCEPTEN.map(concept),
   ...SPECIALISATIES.map(specialisatie),
   ...junctionEnKader(),
-  ...relatieTypen().map(metMultipliciteit),
+  ...relatieTypen().map(metTabel).map(metMultipliciteit),
 ];
 
 const GENERIEKE_VORM = { rol: "am-vorm-rol", service: "am-vorm-service", proces: "am-vorm-proces", functie: "am-vorm-functie", event: "am-vorm-event" };

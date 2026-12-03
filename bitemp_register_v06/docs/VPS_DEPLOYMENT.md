@@ -608,6 +608,20 @@ anders optie). Een snapshot is een noodrem, geen backup.
   `POST /notificaties/testmail {"aan":"<adres>"}` — 200 = verstuurd, 502 met de SMTP-fout anders.
   Snel testen zonder de API: `openssl s_client -connect mail.common-ground-lab.nl:465 -servername mail.common-ground-lab.nl -quiet`.
 
+  **SMTP voor app (uitnodigingsmail vanuit de Studio, 04-12-2026)**: zelfde Quickhost-server, eigen
+  domein. `omnium-ide.nl` staat als maildomein in het Quickhost-Plesk (mailbox `noreply@`, `mark@` als
+  forwarder); de DNS blijft bij mijn.host, waar alleen de mailrecords zijn gezet: MX
+  `cordelia.exsilia.net`, SPF `v=spf1 include:_spf.exsilia.net ~all`, DKIM als TXT op
+  `default._domainkey` (waarde uit Plesk, *How to configure external DNS*) en DMARC `p=quarantine`
+  (terug naar `reject` zodra de mail aantoonbaar slaagt). De A-records (website, `app`) wijzen naar
+  de VPS en blijven zo; de Plesk-melding over het "incorrect IP address" is dus terecht te negeren.
+  In `/srv/omnium/.env`: `SMTP_HOST=cordelia.exsilia.net` (**niet** `mail.omnium-ide.nl`: dat wijst
+  naar de VPS en de server heeft er geen certificaat voor; `*.exsilia.net` klopt wel),
+  `SMTP_PORT=465`, `SMTP_USER=SMTP_FROM=noreply@omnium-ide.nl`, `SMTP_PASS=…`; `SMTP_FROM_NAAM` en
+  `SMTP_HELO` hebben in `docker-compose.vps.yml` de standaard `Omnium Studio` / `app.omnium-ide.nl`.
+  Daarna `update.sh`; zodra `SMTP_HOST` gevuld is verstuurt *Uitnodigen* de link per mail in plaats
+  van hem alleen te tonen.
+
 ---
 
 ## 10. Smoke test (vr 11 sep, daarna bevriezen)
