@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Weergavenaam wijzigen** (04-12, vraag Mark via OMNIUM-MAIL): in *Gebruikers* kan iedereen de eigen
+  weergavenaam wijzigen (*Mijn weergavenaam*), en de beheerder die van elk account (*Weergavenaam…*). Leeg =
+  de gebruikersnaam. De weergavenaam is de naam waaronder anderen je zien, bijvoorbeeld als uitnodiger in de
+  uitnodigingsmail. **Werkt vanaf api 0.40.0**; met een oudere api ontbreken het veld en de knop.
 - **Dashboard: grafiek als tegelweergave** (03-12, sessie BI; `docs/plans/2026-09-25 Notificeren en
   dashboards…` §7). Een tegel met weergave *grafiek* tekent de rijen van zijn QueryDefinitie als staaf,
   lijn, taart of radar (spider-diagram). Je kiest de categorie, eventueel een meetwaarde met som, gemiddelde,
