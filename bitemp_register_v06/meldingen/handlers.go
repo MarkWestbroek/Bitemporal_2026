@@ -3,7 +3,7 @@ package meldingen
 // Endpoints (main.go), alle achter inloggen:
 //
 //	POST /api/meldingen                       melden: {soort, titel, beschrijving, context:{…}} → {id}
-//	GET  /api/meldingen                       eigen meldingen; een beheerder ziet ze allemaal
+//	GET  /api/meldingen                       eigen meldingen; een beheerder ziet ze allemaal; + `statussen`
 //	GET  /api/meldingen/:id                   één melding (eigen, of beheerder)
 //	POST /api/meldingen/:id/reacties          {tekst}: melder of beheerder
 //	POST /api/meldingen/:id/bijlagen          multipart "bestand" (+ "omschrijving"): melder of beheerder
@@ -44,10 +44,30 @@ const (
 
 var (
 	soorten      = map[string]bool{"bug": true, "wens": true, "vraag": true, "compliment": true}
-	statussen    = map[string]bool{"nieuw": true, "in_behandeling": true, "opgelost": true, "afgewezen": true, "dubbel": true}
 	prioriteiten = map[string]bool{"laag": true, "normaal": true, "hoog": true}
 	mediatypen   = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "application/pdf": true, "text/plain": true}
 )
+
+// enumMeldingstatus is de naam van de enum in het model van het domein meldingen.
+const enumMeldingstatus = "Meldingstatus"
+
+// Statussen geeft de statussen die deze server kent, in de volgorde van het model: nieuw, klaar
+// (klaar om op te pakken, HELP-5), in_behandeling, opgelost, afgewezen, dubbel. Uit het model en
+// niet uit een eigen lijst: de registratie-engine toetst een status tegen dezelfde enum, dus wat
+// hier staat, wordt ook echt aanvaard. De Studio biedt alleen aan wat in deze lijst staat
+// (GET /api/meldingen, veld `statussen`).
+func Statussen() []string {
+	return append([]string{}, model.EnumWaarden[enumMeldingstatus]...)
+}
+
+func bekendeStatus(status string) bool {
+	for _, s := range model.EnumWaarden[enumMeldingstatus] {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
 
 // MeldingInvoer is het verzoek van POST /api/meldingen.
 type MeldingInvoer struct {
@@ -219,7 +239,7 @@ func LijstHandler() gin.HandlerFunc {
 				uit = append(uit, m)
 			}
 		}
-		c.JSON(http.StatusOK, gin.H{"meldingen": uit, "beheerder": beheerder})
+		c.JSON(http.StatusOK, gin.H{"meldingen": uit, "beheerder": beheerder, "statussen": Statussen()})
 	}
 }
 
@@ -296,8 +316,8 @@ func BehandelingHandler() gin.HandlerFunc {
 		}
 		var w []map[string]any
 		if in.Status != "" {
-			if !statussen[in.Status] {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "Onbekende status."})
+			if !bekendeStatus(in.Status) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Onbekende status. Kies uit: " + strings.Join(Statussen(), ", ") + "."})
 				return
 			}
 			// Materieel enkelvoudig met tijdstipprecisie (27-10-2026): elke statuswissel is een

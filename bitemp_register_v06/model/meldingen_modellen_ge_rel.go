@@ -22,6 +22,7 @@ type Meldingstatus string
 
 const (
 	Meldingstatusnieuw         Meldingstatus = "nieuw"
+	Meldingstatusklaar         Meldingstatus = "klaar"
 	Meldingstatusinbehandeling Meldingstatus = "in_behandeling"
 	Meldingstatusopgelost      Meldingstatus = "opgelost"
 	Meldingstatusafgewezen     Meldingstatus = "afgewezen"

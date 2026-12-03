@@ -20,6 +20,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   naar een element in een andere taal; dat is meteen een afgeleid kruisverband: een lijn zodra beide op een
   diagram staan, en te volgen in *Gerelateerde elementen*). De taal staat in de set
   *Architectuur* en is ook in de render-service en de MCP bekend (`adr05`).
+- **Vormenbibliotheek: blok *Lijstweergaven* met de tijdlijn** (`vormen.html`). De lijstweergave
+  `"weergave": "tijdlijn"` op voorbeelddata (mijlpalen van Common Ground), met de `tabelConfig` erbij. Geen
+  veldvorm, dus niet in het VORMEN-register; dezelfde `TijdlijnWeergave` als de publicatiepagina.
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd

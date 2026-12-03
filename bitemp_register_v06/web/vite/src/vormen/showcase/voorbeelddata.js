@@ -53,3 +53,26 @@ export const ADRES_VELDEN = {
   straatnaam: "Locatie.adres.straatnaam", huisnummer: "Locatie.adres.huisnummer", postcode: "Locatie.adres.postcode",
   woonplaatsnaam: "Locatie.adres.plaats", gemeentenaam: "Locatie.adres.gemeente", land: "Locatie.adres.land",
 };
+
+/**
+ * Mijlpalen voor de lijstweergave "tijdlijn" (TijdlijnWeergave), als rijen zoals /full ze geeft:
+ * een gedeelte van de tijdlijn van Common Ground (BACKLOG §44). Datums mogen onvolledig zijn.
+ */
+export const MIJLPALEN_TIJDLIJN = {
+  datum: "moment.datum", label: "moment.label", rail: "moment.rail", titel: "inhoud.titel",
+  tekst: "inhoud.tekst", status: "moment.status", volgorde: "plaats.volgorde",
+};
+export const MIJLPALEN = [
+  { id: 1, plaats: { volgorde: 10 }, moment: { datum: "2017", status: "gerealiseerd" },
+    inhoud: { titel: "Gemeenten nemen het initiatief", tekst: "Een groep gemeenten wil af van gegevens die in elk pakket opnieuw worden opgeslagen." } },
+  { id: 2, plaats: { volgorde: 20 }, moment: { datum: "2018", status: "gerealiseerd" },
+    inhoud: { titel: "De visie: gegevens los van de software", tekst: "Gegevens bij de bron, toegankelijk via API's; applicaties halen op in plaats van te kopiëren." } },
+  { id: 3, plaats: { volgorde: 30 }, moment: { datum: "2019", label: "2019 tot 2023", rail: "2019", status: "gerealiseerd" },
+    inhoud: { titel: "Van visie naar werkende oplossingen", tekst: "Componenten, standaarden en de eerste gemeenten die ze in gebruik nemen." } },
+  { id: 4, plaats: { volgorde: 40 }, moment: { datum: "2024-06-26", label: "26 juni 2024", status: "gerealiseerd" },
+    inhoud: { titel: "Het transitieprogramma", tekst: "De ledenvergadering stemt in met het transitieprogramma." } },
+  { id: 5, plaats: { volgorde: 60 }, moment: { datum: "2026-12-11", label: "11 december 2026", status: "gepland" },
+    inhoud: { titel: "De standaard vaststellen", tekst: "Een moment in de toekomst staat gestippeld, met de status erbij." } },
+  { id: 6, plaats: { volgorde: 90 }, moment: { datum: "2033", label: "Rond 2033", status: "verwacht" },
+    inhoud: { titel: "Samen regelen wat hetzelfde is", tekst: "De stip op de horizon." } },
+];

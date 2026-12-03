@@ -8,6 +8,28 @@
 
 ---
 
+## api 0.39.0 / devloop 0.42.0 (2026-12-03): meldingstatus "klaar om op te pakken"
+
+Op verzoek van OMNIUM-UI voor HELP-5 (Mark 16-10). Branch `feat/meldingstatus-klaar`.
+
+Schemawijziging: **nee** (de status is een tekstkolom; de engine toetst tegen de enum in het
+model). Rebuild uit het Studio-project: **nee**. Andere stap: **nee**, met één kanttekening: een
+register dat het domein `meldingen` zelf uit een Studio-project genereert, kent de status pas als
+de enum ook in dat project staat. `GET /api/meldingen` meldt wat de server kent.
+
+- **Nieuwe waarde `klaar` in de enum Meldingstatus** (domein `meldingen`), tussen `nieuw` en
+  `in_behandeling`. Model: `docs/plans/meldingen/meldingen — v3-model.json`; gegenereerd:
+  `model/meldingen_enum_registry.go`, `model/meldingen_modellen_ge_rel.go`. De status telt als
+  open.
+- **`GET /api/meldingen` geeft `statussen`**: de statussen die de server kent, in de volgorde van
+  het model. Een Studio biedt alleen aan wat erin staat, zodat een nieuwere Studio tegen een
+  oudere api geen 4xx geeft.
+- **`PUT /api/meldingen/:id/behandeling`** toetst de status tegen het model in plaats van tegen
+  een eigen lijst in de handler; de 400 noemt de toegestane waarden.
+- **MCP** (`tools/omnium-mcp`, `melding_behandelen`): `klaar` in de lijst van statussen.
+
+---
+
 ## api 0.38.0 / devloop 0.41.0 (2026-12-03): Studio-voorkeuren per account
 
 Akkoord Mark 03-12. Op verzoek van OMNIUM-UI (plan *Profielsets*, §5.5, stap 3). Devloop
