@@ -21,6 +21,6 @@ export default maakDiagramActiviteit({
   menuLabel: "ArchiMate 4",
   kleur: "#0d9488",
   standaardVerborgen: true, // preview-profiel; via Modelleren + instellingen bereikbaar
-  previewTekst: "ArchiMate 4 — 42 concepten in zeven domeinen, de typen van 3.2 als specialisatie, multipliciteit op relaties; de relatietabel volgt.",
+  previewTekst: "ArchiMate 4 — 42 concepten in zeven domeinen, de typen van 3.2 als specialisatie, multipliciteit op relaties, relaties volgens de relatietabel.",
   devHookNaam: "__archimate4Store",
 });

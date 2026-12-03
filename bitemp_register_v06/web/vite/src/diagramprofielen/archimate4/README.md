@@ -8,5 +8,8 @@ ArchiMate 4 als M2-profiel, **naast** het 3.2-profiel (`archimate05`). Besluit, 
 - `index.js` — registratie; de vorm van een specialisatie (doos met stereotype).
 - Gedeeld met 3.2: `../archimate/typen.js` (basistype, relaties), iconen en vormen.
 
-Elk elementtype-id van 3.2 bestaat ook hier. De relatietabel (bijlage B.5 van de specificatie) is
-nog niet overgenomen: elke relatie mag tussen alle elementen.
+- `relatietabel.js` — de relatietabel van de specificatie (bijlage B.5) als gegevens (`cel`,
+  `magRelatie`); de descriptor past haar toe met de hook `magVerbinden` (`magVolgensTabel`).
+
+Elk elementtype-id van 3.2 bestaat ook hier. Een relatie mag alleen waar de tabel haar toestaat,
+direct of afgeleid; een specialisatie volgt haar concept.

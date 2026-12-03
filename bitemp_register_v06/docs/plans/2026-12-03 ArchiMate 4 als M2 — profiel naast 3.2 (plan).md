@@ -3,7 +3,7 @@
 **Datum:** 03-12-2026 · **Sessie:** M2 (Claude) · **Besluit Mark (03-12):** een nieuw profiel naast
 het bestaande, met de typen van 3.2 als specialisaties.
 
-**Status:** fase 1 gebouwd (branch `feat/archimate4-profiel`). Fase 2–4 open.
+**Status:** fase 1 op main (5199093d). Fase 2 gebouwd (branch `feat/archimate4-relatietabel`). Fase 3–4 open.
 
 ## 1. Aanleiding
 
@@ -73,16 +73,37 @@ zelf voorbeelden van. De overgang van 3.2 naar 4 volgens bijlage E.4:
 - Typeweergave "tekst": een specialisatie toont haar stereotype; een concept heeft er geen.
 - De twee gedaanten (*Iconen als vorm*, *Blokken*) werken ook hier.
 - TOGAF: *komt overeen met* wijst nu naar een 3.2- of een 4-model (`togaf05` 1.1.0).
-- Relaties nog permissief, zoals in 3.2: elke relatie mag tussen alle elementen.
+- Relaties in fase 1 nog permissief, zoals in 3.2; sinds fase 2 volgens de relatietabel.
 - Tests: unit (`archimate4.test.js`), e2e `88-studio-archimate4.spec.js`.
 
-### Fase 2 — de relatietabel (bijlage B.5)
+### Fase 2 — de relatietabel (bijlage B.5) (gebouwd 03-12)
 
-De tabel met alle toegestane relaties als gegevens, en daaruit de verbindingsregels (op abstracte
-tussentypen waar dat kan, zoals het 3.2-profiel al voorzag). De tabellen staan als figuur in het
-document (zeven pagina's); overnemen vraagt een betrouwbare manier van lezen en een controle
-(steekproef tegen de metamodel-figuren van hoofdstuk 4–12). Alleen directe relaties (hoofdletters
-in de tabel) als regel; afgeleide relaties apart beslissen.
+- **Gegevens:** `archimate4/relatietabel.js`: per paar concepten (42 × 42) de letters van de tabel.
+  Een hoofdletter is een directe relatie, een kleine letter een afgeleide. 668 directe relaties
+  buiten de associatie; associatie mag overal.
+- **Hoe overgenomen.** De tabellen staan als figuur in het document (zes pagina's). Een script
+  (niet in de repo; het werkt alleen met het document) vond het raster, sneed de 1764 cellen uit
+  en groepeerde de lettervormen; die 58 vormen zijn één keer met de hand benoemd. Hoofd- en kleine
+  letter verschillen in hoogte, dus dat onderscheid is gemeten en niet geschat. Alleen bij de i
+  ging het drie keer mis (de punt viel weg); de plaats ten opzichte van de O beslist daar.
+- **Controle** (in `archimate4.test.js`): elke cel heeft een O; de letters staan in de volgorde
+  van de tabel; geen dubbele of onbekende letters; een steekproef tegen het metamodel (proces
+  realiseert service, actor → rol → proces, de nieuwe toewijzingen aan passieve structuur,
+  realisatie van node naar pad).
+- **Toepassing:** de M3-hook `magVerbinden` op elke relatie: bovenop de ene verbindingsregel
+  "tussen alle elementen" mag een relatie alleen waar de tabel haar toestaat, **direct of
+  afgeleid** (de tabel geeft "alle toegestane relaties"). Een specialisatie volgt haar concept; de
+  junction mag aan elk element. Het canvas biedt bij verbinden dus alleen de toegestane relaties.
+- **Waarom geen verbindingsregel per paar.** Eerst zo gebouwd (hooguit 41 regels per relatie). Het
+  Profiel-ontwerp en het sidecar-project tekenen echter elk paar (bron, doel) als eigen lijn: dat
+  werden er duizenden, en het sidecar-project groeide van 1,8 MB naar 18 MB (grens 2,5 MB). De
+  hook is het middel dat het M3 hiervoor heeft. Gevolg: de tabel is code bij het profiel, geen
+  M2-gegeven in het sidecar-project; een klantversie kan haar niet aanpassen. Een compacte
+  M3-vorm voor zo'n matrix is een open punt (§5).
+- **Niet gedaan:** relaties van en naar relaties en de bijzondere regels voor grouping en plateau
+  (bijlage B.6); het onderscheid direct/afgeleid in de Studio tonen. Bestaande lijnen die niet
+  mogen, worden niet gemeld (alleen nieuwe verbindingen worden geweigerd). De structuur van het
+  profiel verandert niet (hooks zijn code), dus `archimate4` blijft 1.0.0.
 
 ### Fase 3 — transformatie 3.2 → 4
 
@@ -98,6 +119,10 @@ een nieuwe versie van komt. Tot dan: 3.2-bestanden importeren in `archimate05` e
 
 ## 5. Open punten
 
+- **Relatiematrix in het M3.** De tabel zit nu in een hook. Als M2-gegeven vraagt zij een
+  compacte vorm (een matrix op het connectortype, of regels op abstracte tussentypen), anders
+  wordt het Profiel-ontwerp onleesbaar.
+- **Controle van bestaande relaties** tegen de tabel (melding in de inspector), ook nodig voor fase 3.
 - **Keuzes bij de specialisaties** (interactie → proces, gap → assessment, representatie →
   data-object): de specificatie laat ze open; ter bevestiging aan Mark.
 - **Labels.** De concepten houden de labels van ons 3.2-profiel (deels Nederlands). De generieke
