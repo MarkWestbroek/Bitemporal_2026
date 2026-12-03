@@ -26,7 +26,7 @@ uiteinden soms andersom; die keuzes staan in `metamodel.js`.
 ## Komt overeen met (ArchiMate)
 
 Elke entiteit heeft de eigenschap *komt overeen met (ArchiMate)*: een `element-verwijzing` naar een
-element in een ArchiMate-model (`profielen: ["archimate05"]`), met koppelsoort **komt overeen met**.
+element in een ArchiMate-model, 3.2 of 4 (`profielen: ["archimate05", "archimate4"]`), met koppelsoort **komt overeen met**.
 Het is dus een afgeleid kruisverband (`diagramcore/model/afgeleideKoppelingen.js`): de waarde is de
 bron, er wordt niets los bewaard. Per entiteit is de keuze beperkt tot de passende typen
 (`ARCHIMATE` in `metamodel.js`), bv. Goal → goal, Objective → goal of outcome, Actor → business
@@ -42,4 +42,3 @@ Daarvoor kreeg het M3 twee eigenschappen op PropertyType: `profielen` en `elemen
 - De koppelsoort *komt overeen met* staat niet in de standaardlijst van koppelsoorten; de matrix
   toont hem als dependency (`studio/activities/koppelsoorten.js`).
 - Geen import van de XMI als M1-model en geen eigen vormen (klassevak in de domeinkleur).
-- ArchiMate 4: zie het voorstel dat volgt.

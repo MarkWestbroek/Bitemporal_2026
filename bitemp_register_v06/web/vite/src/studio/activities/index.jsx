@@ -36,6 +36,7 @@ import activityActivity from "./activityActivity";
 import bpmnMotorActivity from "./bpmnMotorActivity";
 import simulatieActivity from "./simulatieActivity";
 import archimateActivity from "./archimateActivity";
+import archimate4Activity from "./archimate4Activity";
 import sequenceActivity from "./sequenceActivity";
 import erdActivity from "./erdActivity";
 import sysmlActivity from "./sysmlActivity";
@@ -45,6 +46,7 @@ import componentDeploymentActivity from "./componentDeploymentActivity";
 import objectActivity from "./objectActivity";
 import simulatiemodelActivity from "./simulatiemodelActivity";
 import requirementsActivity from "./requirementsActivity";
+import adrActivity from "./adrActivity";
 import togafActivity from "./togafActivity";
 import businessActivity from "./businessActivity";
 import xsdActivity from "./xsdActivity";
@@ -132,6 +134,7 @@ registreerActiviteiten([
   activityActivity, // "Activity" — acties/fork/pins/partities (preview)
   bpmnMotorActivity, // "BPMN" — eigen motor: events/gateways/boundary (preview)
   archimateActivity, // "ArchiMate" — vier lagen, elf relaties (preview)
+  archimate4Activity, // "ArchiMate 4" — 42 concepten, 3.2-typen als specialisatie, multipliciteit (preview)
   togafActivity, // "TOGAF" — Enterprise Metamodel; overeenkomst met ArchiMate als kruisverband (preview)
   sequenceActivity, // "Sequence" — levenslijnen op het rand-primitief (preview)
   m3ProfielActivity, // "Profiel (M3)" — een profiel (M2) als model in het M3, voor het sidecar-project (PROF-1)
@@ -144,6 +147,7 @@ registreerActiviteiten([
   objectActivity, // "Object" — instantiediagram: objecten met slots, links (preview, niet in de balk)
   simulatiemodelActivity, // "Simulatiemodel" — simulatie, subjecten, scenario's, instanties, stubs (preview, niet in de balk)
   requirementsActivity, // "Requirements" — EA-stijl: requirement/feature/issue/change (preview, niet in de balk)
+  adrActivity, // "Besluiten (ADR)" — architectuurbeslissingen in MADR-vorm (preview, niet in de balk)
   businessActivity, // "Business (EP)" — Eriksson-Penker (preview, niet in de balk)
   xsdActivity, // "XML Schema" — XSD-stereotypen (preview, niet in de balk)
   wsdlActivity, // "WSDL" — WSDL-stereotypen (preview, niet in de balk)

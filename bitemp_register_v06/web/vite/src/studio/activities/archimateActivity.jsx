@@ -13,14 +13,14 @@ registreerArchimate();
 
 export default maakDiagramActiviteit({
   id: "archimate05",
-  label: "ArchiMate",
+  label: "ArchiMate 3.2",
   icon: <IconArchiMate />,
   descriptor: archimateDiagramType,
   maakElement,
   persistKey: "studio05-archimate",
   taakbalkSleutel: "studio05-taakbalken-archimate",
   menuPrefix: "am05",
-  menuLabel: "ArchiMate",
+  menuLabel: "ArchiMate 3.2",
   kleur: "#14b8a6",
   standaardVerborgen: true, // preview-profiel; via Modelleren + instellingen bereikbaar
   previewTekst: "ArchiMate 3.2 (v0) — vier lagen, elf relaties; geldigheidsmatrix volgt in v1.",

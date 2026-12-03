@@ -18,6 +18,10 @@ Door Claude ingedeeld, te bevestigen: Canoniek datamodel bij Gegevensmodellering
 Requirements als eigen groep; wat geen groep heeft, in Overig. Het overzicht "begin met een nieuw
 diagram" volgt dezelfde groepen.
 
+Aanvulling 03-12-2026 (Mark): de groep ArchiMate heet nu **Architectuur** en bevat ArchiMate 3.2,
+ArchiMate 4, TOGAF en Besluiten (ADR). Het bestaande ArchiMate-profiel heet in de Studio
+*ArchiMate 3.2*, nu er een profiel ArchiMate 4 naast staat.
+
 ## Gevolgen
 
 - Mark denkt na over de definitieve indeling (BACKLOG PROF-2).

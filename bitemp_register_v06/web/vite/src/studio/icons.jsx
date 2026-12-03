@@ -446,6 +446,15 @@ export const IconRequirements05 = (p) => (
   </svg>
 );
 
+/** Besluiten (ADR): een splitsing waarvan één tak gekozen is. */
+export const IconAdr05 = (p) => (
+  <svg {...base} {...p}>
+    <path d="M3 12h7M10 12l8-6M10 12l8 6" />
+    <circle cx="18.5" cy="6" r="2.2" fill="currentColor" stroke="none" />
+    <circle cx="18.5" cy="18" r="1.8" />
+  </svg>
+);
+
 /** TOGAF: vier gestapelde domeinlagen onder een algemene balk. */
 export const IconTogaf05 = (p) => (
   <svg {...base} {...p}>

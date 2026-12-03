@@ -23,6 +23,8 @@ import ColorInvoer from "../ColorInvoer";
 import TagInvoer from "../TagInvoer";
 import RankingKeuze from "../RankingKeuze";
 import { markdownNaarHtml } from "../../publicatie/markdown.js";
+import TijdlijnWeergave from "../../publicatie/TijdlijnWeergave";
+import { naarMomenten } from "../../publicatie/tijdlijn.js";
 import * as D from "./voorbeelddata";
 
 import "@utrecht/component-library-css";
@@ -213,7 +215,38 @@ function Showcase() {
       </p>
       <Matrix />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 560px), 1fr))", gap: 16, marginTop: 16 }}>{kaarten}</div>
+      <Lijstweergaven />
     </main>
+  );
+}
+
+/**
+ * Lijstweergaven: hoe een héle lijst getoond kan worden in plaats van als tabel. Geen veldvorm
+ * (staat dus niet in VORMEN), maar een keuze in de WeergaveDefinitie: `"weergave": "tijdlijn"`
+ * met de paden in `tabelConfig.tijdlijn` (PUBLICATIE_TEMPLATES.md, "Lijst als tijdlijn").
+ * Dezelfde code als de publicatiepagina en de iframe op commonground.nl.
+ */
+function Lijstweergaven() {
+  const momenten = naarMomenten(D.MIJLPALEN, D.MIJLPALEN_TIJDLIJN, (rij, pad) => pad.split(".").reduce((o, k) => o?.[k], rij));
+  return (
+    <section style={{ marginTop: 32 }}>
+      <h2 style={{ margin: "0 0 0.25rem" }}>Lijstweergaven</h2>
+      <p style={{ marginTop: 0, color: "#475569", maxWidth: 820 }}>
+        Een hele lijst in een andere vorm dan een tabel. Kies hem in de WeergaveDefinitie van een type.
+      </p>
+      <div style={{ border: "1px solid #e2e8f0", borderRadius: 14, background: "#fff", padding: "1rem 1.1rem" }}>
+        <h3 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem" }}>Tijdlijn <code style={{ fontSize: "0.8rem", color: "#6366f1" }}>"weergave": "tijdlijn"</code></h3>
+        <p style={{ margin: "0 0 0.75rem", fontSize: "0.9rem", color: "#475569" }}>
+          Momenten op volgorde, met links een zijbalk die meeloopt; het moment in het midden van het scherm is actief.
+          Gepland en verwacht staan gestippeld. Datums mogen onvolledig zijn (2017, 2027-06). Voorbeeld: de mijlpalen van Common Ground.
+        </p>
+        <TijdlijnWeergave momenten={momenten} />
+        <details style={{ marginTop: 12, background: "#f8fafc", borderRadius: 8, padding: "0.4rem 0.6rem", fontSize: "0.78rem" }}>
+          <summary style={{ cursor: "pointer" }}><strong>tabelConfig</strong></summary>
+          <pre style={{ margin: "4px 0 0", whiteSpace: "pre-wrap" }}>{JSON.stringify({ weergave: "tijdlijn", tijdlijn: { ...D.MIJLPALEN_TIJDLIJN, toekomst: ["gepland", "verwacht"] } }, null, 1)}</pre>
+        </details>
+      </div>
+    </section>
   );
 }
 

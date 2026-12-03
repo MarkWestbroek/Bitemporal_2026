@@ -3,9 +3,17 @@
     "versie": "1.0.0",
     "vingerafdruk": "559679b71c147f5d"
   },
+  "adr05": {
+    "versie": "1.0.0",
+    "vingerafdruk": "b11853a07a44e81a"
+  },
   "archimate05": {
     "versie": "1.1.0",
     "vingerafdruk": "ea2ec8eb8c1f0561"
+  },
+  "archimate4": {
+    "versie": "1.0.0",
+    "vingerafdruk": "16adb2ebf4dd4c6d"
   },
   "bpmnMotor05": {
     "versie": "1.2.0",
@@ -104,7 +112,7 @@
     "vingerafdruk": "b56bfbdfd3bd8c7d"
   },
   "togaf05": {
-    "versie": "1.0.0",
+    "versie": "1.1.0",
     "vingerafdruk": "de846636fc0ac190"
   },
   "transformatie05": {

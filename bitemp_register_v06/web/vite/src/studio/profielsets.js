@@ -27,7 +27,7 @@ export const PROFIELSETS = [
   { id: "processen", naam: "Processen en regels", uitleg: "gedrag, beslissingen en scenario's", talen: ["bpmnMotor05", "dmnDrd05", "cmmn05", "activity05", "usecase05", "statemachine05", "sequence05"] },
   { id: "koppelvlakken", naam: "Koppelvlakken", uitleg: "API's, berichten en schema's", talen: ["oas05", "graphql05", "xsd05", "wsdl05", "shacl05"] },
   { id: "toegang", naam: "Toegang", uitleg: "toegangsbeleid", talen: ["toegangsregels", "cedar05"] },
-  { id: "architectuur", naam: "Architectuur", uitleg: "samenhang, eisen en techniek", talen: ["archimate05", "requirements05", "componentDeployment05", "business05"] },
+  { id: "architectuur", naam: "Architectuur", uitleg: "samenhang, eisen en techniek", talen: ["archimate05", "archimate4", "requirements05", "adr05", "togaf05", "componentDeployment05", "business05"] },
   { id: "inrichten", naam: "Inrichten", uitleg: "e-diensten: formulieren, processen en simulatie", talen: ["formulierdiagram", "simulatiemodel05", "bpmnMotor05", "dmnDrd05"] },
   { id: "umlUitgebreid", naam: "UML uitgebreid", uitleg: "de minder gebruikte UML- en SysML-diagrammen", talen: ["communication05", "compositeStructure05", "sysml05"] },
   { id: "ontwerper", naam: "Ontwerper", uitleg: "profielen, weergaven en transformaties ontwerpen", talen: ["m3Profiel05", "weergave05", "transformatie05"] },

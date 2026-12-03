@@ -299,7 +299,7 @@
   },
   {
    "id": "archimate05",
-   "naam": "ArchiMate",
+   "naam": "ArchiMate 3.2",
    "diagramTypeId": "archimate",
    "elementen": [
     {
@@ -2784,6 +2784,3032 @@
      "id": "notitielijn",
      "isConnector": true,
      "aard": "annotatie"
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
+   "id": "archimate4",
+   "naam": "ArchiMate 4",
+   "diagramTypeId": "archimate4",
+   "elementen": [
+    {
+     "id": "rol",
+     "label": "Rol",
+     "omschrijving": "Verantwoordelijkheid voor bepaald gedrag; toe te wijzen aan elk intern actief structuurelement."
+    },
+    {
+     "id": "collaboratie",
+     "label": "Collaboratie",
+     "omschrijving": "Twee of meer actieve structuurelementen die samen gedrag uitvoeren."
+    },
+    {
+     "id": "service",
+     "label": "Service",
+     "omschrijving": "Expliciet aangeboden gedrag, zichtbaar voor de omgeving."
+    },
+    {
+     "id": "proces",
+     "label": "Proces",
+     "omschrijving": "Reeks gedragingen die een resultaat oplevert."
+    },
+    {
+     "id": "functie",
+     "label": "Functie",
+     "omschrijving": "Gedrag gebundeld naar benodigde middelen of kunde."
+    },
+    {
+     "id": "event",
+     "label": "Event",
+     "omschrijving": "Gebeurtenis die gedrag start of beïnvloedt."
+    },
+    {
+     "id": "resource",
+     "label": "Resource",
+     "omschrijving": "Bezit of middel van de organisatie (mensen, kapitaal, informatie)."
+    },
+    {
+     "id": "capability",
+     "label": "Capability",
+     "omschrijving": "Vermogen dat de organisatie bezit of wil ontwikkelen."
+    },
+    {
+     "id": "koers",
+     "label": "Course of action",
+     "omschrijving": "Aanpak of plan om capabilities in te zetten richting het doel."
+    },
+    {
+     "id": "waardestroom",
+     "label": "Value stream",
+     "omschrijving": "Reeks waarde-toevoegende activiteiten, van trigger tot resultaat."
+    },
+    {
+     "id": "business-actor",
+     "label": "Business actor",
+     "omschrijving": "Organisatie-entiteit die gedrag kan uitvoeren (persoon, afdeling, organisatie)."
+    },
+    {
+     "id": "business-interface",
+     "label": "Business interface",
+     "omschrijving": "Kanaal waarlangs een business service beschikbaar is (balie, telefoon)."
+    },
+    {
+     "id": "business-object",
+     "label": "Business object",
+     "omschrijving": "Concept dat in de business gebruikt wordt (passieve structuur)."
+    },
+    {
+     "id": "product",
+     "label": "Product",
+     "omschrijving": "Samenhangend pakket van services en contract(en) met waarde voor de klant."
+    },
+    {
+     "id": "app-component",
+     "label": "Applicatiecomponent",
+     "omschrijving": "Modulair, zelfstandig inzetbaar stuk applicatie-functionaliteit."
+    },
+    {
+     "id": "app-interface",
+     "label": "Applicatie-interface",
+     "omschrijving": "Toegangspunt waar een component zijn diensten aanbiedt (API, scherm)."
+    },
+    {
+     "id": "data-object",
+     "label": "Data-object",
+     "omschrijving": "Gegevens geschikt voor geautomatiseerde verwerking."
+    },
+    {
+     "id": "node",
+     "label": "Node",
+     "omschrijving": "Reken-/opslagresource waarop artifacts draaien."
+    },
+    {
+     "id": "device",
+     "label": "Device",
+     "omschrijving": "Fysiek IT-middel (server, telefoon, sensor)."
+    },
+    {
+     "id": "systeemsoftware",
+     "label": "Systeemsoftware",
+     "omschrijving": "Software-omgeving voor het draaien van componenten (OS, DBMS)."
+    },
+    {
+     "id": "tech-interface",
+     "label": "Technology-interface",
+     "omschrijving": "Toegangspunt waar een node zijn diensten aanbiedt."
+    },
+    {
+     "id": "pad",
+     "label": "Pad",
+     "omschrijving": "Verbinding waarlangs nodes gegevens uitwisselen (realiseert een netwerk)."
+    },
+    {
+     "id": "communicatienetwerk",
+     "label": "Communicatienetwerk",
+     "omschrijving": "Verzameling verbonden communicatiemiddelen (LAN, internet)."
+    },
+    {
+     "id": "artifact",
+     "label": "Artifact",
+     "omschrijving": "Fysiek stuk data/software (bestand, deployable)."
+    },
+    {
+     "id": "equipment",
+     "label": "Equipment",
+     "omschrijving": "Fysieke machines of gereedschap (physical-laag)."
+    },
+    {
+     "id": "facility",
+     "label": "Facility",
+     "omschrijving": "Fysieke voorziening of gebouw (fabriek, datacenter)."
+    },
+    {
+     "id": "distributienetwerk",
+     "label": "Distributienetwerk",
+     "omschrijving": "Fysiek netwerk voor transport van materialen of energie."
+    },
+    {
+     "id": "materiaal",
+     "label": "Materiaal",
+     "omschrijving": "Tastbare grondstof of product (physical-laag)."
+    },
+    {
+     "id": "stakeholder",
+     "label": "Stakeholder",
+     "omschrijving": "Belanghebbende met interesse in de architectuur-uitkomst."
+    },
+    {
+     "id": "driver",
+     "label": "Driver",
+     "omschrijving": "Interne of externe drijfveer voor verandering."
+    },
+    {
+     "id": "assessment",
+     "label": "Assessment",
+     "omschrijving": "Uitkomst van een analyse van een driver (SWOT-bevinding)."
+    },
+    {
+     "id": "goal",
+     "label": "Goal",
+     "omschrijving": "Beoogd resultaat (doel) van een stakeholder."
+    },
+    {
+     "id": "outcome",
+     "label": "Outcome",
+     "omschrijving": "Bereikt eindresultaat, meetbaar gemaakt."
+    },
+    {
+     "id": "principle",
+     "label": "Principle",
+     "omschrijving": "Algemene ontwerpuitspraak die richting geeft."
+    },
+    {
+     "id": "requirement",
+     "label": "Requirement",
+     "omschrijving": "Concrete eis aan het systeem of de architectuur."
+    },
+    {
+     "id": "betekenis",
+     "label": "Betekenis (meaning)",
+     "omschrijving": "De betekenis of interpretatie van een business object."
+    },
+    {
+     "id": "waarde",
+     "label": "Waarde (value)",
+     "omschrijving": "Het belang of nut van een element voor een stakeholder."
+    },
+    {
+     "id": "werkpakket",
+     "label": "Werkpakket",
+     "omschrijving": "Afgebakende reeks acties met begin en eind (project, sprint)."
+    },
+    {
+     "id": "deliverable",
+     "label": "Deliverable",
+     "omschrijving": "Precies omschreven resultaat van een werkpakket."
+    },
+    {
+     "id": "plateau",
+     "label": "Plateau",
+     "omschrijving": "Relatief stabiele tussentoestand van de architectuur."
+    },
+    {
+     "id": "locatie",
+     "label": "Locatie",
+     "omschrijving": "Conceptuele of fysieke plaats waar elementen zich bevinden.",
+     "container": "aggregatie",
+     "leden": [
+      "rol",
+      "business-rol",
+      "collaboratie",
+      "business-collaboratie",
+      "app-collaboratie",
+      "tech-collaboratie",
+      "service",
+      "business-service",
+      "app-service",
+      "tech-service",
+      "proces",
+      "business-proces",
+      "business-interactie",
+      "app-interactie",
+      "app-proces",
+      "tech-proces",
+      "tech-interactie",
+      "functie",
+      "business-functie",
+      "app-functie",
+      "tech-functie",
+      "event",
+      "business-event",
+      "app-event",
+      "tech-event",
+      "implementatie-event",
+      "resource",
+      "capability",
+      "koers",
+      "waardestroom",
+      "business-actor",
+      "business-interface",
+      "business-object",
+      "contract",
+      "product",
+      "app-component",
+      "app-interface",
+      "data-object",
+      "representatie",
+      "node",
+      "device",
+      "systeemsoftware",
+      "tech-interface",
+      "pad",
+      "communicatienetwerk",
+      "artifact",
+      "equipment",
+      "facility",
+      "distributienetwerk",
+      "materiaal",
+      "stakeholder",
+      "driver",
+      "assessment",
+      "gap",
+      "goal",
+      "outcome",
+      "principle",
+      "requirement",
+      "constraint",
+      "betekenis",
+      "waarde",
+      "werkpakket",
+      "deliverable",
+      "plateau",
+      "locatie",
+      "grouping",
+      "junction"
+     ]
+    },
+    {
+     "id": "grouping",
+     "label": "Grouping",
+     "omschrijving": "Groepeert elementen die iets delen (domein, thema).",
+     "container": "aggregatie",
+     "leden": [
+      "rol",
+      "business-rol",
+      "collaboratie",
+      "business-collaboratie",
+      "app-collaboratie",
+      "tech-collaboratie",
+      "service",
+      "business-service",
+      "app-service",
+      "tech-service",
+      "proces",
+      "business-proces",
+      "business-interactie",
+      "app-interactie",
+      "app-proces",
+      "tech-proces",
+      "tech-interactie",
+      "functie",
+      "business-functie",
+      "app-functie",
+      "tech-functie",
+      "event",
+      "business-event",
+      "app-event",
+      "tech-event",
+      "implementatie-event",
+      "resource",
+      "capability",
+      "koers",
+      "waardestroom",
+      "business-actor",
+      "business-interface",
+      "business-object",
+      "contract",
+      "product",
+      "app-component",
+      "app-interface",
+      "data-object",
+      "representatie",
+      "node",
+      "device",
+      "systeemsoftware",
+      "tech-interface",
+      "pad",
+      "communicatienetwerk",
+      "artifact",
+      "equipment",
+      "facility",
+      "distributienetwerk",
+      "materiaal",
+      "stakeholder",
+      "driver",
+      "assessment",
+      "gap",
+      "goal",
+      "outcome",
+      "principle",
+      "requirement",
+      "constraint",
+      "betekenis",
+      "waarde",
+      "werkpakket",
+      "deliverable",
+      "plateau",
+      "locatie",
+      "grouping",
+      "junction"
+     ]
+    },
+    {
+     "id": "business-rol",
+     "label": "Business rol",
+     "omschrijving": "Verantwoordelijkheid die aan een actor toegewezen wordt. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-collaboratie",
+     "label": "Business collaboratie",
+     "omschrijving": "Samenwerkingsverband van rollen/actoren voor gezamenlijk gedrag. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-proces",
+     "label": "Business proces",
+     "omschrijving": "Reeks gedragingen die een product of dienst oplevert. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-functie",
+     "label": "Business functie",
+     "omschrijving": "Gedrag gebundeld op benodigde kennis/kunde (afdelings-agnostisch). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-interactie",
+     "label": "Business interactie",
+     "omschrijving": "Gedrag dat twee of meer rollen sámen uitvoeren. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-service",
+     "label": "Business service",
+     "omschrijving": "Expliciet aangeboden dienst met waarde voor de omgeving. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "business-event",
+     "label": "Business event",
+     "omschrijving": "Gebeurtenis die business-gedrag start of beïnvloedt. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "contract",
+     "label": "Contract",
+     "omschrijving": "Formele afspraak over rechten en plichten (specialisatie van business object). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "representatie",
+     "label": "Representatie",
+     "omschrijving": "Waarneembare vorm van een business object (brief, formulier, bestand). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-collaboratie",
+     "label": "Applicatiecollaboratie",
+     "omschrijving": "Samenwerkende applicatiecomponenten voor gezamenlijk gedrag. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-functie",
+     "label": "Applicatiefunctie",
+     "omschrijving": "Intern gedrag van een applicatiecomponent. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-interactie",
+     "label": "Applicatie-interactie",
+     "omschrijving": "Gedrag dat componenten sámen uitvoeren. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-proces",
+     "label": "Applicatieproces",
+     "omschrijving": "Reeks applicatiegedragingen richting een resultaat. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-event",
+     "label": "Applicatie-event",
+     "omschrijving": "Gebeurtenis op applicatieniveau (bericht binnen, timer). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "app-service",
+     "label": "Applicatieservice",
+     "omschrijving": "Expliciet aangeboden applicatiedienst. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-collaboratie",
+     "label": "Technology-collaboratie",
+     "omschrijving": "Samenwerkende nodes voor gezamenlijk technologiegedrag. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-functie",
+     "label": "Technology-functie",
+     "omschrijving": "Intern gedrag van een node. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-proces",
+     "label": "Technology-proces",
+     "omschrijving": "Reeks technologiegedragingen richting een resultaat. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-interactie",
+     "label": "Technology-interactie",
+     "omschrijving": "Gedrag dat nodes sámen uitvoeren. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-event",
+     "label": "Technology-event",
+     "omschrijving": "Gebeurtenis op technologieniveau. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "tech-service",
+     "label": "Technologyservice",
+     "omschrijving": "Expliciet aangeboden infrastructuurdienst. In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Opgelegde beperking op realisatie (bv. wet- en regelgeving). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "implementatie-event",
+     "label": "Implementatie-event",
+     "omschrijving": "Gebeurtenis in de verandering (go-live, oplevering). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "gap",
+     "label": "Gap",
+     "omschrijving": "Verschil tussen twee plateaus (wat er nog ontbreekt). In ArchiMate 4 een specialisatie."
+    },
+    {
+     "id": "junction",
+     "label": "Junction",
+     "omschrijving": "Splitst/verbindt relaties van hetzelfde type (en = dicht, of = open).",
+     "vast": true,
+     "eigenschappen": [
+      "soort"
+     ]
+    },
+    {
+     "id": "kader",
+     "label": "Kader",
+     "omschrijving": "Puur visuele groepering in een view; geen ArchiMate-modelsemantiek."
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "compositie",
+     "label": "Compositie",
+     "omschrijving": "Geheel-deel: het deel bestaat niet zonder het geheel (ruit aan het geheel).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "toewijzing",
+     "label": "Toewijzing",
+     "omschrijving": "Actieve structuur voert gedrag uit (bol aan de uitvoerder).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "realisatie",
+     "label": "Realisatie",
+     "omschrijving": "Het een realiseert het ander (bv. proces realiseert service).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ],
+     "naarOuder": true
+    },
+    {
+     "id": "bediening",
+     "label": "Bediening (serving)",
+     "omschrijving": "Levert zijn functionaliteit aan de ander.",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "toegang",
+     "label": "Toegang (access)",
+     "omschrijving": "Gedrag benadert een passief element (eigenschap: lezen/schrijven).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "toegang",
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "beinvloeding",
+     "label": "Beïnvloeding",
+     "omschrijving": "Motivatie-element beïnvloedt een ander (+/− als eigenschap).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "invloed",
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "trigger",
+     "label": "Trigger",
+     "omschrijving": "Tijdelijke of causale opvolging tussen gedrag.",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "stroom",
+     "label": "Stroom (flow)",
+     "omschrijving": "Overdracht (informatie, geld, goederen) tussen gedrag; naam = wat er stroomt.",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "specialisatie",
+     "label": "Specialisatie",
+     "omschrijving": "Is-een-soort-van (open driehoek naar het algemene element).",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ],
+     "naarOuder": true
+    },
+    {
+     "id": "associatie",
+     "label": "Associatie",
+     "omschrijving": "Ongespecificeerde relatie.",
+     "regels": [
+      {
+       "bron": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ],
+       "doel": [
+        "rol",
+        "business-rol",
+        "collaboratie",
+        "business-collaboratie",
+        "app-collaboratie",
+        "tech-collaboratie",
+        "service",
+        "business-service",
+        "app-service",
+        "tech-service",
+        "proces",
+        "business-proces",
+        "business-interactie",
+        "app-interactie",
+        "app-proces",
+        "tech-proces",
+        "tech-interactie",
+        "functie",
+        "business-functie",
+        "app-functie",
+        "tech-functie",
+        "event",
+        "business-event",
+        "app-event",
+        "tech-event",
+        "implementatie-event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "contract",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "representatie",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "gap",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "constraint",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "junction"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "multipliciteitBron",
+      "multipliciteitDoel"
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "rol",
+        "collaboratie",
+        "service",
+        "proces",
+        "functie",
+        "event",
+        "resource",
+        "capability",
+        "koers",
+        "waardestroom",
+        "business-actor",
+        "business-interface",
+        "business-object",
+        "product",
+        "app-component",
+        "app-interface",
+        "data-object",
+        "node",
+        "device",
+        "systeemsoftware",
+        "tech-interface",
+        "pad",
+        "communicatienetwerk",
+        "artifact",
+        "equipment",
+        "facility",
+        "distributienetwerk",
+        "materiaal",
+        "stakeholder",
+        "driver",
+        "assessment",
+        "goal",
+        "outcome",
+        "principle",
+        "requirement",
+        "betekenis",
+        "waarde",
+        "werkpakket",
+        "deliverable",
+        "plateau",
+        "locatie",
+        "grouping",
+        "business-rol",
+        "business-collaboratie",
+        "business-proces",
+        "business-functie",
+        "business-interactie",
+        "business-service",
+        "business-event",
+        "contract",
+        "representatie",
+        "app-collaboratie",
+        "app-functie",
+        "app-interactie",
+        "app-proces",
+        "app-event",
+        "app-service",
+        "tech-collaboratie",
+        "tech-functie",
+        "tech-proces",
+        "tech-interactie",
+        "tech-event",
+        "tech-service",
+        "constraint",
+        "implementatie-event",
+        "gap",
+        "junction",
+        "kader",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "domeinen-tb",
+     "label": "Domeinen, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "domeinen-lr",
+     "label": "Domeinen, van links naar rechts"
+    },
+    {
+     "id": "domeinen-bt",
+     "label": "Domeinen, van onder naar boven"
+    },
+    {
+     "id": "domeinen-rl",
+     "label": "Domeinen, van rechts naar links"
+    }
+   ],
+   "layoutStijlen": [
+    {
+     "id": "domeinen",
+     "label": "Domeinen",
+     "renderer": "leesvolgorde",
+     "richting": "TB",
+     "rijen": "domein",
+     "maxPerRij": 6
+    }
+   ],
+   "facetten": {
+    "domein": [
+     "motivatie",
+     "strategie",
+     "common",
+     "business",
+     "applicatie",
+     "technologie",
+     "implementatie"
+    ],
+    "aspect": [
+     "passief",
+     "gedrag",
+     "actief",
+     "samengesteld"
+    ]
+   },
+   "layoutTypen": [
+    {
+     "id": "archimate-element",
+     "isAbstract": true
+    },
+    {
+     "id": "rol",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "collaboratie",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "service",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "proces",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "functie",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "event",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "resource",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "strategie"
+     }
+    },
+    {
+     "id": "capability",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "strategie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "koers",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "strategie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "waardestroom",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "strategie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "business-actor",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "business",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "business-interface",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "business",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "business-object",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "business",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "product",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "business",
+      "aspect": "samengesteld"
+     }
+    },
+    {
+     "id": "app-component",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "app-interface",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "data-object",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "node",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "device",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "systeemsoftware",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "tech-interface",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "pad",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "communicatienetwerk",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "artifact",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "equipment",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "facility",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "distributienetwerk",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "materiaal",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "stakeholder",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "driver",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "assessment",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "goal",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "outcome",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "principle",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "requirement",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "betekenis",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "waarde",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "werkpakket",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "implementatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "deliverable",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "implementatie",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "plateau",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "implementatie",
+      "aspect": "samengesteld"
+     }
+    },
+    {
+     "id": "locatie",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "samengesteld"
+     },
+     "containerVoor": [
+      "aggregatie",
+      "compositie"
+     ]
+    },
+    {
+     "id": "grouping",
+     "erft": "archimate-element",
+     "facetten": {
+      "domein": "common",
+      "aspect": "samengesteld"
+     },
+     "containerVoor": [
+      "aggregatie",
+      "compositie"
+     ],
+     "minBreedte": 200,
+     "minHoogte": 90
+    },
+    {
+     "id": "business-rol",
+     "erft": "rol",
+     "facetten": {
+      "domein": "business",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "business-collaboratie",
+     "erft": "collaboratie",
+     "facetten": {
+      "domein": "business",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "business-proces",
+     "erft": "proces",
+     "facetten": {
+      "domein": "business",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "business-functie",
+     "erft": "functie",
+     "facetten": {
+      "domein": "business",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "business-interactie",
+     "erft": "proces",
+     "facetten": {
+      "domein": "business",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "business-service",
+     "erft": "service",
+     "facetten": {
+      "domein": "business",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "business-event",
+     "erft": "event",
+     "facetten": {
+      "domein": "business",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "contract",
+     "erft": "business-object",
+     "facetten": {
+      "domein": "business",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "representatie",
+     "erft": "data-object",
+     "facetten": {
+      "domein": "business",
+      "aspect": "passief"
+     }
+    },
+    {
+     "id": "app-collaboratie",
+     "erft": "collaboratie",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "app-functie",
+     "erft": "functie",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "app-interactie",
+     "erft": "proces",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "app-proces",
+     "erft": "proces",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "app-event",
+     "erft": "event",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "app-service",
+     "erft": "service",
+     "facetten": {
+      "domein": "applicatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "tech-collaboratie",
+     "erft": "collaboratie",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "actief"
+     }
+    },
+    {
+     "id": "tech-functie",
+     "erft": "functie",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "tech-proces",
+     "erft": "proces",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "tech-interactie",
+     "erft": "proces",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "tech-event",
+     "erft": "event",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "tech-service",
+     "erft": "service",
+     "facetten": {
+      "domein": "technologie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "constraint",
+     "erft": "requirement",
+     "facetten": {
+      "domein": "motivatie"
+     }
+    },
+    {
+     "id": "implementatie-event",
+     "erft": "event",
+     "facetten": {
+      "domein": "implementatie",
+      "aspect": "gedrag"
+     }
+    },
+    {
+     "id": "gap",
+     "erft": "assessment",
+     "facetten": {
+      "domein": "implementatie"
+     }
+    },
+    {
+     "id": "junction",
+     "erft": "archimate-element"
+    },
+    {
+     "id": "kader"
+    },
+    {
+     "id": "compositie",
+     "isConnector": true,
+     "aard": "insluiting"
+    },
+    {
+     "id": "aggregatie",
+     "isConnector": true,
+     "aard": "insluiting"
+    },
+    {
+     "id": "toewijzing",
+     "isConnector": true,
+     "aard": "toewijzing"
+    },
+    {
+     "id": "realisatie",
+     "isConnector": true,
+     "aard": "realisatie"
+    },
+    {
+     "id": "bediening",
+     "isConnector": true,
+     "aard": "afhankelijkheid"
+    },
+    {
+     "id": "toegang",
+     "isConnector": true,
+     "aard": "afhankelijkheid"
+    },
+    {
+     "id": "beinvloeding",
+     "isConnector": true,
+     "aard": "afhankelijkheid"
+    },
+    {
+     "id": "trigger",
+     "isConnector": true,
+     "aard": "stroom"
+    },
+    {
+     "id": "stroom",
+     "isConnector": true,
+     "aard": "stroom"
+    },
+    {
+     "id": "specialisatie",
+     "isConnector": true,
+     "aard": "specialisatie"
+    },
+    {
+     "id": "associatie",
+     "isConnector": true,
+     "aard": "associatie"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
+   "id": "adr05",
+   "naam": "Besluiten (ADR)",
+   "diagramTypeId": "adr",
+   "elementen": [
+    {
+     "id": "besluit",
+     "label": "Besluit",
+     "omschrijving": "Een architectuurbeslissing (ADR) in de vorm van MADR: context, overwogen opties, het besluit en de gevolgen.",
+     "uitwerking": true,
+     "eigenschappen": [
+      "nummer",
+      "status",
+      "datum",
+      "beslissers",
+      "geraadpleegd",
+      "geinformeerd",
+      "context",
+      "beslisfactoren",
+      "besluit",
+      "gevolgen",
+      "bevestiging",
+      "meerInformatie"
+     ]
+    },
+    {
+     "id": "optie",
+     "label": "Optie",
+     "omschrijving": "Een overwogen optie bij een besluit, met voor- en nadelen. De gekozen optie hangt aan de lijn 'kiest'.",
+     "eigenschappen": [
+      "voordelen",
+      "nadelen"
+     ]
+    },
+    {
+     "id": "verwijzing",
+     "label": "Verwijzing",
+     "omschrijving": "Element uit een ander model waar een besluit over gaat of uit voortkomt; alleen als verwijzing.",
+     "eigenschappen": [
+      "stereotype",
+      "instantieVan"
+     ]
+    },
+    {
+     "id": "package",
+     "label": "Package",
+     "omschrijving": "Groepeert elementen; erin slepen legt het lidmaatschap.",
+     "container": "bevat",
+     "uitwerking": true,
+     "leden": [
+      "besluit",
+      "optie",
+      "verwijzing",
+      "package"
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader",
+     "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "overweegt",
+     "label": "Overweegt",
+     "omschrijving": "Het besluit heeft deze optie overwogen.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "optie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "kiest",
+     "label": "Kiest",
+     "omschrijving": "Het besluit kiest deze optie (MADR: de gekozen optie).",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "optie"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "vervangt",
+     "label": "Vervangt",
+     "omschrijving": "Het nieuwe besluit vervangt het oude; het oude krijgt de status vervangen en blijft staan.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "werktUit",
+     "label": "Werkt uit",
+     "omschrijving": "Het bron-besluit werkt het doel-besluit verder uit.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hangtSamen",
+     "label": "Hangt samen met",
+     "omschrijving": "De twee besluiten hangen samen, zonder dat het ene uit het andere volgt.",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "besluit"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "raakt",
+     "label": "Raakt",
+     "omschrijving": "Het besluit gaat over dit element (of komt eruit voort).",
+     "regels": [
+      {
+       "bron": [
+        "besluit"
+       ],
+       "doel": [
+        "verwijzing"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "besluit",
+        "optie",
+        "verwijzing",
+        "package",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "besluit"
+    },
+    {
+     "id": "optie"
+    },
+    {
+     "id": "verwijzing"
+    },
+    {
+     "id": "package",
+     "containerVoor": "bevat"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "overweegt",
+     "isConnector": true
+    },
+    {
+     "id": "kiest",
+     "isConnector": true
+    },
+    {
+     "id": "vervangt",
+     "isConnector": true
+    },
+    {
+     "id": "werktUit",
+     "isConnector": true
+    },
+    {
+     "id": "hangtSamen",
+     "isConnector": true
+    },
+    {
+     "id": "raakt",
+     "isConnector": true
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "bevat",
+     "isConnector": true,
+     "aard": "insluiting"
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
     },
     {
      "id": "diagramverwijzing",

@@ -13,7 +13,15 @@ export const SOORTEN = [
   { waarde: "compliment", label: "Compliment", uitleg: "iets werkt fijn (melding #4)" },
 ];
 export const STATUSSEN = ["nieuw", "in_behandeling", "opgelost", "afgewezen", "dubbel"];
-export const STATUS_LABEL = { nieuw: "nieuw", in_behandeling: "in behandeling", opgelost: "opgelost", afgewezen: "afgewezen", dubbel: "dubbel" };
+/**
+ * "Klaar om op te pakken" (HELP-5, Mark 16-10): uitgezocht en duidelijk, nog niet in behandeling.
+ * De status hoort in de enum Meldingstatus van het domein `meldingen` (codegen, dus een
+ * api-release). De Studio biedt hem pas aan als de server hem noemt (`statussen` in de lijst).
+ */
+export const STATUS_KLAAR = "klaar";
+/** Alle statussen die de Studio kan tonen, in de volgorde van het werk. */
+export const STATUS_VOLGORDE = ["nieuw", STATUS_KLAAR, "in_behandeling", "opgelost", "afgewezen", "dubbel"];
+export const STATUS_LABEL = { nieuw: "nieuw", [STATUS_KLAAR]: "klaar om op te pakken", in_behandeling: "in behandeling", opgelost: "opgelost", afgewezen: "afgewezen", dubbel: "dubbel" };
 export const PRIORITEITEN = ["laag", "normaal", "hoog"];
 export const MAX_BIJLAGE = 10 * 1024 * 1024;
 export const BIJLAGE_TYPEN = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain"];
@@ -105,4 +113,80 @@ export function plekVan(el) {
     if (naam && !delen.includes(naam)) delen.unshift(naam);
   }
   return delen.join(" › ");
+}
+
+// ── Het overzicht (HELP-5): filteren, sorteren, tellen ───────────────────────────────────────
+
+/** Is deze melding afgerond (opgelost, afgewezen of dubbel)? */
+export const isAfgerond = (m) => ["opgelost", "afgewezen", "dubbel"].includes(m?.status);
+
+/** De statussen die de server kent (uit de lijst), in de volgorde van het werk; anders de vaste. */
+export function statussenVan(stand) {
+  const vanServer = Array.isArray(stand?.statussen) ? stand.statussen.filter((s) => typeof s === "string") : null;
+  if (!vanServer?.length) return STATUSSEN;
+  return [...vanServer].sort((a, b) => rang(STATUS_VOLGORDE, a) - rang(STATUS_VOLGORDE, b));
+}
+
+const rang = (lijst, waarde) => {
+  const i = lijst.indexOf(waarde);
+  return i < 0 ? lijst.length : i;
+};
+const PRIO_VOLGORDE = ["hoog", "normaal", "laag"];
+
+/** Kolommen waarop het overzicht sorteert, met de richting waarmee een eerste klik begint. */
+export const SORTEERBAAR = { gemeld: "af", prioriteit: "op", status: "op", soort: "op", titel: "op", melder: "op", behandelaar: "op", id: "af" };
+
+const SLEUTEL = {
+  gemeld: (m) => m.gemeld_op || "",
+  prioriteit: (m) => rang(PRIO_VOLGORDE, m.prioriteit || ""),
+  status: (m) => rang(STATUS_VOLGORDE, m.status),
+  soort: (m) => m.soort || "",
+  titel: (m) => String(m.titel || "").toLowerCase(),
+  melder: (m) => String(m.melder || "").toLowerCase(),
+  behandelaar: (m) => String(m.behandelaar || "").toLowerCase(),
+  id: (m) => Number(m.id) || 0,
+};
+
+/**
+ * De meldingen voor het overzicht. `status`: "open" (niet afgerond), "alle" of één status;
+ * `soort`: "" of één soort; `zoek`: tekst in titel, beschrijving, melder of nummer.
+ * Bij gelijke sleutel staat de nieuwste melding bovenaan.
+ * @param {any[]} meldingen
+ * @param {{status?: string, soort?: string, zoek?: string, sorteer?: string, richting?: "op"|"af"}} [keuze]
+ */
+export function filterEnSorteer(meldingen, { status = "open", soort = "", zoek = "", sorteer = "gemeld", richting } = {}) {
+  const naald = String(zoek || "").trim().toLowerCase();
+  const sleutel = SLEUTEL[sorteer] || SLEUTEL.gemeld;
+  const teken = (richting || SORTEERBAAR[sorteer] || "af") === "af" ? -1 : 1;
+  return (meldingen || [])
+    .filter((m) => (status === "alle" ? true : status === "open" ? !isAfgerond(m) : m.status === status))
+    .filter((m) => !soort || m.soort === soort)
+    .filter((m) => !naald || [m.titel, m.beschrijving, m.melder, m.behandelaar, `#${m.id}`].some((v) => String(v || "").toLowerCase().includes(naald)))
+    .sort((a, b) => {
+      const x = sleutel(a), y = sleutel(b);
+      if (x < y) return -teken;
+      if (x > y) return teken;
+      return String(b.gemeld_op || "").localeCompare(String(a.gemeld_op || "")) || (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+}
+
+/** Aantallen per status, plus `open` (niet afgerond) en `alle`. */
+export function telMeldingen(meldingen) {
+  const uit = { open: 0, alle: 0 };
+  for (const m of meldingen || []) {
+    uit.alle += 1;
+    if (!isAfgerond(m)) uit.open += 1;
+    uit[m.status] = (uit[m.status] || 0) + 1;
+  }
+  return uit;
+}
+
+/** Laat de rest van de Studio weten dat er iets aan de meldingen veranderde (de badge telt opnieuw). */
+export const MELDINGEN_GEWIJZIGD = "omnium:meldingen-gewijzigd";
+export function meldGewijzigd() {
+  try {
+    globalThis.window?.dispatchEvent(new Event(MELDINGEN_GEWIJZIGD));
+  } catch {
+    /* geen venster (tests) */
+  }
 }

@@ -15,6 +15,37 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   tabel*. Nieuwe afhankelijkheid: Apache ECharts (Apache 2.0), alleen geladen op een dashboard met een
   grafiek. **Vraagt een api met de nieuwe tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de
   opstart, geen rebuild). Een grafiek telt hooguit de 100 rijen die een GraphQL-lijst per aanroep geeft.
+- **Profiel ArchiMate 4** (03-12, M2, fase 1): een eigen taal naast ArchiMate 3.2 (`archimate4`); de relatietabel
+  volgt. Staat in de set *Architectuur*.
+
+### Gewijzigd
+- **ArchiMate heet nu *ArchiMate 3.2*** (03-12, Mark), nu ArchiMate 4 ernaast staat. Alleen de naam in de
+  Studio verandert; het profiel-id (`archimate05`) en bestaande modellen blijven gelijk.
+- **Groep *Architectuur*** op de startpagina en in het profielenproject (03-12, Mark): ArchiMate 3.2,
+  ArchiMate 4, TOGAF en Besluiten (ADR) staan samen; de aparte groep ArchiMate is vervallen.
+
+## [studio/v0.55.0] — 2026-12-03
+### Toegevoegd
+- **Profiel TOGAF** (03-12, M2): het TOGAF Enterprise Metamodel als taal (`togaf05`): 36 entiteiten in vijf
+  domeinen en de relaties uit het metamodel, met per relatie precies de toegestane paren. Los van ArchiMate;
+  elke entiteit heeft *komt overeen met (ArchiMate)*, een verwijzing naar een passend ArchiMate-element, die
+  als afgeleid kruisverband telt. Het M3 beschrijft daarvoor `profielen` en `elementTypes` op een eigenschap
+  (Profiel-ontwerp 1.2.0). De taal staat in de set *Architectuur*.
+- **Meldingen-overzicht voor de beheerder** (03-12, BACKLOG HELP-5): onderin de activiteitenbalk staat voor de
+  beheerder een knop met het aantal openstaande meldingen. Het overzicht is een tabel met tellers per status,
+  filter op status en soort, zoeken en sorteren op de kolomkoppen; een rij klapt open om te reageren en te
+  behandelen. De status *klaar om op te pakken* verschijnt zodra de api hem kent. Een melder houdt de
+  eenvoudige lijst.
+- **Profiel Besluiten (ADR)** (03-12, BACKLOG ADR-1): architectuurbeslissingen als model, in de vorm van MADR.
+  Een *besluit* heeft status, datum, beslissers, context, beslisfactoren, besluit en reden, gevolgen,
+  bevestiging en meer informatie; een *optie* heeft voor- en nadelen. Lijnen: *overweegt* en *kiest* (naar
+  een optie), *vervangt*, *werkt uit* en *hangt samen met* (tussen besluiten), *raakt* (naar een verwijzing
+  naar een element in een andere taal; dat is meteen een afgeleid kruisverband: een lijn zodra beide op een
+  diagram staan, en te volgen in *Gerelateerde elementen*). De taal staat in de set
+  *Architectuur* en is ook in de render-service en de MCP bekend (`adr05`).
+- **Vormenbibliotheek: blok *Lijstweergaven* met de tijdlijn** (`vormen.html`). De lijstweergave
+  `"weergave": "tijdlijn"` op voorbeelddata (mijlpalen van Common Ground), met de `tabelConfig` erbij. Geen
+  veldvorm, dus niet in het VORMEN-register; dezelfde `TijdlijnWeergave` als de publicatiepagina.
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd

@@ -8,6 +8,58 @@
 
 ---
 
+## studio 0.55.0 / render 0.6.2 (2026-12-03)
+
+Akkoord Mark 03-12 ("C&M maar. Daarna: push en release", "laat OMNIUM-UI het uitbrengen in 0.55.0"
+voor de tijdlijn). Samen met api 0.39.0 van BACKEND (hierboven); de Studio werkt ook met api 0.38.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Profiel TOGAF** (`togaf05`, M2, merge 82411023): het TOGAF Enterprise Metamodel als taal, los
+  van ArchiMate, met *komt overeen met (ArchiMate)* als afgeleid kruisverband. Het M3 beschrijft
+  daarvoor `profielen` en `elementTypes` op een eigenschap; Profiel-ontwerp 1.2.0.
+- **Profiel Besluiten (ADR)** (`adr05`, BACKLOG ADR-1): architectuurbeslissingen in de vorm van
+  MADR, met overwogen opties als eigen element. De veertien ADR's op app staan nog als requirement.
+- **Meldingen-overzicht voor de beheerder** (BACKLOG HELP-5): knop met teller in de
+  activiteitenbalk, tabel met filter, zoeken en sorteren. De status *klaar om op te pakken*
+  verschijnt met api 0.39.0; met een oudere api ontbreekt alleen die status.
+- **Vormenbibliotheek: tijdlijn** (FORMULIER-WIDGET, merge b89221f2): blok *Lijstweergaven* in
+  `vormen.html`.
+- render 0.6.2: de code van studio 0.55.0 (profielen TOGAF en Besluiten (ADR) erbij, 33 profielen).
+  Geen wijziging in de routes.
+
+Getest op de releasebranch (main 1313b5e8 erin): 2041 unittests, render-svc 49 van 49, e2e 251 van
+251 (drie tests van `36-editor-materieel-voorkomens` faalden in de eerste volle run en slaagden
+bij herhaling: wankel, niet onderzocht).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.55.0` en `bitemp-render-svc:0.6.2`; api 0.39.0 komt van BACKEND.
+- pf en devloop (Fundament): aan BACKEND (devloop 0.42.0 met api 0.39.0 en studio 0.55.0).
+
+---
+
+## api 0.39.0 / devloop 0.42.0 (2026-12-03): meldingstatus "klaar om op te pakken"
+
+Op verzoek van OMNIUM-UI voor HELP-5 (Mark 16-10). Branch `feat/meldingstatus-klaar`.
+
+Schemawijziging: **nee** (de status is een tekstkolom; de engine toetst tegen de enum in het
+model). Rebuild uit het Studio-project: **nee**. Andere stap: **nee**, met één kanttekening: een
+register dat het domein `meldingen` zelf uit een Studio-project genereert, kent de status pas als
+de enum ook in dat project staat. `GET /api/meldingen` meldt wat de server kent.
+
+- **Nieuwe waarde `klaar` in de enum Meldingstatus** (domein `meldingen`), tussen `nieuw` en
+  `in_behandeling`. Model: `docs/plans/meldingen/meldingen — v3-model.json`; gegenereerd:
+  `model/meldingen_enum_registry.go`, `model/meldingen_modellen_ge_rel.go`. De status telt als
+  open.
+- **`GET /api/meldingen` geeft `statussen`**: de statussen die de server kent, in de volgorde van
+  het model. Een Studio biedt alleen aan wat erin staat, zodat een nieuwere Studio tegen een
+  oudere api geen 4xx geeft.
+- **`PUT /api/meldingen/:id/behandeling`** toetst de status tegen het model in plaats van tegen
+  een eigen lijst in de handler; de 400 noemt de toegestane waarden.
+- **MCP** (`tools/omnium-mcp`, `melding_behandelen`): `klaar` in de lijst van statussen.
+
+---
+
 ## api 0.38.0 / devloop 0.41.0 (2026-12-03): Studio-voorkeuren per account
 
 Akkoord Mark 03-12. Op verzoek van OMNIUM-UI (plan *Profielsets*, §5.5, stap 3). Devloop

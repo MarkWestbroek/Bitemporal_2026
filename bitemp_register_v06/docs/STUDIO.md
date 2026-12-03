@@ -498,6 +498,34 @@ te wijzigen.
 > `studio/MeldenHost.jsx`; de context komt uit `studio/meldContext.js` (Modelleren levert project,
 > pad en onderwerp-id). Backend: package `meldingen`.
 >
+> **Profiel Besluiten (ADR) (2026-12-03, BACKLOG ADR-1):** architectuurbeslissingen zijn een eigen
+> M2-profiel (`diagramprofielen/adr/`, activiteit `adr05`), in de vorm van **MADR** (Markdown
+> Architectural Decision Records; besluit Mark 03-12). MADR is een sjabloon, geen norm: de velden van
+> het *besluit* volgen de koppen van het sjabloon en zijn alle optioneel. Een overwogen *optie* is een
+> eigen element met voor- en nadelen; de gekozen optie staat alleen in de lijn *kiest*, niet ook in
+> een veld. Tussen besluiten lopen *vervangt*, *werkt uit* en *hangt samen met*. Een besluit *raakt*
+> een `verwijzing` naar een element in een andere taal; dat veld heeft de koppelsoort *heeft te maken
+> met*, dus het is een afgeleid kruisverband: het tekent als lijn zodra beide uiteinden op een
+> diagram staan en *Gerelateerde elementen* volgt het (in de koppelingen-matrix staat een afgeleid
+> kruisverband nog niet). De doos toont nummer, besluit
+> en status met datum; de lange teksten staan in het eigenschappenpaneel. Geen eigen profiel in
+> Requirements (contract met de EA-lezer), en geen element in ArchiMate of het TOGAF-metamodel: die
+> kennen geen besluit. Nog niet gedaan: een documentsjabloon dat een besluit als MADR-markdown
+> afdrukt, een melding als de status *vervangen* en een lijn *vervangt* elkaar tegenspreken, en het
+> omzetten van de veertien ADR's op app (nu requirements).
+>
+> **Meldingen-overzicht voor de beheerder (2026-12-03, BACKLOG HELP-5):** wie alle meldingen mag
+> zien, krijgt onderin de activiteitenbalk een knop met het aantal openstaande meldingen
+> (`MeldingenKnop` in `ActivityBar.jsx`; telt opnieuw na een wijziging in deze Studio en elke vijf
+> minuten). Het overzicht (`MijnMeldingen.jsx`) is voor de beheerder een tabel: tellers per status
+> (klik = filter), filter op status en soort, zoeken in titel, tekst, melder en `#nummer`, en
+> sorteren op de kolomkoppen. Een rij klapt open voor het gesprek en het behandelen. De regels
+> staan zuiver in `meldingApi.js` (`filterEnSorteer`, `telMeldingen`, `statussenVan`). Een melder
+> houdt de eenvoudige lijst. De status **klaar om op te pakken** (`klaar`, tussen nieuw en in
+> behandeling) biedt de Studio pas aan als de server hem noemt in `statussen` van
+> `GET /api/meldingen`; dat vraagt de enum Meldingstatus in het domein `meldingen` (codegen, dus
+> een api-release). E2E `86-studio-meldingenoverzicht.spec.js`.
+>
 > **Begeleiding (2026-10-14, ontwerp `plans/2026-09-10 Begeleiding in de Studio` §7):**
 > het palet toont per opdracht een regel `uitleg` (veld op het menu-item) en groepeert
 > zonder zoekterm per menu. **Help** bevat Rondleiding (`Tour.jsx`, ankers `data-tour`),
@@ -1084,6 +1112,7 @@ te wijzigen.
 | modelleren   | Activity           | preview  | `diagramcore` + `diagramprofielen/activity` (acties, fork/join, pins, aanroep-doorklik, partities) — **niet in de balk** |
 | modelleren   | BPMN               | preview  | `diagramcore` + `diagramprofielen/bpmn` (eigen motor: events incl. boundary, gateways, lanes; naast de bpmn.io-activiteit) — **niet in de balk** |
 | modelleren   | ArchiMate          | preview  | `diagramcore` + `diagramprofielen/archimate` (v0: vier lagen, elf relaties; tweede notatie "Iconen als vorm" via **Beeld → Shape-set**) — **niet in de balk** |
+| modelleren   | ArchiMate 4        | preview  | `diagramcore` + `diagramprofielen/archimate4` (ArchiMate 4 naast 3.2: 42 concepten in zeven domeinen met het Common Domain; de 24 typen die in 3.2 een eigen concept waren als specialisatie met stereotype, onder dezelfde ids; de elf relaties met multipliciteit op beide uiteinden; relatietabel nog permissief; plan *2026-12-03 ArchiMate 4 als M2*) — **niet in de balk** |
 | modelleren   | Sequence           | preview  | `diagramcore` + `diagramprofielen/sequence` (v0+: levenslijnen met kop object/actor/boundary/control/entity of de weergave van hun type; berichten met guard/retour, verticaal te slepen met wegduwen; activaties afgeleid uit de berichten; zelf-bericht als haakje; punten onzichtbaar — plan `2026-10-13 Sequence — volgorde in het model`) — **niet in de balk** |
 | modelleren   | GraphQL            | preview  | `diagramcore` + `diagramprofielen/graphql` (schema-profiel/M2: typen, interfaces, unions, enums, inputs, directives; eigen SDL-parser, import/export `.graphql`; veldlijnen afgeleid uit de velden) — **niet in de balk** |
 | modelleren   | SHACL              | preview  | `diagramcore` + `diagramprofielen/shacl` (linked data/M2: node shapes, property shapes als regels, `sh:class`/`sh:node`-pijlen afgeleid, `sh:or`/`xone`/`sparql` als constraint met body en taal; eigen Turtle-lezer `transformatie/turtleLezer.js`, import `.ttl` met lint-meldingen; export `.ttl` met `diagramprofielen/shacl/schrijver.js`, semantische rondreis; transformaties *Canoniek model → SHACL-shapes* en *SHACL-shapes → canoniek model (UML)* in het transformatiepaneel, met kruisverbanden) — **niet in de balk** |
@@ -3057,7 +3086,7 @@ indeling een container. Het sidecar-project (`studio/sidecarProject.js`) ziet er
 
 ```
 Profielen
-  UML / Statisch, Dynamisch · Gegevensmodellering · ArchiMate · Schema's · Business · UI ·
+  UML / Statisch, Dynamisch · Gegevensmodellering · Architectuur · Schema's · Business · UI ·
   Linked data · SysML · Plumbing · Overig          (studio/profielGroepen.js)
     Profiel <naam>   (container in de M3-taal, met zijn diagrammen als views)
 Transformaties

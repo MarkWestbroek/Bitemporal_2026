@@ -14,6 +14,7 @@ import { getDiagramType } from "../web/vite/src/diagramcore/types/typeRegistry.j
 import { versieVan, profielVingerafdruk } from "../web/vite/src/diagramcore/types/profielVersie.js";
 import { registreerActivity, ACTIVITY_ID } from "../web/vite/src/diagramprofielen/activity/index.js";
 import { registreerArchimate, ARCHIMATE_ID } from "../web/vite/src/diagramprofielen/archimate/index.js";
+import { registreerArchimate4, ARCHIMATE4_ID } from "../web/vite/src/diagramprofielen/archimate4/index.js";
 import { registreerBpmnMotor, BPMN_ID } from "../web/vite/src/diagramprofielen/bpmn/index.js";
 import { registreerBusiness, businessDiagramType } from "../web/vite/src/diagramprofielen/business/index.js";
 import { registreerCanoniekUml, CANONIEK_UML_ID } from "../web/vite/src/diagramprofielen/canoniek-uml/index.js";
@@ -30,6 +31,7 @@ import { registreerOas31, OAS31_ID } from "../web/vite/src/diagramprofielen/oas3
 import { registreerObject, objectDiagramType } from "../web/vite/src/diagramprofielen/object/index.js";
 import { registreerPuurUml, PUUR_UML_ID } from "../web/vite/src/diagramprofielen/puur-uml/index.js";
 import { registreerRequirements, requirementsDiagramType } from "../web/vite/src/diagramprofielen/requirements/index.js";
+import { registreerAdr, ADR_ID } from "../web/vite/src/diagramprofielen/adr/index.js";
 import { registreerSimulatie, SIMULATIE_ID } from "../web/vite/src/diagramprofielen/simulatie/index.js";
 import { registreerShacl, SHACL_ID } from "../web/vite/src/diagramprofielen/shacl/index.js";
 import { registreerCedar, CEDAR_ID } from "../web/vite/src/diagramprofielen/cedar/index.js";
@@ -59,6 +61,7 @@ import { registreerXsd, xsdDiagramType } from "../web/vite/src/diagramprofielen/
 const PROFIELEN = [
   ["activity05", registreerActivity, ACTIVITY_ID],
   ["archimate05", registreerArchimate, ARCHIMATE_ID],
+  ["archimate4", registreerArchimate4, ARCHIMATE4_ID],
   ["bpmnMotor05", registreerBpmnMotor, BPMN_ID],
   ["business05", registreerBusiness, businessDiagramType.id],
   ["cmmn05", registreerCmmn, CMMN_ID],
@@ -75,6 +78,7 @@ const PROFIELEN = [
   ["object05", registreerObject, objectDiagramType.id],
   ["puurUml05", registreerPuurUml, PUUR_UML_ID],
   ["requirements05", registreerRequirements, requirementsDiagramType.id],
+  ["adr05", registreerAdr, ADR_ID],
   ["sequence05", registreerSequence, SEQUENCE_ID],
   ["shacl05", registreerShacl, SHACL_ID],
   ["cedar05", registreerCedar, CEDAR_ID],

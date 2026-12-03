@@ -12,7 +12,7 @@ Eerste stap van AI-1 (BACKLOG, 14-10-2026); opzet zoals de MusicBrain-MCP (stdio
 | `meldingen_lijst` | meldingen (open of alle); een melder ziet de eigen, een beheerder alle |
 | `melding_bekijken` | één melding: beschrijving, context (versie, browser, plek, pad), gesprek **en de schermafbeeldingen** |
 | `melding_reageren` | een reactie plaatsen |
-| `melding_behandelen` | status, toelichting, prioriteit, behandelaar (beheerder) |
+| `melding_behandelen` | status (nieuw, klaar = klaar om op te pakken, in_behandeling, opgelost, afgewezen, dubbel), toelichting, prioriteit, behandelaar (beheerder) |
 | `projecten_lijst` | de Studio-projecten waar je bij mag, met je recht |
 | `modeltalen` | de modelleertalen (M2): typen, relaties met hun regels, aanwijzingen |
 | `project_bekijken` | de projectboom; of wat er in een map staat, **met ids** |
