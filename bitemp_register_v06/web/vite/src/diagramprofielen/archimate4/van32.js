@@ -45,6 +45,58 @@ export function relatieNaar4(type, bronType, doelType) {
 }
 
 /**
+ * Eén relatie omzetten: het nieuwe type, de (eventueel omgekeerde) uiteinden, de data en de melding.
+ * Ids blijven die van 3.2; de aanroeper hernoemt ze als dat nodig is.
+ * @param {any} el - de relatie
+ * @param {Record<string, any>} elements - alle elementen (voor de typen van de uiteinden)
+ * @param {{typeLabel: (id: string) => string, naamVan: (id: string) => string}} hulp
+ */
+function zetOm(el, elements, { typeLabel, naamVan }) {
+  const bronType = elements[el.source].elementType;
+  const doelType = elements[el.target].elementType;
+  const uit = relatieNaar4(el.elementType, bronType, doelType);
+  const data = { ...(el.data || {}) };
+  const basis = { elementType: uit.type, source: uit.omgekeerd ? el.target : el.source, target: uit.omgekeerd ? el.source : el.target, data, melding: null };
+  if (!uit.regel) return basis;
+  data.was32 = el.elementType;
+  // Eigen eigenschappen van het oude type horen niet bij het nieuwe.
+  for (const sleutel of ["toegang", "invloed"]) delete data[sleutel];
+  const zin = `${typeLabel(el.elementType)} van "${naamVan(el.source)}" naar "${naamVan(el.target)}"`;
+  if (uit.regel === "pad") return { ...basis, melding: { niveau: "info", bericht: `${zin} is nu een realisatie van "${naamVan(el.target)}" naar het pad.` } };
+  if (uit.regel === "service") return { ...basis, melding: { niveau: "info", bericht: `${zin} (tussen services) is nu een specialisatie.` } };
+  const toegestaan = cel(conceptVan(bronType), conceptVan(doelType));
+  return { ...basis, melding: { niveau: "waarschuwing", bericht: `${zin} mag in ArchiMate 4 niet (${typeLabel(bronType)} → ${typeLabel(doelType)}: ${toegestaan || "geen relatie"}); het is nu een associatie.` } };
+}
+
+/**
+ * De relaties van een 3.2-model ter plekke omzetten, zonder nieuwe ids: voor een model dat nog
+ * nergens staat (de import van een uitwisselbestand rechtstreeks naar ArchiMate 4). Wijzigt
+ * `core.elements` en zet het diagramtype van de diagrammen.
+ * @param {{elements: Record<string, any>, diagrams?: Record<string, any>}} core
+ * @param {{typeLabel?: (id: string) => string}} [opties]
+ * @returns {{meldingen: Melding[], telling: {relaties: number, omgezet: number, associatie: number}}}
+ */
+export function relatiesNaar4(core, { typeLabel = (id) => id } = {}) {
+  const elements = core.elements || {};
+  const naamVan = (id) => elements[id]?.naam || typeLabel(elements[id]?.elementType) || id;
+  /** @type {Melding[]} */
+  const meldingen = [];
+  const telling = { relaties: 0, omgezet: 0, associatie: 0 };
+  // Eerst alles berekenen op de oude stand (een relatie kan aan een relatie hangen), dan toepassen.
+  const werk = Object.values(elements).filter((el) => el.source && el.target && elements[el.source] && elements[el.target]).map((el) => [el, zetOm(el, elements, { typeLabel, naamVan })]);
+  for (const [el, om] of werk) {
+    telling.relaties += 1;
+    if (!om.melding) continue;
+    telling.omgezet += 1;
+    if (om.melding.niveau === "waarschuwing") telling.associatie += 1;
+    elements[el.id] = { ...el, elementType: om.elementType, source: om.source, target: om.target, data: om.data };
+    meldingen.push({ ...om.melding, elementId: el.id });
+  }
+  for (const d of Object.values(core.diagrams || {})) if (d.diagramType) d.diagramType = ARCHIMATE4_ID;
+  return { meldingen, telling };
+}
+
+/**
  * @param {{elements?: Record<string, any>, diagrams?: Record<string, any>}} model - het 3.2-model van de map
  * @param {{mapId: string, typeLabel?: (id: string) => string}} opties
  * @returns {{elements: Record<string, any>, diagrams: Record<string, any>, meldingen: Melding[],
@@ -73,23 +125,13 @@ export function archimate32Naar4(model, { mapId, typeLabel = (id) => id }) {
     }
     if (!bron[el.source] || !bron[el.target]) continue; // een lijn naar buiten de map
     telling.relaties += 1;
-    const bronType = bron[el.source].elementType;
-    const doelType = bron[el.target].elementType;
-    const uit = relatieNaar4(el.elementType, bronType, doelType);
-    Object.assign(kopie, { elementType: uit.type, source: her(uit.omgekeerd ? el.target : el.source), target: her(uit.omgekeerd ? el.source : el.target) });
-    if (uit.regel) {
+    const om = zetOm(el, bron, { typeLabel, naamVan });
+    Object.assign(kopie, { elementType: om.elementType, source: her(om.source), target: her(om.target), data: { ...om.data, uit32: mapId } });
+    delete kopie.data.uuid;
+    if (om.melding) {
       telling.omgezet += 1;
-      kopie.data.was32 = el.elementType;
-      // Multipliciteit en eigen eigenschappen van het oude type horen niet bij het nieuwe.
-      for (const sleutel of ["toegang", "invloed"]) delete kopie.data[sleutel];
-      const zin = `${typeLabel(el.elementType)} van "${naamVan(el.source)}" naar "${naamVan(el.target)}"`;
-      if (uit.regel === "pad") meldingen.push({ niveau: "info", elementId: kopie.id, bericht: `${zin} is nu een realisatie van "${naamVan(el.target)}" naar het pad.` });
-      else if (uit.regel === "service") meldingen.push({ niveau: "info", elementId: kopie.id, bericht: `${zin} (tussen services) is nu een specialisatie.` });
-      else {
-        telling.associatie += 1;
-        const toegestaan = cel(conceptVan(bronType), conceptVan(doelType));
-        meldingen.push({ niveau: "waarschuwing", elementId: kopie.id, bericht: `${zin} mag in ArchiMate 4 niet (${typeLabel(bronType)} → ${typeLabel(doelType)}: ${toegestaan || "geen relatie"}); het is nu een associatie.` });
-      }
+      if (om.melding.niveau === "waarschuwing") telling.associatie += 1;
+      meldingen.push({ ...om.melding, elementId: kopie.id });
     }
     elements[kopie.id] = kopie;
   }

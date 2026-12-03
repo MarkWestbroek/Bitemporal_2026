@@ -23,7 +23,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   in zeven domeinen; de typen die in 3.2 een eigen concept waren, als specialisatie met stereotype; multipliciteit
   op relaties. Bij verbinden biedt het canvas alleen de relaties die de relatietabel van de specificatie toestaat.
   Transformatie *ArchiMate 3.2-model → ArchiMate 4*: zet een 3.2-model in een map om, met dezelfde diagrammen;
-  een relatie die niet meer mag, wordt omgezet en gemeld. Staat in de set *Architectuur*.
+  een relatie die niet meer mag, wordt omgezet en gemeld. Import *ArchiMate Model Exchange (3.x) → ArchiMate
+  4-model*: een bestand uit bijvoorbeeld Archi in één stap als ArchiMate 4-model. Staat in de set *Architectuur*.
 
 ### Gewijzigd
 - **Besluiten (ADR) als kaart met compartimenten** (03-12, Mark; profiel `adr05` 2.0.0). Het nummer staat

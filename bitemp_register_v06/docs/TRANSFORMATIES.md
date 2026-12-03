@@ -52,6 +52,7 @@ bron- en doelelement.
 |---|---|---|
 | import | JSON-map-export → map | code (`transformaties.js`) |
 | import | ArchiMate Model Exchange → ArchiMate-model | code: parser → IR → core-model (`archimate/exchange/`) |
+| import | **ArchiMate Model Exchange (3.x) → ArchiMate 4-model** | dezelfde import met een variant voor `archimate4`, daarna de relaties omgezet volgens de relatietabel (`archimate4/exchangeImport.js`, `van32.js`); geen 3.2-model in de map |
 | import | OpenAPI → canoniek model | code: `oasNaarV3` → V3 → core-model |
 | import | **Mermaid flowchart → use case-model** | **lezer + regelset + toepasser** (§3, §6) |
 | import | **BPMN 2.0 XML → BPMN-model** (bpmn-motor) | **lezer + regelset + toepasser** (§10) — mét BPMNDI-diagramlaag |

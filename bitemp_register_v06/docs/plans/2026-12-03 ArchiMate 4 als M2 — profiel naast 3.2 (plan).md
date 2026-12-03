@@ -3,7 +3,7 @@
 **Datum:** 03-12-2026 · **Sessie:** M2 (Claude) · **Besluit Mark (03-12):** een nieuw profiel naast
 het bestaande, met de typen van 3.2 als specialisaties.
 
-**Status:** fase 1 en 2 op main (5199093d, 799d7e06). Fase 3 gebouwd (branch `feat/archimate4-transformatie`). Fase 4 open.
+**Status:** fase 1–3 op main (88ebc95f). Van fase 4 is de import in één stap gebouwd (branch `feat/archimate4-import`); een eigen formaat voor ArchiMate 4 wacht op The Open Group.
 
 ## 1. Aanleiding
 
@@ -131,8 +131,27 @@ met een 3.2-model, doel = een map). Pure omzetting in `archimate4/van32.js`, aan
 
 ### Fase 4 — uitwisseling
 
-Import en export in het Model Exchange File Format voor ArchiMate 4, zodra duidelijk is of daar
-een nieuwe versie van komt. Tot dan: 3.2-bestanden importeren in `archimate05` en met fase 3 omzetten.
+**Stand (04-12).** Er is geen uitwisselformaat voor ArchiMate 4: het nieuwste Model Exchange File
+Format hoort bij 3.1, en de specificatie van 4 verwijst alleen daarnaar. Archi ondersteunt
+ArchiMate 4 nog niet. De opties, voorgelegd aan Mark:
+
+| | Optie | Oordeel |
+|---|---|---|
+| A | een 3.x-bestand importeren in 3.2 en dan de transformatie draaien | werkt al, twee stappen |
+| B | **import in één stap**: 3.x-bestand → ArchiMate 4-model | **gekozen en gebouwd** |
+| C | export naar het 3.1-formaat | afgeraden: de zes generieke concepten kent dat formaat niet (gokken of weigeren), multipliciteit gaat verloren, en geen gereedschap leest een 4-model |
+| D | het officiële formaat voor 4, zodra het er is | later; lezer en schrijver van 3.x zijn dan grotendeels te hergebruiken (zelfde ids) |
+| E | linked data (RDF/Turtle) | alleen als ArchiMate-modellen als linked data gepubliceerd moeten worden; eigen besluit |
+
+**Gebouwd (optie B).** *ArchiMate Model Exchange (3.x) → ArchiMate 4-model* in het
+transformatiepaneel (`archimate4/exchangeImport.js`): de bestaande import van 3.x
+(`archimate/exchange/archimateImport.js`, nu met een `variant` voor een ander profiel), met daarna
+de omzetting van de relaties uit fase 3 (`relatiesNaar4`, ter plekke, zonder nieuwe ids). Views,
+mappen en stijlen komen mee zoals bij de 3.2-import. Er komt geen 3.2-model in de map, dus ook
+geen kruisverbanden. Bij het herkennen van een bestand blijft de 3.2-import de eerste keus; de
+import naar 4 kies je zelf. Test: `exchangeImport.test.js` met `fixtures/dienst-32.xml`.
+
+Export van een ArchiMate 4-model is er niet (optie C afgeraden, D wacht).
 
 ## 5. Open punten
 

@@ -8,6 +8,40 @@
 
 ---
 
+## api 0.40.0 / devloop 0.43.0 (2026-12-04): weergavenaam wijzigen
+
+Op verzoek van Mark via OMNIUM-MAIL (04-12): de uitnodigingsmail noemt de uitnodiger bij de
+weergavenaam, maar die was nergens te wijzigen. Branch `feat/weergavenaam-wijzigen`.
+
+Schemawijziging: **ja, vanzelf bij de opstart** (vijf optionele kolommen op
+`dashboarddefinitie_dashboarddefinitietegel_data`, uit de dashboardgrafiek, zie hieronder; de
+weergavenaam zelf vraagt geen schemawijziging). Rebuild uit het Studio-project: **nee**. Andere
+stap: **nee**.
+
+- **Weergavenaam van een account wijzigen** (`gebruikers/weergavenaam.go`):
+  `PUT /api/gebruikers/:id/weergavenaam` (beheerder) en `PUT /api/auth/weergavenaam` (het eigen
+  account), met `{"weergavenaam": "…"}`. Lege tekst = weergavenaam weg; hooguit 200 tekens, op
+  één regel. In het register een nieuwe identiteit met dezelfde gebruikersnaam en e-mail; de
+  vorige blijft in de geschiedenis. De sessie blijft geldig. Stond de naam er al zo, dan wordt
+  er niets geregistreerd (`gewijzigd: false`).
+- **`weergavenaam` in `GET /api/auth/me` en `/api/auth/status`** (lege tekst = geen).
+- **Uitnodigingsmail** (OMNIUM-MAIL, be16713e; komt met deze image mee): de vervaldatum zei
+  altijd "januari" en stond in UTC; nu een Nederlandse datum in Nederlandse tijd
+  (`datumTijdNL`, tijdzonedatabase meegebakken). De uitnodiger staat er met de weergavenaam,
+  met de gebruikersnaam als terugval.
+
+- **Ook in deze image** (werk van een andere sessie dat sinds api 0.39.0 op main kwam, d24e0c3c):
+  het configuratiemodel kent de dashboardweergave `grafiek` met de enums `DashboardGrafieksoort`
+  en `DashboardAggregatie` en vijf optionele velden op `DashboarddefinitieTegel` (grafieksoort,
+  categorie, meetwaarde, aggregatie, reeks). De kolommen komen er bij de opstart vanzelf bij
+  (gezien op app, 04-12). De pagina die de grafiek tekent zit in de Studio-frontend en komt met
+  een volgende Studio-release.
+
+Zie `docs/AUTH_DEVELOPER_GUIDE.md` §Weergavenaam wijzigen. Getest: `go test ./...`,
+`TestGebruikerWeergavenaam` en de hele integratiesuite op een verse database.
+
+---
+
 ## studio 0.55.0 / render 0.6.2 (2026-12-03)
 
 Akkoord Mark 03-12 ("C&M maar. Daarna: push en release", "laat OMNIUM-UI het uitbrengen in 0.55.0"

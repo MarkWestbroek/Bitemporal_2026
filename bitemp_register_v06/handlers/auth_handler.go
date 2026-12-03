@@ -29,6 +29,18 @@ func voorkeurenVan(c *gin.Context, claims *middleware.JWTClaims) json.RawMessage
 	return json.RawMessage(`{}`)
 }
 
+// EigenWeergavenaam geeft de weergavenaam van wie er is ingelogd (gebruikers.WeergavenaamVoorClaims;
+// main.go zet hem, om dezelfde reden als EigenVoorkeuren). Leeg = geen weergavenaam.
+var EigenWeergavenaam func(ctx context.Context, claims *middleware.JWTClaims) string
+
+// weergavenaamVan: de weergavenaam voor /me en /status; leeg als er geen is.
+func weergavenaamVan(c *gin.Context, claims *middleware.JWTClaims) string {
+	if EigenWeergavenaam == nil {
+		return ""
+	}
+	return EigenWeergavenaam(c.Request.Context(), claims)
+}
+
 // LogoutHandler verwerkt POST /api/auth/logout.
 // Verwijdert de JWT-cookie.
 func LogoutHandler() gin.HandlerFunc {
@@ -53,7 +65,8 @@ func MeHandler() gin.HandlerFunc {
 			"gebruikersnaam": claims.Gebruikersnaam,
 			"rol":            claims.Rol,
 			"email":          claims.Email,
-			"voorkeuren":     voorkeurenVan(c, claims), // Studio-voorkeuren (gebruikers/voorkeuren.go)
+			"voorkeuren":     voorkeurenVan(c, claims),   // Studio-voorkeuren (gebruikers/voorkeuren.go)
+			"weergavenaam":   weergavenaamVan(c, claims), // leeg = geen (gebruikers/weergavenaam.go)
 		})
 	}
 }
@@ -72,6 +85,7 @@ func AuthStatusHandler() gin.HandlerFunc {
 			result["gebruikersnaam"] = claims.Gebruikersnaam
 			result["rol"] = claims.Rol
 			result["voorkeuren"] = voorkeurenVan(c, claims)
+			result["weergavenaam"] = weergavenaamVan(c, claims)
 		}
 		c.JSON(http.StatusOK, result)
 	}
