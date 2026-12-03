@@ -338,6 +338,9 @@ func NewRouter() *gin.Engine {
 		// Studio-voorkeuren per account (gebruikers/voorkeuren.go): in /me en /status, en zelf zetten.
 		handlers.EigenVoorkeuren = gebruikers.VoorkeurenVoorClaims
 		auth.PUT("/voorkeuren", middleware.RequireAuth(), gebruikers.EigenVoorkeurenHandler())
+		// Weergavenaam van het eigen account (gebruikers/weergavenaam.go): in /me en /status, en zelf wijzigen.
+		handlers.EigenWeergavenaam = gebruikers.WeergavenaamVoorClaims
+		auth.PUT("/weergavenaam", middleware.RequireAuth(), gebruikers.EigenWeergavenaamHandler())
 		auth.GET("/me", handlers.MeHandler())
 		auth.GET("/status", handlers.AuthStatusHandler())
 	}
@@ -399,6 +402,9 @@ func NewRouter() *gin.Engine {
 	// Gebruikersnaam wijzigen (29-11): nieuwe identiteit in het register; eigenaarschap, projecttoegang,
 	// werkruimte en tokens gaan mee (gebruikers/hernoemen.go).
 	router.PUT("/api/gebruikers/:id/gebruikersnaam", admin, gebruikers.HernoemHandler())
+	// Weergavenaam wijzigen (04-12): nieuwe identiteit met dezelfde gebruikersnaam en e-mail
+	// (gebruikers/weergavenaam.go). De gebruiker zelf: PUT /api/auth/weergavenaam.
+	router.PUT("/api/gebruikers/:id/weergavenaam", admin, gebruikers.ZetWeergavenaamHandler())
 	// Naar de centrale (gebruikers/centraal.go; plan 2026-11-30 Centrale server, stap 3): de
 	// beheerder geeft de permissie, de gebruiker haalt er een kort geldig instantiebewijs mee.
 	router.PUT("/api/gebruikers/:id/centraal", admin, gebruikers.ZetCentraalHandler())

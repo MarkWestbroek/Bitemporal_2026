@@ -876,6 +876,32 @@ curl -b admin.jar -X PUT https://<host>/api/gebruikers/<id>/wachtwoord
 Het eigen wachtwoord wijzigen (ingelogd, elke rol):
 `PUT /api/auth/wachtwoord` met `{"huidig": "...", "nieuw": "..."}`.
 
+### Weergavenaam wijzigen
+
+*Sinds api 0.40.0 (Mark 04-12-2026).* De weergavenaam is de naam waarmee een account voor mensen
+te lezen is, bv. als uitnodiger in de uitnodigingsmail; zonder weergavenaam staat daar de
+gebruikersnaam. Hij werd alleen gezet bij het aanmaken van een account of via een uitnodiging;
+nu is hij te wijzigen (`gebruikers/weergavenaam.go`):
+
+| Route | Wie | Wat |
+|---|---|---|
+| `PUT /api/gebruikers/:id/weergavenaam` | beheerder | elk account |
+| `PUT /api/auth/weergavenaam` | de ingelogde gebruiker | het eigen account |
+
+Body bij beide: `{"weergavenaam": "Mark Westbroek"}`. Het veld is verplicht; een lege tekst haalt
+de weergavenaam weg. Hooguit 200 tekens, op één regel (geen regeleinden of stuurtekens: de naam
+komt in mails te staan). Antwoord: `{"weergavenaam": "…", "gewijzigd": true}`; `gewijzigd: false`
+betekent dat de naam er al zo stond en er niets is geregistreerd. `404` bij een onbekend account,
+`401` zonder sessie, `409` met `reden: "geen_account"` voor wie via een andere instantie binnen is.
+
+In het register is dit een **opvoer van een nieuwe `GebruikerIdentiteit`** met dezelfde
+gebruikersnaam en e-mail; de engine sluit de vorige af, dus de oude naam blijft in de
+geschiedenis. Anders dan de gebruikersnaam is de weergavenaam nergens een sleutel: er gaat geen
+plumbing mee en de sessie blijft geldig. Geen schemawijziging.
+
+Lezen: `GET /api/auth/me` en `GET /api/auth/status` geven `weergavenaam` (lege tekst = geen);
+`GET /api/gebruikers` gaf hem al per account.
+
 ### Studio-voorkeuren per account
 
 Sinds 03-12-2026 (plan `plans/2026-12-02 Profielsets — een voorinstelling van talen per gebruiker`,
