@@ -2,9 +2,9 @@
 
 Deze handleiding beschrijft hoe je de vier componenten van het register als losse Docker images/services bouwt en draait.
 
-Snelle releaseflow: zie ook [RELEASE.md](RELEASE.md).
+Snelle releaseflow: zie ook [RELEASE.md](../RELEASE.md).
 
-> **Tags: lees eerst [`docs/DOCKER_RELEASE.md`](docs/DOCKER_RELEASE.md).** Dat is sinds
+> **Tags: lees eerst [`docs/DOCKER_RELEASE.md`](DOCKER_RELEASE.md).** Dat is sinds
 > 2026-07-29 het geldende beleid over *welke* images we publiceren en *hoe* we ze taggen:
 > kale component-semver (`0.6.0`) **plus** `latest`, versie-tag onveranderlijk, altijd
 > `linux/amd64`. De tags `v06.00.01` die je hieronder in de voorbeelden ziet staan volgen
@@ -37,7 +37,7 @@ Doel:
 | `docker-compose.filestore-only.yml`   | Alleen Filestore (MinIO + init)            | Dockge/server: filestore als losse stack     |
 | `docker-compose.api-only.yml`         | Alleen BE (API)                            | Dockge/server: API als losse stack           |
 | `docker-compose.frontend-only.yml`    | Alleen FE                                  | FE tegen externe API                         |
-| `deploy/vps/docker-compose.vps.yml`   | DB + Filestore + BE + FE (+ OpenFTV via profile) | **Publieke VPS achter Caddy/HTTPS** — zie [`docs/VPS_DEPLOYMENT.md`](docs/VPS_DEPLOYMENT.md) |
+| `deploy/vps/docker-compose.vps.yml`   | DB + Filestore + BE + FE (+ OpenFTV via profile) | **Publieke VPS achter Caddy/HTTPS** — zie [`docs/VPS_DEPLOYMENT.md`](VPS_DEPLOYMENT.md) |
 
 Bij de split-variant horen ook:
 - `Dockerfile.api` — bouwt alleen de Go-backend.
@@ -597,7 +597,7 @@ Praktische routine per release:
 ## 12. Release checklist (2 minuten)
 
 Gebruik dit bij elke nieuwe API-versie. Volledige procedure incl. frontend en
-tag-beleid: [`docs/DOCKER_RELEASE.md`](docs/DOCKER_RELEASE.md).
+tag-beleid: [`docs/DOCKER_RELEASE.md`](DOCKER_RELEASE.md).
 
 ### 12.1 Build en push
 

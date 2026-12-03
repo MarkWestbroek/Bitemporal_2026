@@ -66,7 +66,7 @@ description:
       - Toegangsbeleid als model, met export naar ODRL en Cedar
       - Zelf te hosten met Docker Compose op PostgreSQL en MinIO
     screenshots:
-      - bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png
+      - bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht-licht.png
       - bitemp_register_v06/web/omnium-studio/assets/shots/bpmn.png
       - bitemp_register_v06/web/omnium-studio/assets/shots/dmn.png
       - bitemp_register_v06/web/omnium-studio/assets/shots/api.png

@@ -2683,7 +2683,7 @@ voor een NP uit (initiële opvoer → wijzigingen → correcties → afvoer → 
   `RegistreerJSONCore` als de bestaande `maak_ongedaan(input: JSON!)`. Audit-trail
   en transactiegedrag zijn identiek.
 - **Documentatie**:
-  - [GRAPHQL.md](GRAPHQL.md) — Mutations-sectie herschreven: typed (voorkeur)
+  - [GRAPHQL.md](docs/GRAPHQL.md) — Mutations-sectie herschreven: typed (voorkeur)
     vs JSON (fallback) met expliciete "normale flow" beschrijving (initiële
     opvoer via `registreer`, vervolgstappen typed, ongedaanmaking typed).
     Registraties+wijzigingen-query expliciet gedocumenteerd als read-only audit-pad.

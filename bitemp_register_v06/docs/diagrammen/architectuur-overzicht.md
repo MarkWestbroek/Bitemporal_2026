@@ -31,7 +31,7 @@ niveaus:
 
 Het Hub + `_Data`-patroon is in deze architectuurmodellen als onderdeel van de
 registercomponent benoemd, maar niet tot tabellenniveau uitgewerkt. Zie
-[`../../ONTWERP_DATA_PATTERN.md`](../../ONTWERP_DATA_PATTERN.md) voor dat
+[`../../ONTWERP_DATA_PATTERN.md`](../ONTWERP_DATA_PATTERN.md) voor dat
 detailontwerp.
 
 ## Status en interoperabiliteit

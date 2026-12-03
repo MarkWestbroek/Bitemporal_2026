@@ -30,7 +30,10 @@ ze gaan in het uitwisselformaat van hun eigen standaard naar binnen en naar buit
 > [integrale review van 30 september 2026](bitemp_register_v06/docs/reviews/2026-09-30-omnium-integrale-review.md)
 > beschrijft de beperkingen van dat moment.
 
-![Omnium Studio: het gegevensmodel van een demo-gemeente in de werkbank, met projectboom, diagram en eigenschappen](bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png">
+  <img src="bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht-licht.png" alt="Omnium Studio: het gegevensmodel van een demo-gemeente in de werkbank, met projectboom, diagram en eigenschappen">
+</picture>
 
 ## Wat kun je ermee
 
@@ -120,13 +123,14 @@ bitemporeel register en uitgroeide tot de werkbank.
 |---|---|
 | begrijpen wat je voor je hebt | [walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md) |
 | de werkbank leren kennen | [Studio](bitemp_register_v06/docs/STUDIO.md) |
-| het register en de twee tijdassen begrijpen | [registratiepatronen](bitemp_register_v06/docs/registratie-patronen.md) en het [Hub + `_Data`-patroon](bitemp_register_v06/ONTWERP_DATA_PATTERN.md) |
-| de API gebruiken | [API-referentie](bitemp_register_v06/docs/API_REFERENCE.md), [GraphQL](bitemp_register_v06/GRAPHQL.md), [OpenAPI](bitemp_register_v06/docs/OPENAPI.md) |
+| het register en de twee tijdassen begrijpen | [registratiepatronen](bitemp_register_v06/docs/registratie-patronen.md) en het [Hub + `_Data`-patroon](bitemp_register_v06/docs/ONTWERP_DATA_PATTERN.md) |
+| de API gebruiken | [API-referentie](bitemp_register_v06/docs/API_REFERENCE.md), [GraphQL](bitemp_register_v06/docs/GRAPHQL.md), [OpenAPI](bitemp_register_v06/docs/OPENAPI.md) |
 | van model naar draaiend register | [codegeneratie](bitemp_register_v06/docs/CODEGEN.md) en de [devloop](bitemp_register_v06/docs/DEVLOOP.md) |
 | toegangsbeleid schrijven | [Toegangsspraak](bitemp_register_v06/docs/TOEGANGSSPRAAK.md) |
 | modellen omzetten tussen talen | [transformaties](bitemp_register_v06/docs/TRANSFORMATIES.md) |
 | de architectuur en de besluiten zien | [architectuur](bitemp_register_v06/docs/architectuur/README.md) en de [ADR's](bitemp_register_v06/docs/architectuur/adr/) |
-| het zelf hosten | [Docker](bitemp_register_v06/docker.md) en [VPS-uitrol](bitemp_register_v06/docs/VPS_DEPLOYMENT.md) |
+| het zelf hosten | [Docker](bitemp_register_v06/docs/docker.md) en [VPS-uitrol](bitemp_register_v06/docs/VPS_DEPLOYMENT.md) |
+| alle documentatie op een rij | [wegwijzer](bitemp_register_v06/docs/README.md) |
 | weten wat er nog open staat | [backlog](bitemp_register_v06/docs/BACKLOG.md) |
 | weten hoe het zo gegroeid is | [historie](historie/README.md) |
 

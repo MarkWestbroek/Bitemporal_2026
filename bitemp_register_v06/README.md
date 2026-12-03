@@ -24,7 +24,7 @@ Dit is een proof of concept, geen productieplatform.
 | `render-svc/` | Node-dienst die diagrammen als SVG tekent |
 | `tools/omnium-mcp/` | MCP-server voor AI-assistenten |
 | `deploy/`, `Dockerfile*`, `docker-compose*.yml` | images en uitrol |
-| `docs/` | alle documentatie |
+| `docs/` | alle documentatie; begin bij de [wegwijzer](docs/README.md) |
 
 De `regressie_*_test.go`-bestanden staan in de root omdat ze `package main` testen; Go eist dat
 tests in de map van hun pakket staan.
@@ -46,7 +46,7 @@ docker compose -f docker-compose.devloop.yml up --build
 
 Dit start PostgreSQL, de bestandsopslag (MinIO) en de API met de meegebouwde werkbank. De API
 luistert op `http://localhost:8182`. De andere compose-bestanden (alles-in-één, gesplitst,
-per dienst) staan beschreven in [docker.md](docker.md).
+per dienst) staan beschreven in [docker.md](docs/docker.md).
 
 ### Lokaal
 
@@ -128,7 +128,7 @@ voor publiceren, rebuilden en de terugvalpaden.
   omgeving `APP_ENV=production`, `GIN_MODE=release` en `ALLOW_DROP_TABLES=false`.
   Details: [API-referentie](docs/API_REFERENCE.md).
 - Inloggen, rollen en tokens: [AUTH_DEVELOPER_GUIDE](docs/AUTH_DEVELOPER_GUIDE.md).
-- Uitrol: [docker.md](docker.md), [VPS_DEPLOYMENT](docs/VPS_DEPLOYMENT.md) en
+- Uitrol: [docker.md](docs/docker.md), [VPS_DEPLOYMENT](docs/VPS_DEPLOYMENT.md) en
   [RELEASE.md](RELEASE.md) voor het uitbrengen van een versie.
 
 ## Documentatie
@@ -136,13 +136,13 @@ voor publiceren, rebuilden en de terugvalpaden.
 | Onderwerp | Document |
 |---|---|
 | De werkbank | [STUDIO](docs/STUDIO.md) |
-| Het opslagpatroon (Hub + `_Data`) | [ONTWERP_DATA_PATTERN](ONTWERP_DATA_PATTERN.md) |
+| Het opslagpatroon (Hub + `_Data`) | [ONTWERP_DATA_PATTERN](docs/ONTWERP_DATA_PATTERN.md) |
 | Registreren, corrigeren, ongedaan maken | [registratie-patronen](docs/registratie-patronen.md) |
 | REST | [API_REFERENCE](docs/API_REFERENCE.md), [REST_CRUD](docs/REST_CRUD.md) |
-| GraphQL | [GRAPHQL](GRAPHQL.md) |
+| GraphQL | [GRAPHQL](docs/GRAPHQL.md) |
 | OpenAPI 3.1 | [OPENAPI](docs/OPENAPI.md) |
-| Referentielijsten | [Referentielijsten](Referentielijsten.md) |
-| Afgeleide velden | [afgeleide-velden](afgeleide-velden.md) |
+| Referentielijsten | [Referentielijsten](docs/Referentielijsten.md) |
+| Afgeleide velden | [afgeleide-velden](docs/afgeleide-velden.md) |
 | Formulieren en weergaven | [FORMULIERDEFINITIES](docs/FORMULIERDEFINITIES.md), [PUBLICATIE_TEMPLATES](docs/PUBLICATIE_TEMPLATES.md) |
 | Toegang | [TOEGANGSSPRAAK](docs/TOEGANGSSPRAAK.md) |
 | Transformaties tussen modeltalen | [TRANSFORMATIES](docs/TRANSFORMATIES.md) |

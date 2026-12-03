@@ -3,7 +3,7 @@
 > Datum: 2026-07-29
 > Doel: één afspraak over **welke images we publiceren, hoe we ze taggen en wanneer we pushen**.
 > Dit is het *beleid*. De operationele how-to's staan elders:
-> - [`docker.md`](../docker.md) — bouwen, compose-varianten, env-variabelen, troubleshooting.
+> - [`docker.md`](docker.md) — bouwen, compose-varianten, env-variabelen, troubleshooting.
 > - [`TRUENAS_DEPLOYMENT.md`](TRUENAS_DEPLOYMENT.md) — de NAS/Dockge-kant (pull + recreate).
 > - [`versiebeheer.md`](versiebeheer.md) — waar de versienummers vandaan komen (git-tags, semver).
 
@@ -186,7 +186,7 @@ FRONTEND_IMAGE=markwestbroek/bitemp-viz-frontend:0.5.0
 5. [ ] Push alle tags.
 6. [ ] Zet de annotated git-tag(s): `git tag -a studio/v0.6.0 -m "…"` / `api/v0.5.1` / `render/v0.1.0`, en push die.
 7. [ ] Rol uit op de NAS en doe de smoke-test (§6).
-8. [ ] Ruim oude tags op volgens §6 van [`docker.md`](../docker.md) §11 (laatste ~10 bewaren).
+8. [ ] Ruim oude tags op volgens §6 van [`docker.md`](docker.md) §11 (laatste ~10 bewaren).
 
 ## 6. Smoke-test na deploy
 
@@ -200,7 +200,7 @@ En in de UI: **Over Omnium Studio** moet het zojuist gepushte frontend-nummer to
 
 ## 7. Wat is er veranderd t.o.v. het oude schema? (2026-07-29)
 
-Historisch gebruikte [`docker.md`](../docker.md) tags als `v06.00.01`: een eigen teller die
+Historisch gebruikte [`docker.md`](docker.md) tags als `v06.00.01`: een eigen teller die
 losstond van `package.json` en van de git-tags. Dat schema is **vervallen** ten gunste van de
 component-semver uit `versiebeheer.md` §7. De oude `v04.*`-tags op Docker Hub blijven staan als
 archief; nieuwe pushes volgen §2.

@@ -434,7 +434,7 @@ Root cause:
 
 Fix:
 
-- In [model/v3_format.go](model/v3_format.go) zijn toegevoegd:
+- In [model/v3_format.go](../model/v3_format.go) zijn toegevoegd:
   - `V3Entiteit.AfgeleideVelden []V3AfgeleidVeld`
   - `V3Veld.Afgeleid`
   - `V3Veld.AfleidingsregelTaal`
@@ -870,4 +870,4 @@ Voor een uitgebreidere afweging over:
 
 zie ook:
 
-- [`CEL-evaluatie-js.md`](./CEL-evaluatie-js.md)
+- [`CEL-evaluatie-js.md`](CEL-evaluatie-js.md)
