@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 
@@ -11,6 +13,21 @@ import (
 
 // Inloggen, de admin-seed en wachtwoorden staan sinds het gebruikersbeheer (oktober 2026) in
 // package gebruikers: de gebruiker is nu een bitemporele entiteit (docs/plans/gebruikersbeheer/).
+
+// EigenVoorkeuren geeft de Studio-voorkeuren van wie er is ingelogd, altijd als JSON-object
+// (gebruikers.VoorkeurenVoorClaims; main.go zet hem, want package gebruikers hangt van dit
+// package af en niet andersom). Nil = geen voorkeuren bekend.
+var EigenVoorkeuren func(ctx context.Context, claims *middleware.JWTClaims) json.RawMessage
+
+// voorkeurenVan: de voorkeuren voor /me en /status; `{}` als er niets is.
+func voorkeurenVan(c *gin.Context, claims *middleware.JWTClaims) json.RawMessage {
+	if EigenVoorkeuren != nil {
+		if v := EigenVoorkeuren(c.Request.Context(), claims); len(v) > 0 {
+			return v
+		}
+	}
+	return json.RawMessage(`{}`)
+}
 
 // LogoutHandler verwerkt POST /api/auth/logout.
 // Verwijdert de JWT-cookie.
@@ -36,6 +53,7 @@ func MeHandler() gin.HandlerFunc {
 			"gebruikersnaam": claims.Gebruikersnaam,
 			"rol":            claims.Rol,
 			"email":          claims.Email,
+			"voorkeuren":     voorkeurenVan(c, claims), // Studio-voorkeuren (gebruikers/voorkeuren.go)
 		})
 	}
 }
@@ -53,6 +71,7 @@ func AuthStatusHandler() gin.HandlerFunc {
 		if claims != nil {
 			result["gebruikersnaam"] = claims.Gebruikersnaam
 			result["rol"] = claims.Rol
+			result["voorkeuren"] = voorkeurenVan(c, claims)
 		}
 		c.JSON(http.StatusOK, result)
 	}

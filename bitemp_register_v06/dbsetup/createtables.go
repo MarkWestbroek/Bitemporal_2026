@@ -284,6 +284,10 @@ func CreateTables(db bun.IDB) error {
 	if _, err = db.ExecContext(ctx, `ALTER TABLE gebruiker_uitnodiging ADD COLUMN IF NOT EXISTS vaste_gebruikersnaam VARCHAR`); err != nil {
 		return err
 	}
+	// Studio-voorkeuren die met de uitnodiging meegaan naar het nieuwe account (02-12-2026).
+	if _, err = db.ExecContext(ctx, `ALTER TABLE gebruiker_uitnodiging ADD COLUMN IF NOT EXISTS voorkeuren JSONB`); err != nil {
+		return err
+	}
 
 	// Gedeelde plaatjes (diagram als PNG op een onraadbaar adres, handlers/studio_beeld_handler.go):
 	// één actueel adres per diagram, afgedwongen met een gedeeltelijke unieke index.

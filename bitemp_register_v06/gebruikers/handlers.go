@@ -3,6 +3,7 @@ package gebruikers
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -88,6 +89,8 @@ func LijstHandler() gin.HandlerFunc {
 		HeeftWachtwoord bool       `json:"heeft_wachtwoord"`
 		MagInloggen     bool       `json:"mag_inloggen"`
 		MagCentraal     bool       `json:"mag_centraal"` // permissie "mag naar de centrale" (centraal.go)
+		// Voorkeuren: Studio-voorkeuren (voorkeuren.go); altijd een object, `{}` = niets gekozen.
+		Voorkeuren json.RawMessage `json:"voorkeuren"`
 	}
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
@@ -103,9 +106,13 @@ func LijstHandler() gin.HandlerFunc {
 			perID[i.GebruikerID] = i
 		}
 		centraal, _ := centraleToegestanen(ctx)
+		voorkeuren, _ := alleVoorkeuren(ctx)
 		uit := make([]rij, 0, len(alle))
 		for _, s := range alle {
-			r := rij{Stand: s, MagInloggen: s.MagInloggen(), MagCentraal: centraal[int64(s.ID)]}
+			r := rij{Stand: s, MagInloggen: s.MagInloggen(), MagCentraal: centraal[int64(s.ID)], Voorkeuren: legeVoorkeuren}
+			if v := voorkeuren[int64(s.ID)]; len(v) > 0 {
+				r.Voorkeuren = v
+			}
 			if i, ok := perID[int64(s.ID)]; ok {
 				r.HeeftWachtwoord = true
 				r.LaatsteLoginOp = i.LaatsteLoginOp

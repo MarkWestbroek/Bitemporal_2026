@@ -846,7 +846,8 @@ overschreven; na de eerste keer mag `ADMIN_PASSWORD` uit de `.env`.
 ### Overzicht
 
 `GET /api/gebruikers` geeft de stand "nu": per gebruiker id, gebruikersnaam, weergavenaam,
-e-mail, status, geldige rollen, laatste login, `heeft_wachtwoord` en `mag_inloggen`.
+e-mail, status, geldige rollen, laatste login, `heeft_wachtwoord`, `mag_inloggen`,
+`mag_centraal` en `voorkeuren` (zie *Studio-voorkeuren* hieronder).
 
 ### Gebruiker aanmaken
 
@@ -874,6 +875,45 @@ curl -b admin.jar -X PUT https://<host>/api/gebruikers/<id>/wachtwoord
 
 Het eigen wachtwoord wijzigen (ingelogd, elke rol):
 `PUT /api/auth/wachtwoord` met `{"huidig": "...", "nieuw": "..."}`.
+
+### Studio-voorkeuren per account
+
+Sinds 03-12-2026 (plan `plans/2026-12-02 Profielsets — een voorinstelling van talen per gebruiker`,
+§5.5; `gebruikers/voorkeuren.go`). Elk account heeft één vrij JSON-object met voorkeuren voor de
+Studio. Nu met één sleutel:
+
+```json
+{"profielkeuze": {"sets": ["gegevens"], "aan": ["bpmn"], "uit": ["dmn"]}}
+```
+
+Een voorkeur is een **voorinstelling, geen beperking**: er hangen geen rechten aan, en elke rol
+mag zijn eigen voorkeuren zetten. De server kent de betekenis niet en toetst niet of een taal of
+set bestaat; de Studio negeert wat ze niet kent.
+
+| Route | Wie | Wat |
+|---|---|---|
+| `GET /api/auth/me`, `GET /api/auth/status` | ingelogd | veld `voorkeuren`, altijd een object; `{}` = niets gekozen |
+| `PUT /api/auth/voorkeuren` | ingelogd, elke rol | `{"voorkeuren": {…}}` vervangt de eigen voorkeuren als geheel; antwoord `{voorkeuren}` |
+| `PUT /api/gebruikers/:id/voorkeuren` | beheerder | hetzelfde voor een ander (voorinstellen); antwoord `{gebruiker_id, voorkeuren}` |
+| `GET /api/gebruikers` | beheerder | `voorkeuren` per gebruiker |
+| `POST /api/gebruikers/uitnodigingen` | beheerder | optioneel `voorkeuren`; ze gaan bij het accepteren mee naar het nieuwe account |
+
+- **Aanmaken** gaat via het register (`POST /full/gebruikers`) en neemt geen voorkeuren aan; zet
+  ze daarna met `PUT /api/gebruikers/:id/voorkeuren`, zoals het wachtwoord.
+- **Wissen:** een leeg object (`{"voorkeuren": {}}`). Het veld `voorkeuren` is in de PUT verplicht,
+  zodat een verkeerd gevormde body niet stil alles wist.
+- **Grenzen (400):** het moet een object zijn, compact hooguit 16 kB; in `profielkeuze` zijn
+  `sets`, `aan` en `uit` (voor zover aanwezig) lijsten van hooguit 200 teksten van hooguit 200
+  tekens. Andere sleutels, ook binnen `profielkeuze`, mogen: een nieuwe voorkeur vraagt geen
+  schemawijziging.
+- **Op een centrale** is `naam@instantie` geen account: `voorkeuren` is daar `{}` en de PUT geeft
+  409 `geen_account`. Zijn voorkeuren komen van zijn eigen instantie.
+- **Plumbing, geen registergegeven:** tabel `gebruiker_voorkeuren` op de hub-id van de gebruiker
+  (zoals `gebruiker_inlog` en `gebruiker_centraal`), dus ze blijven bij de persoon als de
+  gebruikersnaam wijzigt. Geen geschiedenis; wel `gewijzigd_op` en `gewijzigd_door`. De server
+  geeft de JSON terug zoals de database haar bewaart (jsonb: andere spaties en sleutelvolgorde
+  dan ingestuurd).
+- Een leesfout breekt het inloggen niet: `me` en `status` geven dan `{}` en de fout staat in het log.
 
 ### Rol wijzigen, blokkeren, beëindigen
 

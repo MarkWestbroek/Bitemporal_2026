@@ -49,4 +49,7 @@ type GebruikerUitnodiging struct {
 	// technisch account); de genodigde kan hem dan niet zelf kiezen. Leeg = de genodigde kiest.
 	VasteGebruikersnaam string     `json:"vaste_gebruikersnaam,omitempty" bun:"vaste_gebruikersnaam"`
 	IngetrokkenOp       *time.Time `json:"ingetrokken_op,omitempty" bun:"ingetrokken_op"`
+	// Voorkeuren: Studio-voorkeuren die het nieuwe account bij het accepteren krijgt (02-12,
+	// gebruikers/voorkeuren.go). Leeg = geen.
+	Voorkeuren json.RawMessage `json:"voorkeuren,omitempty" bun:"voorkeuren,type:jsonb,nullzero"`
 }
