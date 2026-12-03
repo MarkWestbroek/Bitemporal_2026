@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router";
 import { AuthProvider } from "../context/AuthContext";
@@ -8,6 +8,8 @@ import { SchemaProvider, useSchema } from "../context/SchemaContext";
 import { safeArray } from "../shared/schemaUtils";
 import { voerDocumentUit, eersteLijst, resolveVeldpad } from "../publicatie/publicatieData";
 import { isEmbedModus } from "../publicatie/embed";
+// De grafiek brengt ECharts mee (ca. 190 kB gzip); alleen laden als een tegel hem vraagt.
+const Grafiek = lazy(() => import("./Grafiek.jsx"));
 
 import "@utrecht/component-library-css";
 import "@utrecht/design-tokens/dist/index.css";
@@ -19,7 +21,7 @@ const actueleData = (hubs) => actueleHubData(hubs)?.data ?? null;
 /**
  * Dashboard — rendert een DashboardDefinitie (configuratiedomein): tegels die elk een
  * QueryDefinitie (opgeslagen document, `documentId`) uitvoeren en het resultaat tonen als
- * aantal, tabel of lijst. MVC (aanmeldformulier-plan §5.5): selectie = QueryDefinitie,
+ * aantal, tabel, lijst of grafiek (staaf, lijn, taart, radar; zie grafiek.js). MVC (aanmeldformulier-plan §5.5): selectie = QueryDefinitie,
  * view = de tegelweergave, dashboard = compositie. Ontwerp: plan 2026-09-25 §3.
  *
  * URL: dashboard.html?dashboard=<naam>[&embed=1]. De pagina staat achter login (viewer):
@@ -130,6 +132,18 @@ function Tegel({ tegel, ronde }) {
         {kop}
         <div style={{ fontSize: "2.5rem", fontWeight: 700, lineHeight: 1 }}>{st.laden ? "…" : st.rijen.length}</div>
         <div style={{ fontSize: "0.75rem", color: "var(--cg-donkergrijs, #666)", marginTop: "0.25rem" }}>{tegel.querydefinitie}</div>
+      </section>
+    );
+  }
+  if (tegel.weergave === "grafiek") {
+    // De ruwe waarde, niet de tekst van `waarde`: de meetwaarde moet een getal kunnen blijven.
+    const ruw = (rij, pad) => (typeMeta ? resolveVeldpad(rij, pad, typeMeta, typeMetaByTypenaam) : rij?.[pad]);
+    return (
+      <section style={{ ...kaart, gridColumn: "1 / -1", minWidth: 0 }}>
+        {kop}
+        <Suspense fallback={<div style={{ color: "var(--cg-donkergrijs, #666)" }}>Grafiek laden…</div>}>
+          <Grafiek tegel={tegel} rijen={st.rijen} waardeVan={ruw} laden={st.laden} />
+        </Suspense>
       </section>
     );
   }

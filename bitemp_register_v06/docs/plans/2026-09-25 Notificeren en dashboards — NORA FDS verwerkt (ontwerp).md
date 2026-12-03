@@ -219,4 +219,95 @@ Nog niet (fase 2): herpogingen overleven een herstart niet (in-memory); pull-end
 
 De modereeractie zelf blijft de bewerking van `aanmeldstatus` op het initiatief (link in de eerste
 kolom). Nog niet: een Studio-activiteit voor dashboards (ze zijn nu via de inhoud-editor te
-bewerken als gewone configuratie-entiteit), en `weergave: grafiek`.
+bewerken als gewone configuratie-entiteit), en `weergave: grafiek` (die laatste is er sinds
+03-12, zie §7).
+
+
+## 7. Grafiektegel gebouwd (03-12-2026)
+
+Aanleiding: de vraag naar "Power BI-functionaliteit", die een tabel met doorklikken en een
+spider-diagram bleek te zijn (verkenning: `2026-12-03 BI-weergaven — componenten en transformatie
+naar een BI-component (verkenning).md`, spoor A). De tabel met doorklikken was er al; de grafiek
+niet.
+
+| Onderdeel | Waar |
+|---|---|
+| `DashboardWeergave` krijgt de waarde `grafiek`; `DashboarddefinitieTegel` krijgt vijf optionele velden: `grafieksoort` (enum `DashboardGrafieksoort`: `staaf`, `lijn`, `taart`, `radar`), `categorie`, `meetwaarde`, `aggregatie` (enum `DashboardAggregatie`: `som`, `gemiddelde`, `minimum`, `maximum`) en `reeks` | `docs/Model files (V3)/configuratie 2026-12-03 Dashboardgrafiek — v3-model.json`, `model/configuratie_*.go` (delta-methode, CODEGEN §7.5 punt 11) |
+| Groeperen en optellen, en de ECharts-optie per grafieksoort; zuivere functies met tests | `web/vite/src/dashboard/grafiek.js`, `grafiek.test.js` |
+| Het component: tekent met Apache ECharts (Apache 2.0), met dezelfde inhoud als uitklapbare tabel eronder | `web/vite/src/dashboard/Grafiek.jsx` |
+| De tegel `grafiek` in de dashboardpagina; het component wordt pas geladen als een tegel erom vraagt | `web/vite/src/dashboard/main.jsx` |
+
+**De velden van een grafiektegel**
+
+| Veld | Betekenis | Leeg |
+|---|---|---|
+| `grafieksoort` | `staaf`, `lijn`, `taart` of `radar` | de tegel meldt dat hij ontbreekt |
+| `categorie` | veldpad waarop gegroepeerd wordt: de as, de taartpunten, de spaken | de tegel meldt dat hij ontbreekt |
+| `meetwaarde` | veldpad met een getal dat per categorie wordt samengenomen | het aantal rijen |
+| `aggregatie` | hoe de meetwaarde wordt samengenomen | `som` |
+| `reeks` | veldpad voor meerdere reeksen: staven naast elkaar, meerdere lijnen, één veelhoek per waarde | één reeks |
+
+Veldpaden zijn dezelfde als in `kolommen` (`resolveVeldpad`). De tegel zegt **wat** er getoond
+wordt; de pagina bepaalt **hoe**. De definitie noemt de bibliotheek niet, zodat dezelfde tegel
+later ook een grafiek in een los BI-component kan worden (verkenning §7.2).
+
+**Voorbeeld: een spider-diagram**, met een QueryDefinitie die per rij een organisatie, een as en
+een score geeft:
+
+```json
+{ "titel": "Volwassenheid per as", "querydefinitie": "volwassenheid-scores", "weergave": "grafiek",
+  "grafieksoort": "radar", "categorie": "as", "meetwaarde": "score", "aggregatie": "gemiddelde",
+  "reeks": "organisatie" }
+```
+
+**Keuzes**
+
+- De categorieën staan in de volgorde waarin ze in de rijen voorkomen: de sortering van de query
+  bepaalt de volgorde van de grafiek. Een taart sorteert wel zelf, grootste eerst.
+- Een lege categorie heet `(leeg)`. Een rij waarvan de meetwaarde geen getal is wordt
+  overgeslagen; de tegel zegt hoeveel.
+- De assen beginnen bij nul, en een radar heeft één schaal voor alle spaken. Anders zijn staven
+  en spaken onderling niet te vergelijken.
+- Acht vaste reekskleuren in een vaste volgorde, getoetst op onderscheid bij kleurenblindheid.
+  Meer reeksen gaan samen in `Overig` (bij optellen) of vervallen (bij gemiddelde, minimum,
+  maximum); de tegel meldt het. Een taart toont hooguit zes punten; de rest wordt `Overig`.
+- Een taart met meer dan één reeks en een radar met minder dan drie categorieën geven een
+  melding in plaats van een grafiek.
+- Vier van de acht kleuren halen op wit geen contrast van 3:1. Daarom staat onder elke grafiek
+  *Toon als tabel*: kleur is nooit de enige drager van de betekenis.
+
+**Grenzen**
+
+- **Optellen gebeurt in de browser**, over de rijen die het document teruggeeft. Een
+  GraphQL-lijst geeft hooguit 100 rijen per aanroep, en de tegel pagineert niet. Een grafiek
+  telt dus hooguit 100 rijen; hetzelfde geldt al voor de tegel `aantal`. Meer vraagt aggregatie
+  op de server (verkenning §5 en §6).
+- Een veldpad naar een **meervoudig** gegevenselement geeft de waarden met komma's aaneen
+  (`"Zorg, Wonen"`). Als categorie is dat één staaf "Zorg, Wonen", niet een tel bij Zorg en een
+  bij Wonen. Splitsen op de komma is bewust niet gedaan: namen bevatten zelf komma's.
+- Alleen het lichte thema. De dashboardpagina heeft geen donker thema.
+- Er is geen aparte toets bij het registreren dat een tegel met `weergave: grafiek` ook een
+  grafieksoort en een categorie heeft; de pagina meldt het bij het tonen.
+
+**Getest:** elf unittests op `grafiek.js`; `go build`, `go test ./...` en `vite build`; en een
+proef van begin tot eind op een lokale database (03-12, backend uit de worktree, zonder login):
+
+- Bij de opstart voegde de backend de vijf kolommen zelf toe aan de bestaande tabel
+  (`[dbsetup] kolom … toegevoegd`).
+- Een tegel met `grafieksoort: "spinnenweb"` en een met `weergave: "plaatje"` gaven 422 met de
+  toegestane waarden; er bleef geen registratie van achter.
+- Het dashboard `bi-proef` (201) op de QueryDefinitie `publieke-mijlpalen`: een teller, staaf,
+  taart en radar op `mijlpaalmomenten.status`, een lijn met meetwaarde
+  (`mijlpaalplaatsen.volgorde`, maximum) en reeks, een grafiek zonder categorie (de melding
+  verschijnt) en de tabel met doorklikken naar INHOUD. De pagina toonde alles zonder fouten in
+  de console; de aantallen in de grafiek klopten met de database (5, 2, 2).
+
+**Niet getest:** met login aan (de proef draaide met `AUTH_ENABLED=false`), en het bewerken van
+een grafiektegel in de inhoud-editor.
+
+**Nog te verbeteren:** een grafiektegel is nu zo breed als de pagina. Met drie staven staat dat
+leeg; twee grafieken naast elkaar zou beter zijn, maar vraagt een raster dat op een smal scherm
+terugvalt op één kolom.
+
+**Databasegevolg:** vijf nieuwe, optionele kolommen op `dashboarddefinitie_dashboarddefinitietegel_data`.
+De backend voegt ze bij de opstart zelf toe (`ensureNieuweKolommen`). Geen rebuild, geen script.

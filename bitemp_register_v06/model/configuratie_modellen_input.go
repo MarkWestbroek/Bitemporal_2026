@@ -138,16 +138,21 @@ type DashboardDefinitie_DashboarddefinitieNaam_Input struct {
 }
 
 type DashboardDefinitie_DashboarddefinitieTegel_Input struct {
-	DASHBOARDDEFINITIE_ID int               `json:"dashboarddefinitie_id"`
-	Rel_ID                int               `json:"rel_id"`
-	Titel                 string            `json:"titel"`
-	Querydefinitie        string            `json:"querydefinitie"`
-	Weergave              DashboardWeergave `json:"weergave" schema:"enum=DashboardWeergave"`
-	Kolommen              *string           `json:"kolommen,omitempty"`
-	Variabelen            *string           `json:"variabelen,omitempty"`
-	Volgorde              *int              `json:"volgorde,omitempty"`
-	Aanvang               *Date             `json:"aanvang,omitempty"`
-	Einde                 *Date             `json:"einde,omitempty"`
+	DASHBOARDDEFINITIE_ID int                    `json:"dashboarddefinitie_id"`
+	Rel_ID                int                    `json:"rel_id"`
+	Titel                 string                 `json:"titel"`
+	Querydefinitie        string                 `json:"querydefinitie"`
+	Weergave              DashboardWeergave      `json:"weergave" schema:"enum=DashboardWeergave"`
+	Kolommen              *string                `json:"kolommen,omitempty"`
+	Variabelen            *string                `json:"variabelen,omitempty"`
+	Volgorde              *int                   `json:"volgorde,omitempty"`
+	Grafieksoort          *DashboardGrafieksoort `json:"grafieksoort,omitempty" schema:"enum=DashboardGrafieksoort"`
+	Categorie             *string                `json:"categorie,omitempty"`
+	Meetwaarde            *string                `json:"meetwaarde,omitempty"`
+	Aggregatie            *DashboardAggregatie   `json:"aggregatie,omitempty" schema:"enum=DashboardAggregatie"`
+	Reeks                 *string                `json:"reeks,omitempty"`
+	Aanvang               *Date                  `json:"aanvang,omitempty"`
+	Einde                 *Date                  `json:"einde,omitempty"`
 }
 
 type DashboardDefinitie_DashboarddefinitieStatus_Input struct {

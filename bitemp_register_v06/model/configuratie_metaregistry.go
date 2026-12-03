@@ -1412,7 +1412,7 @@ func initConfiguratieMetaRegistry() {
 	MetaRegistry["DashboardDefinitie_DashboarddefinitieTegel"] = TypeMeta{
 		Typenaam:               "DashboardDefinitie_DashboarddefinitieTegel",
 		Klassenaam:             "DashboarddefinitieTegel",
-		Description:            "Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel of lijst), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {\"limit\": 500}) en de volgorde. Meervoudig en materieel: tegels zijn te stagen.",
+		Description:            "Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel, lijst of grafiek), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {\"limit\": 500}) en de volgorde. Bij weergave grafiek: de grafieksoort (staaf, lijn, taart, radar), de categorie (veldpad waarop gegroepeerd wordt), optioneel de meetwaarde (veldpad met een getal; leeg = het aantal rijen), de aggregatie daarvan (som, gemiddelde, minimum, maximum; leeg = som) en optioneel de reeks (veldpad voor meerdere reeksen). Meervoudig en materieel: tegels zijn te stagen.",
 		Metatype:               MetatypeGegevenselement,
 		IsMaterieel:            true,
 		Domein:                 "configuratie",

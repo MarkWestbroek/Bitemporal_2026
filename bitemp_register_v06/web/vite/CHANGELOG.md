@@ -7,6 +7,14 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Dashboard: grafiek als tegelweergave** (03-12, sessie BI; `docs/plans/2026-09-25 Notificeren en
+  dashboards…` §7). Een tegel met weergave *grafiek* tekent de rijen van zijn QueryDefinitie als staaf,
+  lijn, taart of radar (spider-diagram). Je kiest de categorie, eventueel een meetwaarde met som, gemiddelde,
+  minimum of maximum (leeg = het aantal rijen) en eventueel een reeks. Onder elke grafiek staat *Toon als
+  tabel*. Nieuwe afhankelijkheid: Apache ECharts (Apache 2.0), alleen geladen op een dashboard met een
+  grafiek. **Vraagt een api met de nieuwe tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de
+  opstart, geen rebuild). Een grafiek telt hooguit de 100 rijen die een GraphQL-lijst per aanroep geeft.
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd

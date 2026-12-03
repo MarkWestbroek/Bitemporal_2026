@@ -633,10 +633,23 @@ dat niet voor je eigen wijziging aanziet.
     eigen backend (201 bij opvoeren, 422 `pattern` voor een ongeldige onvolledige datum, 422 `enum`
     voor een onbekende status, GraphQL `full_mijlpalen_list`).
 
+11. **Velden erbij op een bestaand GE** (03-12-2026, grafiekvelden op `DashboarddefinitieTegel`,
+    Claude-sessie). Delta-methode van punt 9, met een script dat de export aanpast in plaats van
+    handwerk in de JSON. De delta was schoon (alleen de eigen velden en enums); alleen de hunks
+    van `configuratie_enum_registry.go` pasten niet en zijn met de hand ingevoegd (zelfde les als
+    punt 10). Controle achteraf: `go run ./cmd/export_v3 --domein configuratie` geeft precies het
+    aangepaste model terug; die uitvoer is als invoerbestand bewaard
+    (`docs/Model files (V3)/configuratie 2026-12-03 Dashboardgrafiek — v3-model.json`). De
+    `schema:`-tags op de twee nieuwe enumvelden in de `_Input`-struct zijn blijven staan, zoals
+    bij het bestaande veld `weergave`: het formulier haalt er de keuzelijst uit.
+
 **Databasegevolg**: geen migratie zolang je alleen toevoegt. `dbsetup.CreateTables` maakt bij de
 eerste start van de backend de nieuwe tabellen aan (`CREATE TABLE IF NOT EXISTS`); bestaande data
-blijft onaangeroerd. Maar het voegt **geen kolommen toe** aan een bestaande tabel en verwijdert
-niets: verander je een GE dat al tabellen heeft (veld erbij, materieel gemaakt), dan moeten die
+blijft onaangeroerd. Een **nieuw optioneel veld** op een GE dat al tabellen heeft komt er
+ook vanzelf bij: `ensureNieuweKolommen` (`dbsetup/createmodeltables.go`) voegt de kolom toe,
+bestaande rijen krijgen NULL. Een nieuwe PK- of `notnull`-kolom slaat hij over (met een logregel),
+het type van een bestaande kolom past hij niet aan, en hij verwijdert niets. Verander je een GE
+dus ingrijpender (een verplicht veld erbij, materieel gemaakt), dan moeten die
 tabellen weg vóór de herstart — met een opruimscript in `scripts/sql/`, kinderen vóór ouders
 (foreign keys). Voorbeeld: `scripts/sql/2026-09-23-querydefinitie-losse-ges-opruimen.sql`.
 Geverifieerd door de backend tegen een lege PostgreSQL te starten, een `QueryDefinitie` te
