@@ -28,9 +28,15 @@ func initConfiguratieEnumRegistry() {
 	EnumWaarden["DashboardDefinitieStatus"] = []string{"concept", "actief", "inactief"}
 	EnumDomeinen["DashboardDefinitieStatus"] = "configuratie"
 	EnumConstNamen["DashboardDefinitieStatus"] = map[string]string{"concept": "DashboardDefinitieStatusconcept", "actief": "DashboardDefinitieStatusactief", "inactief": "DashboardDefinitieStatusinactief"}
-	EnumWaarden["DashboardWeergave"] = []string{"aantal", "tabel", "lijst"}
+	EnumWaarden["DashboardWeergave"] = []string{"aantal", "tabel", "lijst", "grafiek"}
 	EnumDomeinen["DashboardWeergave"] = "configuratie"
-	EnumConstNamen["DashboardWeergave"] = map[string]string{"aantal": "DashboardWeergaveaantal", "tabel": "DashboardWeergavetabel", "lijst": "DashboardWeergavelijst"}
+	EnumConstNamen["DashboardWeergave"] = map[string]string{"aantal": "DashboardWeergaveaantal", "tabel": "DashboardWeergavetabel", "lijst": "DashboardWeergavelijst", "grafiek": "DashboardWeergavegrafiek"}
+	EnumWaarden["DashboardGrafieksoort"] = []string{"staaf", "lijn", "taart", "radar"}
+	EnumDomeinen["DashboardGrafieksoort"] = "configuratie"
+	EnumConstNamen["DashboardGrafieksoort"] = map[string]string{"staaf": "DashboardGrafieksoortstaaf", "lijn": "DashboardGrafieksoortlijn", "taart": "DashboardGrafieksoorttaart", "radar": "DashboardGrafieksoortradar"}
+	EnumWaarden["DashboardAggregatie"] = []string{"som", "gemiddelde", "minimum", "maximum"}
+	EnumDomeinen["DashboardAggregatie"] = "configuratie"
+	EnumConstNamen["DashboardAggregatie"] = map[string]string{"som": "DashboardAggregatiesom", "gemiddelde": "DashboardAggregatiegemiddelde", "minimum": "DashboardAggregatieminimum", "maximum": "DashboardAggregatiemaximum"}
 	EnumWaarden["LijstDefinitieStatus"] = []string{"concept", "actief", "inactief"}
 	EnumDomeinen["LijstDefinitieStatus"] = "configuratie"
 	EnumConstNamen["LijstDefinitieStatus"] = map[string]string{"concept": "LijstDefinitieStatusconcept", "actief": "LijstDefinitieStatusactief", "inactief": "LijstDefinitieStatusinactief"}
@@ -57,6 +63,8 @@ func initConfiguratieEnumRegistry() {
 	EnumEditorLayouts["NotificatieRegistratietype"] = &EditorLayout{Positie: &V3Positie{X: 5730, Y: -330}}
 	EnumEditorLayouts["DashboardDefinitieStatus"] = &EditorLayout{Positie: &V3Positie{X: 6130, Y: -330}}
 	EnumEditorLayouts["DashboardWeergave"] = &EditorLayout{Positie: &V3Positie{X: 6330, Y: -330}}
+	EnumEditorLayouts["DashboardGrafieksoort"] = &EditorLayout{Positie: &V3Positie{X: 6330, Y: -230}}
+	EnumEditorLayouts["DashboardAggregatie"] = &EditorLayout{Positie: &V3Positie{X: 6330, Y: -130}}
 	EnumEditorLayouts["LijstDefinitieStatus"] = &EditorLayout{Positie: &V3Positie{X: 4280, Y: -315}}
 	EnumEditorLayouts["UitlegStatus"] = &EditorLayout{Positie: &V3Positie{X: 5130, Y: -315}}
 	EnumEditorLayouts["UitlegTaal"] = &EditorLayout{Positie: &V3Positie{X: 5380, Y: -315}}

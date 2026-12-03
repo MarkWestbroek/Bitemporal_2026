@@ -1,6 +1,6 @@
 # BI-weergaven — componenten en transformatie naar een BI-component (verkenning)
 
-> Datum: 03-12-2026 · Status: **verkenning**, nog niets gebouwd · Sessie: BI (Claude), op vraag van Mark
+> Datum: 03-12-2026 · Status: **verkenning**; spoor A (§5) is op 03-12 gebouwd, de rest niet · Sessie: BI (Claude), op vraag van Mark
 > Bronnen: de code op main (0e422935), een zoekronde op het web (03-12), en eigen kennis waar
 > dat erbij staat. Wat niet is nagetrokken staat als zodanig gemerkt.
 
@@ -91,6 +91,12 @@ Uit eigen kennis, niet nagetrokken:
 ## 5. Spoor A — grafiek als tegelweergave in Omnium
 
 Dit beantwoordt de vraag die gesteld is, zonder nieuw component.
+
+> **Gebouwd op 03-12.** De beschrijving van wat er staat, met voorbeeld, keuzes en grenzen:
+> `2026-09-25 Notificeren en dashboards — NORA FDS verwerkt (ontwerp).md` §7. Bij het bouwen
+> heet het veld `meetwaarde` in plaats van `waarde`, en is er een veld `aggregatie` bijgekomen
+> (som, gemiddelde, minimum, maximum): een spider-diagram van scores vraagt een gemiddelde, geen
+> som. Het voorstel hieronder is de oorspronkelijke tekst.
 
 **Voorstel:** `DashboarddefinitieTegel.weergave` krijgt de waarde `grafiek`, met op de tegel:
 
@@ -190,7 +196,7 @@ doorklikken naar bewerken en geen aanmelden, tenzij de webserver dat regelt.
 
 | Stap | Wat | Omvang | Hangt af van |
 |---|---|---|---|
-| 1 | Tegelweergave `grafiek` met ECharts (§5) | S–M | — |
+| 1 | Tegelweergave `grafiek` met ECharts (§5) — **gebouwd 03-12** | S–M | — |
 | 2 | Gegenereerde views in het schema `bi`, met eigen leesrol (§6, optie a) | M | keuze 2 en 3 hieronder |
 | 3 | Superset naast een register zetten en met de hand één dashboard maken op de views; exporteren als gouden voorbeeld | S | stap 2 |
 | 4 | Regelset + schrijver canoniek model + dashboarddefinitie → Superset-bundel (§7.2) | M | stap 1 en 3 |

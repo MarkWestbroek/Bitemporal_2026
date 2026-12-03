@@ -75,9 +75,28 @@ const (
 type DashboardWeergave string
 
 const (
-	DashboardWeergaveaantal DashboardWeergave = "aantal"
-	DashboardWeergavetabel  DashboardWeergave = "tabel"
-	DashboardWeergavelijst  DashboardWeergave = "lijst"
+	DashboardWeergaveaantal  DashboardWeergave = "aantal"
+	DashboardWeergavetabel   DashboardWeergave = "tabel"
+	DashboardWeergavelijst   DashboardWeergave = "lijst"
+	DashboardWeergavegrafiek DashboardWeergave = "grafiek"
+)
+
+type DashboardGrafieksoort string
+
+const (
+	DashboardGrafieksoortstaaf DashboardGrafieksoort = "staaf"
+	DashboardGrafieksoortlijn  DashboardGrafieksoort = "lijn"
+	DashboardGrafieksoorttaart DashboardGrafieksoort = "taart"
+	DashboardGrafieksoortradar DashboardGrafieksoort = "radar"
+)
+
+type DashboardAggregatie string
+
+const (
+	DashboardAggregatiesom        DashboardAggregatie = "som"
+	DashboardAggregatiegemiddelde DashboardAggregatie = "gemiddelde"
+	DashboardAggregatieminimum    DashboardAggregatie = "minimum"
+	DashboardAggregatiemaximum    DashboardAggregatie = "maximum"
 )
 
 type LijstDefinitieStatus string
@@ -643,7 +662,7 @@ type DashboardDefinitie_DashboarddefinitieNaam_Data struct {
 	Afvoer                *time.Time `json:"afvoer,omitempty"`
 }
 
-// DashboardDefinitie_DashboarddefinitieTegel — Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel of lijst), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {"limit": 500}) en de volgorde. Meervoudig en materieel: tegels zijn te stagen.
+// DashboardDefinitie_DashboarddefinitieTegel — Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel, lijst of grafiek), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {"limit": 500}) en de volgorde. Bij weergave grafiek: de grafieksoort (staaf, lijn, taart, radar), de categorie (veldpad waarop gegroepeerd wordt), optioneel de meetwaarde (veldpad met een getal; leeg = het aantal rijen), de aggregatie daarvan (som, gemiddelde, minimum, maximum; leeg = som) en optioneel de reeks (veldpad voor meerdere reeksen). Meervoudig en materieel: tegels zijn te stagen.
 type DashboardDefinitie_DashboarddefinitieTegel struct {
 	bun.BaseModel            `bun:"table:dashboarddefinitie_dashboarddefinitietegel,alias:dashboarddefinitie_dashboarddefinitietegel"`
 	DashboardDefinitie_ID    int                                                  `json:"dashboarddefinitie_id" bun:"dashboarddefinitie_id,pk" schema_desc:"ID van de DashboardDefinitie-entiteit"`
@@ -659,17 +678,22 @@ type DashboardDefinitie_DashboarddefinitieTegel struct {
 // DashboardDefinitie_DashboarddefinitieTegel_Data — geversioned inhoud van DashboardDefinitie_DashboarddefinitieTegel.
 type DashboardDefinitie_DashboarddefinitieTegel_Data struct {
 	bun.BaseModel         `bun:"table:dashboarddefinitie_dashboarddefinitietegel_data,alias:dashboarddefinitie_dashboarddefinitietegel_data"`
-	DashboardDefinitie_ID int               `json:"dashboarddefinitie_id" bun:"dashboarddefinitie_id,pk"`
-	Rel_ID                int               `json:"rel_id" bun:"rel_id,pk"`
-	Versie                int64             `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
-	Titel                 string            `json:"titel"`
-	Querydefinitie        string            `json:"querydefinitie"`
-	Weergave              DashboardWeergave `json:"weergave" schema:"enum=DashboardWeergave"`
-	Kolommen              *string           `json:"kolommen,omitempty"`
-	Variabelen            *string           `json:"variabelen,omitempty"`
-	Volgorde              *int              `json:"volgorde,omitempty"`
-	Opvoer                *time.Time        `json:"opvoer,omitempty"`
-	Afvoer                *time.Time        `json:"afvoer,omitempty"`
+	DashboardDefinitie_ID int                    `json:"dashboarddefinitie_id" bun:"dashboarddefinitie_id,pk"`
+	Rel_ID                int                    `json:"rel_id" bun:"rel_id,pk"`
+	Versie                int64                  `json:"versie,omitempty" bun:"versie,pk,autoincrement"`
+	Titel                 string                 `json:"titel"`
+	Querydefinitie        string                 `json:"querydefinitie"`
+	Weergave              DashboardWeergave      `json:"weergave" schema:"enum=DashboardWeergave"`
+	Kolommen              *string                `json:"kolommen,omitempty"`
+	Variabelen            *string                `json:"variabelen,omitempty"`
+	Volgorde              *int                   `json:"volgorde,omitempty"`
+	Grafieksoort          *DashboardGrafieksoort `json:"grafieksoort,omitempty" schema:"enum=DashboardGrafieksoort"`
+	Categorie             *string                `json:"categorie,omitempty"`
+	Meetwaarde            *string                `json:"meetwaarde,omitempty"`
+	Aggregatie            *DashboardAggregatie   `json:"aggregatie,omitempty" schema:"enum=DashboardAggregatie"`
+	Reeks                 *string                `json:"reeks,omitempty"`
+	Opvoer                *time.Time             `json:"opvoer,omitempty"`
+	Afvoer                *time.Time             `json:"afvoer,omitempty"`
 }
 
 // DashboardDefinitie_DashboarddefinitieTegel_Aanvang — aanvangdatum van DashboardDefinitie_DashboarddefinitieTegel.
