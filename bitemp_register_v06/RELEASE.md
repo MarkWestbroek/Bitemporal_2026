@@ -8,6 +8,35 @@
 
 ---
 
+## studio 0.54.0 (2026-12-03)
+
+Akkoord Mark 03-12 ("C&M stap 4, daarna releasen met het werk van marketing"). Api blijft 0.37.0,
+render blijft 0.6.1 (geen wijziging aan een tekenaar of aan `render-svc/`).
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Talen voorinstellen per account** (profielsets stap 4, merge 9571bb06): de keuze van talen
+  staat bij het account op de server; de beheerder stelt in *Gebruikers* de sets in bij aanmaken,
+  uitnodigen en per gebruiker. **Werkt pas met api 0.38.0** (het veld `voorkeuren`); met api
+  0.37.0 verandert er niets en blijft de keuze in de browser. Alleen tegen een nagebootste api
+  beproefd; de proef tegen de echte api volgt zodra 0.38.0 draait.
+- **ArchiMate: nesting en mappen in import en export** (OMNIUM-MARKETING, merge e0ecefcf).
+  Gedragswijziging bij import: views landen in submappen van de doelmap in plaats van allemaal
+  in de doelmap zelf.
+- **ArchiMate-import: geneste nodes op de juiste plek** (OMNIUM-MARKETING, 5cfe15f2). Een eerder
+  geïmporteerd model houdt zijn verschoven posities tot het opnieuw wordt geïmporteerd.
+- Buiten de Studio-code: de landing page (`web/omnium-studio/`) heeft de kernzin "Wat je
+  modelleert, werkt."; de repo-opruiming (fase 1–3) raakt de Studio niet.
+
+Getest op main (9571bb06) met de releasewijzigingen: 2025 unittests, e2e 244 van 244.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.54.0`, alleen de frontend (`pull frontend`, `up -d --no-deps frontend`).
+- pf: `pf.sh deploy` van main (FORMULIER-WIDGET of BACKEND).
+- Devloop (Fundament): een nieuwe devloop-image met deze Studio is aan BACKEND.
+
+---
+
 ## studio 0.53.0 (2026-12-03)
 
 Akkoord Mark 03-12 ("breng uit"). Api blijft 0.37.0, render blijft 0.6.1 (geen wijziging aan een

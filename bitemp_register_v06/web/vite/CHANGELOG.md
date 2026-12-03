@@ -7,12 +7,25 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd
+- **ArchiMate: nesting en mappen in import en export** (03-12, OMNIUM-MARKETING; `docs/TRANSFORMATIES.md` §12.1).
+  Export: een node binnen een andere staat in het bestand in die node (optie *Nesting uit de plek op het
+  diagram*), mappen gaan mee als organizations, en submappen van de bronmap komen in één bestand (optie
+  *Submappen meenemen*); beide opties staan standaard aan. Import: een view, en een element zonder view, komt in
+  een submap met de naam uit het bestand (optie *Mappen uit het bestand overnemen*, standaard aan), in plaats
+  van allemaal in de doelmap.
 - **Talen voorinstellen per account** (03-12, plan "Profielsets", stap 4; vraagt api 0.38.0): de keuze van
   talen staat nu bij het account op de server en reist mee naar een ander apparaat. De beheerder stelt in
   *Gebruikers* de sets in: bij aanmaken en uitnodigen (standaard *Gegevens* en *Processen en regels*) en per
   gebruiker met *Talen…*. De gebruiker kan het zelf blijven wijzigen. Bestaande accounts houden alle talen. Met
   een oudere api verandert er niets: de keuze blijft in de browser.
+
+### Gerepareerd
+- **ArchiMate-import: geneste nodes staan op de juiste plek** (03-12, OMNIUM-MARKETING): in een Exchange-bestand
+  staan geneste nodes absoluut; de import telde de positie van de ouder erbij op, zodat ze verschoven
+  binnenkwamen. Een eerder geïmporteerd model houdt zijn verschoven posities tot je het opnieuw importeert.
 
 ## [studio/v0.53.0] — 2026-12-03
 ### Toegevoegd
