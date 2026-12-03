@@ -61,3 +61,73 @@ test("leesKeuze: onbruikbare waarden worden geen keuze of een lege lijst", () =>
   assert.equal(leesKeuze("x"), null);
   assert.deepEqual(leesKeuze({ sets: ["gegevens", 3], aan: "nee" }), { sets: ["gegevens"], aan: [], uit: [] });
 });
+
+// ── De keuze bij het account op de server ────────────────────────────────────────────────────
+import { voorkeurenMetKeuze, neemServerVoorkeuren, zetVoorkeurenZender, zetProfielkeuze, profielkeuze, zetProfielGebruiker, _herstelVoorTest } from "./profielsets.js";
+
+function metOpslag() {
+  const m = new Map();
+  globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  _herstelVoorTest();
+  const gestuurd = [];
+  zetVoorkeurenZender(async (v) => gestuurd.push(JSON.parse(JSON.stringify(v))));
+  return { m, gestuurd };
+}
+const tik = () => new Promise((r) => setTimeout(r, 0));
+
+test("voorkeurenMetKeuze: andere sleutels blijven, geen keuze haalt de sleutel weg", () => {
+  assert.deepEqual(voorkeurenMetKeuze({ thema: "donker" }, standaardKeuze()), { thema: "donker", profielkeuze: standaardKeuze() });
+  assert.deepEqual(voorkeurenMetKeuze({ thema: "donker", profielkeuze: standaardKeuze() }, null), { thema: "donker" });
+  assert.deepEqual(voorkeurenMetKeuze(null, null), {});
+});
+
+test("een oudere api (geen voorkeuren): de keuze blijft in de browser en er gaat niets naar de server", async () => {
+  const { gestuurd } = metOpslag();
+  zetProfielGebruiker("anna");
+  neemServerVoorkeuren(undefined);
+  zetProfielkeuze(standaardKeuze());
+  await tik();
+  assert.deepEqual(gestuurd, []);
+  assert.deepEqual(profielkeuze(), standaardKeuze());
+});
+
+test("de server is de bron: de voorinstelling van de beheerder geldt, een wijziging gaat terug", async () => {
+  const { gestuurd } = metOpslag();
+  zetProfielGebruiker("anna");
+  const status = { thema: "donker", profielkeuze: { sets: ["toegang"], aan: [], uit: [] } };
+  neemServerVoorkeuren(status);
+  assert.deepEqual(profielkeuze(), { sets: ["toegang"], aan: [], uit: [] });
+  zetProfielkeuze(metSet(profielkeuze(), "gegevens", true));
+  await tik();
+  assert.deepEqual(gestuurd, [{ thema: "donker", profielkeuze: { sets: ["toegang", "gegevens"], aan: [], uit: [] } }]);
+  // Hetzelfde antwoord van de server nog eens (een andere component koppelt aan) draait niets terug.
+  neemServerVoorkeuren(status);
+  assert.deepEqual(profielkeuze().sets, ["toegang", "gegevens"]);
+  // Alles tonen wist de sleutel op de server.
+  zetProfielkeuze(null);
+  await tik();
+  assert.deepEqual(gestuurd[1], { thema: "donker" });
+});
+
+test("een keuze van vóór de server gaat één keer mee; daarna wint de server", async () => {
+  const { gestuurd } = metOpslag();
+  zetProfielGebruiker("anna");
+  zetProfielkeuze(standaardKeuze()); // nog zonder server
+  neemServerVoorkeuren({});
+  await tik();
+  assert.deepEqual(gestuurd, [{ profielkeuze: standaardKeuze() }]);
+  assert.deepEqual(profielkeuze(), standaardKeuze());
+  // Een volgende sessie waarin de server niets heeft (elders "toon alles" gekozen): de server wint.
+  neemServerVoorkeuren({});
+  assert.equal(profielkeuze(), null);
+});
+
+test("een mislukte verzending laat de keuze in de browser staan", async () => {
+  metOpslag();
+  zetVoorkeurenZender(async () => { throw new Error("HTTP 409"); });
+  zetProfielGebruiker("mark@pf");
+  neemServerVoorkeuren({});
+  zetProfielkeuze(standaardKeuze());
+  await tik();
+  assert.deepEqual(profielkeuze(), standaardKeuze());
+});

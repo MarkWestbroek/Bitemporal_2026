@@ -33,6 +33,8 @@ import { TOEKENBARE_ROLLEN as ROLLEN, ROL_UITLEG, isBeheerder } from "../../shar
 import { lijstProjecten, haalToegangOp, zetToegang, metRechtVoor } from "./projectSync.js";
 import MijnTokens from "./MijnTokens.jsx";
 import { centraleToegang, centraleInstanties } from "../sync/centrale.js";
+import TalenKeuze from "../TalenKeuze.jsx";
+import { leesKeuze, standaardKeuze, voorkeurenMetKeuze } from "../profielsets.js";
 
 /** Kan deze gebruikersnaam op de centrale bestaan? Gelijk aan de regel van de server (middleware/instantiebewijs.go). */
 export const naamKanNaarCentrale = (naam) => /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(String(naam || ""));
@@ -325,10 +327,38 @@ function GebruikerProjecten({ gebruiker, beheerder, onKlaar }) {
   );
 }
 
+/** De talen die de Studio deze gebruiker aanbiedt (voorkeuren van het account; api 0.38.0). */
+function GebruikerTalen({ gebruiker, onKlaar, onBewaard }) {
+  const [keuze, setKeuze] = useState(() => leesKeuze(gebruiker.voorkeuren?.profielkeuze));
+  const [fout, setFout] = useState("");
+  const [bewaard, setBewaard] = useState(false);
+  async function opslaan() {
+    setFout("");
+    try {
+      await api(`/api/gebruikers/${gebruiker.id}/voorkeuren`, { method: "PUT", body: JSON.stringify({ voorkeuren: voorkeurenMetKeuze(gebruiker.voorkeuren, keuze) }) });
+      setBewaard(true);
+      onBewaard?.();
+    } catch (e) {
+      setFout(e.message);
+    }
+  }
+  return (
+    <div data-testid={`gebruiker-talen-${gebruiker.id}`} style={{ ...kader, fontSize: 13 }}>
+      <TalenKeuze waarde={keuze} onChange={(k) => { setBewaard(false); setKeuze(k); }} naam={`talen-${gebruiker.id}`} />
+      {fout && <p role="alert" style={{ color: "#b91c1c", margin: "6px 0 0" }}>{fout}</p>}
+      <div style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "center" }}>
+        <button type="button" className="studio-btn studio-btn--primary" onClick={opslaan}>Opslaan</button>
+        <button type="button" className="studio-btn" onClick={onKlaar}>Sluiten</button>
+        {bewaard && <span style={gedempt}>Opgeslagen. Het geldt bij de volgende keer inloggen of herladen.</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Uitnodiging: e-mail, rol en (optioneel) projecten met recht. Zonder project ziet de
  *  genodigde niets ("alles dicht tenzij"). Na het maken: de link één keer zichtbaar. */
-function Uitnodigen() {
-  const leeg = { email: "", weergavenaam: "", gebruikersnaam: "", rol: "modelleur", dagen: 7, projecten: {} };
+function Uitnodigen({ metVoorkeuren = false }) {
+  const leeg = { email: "", weergavenaam: "", gebruikersnaam: "", rol: "modelleur", dagen: 7, projecten: {}, talen: standaardKeuze() };
   const [stand, setStand] = useState(null); // { aan, mail, uitnodigingen }
   const [projecten, setProjecten] = useState([]);
   const [n, setN] = useState(leeg);
@@ -361,6 +391,7 @@ function Uitnodigen() {
         body: JSON.stringify({
           email: n.email.trim(), weergavenaam: n.weergavenaam.trim(), gebruikersnaam: n.gebruikersnaam.trim(), rol: n.rol, dagen: Number(n.dagen) || 7,
           projecten: Object.entries(n.projecten).map(([id, recht]) => ({ id, recht })),
+          ...(metVoorkeuren ? { voorkeuren: voorkeurenMetKeuze({}, n.talen) } : {}),
         }),
       });
       setResultaat({ ...d, email: n.email.trim() });
@@ -434,6 +465,11 @@ function Uitnodigen() {
             </div>
             <div style={{ ...gedempt, marginTop: 4 }}>Alles dicht tenzij: zonder project ziet de genodigde geen enkel project.</div>
           </div>
+          {metVoorkeuren && (
+            <div style={{ flex: "1 1 100%" }}>
+              <TalenKeuze waarde={n.talen} onChange={(talen) => setN({ ...n, talen })} naam="talen-uitnodiging" />
+            </div>
+          )}
           <button type="submit" className="studio-btn studio-btn--primary">Uitnodigen</button>
         </form>
       )}
@@ -483,7 +519,8 @@ function Main() {
   const [lijst, setLijst] = useState(null); // null = (nog) niet beschikbaar
   const [geenBeheer, setGeenBeheer] = useState("");
   const [fout, setFout] = useState("");
-  const [nieuw, setNieuw] = useState({ gebruikersnaam: "", weergavenaam: "", email: "", rol: "modelleur", tot: "" });
+  const [nieuw, setNieuw] = useState({ gebruikersnaam: "", weergavenaam: "", email: "", rol: "modelleur", tot: "", talen: standaardKeuze() });
+  const [talenVoor, setTalenVoor] = useState(null); // gebruiker-id met open "Talen…"
   const [eenmalig, setEenmalig] = useState(null); // { naam, wachtwoord }
   const [rolFormVoor, setRolFormVoor] = useState(null); // gebruiker-id
   const [projectenVoor, setProjectenVoor] = useState(null); // gebruiker-id met open "Projecten…"
@@ -540,11 +577,19 @@ function Main() {
       const alle = await api("/api/gebruikers");
       const g = alle.find((u) => u.gebruikersnaam === naam);
       if (!g) throw new Error(`${naam} is aangemaakt, maar niet teruggevonden; zet het wachtwoord via "Nieuw wachtwoord".`);
+      // De voorinstelling van talen (api 0.38.0): aanmaken loopt via het register en neemt geen
+      // voorkeuren aan, dus direct erna, zoals het wachtwoord.
+      if (metVoorkeuren && nieuw.talen) {
+        await api(`/api/gebruikers/${g.id}/voorkeuren`, { method: "PUT", body: JSON.stringify({ voorkeuren: voorkeurenMetKeuze({}, nieuw.talen) }) });
+      }
       const d = await api(`/api/gebruikers/${g.id}/wachtwoord`, { method: "PUT" });
       setEenmalig({ naam, wachtwoord: d.wachtwoord });
-      setNieuw({ gebruikersnaam: "", weergavenaam: "", email: "", rol: "modelleur", tot: "" });
+      setNieuw({ gebruikersnaam: "", weergavenaam: "", email: "", rol: "modelleur", tot: "", talen: standaardKeuze() });
     });
   }
+
+  // Kent deze api de voorkeuren per account (0.38.0)? Dan staat het veld in /api/auth/me.
+  const metVoorkeuren = !!ik && ik.voorkeuren !== undefined && ik.voorkeuren !== null;
 
   async function resetWachtwoord(g) {
     if (!(await vraagBevestiging({ titel: "Nieuw wachtwoord", tekst: `Nieuw wachtwoord maken voor ${g.gebruikersnaam}? Het oude werkt dan niet meer.`, bevestig: "Maak nieuw wachtwoord" }))) return;
@@ -623,7 +668,7 @@ function Main() {
       <MijnWachtwoord ik={ik} />
       {ik && <MijnTokens />}
 
-      {lijst !== null && <Uitnodigen />}
+      {lijst !== null && <Uitnodigen metVoorkeuren={metVoorkeuren} />}
 
       {lijst === null ? (
         <p style={{ ...gedempt, fontSize: 13, marginTop: 14 }}>
@@ -650,6 +695,11 @@ function Main() {
             <label style={veld}>Rol geldig tot (optioneel)
               <input style={invoer} type="date" value={nieuw.tot} onChange={(e) => setNieuw({ ...nieuw, tot: e.target.value })} />
             </label>
+            {metVoorkeuren && (
+              <div style={{ flex: "1 1 100%" }}>
+                <TalenKeuze waarde={nieuw.talen} onChange={(talen) => setNieuw({ ...nieuw, talen })} naam="talen-nieuw" />
+              </div>
+            )}
             <button type="submit" className="studio-btn studio-btn--primary">Aanmaken</button>
           </form>
 
@@ -754,6 +804,10 @@ function Main() {
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
                         <button type="button" className="studio-btn" aria-expanded={projectenVoor === g.id}
                           onClick={() => setProjectenVoor(projectenVoor === g.id ? null : g.id)} title="Op welke Studio-projecten deze gebruiker mag lezen of schrijven">Projecten…</button>
+                        {metVoorkeuren && (
+                          <button type="button" className="studio-btn" aria-expanded={talenVoor === g.id}
+                            onClick={() => setTalenVoor(talenVoor === g.id ? null : g.id)} title="Welke talen de Studio deze gebruiker aanbiedt (een voorinstelling)">Talen…</button>
+                        )}
                         <button type="button" className="studio-btn" onClick={() => resetWachtwoord(g)} title="Nieuw wachtwoord maken (het oude vervalt)">Nieuw wachtwoord</button>
                         {!zelf && <button type="button" className="studio-btn" onClick={() => hernoem(g)} title="Gebruikersnaam wijzigen; eigen projecten, projecttoegang en tokens gaan mee">Naam wijzigen…</button>}
                         {!zelf && (g.status === "geblokkeerd"
@@ -763,6 +817,13 @@ function Main() {
                       </div>
                     </td>
                   </tr>
+                  {talenVoor === g.id && (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "0 6px 8px" }}>
+                        <GebruikerTalen gebruiker={g} onKlaar={() => setTalenVoor(null)} onBewaard={laad} />
+                      </td>
+                    </tr>
+                  )}
                   {projectenVoor === g.id && (
                     <tr>
                       <td colSpan={5} style={{ padding: "0 6px 8px" }}>
