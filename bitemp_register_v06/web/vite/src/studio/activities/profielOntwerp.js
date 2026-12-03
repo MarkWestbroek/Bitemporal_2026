@@ -52,7 +52,9 @@ export const profielOntwerpKern = {
   id: PROFIEL_ONTWERP_ID,
   label: "Profiel-ontwerp",
   // 1.1.0 (22-11): Profiel als container (profielDef + bevat), plan Sidecar-project §9.
-  versie: "1.1.0",
+  // 1.2.0 (03-12): PropertyType kent profielen en elementTypes (inperking van een
+  // element-verwijzing; TOGAF → ArchiMate).
+  versie: "1.2.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

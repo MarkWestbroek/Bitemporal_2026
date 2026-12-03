@@ -60,8 +60,8 @@
     "vingerafdruk": "ba9b072565a3062b"
   },
   "m3Profiel05": {
-    "versie": "1.1.0",
-    "vingerafdruk": "8e1e0a6f523217bd"
+    "versie": "1.2.0",
+    "vingerafdruk": "c2f1b16c8da6900e"
   },
   "mim05": {
     "versie": "1.1.0",
@@ -106,6 +106,10 @@
   "toegangsregels": {
     "versie": "1.0.0",
     "vingerafdruk": "b56bfbdfd3bd8c7d"
+  },
+  "togaf05": {
+    "versie": "1.0.0",
+    "vingerafdruk": "de846636fc0ac190"
   },
   "transformatie05": {
     "versie": "1.1.0",

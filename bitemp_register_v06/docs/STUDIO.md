@@ -1122,6 +1122,7 @@ te wijzigen.
 | modelleren   | Component & deployment | preview | `diagramcore` + `diagramprofielen/component-deployment` (UML 2: component, interface/lollipop, poort op de rand, artifact, node/device/execution environment; assembly, «deploy», «manifest») — **niet in de balk**; zie `docs/PROFIELEN-EA-AANVULLING.md` |
 | modelleren   | Object             | preview  | `diagramcore` + `diagramprofielen/object` (instanties naam : Klasse met slots, links; klasse via cross-profiel verwijzing) — **niet in de balk** |
 | modelleren   | Requirements       | preview  | `diagramcore` + `diagramprofielen/requirements` (EA-stijl: requirement/feature/issue/change, trace/derive/verify/refine, aggregatie) — **niet in de balk** |
+| modelleren   | TOGAF              | preview  | `diagramcore` + `diagramprofielen/togaf` (TOGAF Enterprise Metamodel: 36 entiteiten in vijf domeinen (facet `domein`, layoutstijl *Domeinen*), een relatiesoort per genoemde associatie met een verbindingsregel per paar, *realizes*; los van ArchiMate, met per entiteit *komt overeen met* naar een ArchiMate-element als afgeleid kruisverband; zie `diagramprofielen/togaf/README.md`) — **niet in de balk** |
 | modelleren   | Business (EP)      | preview  | `diagramcore` + `diagramprofielen/business` (Eriksson-Penker: proces-pijl, doel, resources, gebeurtenis; «input»/«output»/«control»/«supply») — **niet in de balk** |
 | modelleren   | XML Schema         | preview  | `diagramcore` + `diagramprofielen/xsd` (schema, complex-/simpleType, element, attribute, group, enumeration; extension/restriction) — **niet in de balk** |
 | modelleren   | WSDL               | preview  | `diagramcore` + `diagramprofielen/wsdl` (service, portType, binding, message, types) — **niet in de balk** |
@@ -2643,6 +2644,12 @@ niet. De afgeleide koppelingen staan (nog) niet in de Koppelingen-matrix.
 **Doorklik via het type (15-11).** Zonder eigen *verwijst naar* opent een dubbelklik op het data-object het
 eerste cm-diagram (op naam) waarop zijn type staat; het contextmenu biedt *Open …* voor elk zo'n diagram
 (`diagrammenViaType` in `studio/doorklik.js`; geldt voor elke element-verwijzing met een koppelsoort).
+
+**Inperken op taal en type (03-12, TOGAF).** Een `element-verwijzing` kan in het M3 nu ook `profielen` (profiel-ids
+in het project) en `elementTypes` (type-ids in dat profiel) dragen; de picker (`studio/elementVerwijzing.jsx`)
+kende ze al. TOGAF gebruikt het voor *komt overeen met*: een TOGAF-Goal kiest alleen uit de Goals van een
+ArchiMate-model (`archimate05`). De ids horen bij een ánder profiel, dus het M3 typeert ze als tekst en de
+erfenis-expansie raakt ze niet. Profiel-ontwerp 1.2.0.
 
 ## Het M3 als gegevens (2026-11-16)
 
