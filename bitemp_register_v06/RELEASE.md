@@ -8,6 +8,39 @@
 
 ---
 
+## studio 0.53.0 (2026-12-03)
+
+Akkoord Mark 03-12 ("breng uit"). Api blijft 0.37.0, render blijft 0.6.1 (geen wijziging aan een
+tekenaar of aan `render-svc/`).
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **alleen** als een
+e-dienst de registratieroute voor ZAC kiest (`registratie.route: "zac-productaanvraag"`): dan is
+PLUGIN v0.12.0 nodig. Zonder die route verandert er voor een bestaande e-dienst niets.
+
+- **Exporteren naar ArchiMate Exchange, BPMN 2.0 XML en DMN XML** vanuit het transformatiepaneel;
+  BPMN als rondreis met pools, lanes, boundary events, message flows en notities
+  (OMNIUM-MARKETING, merges 98bcdede en 62523d90). De uitvoer voor een engine (GZAC-artefacten)
+  is byte-gelijk gebleven. De regelset *BPMN XML → BPMN-profiel* is versie 4.
+- **Talen kiezen (profielsets)**, stap 1 en 2 van het plan: de gebruiker kiest in
+  *Studio-instellingen → Talen* welke talen de Studio aanbiedt. Een voorkeur, geen beperking; de
+  keuze staat in de browser. Zonder keuze verandert er niets (merge 3dfb5ef1).
+- **Formulier: registratieroute voor ZAC** en **aanvraaggegevens per stap en per veld**
+  (TRANSFORMATIES, merges d4e2d4d4 en caad2365). Raakt de inrichtingsexport alleen voor een
+  e-dienst die de route kiest.
+- **Frontend-image achter een port-forward**: `/` en `/viz` verwijzen relatief door
+  (`absolute_redirect off`; melding PLUGIN, commit df7d2b74). Dit zit in de image
+  `bitemp-viz-frontend`, niet in de Studio-code.
+- Alleen tests: specs 35 en 61 zijn niet meer wankel (merge 290b27e0).
+
+Getest op main (0c8de704) met de releasewijzigingen: 2015 unittests, e2e 241 van 241.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.53.0`, alleen de frontend (`pull frontend`, `up -d --no-deps frontend`).
+- pf: `pf.sh deploy` van main (FORMULIER-WIDGET of BACKEND).
+- Devloop (Fundament): een nieuwe devloop-image met deze Studio is aan BACKEND.
+
+---
+
 ## studio 0.52.0 (2026-12-01)
 
 Akkoord Mark 01-12 ("wacht even op TRANSFORMATIES en breng daarna uit als 0.52.0"). Api blijft
