@@ -3,7 +3,7 @@
 **Datum:** 03-12-2026 · **Sessie:** M2 (Claude) · **Besluit Mark (03-12):** een nieuw profiel naast
 het bestaande, met de typen van 3.2 als specialisaties.
 
-**Status:** fase 1 op main (5199093d). Fase 2 gebouwd (branch `feat/archimate4-relatietabel`). Fase 3–4 open.
+**Status:** fase 1 en 2 op main (5199093d, 799d7e06). Fase 3 gebouwd (branch `feat/archimate4-transformatie`). Fase 4 open.
 
 ## 1. Aanleiding
 
@@ -105,12 +105,29 @@ zelf voorbeelden van. De overgang van 3.2 naar 4 volgens bijlage E.4:
   mogen, worden niet gemeld (alleen nieuwe verbindingen worden geweigerd). De structuur van het
   profiel verandert niet (hooks zijn code), dus `archimate4` blijft 1.0.0.
 
-### Fase 3 — transformatie 3.2 → 4
+### Fase 3 — transformatie 3.2 → 4 (gebouwd 03-12)
 
-Een transformatie in het transformatiepaneel: een 3.2-model wordt een 4-model. De typen gaan
-één op één (zelfde ids). Werk zit in de relaties, na fase 2: wat niet meer mag wordt een
-associatie, met een melding; pad-aggregatie wordt realisatie; realisatie tussen services van
-verschillende lagen wordt specialisatie of aggregatie. Kruisverbanden blijven wijzen (uuid).
+*ArchiMate 3.2-model → ArchiMate 4* in het transformatiepaneel (richting transform; bron = een map
+met een 3.2-model, doel = een map). Pure omzetting in `archimate4/van32.js`, aansluiting in
+`studio/activities/archimate4Transformatie.js`.
+
+- **Elementen** één op één: zelfde type-id (concept of specialisatie), nieuwe ids per bronmap
+  (`a4_<map>_…`), zonder uuid (het is een ander ding).
+- **Relaties.** Wat de relatietabel toestaat, blijft. De rest, in deze volgorde:
+  1. aggregatie of compositie van een pad naar een actief structuurelement → realisatie van dat
+     element naar het pad;
+  2. realisatie tussen twee services → specialisatie, van de realiserende naar de gerealiseerde
+     (de specificatie noemt ook aggregatie de andere kant op);
+  3. anders → associatie, met het oude type in `data.was32`.
+  Elke omzetting geeft een melding; alleen de derde is een waarschuwing.
+- **Diagrammen** met dezelfde opstelling (knopen, verborgen connectoren, voorkomenparen).
+- **Kruisverbanden:** elk 4-element krijgt "genereert" vanaf zijn 3.2-element. Het 3.2-model
+  blijft staan, en bestaande kruisverbanden (TOGAF *komt overeen met*, een doel in het
+  toegangsbeleid) blijven naar het 3.2-element wijzen. Omhangen is een eigen stap (§5).
+- **Opnieuw uitvoeren werkt bij:** wat een eerdere run maakte wordt vervangen, verplaatste knopen
+  in het 4-diagram blijven staan, wat in 3.2 verdween gaat weg. Wie in het 4-model verder werkt
+  aan omgezette elementen, verliest dat bij opnieuw uitvoeren.
+- Tests: `van32.test.js`, e2e `88-studio-archimate4.spec.js`.
 
 ### Fase 4 — uitwisseling
 
@@ -122,7 +139,11 @@ een nieuwe versie van komt. Tot dan: 3.2-bestanden importeren in `archimate05` e
 - **Relatiematrix in het M3.** De tabel zit nu in een hook. Als M2-gegeven vraagt zij een
   compacte vorm (een matrix op het connectortype, of regels op abstracte tussentypen), anders
   wordt het Profiel-ontwerp onleesbaar.
-- **Controle van bestaande relaties** tegen de tabel (melding in de inspector), ook nodig voor fase 3.
+- **Controle van bestaande relaties** tegen de tabel (melding in de inspector).
+- **Omhangen van kruisverbanden** van het 3.2-element naar het 4-element, als een project
+  definitief overgaat. Tot dan wijst alles naar 3.2 en loopt het spoor via "genereert".
+- **Geen regelset als gegeven.** De omzetting is code met de relatietabel als gegeven; zij staat
+  niet in de regelsetcatalogus (TRANSFORMATIES.md).
 - **Keuzes bij de specialisaties** (interactie → proces, gap → assessment, representatie →
   data-object): de specificatie laat ze open; ter bevestiging aan Mark.
 - **Labels.** De concepten houden de labels van ons 3.2-profiel (deels Nederlands). De generieke

@@ -15,8 +15,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   tabel*. Nieuwe afhankelijkheid: Apache ECharts (Apache 2.0), alleen geladen op een dashboard met een
   grafiek. **Vraagt een api met de nieuwe tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de
   opstart, geen rebuild). Een grafiek telt hooguit de 100 rijen die een GraphQL-lijst per aanroep geeft.
-- **Profiel ArchiMate 4** (03-12, M2, fase 1): een eigen taal naast ArchiMate 3.2 (`archimate4`); de relatietabel
-  volgt. Staat in de set *Architectuur*.
+- **Profiel ArchiMate 4** (03-12, M2, fase 1–3): een eigen taal naast ArchiMate 3.2 (`archimate4`). 42 concepten
+  in zeven domeinen; de typen die in 3.2 een eigen concept waren, als specialisatie met stereotype; multipliciteit
+  op relaties. Bij verbinden biedt het canvas alleen de relaties die de relatietabel van de specificatie toestaat.
+  Transformatie *ArchiMate 3.2-model → ArchiMate 4*: zet een 3.2-model in een map om, met dezelfde diagrammen;
+  een relatie die niet meer mag, wordt omgezet en gemeld. Staat in de set *Architectuur*.
 
 ### Gewijzigd
 - **Besluiten (ADR) als kaart met compartimenten** (03-12, Mark; profiel `adr05` 2.0.0). Het nummer staat
