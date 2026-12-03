@@ -498,6 +498,18 @@ te wijzigen.
 > `studio/MeldenHost.jsx`; de context komt uit `studio/meldContext.js` (Modelleren levert project,
 > pad en onderwerp-id). Backend: package `meldingen`.
 >
+> **Meldingen-overzicht voor de beheerder (2026-12-03, BACKLOG HELP-5):** wie alle meldingen mag
+> zien, krijgt onderin de activiteitenbalk een knop met het aantal openstaande meldingen
+> (`MeldingenKnop` in `ActivityBar.jsx`; telt opnieuw na een wijziging in deze Studio en elke vijf
+> minuten). Het overzicht (`MijnMeldingen.jsx`) is voor de beheerder een tabel: tellers per status
+> (klik = filter), filter op status en soort, zoeken in titel, tekst, melder en `#nummer`, en
+> sorteren op de kolomkoppen. Een rij klapt open voor het gesprek en het behandelen. De regels
+> staan zuiver in `meldingApi.js` (`filterEnSorteer`, `telMeldingen`, `statussenVan`). Een melder
+> houdt de eenvoudige lijst. De status **klaar om op te pakken** (`klaar`, tussen nieuw en in
+> behandeling) biedt de Studio pas aan als de server hem noemt in `statussen` van
+> `GET /api/meldingen`; dat vraagt de enum Meldingstatus in het domein `meldingen` (codegen, dus
+> een api-release). E2E `86-studio-meldingenoverzicht.spec.js`.
+>
 > **Begeleiding (2026-10-14, ontwerp `plans/2026-09-10 Begeleiding in de Studio` §7):**
 > het palet toont per opdracht een regel `uitleg` (veld op het menu-item) en groepeert
 > zonder zoekterm per menu. **Help** bevat Rondleiding (`Tour.jsx`, ankers `data-tour`),

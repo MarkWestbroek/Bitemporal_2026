@@ -6,7 +6,7 @@
  * context ("dit gaat mee") vult de aanroeper; de melder ziet hem en kan hem inklappen.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { SOORTEN, controleerMelding, bijlageProbleem, maakMelding, uploadBijlage } from "./meldingApi.js";
+import { SOORTEN, controleerMelding, bijlageProbleem, maakMelding, uploadBijlage, meldGewijzigd } from "./meldingApi.js";
 import "./meldingen.css";
 
 const CONTEXT_LABELS = {
@@ -73,6 +73,7 @@ export default function MeldFormulier({ context = {}, beginBijlagen = [], onKlaa
     setFout("");
     try {
       const { id } = await maakMelding({ soort, titel: titel.trim(), beschrijving: beschrijving.trim(), context });
+      meldGewijzigd();
       const mislukt = [];
       for (const b of bijlagen) {
         try { await uploadBijlage(id, b); } catch (err) { mislukt.push(`${b.name || "bijlage"}: ${err.message}`); }

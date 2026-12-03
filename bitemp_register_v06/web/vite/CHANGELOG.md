@@ -7,6 +7,12 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Meldingen-overzicht voor de beheerder** (03-12, BACKLOG HELP-5): onderin de activiteitenbalk staat voor de
+  beheerder een knop met het aantal openstaande meldingen. Het overzicht is een tabel met tellers per status,
+  filter op status en soort, zoeken en sorteren op de kolomkoppen; een rij klapt open om te reageren en te
+  behandelen. De status *klaar om op te pakken* verschijnt zodra de api hem kent. Een melder houdt de
+  eenvoudige lijst.
 
 ## [studio/v0.54.0] — 2026-12-03
 ### Toegevoegd

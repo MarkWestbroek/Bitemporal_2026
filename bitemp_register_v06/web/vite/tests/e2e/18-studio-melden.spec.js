@@ -115,7 +115,8 @@ test("Mijn meldingen: status en gesprek; beheerder reageert en behandelt", async
   const lijst = page.getByTestId("mijn-meldingen");
   await expect(lijst).toContainText("Alle meldingen");
   await expect(lijst).toContainText("in behandeling");
-  await lijst.getByText("#7 Knop doet niets").click();
+  // De beheerder ziet een tabel (HELP-5): de titel opent de rij.
+  await lijst.getByRole("button", { name: "Knop doet niets" }).click();
   const detail = page.getByTestId("melding-detail");
   await expect(detail).toContainText("We kijken ernaar.");
   await expect(detail).toContainText("Welke browser?");

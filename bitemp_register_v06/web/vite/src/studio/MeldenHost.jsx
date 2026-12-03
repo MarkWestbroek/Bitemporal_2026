@@ -71,7 +71,7 @@ function KaderTrekker({ beeld, onKlaar, onAnnuleer }) {
   );
 }
 
-function Dialoog({ onSluit, children, label, verborgen = false }) {
+function Dialoog({ onSluit, children, label, verborgen = false, breed = false }) {
   useEffect(() => {
     if (verborgen) return undefined;
     const onKey = (e) => e.key === "Escape" && onSluit();
@@ -80,7 +80,7 @@ function Dialoog({ onSluit, children, label, verborgen = false }) {
   }, [onSluit, verborgen]);
   return (
     <div className="mld-dialoog-achter" onMouseDown={onSluit} style={verborgen ? { display: "none" } : undefined}>
-      <div className="mld-dialoog" role="dialog" aria-label={label} onMouseDown={(e) => e.stopPropagation()}>
+      <div className={"mld-dialoog" + (breed ? " mld-dialoog--breed" : "")} role="dialog" aria-label={label} onMouseDown={(e) => e.stopPropagation()}>
         {/* Melding #5: een zichtbare sluitknop (Esc en ernaast klikken werkten al). */}
         <button type="button" className="mld-dialoog__sluit" onClick={onSluit} aria-label="Sluiten" title="Sluiten (Esc)">×</button>
         {children}
@@ -95,6 +95,7 @@ export default function MeldenHost() {
   const [formulier, setFormulier] = useState(null); // {sleutel, context, bijlagen}
   const [kader, setKader] = useState(null);
   const [lijst, setLijst] = useState(null); // {openId}
+  const [breed, setBreed] = useState(false); // het overzicht van de beheerder is een tabel
   const [fout, setFout] = useState("");
   const naKaderRef = useRef(null); // (file, plek) => void
 
@@ -193,8 +194,8 @@ export default function MeldenHost() {
         </Dialoog>
       )}
       {lijst && (
-        <Dialoog label="Mijn meldingen" onSluit={() => setLijst(null)}>
-          <MijnMeldingen openId={lijst.openId} onNieuw={() => melden()} />
+        <Dialoog label="Mijn meldingen" onSluit={() => setLijst(null)} breed={breed}>
+          <MijnMeldingen openId={lijst.openId} onNieuw={() => melden()} onBeheerder={setBreed} />
         </Dialoog>
       )}
     </>
