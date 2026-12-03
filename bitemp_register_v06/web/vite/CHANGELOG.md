@@ -7,7 +7,18 @@ versionering volgens [`docs/versiebeheer.md`](../docs/versiebeheer.md) (prefix `
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.53.0] — 2026-12-03
 ### Toegevoegd
+- **Exporteren naar ArchiMate Exchange, BPMN 2.0 XML en DMN XML** (02-12, OMNIUM-MARKETING;
+  `docs/TRANSFORMATIES.md` §12): in *Modelleren → Transformeren → Exporteren*, zonder e-dienst. Een
+  ArchiMate-model naar ArchiMate Model Exchange (XML), een DMN DRD-model naar DMN XML (het hele DRD met
+  beslistabellen en DMNDI), een BPMN-model naar BPMN 2.0 XML. De BPMN-export is een rondreis: pools, lanes,
+  boundary events, message flows, notities, data en subprocesinhoud komen mee. De uitvoer voor een engine
+  (GZAC-artefacten) is ongewijzigd. In de import: de regelset *BPMN XML → BPMN-profiel* is versie 4 (bewaart
+  `bpmnId`/`bronId` op meer elementen), een BPMNDiagram met alleen subprocesinhoud geeft geen leeg diagram
+  meer, een notitie in een subproces komt op het diagram van dat subproces, en de DMN-lezer leest een
+  association met `sourceRef`/`targetRef` als kind-element.
 - **Talen kiezen (profielsets)** (03-12, plan "Profielsets", stap 1 en 2): in *Studio-instellingen → Talen*
   zet je *Toon alle talen* uit en kies je per set (Gegevens, Processen en regels, Koppelvlakken, Toegang,
   Architectuur, Inrichten, UML uitgebreid, Ontwerper) of per taal wat de Studio je aanbiedt in de boom, op de
