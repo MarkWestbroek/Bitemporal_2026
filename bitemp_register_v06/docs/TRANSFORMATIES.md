@@ -60,6 +60,7 @@ bron- en doelelement.
 | export | **BPMN-model → BPMN 2.0 XML** (los, zonder engine) | de schrijver van §11.11 in de modus `volledig`: pools, lanes, boundary events, message flows, notities, data en de inhoud van subprocessen; rondreis met de import, XSD-valide (`bpmn/bpmnXmlExport.js`, §12.2) |
 | export | **DMN DRD-model → DMN XML** (los, het hele DRD) | code: schrijver (`dmn-drd/drdXmlSchrijver.js`) met de beslistabel-schrijver van §11.12; XSD-valide (§12) |
 | transform | Kopieer map-inhoud naar een map | code |
+| transform | **ArchiMate 3.2-model → ArchiMate 4** | code: `archimate4/van32.js` met de relatietabel van de specificatie als gegeven (`relatietabel.js`); elementen één op één, een relatie die niet meer mag wordt omgezet en gemeld; kruisverband *genereert* per element; opnieuw uitvoeren werkt bij (plan *2026-12-03 ArchiMate 4 als M2*, fase 3) |
 | transform | **Layout overnemen in de doelmap** (elke taal): diagrammen in de doelmap geschikt zoals die in de bronmap, via kruisverbanden (anders op naam), geschaald naar de doosmaten van de tekenaar, overlap weg | code (`studio/activities/layoutOvernemen.js`), aanleiding: SHACL-diagram zoals het geordende ODRL-CM (plan *Linked data als M2* §12 fase 3b) |
 | import | **SHACL (Turtle) → SHACL-model** | code: eigen Turtle-lezer + adapter met lint (`shacl/shaclRegistry.js`); ook in het menu van de SHACL-activiteit |
 | export | **SHACL-model → Turtle** | code: schrijver (`shacl/schrijver.js`), semantische rondreis |

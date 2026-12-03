@@ -6,6 +6,7 @@ ArchiMate 4 als M2-profiel, **naast** het 3.2-profiel (`archimate05`). Besluit, 
 - `elementen.js` — de tabel: 42 concepten, 24 specialisaties (`SPECIALISATIE_VAN`), domeinen.
 - `descriptor.js` — de descriptor; multipliciteit op de relaties (`geldigeMultipliciteit`).
 - `index.js` — registratie; de vorm van een specialisatie (doos met stereotype).
+- `van32.js` — een 3.2-model omzetten naar 4 (transformatie *ArchiMate 3.2-model → ArchiMate 4*).
 - Gedeeld met 3.2: `../archimate/typen.js` (basistype, relaties), iconen en vormen.
 
 - `relatietabel.js` — de relatietabel van de specificatie (bijlage B.5) als gegevens (`cel`,

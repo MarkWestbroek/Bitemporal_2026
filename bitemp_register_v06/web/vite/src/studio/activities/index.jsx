@@ -110,6 +110,7 @@ import "./transformaties.js";
 import "./inrichtingsExport.js";
 import "./shaclTransformatie.js"; // canoniek → SHACL (linked data fase 3)
 import "./cedarTransformatie.js"; // Cedar in en uit (tekst, JSON, Open FTV-lijst, schema)
+import "./archimate4Transformatie.js"; // ArchiMate 3.2-model → ArchiMate 4 (plan 2026-12-03, fase 3)
 import "./layoutOvernemenTransformatie.js"; // layout overnemen via kruisverbanden
 import "./archimateTransformaties.js";
 import "./oasCanoniekTransformatie.js";
