@@ -39,7 +39,7 @@ const elementTypes = [basisType(), ...ELEMENTEN.map(elementTypeVan), ...junction
 
 export const archimateDiagramType = {
   id: ARCHIMATE_ID,
-  label: "ArchiMate",
+  label: "ArchiMate 3.2",
   // 1.1.0 (19-11): abstract basistype "archimate-element" als bereik van de relaties. Voor een
   // model verandert er niets: dezelfde concrete typen, dezelfde toegestane verbindingen.
   versie: "1.1.0",

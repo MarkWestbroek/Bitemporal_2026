@@ -19,7 +19,7 @@ async function alleenStandaard(page) {
 test("zonder keuze alle talen; met de standaardkeuze Gegevens en Processen, en de weg naar meer", async ({ page }) => {
   await openStudio(page);
   await expect(knop(page, "OAS")).toBeVisible();
-  await expect(knop(page, "ArchiMate")).toBeVisible();
+  await expect(knop(page, "ArchiMate 3.2")).toBeVisible();
   await expect(page.getByTestId("meer-talen")).toHaveCount(0);
 
   const sets = await alleenStandaard(page);
@@ -30,7 +30,7 @@ test("zonder keuze alle talen; met de standaardkeuze Gegevens en Processen, en d
   await expect(knop(page, "Canoniek model")).toBeVisible();
   await expect(knop(page, "BPMN")).toBeVisible();
   await expect(knop(page, "OAS")).toHaveCount(0);
-  await expect(knop(page, "ArchiMate")).toHaveCount(0);
+  await expect(knop(page, "ArchiMate 3.2")).toHaveCount(0);
 
   // De weg terug naar het scherm.
   await page.getByTestId("meer-talen").getByRole("button", { name: "Meer talen…" }).click();
@@ -54,7 +54,7 @@ test("een set en een losse taal aanzetten; de keuze blijft na een herlaad", asyn
   await page.waitForSelector(".studio-activitybar");
   await naarModelleren(page);
   await expect(knop(page, "OAS")).toBeVisible();
-  await expect(knop(page, "ArchiMate")).toBeVisible();
+  await expect(knop(page, "ArchiMate 3.2")).toBeVisible();
   await expect(knop(page, "WSDL")).toHaveCount(0);
   await expect(knop(page, "Requirements")).toHaveCount(0);
 
@@ -70,9 +70,9 @@ test("een taal die uit staat maar inhoud heeft in het project, blijft zichtbaar"
   await openStudio(page);
   await alleenStandaard(page);
   await naarModelleren(page);
-  await expect(knop(page, "ArchiMate")).toHaveCount(0);
+  await expect(knop(page, "ArchiMate 3.2")).toHaveCount(0);
   await zetModel(page, { profielId: "archimate05", diagramId: "d_arch", diagramNaam: "Landschap", open: false, elementen: [] });
-  await expect(knop(page, "ArchiMate")).toBeVisible();
+  await expect(knop(page, "ArchiMate 3.2")).toBeVisible();
   await expect(page.locator(".studio-sidebar, .studio-project").first()).toContainText("Landschap");
 
   await kiesActiviteit(page, "studio-instellingen");

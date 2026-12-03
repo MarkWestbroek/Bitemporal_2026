@@ -7,6 +7,15 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Profiel ArchiMate 4** (03-12, M2, fase 1): een eigen taal naast ArchiMate 3.2 (`archimate4`); de relatietabel
+  volgt. Staat in de set *Architectuur*.
+
+### Gewijzigd
+- **ArchiMate heet nu *ArchiMate 3.2*** (03-12, Mark), nu ArchiMate 4 ernaast staat. Alleen de naam in de
+  Studio verandert; het profiel-id (`archimate05`) en bestaande modellen blijven gelijk.
+- **Groep *Architectuur*** op de startpagina en in het profielenproject (03-12, Mark): ArchiMate 3.2,
+  ArchiMate 4, TOGAF en Besluiten (ADR) staan samen; de aparte groep ArchiMate is vervallen.
 
 ## [studio/v0.55.0] — 2026-12-03
 ### Toegevoegd

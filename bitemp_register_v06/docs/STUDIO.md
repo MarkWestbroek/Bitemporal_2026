@@ -3086,7 +3086,7 @@ indeling een container. Het sidecar-project (`studio/sidecarProject.js`) ziet er
 
 ```
 Profielen
-  UML / Statisch, Dynamisch · Gegevensmodellering · ArchiMate · Schema's · Business · UI ·
+  UML / Statisch, Dynamisch · Gegevensmodellering · Architectuur · Schema's · Business · UI ·
   Linked data · SysML · Plumbing · Overig          (studio/profielGroepen.js)
     Profiel <naam>   (container in de M3-taal, met zijn diagrammen als views)
 Transformaties

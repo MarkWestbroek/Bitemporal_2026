@@ -40,7 +40,7 @@ test("iconen: elk ingebouwd icoon staat in het project, in een map, en komt exac
   assert.equal(iconen.length, Object.keys(tool).length);
   const { plaatsing, mappen } = project.structuur;
   for (const el of iconen) assert.ok(mappen[plaatsing[`el::weergave05::${el.id}`]], `${el.naam} staat in een map`);
-  assert.ok(Object.values(model.diagrams).some((d) => d.naam === "Iconen van ArchiMate"));
+  assert.ok(Object.values(model.diagrams).some((d) => d.naam === "Iconen van ArchiMate 3.2"));
   assert.ok(Object.values(model.diagrams).some((d) => d.naam === "Standaard per vorm"));
   const { iconen: terug, fouten } = laadWeergavenInDeTool(project);
   assert.deepEqual(fouten, []);
@@ -53,7 +53,7 @@ test("koppelingen: per profiel in het project; terug in de tool geeft exact deze
   assert.ok(ids.length >= 25, `koppelingen voor ${ids.length} profielen`);
   const voor = JSON.stringify(ids.map((id) => diagramTypeVan(id)));
   const project = JSON.parse(JSON.stringify(weergaveVanAlles()));
-  assert.ok(Object.values(project.profielen.weergave05.diagrams).some((d) => d.naam === "Koppeling van ArchiMate"));
+  assert.ok(Object.values(project.profielen.weergave05.diagrams).some((d) => d.naam === "Koppeling van ArchiMate 3.2"));
   const { koppelingen, fouten } = laadWeergavenInDeTool(project);
   assert.deepEqual(fouten, []);
   assert.ok(koppelingen.includes("archimate") && koppelingen.some((k) => k.startsWith("archimate/")), "standaard en shape-set van ArchiMate");
