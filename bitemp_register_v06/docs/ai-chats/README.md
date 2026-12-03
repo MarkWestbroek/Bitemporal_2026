@@ -10,6 +10,7 @@ Voor automatische export en synchronisatie via Git, zie ook `../copilot-chat-syn
 - `exports/` bevat geëxporteerde chats uit het exportscript in `scripts/export-copilot-chats.py`.
 - `summaries/` bevat korte samenvattingen per chat in Markdown.
 - `templates/` bevat invultemplates.
+- `archief/exports-uit-doc/` bevat oudere exportversies van 37 chats, afkomstig uit de vroegere map `doc/copilot-chats/`.
 
 ## Naamconventie
 

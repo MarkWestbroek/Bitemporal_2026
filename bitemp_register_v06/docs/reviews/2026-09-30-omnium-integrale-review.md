@@ -453,7 +453,7 @@ als een optimalisatie van het modelgedreven queryplan.
 | sc 33, gemengd | eerder 10 fouten op 3827 requests | snapshotprobleem nog open | snelle maar incorrecte responses zijn geen geslaagde performance |
 
 Rapporteer p95 per operatie, niet alleen over gemengde requests. De oude
-[performancehandleiding](../../performance_test.md) verwijst nog naar v05 en is
+[performancehandleiding](../archief/performance_test.md) verwijst nog naar v05 en is
 niet de actuele v06-loadhandleiding. Maak die historisch of laat haar doorverwijzen.
 
 ### Een Reproduceerbaar Meetrapport

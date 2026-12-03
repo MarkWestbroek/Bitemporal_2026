@@ -2,7 +2,7 @@
 
 > Status: **ontwerpvoorstel** — nog niet geïmplementeerd.
 > Versie: v0.1 (april 2026)
-> Verwante documenten: [materiele_tijd.md](materiele_tijd.md), [ONTWERP_DATA_PATTERN.md](ONTWERP_DATA_PATTERN.md), [docs/common-ground-analyse-meertaligheid-tijdreizen.md](docs/common-ground-analyse-meertaligheid-tijdreizen.md), [afgeleide-velden.md](afgeleide-velden.md).
+> Verwante documenten: [materiele_tijd.md](../materiele_tijd.md), [ONTWERP_DATA_PATTERN.md](../ONTWERP_DATA_PATTERN.md), [docs/common-ground-analyse-meertaligheid-tijdreizen.md](../common-ground-analyse-meertaligheid-tijdreizen.md), [afgeleide-velden.md](../afgeleide-velden.md).
 
 Dit document beschrijft hoe **taal** als orthogonaal aspect aan de core van het bitemporeel register kan worden toegevoegd, naar analogie van het bestaande `IsMaterieel`-aspect. Het is bedoeld voor een collega-architect of -developer die het ontwerp later moet kunnen begrijpen, beoordelen en implementeren zonder achtergrondkennis van de discussies die eraan voorafgingen.
 
@@ -14,7 +14,7 @@ Bij het modelleren van *talige content* (titels, beschrijvingen, omschrijvingen,
 
 > Is taal een **eigenschap van data** (een dimensie naast tijd, te behandelen als cross-cutting concern), of is taal een **modelkeuze per register** (uit te werken in een eigen `Taalvariant`-entiteit zoals in het bijbehorende kennis-model)?
 
-Het kennis-model in [docs/Model files (V3)/v0.1.2.4 kennis2 V3.json](docs/Model%20files%20%28V3%29/v0.1.2.4%20kennis2%20V3.json) maakt de tweede keuze: een expliciete `KennisartikelTaalvariant` clustert per taal de titel en de secties. Dat is een geldige keuze, maar het levert herhaalde modelleringspatronen op zodra meertaligheid in meerdere domeinen voorkomt — Land, Plaats, Trefwoord, Sectie, Beschrijving, Toelichting, Foutmelding, enzovoort. Elke keer ontstaat opnieuw een mini-cluster met dezelfde mechaniek (taalcode + content + uniciteit-per-taal), gemodelleerd in het domein in plaats van afgehandeld door het platform.
+Het kennis-model in [docs/Model files (V3)/v0.1.2.4 kennis2 V3.json](../Model%20files%20%28V3%29/v0.1.2.4%20kennis2%20V3.json) maakt de tweede keuze: een expliciete `KennisartikelTaalvariant` clustert per taal de titel en de secties. Dat is een geldige keuze, maar het levert herhaalde modelleringspatronen op zodra meertaligheid in meerdere domeinen voorkomt — Land, Plaats, Trefwoord, Sectie, Beschrijving, Toelichting, Foutmelding, enzovoort. Elke keer ontstaat opnieuw een mini-cluster met dezelfde mechaniek (taalcode + content + uniciteit-per-taal), gemodelleerd in het domein in plaats van afgehandeld door het platform.
 
 Dit voorstel bekijkt of taal — net als formele tijd, materiële tijd en (in de toekomst) autorisatie — als **platformaspect** kan worden behandeld dat door de MetaRegistry wordt aangestuurd, codegen wordt afgehandeld en door de generieke handlers/GraphQL-laag automatisch wordt ondersteund.
 
@@ -166,7 +166,7 @@ De recursie (de `Taal`-referentielijst gebruikt zelf `IsTalig`) is een goede str
 | `enkelvoudig` | Maximaal één actuele _Data-versie per `(ent_id, rel_id)` op tijdstip *t*. | Maximaal één actuele _Data-versie per `(ent_id, rel_id, taal)` op tijdstip *t*. |
 | `meervoudig` | Meerdere actuele _Data-versies toegestaan per `(ent_id, rel_id)` op *t*. | Meerdere per `(ent_id, rel_id, taal)`; talen zijn altijd onafhankelijk. |
 
-De afvoer-bij-opvoer-logica (zie [materiele_tijd.md](materiele_tijd.md) §2.1) wordt parametrisch over de taal: bij opvoer van een nieuwe `nl`-versie van een enkelvoudig talig GE wordt alleen de vorige `nl`-versie afgevoerd, niet `en` of `de`.
+De afvoer-bij-opvoer-logica (zie [materiele_tijd.md](../materiele_tijd.md) §2.1) wordt parametrisch over de taal: bij opvoer van een nieuwe `nl`-versie van een enkelvoudig talig GE wordt alleen de vorige `nl`-versie afgevoerd, niet `en` of `de`.
 
 ### 6.2 Materiële + talige interactie
 
@@ -337,7 +337,7 @@ Niets hiervan is hardcoded per type — alles draait op de schema-API zoals de r
 
 ## 12. Wat blijft de Taalvariant-modellering doen?
 
-Het kennis-model in [docs/Model files (V3)/v0.1.2.4 kennis2 V3.json](docs/Model%20files%20%28V3%29/v0.1.2.4%20kennis2%20V3.json) blijft onder dit voorstel volledig geldig en aanbevolen voor zijn use case. Een `KennisartikelTaalvariant` is op zijn plaats wanneer:
+Het kennis-model in [docs/Model files (V3)/v0.1.2.4 kennis2 V3.json](../Model%20files%20%28V3%29/v0.1.2.4%20kennis2%20V3.json) blijft onder dit voorstel volledig geldig en aanbevolen voor zijn use case. Een `KennisartikelTaalvariant` is op zijn plaats wanneer:
 
 - Per taal verschillende *aantallen* of *typen* secties voorkomen.
 - Per taal een eigen redactionele lifecycle bestaat (concept, review, gepubliceerd, ingetrokken).
@@ -376,7 +376,7 @@ Het patroon herhaalt zich: een **boolean opt-in op `TypeMeta`**, **plumbing op e
 3. **Fase 3 — REST + OpenAPI**: handlers respecteren `lang`/`Accept-Language`; OpenAPI-docs uitgebreid; `Content-Language`-header in responses.
 4. **Fase 4 — GraphQL**: dynql voegt `lang`-argumenten en `@lang`-directive toe; `MonolingualText` type voor officiële namen.
 5. **Fase 5 — Frontend & UML-editor**: schema-API levert `IsTalig`/`TaligheidsAard`; formulieren tonen taal-selectie; UML-editor toont taal-badge en biedt opt-in.
-6. **Fase 6 — Migratie**: schemadiff detecteert taal-wijzigingen; migratie-flag in codegen voor bestaande modellen; documentatie in [docs/CODEGEN.md](docs/CODEGEN.md).
+6. **Fase 6 — Migratie**: schemadiff detecteert taal-wijzigingen; migratie-flag in codegen voor bestaande modellen; documentatie in [docs/CODEGEN.md](../CODEGEN.md).
 
 Elke fase is zelfstandig oplevering en regressie-testbaar.
 

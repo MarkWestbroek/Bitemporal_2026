@@ -317,6 +317,43 @@ Fase 4 is vóór fase 3 gedaan, op branch `chore/repo-opruimen-fase4`.
 - **Nog open:** de kernzin (banner zegt "rondom blik", marketing stelt "Van informatiemodel naar
   werkend register" voor) en de social-preview-afbeelding op GitHub.
 
+### Stand fase 3 (3 december)
+
+Op branch `chore/repo-opruimen-fase3`. Kleiner gehouden dan het oorspronkelijke voorstel: wat
+nog leeft blijft op zijn plek.
+
+- **`doc/` vervalt.** De 37 Copilot-chats bleken niet gelijk aan hun naamgenoten in
+  `docs/ai-chats/exports/` (andere exportversie) en staan daarom in
+  `docs/ai-chats/archief/exports-uit-doc/`; de beschouwing staat in `docs/ontwerpgedachten/`.
+- **Root-`scripts/` vervalt:** oudere kopieën van de chat-exportscripts; de actuele staan in
+  `bitemp_register_v06/scripts/`. Er is geen actieve git-hook die ernaar wees.
+- **Root van v06:** acht documenten naar `docs/` (`ONTWERP_DATA_PATTERN`, `GRAPHQL`, `docker`,
+  `Referentielijsten`, `afgeleide-velden`, `materiele_tijd`, `UML_EDITOR_INTEGRATIE`,
+  `CEL-evaluatie-js`), vier naar `docs/archief/` (`COPILOT_MAC_WERKWIJZE`, `mermaid-layout`,
+  `taal_aspect`, `performance_test`). Alleen `README.md` en `RELEASE.md` blijven in de root.
+- **`docs/`:** `BACKLOG copy.md` en `TODO.md` naar `docs/archief/`; de losse presentaties en hun
+  generatoren naar `docs/presentaties/bitemporeel-register/`; de negen tussenversies in
+  `presentaties/Deepseek/` en `presentaties/apidays/fout oud/` verwijderd (nog te vinden onder de
+  tag `archief/v01-v05`).
+- **`docs/README.md`** is de nieuwe wegwijzer: alle 84 losse documenten en de submappen,
+  gegroepeerd naar doel.
+- **Links:** 42 relatieve links en de padvermeldingen in `CLAUDE.md` en de Copilot-instructies
+  zijn herschreven. Een linkcontrole over alle `.md` (zonder de chats) geeft vóór en na 79 kapotte
+  links: er is er geen bijgekomen. Die 79 bestonden al en zijn een aparte klus.
+- **Niet gedaan:** de reeks `STUDIO-05-*.md` blijft staan (in oktober nog gewijzigd, tien
+  verwijzers); de hulpmappen `_baseline`, `_pre_rebuild`, `perf-results`, `json`, `visuals`,
+  `_tmp` en de mapnaam `replay files` zijn niet aangeraakt.
+
+### Kernzin (besluit Mark, 3 december)
+
+**"Wat je modelleert, werkt."** met als vaste ondertitel *"Register en API's uit je
+informatiemodel. Processen, regels en formulieren uit BPMN en DMN."* (Engels: *"What you model,
+runs."*). Voorstel van OMNIUM-MARKETING, nadat Mark "van informatiemodel naar werkend register"
+te smal vond: Omnium levert ook processen en regels. De lange vorm zegt dat het register en de
+API's in Omnium draaien en dat processen, beslistabellen en formulieren worden uitgerold naar
+een zaak- en procesplatform. Verwerkt in de root-README, `publiccode.yml`, de GitHub-beschrijving
+en de banners (`og-image`, `og-square`). **Nog niet** in de landing page (`index.html`).
+
 ## 8. Oorspronkelijke keuzes
 
 1. **v01–v05:** archief-repo mét tag (aanbevolen), alleen een tag, of toch één map `historie/` in

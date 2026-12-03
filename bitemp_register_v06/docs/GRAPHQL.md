@@ -6,7 +6,7 @@ De GraphQL API biedt een dynamisch, MetaRegistry-gestuurd schema voor het bevrag
 
 Alle entiteiten, gegevenselementen en relaties uit de MetaRegistry worden automatisch als GraphQL types en queries beschikbaar. Bij het toevoegen van een nieuw type aan de MetaRegistry verschijnt het automatisch in het GraphQL schema bij de volgende serverstart.
 
-> **Architectuurdocument**: zie [`docs/dynamische-graphql-laag.md`](docs/dynamische-graphql-laag.md) voor de technische architectuur, ontwerpbeslissingen, type mapping, hub+data flattening, en bestandsstructuur.
+> **Architectuurdocument**: zie [`docs/dynamische-graphql-laag.md`](dynamische-graphql-laag.md) voor de technische architectuur, ontwerpbeslissingen, type mapping, hub+data flattening, en bestandsstructuur.
 
 ## Endpoints
 
@@ -27,7 +27,7 @@ go run main.go
 
 ### Frontend integratie: 3D Data Universum
 
-Het 3D Data Universum heeft een **REST / GQL toggle** in de toolbar waarmee je live kunt wisselen of data-opvragingen via REST (`/full/{padnaam}`) of via GraphQL (`/graphql/query`) gaan. De queries worden dynamisch opgebouwd uit de schema-metadata. Zie [`docs/3D_UNIVERSUM.md`](docs/3D_UNIVERSUM.md) voor details.
+Het 3D Data Universum heeft een **REST / GQL toggle** in de toolbar waarmee je live kunt wisselen of data-opvragingen via REST (`/full/{padnaam}`) of via GraphQL (`/graphql/query`) gaan. De queries worden dynamisch opgebouwd uit de schema-metadata. Zie [`docs/3D_UNIVERSUM.md`](3D_UNIVERSUM.md) voor details.
 
 ## Queries
 
@@ -392,7 +392,7 @@ De resolver (`makeReverseRelationResolver`) voert twee database queries uit:
 1. Bron-IDs ophalen uit de relatietabel
 2. Volledige bron-entiteiten laden met alle geneste GE's/relaties (inclusief hub-flattening)
 
-> Zie [`docs/dynamische-graphql-laag.md`](docs/dynamische-graphql-laag.md) voor de volledige architectuurbeschrijving en ReverseRelationInfo struct.
+> Zie [`docs/dynamische-graphql-laag.md`](dynamische-graphql-laag.md) voor de volledige architectuurbeschrijving en ReverseRelationInfo struct.
 
 ## Forward relaties — technisch
 
@@ -424,8 +424,8 @@ De resolver (`makeForwardRelationResolver`) leest de FK-waarde (bijv. `gemeente_
 
 ## Referenties
 
-- [`docs/dynamische-graphql-laag.md`](docs/dynamische-graphql-laag.md) — Architectuurdocument
-- [`docs/trusted-documents.md`](docs/trusted-documents.md) — Trusted Documents ontwerp (persisted queries, security, caching)
+- [`docs/dynamische-graphql-laag.md`](dynamische-graphql-laag.md) — Architectuurdocument
+- [`docs/trusted-documents.md`](trusted-documents.md) — Trusted Documents ontwerp (persisted queries, security, caching)
 - [`graphql-go/graphql`](https://github.com/graphql-go/graphql) — Library
 - [GraphQL Best Practices](https://graphql.org/learn/best-practices/)
 - [Bun ORM](https://bun.uptrace.dev/)
