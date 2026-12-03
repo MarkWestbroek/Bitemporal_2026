@@ -344,6 +344,16 @@ nog leeft blijft op zijn plek.
   verwijzers); de hulpmappen `_baseline`, `_pre_rebuild`, `perf-results`, `json`, `visuals`,
   `_tmp` en de mapnaam `replay files` zijn niet aangeraakt.
 
+### Kernzin (besluit Mark, 3 december)
+
+**"Wat je modelleert, werkt."** met als vaste ondertitel *"Register en API's uit je
+informatiemodel. Processen, regels en formulieren uit BPMN en DMN."* (Engels: *"What you model,
+runs."*). Voorstel van OMNIUM-MARKETING, nadat Mark "van informatiemodel naar werkend register"
+te smal vond: Omnium levert ook processen en regels. De lange vorm zegt dat het register en de
+API's in Omnium draaien en dat processen, beslistabellen en formulieren worden uitgerold naar
+een zaak- en procesplatform. Verwerkt in de root-README, `publiccode.yml`, de GitHub-beschrijving
+en de banners (`og-image`, `og-square`). **Nog niet** in de landing page (`index.html`).
+
 ## 8. Oorspronkelijke keuzes
 
 1. **v01–v05:** archief-repo mét tag (aanbevolen), alleen een tag, of toch één map `historie/` in

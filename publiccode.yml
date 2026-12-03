@@ -33,8 +33,8 @@ intendedAudience:
 description:
   nl:
     shortDescription: >-
-      Modelgedreven werkbank: van informatiemodel naar een werkend bitemporeel
-      register met API, formulieren en processen.
+      Modelgedreven werkbank: wat je modelleert, werkt. Register en API's uit het
+      informatiemodel, processen en regels uit BPMN en DMN.
     longDescription: |
       Omnium Studio is een online werkbank waarin je modellen maakt en met elkaar
       verbindt, en waarin één expliciet informatiemodel niet alleen de opslag
@@ -72,8 +72,8 @@ description:
       - bitemp_register_v06/web/omnium-studio/assets/shots/api.png
   en:
     shortDescription: >-
-      Model-driven workbench: from an information model to a working bitemporal
-      register with API, forms and processes.
+      Model-driven workbench: what you model, runs. A register and APIs from the
+      information model, processes and rules from BPMN and DMN.
     longDescription: |
       Omnium Studio is an online workbench for creating and connecting models,
       in which one explicit information model drives not only storage but also

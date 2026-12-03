@@ -1,23 +1,28 @@
 <p align="center">
-  <img src="bitemp_register_v06/web/omnium-studio/assets/og-image.png" alt="Omnium Studio — één rondom blik op je hele informatievoorziening" width="720">
+  <img src="bitemp_register_v06/web/omnium-studio/assets/og-image.png" alt="Omnium Studio — wat je modelleert, werkt" width="720">
 </p>
 
 # Omnium Studio
 
-> **In English.** Omnium Studio is an open-source, model-driven workbench that turns an
-> information model into a running **bitemporal register**, with REST, GraphQL and OpenAPI
-> generated from the model. You model data, processes, rules, APIs and access policy in one
-> place, in the languages you already use (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI and more),
-> and take your models with you in the exchange format of each standard. Aimed at Dutch
-> government (Common Ground); a research and development environment, not yet a production
-> platform. The documentation is in Dutch.
+> **In English.** *What you model, runs.* Omnium Studio is an open-source, model-driven workbench
+> where what you model also runs. Your information model becomes a running **bitemporal
+> register**, with REST, GraphQL and OpenAPI. Your process and decision models (BPMN, DMN) become
+> the processes, decision tables and forms you deploy to your case and process platform. You
+> model data, processes, rules, APIs and access policy in one place, in the languages you already
+> use (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI and more), and take your models with you in the
+> exchange format of each standard. Aimed at Dutch government (Common Ground); a research and
+> development environment, not yet a production platform. The documentation is in Dutch.
 
-**Omnium Studio is een open-source, modelgedreven werkbank: van informatiemodel naar een werkend
-bitemporeel register**, met REST, GraphQL en OpenAPI uit het model. Je modelleert gegevens,
-processen, regels, API's en toegangsbeleid op één plek en in samenhang, in de talen die je al
-gebruikt (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI en meer). Eén model stuurt de opslag, de API's,
-de formulieren en de diagrammen aan, zodat ze niet uit elkaar lopen. Je modellen blijven van jou:
-ze gaan in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
+**Wat je modelleert, werkt.** Register en API's uit je informatiemodel. Processen, regels en
+formulieren uit BPMN en DMN.
+
+Omnium Studio is een open-source, modelgedreven werkbank waarin wat je modelleert ook werkt. Uit
+je informatiemodel volgt een draaiend **bitemporeel register**, met REST, GraphQL en OpenAPI. Uit
+je proces- en beslismodellen (BPMN, DMN) volgen de processen, beslistabellen en formulieren die je
+uitrolt naar je zaak- en procesplatform. Je modelleert gegevens, processen, regels, API's en
+toegangsbeleid op één plek en in samenhang, in de talen die je al gebruikt (UML, MIM, ArchiMate,
+BPMN, DMN, OpenAPI en meer), zodat ze niet uit elkaar lopen. Je modellen blijven van jou: ze gaan
+in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
 
 - **Website:** [omnium-ide.nl](https://omnium-ide.nl/)
 - **De werkbank zelf:** [app.omnium-ide.nl](https://app.omnium-ide.nl/) (toegang op uitnodiging)
