@@ -228,6 +228,10 @@ export const M3_KLASSEN = [
       e("zichtbaarAls", "ZichtbaarAls"),
       e("referenceTypes", "ReferenceType", "*"),
       e("aard", "Aard"),
+      // Inperking van een element-verwijzing (de picker in studio/elementVerwijzing.jsx kende ze al;
+      // in het M3 sinds 03-12, TOGAF): ids van een ánder profiel, dus tekst en geen ElementType.
+      e("profielen", "string", "*", { uitleg: "Alleen elementen uit deze profielen (profiel-id in het project, bv. archimate05)." }),
+      e("elementTypes", "string", "*", { uitleg: "Alleen elementen van deze typen (ids in het doelprofiel)." }),
       e("koppelsoort", "string"),
       e("betekenis", "Betekenis"),
     ],

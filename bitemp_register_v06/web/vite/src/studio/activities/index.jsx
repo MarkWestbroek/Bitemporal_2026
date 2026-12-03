@@ -45,6 +45,7 @@ import componentDeploymentActivity from "./componentDeploymentActivity";
 import objectActivity from "./objectActivity";
 import simulatiemodelActivity from "./simulatiemodelActivity";
 import requirementsActivity from "./requirementsActivity";
+import togafActivity from "./togafActivity";
 import businessActivity from "./businessActivity";
 import xsdActivity from "./xsdActivity";
 import wsdlActivity from "./wsdlActivity";
@@ -131,6 +132,7 @@ registreerActiviteiten([
   activityActivity, // "Activity" — acties/fork/pins/partities (preview)
   bpmnMotorActivity, // "BPMN" — eigen motor: events/gateways/boundary (preview)
   archimateActivity, // "ArchiMate" — vier lagen, elf relaties (preview)
+  togafActivity, // "TOGAF" — Enterprise Metamodel; overeenkomst met ArchiMate als kruisverband (preview)
   sequenceActivity, // "Sequence" — levenslijnen op het rand-primitief (preview)
   m3ProfielActivity, // "Profiel (M3)" — een profiel (M2) als model in het M3, voor het sidecar-project (PROF-1)
   transformatieProfielActivity, // "Transformatie" — het profiel (M2) waarin je een regelset schrijft (TRANS-1)

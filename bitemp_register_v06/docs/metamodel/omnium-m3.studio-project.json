@@ -989,6 +989,24 @@
                   }
                 },
                 {
+                  "naam": "profielen",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "*",
+                    "beschrijving": "Alleen elementen uit deze profielen (profiel-id in het project, bv. archimate05)."
+                  }
+                },
+                {
+                  "naam": "elementTypes",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "*",
+                    "beschrijving": "Alleen elementen van deze typen (ids in het doelprofiel)."
+                  }
+                },
+                {
                   "naam": "koppelsoort",
                   "fieldType": "attribuut",
                   "data": {
@@ -4931,7 +4949,7 @@
               },
               "size": {
                 "width": 181,
-                "height": 199
+                "height": 231
               }
             },
             {
