@@ -4,24 +4,29 @@
 
 # Omnium Studio
 
-> **In English.** Omnium Studio is a model-driven workbench: you model data, processes, rules,
-> APIs and access policy in one place, in some thirty modelling languages (UML, MIM, ArchiMate,
-> BPMN, DMN, OpenAPI and more), and generate a running **bitemporal register** from the data
-> model, with REST, GraphQL and OpenAPI included. It is a broad proof of concept, not a
-> production platform. The documentation is in Dutch.
+> **In English.** Omnium Studio is an open-source, model-driven workbench that turns an
+> information model into a running **bitemporal register**, with REST, GraphQL and OpenAPI
+> generated from the model. You model data, processes, rules, APIs and access policy in one
+> place, in the languages you already use (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI and more),
+> and take your models with you in the exchange format of each standard. Aimed at Dutch
+> government (Common Ground); a research and development environment, not yet a production
+> platform. The documentation is in Dutch.
 
-**Omnium Studio is een modelgedreven werkbank.** Je modelleert gegevens, processen, regels,
-API's en toegangsbeleid op één plek en in samenhang, en laat uit het gegevensmodel een draaiend
-**bitemporeel register** genereren, inclusief REST, GraphQL en OpenAPI. Eén model stuurt de
-opslag, de API's, de formulieren en de diagrammen aan, zodat ze niet uit elkaar lopen.
+**Omnium Studio is een open-source, modelgedreven werkbank: van informatiemodel naar een werkend
+bitemporeel register**, met REST, GraphQL en OpenAPI uit het model. Je modelleert gegevens,
+processen, regels, API's en toegangsbeleid op één plek en in samenhang, in de talen die je al
+gebruikt (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI en meer). Eén model stuurt de opslag, de API's,
+de formulieren en de diagrammen aan, zodat ze niet uit elkaar lopen. Je modellen blijven van jou:
+ze gaan in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
 
 - **Website:** [omnium-ide.nl](https://omnium-ide.nl/)
 - **De werkbank zelf:** [app.omnium-ide.nl](https://app.omnium-ide.nl/) (toegang op uitnodiging)
 - **Eerste kennismaking:** de [walkthrough](bitemp_register_v06/docs/OMNIUM_WALKTHROUGH.md)
 
-> **Status:** een breed proof of concept en een onderzoeksomgeving, geen productieplatform.
-> Het register, de modelgedreven API's en de werkbank werken; een deel van de modeltalen en
-> koppelingen is nog in opbouw. De
+> **Status:** Omnium is een onderzoeks- en ontwikkelomgeving en nog geen productieplatform.
+> Het register, de API's uit het model en de werkbank werken; een deel van de modeltalen en
+> koppelingen is nog in opbouw. De code valt onder de EUPL-1.2 en draait met Docker Compose op je
+> eigen server. De
 > [integrale review van 30 september 2026](bitemp_register_v06/docs/reviews/2026-09-30-omnium-integrale-review.md)
 > beschrijft de beperkingen van dat moment.
 
@@ -31,13 +36,14 @@ opslag, de API's, de formulieren en de diagrammen aan, zodat ze niet uit elkaar 
 
 | Gebied | Wat het doet |
 |---|---|
-| **Modelleren** | Een projectboom met diagrammen in zo'n dertig modeltalen: het canonieke gegevensmodel, UML, MIM, ERD, ArchiMate, SysML, BPMN, DMN, CMMN, OpenAPI, GraphQL, XSD/WSDL, SHACL en gedragsdiagrammen. Eigen talen maak je met de profiel-ontwerper. |
 | **Bitemporeel register** | Registreren, corrigeren en ongedaan maken met volledige audit trail. Twee tijdassen: wanneer iets is vastgelegd (formele tijd) en wanneer het in de werkelijkheid geldt (materiële tijd). Tijdreizen naar elk formeel peilmoment. |
 | **API's uit het model** | REST, GraphQL en OpenAPI 3.1 worden uit het gegevensmodel afgeleid; er is geen handgeschreven code per entiteit. |
+| **Modelleren** | Een projectboom met diagrammen in de talen die je al gebruikt: het canonieke gegevensmodel, UML, MIM, ERD, ArchiMate, SysML, BPMN, DMN, CMMN, OpenAPI, GraphQL, XSD/WSDL, SHACL en gedragsdiagrammen. Eigen talen maak je met de profiel-ontwerper. |
 | **Processen en regels** | BPMN-processen en DMN-beslissingen, gekoppeld aan velden en berichten uit het gegevensmodel. |
 | **Formulieren en weergaven** | Formulieren, lijsten en publicatiepagina's zijn zelf gegevens in het register, met een bibliotheek van invoer- en weergavevormen. |
 | **Toegang** | Toegangsregels in gecontroleerd Nederlands (Toegangsspraak), gecontroleerd tegen het model, uit te wisselen als ODRL, en afdwingbaar op het leespad van de API. |
-| **Transformaties** | Afbeeldingen tussen modeltalen (bijvoorbeeld OpenAPI naar het canonieke model, of het canonieke model naar GraphQL), met import en export naar onder meer ArchiMate Exchange, BPMN XML en DMN XML. |
+| **Transformaties** | Afbeeldingen tussen modeltalen, bijvoorbeeld OpenAPI naar het canonieke model, of het canonieke model naar GraphQL. De verbanden tussen de modellen blijven zichtbaar. |
+| **Open standaarden in en uit** | Import en export in het uitwisselformaat van de standaard zelf: ArchiMate Model Exchange, BPMN 2.0 XML, DMN XML, OpenAPI, GraphQL SDL, SHACL (Turtle) en ODRL (JSON-LD). De terugreis via pakketten als Archi is nog niet in die pakketten zelf beproefd. |
 | **Koppelingen** | Een render-API die diagrammen als SVG levert, en een MCP-server waarmee een AI-assistent modellen kan lezen en bewerken. |
 
 ## Eén model als verbindende laag
