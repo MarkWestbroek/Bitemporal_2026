@@ -1,0 +1,127 @@
+# publiccode.yml — beschrijving van deze software voor catalogi van overheidssoftware
+# (developer.overheid.nl, Common Ground-componentencatalogus, Developers Italia, …).
+# Standaard: https://yml.publiccode.tools — houd softwareVersion en releaseDate bij per release.
+
+publiccodeYmlVersion: "0.4"
+
+name: Omnium Studio
+url: "https://github.com/MarkWestbroek/Bitemporal_2026"
+softwareVersion: "0.53.0"
+releaseDate: "2026-12-03"
+logo: bitemp_register_v06/web/omnium-studio/assets/logo.svg
+
+platforms:
+  - web
+
+categories:
+  - it-development
+  - application-development
+  - business-process-management
+  - data-visualization
+  - knowledge-management
+
+developmentStatus: beta
+softwareType: standalone/web
+
+intendedAudience:
+  countries:
+    - nl
+  scope:
+    - government
+    - local-authorities
+
+description:
+  nl:
+    shortDescription: >-
+      Modelgedreven werkbank: van informatiemodel naar een werkend bitemporeel
+      register met API, formulieren en processen.
+    longDescription: |
+      Omnium Studio is een online werkbank waarin je modellen maakt en met elkaar
+      verbindt, en waarin één expliciet informatiemodel niet alleen de opslag
+      aanstuurt, maar ook API's, regels, processen, berichten, formulieren en
+      visualisaties.
+
+      De werkbank ondersteunt meerdere modeltalen als profiel op dezelfde
+      diagrammotor: het canonieke informatiemodel, UML, MIM, ArchiMate, BPMN,
+      DMN, OpenAPI, GraphQL, SHACL, ODRL en Cedar. Modellen in verschillende
+      talen zijn met elkaar te verbinden en naar elkaar om te zetten, en gaan in
+      het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
+
+      Achter de werkbank staat een **bitemporeel register**: gegevens worden zo
+      vastgelegd dat zowel de registratiegeschiedenis (formele tijd) als de
+      geldigheid in de werkelijkheid (materiële tijd) opvraagbaar blijft. Uit
+      het informatiemodel volgen de database, een REST- en een GraphQL-API, met
+      tijdreizen op de formele tijdas.
+
+      Omnium is gebouwd voor en met de Nederlandse overheid (Common Ground) en
+      sluit aan op standaarden als MIM, de ZGW-API's en ODRL. Het is een brede
+      onderzoeks- en ontwikkelomgeving, nog geen productieplatform.
+    features:
+      - Modelleren in meerdere talen op één diagrammotor (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI, GraphQL, SHACL, ODRL, Cedar)
+      - Bitemporeel register met formele en materiële tijd, en tijdreizen op de formele tijdas
+      - REST- en GraphQL-API gegenereerd uit het informatiemodel
+      - Import en export in open standaarden (XMI, ArchiMate Model Exchange, BPMN 2.0 XML, DMN XML, OpenAPI, Turtle, JSON-LD)
+      - Transformaties en kruisverbanden tussen modellen in verschillende talen
+      - Inrichting van diensten uit het model (objecttype, formulier, zaaktype, proces en beslistabel)
+      - Toegangsbeleid als model, met export naar ODRL en Cedar
+      - Zelf te hosten met Docker Compose op PostgreSQL en MinIO
+    screenshots:
+      - bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png
+      - bitemp_register_v06/web/omnium-studio/assets/shots/bpmn.png
+      - bitemp_register_v06/web/omnium-studio/assets/shots/dmn.png
+      - bitemp_register_v06/web/omnium-studio/assets/shots/api.png
+  en:
+    shortDescription: >-
+      Model-driven workbench: from an information model to a working bitemporal
+      register with API, forms and processes.
+    longDescription: |
+      Omnium Studio is an online workbench for creating and connecting models,
+      in which one explicit information model drives not only storage but also
+      APIs, rules, processes, messages, forms and visualisations.
+
+      The workbench supports several modelling languages as profiles on the same
+      diagram engine: the canonical information model, UML, MIM, ArchiMate, BPMN,
+      DMN, OpenAPI, GraphQL, SHACL, ODRL and Cedar. Models in different languages
+      can be linked and transformed into each other, and are imported and
+      exported in the exchange format of their own standard.
+
+      Behind the workbench is a **bitemporal register**: data is recorded so
+      that both the registration history (transaction time) and the validity in
+      the real world (valid time) remain queryable. The database, a REST API and
+      a GraphQL API are generated from the information model, with time travel
+      on transaction time.
+
+      Omnium is built for and with Dutch government (Common Ground) and aligns
+      with standards such as MIM, the ZGW APIs and ODRL. It is a broad research
+      and development environment, not yet a production platform. The user
+      interface and documentation are in Dutch.
+    features:
+      - Modelling in several languages on one diagram engine (UML, MIM, ArchiMate, BPMN, DMN, OpenAPI, GraphQL, SHACL, ODRL, Cedar)
+      - Bitemporal register with transaction time and valid time, and time travel on transaction time
+      - REST and GraphQL API generated from the information model
+      - Import and export in open standards (XMI, ArchiMate Model Exchange, BPMN 2.0 XML, DMN XML, OpenAPI, Turtle, JSON-LD)
+      - Transformations and cross-links between models in different languages
+      - Configuration of services from the model (object type, form, case type, process and decision table)
+      - Access policy as a model, with export to ODRL and Cedar
+      - Self-hosted with Docker Compose on PostgreSQL and MinIO
+
+legal:
+  license: EUPL-1.2
+
+maintenance:
+  type: internal
+  contacts:
+    - name: Mark Westbroek
+      email: mark@omnium-ide.nl
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - nl
+
+dependsOn:
+  open:
+    - name: PostgreSQL
+      versionMin: "15"
+    - name: MinIO
+    - name: Docker
