@@ -310,9 +310,12 @@ Fase 4 is vóór fase 3 gedaan, op branch `chore/repo-opruimen-fase4`.
   README staat ongewijzigd in `docs/archief/README-v06-tot-2026-12.md`; hoofdstukken zijn niet
   over andere documenten verdeeld, omdat `CODEGEN.md`, `OPENAPI.md`, `API_REFERENCE.md` en
   `DEVLOOP.md` dezelfde stof al uitgebreider bevatten.
-- **Nog open:** de schermafbeelding in de root-README is van juni (oude menubalk) en moet door
-  een actuele vervangen worden; de GitHub-instellingen (beschrijving, website, topics, social
-  preview); afstemming van de pitch met OMNIUM-MARKETING.
+- **Afgestemd (3 december):** de pitch met OMNIUM-MARKETING (eerst wat het oplevert, open
+  standaarden en zelf hosten genoemd, geen aantal talen); de schermafbeelding is vervangen door
+  `assets/shots/studio-overzicht.png` van OMNIUM-UI (studio 0.53.0, demo-project Waterstede);
+  beschrijving, website en topics op GitHub gezet.
+- **Nog open:** de kernzin (banner zegt "rondom blik", marketing stelt "Van informatiemodel naar
+  werkend register" voor) en de social-preview-afbeelding op GitHub.
 
 ## 8. Oorspronkelijke keuzes
 

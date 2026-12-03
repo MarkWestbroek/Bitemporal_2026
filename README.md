@@ -30,7 +30,7 @@ ze gaan in het uitwisselformaat van hun eigen standaard naar binnen en naar buit
 > [integrale review van 30 september 2026](bitemp_register_v06/docs/reviews/2026-09-30-omnium-integrale-review.md)
 > beschrijft de beperkingen van dat moment.
 
-![Omnium Studio: een gegevensmodel in de werkbank](bitemp_register_v06/web/omnium-studio/assets/shots/uml-overzicht.png)
+![Omnium Studio: het gegevensmodel van een demo-gemeente in de werkbank, met projectboom, diagram en eigenschappen](bitemp_register_v06/web/omnium-studio/assets/shots/studio-overzicht.png)
 
 ## Wat kun je ermee
 
