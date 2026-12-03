@@ -2879,8 +2879,16 @@ de fixture). Hij leest nu beide.
 - **XSD**: de uitvoer van de fixtures en van een eigen model per formaat is op 02-12 gevalideerd
   tegen de officiële schema's (ArchiMate 3.1 `archimate3_Diagram.xsd`, DMN 1.3 `DMN13.xsd`,
   BPMN 2.0 `BPMN20.xsd`) met lxml: alle geldig, op 03-12 opnieuw voor de volledige BPMN. Dat is een handmatige controle; de
-  schema's staan niet in de repo en de suite draait haar niet.
+  suite draait haar niet (de ArchiMate-schema's staan in `model-exchange/import/`, die van DMN en
+  BPMN niet in de repo).
 - **In de Studio**: `tests/e2e/85-studio-export-archimate-bpmn-dmn.spec.js` importeert elk formaat
   en exporteert het via het paneel (download).
 
 Niet beproefd: het inlezen van de uitvoer in Archi, Camunda Modeler of Sparx EA zelf.
+
+**Import gerepareerd (03-12): geneste nodes staan absoluut.** De import telde bij een geneste node
+de positie van de ouder op. Het Exchange-formaat geeft elke node zijn plek op de view; in de
+GEMMA-doelarchitectuur uit Archi liggen alle 1723 geneste nodes met hun eigen coördinaten binnen
+hun ouder. Geneste nodes kwamen daardoor verschoven binnen. `naarCoreModel.js` neemt de
+coördinaten nu zoals ze zijn; de fixture `voorkomens-label-container.xml` is daarop aangepast.
+Een model dat eerder is geïmporteerd houdt zijn verschoven posities; opnieuw importeren herstelt ze.

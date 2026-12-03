@@ -139,8 +139,11 @@ export function naarCoreModel(exchange, opties = {}) {
     const diagramId = internId(importId, view.identifier);
     const diagramNodes = [];
     const nodeInfo = new Map();
-    const voegNodeToe = (node, ouder = { x: 0, y: 0 }) => {
-      const positie = { x: ouder.x + (node.bounds?.x || 0), y: ouder.y + (node.bounds?.y || 0) };
+    // Het Exchange-formaat geeft elke node zijn plek op de view, ook een geneste (absoluut, niet
+    // relatief aan de ouder). Getoetst op de GEMMA-doelarchitectuur uit Archi (03-12): alle 1723
+    // geneste nodes liggen met hun eigen coördinaten binnen hun ouder.
+    const voegNodeToe = (node) => {
+      const positie = { x: node.bounds?.x || 0, y: node.bounds?.y || 0 };
       const nodeId = viewObjectId(importId, view.identifier, "node", node.identifier);
       let elementId = node.elementRef ? elementIdMap.get(node.elementRef) : null;
       if (node.elementRef && !elementId) {
@@ -164,7 +167,7 @@ export function naarCoreModel(exchange, opties = {}) {
         gevisualiseerdeElementen.add(elementId);
         voegPresentatieDiagnostics(diagnostics, view.identifier, node);
       }
-      node.nodes.forEach((kind) => voegNodeToe(kind, positie));
+      node.nodes.forEach((kind) => voegNodeToe(kind));
     };
     view.nodes.forEach((node) => voegNodeToe(node));
 
