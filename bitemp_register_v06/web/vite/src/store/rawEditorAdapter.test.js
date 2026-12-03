@@ -1,7 +1,7 @@
 // rawEditorAdapter.test.js
 // Tests voor rawEditorNaarStore (lossless ruw-import → IDE-store) en de
 // V3-validator. Inclusief end-to-end import van de Mermaid-demobestanden in
-// `demos/orphan-tests/`.
+// `docs/voorbeelden/demos/orphan-tests/`.
 //
 // Run: node --import ./test/register-aliases.mjs --test src/store/rawEditorAdapter.test.js
 
@@ -16,7 +16,7 @@ import { rawUMLNaarEditor, detecteerOrphans, pasOrphanActiesToe } from "@umledit
 import { importVanMermaid } from "@umleditor/import/importMermaid.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const demoDir = resolve(__dirname, "../../../../demos/orphan-tests");
+const demoDir = resolve(__dirname, "../../../../docs/voorbeelden/demos/orphan-tests");
 
 function laadDemo(naam) {
   return readFileSync(resolve(demoDir, naam), "utf8");

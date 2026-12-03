@@ -108,7 +108,7 @@
             "id": "codegenV3InputPathV06Project",
             "type": "promptString",
             "description": "Pad naar V3 JSON inputbestand voor codegen (v06)",
-            "default": "${workspaceFolder}/metamodel_v3.json"
+            "default": "${workspaceFolder}/testdata/metamodel_v3.json"
         },
         {
             "id": "codegenV3ApiBaseUrlV06Project",

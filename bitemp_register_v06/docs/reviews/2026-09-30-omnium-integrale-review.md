@@ -81,7 +81,7 @@ in-memory resolver, niet met echte registerdata.
 [full_handlers.go](../../handlers/full_handlers.go#L1483) leest via `DB.NewSelect`,
 laadt relaties en daarna hub-kinderen met extra queries. Er is geen gedeelde
 read-only transactie. De
-[historische bevinding 002](../../test/2026-09-21-bevinding-002-full-read-niet-snapshot-consistent.md)
+[historische bevinding 002](../bevindingen/2026-09-21-bevinding-002-full-read-niet-snapshot-consistent.md)
 beschrijft het waargenomen gevolg: een actieve hub met al afgevoerde data tijdens
 gelijktijdige correctie. De huidige code heeft deze oorzaak nog steeds.
 
@@ -120,7 +120,7 @@ gescheiden. Toets ook reverse-relaties, weergavenamen en REST/GraphQL-pariteit.
 
 [validation_walker.go](../../model/validation_walker.go#L45) behandelt datatype-
 en enumtags, slaat lege strings over en controleert geen aanwezigheid of `ref:`.
-De [bestaande bevinding 003](../../test/2026-09-21-bevinding-003-verplichte-velden-en-verwijzingen-niet-afgedwongen.md)
+De [bestaande bevinding 003](../bevindingen/2026-09-21-bevinding-003-verplichte-velden-en-verwijzingen-niet-afgedwongen.md)
 beschrijft de gevolgen. De registratie-engine roept deze validatie en een
 uniekheidscontrole aan, maar daarmee zijn de ontbrekende controles niet opgelost.
 
@@ -440,7 +440,7 @@ behouden of verschijnt expliciet als verlies; conflicten mogen geen stille voork
 
 ### Bestaande Metingen, Niet Opnieuw Gedraaid
 
-Bronnen: [poolbevinding](../../test/2026-09-18-bevinding-001-too-many-clients-bij-loadtest.md)
+Bronnen: [poolbevinding](../bevindingen/2026-09-18-bevinding-001-too-many-clients-bij-loadtest.md)
 en [regressiehandleiding](../REGRESSIETEST.md#referentiecijfers). Het betreft
 in-process API-tests op een dev-laptop met PostgreSQL in Docker, geen productie-
 throughputclaim. De poolfix is een sterk resultaat, maar niet dezelfde verandering

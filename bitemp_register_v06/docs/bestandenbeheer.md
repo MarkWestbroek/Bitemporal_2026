@@ -13,7 +13,7 @@ Het IDE bestandenbeheer-systeem biedt:
 
 ### Domeinmodel: `IdeBestand`
 
-Het domein `ide-bestanden` is gegenereerd via het codegen V3-pipeline (`ide_bestanden_model.json`).
+Het domein `ide-bestanden` is gegenereerd via het codegen V3-pipeline (`docs/voorbeelden/modellen/ide_bestanden_model.json`).
 
 | Representatie | Tabel | Beschrijving |
 |---|---|---|
@@ -128,7 +128,7 @@ In `IdePage.jsx`:
 
 | Bestand | Beschrijving |
 |---|---|
-| `ide_bestanden_model.json` | V3 domeinmodel |
+| `docs/voorbeelden/modellen/ide_bestanden_model.json` | V3 domeinmodel |
 | `model/ide_bestanden_*.go` | 7 gegenereerde bestanden (structs, metaregistry, enums, etc.) |
 | `filestore/minio_client.go` | MinIO client wrapper (Upload, Download, Verwijder, Bestaat, BerekenSHA256) |
 | `handlers/bestanden_handlers.go` | Upload/download/preview handlers + RegistreerBestandSnapshot |

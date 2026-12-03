@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { evalueerCelExpressie } from "./celEvaluator.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const metamodelPath = path.resolve(__dirname, "../../../../metamodel_v3.json");
+const metamodelPath = path.resolve(__dirname, "../../../../testdata/metamodel_v3.json");
 
 async function leesNpWeergavenaamExpressie() {
   const json = JSON.parse(await readFile(metamodelPath, "utf8"));

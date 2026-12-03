@@ -325,7 +325,7 @@ gaten uit de eerste run (08b, 13) zijn inmiddels gedicht en draaien strikt.
    verbindingen aan en opent onbeperkt nieuwe. Onder parallelle last gaf dat 500's met
    `too many clients already` (bij 100 vus) en op Windows uitputting van tijdelijke poorten.
    **Gefixt** in `db_pool.go`, gebruikt door app én testomgeving: 674 → 2109 req/s en p95 87 → 23 ms
-   op dezelfde data. Zie `test/2026-09-18-bevinding-001-…md`.
+   op dezelfde data. Zie `docs/bevindingen/2026-09-18-bevinding-001-…md`.
 8. **Een samenloop-botsing gaf 500 met SQL-tekst** (2026-09-18). Twee schrijvers op hetzelfde record
    gaven twee soorten 500:
    - `23P01` bij de commit: twee gelijktijdige correcties op dezelfde naam of hetzelfde adres. De

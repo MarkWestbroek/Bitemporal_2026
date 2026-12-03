@@ -53,10 +53,10 @@ func TestPariteitMetFrontend(t *testing.T) {
 	}
 }
 
-// De NP-weergavenaam uit metamodel_v3.json (BRP-naamgebruik met geneste ?:) — dezelfde
+// De NP-weergavenaam uit testdata/metamodel_v3.json (BRP-naamgebruik met geneste ?:) — dezelfde
 // controle als in celEvaluator.test.js. De oude Go-evaluator splitste op '+' en kon dit niet.
 func TestNPWeergavenaamUitMetamodel(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "metamodel_v3.json"))
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "metamodel_v3.json"))
 	if err != nil {
 		t.Skip("metamodel_v3.json niet gevonden")
 	}

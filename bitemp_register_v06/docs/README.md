@@ -15,7 +15,7 @@ stand van het moment waarop ze geschreven zijn.
 | [OMNIUM_WALKTHROUGH](OMNIUM_WALKTHROUGH.md) | eerste kennismaking: begrippen, leesvolgorde, lokaal starten, twee oefeningen |
 | [architectuur/](architectuur/README.md) | de architectuur als model, met de [ADR's](architectuur/adr/) (besluiten) |
 | [diagrammen/architectuur-overzicht](diagrammen/architectuur-overzicht.md) | architectuurdiagrammen in Mermaid, PlantUML en ArchiMate Exchange |
-| [reviews/](reviews/) | de integrale review van 30 september 2026 |
+| [reviews/](reviews/), [bevindingen/](bevindingen/) | de integrale review van 30 september 2026 en losse testbevindingen |
 | [BACKLOG](BACKLOG.md) | wat er open staat |
 
 ## De werkbank (Omnium Studio)
@@ -100,7 +100,7 @@ stand van het moment waarop ze geschreven zijn.
 | Map | Inhoud |
 |---|---|
 | [demo-project/](demo-project/) | het demo-project (gemeente Waterstede) |
-| [voorbeelden/](voorbeelden/), [Model files (V3)/](Model%20files%20(V3)/), [exports/](exports/), [uml/](uml/), [metamodel/](metamodel/), [OAS/](OAS/) | voorbeeldmodellen en uitvoer |
+| [voorbeelden/](voorbeelden/) (met `demos/` en `modellen/`), [Model files (V3)/](Model%20files%20(V3)/), [exports/](exports/), [uml/](uml/), [metamodel/](metamodel/), [OAS/](OAS/) | voorbeeldmodellen en uitvoer |
 | [transformaties-records/](transformaties-records/) | vastgelegde transformaties |
 | [CG PF/](CG%20PF/) | materiaal voor het Common Ground-portfolio |
 | [presentaties/](presentaties/) | presentaties |

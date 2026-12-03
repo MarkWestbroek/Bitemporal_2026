@@ -1,7 +1,7 @@
 # HTTPS Setup voor common-ground-lab.nl
 
 > Aangemaakt: 20 april 2026
-> Context: de CG-wrapper (`demos/initiatieven-cg-wrapper.html`) embed de publicatiepagina
+> Context: de CG-wrapper (`docs/voorbeelden/demos/initiatieven-cg-wrapper.html`) embed de publicatiepagina
 > via een iframe. Browsers blokkeren HTTP-iframes op HTTPS-pagina's (mixed content).
 > Dit document beschrijft de opties om HTTPS op de TrueNAS-server te krijgen.
 
@@ -229,7 +229,7 @@ Caddy met de Cloudflare DNS-01 challenge plugin. Certificaat wordt gevalideerd v
 
 | Bestand                                          | Beschrijving                                      |
 |-------------------------------------------------|---------------------------------------------------|
-| `demos/initiatieven-cg-wrapper.html`            | CG-styled wrapper met iframe (pas `IFRAME_SRC` aan na HTTPS) |
+| `docs/voorbeelden/demos/initiatieven-cg-wrapper.html`            | CG-styled wrapper met iframe (pas `IFRAME_SRC` aan na HTTPS) |
 | `deploy/frontend/default.conf.template`         | Nginx config (template); `frame-ancestors` via `FRAME_ANCESTORS`, default `*` |
 | `web/vite/src/publicatie/main.jsx`              | `?embed=1` support voor header verbergen          |
 | `docs/TRUENAS_DEPLOYMENT.md`                    | TrueNAS deployment guide (sectie 4 = SSL opties)  |
@@ -239,7 +239,7 @@ Caddy met de Cloudflare DNS-01 challenge plugin. Certificaat wordt gevalideerd v
 
 ## Checklist na HTTPS-activatie
 
-- [ ] `IFRAME_SRC` in `demos/initiatieven-cg-wrapper.html` wijzigen naar `https://...`
+- [ ] `IFRAME_SRC` in `docs/voorbeelden/demos/initiatieven-cg-wrapper.html` wijzigen naar `https://...`
 - [ ] `COOKIE_SECURE=true` instellen in Dockge `.env`
 - [ ] Frontend container herstarten op TrueNAS
 - [ ] Testen: wrapper-pagina op common-ground-lab.nl → iframe moet laden
