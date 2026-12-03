@@ -11,6 +11,9 @@
  *     3.2 verdween, verdwijnt hier (met zijn kruisverbanden);
  *   - per element een **kruisverband** "genereert": het 3.2-element (kolom) genereert het
  *     4-element (rij). Het 3.2-model blijft staan; bestaande kruisverbanden blijven ernaar wijzen.
+ *
+ * En de import *ArchiMate Model Exchange (3.x) → ArchiMate 4-model*: hetzelfde in één stap vanuit een
+ * bestand, zonder 3.2-model in de map (diagramprofielen/archimate4/exchangeImport.js).
  */
 import { registreerTransformatie } from "./transformatieRegistry.js";
 import { collectMapModel } from "./transformaties.js";
@@ -18,6 +21,7 @@ import { getProfieltype } from "../profieltypeRegistry";
 import { useModellerenStore } from "./modellerenActivity.jsx";
 import { useKruisStore, refKey } from "./koppelingenActivity.jsx";
 import { archimate32Naar4, voegIn } from "../../diagramprofielen/archimate4/van32.js";
+import { registreerArchimate4Import } from "../../diagramprofielen/archimate4/exchangeImport.js";
 
 const A32 = "archimate05";
 const A4 = "archimate4";
@@ -65,4 +69,11 @@ registreerTransformatie({
       diagnostics: uit.meldingen.map((m) => ({ severity: m.niveau === "fout" ? "error" : m.niveau === "waarschuwing" ? "warning" : "info", code: "AM32-4", message: m.bericht, sourceId: m.elementId })),
     };
   },
+});
+
+// Een uitwisselbestand van ArchiMate 3.x in één stap als ArchiMate 4-model (fase 4, optie B).
+registreerArchimate4Import({
+  getProfieltype,
+  getModellerenState: () => useModellerenStore.getState(),
+  typeLabel: (id) => getProfieltype(A4)?.descriptor?.elementTypes?.find((t) => t.id === id)?.label || id,
 });

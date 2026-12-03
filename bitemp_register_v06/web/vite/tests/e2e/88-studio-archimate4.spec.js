@@ -1,7 +1,12 @@
 // Studio — ArchiMate 4 (03-12): een generiek Proces dat een Business service (specialisatie van
 // Service, met stereotype) realiseert; multipliciteit bij de uiteinden; een Business actor bedient.
 import { test, expect } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { readFileSync } from "node:fs";
 import { openStudio, zetModel } from "./helpers/studio.js";
+
+const hier = path.dirname(fileURLToPath(import.meta.url));
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -86,4 +91,33 @@ test("ArchiMate 3.2-model → ArchiMate 4: zelfde diagram, relaties omgezet en g
   const dienst = page.locator(`.react-flow__node[data-id="${uit.diagram.id.replace(/d32$/, "s")}"]`);
   await expect(dienst).toBeVisible({ timeout: 20_000 });
   await expect(dienst).toContainText("«Business service»");
+});
+
+// Fase 4 (optie B): een uitwisselbestand van ArchiMate 3.x in één stap als ArchiMate 4-model.
+test("ArchiMate Model Exchange (3.x) → ArchiMate 4-model: in één stap, relaties omgezet", async ({ page }) => {
+  await openStudio(page);
+  const tekst = readFileSync(path.resolve(hier, "../../src/diagramprofielen/archimate4/fixtures/dienst-32.xml"), "utf8");
+  const uit = await page.evaluate(async (tekst) => {
+    const basis = location.origin + "/viz/react/src/studio/";
+    const { useModellerenStore: ms } = await import(basis + "activities/modellerenActivity.jsx");
+    const { getTransformaties, detecteerTransformatie } = await import(basis + "activities/transformatieRegistry.js");
+    const reg = await import(basis + "profieltypeRegistry.js");
+    const map = ms.getState().nieuweMap("Uit Archi");
+    const importen = getTransformaties("import");
+    const herkend = detecteerTransformatie(importen, { naam: "dienst-32.xml", tekst })?.id;
+    const r = await importen.find((t) => t.id === "import-archimate-model-exchange-naar-4").run({ bron: { naam: "dienst-32.xml", tekst }, doelMap: map, opties: {} });
+    const st = reg.getProfieltype("archimate4").useStore.getState();
+    const relaties = Object.values(st.elements).filter((e) => e.source && e.id.includes("dienst-32")).map((e) => e.elementType).sort();
+    return { herkend, status: r.status, summary: r.summary, relaties, diagramId: r.created.diagramIds[0], in32: Object.keys(reg.getProfieltype("archimate05").useStore.getState().elements).length };
+  }, tekst);
+  expect(uit.herkend).toBe("import-archimate-model-exchange"); // de 3.2-import blijft de eerste keus
+  expect(uit.status).toBe("warning");
+  expect(uit.summary).toBe("1 views, 6 elementen en 4 relaties geïmporteerd; 2 relatie(s) omgezet voor ArchiMate 4, waarvan 1 naar een associatie");
+  expect(uit.relaties).toEqual(["associatie", "realisatie", "realisatie", "specialisatie"]);
+  expect(uit.in32).toBe(0);
+  await page.evaluate(async (diagramId) => {
+    const { menuBus } = await import(location.origin + "/viz/react/src/studio/menuBus.js");
+    menuBus.emit("studio:open-diagram", { profielId: "archimate4", diagramId });
+  }, uit.diagramId);
+  await expect(page.locator(".react-flow__node").filter({ hasText: "«Business service»" })).toBeVisible({ timeout: 20_000 });
 });

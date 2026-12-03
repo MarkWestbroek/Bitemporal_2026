@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="dienst-32">
+  <name xml:lang="nl">Dienst (ArchiMate 3.2)</name>
+  <elements>
+    <element identifier="proces" xsi:type="BusinessProcess"><name xml:lang="nl">Aanvraag behandelen</name></element>
+    <element identifier="dienst" xsi:type="BusinessService"><name xml:lang="nl">Vergunning verlenen</name></element>
+    <element identifier="appdienst" xsi:type="ApplicationService"><name xml:lang="nl">Zaak registreren</name></element>
+    <element identifier="doel" xsi:type="Goal"><name xml:lang="nl">Snelle afhandeling</name></element>
+    <element identifier="uitkomst" xsi:type="Outcome"><name xml:lang="nl">Binnen acht weken</name></element>
+    <element identifier="eis" xsi:type="Constraint"><name xml:lang="nl">Wettelijke termijn</name></element>
+  </elements>
+  <relationships>
+    <relationship identifier="r1" source="proces" target="dienst" xsi:type="Realization"/>
+    <relationship identifier="r2" source="appdienst" target="dienst" xsi:type="Realization"/>
+    <relationship identifier="r3" source="doel" target="uitkomst" xsi:type="Triggering"/>
+    <relationship identifier="r4" source="eis" target="uitkomst" xsi:type="Realization"/>
+  </relationships>
+  <views><diagrams>
+    <view identifier="overzicht" xsi:type="Diagram"><name xml:lang="nl">Overzicht</name>
+      <node identifier="n1" elementRef="proces" xsi:type="Element" x="20" y="30" w="180" h="70"/>
+      <node identifier="n2" elementRef="dienst" xsi:type="Element" x="300" y="30" w="180" h="70"/>
+      <node identifier="n3" elementRef="appdienst" xsi:type="Element" x="300" y="160" w="180" h="70"/>
+      <connection identifier="c1" relationshipRef="r1" xsi:type="Relationship" source="n1" target="n2"/>
+      <connection identifier="c2" relationshipRef="r2" xsi:type="Relationship" source="n3" target="n2"/>
+    </view>
+  </diagrams></views>
+</model>

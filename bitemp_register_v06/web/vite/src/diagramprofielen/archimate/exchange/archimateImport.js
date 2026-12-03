@@ -12,24 +12,39 @@ const standaardImportId = (modelId) => {
 /**
  * Registreer de transformatie met geïnjecteerde stores, zodat de uitvoering
  * zonder React/JSX als één integratiepad testbaar blijft.
+ *
+ * `variant` (04-12) maakt dezelfde import voor een ander profiel met dezelfde elementtype-ids:
+ * ArchiMate 4 (`archimate4/exchangeImport.js`). `bewerk(core)` mag het core-model aanpassen vóór
+ * het de store ingaat en geeft extra diagnostics en een staart voor de samenvatting terug.
+ *
+ * @param {object} deps
+ * @param {{id?: string, label?: string, profielId?: string, toelichting?: string,
+ *   bewerk?: (core: any) => {diagnostics?: any[], samenvatting?: string} | void, herkenning?: number}} [variant]
  */
-export function registreerArchimateImport({
-  getProfieltype,
-  getModellerenState,
-  DOMParser = globalThis.DOMParser,
-  maakImportId = standaardImportId,
-}) {
+export function registreerArchimateImport(
+  { getProfieltype, getModellerenState, DOMParser = globalThis.DOMParser, maakImportId = standaardImportId },
+  {
+    id = "import-archimate-model-exchange",
+    label = "ArchiMate Model Exchange → ArchiMate-model",
+    profielId = "archimate05",
+    toelichting = "Importeert standaard Exchange XML met elementen, relaties, views en view-only annotaties.",
+    bewerk = null,
+    herkenning = 1,
+  } = {}
+) {
   registreerTransformatie({
-    id: "import-archimate-model-exchange",
-    label: "ArchiMate Model Exchange → ArchiMate-model",
+    id,
+    label,
     richting: "import",
-    profielTypes: ["archimate05"],
-    toelichting: "Importeert standaard Exchange XML met elementen, relaties, views en view-only annotaties.",
+    profielTypes: [profielId],
+    toelichting,
     bron: {
       types: ["file"],
       accept: [".xml", ".archimate"],
       mediaTypes: ["application/xml", "text/xml"],
-      detecteer: lijktOpExchange,
+      // Een variant herkent hetzelfde bestand iets minder sterk, zodat de gewone import de eerste
+      // keus blijft, in welke volgorde ze ook geregistreerd zijn.
+      detecteer: herkenning === 1 ? lijktOpExchange : (bron) => (Number(lijktOpExchange(bron)) || 0) * herkenning,
     },
     opties: [
       { key: "taal", label: "Voorkeurstaal", datatype: "string", default: "nl" },
@@ -40,12 +55,14 @@ export function registreerArchimateImport({
       if (!bron?.tekst) throw new Error("Kies een ArchiMate Exchange-bestand.");
       const modelleren = getModellerenState();
       if (!doelMap || !modelleren?.mappen?.[doelMap]) throw new Error("Kies een bestaande doelmap.");
-      const profiel = getProfieltype("archimate05");
+      const profiel = getProfieltype(profielId);
       if (!profiel?.useStore?.getState) throw new Error("Het ArchiMate-profiel is niet beschikbaar.");
 
       const exchange = parseExchange(bron.tekst, { DOMParser });
       const importId = maakImportId(exchange.model?.identifier);
       const core = naarCoreModel(exchange, { importId, taal: opties.taal || "nl", stijlen: opties.stijlen !== false });
+      const extra = (bewerk && bewerk(core)) || {};
+      const diagnostics = [...core.diagnostics, ...(extra.diagnostics || [])];
       const profielState = profiel.useStore.getState();
 
       // `importeerModel` valideert alle ids/referenties vóór zijn ene set().
@@ -72,19 +89,19 @@ export function registreerArchimateImport({
         return huidig;
       };
       for (const diagramId of diagramIds) {
-        modelleren.plaatsDiagram(`archimate05::${diagramId}`, mapVoor(core.diagrams[diagramId].exchange?.map));
+        modelleren.plaatsDiagram(`${profielId}::${diagramId}`, mapVoor(core.diagrams[diagramId].exchange?.map));
       }
       for (const elementId of core.stats.ongevisualiseerdeElementIds) {
-        modelleren.plaatsDiagram(`el::archimate05::${elementId}`, mapVoor(core.elements[elementId]?.data?.exchange?.map));
+        modelleren.plaatsDiagram(`el::${profielId}::${elementId}`, mapVoor(core.elements[elementId]?.data?.exchange?.map));
       }
 
-      const waarschuwingen = core.diagnostics.filter((item) => item.severity === "warning").length;
+      const waarschuwingen = diagnostics.filter((item) => item.severity === "warning").length;
       return {
         status: waarschuwingen ? "warning" : "success",
-        summary: `${core.stats.views} views, ${core.stats.modelElementen} elementen en ${core.stats.relaties} relaties geïmporteerd${mapPerPad.size ? `, in ${mapPerPad.size} ${mapPerPad.size === 1 ? "map" : "mappen"}` : ""}`,
-        diagnostics: core.diagnostics,
+        summary: `${core.stats.views} views, ${core.stats.modelElementen} elementen en ${core.stats.relaties} relaties geïmporteerd${mapPerPad.size ? `, in ${mapPerPad.size} ${mapPerPad.size === 1 ? "map" : "mappen"}` : ""}${extra.samenvatting ? `; ${extra.samenvatting}` : ""}`,
+        diagnostics,
         created: {
-          profielId: "archimate05",
+          profielId,
           diagramIds,
           elementIds: Object.keys(core.elements),
         },
