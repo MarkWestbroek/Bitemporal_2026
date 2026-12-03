@@ -45,6 +45,7 @@ import componentDeploymentActivity from "./componentDeploymentActivity";
 import objectActivity from "./objectActivity";
 import simulatiemodelActivity from "./simulatiemodelActivity";
 import requirementsActivity from "./requirementsActivity";
+import adrActivity from "./adrActivity";
 import togafActivity from "./togafActivity";
 import businessActivity from "./businessActivity";
 import xsdActivity from "./xsdActivity";
@@ -144,6 +145,7 @@ registreerActiviteiten([
   objectActivity, // "Object" — instantiediagram: objecten met slots, links (preview, niet in de balk)
   simulatiemodelActivity, // "Simulatiemodel" — simulatie, subjecten, scenario's, instanties, stubs (preview, niet in de balk)
   requirementsActivity, // "Requirements" — EA-stijl: requirement/feature/issue/change (preview, niet in de balk)
+  adrActivity, // "Besluiten (ADR)" — architectuurbeslissingen in MADR-vorm (preview, niet in de balk)
   businessActivity, // "Business (EP)" — Eriksson-Penker (preview, niet in de balk)
   xsdActivity, // "XML Schema" — XSD-stereotypen (preview, niet in de balk)
   wsdlActivity, // "WSDL" — WSDL-stereotypen (preview, niet in de balk)

@@ -48,3 +48,42 @@ test("plekVan: leesbare namen, van buiten naar binnen", () => {
   const knop = el({}, paneel, "BUTTON", " Nieuwe map ");
   assert.equal(plekVan(knop), "linkerpaneel › knop Nieuwe map");
 });
+
+// ── Het overzicht (HELP-5) ───────────────────────────────────────────────────────────────────
+import { filterEnSorteer, telMeldingen, statussenVan, isAfgerond, STATUSSEN, STATUS_KLAAR } from "./meldingApi.js";
+
+const M = [
+  { id: 1, titel: "Knop doet niets", soort: "bug", status: "nieuw", prioriteit: "laag", melder: "gast", gemeld_op: "2026-10-01T10:00:00Z" },
+  { id: 2, titel: "Donker thema", soort: "wens", status: "in_behandeling", prioriteit: "hoog", melder: "anna", behandelaar: "mark", gemeld_op: "2026-10-03T10:00:00Z" },
+  { id: 3, titel: "Export faalt", soort: "bug", status: "opgelost", prioriteit: "hoog", melder: "gast", gemeld_op: "2026-10-02T10:00:00Z" },
+  { id: 4, titel: "Aanvulling", soort: "bug", status: "klaar", melder: "piet", gemeld_op: "2026-10-04T10:00:00Z" },
+];
+const nrs = (l) => l.map((m) => m.id);
+
+test("filterEnSorteer: standaard de openstaande, nieuwste eerst", () => {
+  assert.deepEqual(nrs(filterEnSorteer(M)), [4, 2, 1]);
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle" })), [4, 2, 3, 1]);
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "opgelost" })), [3]);
+});
+
+test("filterEnSorteer: soort, zoeken en sorteren", () => {
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", soort: "bug" })), [4, 3, 1]);
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", zoek: "GAST" })), [3, 1]);
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", zoek: "#2" })), [2]);
+  // Prioriteit: hoog eerst, zonder prioriteit achteraan; bij gelijk de nieuwste eerst.
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", sorteer: "prioriteit" })), [2, 3, 1, 4]);
+  // Status in de volgorde van het werk: nieuw, klaar, in behandeling, opgelost.
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", sorteer: "status" })), [1, 4, 2, 3]);
+  assert.deepEqual(nrs(filterEnSorteer(M, { status: "alle", sorteer: "titel", richting: "af" })), [1, 3, 2, 4]);
+});
+
+test("telMeldingen en isAfgerond", () => {
+  assert.deepEqual(telMeldingen(M), { open: 3, alle: 4, nieuw: 1, in_behandeling: 1, opgelost: 1, klaar: 1 });
+  assert.equal(isAfgerond({ status: "dubbel" }), true);
+  assert.equal(isAfgerond({ status: STATUS_KLAAR }), false);
+});
+
+test("statussenVan: de server bepaalt welke statussen er zijn; zonder opgave de vaste lijst", () => {
+  assert.deepEqual(statussenVan({ meldingen: [] }), STATUSSEN);
+  assert.deepEqual(statussenVan({ statussen: ["opgelost", "klaar", "nieuw", "in_behandeling"] }), ["nieuw", "klaar", "in_behandeling", "opgelost"]);
+});

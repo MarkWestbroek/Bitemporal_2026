@@ -1,16 +1,21 @@
 /**
  * MijnMeldingen — de eigen meldingen met status en gesprek; een beheerder ziet ze allemaal en
- * behandelt ze (status, toelichting, prioriteit, behandelaar). Gedeeld door de Studio en
+ * behandelt ze (status, toelichting, prioriteit, behandelaar). Voor de beheerder is het een
+ * overzicht (HELP-5): een tabel met tellers per status, filter op status en soort, zoeken en
+ * sorteren op de kolomkoppen; een rij klapt open voor het gesprek en het behandelen. Gedeeld door de Studio en
  * melden.html. Bijlagen zijn alleen zichtbaar voor wie de melding mag zien (de API controleert).
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { lijstMeldingen, reageer, behandel, bestandUrl, STATUSSEN, STATUS_LABEL, PRIORITEITEN, SOORTEN } from "./meldingApi.js";
+import {
+  lijstMeldingen, reageer, behandel, bestandUrl, STATUS_LABEL, PRIORITEITEN, SOORTEN,
+  filterEnSorteer, telMeldingen, statussenVan, meldGewijzigd, SORTEERBAAR,
+} from "./meldingApi.js";
 import "./meldingen.css";
 
 const wanneer = (iso) => (iso ? new Date(iso).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" }) : "");
 const soortLabel = (s) => SOORTEN.find((x) => x.waarde === s)?.label || s;
 
-function Behandeling({ melding, onKlaar }) {
+function Behandeling({ melding, statussen, onKlaar }) {
   const [status, setStatus] = useState(melding.status);
   const [toelichting, setToelichting] = useState(melding.toelichting || "");
   const [prioriteit, setPrioriteit] = useState(melding.prioriteit || "");
@@ -29,7 +34,8 @@ function Behandeling({ melding, onKlaar }) {
       <strong>Behandelen</strong>
       <label>status
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          {STATUSSEN.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          {/* Een status die de server niet (meer) aanbiedt maar de melding wel heeft, blijft kiesbaar. */}
+          {[...new Set([...statussen, melding.status])].map((s) => <option key={s} value={s}>{STATUS_LABEL[s] || s}</option>)}
         </select>
       </label>
       <label>prioriteit
@@ -50,7 +56,7 @@ function Behandeling({ melding, onKlaar }) {
   );
 }
 
-function Detail({ melding, beheerder, onVerversen }) {
+function Detail({ melding, beheerder, statussen, onVerversen }) {
   const [tekst, setTekst] = useState("");
   const [fout, setFout] = useState("");
   async function stuur(e) {
@@ -87,46 +93,134 @@ function Detail({ melding, beheerder, onVerversen }) {
         <button type="submit" className="mld-knop">Stuur</button>
       </form>
       {fout && <p className="mld-fout">{fout}</p>}
-      {beheerder && <Behandeling melding={melding} onKlaar={onVerversen} />}
+      {beheerder && <Behandeling melding={melding} statussen={statussen} onKlaar={onVerversen} />}
     </div>
   );
 }
 
-export default function MijnMeldingen({ openId = null, onNieuw }) {
+const KOLOMMEN = [
+  ["id", "#"], ["status", "Status"], ["soort", "Soort"], ["prioriteit", "Prioriteit"], ["titel", "Titel"],
+  ["melder", "Melder"], ["behandelaar", "Behandelaar"], ["gemeld", "Gemeld"],
+];
+
+export default function MijnMeldingen({ openId = null, onNieuw, onBeheerder }) {
   const [stand, setStand] = useState(null);
   const [fout, setFout] = useState("");
   const [open, setOpen] = useState(openId);
   const [filter, setFilter] = useState("open");
+  const [soort, setSoort] = useState("");
+  const [zoek, setZoek] = useState("");
+  const [sorteer, setSorteer] = useState({ kolom: "gemeld", richting: "af" });
   const laad = useCallback(() => {
     lijstMeldingen().then((d) => { setStand(d); setFout(""); }).catch((e) => setFout(e.message));
   }, []);
   useEffect(laad, [laad]);
+  const beheerder = !!stand?.beheerder;
+  useEffect(() => { if (beheerder) onBeheerder?.(true); }, [beheerder, onBeheerder]);
+  // Na een reactie of behandeling: opnieuw laden, en de badge in de activiteitenbalk laten tellen.
+  const ververs = useCallback(() => { laad(); meldGewijzigd(); }, [laad]);
 
   if (fout) return <p className="mld-fout" role="alert">{fout}</p>;
   if (!stand) return <p className="mld-hulp">Laden…</p>;
-  const afgerond = (m) => ["opgelost", "afgewezen", "dubbel"].includes(m.status);
-  const lijst = stand.meldingen.filter((m) => filter === "alle" || !afgerond(m));
+  const statussen = statussenVan(stand);
+  const aantal = telMeldingen(stand.meldingen);
+  const lijst = filterEnSorteer(stand.meldingen, { status: filter, soort, zoek, sorteer: sorteer.kolom, richting: sorteer.richting });
+  const sorteerOp = (kolom) =>
+    setSorteer((s) => (s.kolom === kolom ? { kolom, richting: s.richting === "op" ? "af" : "op" } : { kolom, richting: SORTEERBAAR[kolom] || "op" }));
+  const leeg = lijst.length === 0 && (
+    <p className="mld-hulp">{stand.meldingen.length ? "Geen meldingen met dit filter." : "Nog geen meldingen."}</p>
+  );
+  const kop = (
+    <div className="mld-lijst__kop">
+      <h2 className="mld-titel">{beheerder ? "Alle meldingen" : "Mijn meldingen"}</h2>
+      {beheerder && (
+        <input className="mld-zoek" type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek in titel, tekst, melder of #nummer" aria-label="Zoeken in meldingen" />
+      )}
+      <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Welke meldingen">
+        <option value="open">openstaand ({aantal.open})</option>
+        <option value="alle">alle ({aantal.alle})</option>
+        {beheerder && statussen.map((s) => <option key={s} value={s}>{STATUS_LABEL[s] || s} ({aantal[s] || 0})</option>)}
+      </select>
+      {beheerder && (
+        <select value={soort} onChange={(e) => setSoort(e.target.value)} aria-label="Welke soort">
+          <option value="">alle soorten</option>
+          {SOORTEN.map((s) => <option key={s.waarde} value={s.waarde}>{s.label}</option>)}
+        </select>
+      )}
+      <button type="button" className="mld-knop mld-knop--zacht" onClick={ververs}>Ververs</button>
+      {onNieuw && <button type="button" className="mld-knop mld-knop--hoofd" onClick={onNieuw}>+ Melden</button>}
+    </div>
+  );
+
+  if (beheerder) {
+    return (
+      <div className="mld-lijst" data-testid="mijn-meldingen">
+        {kop}
+        <div className="mld-tellers" data-testid="meldingen-tellers">
+          {statussen.filter((s) => aantal[s]).map((s) => (
+            <button key={s} type="button" className={`mld-status mld-status--${s}` + (filter === s ? " is-gekozen" : "")} onClick={() => setFilter(filter === s ? "open" : s)}
+              aria-pressed={filter === s} title={`Alleen ${STATUS_LABEL[s] || s}`}>
+              {STATUS_LABEL[s] || s} {aantal[s]}
+            </button>
+          ))}
+        </div>
+        {leeg || (
+          <table className="mld-tabel" data-testid="meldingen-tabel">
+            <thead>
+              <tr>
+                {KOLOMMEN.map(([kolom, label]) => (
+                  <th key={kolom} aria-sort={sorteer.kolom === kolom ? (sorteer.richting === "op" ? "ascending" : "descending") : undefined}>
+                    <button type="button" onClick={() => sorteerOp(kolom)} title={`Sorteer op ${label === "#" ? "nummer" : label.toLowerCase()}`}>
+                      {label}{sorteer.kolom === kolom ? (sorteer.richting === "op" ? " ▲" : " ▼") : ""}
+                    </button>
+                  </th>
+                ))}
+                <th aria-label="Reacties">💬</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lijst.map((m) => (
+                <React.Fragment key={m.id}>
+                  <tr className={"mld-tabel__rij" + (open === m.id ? " is-open" : "")} data-melding={m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>
+                    <td>{m.id}</td>
+                    <td><span className={`mld-status mld-status--${m.status}`}>{STATUS_LABEL[m.status] || m.status}</span></td>
+                    <td>{soortLabel(m.soort)}</td>
+                    <td>{m.prioriteit || ""}</td>
+                    <td className="mld-tabel__titel">
+                      <button type="button" className="mld-knop--link" aria-expanded={open === m.id} onClick={(e) => { e.stopPropagation(); setOpen(open === m.id ? null : m.id); }}>{m.titel}</button>
+                    </td>
+                    <td>{m.melder || ""}</td>
+                    <td>{m.behandelaar || ""}</td>
+                    <td className="mld-tabel__datum">{wanneer(m.gemeld_op)}</td>
+                    <td>{m.reacties.length || ""}</td>
+                  </tr>
+                  {open === m.id && (
+                    <tr className="mld-tabel__detail">
+                      <td colSpan={KOLOMMEN.length + 1}><Detail melding={m} beheerder statussen={statussen} onVerversen={ververs} /></td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="mld-lijst" data-testid="mijn-meldingen">
-      <div className="mld-lijst__kop">
-        <h2 className="mld-titel">{stand.beheerder ? "Alle meldingen" : "Mijn meldingen"}</h2>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Welke meldingen">
-          <option value="open">openstaand</option>
-          <option value="alle">alle</option>
-        </select>
-        <button type="button" className="mld-knop mld-knop--zacht" onClick={laad}>Ververs</button>
-        {onNieuw && <button type="button" className="mld-knop mld-knop--hoofd" onClick={onNieuw}>+ Melden</button>}
-      </div>
-      {lijst.length === 0 && <p className="mld-hulp">{stand.meldingen.length ? "Geen openstaande meldingen." : "Nog geen meldingen."}</p>}
+      {kop}
+      {leeg}
       {lijst.map((m) => (
         <div key={m.id} className={"mld-rij" + (open === m.id ? " is-open" : "")}>
           <button type="button" className="mld-rij__kop" onClick={() => setOpen(open === m.id ? null : m.id)} aria-expanded={open === m.id}>
             <span className={`mld-status mld-status--${m.status}`}>{STATUS_LABEL[m.status] || m.status}</span>
             <span className="mld-rij__titel">#{m.id} {m.titel}</span>
-            <span className="mld-hulp">{soortLabel(m.soort)}{m.prioriteit ? ` · ${m.prioriteit}` : ""}{stand.beheerder && m.melder ? ` · ${m.melder}` : ""} · {wanneer(m.gemeld_op)}</span>
+            <span className="mld-hulp">{soortLabel(m.soort)}{m.prioriteit ? ` · ${m.prioriteit}` : ""} · {wanneer(m.gemeld_op)}</span>
             {m.reacties.length > 0 && <span className="mld-hulp">💬 {m.reacties.length}</span>}
           </button>
-          {open === m.id && <Detail melding={m} beheerder={stand.beheerder} onVerversen={laad} />}
+          {open === m.id && <Detail melding={m} beheerder={false} statussen={statussen} onVerversen={ververs} />}
         </div>
       ))}
     </div>

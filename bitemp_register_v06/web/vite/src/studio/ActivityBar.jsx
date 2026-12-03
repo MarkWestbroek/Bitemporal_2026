@@ -16,7 +16,9 @@
  * Favorieten (gepind) staan bovenin, in pinvolgorde, en niet nóg eens in hun
  * eigen groep.
  */
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { menuBus } from "./menuBus.js";
+import { lijstMeldingen, telMeldingen, MELDINGEN_GEWIJZIGD } from "../meldingen/meldingApi.js";
 import useStudioStore from "./useStudioStore";
 import { groepLabel } from "./activityRegistry";
 
@@ -51,6 +53,42 @@ function ActiviteitKnop({ activiteit, actief, favoriet, onClick }) {
           aria-hidden
         />
       )}
+    </button>
+  );
+}
+
+/**
+ * Meldingen voor de beheerder (HELP-5): een knop onderin met het aantal openstaande meldingen.
+ * Opent het overzicht. Alleen voor wie alle meldingen mag zien; anderen vinden hun eigen
+ * meldingen onder Help. Telt opnieuw na een wijziging in deze Studio en elke vijf minuten.
+ */
+function MeldingenKnop() {
+  const [aantal, setAantal] = useState(null); // {open, nieuw} of null = geen beheerder / geen antwoord
+  useEffect(() => {
+    let weg = false;
+    const tel = () =>
+      lijstMeldingen()
+        .then((d) => { if (!weg) setAantal(d?.beheerder ? telMeldingen(d.meldingen) : null); })
+        .catch(() => { if (!weg) setAantal(null); });
+    tel();
+    const klok = setInterval(tel, 5 * 60 * 1000);
+    window.addEventListener(MELDINGEN_GEWIJZIGD, tel);
+    return () => { weg = true; clearInterval(klok); window.removeEventListener(MELDINGEN_GEWIJZIGD, tel); };
+  }, []);
+  if (!aantal) return null;
+  const nieuw = aantal.nieuw || 0;
+  const uitleg = aantal.open
+    ? `Meldingen: ${aantal.open} open${nieuw ? `, waarvan ${nieuw} nieuw` : ""}`
+    : "Meldingen: geen openstaande";
+  return (
+    <button type="button" className="studio-activitybar__btn" title={uitleg} aria-label={uitleg} data-testid="meldingen-knop"
+      onClick={() => menuBus.emit("help:mijn-meldingen")}>
+      <span className="studio-activitybar__icon" aria-hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 5h16v11H9l-5 4z" />
+        </svg>
+      </span>
+      {aantal.open > 0 && <span className="studio-activitybar__teller" data-testid="meldingen-teller">{aantal.open > 99 ? "99+" : aantal.open}</span>}
     </button>
   );
 }
@@ -108,6 +146,7 @@ export default function ActivityBar({ activiteiten }) {
       )}
       {boven.map((g, i) => renderGroep(g, i, i === 0 && favActiviteiten.length === 0))}
       {onder.length > 0 && <div className="studio-activitybar__spacer" />}
+      <MeldingenKnop />
       {onder.map((g, i) => renderGroep(g, i, true))}
     </nav>
   );
