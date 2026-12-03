@@ -11,6 +11,10 @@
     "versie": "1.1.0",
     "vingerafdruk": "ea2ec8eb8c1f0561"
   },
+  "archimate4": {
+    "versie": "1.0.0",
+    "vingerafdruk": "16adb2ebf4dd4c6d"
+  },
   "bpmnMotor05": {
     "versie": "1.2.0",
     "vingerafdruk": "3bfee4cb054a5225"
@@ -108,7 +112,7 @@
     "vingerafdruk": "b56bfbdfd3bd8c7d"
   },
   "togaf05": {
-    "versie": "1.0.0",
+    "versie": "1.1.0",
     "vingerafdruk": "de846636fc0ac190"
   },
   "transformatie05": {

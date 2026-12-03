@@ -9,6 +9,7 @@ import { valideerDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { normaliseerErfenis, kopieVoorNormalisatie } from "../../diagramcore/types/erfenis.js";
 import { afgeleideKoppelingen } from "../../diagramcore/model/afgeleideKoppelingen.js";
 import { ELEMENTEN as ARCHIMATE_ELEMENTEN } from "../archimate/elementen.js";
+import { CONCEPTEN as CONCEPTEN_4 } from "../archimate4/elementen.js";
 import { togafDiagramType, KOPPELSOORT, ARCHIMATE_PROFIEL } from "./descriptor.js";
 import { ENTITEITEN, ARCHIMATE, RELATIES, REALISATIES, ASSOCIATIES, DOMEINEN, relatieId } from "./metamodel.js";
 
@@ -40,7 +41,8 @@ test("relaties en realisaties noemen alleen bestaande entiteiten", () => {
 });
 
 test("de overeenkomst wijst naar bestaande ArchiMate-typen", () => {
-  const am = new Set(ARCHIMATE_ELEMENTEN.map(([id]) => id));
+  // Elk type bestaat in 3.2 of in ArchiMate 4 (dat alle 3.2-ids kent plus de generieke concepten).
+  const am = new Set([...ARCHIMATE_ELEMENTEN, ...CONCEPTEN_4].map(([id]) => id));
   const togaf = new Set(ENTITEITEN.map(([id]) => id));
   for (const [id, typen] of Object.entries(ARCHIMATE)) {
     assert.ok(togaf.has(id), `onbekende TOGAF-entiteit ${id}`);
@@ -54,7 +56,7 @@ test("na uitvlakken: elke entiteit heeft de verwijzing, beperkt waar een tegenha
   const p = goal.properties.find((x) => x.key === "archimate");
   assert.equal(p.datatype, "element-verwijzing");
   assert.equal(p.koppelsoort, KOPPELSOORT);
-  assert.deepEqual(p.profielen, [ARCHIMATE_PROFIEL]);
+  assert.deepEqual(p.profielen, [ARCHIMATE_PROFIEL, "archimate4"]);
   assert.deepEqual(p.elementTypes, ["goal"]);
   assert.ok(goal.properties.some((x) => x.key === "kleur"), "kleur erft mee");
   const aanname = dt.elementTypes.find((t) => t.id === "assumption").properties.find((x) => x.key === "archimate");
