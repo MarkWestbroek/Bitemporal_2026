@@ -21,10 +21,14 @@
  * Inhoudsregels (`hooks.inhoudsregels`, schema.js InhoudsRegel): delen naast elkaar op één regel
  * (links of in het midden), een deel als chip (`soort: "badge"`) of in vaste breedte ("mono"),
  * of één deel lopende tekst ("tekst") dat over meer regels breekt; `divider` zet een
- * scheidslijn erboven. De weergavenaam (`hooks.naamWeergave`) komt als `naam` binnen;
+ * scheidslijn erboven. `plek: "kop"` zet een regel boven het stereotype en de naam (een kaart:
+ * nummer links, status rechts); `anker: "uiteinden"` zet het eerste deel links en de rest rechts.
+ * `maxRegels` kapt lopende tekst af met …; `parameters.veldAfkappen` doet dat met een veldregel
+ * die niet past. Een afgekapte tekst draagt de volledige tekst als `<title>` (hint bij aanwijzen).
+ * De weergavenaam (`hooks.naamWeergave`) komt als `naam` binnen;
  * `parameters.naamOnderstreept` en `typePrefix` zijn voor de UML-objectnotatie.
  */
-import { tekstBreedte, breekAf } from "../../diagramsvg/tekstmaat.js";
+import { tekstBreedte, breekAf, kapAf } from "../../diagramsvg/tekstmaat.js";
 import { vorm } from "../types/shapeType.js";
 import { isAfgeleid, veldAanvulling } from "../model/afgeleid.js";
 
@@ -147,6 +151,32 @@ export function planInhoud({ element, elementType, breedte, parameters = {}, fie
     for (const r of regels) meet(r, TEKST);
     blokken.push({ soort: "tekst", regels, grootte: TEKST, h: Math.max(REGEL, regels.length * REGEL), leeg: !tekst });
   } else {
+    /** Plan één inhoudsregel (zie de kop van dit bestand). */
+    const planRegel = (regel) => {
+      const delen = (regel.delen || []).filter((x) => x.tekst);
+      if (!delen.length) return;
+      if (regel.divider) blokken.push({ soort: "divider", h: 1 + 4 });
+      const grootte = regel.grootte ?? VELD;
+      if (delen.length === 1 && delen[0].soort === "tekst") {
+        // Lopende tekst (de tekst van een eis): afgebroken op de vakbreedte.
+        let regels = breekAf(delen[0].tekst, grootte, binnen);
+        let titel = null;
+        if (regel.maxRegels && regels.length > regel.maxRegels) {
+          // Te lang voor de kaart: de laatste regel eindigt op …, de hele tekst staat in de hint.
+          titel = delen[0].tekst;
+          regels = regels.slice(0, regel.maxRegels);
+          const laatste = regels.length - 1;
+          regels[laatste] = kapAf(`${regels[laatste]} …`, grootte, binnen);
+          if (!regels[laatste].endsWith("…")) regels[laatste] = `${regels[laatste]}…`;
+        }
+        for (const r of regels) meet(r, grootte);
+        blokken.push({ soort: "regel", delen, regels, grootte, anker: regel.anker, titel, h: regels.length * REGEL });
+      } else {
+        meet(delen.map((x) => x.tekst).join(" "), grootte, { vet: delen.some((x) => x.vet) });
+        blokken.push({ soort: "regel", delen, grootte, anker: regel.anker, h: REGEL });
+      }
+    };
+    if (modus === "volledig") for (const regel of inhoudsregels) if (regel.plek === "kop") planRegel(regel);
     if (modus !== "naam" && parameters.stereotype !== false) {
       const st = stereotypeVan(element, elementType);
       if (st) {
@@ -175,23 +205,19 @@ export function planInhoud({ element, elementType, breedte, parameters = {}, fie
       }
     }
     if (modus === "volledig") {
-      for (const regel of inhoudsregels) {
-        const delen = (regel.delen || []).filter((x) => x.tekst);
-        if (!delen.length) continue;
-        if (regel.divider) blokken.push({ soort: "divider", h: 1 + 4 });
-        const grootte = regel.grootte ?? VELD;
-        if (delen.length === 1 && delen[0].soort === "tekst") {
-          // Lopende tekst (de tekst van een eis): afgebroken op de vakbreedte.
-          const regels = breekAf(delen[0].tekst, grootte, binnen);
-          for (const r of regels) meet(r, grootte);
-          blokken.push({ soort: "regel", delen, regels, grootte, anker: regel.anker, h: regels.length * REGEL });
-        } else {
-          meet(delen.map((x) => x.tekst).join(" "), grootte, { vet: delen.some((x) => x.vet) });
-          blokken.push({ soort: "regel", delen, grootte, anker: regel.anker, h: REGEL });
-        }
-      }
+      for (const regel of inhoudsregels) if (regel.plek !== "kop") planRegel(regel);
       const comps = compartimentBlokken(element, elementType, fieldTypesById, compartmentTypesById, true, 0, parameters.typePrefix || "");
       for (const b of comps) {
+        if (b.soort === "veld" && parameters.veldAfkappen) {
+          // Een lange veldregel (een gevolg, een beslisfactor) maakt de kaart niet breder dan zijn
+          // grens: wat niet past, eindigt op … en staat voluit in de hint.
+          const ruimte = binnen - (b.inspring || 0) - (b.type ? 12 + tekstBreedte(b.type, TYPE) : 0);
+          const kort = kapAf(b.naam, VELD, ruimte, { vet: b.vet });
+          if (kort !== b.naam) {
+            b.titel = b.naam;
+            b.naam = kort;
+          }
+        }
         if (b.soort === "veld") minW = Math.max(minW, tekstBreedte(b.naam, VELD, { vet: b.vet }) + (b.mark ? 4 + tekstBreedte(b.mark, TYPE) : 0) + (b.type ? 12 + tekstBreedte(b.type, TYPE) : 0) + (b.inspring || 0));
         if (b.soort === "label") meet(b.tekst, LABEL);
       }
@@ -222,6 +248,8 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
   let y = start + KOP_BOVEN;
   const kinderen = [];
   const tekst = (x, yy, t, attrs) => vorm("text", { x, y: yy, ...attrs }, t);
+  /** Met de volledige tekst als hint (`<title>`), voor een afgekapte regel. */
+  const metTitel = (titel, knopen) => (titel ? [vorm("g", {}, vorm("title", {}, titel), ...knopen)] : knopen);
 
   for (const b of plan.blokken) {
     if (b.soort === "stereotype") {
@@ -263,12 +291,14 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
         // Lopende tekst, al afgebroken bij het plannen.
         const attrs = deelAttrs(b.delen[0]);
         const x = b.anker === "midden" ? middenX : links;
-        b.regels.forEach((r, i) => kinderen.push(tekst(x, y + REGEL * i + grootte, r, { ...attrs, "text-anchor": b.anker === "midden" ? "middle" : "start" })));
+        kinderen.push(...metTitel(b.titel, b.regels.map((r, i) => tekst(x, y + REGEL * i + grootte, r, { ...attrs, "text-anchor": b.anker === "midden" ? "middle" : "start" }))));
       } else {
         const breedtes = b.delen.map((deel) => (deel.soort === "badge" ? Math.ceil(tekstBreedte(deel.tekst, LABEL) + 12) : tekstBreedte(deel.tekst, grootte, { vet: !!deel.vet, mono: deel.soort === "mono" })));
         const totaal = breedtes.reduce((t, bw) => t + bw, 0) + 6 * (b.delen.length - 1);
         let x = b.anker === "midden" ? middenX - totaal / 2 : links;
         b.delen.forEach((deel, i) => {
+          // "uiteinden": het eerste deel links, de rest tegen de rechterrand.
+          if (b.anker === "uiteinden" && i === 1) x = Math.max(x, rechts - (totaal - breedtes[0] - 6));
           if (deel.soort === "badge") {
             // Chip: lichte pil in de randkleur (status, prioriteit).
             kinderen.push(vorm("rect", { x, y: y + 2, width: breedtes[i], height: 12, rx: 6, fill: kleuren.rand, "fill-opacity": 0.18 }));
@@ -288,7 +318,7 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
       if (b.vet) attrs["font-weight"] = 700;
       if (b.cursief) attrs["font-style"] = "italic";
       if (b.sleutel) attrs["data-dc-veld"] = b.sleutel;
-      kinderen.push(tekst(links + (b.inspring || 0), y + 12, b.naam, attrs));
+      kinderen.push(...metTitel(b.titel, [tekst(links + (b.inspring || 0), y + 12, b.naam, attrs)]));
       if (b.mark) {
         const mx = links + (b.inspring || 0) + tekstBreedte(b.naam, VELD, { vet: b.vet }) + 4;
         kinderen.push(tekst(mx, y + 12, b.mark, { "font-size": TYPE, fill: "#b45309", class: "dc-mark-teken", "data-dc-mark": b.sleutel || "veld" }));

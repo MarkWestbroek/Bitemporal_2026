@@ -15,7 +15,8 @@
  */
 import { VORMBOOM_TAGS } from "../types/shapeType.js";
 
-const TOEGESTAAN = new Set(VORMBOOM_TAGS);
+// `title` is van de motor (de hint op een afgekapte regel), niet van een ingelezen vorm.
+const TOEGESTAAN = new Set(VORMBOOM_TAGS.filter((t) => t !== "title"));
 const TEKST = new Set(["text", "tspan"]);
 const ELEMENT = /<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|([^<]+)/g;
 const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;

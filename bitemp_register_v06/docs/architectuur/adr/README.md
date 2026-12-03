@@ -32,7 +32,8 @@ bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op beide
 | [0014](0014-weergave-en-sidecar-als-eigen-project.md) | Het weergave- en sidecar-project open je altijd als eigen project | Aanvaard | 2026-11-22 |
 
 **Profiel Besluiten (ADR)** (03-12, Mark): het formaat wordt **MADR**, en er is een eigen profiel
-(`adr05`, zie `docs/STUDIO.md`). De veertien hieronder staan nog in de vorm van Nygard (Context →
+(`adr05`, zie `docs/STUDIO.md`): een besluit is een kaart met nummer, status en datum, en met
+betrokkenen, beslisfactoren en gevolgen als regels in een compartiment. De veertien hieronder staan nog in de vorm van Nygard (Context →
 Besluit → Gevolgen); dat past zonder verlies in MADR, alleen de overwogen opties ontbreken. Op app
 staan ze nog als requirement; omzetten naar het profiel gebeurt op Marks woord.
 

@@ -500,19 +500,32 @@ te wijzigen.
 >
 > **Profiel Besluiten (ADR) (2026-12-03, BACKLOG ADR-1):** architectuurbeslissingen zijn een eigen
 > M2-profiel (`diagramprofielen/adr/`, activiteit `adr05`), in de vorm van **MADR** (Markdown
-> Architectural Decision Records; besluit Mark 03-12). MADR is een sjabloon, geen norm: de velden van
-> het *besluit* volgen de koppen van het sjabloon en zijn alle optioneel. Een overwogen *optie* is een
-> eigen element met voor- en nadelen; de gekozen optie staat alleen in de lijn *kiest*, niet ook in
-> een veld. Tussen besluiten lopen *vervangt*, *werkt uit* en *hangt samen met*. Een besluit *raakt*
-> een `verwijzing` naar een element in een andere taal; dat veld heeft de koppelsoort *heeft te maken
-> met*, dus het is een afgeleid kruisverband: het tekent als lijn zodra beide uiteinden op een
-> diagram staan en *Gerelateerde elementen* volgt het (in de koppelingen-matrix staat een afgeleid
-> kruisverband nog niet). De doos toont nummer, besluit
-> en status met datum; de lange teksten staan in het eigenschappenpaneel. Geen eigen profiel in
-> Requirements (contract met de EA-lezer), en geen element in ArchiMate of het TOGAF-metamodel: die
-> kennen geen besluit. Nog niet gedaan: een documentsjabloon dat een besluit als MADR-markdown
-> afdrukt, een melding als de status *vervangen* en een lijn *vervangt* elkaar tegenspreken, en het
-> omzetten van de veertien ADR's op app (nu requirements).
+> Architectural Decision Records; besluit Mark 03-12). MADR is een sjabloon, geen norm.
+> **Indeling (Mark 03-12, profiel 2.0.0):** wat één keer voorkomt is een eigenschap van het *besluit*
+> (nummer, status, datum, context, besluit en reden, bevestiging, meer informatie); wat meer keer
+> voorkomt is een regel in een compartiment, zoals een attribuut in UML: *betrokkenen* (met de rol
+> beslisser, geraadpleegd of geïnformeerd), *beslisfactoren* en *gevolgen* (goed, slecht, neutraal).
+> Een overwogen *optie* is een eigen element met de compartimenten *voordelen* en *nadelen*; de
+> gekozen optie staat alleen in de lijn *kiest*. Tussen besluiten lopen *vervangt*, *werkt uit* en
+> *hangt samen met*.
+> **Een regel kan verwijzen** naar een element in een andere taal: een betrokkene naar een actor of
+> rol (ArchiMate 3.2, ArchiMate 4, TOGAF), een beslisfactor naar een driver of eis, een gevolg naar
+> een requirement, gap of work package. Zo hoort één gevolg bij meer besluiten zonder eigen
+> elementtype. Het is een afgeleid kruisverband van het besluit: het tekent als lijn zodra beide
+> uiteinden op een diagram staan en *Gerelateerde elementen* volgt het (in de koppelingen-matrix
+> staat een afgeleid kruisverband nog niet). Daarvoor leest `afgeleideKoppelingen.js` sinds 03-12
+> ook de eigenschappen van een `FieldType`; dat werkt voor elk profiel.
+> **De kaart:** bovenaan het nummer links en de datum met de status rechts, dan de naam, het besluit
+> in hooguit vier regels en de compartimenten. Wat niet past eindigt op …; de volledige tekst staat
+> als hint op de regel (aanwijzen met de muis). Dat zijn drie algemene uitbreidingen van de
+> inhoud-tekenaar (`tekenaar/inhoud.js`), voor elk profiel te gebruiken: een `InhoudsRegel` met
+> `plek: "kop"` en `anker: "uiteinden"`, `maxRegels` op lopende tekst, en de vormparameter
+> `veldAfkappen`. De hint is een `<title>` in de VormBoom (nieuw toegestane tag).
+> Nog niet gedaan: een migratie van besluiten uit profiel 1.0.0 (beslisfactoren en gevolgen als
+> tekst; alleen op 03-12 uitgebracht, er is geen inhoud mee gemaakt), een documentsjabloon dat een
+> besluit als MADR-markdown afdrukt, een rijkere hint dan die van de browser, een melding als de
+> status *vervangen* en een lijn *vervangt* elkaar tegenspreken, en het omzetten van de veertien
+> ADR's op app (nu requirements).
 >
 > **Meldingen-overzicht voor de beheerder (2026-12-03, BACKLOG HELP-5):** wie alle meldingen mag
 > zien, krijgt onderin de activiteitenbalk een knop met het aantal openstaande meldingen

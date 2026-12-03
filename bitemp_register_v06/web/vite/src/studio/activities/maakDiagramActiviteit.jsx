@@ -2209,7 +2209,7 @@ export function maakDiagramActiviteit(opties) {
       const v = metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron });
       // Plus de afgeleide koppelingen (15-11): een eigenschap met een koppelsoort (het type van
       // een BPMN-data-object «traceert naar» het cm-element) tekent als koppellijn.
-      const links = [...kruisLinks, ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes })];
+      const links = [...kruisLinks, ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })];
       const model = metKoppelingen({ elements: v.elements, descriptor: v.descriptor, diagram, eigenProfielId: id, links, soorten: koppelsoorten });
       // Marks (18-11): een teken rechtsboven op een element met marks op het element zelf, en
       // achter de veldnaam bij een veld met marks. Afgeleide gegevens (`data._marks`, veld
@@ -3007,7 +3007,7 @@ export function maakDiagramActiviteit(opties) {
       const { koppelingen, vreemdeKnopen } = kruisGraaf({
         eigenProfielId: id,
         startIds,
-        links: [...useKruisStore.getState().links, ...afgeleideKoppelingen({ profielId: id, elements: s0.elements, elementTypes: descriptor.elementTypes })],
+        links: [...useKruisStore.getState().links, ...afgeleideKoppelingen({ profielId: id, elements: s0.elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })],
         bronVan: vreemdeBron,
       });
       const kandidatenVoor = (diepte) =>

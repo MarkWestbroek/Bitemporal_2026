@@ -19,6 +19,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   volgt. Staat in de set *Architectuur*.
 
 ### Gewijzigd
+- **Besluiten (ADR) als kaart met compartimenten** (03-12, Mark; profiel `adr05` 2.0.0). Het nummer staat
+  linksboven, de datum en de status rechtsboven, daaronder de naam en het besluit in hooguit vier regels.
+  Betrokkenen, beslisfactoren en gevolgen zijn regels in een compartiment (zoals attributen in UML), net als
+  de voor- en nadelen van een optie. Een regel kan verwijzen naar een element in een andere taal (een actor,
+  een driver, een requirement); dat is een afgeleid kruisverband. **Let op:** beslisfactoren en gevolgen die
+  in 0.55.0 als tekst zijn ingevuld, worden niet omgezet en zijn niet meer zichtbaar.
+- **Afgekapte tekst met …** (03-12): een vorm kan lange tekst afkappen; de volledige tekst verschijnt als
+  hint bij aanwijzen. In gebruik bij Besluiten (ADR); beschikbaar voor elk profiel.
+- **Kruisverband vanaf een regel in een compartiment** (03-12): een verwijzing op een veldregel telt als
+  afgeleid kruisverband van het element, voor elk profiel.
 - **ArchiMate heet nu *ArchiMate 3.2*** (03-12, Mark), nu ArchiMate 4 ernaast staat. Alleen de naam in de
   Studio verandert; het profiel-id (`archimate05`) en bestaande modellen blijven gelijk.
 - **Groep *Architectuur*** op de startpagina en in het profielenproject (03-12, Mark): ArchiMate 3.2,

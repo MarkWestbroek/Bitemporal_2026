@@ -25,11 +25,15 @@ const VERWIJZINGEN = new Set(["element-verwijzing", "veld-verwijzing"]);
 export const isAfgeleideLink = (linkId) => typeof linkId === "string" && linkId.startsWith(AFGELEID_PREFIX);
 
 /**
- * @param {{ profielId: string, elements: Record<string, any>, elementTypes: any[] }} p
+ * Ook een regel in een compartiment kan zo'n eigenschap hebben (03-12, ADR: een beslisfactor
+ * of een gevolg dat naar een element in een andere taal wijst): staat ze op het `FieldType`, dan
+ * loopt het kruisverband van het element dat de regel bezit naar het doel.
+ *
+ * @param {{ profielId: string, elements: Record<string, any>, elementTypes: any[], fieldTypes?: any[] }} p
  * @returns {{ id: string, rij: {profielId: string, elementId: string}, kolom: {profielId: string, elementId: string},
  *   soort: string, afgeleid: true, eigenschap: string }[]}
  */
-export function afgeleideKoppelingen({ profielId, elements, elementTypes }) {
+export function afgeleideKoppelingen({ profielId, elements, elementTypes, fieldTypes = [] }) {
   /** @type {Map<string, any[]>} eigenschappen met een koppelsoort, per elementtype */
   const perType = new Map();
   for (const t of elementTypes || []) {
@@ -38,7 +42,13 @@ export function afgeleideKoppelingen({ profielId, elements, elementTypes }) {
     const props = (t?.properties || []).filter((p) => p?.koppelsoort && VERWIJZINGEN.has(p?.datatype));
     if (props.length) perType.set(t.id, props);
   }
-  if (!perType.size) return [];
+  /** @type {Map<string, any[]>} idem per veldtype */
+  const perVeldtype = new Map();
+  for (const ft of fieldTypes || []) {
+    const props = (ft?.properties || []).filter((p) => p?.koppelsoort && VERWIJZINGEN.has(p?.datatype));
+    if (props.length) perVeldtype.set(ft.id, props);
+  }
+  if (!perType.size && !perVeldtype.size) return [];
   const uit = [];
   for (const el of Object.values(elements || {})) {
     for (const p of perType.get(el?.elementType) || []) {
@@ -51,6 +61,23 @@ export function afgeleideKoppelingen({ profielId, elements, elementTypes }) {
         soort: p.koppelsoort,
         afgeleid: /** @type {const} */ (true),
         eigenschap: p.label || p.key,
+      });
+    }
+    if (!perVeldtype.size) continue;
+    for (const c of el?.compartimenten || []) {
+      (c.velden || []).forEach((v, i) => {
+        for (const p of perVeldtype.get(v?.fieldType) || []) {
+          const ref = v?.data?.[p.key];
+          if (!ref?.profielId || !ref?.elementId) continue;
+          uit.push({
+            id: `${AFGELEID_PREFIX}${profielId}:${el.id}:${c.compartmentType}:${i}:${p.key}`,
+            rij: { profielId, elementId: el.id },
+            kolom: { profielId: ref.profielId, elementId: ref.elementId },
+            soort: p.koppelsoort,
+            afgeleid: /** @type {const} */ (true),
+            eigenschap: `${v.naam || c.compartmentType}: ${p.label || p.key}`,
+          });
+        }
       });
     }
   }

@@ -17,15 +17,18 @@
  * Puur: geen DOM, geen stores.
  */
 
-/** De enige SVG-elementen in een VormBoom (geen foreignObject, style, HTML). */
+/**
+ * De enige SVG-elementen in een VormBoom (geen foreignObject, style, HTML). `title` (03-12) is de
+ * volledige tekst van een afgekapte regel: de browser toont hem als hint bij aanwijzen.
+ */
 export const VORMBOOM_TAGS = Object.freeze([
   "g", "rect", "ellipse", "circle", "path", "line", "polyline", "polygon",
-  "text", "tspan", "defs", "clipPath", "use", "marker",
+  "text", "tspan", "title", "defs", "clipPath", "use", "marker",
 ]);
 
 /** Elementen waarnaar verwezen wordt: hun id draagt `idPrefix`, zodat diagrammen op één pagina niet botsen. */
 const TAGS_MET_ID_PREFIX = new Set(["clipPath", "marker"]);
-const TEKST_TAGS = new Set(["text", "tspan"]);
+const TEKST_TAGS = new Set(["text", "tspan", "title"]);
 const ANKERS = new Set(["rechthoek", "rand"]);
 const UITLIJNINGEN = new Set(["boven", "midden"]);
 const VERPLICHT_IN_RENDERER = ["omtrek", "inhoudsvak"];
