@@ -296,6 +296,24 @@ De video's staan als losse kopie in `D:\Git\Bitemporal_2026\_videos\` (niet getr
   maar staat lokaal op skip-worktree), `performance_test.md` (v05-paden; gaat mee in fase 3), en
   historische vermeldingen in `BACKLOG.md`, `RELEASE.md` en oude plannen.
 
+### Stand fase 4 (3 december)
+
+Fase 4 is vóór fase 3 gedaan, op branch `chore/repo-opruimen-fase4`.
+
+- **Root-`README.md`** opnieuw opgebouwd (132 regels): banner, één Engelse alinea, wat het is,
+  links naar website en werkbank, status, wat je ermee kunt, het lagenplaatje, zelf draaien,
+  waar staat wat, verder lezen. De statuskolom per gebied is vervallen: die dateerde van
+  30 september en klopte op meerdere punten niet meer (toegang op beleid, ArchiMate-export).
+- **Ontstaansgeschiedenis** verhuisd naar `historie/README.md`.
+- **`bitemp_register_v06/README.md`** teruggebracht van 1.019 naar 161 regels: wat zit waar,
+  vereisten, starten, testen, van model naar register, beheer, documentatie-index. De oude
+  README staat ongewijzigd in `docs/archief/README-v06-tot-2026-12.md`; hoofdstukken zijn niet
+  over andere documenten verdeeld, omdat `CODEGEN.md`, `OPENAPI.md`, `API_REFERENCE.md` en
+  `DEVLOOP.md` dezelfde stof al uitgebreider bevatten.
+- **Nog open:** de schermafbeelding in de root-README is van juni (oude menubalk) en moet door
+  een actuele vervangen worden; de GitHub-instellingen (beschrijving, website, topics, social
+  preview); afstemming van de pitch met OMNIUM-MARKETING.
+
 ## 8. Oorspronkelijke keuzes
 
 1. **v01–v05:** archief-repo mét tag (aanbevolen), alleen een tag, of toch één map `historie/` in
