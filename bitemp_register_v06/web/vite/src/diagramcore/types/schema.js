@@ -62,6 +62,11 @@
  *   "veld-verwijzing" (16-11) wijst één stap verder: naar een veld van een element in een andere
  *   taal, waarde `{profielId, elementId, veldNaam, uuid?}` (bv. het gegeven van een
  *   DMN-invoergegeven). De uuid is de binding (hernoemen gaat mee), de naam de leesbare kopie.
+ * @property {string[]} [profielen]       - bij datatype "element-verwijzing": alleen elementen uit
+ *   deze profielen (profiel-id in het project, bv. "archimate05"; 03-12, TOGAF)
+ * @property {string[]} [elementTypes]     - bij datatype "element-verwijzing": alleen elementen van
+ *   deze typen (ids in het doelprofiel, bv. ["goal"]); geen ElementType van dit profiel, dus de
+ *   erfenis-expansie raakt ze niet
  * @property {string} [koppelsoort]       - bij datatype "element-verwijzing" of "veld-verwijzing" (15-11): de waarde
  *   is ook een kruisverband van deze soort (bv. "traceert naar"), afgeleid en niet los bewaard.
  *   Zie diagramcore/model/afgeleideKoppelingen.js.

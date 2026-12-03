@@ -446,6 +446,17 @@ export const IconRequirements05 = (p) => (
   </svg>
 );
 
+/** TOGAF: vier gestapelde domeinlagen onder een algemene balk. */
+export const IconTogaf05 = (p) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="3" width="18" height="4" rx="1" />
+    <rect x="3" y="9" width="18" height="4" rx="1" />
+    <rect x="3" y="15" width="5" height="6" rx="1" />
+    <rect x="9.5" y="15" width="5" height="6" rx="1" />
+    <rect x="16" y="15" width="5" height="6" rx="1" />
+  </svg>
+);
+
 /** Business (Eriksson-Penker): de proces-pijl. */
 export const IconBusiness05 = (p) => (
   <svg {...base} {...p}>
