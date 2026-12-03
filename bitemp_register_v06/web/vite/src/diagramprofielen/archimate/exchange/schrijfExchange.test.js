@@ -8,7 +8,7 @@ import { parseExchange } from "./parseExchange.js";
 import { naarCoreModel } from "./naarCoreModel.js";
 import { naarExchangeXml, exchangeTypeVan, RELATIE_NAAR_EXCHANGE } from "./schrijfExchange.js";
 import { ELEMENT_TYPE_MAPPING, RELATIONSHIP_TYPE_MAPPING, mapElementType, mapRelationshipType } from "./typeMapping.js";
-import { registreerArchimateExport } from "./archimateExport.js";
+import { registreerArchimateExport, mappenOnder } from "./archimateExport.js";
 import { getTransformaties, wisTransformaties } from "../../../studio/activities/transformatieRegistry.js";
 
 const fixture = (naam) => fs.readFileSync(new URL(`./fixtures/${naam}`, import.meta.url), "utf8");
@@ -168,5 +168,112 @@ test("de transformatie schrijft één bestand voor de map", async () => {
 
   registreerArchimateExport({ collectMapModel: () => ({}) });
   await assert.rejects(() => getTransformaties("export")[0].run({ bronMap: "leeg" }), /Geen ArchiMate-elementen/);
+  wisTransformaties();
+});
+
+// ── Nesting en mappen (03-12) ──
+
+/** Per view: kind-identifier → ouder-identifier, zoals het in het bestand staat. */
+function nesting(exchange) {
+  const uit = {};
+  const loop = (n, ouder) => {
+    if (ouder) uit[n.identifier] = ouder;
+    n.nodes.forEach((k) => loop(k, n.identifier));
+  };
+  for (const v of Object.values(exchange.views)) v.nodes.forEach((n) => loop(n, null));
+  return uit;
+}
+
+test("nesting: een node binnen een andere staat in die node, met absolute coördinaten; de rondreis geeft dezelfde nesting", () => {
+  const bron = parseExchange(fixture("voorkomens-label-container.xml"), { DOMParser });
+  const terug = parseExchange(naarExchangeXml(naarCoreModel(bron, { importId: "test" })).xml, { DOMParser });
+  assert.deepEqual(nesting(bron), { "component-1": "kader", "component-2": "kader" });
+  assert.deepEqual(nesting(terug), nesting(bron));
+  const kader = Object.values(terug.views)[0].nodes.find((n) => n.identifier === "kader");
+  assert.deepEqual(kader.nodes.map((n) => n.bounds), [{ x: 130, y: 140, w: 180, h: 70 }, { x: 530, y: 140, w: 180, h: 70 }]);
+  // De notitie ligt in de bron los over het kader: dat blijft zo, zolang ze niet verplaatst is.
+  assert.equal(nesting(terug).label, undefined);
+  // Verplaatst binnen het kader: dan telt de plek op het diagram.
+  const core = naarCoreModel(bron, { importId: "test" });
+  const notitie = Object.values(core.diagrams)[0].nodes.find((n) => n.exchange.identifier === "label");
+  notitie.position = { x: 300, y: 320 };
+  assert.equal(nesting(parseExchange(naarExchangeXml(core).xml, { DOMParser })).label, "kader");
+});
+
+test("nesting: de kleinste omvattende node is de ouder; een junction of notitie omvat niets; uit met de optie", () => {
+  const el = (id, type, data = {}) => ({ id, naam: id, elementType: type, data });
+  const model = {
+    elements: { groot: el("groot", "grouping"), midden: el("midden", "app-component"), klein: el("klein", "app-functie"), half: el("half", "data-object"), noot: el("noot", "notitie", { tekst: "x" }), inNoot: el("inNoot", "goal") },
+    diagrams: { d: { id: "d", naam: "D", nodes: [
+      { elementId: "klein", position: { x: 60, y: 60 }, size: { width: 80, height: 40 } },
+      { elementId: "groot", position: { x: 0, y: 0 }, size: { width: 500, height: 300 } },
+      { elementId: "midden", position: { x: 40, y: 40 }, size: { width: 200, height: 120 } },
+      { elementId: "half", position: { x: 450, y: 250 }, size: { width: 100, height: 100 } },
+      { elementId: "noot", position: { x: 600, y: 0 }, size: { width: 300, height: 300 } },
+      { elementId: "inNoot", position: { x: 650, y: 50 }, size: { width: 100, height: 50 } },
+    ], edges: [] } },
+  };
+  const genest = nesting(parseExchange(naarExchangeXml(model).xml, { DOMParser }));
+  assert.deepEqual(genest, { "d-midden": "d-groot", "d-klein": "d-midden" }, "half steekt uit en inNoot ligt in een notitie: beide los");
+  assert.deepEqual(nesting(parseExchange(naarExchangeXml(model, { nesting: false }).xml, { DOMParser })), {});
+});
+
+test("mappen: de map uit een eerdere import gaat terug; voor een view gaat de map van het project voor, voor een element de map uit de import", () => {
+  const eerst = importeer("meerdere-views.xml");
+  const landschap = Object.values(eerst.diagrams).find((d) => d.naam === "Landschap");
+  assert.deepEqual(landschap.exchange.map, ["Architectuur"]);
+  const mappen = (xml) => {
+    const uit = {};
+    const loop = (items, pad) => items.forEach((i) => (i.identifierRef ? (uit[i.identifierRef] = pad.join("/")) : loop(i.items, [...pad, i.labels[0]?.value])));
+    loop(parseExchange(xml, { DOMParser }).organizations, []);
+    return uit;
+  };
+  assert.deepEqual(mappen(naarExchangeXml(eerst).xml), { landschap: "Architectuur" });
+  // Het project zet de view in Views/Overzicht en een element in Applicaties.
+  const app = Object.values(eerst.elements).find((e) => e.naam === "Zaaksysteem");
+  const mapVan = (soort, id) => (soort === "diagram" && id === landschap.id ? ["Views", "Overzicht"] : soort === "element" && id === app.id ? ["Applicaties"] : null);
+  const uit = naarExchangeXml(eerst, { mapVan });
+  assert.deepEqual(mappen(uit.xml), { landschap: "Views/Overzicht", app: "Applicaties" });
+  // En de import leest ze terug als pad.
+  const terug = lees(uit.xml);
+  assert.deepEqual(Object.values(terug.diagrams).find((d) => d.naam === "Landschap").exchange.map, ["Views", "Overzicht"]);
+  assert.deepEqual(Object.values(terug.elements).find((e) => e.naam === "Zaaksysteem").data.exchange.map, ["Applicaties"]);
+  // Het element heeft nu een map uit de import: die blijft, ook als het project het elders zet.
+  assert.equal(mappen(naarExchangeXml(terug, { mapVan: (soort) => (soort === "element" ? ["Elders"] : null) }).xml).app, "Applicaties");
+});
+
+test("de transformatie neemt submappen mee: één bestand, relaties tussen mappen, mappen als organizations", async () => {
+  wisTransformaties();
+  const el = (id, type, extra = {}) => ({ id, naam: id, elementType: type, data: {}, ...extra });
+  const elements = { a: el("a", "business-actor"), b: el("b", "business-rol"), r: el("r", "toewijzing", { naam: "", source: "a", target: "b" }) };
+  const dg = (id, elementId) => ({ id, naam: id, nodes: [{ elementId, position: { x: 0, y: 0 } }], edges: [] });
+  const perMap = { wortel: { elements: { a: elements.a }, diagrams: { d1: dg("d1", "a") } }, sub: { elements: { b: elements.b }, diagrams: { d2: dg("d2", "b") } }, diep: { elements: {}, diagrams: {} } };
+  const staat = {
+    mappen: { wortel: { id: "wortel", naam: "Model", ouderId: null }, sub: { id: "sub", naam: "Rollen", ouderId: "wortel" }, diep: { id: "diep", naam: "Diep", ouderId: "sub" }, elders: { id: "elders", naam: "Elders", ouderId: null } },
+    plaatsing: { "archimate05::d1": "wortel", "archimate05::d2": "sub", "el::archimate05::b": "diep", "archimate05::x": "elders" },
+  };
+  assert.deepEqual([...mappenOnder(staat.mappen, "wortel")], [["wortel", []], ["sub", ["Rollen"]], ["diep", ["Rollen", "Diep"]]]);
+  assert.deepEqual([...mappenOnder(staat.mappen, "wortel", false)], [["wortel", []]]);
+  const geschreven = [];
+  registreerArchimateExport({
+    collectMapModel: (id) => ({ archimate05: perMap[id] }),
+    getModellerenState: () => staat,
+    getProfieltype: () => ({ useStore: { getState: () => ({ elements }) } }),
+    download: (naam, tekst) => geschreven.push(tekst),
+  });
+  const [def] = getTransformaties("export", ["archimate05"]);
+  await def.run({ bronMap: "wortel", mapNaam: "Model" });
+  const met = parseExchange(geschreven[0], { DOMParser });
+  assert.deepEqual(Object.keys(met.elements).sort(), ["a", "b"]);
+  assert.deepEqual(Object.keys(met.relationships), ["r"], "de relatie tussen de twee mappen gaat mee");
+  assert.equal(Object.keys(met.views).length, 2);
+  assert.equal(met.organizations[0].labels[0].value, "Rollen");
+  assert.deepEqual(met.organizations[0].items.map((i) => i.identifierRef || i.labels[0].value), ["Diep", "d2"]);
+  assert.deepEqual(met.organizations[0].items[0].items.map((i) => i.identifierRef), ["b"]);
+
+  await def.run({ bronMap: "wortel", mapNaam: "Model", opties: { submappen: false } });
+  const zonder = parseExchange(geschreven[1], { DOMParser });
+  assert.deepEqual(Object.keys(zonder.elements), ["a"]);
+  assert.deepEqual(zonder.organizations, []);
   wisTransformaties();
 });

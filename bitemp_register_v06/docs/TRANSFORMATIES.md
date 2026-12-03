@@ -2795,10 +2795,33 @@ De terugweg van `parseExchange.js` + `naarCoreModel.js`. Namespace `…/archimat
 - **Niet-negatieve coördinaten**: het schema staat geen negatieve x/y toe. Een view met negatieve
   posities schuift als geheel op; de onderlinge afstanden blijven gelijk.
 
-Niet mee, elk met een melding of bewust: elementtypen die ArchiMate niet kent (superprofiel);
-**nesting in de view** (alle nodes staan naast elkaar met absolute coördinaten: het tekent
-hetzelfde, maar een ander pakket weet niet dat een node in een andere ligt); de mappenstructuur
-(`organizations`); lijnstijlen.
+- **Nesting in de view** (03-12): een node die geheel binnen een andere ligt, staat in het bestand
+  ín die node (de kleinste die hem omvat); coördinaten blijven absoluut. Het model kent geen
+  nesting op het diagram, dus de plek op het diagram bepaalt het. Een notitie of junction omvat
+  niets. Een voorkomen uit een eerdere import dat niet verplaatst is, houdt de nesting uit de bron
+  (de import bewaart `exchange.ouder` op het voorkomen), ook als het daar los over een andere node
+  lag. Optie `nesting` uit schrijft alles naast elkaar.
+- **Mappen** (`organizations`, 03-12). De export neemt de submappen van de bronmap mee (optie
+  `submappen`): één bestand met de inhoud van de map en alles eronder, ook de relaties tussen
+  elementen uit verschillende mappen. Een **view** staat in het bestand in de map van het project
+  waarin het diagram staat (het pad van mapnamen onder de bronmap). Een **element of relatie**
+  staat in de map uit een eerdere import (`exchange.map`) en anders in de map van het project. Die
+  volgorde is bewust: in het project volgt een element zijn diagram en staat het dus altijd in de
+  map van dat diagram, terwijl Archi elementen in eigen mappen ordent; zo blijft de indeling van
+  het bronpakket behouden. Wat direct in de bronmap staat en geen map uit een import heeft, krijgt
+  geen item: het ontvangende pakket zet het in zijn standaardmap.
+- **Mappen bij de import** (optie `mappen`, standaard aan): een view en een element zonder view
+  komen in een submap van de doelmap met de naam uit het bestand (een bestaande submap met die
+  naam wordt hergebruikt). Elementen op een view volgen hun diagram in de boom; hun map uit het
+  bestand blijft bewaard als bronmetadata.
+
+Getoetst op de GEMMA-doelarchitectuur (98 views, 1108 elementen): import → export geeft dezelfde
+nesting (1723 geneste nodes) en dezelfde mappen (2533 verwijzingen) als de bron, en het bestand is
+geldig tegen het schema.
+
+Niet mee, elk met een melding of bewust: elementtypen die ArchiMate niet kent (superprofiel) en
+lijnstijlen. Verplaatst iemand in het project een geïmporteerd element naar een andere map, dan
+schrijft de export nog steeds de map uit de import.
 
 ### 12.2 BPMN 2.0 XML
 

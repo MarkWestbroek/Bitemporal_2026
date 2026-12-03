@@ -14,5 +14,7 @@ registreerArchimateImport({
 
 registreerArchimateExport({
   collectMapModel,
+  getProfieltype,
+  getModellerenState: () => useModellerenStore.getState(),
   download: (naam, tekst) => bewaar(naam, tekst, "application/xml;charset=utf-8"),
 });
