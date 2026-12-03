@@ -84,6 +84,10 @@
      "waarde": "nieuw"
     },
     {
+     "constNaam": "Meldingstatusklaar",
+     "waarde": "klaar"
+    },
+    {
      "constNaam": "Meldingstatusinbehandeling",
      "waarde": "in_behandeling"
     },

@@ -13,7 +13,7 @@ import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzig
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
 const fout = (t) => ({ content: [{ type: "text", text: t }], isError: true });
 
-const STATUS = { nieuw: "nieuw", in_behandeling: "in behandeling", opgelost: "opgelost", afgewezen: "afgewezen", dubbel: "dubbel" };
+const STATUS = { nieuw: "nieuw", klaar: "klaar om op te pakken", in_behandeling: "in behandeling", opgelost: "opgelost", afgewezen: "afgewezen", dubbel: "dubbel" };
 const AFGEROND = new Set(["opgelost", "afgewezen", "dubbel"]);
 const datum = (iso) => (iso ? String(iso).slice(0, 16).replace("T", " ") : "");
 
@@ -107,7 +107,7 @@ ${codeStandTekst()}`);
       type: "object",
       properties: {
         id: { type: "integer" },
-        status: { type: "string", enum: ["nieuw", "in_behandeling", "opgelost", "afgewezen", "dubbel"] },
+        status: { type: "string", enum: ["nieuw", "klaar", "in_behandeling", "opgelost", "afgewezen", "dubbel"], description: "klaar = klaar om op te pakken (vraagt api 0.39.0 of nieuwer)" },
         toelichting: { type: "string", description: "uitleg voor de melder, bv. 'opgelost in 0.20.2'" },
         prioriteit: { type: "string", enum: ["laag", "normaal", "hoog"] },
         behandelaar: { type: "string", description: "gebruikersnaam" },
