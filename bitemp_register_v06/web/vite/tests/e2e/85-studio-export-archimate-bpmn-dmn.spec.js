@@ -66,6 +66,11 @@ test("ArchiMate: de map gaat als Exchange XML naar buiten, met beide views", asy
   expect(tekst.match(/<view /g)).toHaveLength(2);
   // De relatie staat op de eerste view en is op de tweede verborgen: één connection.
   expect(tekst.match(/<connection /g)).toHaveLength(1);
+  // De map uit het bestand werd bij de import een submap; de export schrijft haar terug.
+  // De elementen van de view volgen hun diagram en staan in dezelfde map.
+  const map = tekst.slice(tekst.indexOf("<organizations>"), tekst.indexOf("</organizations>"));
+  expect(map).toContain('<label xml:lang="nl">Architectuur</label>');
+  expect([...map.matchAll(/identifierRef="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(["app", "landschap", "service"]);
   await expect(page.getByText(/Landschap\.xml geschreven: 3 elementen, 1 relaties, 2 views/)).toBeVisible();
 });
 

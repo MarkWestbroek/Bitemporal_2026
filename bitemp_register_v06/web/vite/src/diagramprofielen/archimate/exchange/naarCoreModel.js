@@ -42,8 +42,30 @@ function propertiesVan(concept, exchange) {
   });
 }
 
-function exchangeData(concept, exchange) {
+/**
+ * Per identifier het pad van mapnamen waarin het in het bestand staat (`organizations`): de map
+ * zelf is een item met een label, wat erin staat een item met `identifierRef`.
+ * @returns {Map<string, string[]>}
+ */
+export function mappenUitOrganizations(organizations, taal = "nl") {
+  const uit = new Map();
+  const loop = (items, pad) => {
+    for (const item of items || []) {
+      if (item.identifierRef) {
+        if (pad.length && !uit.has(item.identifierRef)) uit.set(item.identifierRef, pad);
+        continue;
+      }
+      const naam = kiesTaalwaarde(item.labels, taal, "");
+      loop(item.items, naam ? [...pad, naam] : pad);
+    }
+  };
+  loop(organizations, []);
+  return uit;
+}
+
+function exchangeData(concept, exchange, mapVan) {
   return {
+    ...(mapVan?.get(concept.identifier) ? { map: mapVan.get(concept.identifier) } : {}),
     identifier: concept.identifier,
     type: concept.type,
     names: concept.names || [],
@@ -70,6 +92,8 @@ export function naarCoreModel(exchange, opties = {}) {
   const taal = opties.taal || "nl";
   const stijlen = opties.stijlen !== false;
   const diagnostics = [...(exchange.diagnostics || [])];
+  // De map van elk concept gaat mee als bronmetadata (`exchange.map`), zodat een export haar terugschrijft.
+  const mapVan = mappenUitOrganizations(exchange.organizations, taal);
   const elements = {};
   const elementIdMap = new Map();
   const relatieIdMap = new Map();
@@ -94,7 +118,7 @@ export function naarCoreModel(exchange, opties = {}) {
         // ArchiMate `documentation` = de M3-beschrijving (2026-10-12); de
         // meertalige bron blijft in exchange.documentation.
         ...(kiesTaalwaarde(bron.documentation, taal, "") ? { beschrijving: kiesTaalwaarde(bron.documentation, taal, "") } : {}),
-        exchange: exchangeData(bron, exchange),
+        exchange: exchangeData(bron, exchange, mapVan),
       },
     };
   }
@@ -128,7 +152,7 @@ export function naarCoreModel(exchange, opties = {}) {
         ...(elementType === "toegang" && toegang ? { toegang } : {}),
         ...(elementType === "beinvloeding" && bron.attributes?.modifier ? { invloed: bron.attributes.modifier } : {}),
         ...(kiesTaalwaarde(bron.documentation, taal, "") ? { beschrijving: kiesTaalwaarde(bron.documentation, taal, "") } : {}),
-        exchange: exchangeData(bron, exchange),
+        exchange: exchangeData(bron, exchange, mapVan),
       },
     };
   }
@@ -142,7 +166,7 @@ export function naarCoreModel(exchange, opties = {}) {
     // Het Exchange-formaat geeft elke node zijn plek op de view, ook een geneste (absoluut, niet
     // relatief aan de ouder). Getoetst op de GEMMA-doelarchitectuur uit Archi (03-12): alle 1723
     // geneste nodes liggen met hun eigen coördinaten binnen hun ouder.
-    const voegNodeToe = (node) => {
+    const voegNodeToe = (node, ouder = "") => {
       const positie = { x: node.bounds?.x || 0, y: node.bounds?.y || 0 };
       const nodeId = viewObjectId(importId, view.identifier, "node", node.identifier);
       let elementId = node.elementRef ? elementIdMap.get(node.elementRef) : null;
@@ -162,12 +186,14 @@ export function naarCoreModel(exchange, opties = {}) {
           const kleur = kleurNaarHex(node.style.fillColor);
           if (kleur && !elements[elementId].data.kleur) elements[elementId].data.kleur = kleur;
         }
-        diagramNodes.push({ nodeId, elementId, position: positie, ...(node.bounds?.w && node.bounds?.h ? { size: { width: node.bounds.w, height: node.bounds.h } } : {}), exchange: { identifier: node.identifier, type: node.type, style: node.style, raw: node.raw } });
+        diagramNodes.push({ nodeId, elementId, position: positie, ...(node.bounds?.w && node.bounds?.h ? { size: { width: node.bounds.w, height: node.bounds.h } } : {}), exchange: { identifier: node.identifier, type: node.type, style: node.style, raw: node.raw, ouder } });
         nodeInfo.set(node.identifier, { nodeId, elementId });
         gevisualiseerdeElementen.add(elementId);
         voegPresentatieDiagnostics(diagnostics, view.identifier, node);
       }
-      node.nodes.forEach((kind) => voegNodeToe(kind));
+      // `ouder` op het voorkomen: in welke node het in de bron stond ("" = los op de view). De export
+      // schrijft dat terug zolang het voorkomen niet verplaatst is.
+      node.nodes.forEach((kind) => voegNodeToe(kind, node.identifier));
     };
     view.nodes.forEach((node) => voegNodeToe(node));
 
@@ -228,7 +254,7 @@ export function naarCoreModel(exchange, opties = {}) {
       edges: [],
       ...(Object.keys(connectorVoorkomens).length ? { connectorVoorkomens } : {}),
       ...(verborgenConnectoren.length ? { verborgenConnectoren } : {}),
-      exchange: { identifier: view.identifier, names: view.names, documentation: view.documentation },
+      exchange: { identifier: view.identifier, names: view.names, documentation: view.documentation, ...(mapVan.get(view.identifier) ? { map: mapVan.get(view.identifier) } : {}) },
     };
   }
 
