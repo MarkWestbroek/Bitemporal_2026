@@ -8,6 +8,30 @@
 
 ---
 
+## api 0.38.0 (2026-12-03): Studio-voorkeuren per account
+
+Akkoord Mark 03-12. Op verzoek van OMNIUM-UI (plan *Profielsets*, §5.5, stap 3). Alleen de api; een
+devloop-image volgt met studio 0.54.0.
+
+Schemawijziging: **ja, vanzelf bij de opstart** (nieuwe plumbing-tabel `gebruiker_voorkeuren` met
+verwijzing naar `gebruiker`, en kolom `voorkeuren` op `gebruiker_uitnodiging`). Rebuild uit het
+Studio-project: **nee**. Andere stap: **nee**.
+
+- **Eén vrij JSON-object met Studio-voorkeuren per account** (`gebruikers/voorkeuren.go`), nu met
+  de sleutel `profielkeuze` (`sets`, `aan`, `uit`). Een voorinstelling, geen beperking: geen
+  rechten, elke rol zet zijn eigen voorkeuren.
+- `GET /api/auth/me` en `GET /api/auth/status` geven `voorkeuren` (altijd een object).
+- `PUT /api/auth/voorkeuren` (ingelogd) en `PUT /api/gebruikers/:id/voorkeuren` (beheerder), beide
+  met `{"voorkeuren": {…}}`; een leeg object wist. `GET /api/gebruikers` toont ze per gebruiker.
+- `POST /api/gebruikers/uitnodigingen` neemt `voorkeuren` aan; ze gaan mee naar het account dat
+  uit de uitnodiging ontstaat.
+- Begrensd op vorm en omvang (16 kB), niet op bestaande talen. Op een centrale heeft
+  `naam@instantie` geen voorkeuren (`{}`, PUT 409 `geen_account`).
+
+Zie `docs/AUTH_DEVELOPER_GUIDE.md` §11 *Studio-voorkeuren per account*.
+
+---
+
 ## studio 0.52.0 (2026-12-01)
 
 Akkoord Mark 01-12 ("wacht even op TRANSFORMATIES en breng daarna uit als 0.52.0"). Api blijft

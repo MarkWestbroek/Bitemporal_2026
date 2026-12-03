@@ -117,6 +117,14 @@ Voor stap 2 is nodig (werk voor BACKEND):
 De server controleert de inhoud niet op bestaande talen: het is een voorkeur, en de Studio negeert
 wat ze niet kent.
 
+**Gebouwd door BACKEND op 03-12** (uitgebracht als api 0.38.0). Het
+veld heet overal `voorkeuren` en is altijd een object. Zetten gaat met `{"voorkeuren": {…}}` op
+`PUT /api/auth/voorkeuren` (zelf) of `PUT /api/gebruikers/:id/voorkeuren` (beheerder); `me`,
+`status` en `GET /api/gebruikers` geven het terug; de uitnodiging neemt het mee. Aanmaken gaat
+via het register en neemt geen voorkeuren aan: de Studio zet ze direct daarna, zoals het
+wachtwoord. Bewerken is dezelfde PUT. Contract en grenzen: `AUTH_DEVELOPER_GUIDE.md` §11
+*Studio-voorkeuren per account*.
+
 Op een centrale: een gebruiker `naam@instantie` is daar geen account. Zijn voorkeuren komen van
 zijn eigen instantie; de centrale bewaart er niets over.
 

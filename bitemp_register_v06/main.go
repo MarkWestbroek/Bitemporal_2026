@@ -335,6 +335,9 @@ func NewRouter() *gin.Engine {
 		auth.POST("/tokens", middleware.RequireAuth(), gebruikers.TokenMakenHandler())
 		auth.DELETE("/tokens/:id", middleware.RequireAuth(), gebruikers.TokenIntrekkenHandler())
 		auth.POST("/logout", handlers.LogoutHandler())
+		// Studio-voorkeuren per account (gebruikers/voorkeuren.go): in /me en /status, en zelf zetten.
+		handlers.EigenVoorkeuren = gebruikers.VoorkeurenVoorClaims
+		auth.PUT("/voorkeuren", middleware.RequireAuth(), gebruikers.EigenVoorkeurenHandler())
 		auth.GET("/me", handlers.MeHandler())
 		auth.GET("/status", handlers.AuthStatusHandler())
 	}
@@ -399,6 +402,8 @@ func NewRouter() *gin.Engine {
 	// Naar de centrale (gebruikers/centraal.go; plan 2026-11-30 Centrale server, stap 3): de
 	// beheerder geeft de permissie, de gebruiker haalt er een kort geldig instantiebewijs mee.
 	router.PUT("/api/gebruikers/:id/centraal", admin, gebruikers.ZetCentraalHandler())
+	// Studio-voorkeuren voorinstellen voor een ander (gebruikers/voorkeuren.go).
+	router.PUT("/api/gebruikers/:id/voorkeuren", admin, gebruikers.ZetVoorkeurenHandler())
 	router.GET("/api/centraal/toegang", middleware.RequireAuth(), gebruikers.CentraalToegangHandler())
 	router.POST("/api/centraal/bewijs", middleware.RequireAuth(), gebruikers.CentraalBewijsHandler())
 	// Op de centrale: welke instanties zij vertrouwt (zonder sleutels), voor het beheer in de Studio.

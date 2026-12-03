@@ -19,12 +19,13 @@ package gebruikers
 //
 // Routes (main.go):
 //   GET    /api/gebruikers/uitnodigingen          beheerder: lijst + of uitnodigen aan staat
-//   POST   /api/gebruikers/uitnodigingen          beheerder: {email, weergavenaam, rol, projecten, dagen}
+//   POST   /api/gebruikers/uitnodigingen          beheerder: {email, weergavenaam, rol, projecten, dagen, voorkeuren}
 //   DELETE /api/gebruikers/uitnodigingen/:id      beheerder: intrekken
 //   GET    /api/uitnodiging/:token                openbaar: wat de uitnodiging inhoudt
 //   POST   /api/uitnodiging/:token/accepteer      openbaar: {gebruikersnaam, wachtwoord}
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -79,6 +80,8 @@ type uitnodigingInvoer struct {
 	Dagen        int                  `json:"dagen"`
 	// Gebruikersnaam (optioneel, 29-11): legt de naam vast; de genodigde kiest dan zelf niets.
 	Gebruikersnaam string `json:"gebruikersnaam"`
+	// Voorkeuren (optioneel, 02-12): Studio-voorkeuren voor het nieuwe account (voorkeuren.go).
+	Voorkeuren json.RawMessage `json:"voorkeuren"`
 }
 
 // valideerUitnodiging controleert de invoer; lege string = goed. Zuiver (testbaar); of de
@@ -116,6 +119,11 @@ func valideerUitnodiging(in *uitnodigingInvoer) string {
 		}
 		gezien[p.ID] = true
 	}
+	v, msg := valideerVoorkeuren(in.Voorkeuren)
+	if msg != "" {
+		return msg
+	}
+	in.Voorkeuren = v
 	return ""
 }
 
@@ -261,8 +269,13 @@ func UitnodigingMakenHandler() gin.HandlerFunc {
 			door = claims.Gebruikersnaam
 		}
 		nu := time.Now()
+		var voorkeuren json.RawMessage // `{}` bewaren we niet: geen voorkeuren = geen kolomwaarde
+		if !bytes.Equal(in.Voorkeuren, legeVoorkeuren) {
+			voorkeuren = in.Voorkeuren
+		}
 		u := &model.GebruikerUitnodiging{
-			Email: in.Email, Weergavenaam: in.Weergavenaam, Rol: in.Rol, Projecten: projecten,
+			Voorkeuren: voorkeuren,
+			Email:      in.Email, Weergavenaam: in.Weergavenaam, Rol: in.Rol, Projecten: projecten,
 			VasteGebruikersnaam: in.Gebruikersnaam, TokenHash: hash, Aangemaakt: nu, AangemaaktDoor: door, Verloopt: nu.Add(time.Duration(in.Dagen) * 24 * time.Hour),
 		}
 		if _, err := handlers.DB.NewInsert().Model(u).Exec(ctx); err != nil {
@@ -469,6 +482,14 @@ func UitnodigingAccepterenHandler() gin.HandlerFunc {
 			fmt.Printf("WARN: uitnodiging %d: wachtwoord zetten mislukt: %v\n", u.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Account aangemaakt, maar het wachtwoord zetten mislukte; vraag de beheerder."})
 			return
+		}
+		// Voorinstelling van de beheerder; mislukt het, dan begint het account zonder (alle talen).
+		if len(u.Voorkeuren) > 0 {
+			if v, msg := valideerVoorkeuren(u.Voorkeuren); msg != "" {
+				fmt.Printf("WARN: uitnodiging %d: voorkeuren overgeslagen: %s\n", u.ID, msg)
+			} else if err := ZetVoorkeuren(ctx, id, v, "uitnodiging "+strconv.FormatInt(u.ID, 10)); err != nil {
+				fmt.Printf("WARN: uitnodiging %d: voorkeuren zetten mislukt: %v\n", u.ID, err)
+			}
 		}
 		var projecten []UitnodigingProject
 		_ = json.Unmarshal(u.Projecten, &projecten)

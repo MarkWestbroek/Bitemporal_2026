@@ -48,7 +48,7 @@ func hernoemOudeGebruikerTabel(ctx context.Context, db bun.IDB) error {
 	return nil
 }
 
-// maakGebruikerInlogTabel maakt gebruiker_inlog en gebruiker_centraal aan, elk met een
+// maakGebruikerInlogTabel maakt gebruiker_inlog, gebruiker_centraal en gebruiker_voorkeuren aan, elk met een
 // verwijzing naar de hub.
 func maakGebruikerInlogTabel(ctx context.Context, db bun.IDB) error {
 	if _, err := db.NewCreateTable().Model((*model.GebruikerInlog)(nil)).IfNotExists().Exec(ctx); err != nil {
@@ -74,6 +74,21 @@ func maakGebruikerInlogTabel(ctx context.Context, db bun.IDB) error {
 		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gebruiker_centraal_gebruiker_fk') THEN
 			DELETE FROM gebruiker_centraal WHERE gebruiker_id NOT IN (SELECT id FROM gebruiker);
 			ALTER TABLE gebruiker_centraal ADD CONSTRAINT gebruiker_centraal_gebruiker_fk
+				FOREIGN KEY (gebruiker_id) REFERENCES gebruiker(id);
+		END IF;
+	END $$;`)
+	if err != nil {
+		return err
+	}
+	// Studio-voorkeuren per account (gebruikers/voorkeuren.go); zelfde vorm en dezelfde opruiming
+	// na een herbouw van de hub: een ander met hetzelfde nummer erft geen voorkeuren.
+	if _, err := db.NewCreateTable().Model((*model.GebruikerVoorkeuren)(nil)).IfNotExists().Exec(ctx); err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `DO $$ BEGIN
+		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gebruiker_voorkeuren_gebruiker_fk') THEN
+			DELETE FROM gebruiker_voorkeuren WHERE gebruiker_id NOT IN (SELECT id FROM gebruiker);
+			ALTER TABLE gebruiker_voorkeuren ADD CONSTRAINT gebruiker_voorkeuren_gebruiker_fk
 				FOREIGN KEY (gebruiker_id) REFERENCES gebruiker(id);
 		END IF;
 	END $$;`)
