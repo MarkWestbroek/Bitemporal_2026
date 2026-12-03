@@ -1,6 +1,6 @@
 # Replay-mapping voor CG Portfolio Intake
 
-Deze notitie beschrijft hoe [Intake Portfolio Common Ground 1.json](docs/ontwerpgedachten/CG%20PF/Intake%20Portfolio%20Common%20Ground%201.json) als bron wordt gebruikt voor een draft replay-bestand tegen het CG-model.
+Deze notitie beschrijft hoe [Intake Portfolio Common Ground 1.json](Intake%20Portfolio%20Common%20Ground%201.json) als bron wordt gebruikt voor een draft replay-bestand tegen het CG-model.
 
 **Huidige modelversie:** CG v0.5.9.3 (`docs/ontwerpgedachten/CG PF/CG v0.5.9.3.json`).
 
@@ -37,7 +37,7 @@ Deze notitie beschrijft hoe [Intake Portfolio Common Ground 1.json](docs/ontwerp
 
 ## Generator
 
-De draft replay wordt gegenereerd met [scripts/maak_cgpf_portfolio_replay.py](scripts/maak_cgpf_portfolio_replay.py).
+De draft replay wordt gegenereerd met [scripts/maak_cgpf_portfolio_replay.py](../../scripts/maak_cgpf_portfolio_replay.py).
 
 Voorbeeld:
 

@@ -34,7 +34,7 @@ Bij het importeren van een van deze bestanden in de IDE
 ## Tests
 
 De pure logica is gedekt door
-[`src/umleditor/import/rawuml.test.js`](../web/vite/src/umleditor/import/rawuml.test.js)
+[`src/umleditor/import/rawuml.test.js`](../../web/vite/src/umleditor/import/rawuml.test.js)
 (zie tests `detecteerOrphans:` en `pasOrphanActiesToe:`).
 
 Deze bestanden zijn voor **handmatige UI-validatie** van de dialoog.

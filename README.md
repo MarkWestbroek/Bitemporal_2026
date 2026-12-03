@@ -54,31 +54,70 @@ in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
 | **Open standaarden in en uit** | Import en export in het uitwisselformaat van de standaard zelf: ArchiMate Model Exchange, BPMN 2.0 XML, DMN XML, OpenAPI, GraphQL SDL, SHACL (Turtle) en ODRL (JSON-LD). De terugreis via pakketten als Archi is nog niet in die pakketten zelf beproefd. |
 | **Koppelingen** | Een render-API die diagrammen als SVG levert, en een MCP-server waarmee een AI-assistent modellen kan lezen en bewerken. |
 
-## Eén model als verbindende laag
+## Hoe het werkt
 
-Omnium werkt op vier niveaus. De **modeltalen** (zoals UML of BPMN) zijn zelf beschreven in een
-metametamodel, zodat één diagrammotor ze allemaal tekent. Een **model** in de canonieke taal is de
-bron voor het register; de **gegevens** in dat register zijn het laagste niveau.
+### Het algemene mechanisme: talen, modellen en afbeeldingen
+
+Omnium kent vier niveaus. Het **metametamodel** legt vast hoe je een modeltaal beschrijft. Een
+**modeltaal** (UML, BPMN, ArchiMate, …) is zo'n beschrijving, en daardoor tekent één diagrammotor
+ze allemaal. Een **model** is wat jij in zo'n taal maakt. De **gegevens** in een register dat een
+model uitvoert, zijn het laagste niveau.
+
+Alles wat een model binnenbrengt, omzet of naar buiten brengt, is hetzelfde soort stap: een
+afbeelding tussen twee talen.
+
+```mermaid
+flowchart TB
+    Bron["Extern formaat<br/>ArchiMate Exchange · BPMN XML · DMN XML<br/>OpenAPI · Turtle · Mermaid"]
+    A["Model in taal A"]
+    B["Model in taal B"]
+    Doel["Extern formaat of andere uitvoer<br/>XML · JSON · Turtle · code · configuratie"]
+    Talen["Modeltalen<br/>UML · MIM · ArchiMate · BPMN · DMN · OpenAPI · meer"]
+    MMM["Metametamodel"]
+
+    Bron -->|import| A
+    A -->|transformatie| B
+    B -->|export| Doel
+    MMM -.->|beschrijft| Talen
+    Talen -.->|taal van| A
+    Talen -.->|taal van| B
+```
+
+- **Import** leest een extern formaat in als model, in de taal die bij dat formaat hoort.
+- **Transformatie** maakt van een model in de ene taal een model in een andere, bijvoorbeeld van
+  OpenAPI naar het canonieke gegevensmodel of van het canonieke model naar SHACL. De verbanden
+  tussen bron en doel blijven bewaard, zodat je kunt nagaan wat waaruit is voortgekomen.
+- **Export** schrijft een model weg, in het uitwisselformaat van de standaard of als iets anders
+  dat uit het model volgt.
+
+Een nieuwe taal of een nieuw formaat toevoegen is daardoor een beschrijving plus een afbeelding,
+geen aanpassing van de motor. Zie [transformaties](bitemp_register_v06/docs/TRANSFORMATIES.md).
+
+### Een bijzonder geval: van canoniek model naar draaiend register
+
+Het **canonieke model** is de taal voor gegevens: entiteiten, gegevenselementen, relaties,
+referentielijsten en de twee tijdassen. De keten van dat model naar een draaiend register is een
+toepassing van hetzelfde mechanisme, met als uitvoer geen bestand maar een werkende dienst.
 
 ```mermaid
 flowchart LR
-	MMM[Metametamodel] --> Profielen[Modeltalen]
-	Profielen --> Canoniek[Canoniek model]
-	Profielen --> Overige[UML · ArchiMate · BPMN · DMN · meer]
-
-	Canoniek --> Registry[MetaRegistry en V3 JSON]
-	Registry --> Opslag[(Bitemporeel register)]
-	Registry --> REST[REST + OpenAPI 3.1]
-	Registry --> GraphQL[GraphQL]
-	Registry --> DMN[DMN input/output]
-	Registry --> BPMN[BPMN-berichten]
-	Registry --> Forms[Formulieren]
-	Registry --> Viz[Diagrammen en visualisaties]
+    Canoniek["Canoniek model"] -->|"publiceren en genereren"| Registry["MetaRegistry en V3 JSON"]
+    Registry --> Opslag[("Bitemporeel register")]
+    Registry --> REST["REST + OpenAPI 3.1"]
+    Registry --> GraphQL["GraphQL"]
+    Registry --> Forms["Formulieren"]
+    Registry --> DMN["Invoer en uitvoer van DMN-beslissingen"]
+    Registry --> BPMN["Gegevens in BPMN-berichten"]
+    Registry --> Viz["Diagrammen en visualisaties"]
 ```
 
 V3 JSON is het uitwisselformaat van het canonieke model. In de draaiende applicatie is de
 **MetaRegistry** de bron voor typen en hun gedrag: routes, GraphQL, OpenAPI, codegeneratie en de
 frontend lezen uit dezelfde metadata.
+
+Proces- en beslismodellen volgen dezelfde weg met een ander eindpunt: BPMN-processen,
+DMN-beslistabellen en formulieren worden geëxporteerd en uitgerold naar een zaak- en
+procesplatform, waar ze draaien.
 
 ## Zelf draaien
 
