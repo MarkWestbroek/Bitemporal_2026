@@ -184,7 +184,7 @@ dat, en forceert `git branch -D` het (met opzet).
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
 - Backend: **`api/v0.40.0`** (2026-12-04: weergavenaam van een account wijzigen: `PUT /api/gebruikers/:id/weergavenaam`
   en `PUT /api/auth/weergavenaam`, `weergavenaam` in `/api/auth/me` en `/status`; vervaldatum in de uitnodigingsmail
-  in Nederlandse tijd; geen schemawijziging; devloop-image 0.43.0 met studio 0.55.0), na **`api/v0.39.0`** (2026-12-03: meldingstatus `klaar` (klaar om op te pakken); `GET /api/meldingen` geeft
+  in Nederlandse tijd; configuratiemodel met dashboardweergave `grafiek` (vijf kolommen vanzelf bij de opstart)), na **`api/v0.39.0`** (2026-12-03: meldingstatus `klaar` (klaar om op te pakken); `GET /api/meldingen` geeft
   `statussen` uit het model, `PUT …/behandeling` toetst daartegen; geen schemawijziging; devloop-image 0.42.0
   met studio 0.55.0), na **`api/v0.38.0`** (2026-12-03: Studio-voorkeuren per account: tabel `gebruiker_voorkeuren`,
   `voorkeuren` in `/api/auth/me` en `/status`, `PUT /api/auth/voorkeuren`, `PUT /api/gebruikers/:id/voorkeuren`,

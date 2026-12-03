@@ -13,7 +13,10 @@
 Op verzoek van Mark via OMNIUM-MAIL (04-12): de uitnodigingsmail noemt de uitnodiger bij de
 weergavenaam, maar die was nergens te wijzigen. Branch `feat/weergavenaam-wijzigen`.
 
-Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+Schemawijziging: **ja, vanzelf bij de opstart** (vijf optionele kolommen op
+`dashboarddefinitie_dashboarddefinitietegel_data`, uit de dashboardgrafiek, zie hieronder; de
+weergavenaam zelf vraagt geen schemawijziging). Rebuild uit het Studio-project: **nee**. Andere
+stap: **nee**.
 
 - **Weergavenaam van een account wijzigen** (`gebruikers/weergavenaam.go`):
   `PUT /api/gebruikers/:id/weergavenaam` (beheerder) en `PUT /api/auth/weergavenaam` (het eigen
@@ -26,6 +29,13 @@ Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: 
   altijd "januari" en stond in UTC; nu een Nederlandse datum in Nederlandse tijd
   (`datumTijdNL`, tijdzonedatabase meegebakken). De uitnodiger staat er met de weergavenaam,
   met de gebruikersnaam als terugval.
+
+- **Ook in deze image** (werk van een andere sessie dat sinds api 0.39.0 op main kwam, d24e0c3c):
+  het configuratiemodel kent de dashboardweergave `grafiek` met de enums `DashboardGrafieksoort`
+  en `DashboardAggregatie` en vijf optionele velden op `DashboarddefinitieTegel` (grafieksoort,
+  categorie, meetwaarde, aggregatie, reeks). De kolommen komen er bij de opstart vanzelf bij
+  (gezien op app, 04-12). De pagina die de grafiek tekent zit in de Studio-frontend en komt met
+  een volgende Studio-release.
 
 Zie `docs/AUTH_DEVELOPER_GUIDE.md` §Weergavenaam wijzigen. Getest: `go test ./...`,
 `TestGebruikerWeergavenaam` en de hele integratiesuite op een verse database.
