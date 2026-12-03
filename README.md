@@ -58,29 +58,40 @@ in het uitwisselformaat van hun eigen standaard naar binnen en naar buiten.
 
 ### Het algemene mechanisme: talen, modellen en afbeeldingen
 
-Omnium kent vier niveaus. Het **metametamodel** legt vast hoe je een modeltaal beschrijft. Een
-**modeltaal** (UML, BPMN, ArchiMate, …) is zo'n beschrijving, en daardoor tekent één diagrammotor
-ze allemaal. Een **model** is wat jij in zo'n taal maakt. De **gegevens** in een register dat een
-model uitvoert, zijn het laagste niveau.
+Het plaatje hieronder is een kruis. **Van boven naar beneden** lopen de vier niveaus waarop
+Omnium werkt: het metametamodel legt vast hoe je een modeltaal beschrijft, een modeltaal (UML,
+BPMN, ArchiMate, …) is zo'n beschrijving, een model is wat jij in die taal maakt, en de gegevens
+in een register dat een model uitvoert zijn het laagste niveau. Omdat elke taal op dezelfde
+manier beschreven is, tekent één diagrammotor ze allemaal.
 
-Alles wat een model binnenbrengt, omzet of naar buiten brengt, is hetzelfde soort stap: een
+**Van links naar rechts**, op het niveau van de modellen, loopt wat er met een model gebeurt:
+het komt binnen, wordt omgezet en gaat naar buiten. Dat zijn drie keer hetzelfde soort stap: een
 afbeelding tussen twee talen.
 
 ```mermaid
 flowchart TB
-    Bron["Extern formaat<br/>ArchiMate Exchange · BPMN XML · DMN XML<br/>OpenAPI · Turtle · Mermaid"]
-    A["Model in taal A"]
-    B["Model in taal B"]
-    Doel["Extern formaat of andere uitvoer<br/>XML · JSON · Turtle · code · configuratie"]
-    Talen["Modeltalen<br/>UML · MIM · ArchiMate · BPMN · DMN · OpenAPI · meer"]
-    MMM["Metametamodel"]
-
-    Bron -->|import| A
-    A -->|transformatie| B
-    B -->|export| Doel
-    MMM -.->|beschrijft| Talen
-    Talen -.->|taal van| A
-    Talen -.->|taal van| B
+    subgraph M3["M3 · metametamodel"]
+        MMM["Hoe je een modeltaal beschrijft"]
+    end
+    subgraph M2["M2 · modeltalen"]
+        Talen["UML · MIM · ArchiMate · BPMN · DMN · OpenAPI · meer"]
+    end
+    subgraph M1["M1 · modellen"]
+        direction LR
+        Bron["Extern formaat<br/>ArchiMate Exchange · BPMN XML<br/>DMN XML · OpenAPI · Turtle"]
+        A["Model<br/>in taal A"]
+        B["Model<br/>in taal B"]
+        Doel["Extern formaat<br/>of andere uitvoer<br/>XML · JSON · Turtle · code"]
+        Bron -->|import| A
+        A -->|transformatie| B
+        B -->|export| Doel
+    end
+    subgraph M0["M0 · gegevens"]
+        Data["Wat er in een register staat dat een model uitvoert"]
+    end
+    M3 -->|beschrijft| M2
+    M2 -->|taal van| M1
+    M1 -->|uitgevoerd als| M0
 ```
 
 - **Import** leest een extern formaat in als model, in de taal die bij dat formaat hoort.
