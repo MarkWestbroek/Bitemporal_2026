@@ -36,6 +36,7 @@ import activityActivity from "./activityActivity";
 import bpmnMotorActivity from "./bpmnMotorActivity";
 import simulatieActivity from "./simulatieActivity";
 import archimateActivity from "./archimateActivity";
+import archimate4Activity from "./archimate4Activity";
 import sequenceActivity from "./sequenceActivity";
 import erdActivity from "./erdActivity";
 import sysmlActivity from "./sysmlActivity";
@@ -133,6 +134,7 @@ registreerActiviteiten([
   activityActivity, // "Activity" — acties/fork/pins/partities (preview)
   bpmnMotorActivity, // "BPMN" — eigen motor: events/gateways/boundary (preview)
   archimateActivity, // "ArchiMate" — vier lagen, elf relaties (preview)
+  archimate4Activity, // "ArchiMate 4" — 42 concepten, 3.2-typen als specialisatie, multipliciteit (preview)
   togafActivity, // "TOGAF" — Enterprise Metamodel; overeenkomst met ArchiMate als kruisverband (preview)
   sequenceActivity, // "Sequence" — levenslijnen op het rand-primitief (preview)
   m3ProfielActivity, // "Profiel (M3)" — een profiel (M2) als model in het M3, voor het sidecar-project (PROF-1)

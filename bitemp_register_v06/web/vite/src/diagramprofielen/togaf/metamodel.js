@@ -78,7 +78,9 @@ export const ENTITEITEN = [
 ];
 
 /**
- * TOGAF-entiteit → ArchiMate-typen (archimate05) waar "komt overeen met" naar mag wijzen.
+ * TOGAF-entiteit → ArchiMate-typen waar "komt overeen met" naar mag wijzen. De ids gelden voor
+ * 3.2 (archimate05) en voor ArchiMate 4 (archimate4, dat de 3.2-ids als specialisatie kent); de
+ * generieke concepten van 4 (service, proces, functie, event, rol, collaboratie) staan erbij.
  * Geen vermelding = geen beperking (geen duidelijke tegenhanger in ArchiMate: Assumption,
  * Business Rule, Measure, Control, Service Quality, Logical Data Component).
  * @type {Record<string, string[]>}
@@ -96,22 +98,22 @@ export const ARCHIMATE = {
   objective: ["goal", "outcome"],
   "course-of-action": ["koers"],
   product: ["product"],
-  "organization-unit": ["business-actor", "business-collaboratie"],
+  "organization-unit": ["business-actor", "business-collaboratie", "collaboratie"],
   "business-capability": ["capability"],
   "value-stream": ["waardestroom"],
   "business-information": ["business-object"],
-  function: ["business-functie"],
-  actor: ["business-actor", "business-rol"],
-  process: ["business-proces"],
-  event: ["business-event"],
+  function: ["business-functie", "functie"],
+  actor: ["business-actor", "business-rol", "rol"],
+  process: ["business-proces", "proces"],
+  event: ["business-event", "event"],
   contract: ["contract"],
-  "business-service": ["business-service"],
+  "business-service": ["business-service", "service"],
   "data-entity": ["data-object", "business-object"],
   "physical-data-component": ["artifact"],
-  "application-service": ["app-service"],
+  "application-service": ["app-service", "service"],
   "logical-application-component": ["app-component"],
   "physical-application-component": ["app-component", "artifact"],
-  "technology-service": ["tech-service"],
+  "technology-service": ["tech-service", "service"],
   "logical-technology-component": ["node", "systeemsoftware"],
   "physical-technology-component": ["node", "device", "systeemsoftware", "equipment"],
 };

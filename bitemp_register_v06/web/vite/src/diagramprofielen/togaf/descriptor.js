@@ -6,7 +6,7 @@
  *  - elke entiteit een klassevak in de kleur van zijn domein, met facet `domein` (algemeen,
  *    business, data, applicatie, technologie) en een taakbalkgroep per domein;
  *  - het abstracte `togaf-entiteit` draagt "komt overeen met": een element-verwijzing naar een
- *    element in een ArchiMate-model (archimate05) met koppelsoort "komt overeen met", dus een
+ *    element in een ArchiMate-model (archimate05 of archimate4) met koppelsoort "komt overeen met", dus een
  *    afgeleid kruisverband. Per entiteit beperkt tot de passende ArchiMate-typen;
  *  - elke genoemde associatie een eigen relatiesoort ("creates", "influences", …) met een
  *    verbindingsregel per paar uit het metamodel, de naam als label op de lijn;
@@ -22,8 +22,9 @@ import { DOMEINEN, DOMEIN_KLEUR, ENTITEITEN, ARCHIMATE, RELATIES, REALISATIES, A
 
 export const TOGAF_ID = "togaf";
 
-/** De ArchiMate-profiel-id in een project (render-svc/studioProfielen.js). */
+/** De ArchiMate-profielen in een project (render-svc/studioProfielen.js): 3.2 en 4. */
 export const ARCHIMATE_PROFIEL = "archimate05";
+export const ARCHIMATE_PROFIELEN = [ARCHIMATE_PROFIEL, "archimate4"];
 
 /** Koppelsoort van het kruisverband naar ArchiMate. */
 export const KOPPELSOORT = "komt overeen met";
@@ -46,7 +47,7 @@ const overeenkomst = (elementTypes) => ({
   key: "archimate",
   label: "komt overeen met (ArchiMate)",
   datatype: "element-verwijzing",
-  profielen: [ARCHIMATE_PROFIEL],
+  profielen: ARCHIMATE_PROFIELEN,
   ...(elementTypes ? { elementTypes } : {}),
   koppelsoort: KOPPELSOORT,
 });
@@ -133,7 +134,9 @@ export const elementTypes = [
 export const togafDiagramType = {
   id: TOGAF_ID,
   label: "TOGAF",
-  versie: "1.0.0",
+  // 1.1.0 (03-12): "komt overeen met" wijst ook naar een ArchiMate 4-model, met de generieke
+  // concepten (service, proces, functie, event, rol, collaboratie) erbij.
+  versie: "1.1.0",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   meerdereVoorkomens: true,
