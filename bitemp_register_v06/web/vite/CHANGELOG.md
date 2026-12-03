@@ -7,7 +7,14 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.55.0] — 2026-12-03
 ### Toegevoegd
+- **Profiel TOGAF** (03-12, M2): het TOGAF Enterprise Metamodel als taal (`togaf05`): 36 entiteiten in vijf
+  domeinen en de relaties uit het metamodel, met per relatie precies de toegestane paren. Los van ArchiMate;
+  elke entiteit heeft *komt overeen met (ArchiMate)*, een verwijzing naar een passend ArchiMate-element, die
+  als afgeleid kruisverband telt. Het M3 beschrijft daarvoor `profielen` en `elementTypes` op een eigenschap
+  (Profiel-ontwerp 1.2.0). De taal staat in de set *Architectuur*.
 - **Meldingen-overzicht voor de beheerder** (03-12, BACKLOG HELP-5): onderin de activiteitenbalk staat voor de
   beheerder een knop met het aantal openstaande meldingen. Het overzicht is een tabel met tellers per status,
   filter op status en soort, zoeken en sorteren op de kolomkoppen; een rij klapt open om te reageren en te
