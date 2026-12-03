@@ -8,7 +8,7 @@ In bitemporele registratie bestaan twee tijdslijnen:
 
 1. **Formele tijd** (registratietijd) — _wanneer_ is iets geregistreerd in het register?
    Uitgewerkt via `registratie.tijdstip`, `wijziging`, `opvoer` en `afvoer`.
-   Zie ook [tijdreizen.md](../tijdreizen.md) voor de formele tijdreisqueries.
+   Zie ook [tijdreizen.md](../../historie/hrv4-sql/postgres/tijdreizen.md) voor de formele tijdreisqueries.
 
 2. **Materiële tijd** (geldigheidstijd) — _wanneer_ is iets geldig in de werkelijkheid?
    Uitgewerkt via **aanvang** en **einde** datums per representatie.

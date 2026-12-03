@@ -552,4 +552,4 @@ Of via een HTTP-header: `X-GraphQL-Mode: playground` vs. `X-GraphQL-Mode: produc
 - [GraphQL over HTTP spec — Persisted Documents](https://github.com/graphql/graphql-over-http/blob/main/spec/GraphQLOverHTTP.md#persisted-documents)
 - [GraphQL Foundation — Trusted Documents](https://graphql.org/learn/trusted-documents/)
 - Onze dynamische GraphQL-laag: [`docs/dynamische-graphql-laag.md`](./dynamische-graphql-laag.md)
-- Ons PBAC-autorisatieontwerp: [`autoriseren/autoriseren.md`](../autoriseren/autoriseren.md)
+- Ons PBAC-autorisatieontwerp: [`autoriseren/autoriseren.md`](autoriseren.md)
