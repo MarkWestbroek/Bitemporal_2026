@@ -128,6 +128,7 @@ voor publiceren, rebuilden en de terugvalpaden.
   omgeving `APP_ENV=production`, `GIN_MODE=release` en `ALLOW_DROP_TABLES=false`.
   Details: [API-referentie](docs/API_REFERENCE.md).
 - Inloggen, rollen en tokens: [AUTH_DEVELOPER_GUIDE](docs/AUTH_DEVELOPER_GUIDE.md).
+- Zelf installeren: [INSTALLATIE](docs/INSTALLATIE.md).
 - Uitrol: [docker.md](docs/docker.md), [VPS_DEPLOYMENT](docs/VPS_DEPLOYMENT.md) en
   [RELEASE.md](RELEASE.md) voor het uitbrengen van een versie.
 

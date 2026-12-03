@@ -81,6 +81,7 @@ stand van het moment waarop ze geschreven zijn.
 | Document | Waarover |
 |---|---|
 | [docker](docker.md), [DOCKER_RELEASE](DOCKER_RELEASE.md) | images en compose-bestanden |
+| [INSTALLATIE](INSTALLATIE.md) | zelf installeren op een eigen server: de korte handleiding voor een beheerder |
 | [VPS_DEPLOYMENT](VPS_DEPLOYMENT.md), [HTTPS_SETUP](HTTPS_SETUP.md), [TRUENAS_DEPLOYMENT](TRUENAS_DEPLOYMENT.md) | uitrol op een server |
 | [`../RELEASE.md`](../RELEASE.md) | een versie uitbrengen, met de release-notities |
 
