@@ -7,6 +7,12 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Talen voorinstellen per account** (03-12, plan "Profielsets", stap 4; vraagt api 0.38.0): de keuze van
+  talen staat nu bij het account op de server en reist mee naar een ander apparaat. De beheerder stelt in
+  *Gebruikers* de sets in: bij aanmaken en uitnodigen (standaard *Gegevens* en *Processen en regels*) en per
+  gebruiker met *Talen…*. De gebruiker kan het zelf blijven wijzigen. Bestaande accounts houden alle talen. Met
+  een oudere api verandert er niets: de keuze blijft in de browser.
 
 ## [studio/v0.53.0] — 2026-12-03
 ### Toegevoegd

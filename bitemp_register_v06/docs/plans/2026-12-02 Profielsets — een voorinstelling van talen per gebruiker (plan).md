@@ -1,6 +1,6 @@
 # Profielsets — een voorinstelling van talen per gebruiker (plan)
 
-**Status:** stap 1 en 2 gebouwd (03-12-2026, branch `feat/profielsets`, nog niet uitgebracht); stap 3 en 4 open. Vraag van Mark, 02-12-2026; besluiten van Mark op 02-12 in §7.
+**Status:** stap 1 en 2 uitgebracht in studio 0.53.0 (03-12-2026). Stap 3 gebouwd door BACKEND (branch `feat/gebruiker-voorkeuren`, wordt api 0.38.0) en stap 4 gebouwd (branch `feat/profielsets-server`), beide nog niet uitgebracht. Vraag van Mark, 02-12-2026; besluiten van Mark op 02-12 in §7.
 **Niveau:** dit gaat over welke **M2-profielen** (modeltalen) de Studio een gebruiker aanbiedt. Het
 raakt geen M1-model en geen M3.
 
@@ -160,3 +160,20 @@ voegen de voorinstelling door de beheerder toe.
   Gegevensmodellering, Business, …, zoals de mappen in het profielenproject). Die is niet
   veranderd; de sets bepalen alleen wat er staat.
   Besluit Mark (03-12): zo laten, de twee indelingen blijven naast elkaar bestaan.
+
+## 9. Gebouwd in stap 4 (03-12-2026)
+
+Contract van BACKEND (03-12): het veld heet overal `voorkeuren` en is altijd een object.
+`GET /api/auth/status` en `/api/auth/me` geven het mee; `PUT /api/auth/voorkeuren` (de gebruiker
+zelf) en `PUT /api/gebruikers/:id/voorkeuren` (beheerder) vervangen het geheel;
+`GET /api/gebruikers` geeft het per gebruiker; `POST /api/gebruikers/uitnodigingen` neemt het aan.
+Aanmaken via `POST /full/gebruikers` neemt het niet aan: de Studio zet het direct daarna.
+
+- `profielsets.js`: `neemServerVoorkeuren`, `voorkeurenMetKeuze`, verzenden bij elke wijziging.
+  De server is de bron zodra hij `voorkeuren` kent.
+- Overgang: een keuze uit de browser van vóór de server gaat één keer mee naar de server, als daar
+  nog niets staat. Daarna wint de server.
+- *Gebruikers*: `TalenKeuze.jsx` bij aanmaken, bij uitnodigen en per gebruiker (*Talen…*). De
+  beheerder zet sets; losse talen zet de gebruiker zelf, en die blijven staan.
+- Alleen met mocks beproefd (e2e `85-studio-profielsets.spec.js`), nog niet tegen de echte api van
+  BACKEND.
