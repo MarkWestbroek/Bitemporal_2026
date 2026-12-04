@@ -7,6 +7,11 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Dashboard: adressen in de beschrijving zijn een link** (04-12, Mark, sessie BI): een dashboard noemt zo de
+  bron van zijn gegevens. Alleen http- en https-adressen; de tekst wordt verder letterlijk getoond, zonder HTML
+  (`dashboard/tekstMetLinks.js`). Het Rijks-ICT-voorbeeld gebruikt het voor de open data van het Rijks
+  ICT-dashboard (`docs/demo-rijksict/README.md` §Bronvermelding).
 
 ## [studio/v0.57.0] — 2026-12-04
 ### Toegevoegd
