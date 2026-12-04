@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "exported_at": "2026-12-04T11:47:21Z",
+ "source": "scripts/rijksict/corrigeer-beschrijving.mjs",
+ "description": "Dashboard rijksict (DashboardDefinitie 1, naam-voorkomen 1): beschrijving met de bron van de gegevens als adres. De id's gelden voor één instantie. Eén keer afspelen.",
+ "count": 1,
+ "entries": [
+  {
+   "registratietype": "registratie",
+   "tijdstip": "2026-12-04T11:47:21Z",
+   "request_path": "/registratie/",
+   "request_method": "POST",
+   "description": "Dashboard rijksict: beschrijving met bronvermelding",
+   "expected_response_code": 201,
+   "request_body": {
+    "registratie": {
+     "registratietype": "registratie",
+     "opmerking": "Dashboard rijksict: bron van de gegevens in de beschrijving"
+    },
+    "wijzigingen": [
+     {
+      "afvoer": {
+       "dashboarddefinitienaam": {
+        "dashboarddefinitie_id": 1,
+        "rel_id": 1
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitienaam": {
+        "dashboarddefinitie_id": 1,
+        "naam": "rijksict",
+        "beschrijving": "Grote ICT-activiteiten van het Rijk. Bron: open data van het Rijks ICT-dashboard, https://www.rijksictdashboard.nl/open-data (licentie CC0), opgehaald op 4 december 2026. Aanpak en kosten zijn bij het laden teruggebracht tot vaste waarden; hoe dat gaat staat in https://github.com/MarkWestbroek/Bitemporal_2026/tree/main/bitemp_register_v06/docs/demo-rijksict"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -13,6 +13,7 @@ const Grafiek = lazy(() => import("./Grafiek.jsx"));
 import Kruistabel from "./Kruistabel.jsx";
 import { getalTekst } from "./grafiek.js";
 import { haalAlleRijen, MAX_PAGINAS } from "./rijen.js";
+import { tekstMetLinks } from "./tekstMetLinks.js";
 import { PAGINA_GROOTTE } from "../publicatie/publicatieData";
 import { kengetal, neemtPeiltijdstipAan, peilVoorVergelijking, vergelijkingOmschrijving, verschil } from "./kengetal.js";
 
@@ -294,7 +295,14 @@ function DashboardPagina() {
         <h1 className="utrecht-heading-1" style={{ margin: "0 0 0.25rem", textTransform: "capitalize" }}>{dashboard.naam}</h1>
         <button type="button" className="utrecht-button utrecht-button--subtle" style={{ fontSize: "0.8125rem" }} onClick={() => setRonde((r) => r + 1)}>Verversen</button>
       </div>
-      {dashboard.beschrijving && <p style={{ color: "var(--cg-donkergrijs, #666)", marginTop: 0 }}>{dashboard.beschrijving}</p>}
+      {/* Adressen in de beschrijving (de bron van de gegevens) worden een link; verder gewone tekst. */}
+      {dashboard.beschrijving && (
+        <p style={{ color: "var(--cg-donkergrijs, #666)", marginTop: 0 }}>
+          {tekstMetLinks(dashboard.beschrijving).map((stuk, i) => (stuk.url
+            ? <a key={i} href={stuk.url} target="_blank" rel="noopener noreferrer">{stuk.tekst}</a>
+            : <React.Fragment key={i}>{stuk.tekst}</React.Fragment>))}
+        </p>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem" }}>
         {dashboard.tegels.map((t) => <Tegel key={t.rel_id ?? t.titel} tegel={t} ronde={ronde} />)}
       </div>

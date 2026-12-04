@@ -116,6 +116,24 @@ alles dubbel. De bestanden zijn gemaakt met `--replay <bestand>` op de twee scri
 bevatten precies de registraties die de scripts anders zelf zouden versturen. De projecten zijn
 de stand van de bron op 04-12-2026; opnieuw maken geeft de stand van dat moment.
 
+### Bronvermelding op het dashboard
+
+De beschrijving van het dashboard noemt de bron met het adres en de licentie
+(`scripts/rijksict/dashboard-tekst.mjs`); de pagina maakt van een adres in de beschrijving een
+link (`web/vite/src/dashboard/tekstMetLinks.js`, alleen http en https, geen HTML uit de tekst).
+Het eerste replay-bestand van het dashboard had de bron nog zonder adres. De correctie is een
+eigen replay die het naam-voorkomen afvoert en met de nieuwe tekst opvoert:
+
+```bash
+node scripts/rijksict/corrigeer-beschrijving.mjs --id <dashboard-id> --rel <rel_id> --replay <bestand>
+```
+
+De id's verschillen per instantie (lees ze uit `GET /full/dashboard_definities`). Voor app
+(dashboard 1, voorkomen 1) staat hij klaar als
+`replay files/registraties-replay-correctie-rijksict-dashboard-bron-app-2026-12-04.json`.
+Beproefd op een lege database na het dashboard-replay: HTTP 201, voorkomen 1 afgevoerd,
+voorkomen 2 actief, twaalf tegels ongewijzigd, twee links op de pagina.
+
 ## Het dashboard
 
 Drie QueryDefinities: `rijksict-projecten` (alles), `rijksict-lopend` (in uitvoering, in

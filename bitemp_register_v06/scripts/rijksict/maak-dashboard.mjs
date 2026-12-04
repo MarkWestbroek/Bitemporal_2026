@@ -9,6 +9,7 @@
 // Opnieuw draaien mag: wat al bestaat (op naam) wordt overgeslagen, niet bijgewerkt. Met --replay
 // wordt niet gekeken wat er al staat: speel zo'n bestand één keer af.
 import { schrijfReplay } from "./replay.mjs";
+import { BESCHRIJVING } from "./dashboard-tekst.mjs";
 
 const argv = process.argv.slice(2);
 const arg = (naam, standaard) => { const i = argv.indexOf(`--${naam}`); return i >= 0 ? argv[i + 1] : standaard; };
@@ -106,7 +107,7 @@ else {
     wijzigingen: [
       { opvoer: { dashboarddefinitie: { id: D } } },
       { opvoer: { dashboarddefinitie_aanvang: { dashboarddefinitie_id: D, datum: vandaag } } },
-      { opvoer: { dashboarddefinitienaam: { dashboarddefinitie_id: D, naam: "rijksict", beschrijving: "Grote ICT-activiteiten van het Rijk. Bron: open data van het Rijks ICT-dashboard (CC0). Aanpak en kosten zijn bij het laden teruggebracht tot vaste waarden; zie docs/demo-rijksict." } } },
+      { opvoer: { dashboarddefinitienaam: { dashboarddefinitie_id: D, naam: "rijksict", beschrijving: BESCHRIJVING } } },
       ...TEGELS.map((t, i) => ({ opvoer: { dashboarddefinitietegel: { dashboarddefinitie_id: D, volgorde: (i + 1) * 10, ...t } } })),
       { opvoer: { dashboarddefinitiestatus: { dashboarddefinitie_id: D, status: "actief" } } },
     ],
