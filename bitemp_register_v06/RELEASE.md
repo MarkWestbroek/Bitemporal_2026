@@ -8,6 +8,35 @@
 
 ---
 
+## api 0.41.0 / devloop 0.44.0 (2026-12-04): dashboardtegels en demodomein rijksict
+
+Samen met studio 0.57.0 (OMNIUM-UI coördineert). Geen eigen Go-werk van BACKEND: deze api bevat
+het modelwerk van BI dat sinds api 0.40.0 op main kwam. Stand: main 950f2198.
+
+Schemawijziging: **ja, vanzelf bij de opstart**: twee optionele kolommen op
+`dashboarddefinitie_dashboarddefinitietegel_data` (`gestapeld`, `vergelijk_met`), en waar het
+domein `rijksict` gebouwd wordt dertien nieuwe, lege tabellen (`ictproject` en zes
+gegevenselementen met hun `_data`). Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Dashboardtegel** (configuratiemodel, BI): weergave `kruistabel`, `gestapeld` bij een grafiek,
+  en bij weergave `aantal` een kengetal (meetwaarde en aggregatie) met `vergelijk_met` (dag, week,
+  maand, kwartaal, jaar; enum `DashboardVergelijking`). De pagina die dit tekent komt met studio
+  0.57.0.
+- **Demodomein `rijksict`** (BI): `IctProject` met zes gegevenselementen, gegenereerd in `model/`,
+  op dezelfde manier als kennis2 en np-loc; scripts in `scripts/rijksict/`, twee replays in
+  `replay files/`. Wie het krijgt:
+  - een vaste binary (app, pf) compileert alle domeinen mee en maakt de tabellen bij de opstart
+    aan; ze blijven leeg tot iemand de replays afspeelt;
+  - een devloop-register met een domeinenlijst (`gebouwde_domeinen`, zoals common-ground) krijgt
+    het domein **niet**: de startup-rebuild bouwt precies die lijst;
+  - een verse devloop zonder actieve versie bouwt alles uit de image, dus ook dit domein.
+  Het is een demodomein en staat daarom niet in `standaardDomeinPrefixen`.
+
+Getest op 950f2198: `go test ./...` en de hele integratiesuite op een verse database (kolommen en
+tabellen daar gezien). Geen handlers, engine of leespad geraakt.
+
+---
+
 ## studio 0.56.0 / render 0.6.3 (2026-12-04)
 
 Akkoord Mark 04-12 ("C&M en breng uit"). Bij api 0.40.0 (BACKEND, hieronder); de weergavenaam en de
