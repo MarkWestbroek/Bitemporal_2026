@@ -26,7 +26,7 @@ test("enkelvoudig is een eigenschap, meervoudig een compartiment", () => {
   assert.deepEqual(type("besluit").compartments.map((c) => [c.id, c.fieldType]), [["betrokkenen", "betrokkene"], ["beslisfactoren", "beslisfactor"], ["gevolgen", "gevolg"]]);
   assert.deepEqual(type("optie").compartments.map((c) => c.id), ["voordelen", "nadelen"]);
   assert.deepEqual(STATUS_OPTIES.map((o) => o.waarde).filter(Boolean), ["voorgesteld", "aanvaard", "afgewezen", "verouderd", "vervangen"]);
-  assert.deepEqual(veldtype("betrokkene").properties.find((p) => p.key === "typeLabel").opties.map((o) => o.waarde), ["beslisser", "geraadpleegd", "geïnformeerd"]);
+  assert.deepEqual(veldtype("betrokkene").properties.find((p) => p.key === "typeLabel").opties.map((o) => o.waarde), ["", "beslisser", "geraadpleegd", "geïnformeerd"]);
 });
 
 test("opties hangen aan het besluit; vervangt loopt tussen besluiten; raakt gaat naar een verwijzing", () => {

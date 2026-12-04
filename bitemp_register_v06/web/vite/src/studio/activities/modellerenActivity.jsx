@@ -1657,14 +1657,29 @@ function meerTalenItem(alle, getoond) {
   return [{ label: "Meer talen…", onClick: () => useStudioStore.getState().setActief("studio-instellingen") }];
 }
 
+/** Vanaf zoveel talen krijgt een keuzemenu een laag met de groepen (profielGroepen.js). */
+const GROEPEER_VANAF = 9;
+
+/**
+ * Een lange lijst talen in de groepen van de startpagina (Mark 04-12: "het is wel een lange lijst;
+ * eventueel met submenu's"): UML, Gegevensmodellering, Architectuur, … Een groep met één taal blijft
+ * een gewone regel; een korte lijst blijft plat. `profielId` op een item is het descriptor-id.
+ * @param {Array<{label: string, profielId?: string}>} items
+ */
+function inGroepen(items) {
+  if (items.length < GROEPEER_VANAF) return items;
+  return overzichtPerGroep(items, (i) => i.profielId || "").flatMap((g) => (g.items.length === 1 ? g.items : [{ label: g.naam, items: g.items }]));
+}
+
 function nieuwDiagramItems(mapId) {
   // Klassieke editors (dmn-js, bpmn.io) alleen voor een beheerder (beheerZicht.js, 16-11); daarna
   // de talen die de gebruiker aan heeft staan (profielsets.js).
   const alle = zichtbareProfielen(getProfieltypen()).filter((p) => !p.vasteDocumenten);
   const getoond = metProfielkeuze(alle);
-  return getoond
+  return inGroepen(getoond
     .map((p) => ({
       label: p.label,
+      profielId: p.descriptor?.id || p.id,
       onClick: async () => {
         const naam = await vraagNaam({
           titel: `Nieuw ${p.diagramTerm} (${p.label})`,
@@ -1678,7 +1693,7 @@ function nieuwDiagramItems(mapId) {
         if (mapId) s.plaatsDiagram(tabId(p.id, id), mapId);
         s.openTab(p.id, id);
       },
-    }))
+    })))
     .concat(meerTalenItem(alle, getoond));
 }
 
@@ -1771,6 +1786,7 @@ function nieuwElementItems({ filter = () => true, doe }) {
     .filter(({ typen }) => typen.length)
     .map(({ p, typen }) => ({
       label: p.label,
+      profielId: p.descriptor?.id || p.id,
       items: typen.map((et) => ({ label: et.label, onClick: () => doe(p, et) })),
     }));
 }
@@ -1855,7 +1871,7 @@ function nieuwMenu(achter, perTaal) {
     const enig = perTaal[0].items[0];
     return [{ label: `Nieuw ${inZin(enig.label)}${staart}`, onClick: enig.onClick }];
   }
-  return [{ label: `Nieuw element${staart}`, items: perTaal.length === 1 ? perTaal[0].items : perTaal }];
+  return [{ label: `Nieuw element${staart}`, items: perTaal.length === 1 ? perTaal[0].items : inGroepen(perTaal) }];
 }
 
 /**

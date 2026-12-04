@@ -7,6 +7,14 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Gewijzigd
+- **Nieuw diagram en Nieuw element in groepen** (04-12, Mark): bij negen of meer talen staan ze in submenu's
+  met de groepen van de startpagina (UML, Gegevensmodellering, Architectuur, Schema's, …). Een groep met één
+  taal blijft een gewone regel; een korte lijst (weinig talen aan) blijft plat.
+
+### Opgelost
+- **Besluiten (ADR): de rol van een betrokkene** (04-12, Mark): de lijst toonde *beslisser* terwijl er nog
+  niets gekozen was. Er staat nu eerst *(kies een rol)*.
 
 ## [studio/v0.56.0] — 2026-12-04
 ### Toegevoegd

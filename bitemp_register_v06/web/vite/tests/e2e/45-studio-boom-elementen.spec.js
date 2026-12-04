@@ -32,7 +32,7 @@ test("element maken in een map en in een element; slepen hangt het om; naar een 
   await expect(mapKop).toBeVisible();
 
   // 1. Nieuw element in de map: een schema, zonder diagram.
-  const schema = await maakInMenu(page, mapKop, ["Nieuw element", "XML Schema", "Schema"], "Personen");
+  const schema = await maakInMenu(page, mapKop, ["Nieuw element", "Schema's", "XML Schema", "Schema"], "Personen");
   expect(await inModelleren(page, `return ms.getState().plaatsing["el::xsd05::${schema}"];`)).toBe(mapId);
   expect(await xsd(page, `return Object.values(st.diagrams).some((d) => (d.nodes || []).some((n) => n.elementId === ${JSON.stringify(schema)}));`)).toBe(false);
   const schemaRij = page.getByTestId(`boom-el-${schema}`);
@@ -48,7 +48,7 @@ test("element maken in een map en in een element; slepen hangt het om; naar een 
   expect(await inModelleren(page, `return ms.getState().plaatsing["el::xsd05::${persoon}"] || null;`)).toBeNull();
 
   // 3. Een los element in de map naar het schema slepen: erin gehangen, eigen plaatsing weg.
-  const adres = await maakInMenu(page, mapKop, ["Nieuw element", "XML Schema", "complexType"], "Adres");
+  const adres = await maakInMenu(page, mapKop, ["Nieuw element", "Schema's", "XML Schema", "complexType"], "Adres");
   expect(await containerVan(page, adres)).toBeNull();
   await page.getByTestId(`boom-el-${adres}`).locator("button.studio-project__element").dragTo(schemaRij);
   await expect.poll(() => containerVan(page, adres)).toBe(schema);
@@ -98,8 +98,8 @@ test("canoniek model: een gegevenselement ín een entiteit maken en omhangen (co
 
   const mapId = await inModelleren(page, 'return ms.getState().nieuweMap("Model");');
   const mapKop = page.locator(`[data-boomsleutel="map:${mapId}"]`);
-  const persoon = await maak(mapKop, ["Nieuw element", "Canoniek model", "Entiteit"], "Persoon");
-  const adres = await maak(mapKop, ["Nieuw element", "Canoniek model", "Entiteit"], "Adres");
+  const persoon = await maak(mapKop, ["Nieuw element", "Gegevensmodellering", "Canoniek model", "Entiteit"], "Persoon");
+  const adres = await maak(mapKop, ["Nieuw element", "Gegevensmodellering", "Canoniek model", "Entiteit"], "Adres");
   const persoonRij = page.getByTestId(`boom-el-${persoon}`);
 
   const naam = await maak(persoonRij.locator("button.studio-project__element"), ["Nieuw gegevenselement hierin"], "Naam");
