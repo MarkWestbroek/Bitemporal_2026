@@ -4,7 +4,7 @@ import * as echarts from "echarts/core";
 import { BarChart, LineChart, PieChart, RadarChart } from "echarts/charts";
 import { AriaComponent, GridComponent, LegendComponent, RadarComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { bouwGrafiekgegevens, getalTekst, grafiekFout, grafiekOptie } from "./grafiek.js";
+import { bouwGrafiekgegevens, getalTekst, grafiekFout, grafiekOptie, isGestapeld } from "./grafiek.js";
 
 echarts.use([BarChart, LineChart, PieChart, RadarChart, AriaComponent, GridComponent, LegendComponent, RadarComponent, TooltipComponent, CanvasRenderer]);
 
@@ -12,7 +12,8 @@ const HOOGTE = 320;
 const zacht = { color: "var(--cg-donkergrijs, #666)", fontSize: "0.8125rem" };
 
 /**
- * Grafiektegel: tekent de rijen van een QueryDefinitie als staaf, lijn, taart of radar.
+ * Grafiektegel: tekent de rijen van een QueryDefinitie als staaf, lijn, taart of radar;
+ * met `gestapeld` staan de reeksen van een staaf- of lijndiagram op elkaar.
  *
  * `waardeVan(rij, veldpad)` komt van de tegel (dezelfde veldpaden als de tabelkolommen).
  * Onder de grafiek staat dezelfde inhoud als tabel, uitklapbaar: kleur is zo nooit de enige
@@ -29,11 +30,12 @@ export default function Grafiek({ tegel, rijen, waardeVan, laden }) {
   );
   const fout = definitieFout || grafiekFout(tegel, gegevens);
   const leeg = !fout && gegevens && gegevens.categorieen.length === 0;
+  const gestapeld = isGestapeld(tegel);
 
   useEffect(() => {
     if (fout || leeg || !gegevens || !houder.current) return undefined;
     const grafiek = echarts.init(houder.current);
-    grafiek.setOption(grafiekOptie(tegel.grafieksoort, gegevens));
+    grafiek.setOption(grafiekOptie(tegel.grafieksoort, gegevens, { gestapeld }));
     const pasAan = () => grafiek.resize();
     const kijker = typeof ResizeObserver !== "undefined" ? new ResizeObserver(pasAan) : null;
     if (kijker) kijker.observe(houder.current); else window.addEventListener("resize", pasAan);
@@ -41,7 +43,7 @@ export default function Grafiek({ tegel, rijen, waardeVan, laden }) {
       if (kijker) kijker.disconnect(); else window.removeEventListener("resize", pasAan);
       grafiek.dispose();
     };
-  }, [fout, leeg, gegevens, tegel.grafieksoort]);
+  }, [fout, leeg, gegevens, tegel.grafieksoort, gestapeld]);
 
   if (fout) return <div className="cg-feedback--fout">{fout}</div>;
   if (leeg) return <div style={zacht}>{laden ? "Laden…" : "Niets te tonen."}</div>;
@@ -50,7 +52,7 @@ export default function Grafiek({ tegel, rijen, waardeVan, laden }) {
   const cel = { padding: "0.25rem 0.5rem", borderBottom: "1px solid var(--cg-rand, #e2e8f0)" };
   return (
     <div>
-      <div ref={houder} role="img" aria-label={`${tegel.titel}: ${tegel.grafieksoort}diagram`} style={{ width: "100%", height: HOOGTE }} />
+      <div ref={houder} role="img" aria-label={`${tegel.titel}: ${gestapeld ? "gestapeld " : ""}${tegel.grafieksoort}diagram`} style={{ width: "100%", height: HOOGTE }} />
       {(overgeslagen > 0 || samengevoegd > 0) && (
         <div style={zacht}>
           {overgeslagen > 0 && <span>{overgeslagen} {overgeslagen === 1 ? "rij" : "rijen"} zonder getal in <code>{tegel.meetwaarde}</code> overgeslagen. </span>}

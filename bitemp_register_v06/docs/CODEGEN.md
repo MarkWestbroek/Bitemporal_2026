@@ -643,6 +643,14 @@ dat niet voor je eigen wijziging aanziet.
     `schema:`-tags op de twee nieuwe enumvelden in de `_Input`-struct zijn blijven staan, zoals
     bij het bestaande veld `weergave`: het formulier haalt er de keuzelijst uit.
 
+12. **Nog twee velden en een enumwaarde op dezelfde tegel** (04-12-2026, `gestapeld`,
+    `vergelijk_met` en weergave `kruistabel`, Claude-sessie). Zelfde gang als punt 11. Naast de
+    hunks van `configuratie_enum_registry.go` paste ook de nieuwe enum in
+    `configuratie_modellen_ge_rel.go` niet (de generator zet hem op een andere plek); die is
+    achter `DashboardAggregatie` ingevoegd. De rondreis verschilt alleen in JSON-escapes
+    (`>` tegenover `\u003e`): het script schrijft met Node, de export met Go. Invoer:
+    `docs/Model files (V3)/configuratie 2026-12-04 Dashboard kengetal en kruistabel — v3-model.json`.
+
 **Databasegevolg**: geen migratie zolang je alleen toevoegt. `dbsetup.CreateTables` maakt bij de
 eerste start van de backend de nieuwe tabellen aan (`CREATE TABLE IF NOT EXISTS`); bestaande data
 blijft onaangeroerd. Een **nieuw optioneel veld** op een GE dat al tabellen heeft komt er

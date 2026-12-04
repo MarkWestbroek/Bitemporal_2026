@@ -1,6 +1,6 @@
 # BI-weergaven — componenten en transformatie naar een BI-component (verkenning)
 
-> Datum: 03-12-2026 · Status: **verkenning**; spoor A (§5) is op 03-12 gebouwd, de rest niet · Sessie: BI (Claude), op vraag van Mark
+> Datum: 03-12-2026 · Status: **verkenning**; spoor A (§5) is op 03-12 gebouwd en op 04-12 uitgebreid met kengetal met verschil, gestapeld en kruistabel (plan 2026-09-25 §8), de rest niet · Sessie: BI (Claude), op vraag van Mark
 > Bronnen: de code op main (0e422935), een zoekronde op het web (03-12), en eigen kennis waar
 > dat erbij staat. Wat niet is nagetrokken staat als zodanig gemerkt.
 

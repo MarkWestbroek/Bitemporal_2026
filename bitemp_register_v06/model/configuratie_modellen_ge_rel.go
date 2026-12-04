@@ -75,10 +75,11 @@ const (
 type DashboardWeergave string
 
 const (
-	DashboardWeergaveaantal  DashboardWeergave = "aantal"
-	DashboardWeergavetabel   DashboardWeergave = "tabel"
-	DashboardWeergavelijst   DashboardWeergave = "lijst"
-	DashboardWeergavegrafiek DashboardWeergave = "grafiek"
+	DashboardWeergaveaantal     DashboardWeergave = "aantal"
+	DashboardWeergavetabel      DashboardWeergave = "tabel"
+	DashboardWeergavelijst      DashboardWeergave = "lijst"
+	DashboardWeergavegrafiek    DashboardWeergave = "grafiek"
+	DashboardWeergavekruistabel DashboardWeergave = "kruistabel"
 )
 
 type DashboardGrafieksoort string
@@ -97,6 +98,16 @@ const (
 	DashboardAggregatiegemiddelde DashboardAggregatie = "gemiddelde"
 	DashboardAggregatieminimum    DashboardAggregatie = "minimum"
 	DashboardAggregatiemaximum    DashboardAggregatie = "maximum"
+)
+
+type DashboardVergelijking string
+
+const (
+	DashboardVergelijkingdag      DashboardVergelijking = "dag"
+	DashboardVergelijkingweek     DashboardVergelijking = "week"
+	DashboardVergelijkingmaand    DashboardVergelijking = "maand"
+	DashboardVergelijkingkwartaal DashboardVergelijking = "kwartaal"
+	DashboardVergelijkingjaar     DashboardVergelijking = "jaar"
 )
 
 type LijstDefinitieStatus string
@@ -662,7 +673,7 @@ type DashboardDefinitie_DashboarddefinitieNaam_Data struct {
 	Afvoer                *time.Time `json:"afvoer,omitempty"`
 }
 
-// DashboardDefinitie_DashboarddefinitieTegel — Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel, lijst of grafiek), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {"limit": 500}) en de volgorde. Bij weergave grafiek: de grafieksoort (staaf, lijn, taart, radar), de categorie (veldpad waarop gegroepeerd wordt), optioneel de meetwaarde (veldpad met een getal; leeg = het aantal rijen), de aggregatie daarvan (som, gemiddelde, minimum, maximum; leeg = som) en optioneel de reeks (veldpad voor meerdere reeksen). Meervoudig en materieel: tegels zijn te stagen.
+// DashboardDefinitie_DashboarddefinitieTegel — Eén tegel: titel, de QueryDefinitie (naam van het opgeslagen document) die de selectie levert, de weergave (aantal, tabel, lijst, grafiek of kruistabel), optioneel de kolommen (komma-gescheiden veldpaden uit het documentresultaat; leeg = alle scalaire velden), optioneel variabelen (JSON, bv. {"limit": 500}) en de volgorde. Bij weergave grafiek: de grafieksoort (staaf, lijn, taart, radar), de categorie (veldpad waarop gegroepeerd wordt), optioneel de meetwaarde (veldpad met een getal; leeg = het aantal rijen), de aggregatie daarvan (som, gemiddelde, minimum, maximum; leeg = som), optioneel de reeks (veldpad voor meerdere reeksen) en gestapeld (de reeksen op elkaar in plaats van naast elkaar). Bij weergave kruistabel: categorie = de rijen, reeks = de kolommen, meetwaarde en aggregatie als bij de grafiek. Bij weergave aantal: optioneel meetwaarde en aggregatie (een kengetal in plaats van het aantal rijen) en vergelijk_met (dag, week, maand, kwartaal, jaar): het verschil met dezelfde selectie op het formele peilmoment zo lang geleden; het document moet daarvoor $peiltijdstip aannemen. Meervoudig en materieel: tegels zijn te stagen.
 type DashboardDefinitie_DashboarddefinitieTegel struct {
 	bun.BaseModel            `bun:"table:dashboarddefinitie_dashboarddefinitietegel,alias:dashboarddefinitie_dashboarddefinitietegel"`
 	DashboardDefinitie_ID    int                                                  `json:"dashboarddefinitie_id" bun:"dashboarddefinitie_id,pk" schema_desc:"ID van de DashboardDefinitie-entiteit"`
@@ -692,6 +703,8 @@ type DashboardDefinitie_DashboarddefinitieTegel_Data struct {
 	Meetwaarde            *string                `json:"meetwaarde,omitempty"`
 	Aggregatie            *DashboardAggregatie   `json:"aggregatie,omitempty" schema:"enum=DashboardAggregatie"`
 	Reeks                 *string                `json:"reeks,omitempty"`
+	Gestapeld             *bool                  `json:"gestapeld,omitempty"`
+	VergelijkMet          *DashboardVergelijking `json:"vergelijk_met,omitempty" schema:"enum=DashboardVergelijking"`
 	Opvoer                *time.Time             `json:"opvoer,omitempty"`
 	Afvoer                *time.Time             `json:"afvoer,omitempty"`
 }

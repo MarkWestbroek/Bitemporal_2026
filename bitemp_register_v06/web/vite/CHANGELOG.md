@@ -7,6 +7,14 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Dashboard: kengetal met verschil, gestapelde staaf en kruistabel** (04-12, sessie BI;
+  `docs/plans/2026-09-25 Notificeren en dashboards…` §8). De tegel *aantal* kan een kengetal tonen (som,
+  gemiddelde, minimum of maximum van een meetwaarde) en met `vergelijk_met` het verschil met een dag, week,
+  maand, kwartaal of jaar geleden; dat verschil komt uit het register zelf, op het formele peilmoment van toen
+  (het document moet `$peiltijdstip` aannemen). Een grafiek kan *gestapeld*. Nieuwe weergave *kruistabel*:
+  categorie tegen reeks, cellen gekleurd op waarde, met totalen bij optellen. **Vraagt een api met de nieuwe
+  tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de opstart, geen rebuild).
 
 ## [studio/v0.56.0] — 2026-12-04
 ### Toegevoegd
