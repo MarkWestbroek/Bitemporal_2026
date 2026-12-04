@@ -61,7 +61,9 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.57.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.57.1`**
+  (2026-12-04: adressen in de beschrijving van een dashboard zijn een link; alleen frontend, render blijft
+  0.6.4), na `studio/v0.57.0`
   (2026-12-04: dashboard met kengetal met verschil, gestapelde staaf en kruistabel, tegels lezen alle rijen,
   Nieuw diagram en Nieuw element in groepen, lege keuze bij de rol van een betrokkene (adr05 2.0.1); samen
   met render 0.6.4, bij api 0.41.0), na `studio/v0.56.0`

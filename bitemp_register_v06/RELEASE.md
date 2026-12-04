@@ -8,6 +8,28 @@
 
 ---
 
+## studio 0.57.1 (2026-12-04)
+
+Mark 04-12: "Breng uit". Alleen de frontend; render blijft 0.6.4 en de api blijft 0.41.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Dashboard: adressen in de beschrijving zijn een link** (BI, merge fd2a9514): alleen http- en
+  https-adressen, in een nieuw tabblad; de rest van de tekst blijft letterlijk, zonder HTML
+  (`web/vite/src/dashboard/tekstMetLinks.js`). Het Rijks-ICT-dashboard noemt zo zijn bron.
+- De correctie van de beschrijving op app
+  (`replay files/…rijksict-dashboard-bron-app-2026-12-04.json`) is door BI al één keer afgespeeld:
+  **niet nog eens afspelen**, en niet op een andere omgeving.
+
+Getest op main fd2a9514: 2091 unittests, render-svc 49 van 49, e2e 255 van 256 (de ene falende is
+weer `02-verwijder-diagram-context-menu` van de oude editor: inlogscherm van de lokale API op 8082;
+omgeving). De dashboardpagina zit niet in de e2e; BI heeft haar in een browser bekeken tegen een
+proef-backend.
+
+Uitrol:
+- App: alleen `bitemp-viz-frontend:0.57.1` (`pull frontend` + `up -d --force-recreate --no-deps frontend`).
+- pf en devloop (Fundament): geen haast; komt mee met de volgende release.
+
 ## studio 0.57.0 / render 0.6.4 (2026-12-04)
 
 Mark 04-12: "Wil jij de release zo coordineren?" (BI, Studio en BACKEND samen). Bij api 0.41.0

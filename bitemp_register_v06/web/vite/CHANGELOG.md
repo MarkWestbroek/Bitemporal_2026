@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.57.1] — 2026-12-04
 ### Toegevoegd
 - **Dashboard: adressen in de beschrijving zijn een link** (04-12, Mark, sessie BI): een dashboard noemt zo de
   bron van zijn gegevens. Alleen http- en https-adressen; de tekst wordt verder letterlijk getoond, zonder HTML
