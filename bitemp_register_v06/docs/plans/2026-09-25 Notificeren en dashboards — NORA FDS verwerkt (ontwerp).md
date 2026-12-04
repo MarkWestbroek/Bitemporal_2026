@@ -311,3 +311,113 @@ terugvalt op één kolom.
 
 **Databasegevolg:** vijf nieuwe, optionele kolommen op `dashboarddefinitie_dashboarddefinitietegel_data`.
 De backend voegt ze bij de opstart zelf toe (`ensureNieuweKolommen`). Geen rebuild, geen script.
+
+
+## 8. Kengetal met verschil, gestapeld en kruistabel gebouwd (04-12-2026)
+
+Vervolg op §7: de drie weergaven die samen met tabel en grafiek het meeste dekken van wat mensen
+"Power BI" noemen.
+
+| Onderdeel | Waar |
+|---|---|
+| `DashboardWeergave` krijgt de waarde `kruistabel`; `DashboarddefinitieTegel` krijgt twee optionele velden: `gestapeld` (boolean) en `vergelijk_met` (enum `DashboardVergelijking`: `dag`, `week`, `maand`, `kwartaal`, `jaar`) | `docs/Model files (V3)/configuratie 2026-12-04 Dashboard kengetal en kruistabel — v3-model.json`, `model/configuratie_*.go` (delta-methode, CODEGEN §7.5 punt 12) |
+| Het kengetal, het peilmoment van de vergelijking en het verschil; zuivere functies met tests | `web/vite/src/dashboard/kengetal.js`, `kengetal.test.js` |
+| Stapelen, en de totalen en kleurschaal van de kruistabel | `web/vite/src/dashboard/grafiek.js`, `grafiek.test.js` |
+| De kruistabel zelf (gewone HTML-tabel, geen ECharts) | `web/vite/src/dashboard/Kruistabel.jsx` |
+| De tegels `aantal` (met `Vergelijking`) en `kruistabel` | `web/vite/src/dashboard/main.jsx` |
+
+### 8.1 Kengetal met verschil (weergave `aantal`)
+
+De tegel `aantal` toonde het aantal rijen. Nu ook:
+
+- met `meetwaarde` (en `aggregatie`) één getal over alle rijen: de som, het gemiddelde, het
+  minimum of het maximum;
+- met `vergelijk_met` het verschil met een eerder moment: `▲ +3 (+12%) t.o.v. een maand geleden`.
+
+**Het verschil komt uit het register zelf.** De tegel voert dezelfde QueryDefinitie een tweede
+keer uit, met de variabele `peiltijdstip` op het formele peilmoment van een dag, week, maand,
+kwartaal of jaar geleden. Er is geen historietabel en geen nachtelijke momentopname nodig: wat
+het register toen wist, is wat de tegel vergelijkt. Een correctie achteraf verandert het getal
+van toen dus niet; dat is formele tijd.
+
+Het document moet de variabele aannemen en doorgeven:
+
+```graphql
+query Zaken($peiltijdstip: DateTime, $limit: Int = 100) {
+  full_zaken_list(peiltijdstip: $peiltijdstip, limit: $limit) { id }
+}
+```
+
+GraphQL negeert een variabele die het document niet kent. De tegel zou dan stil "gelijk" tonen.
+Daarom leest de pagina het document van de QueryDefinitie en meldt *Geen vergelijking: het
+document neemt $peiltijdstip niet aan* als de variabele ontbreekt.
+
+Keuzes:
+
+- Een maand terug houdt de dag van de maand vast en kapt af op de laatste dag (31 maart min een
+  maand is 28 of 29 februari). Gerekend in UTC.
+- Het percentage vervalt als het getal van toen nul was.
+- **Geen groen of rood.** Of meer beter is, weet de tegel niet (meer zaken, meer klachten). Het
+  verschil staat in gewone inkt met een pijl.
+- De muisaanwijzer op het verschil toont het peilmoment en het getal van toen.
+
+### 8.2 Gestapeld (weergave `grafiek`)
+
+`gestapeld: true` zet de reeksen van een staaf- of lijndiagram op elkaar; een gestapelde lijn
+wordt een vlakdiagram. De aanwijzer toont per categorie ook het totaal.
+
+- Stapelen kan alleen bij optellen (aantal of som). Een gestapeld gemiddelde, minimum of maximum
+  geeft een melding in plaats van een grafiek.
+- Zonder `reeks` valt er niets te stapelen; het veld doet dan niets. Taart en radar negeren het.
+
+### 8.3 Kruistabel (weergave `kruistabel`)
+
+Twee dimensies tegen elkaar, met dezelfde velden als de grafiek: `categorie` levert de rijen,
+`reeks` de kolommen, en elke cel is het aantal rijen of de aggregatie van `meetwaarde`.
+
+```json
+{ "titel": "Zaken per afdeling en status", "querydefinitie": "zaken", "weergave": "kruistabel",
+  "categorie": "afdeling", "reeks": "status" }
+```
+
+- De cellen zijn gekleurd op waarde: één tint blauw in zes stappen, vanaf nul. Een lege cel
+  (`–`) en nul krijgen geen kleur. Het getal staat altijd in de cel, in donkere inkt (contrast
+  ten minste 6:1 op de donkerste stap); onder de tabel staat de schaal.
+- Rij- en kolomtotalen staan er alleen bij optellen. Een totaal van gemiddelden is geen eerlijk
+  getal en blijft weg.
+- Hooguit twintig kolommen; meer gaan samen in `Overig` (bij optellen) of vervallen. De tegel
+  meldt het.
+
+### 8.4 Grenzen
+
+- De grens van 100 rijen per aanroep (§7) geldt ook hier. Een kengetal over meer dan 100 rijen
+  is te laag, zonder dat de tegel het zegt. Dit is de belangrijkste reden voor aggregatie op
+  de server (verkenning §6).
+- De vergelijking rekent met de klok van de browser. Op een register met een kunstmatige
+  registratietijd (lokaal, `REGISTRATIE_TIJD` niet op `klok`) zeggen "week" en "maand" weinig.
+- De controle op `$peiltijdstip` leest `/full/query_definities`. Wie de QueryDefinities niet mag
+  lezen, krijgt de vergelijking zonder controle.
+- De kleurschaal van de kruistabel loopt over de hele tabel, niet per rij of kolom.
+
+### 8.5 Getest
+
+Twintig unittests (`grafiek.test.js`, `kengetal.test.js`); `go build`, `go test ./model` en
+`vite build`; en een proef op de lokale database (04-12, backend uit de worktree op een eigen
+poort, zonder login):
+
+- Bij de opstart voegde de backend de twee kolommen zelf toe.
+- `vergelijk_met: "eeuw"` gaf 422 met de toegestane waarden.
+- QueryDefinitie `bi-proef-mijlpalen` (registratie 1038) met `$peiltijdstip`: 9 rijen nu, 0 op
+  een peilmoment vóór de eerste registratie.
+- Dashboard `bi-proef-2` (registratie 1039), tien tegels, zonder fouten in de console: kengetal
+  9 met `▲ +9 t.o.v. een jaar geleden` en `= gelijk t.o.v. een maand geleden`; kengetal met
+  maximum (90); de melding bij een document zonder `$peiltijdstip`; een gestapelde staaf (5 + 2
+  + 2); een stapel met negen reeksen (twee samengevoegd in `Overig`); de melding bij een
+  gestapeld gemiddelde; drie kruistabellen, waarvan één met gemiddelde en dus zonder totalen.
+
+**Niet getest:** met login aan, het bewerken van deze tegels in de inhoud-editor, een verschil
+omlaag met echte gegevens (alleen in de unittest), en `go test ./...` (alleen `./model`).
+
+**Databasegevolg:** twee nieuwe, optionele kolommen op
+`dashboarddefinitie_dashboarddefinitietegel_data` (`gestapeld`, `vergelijk_met`). De backend
+voegt ze bij de opstart zelf toe. Geen rebuild, geen script.

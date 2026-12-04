@@ -151,6 +151,8 @@ type DashboardDefinitie_DashboarddefinitieTegel_Input struct {
 	Meetwaarde            *string                `json:"meetwaarde,omitempty"`
 	Aggregatie            *DashboardAggregatie   `json:"aggregatie,omitempty" schema:"enum=DashboardAggregatie"`
 	Reeks                 *string                `json:"reeks,omitempty"`
+	Gestapeld             *bool                  `json:"gestapeld,omitempty"`
+	VergelijkMet          *DashboardVergelijking `json:"vergelijk_met,omitempty" schema:"enum=DashboardVergelijking"`
 	Aanvang               *Date                  `json:"aanvang,omitempty"`
 	Einde                 *Date                  `json:"einde,omitempty"`
 }

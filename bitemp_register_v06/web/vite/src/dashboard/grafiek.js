@@ -7,6 +7,8 @@
  *      minimum / het maximum van de meetwaarde.
  *   2. `grafiekOptie` maakt daar de ECharts-optie van voor staaf, lijn, taart of radar.
  *
+ * De kruistabel (Kruistabel.jsx) gebruikt stap 1 ook: categorie = rijen, reeks = kolommen.
+ *
  * De tegel zegt *wat* (categorie, meetwaarde, reeks); deze module bepaalt *hoe*. De definitie
  * noemt de bibliotheek niet, zodat dezelfde tegel later ook een Superset-grafiek kan worden
  * (plan 2026-12-03 BI-weergaven, §5 en §7.2).
@@ -26,6 +28,16 @@ export const MAX_REEKSEN = REEKSKLEUREN.length;
 export const MAX_TAARTPUNTEN = 6;
 
 export const GRAFIEKSOORTEN = ["staaf", "lijn", "taart", "radar"];
+
+/** Een kruistabel kleurt op waarde, niet per reeks: daar mogen meer kolommen in. */
+export const MAX_KRUISTABELKOLOMMEN = 20;
+
+/**
+ * Kleurschaal van de kruistabel: één tint, licht → donker (stap 100–350 van de blauwe reeks).
+ * Donkere inkt blijft op elke stap leesbaar (contrast ≥ 6:1); het getal staat altijd in de cel,
+ * de kleur is alleen een tweede aanwijzing.
+ */
+export const KLEURSCHAAL = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced"];
 
 const LEEG = "(leeg)";
 const OVERIG = "Overig";
@@ -71,13 +83,14 @@ export function meetwaardeNaam({ meetwaarde, aggregatie }) {
  * @param {object[]} rijen
  * @param {(rij: object, veldpad: string) => unknown} waardeVan  leest een veldpad uit een rij
  * @param {{categorie: string, meetwaarde?: string, aggregatie?: string, reeks?: string}} tegel
+ * @param {{maxReeksen?: number}} [opties]  standaard het aantal reekskleuren
  * @returns {{categorieen: string[], reeksen: {naam: string, waarden: (number|null)[]}[],
  *            overgeslagen: number, samengevoegd: number}}
  *   `categorieen` staan in de volgorde waarin ze in de rijen voorkomen: de sortering van de
  *   query bepaalt de volgorde van de grafiek. `overgeslagen` telt rijen waarvan de meetwaarde
  *   geen getal is; `samengevoegd` het aantal reeksen dat in "Overig" is opgegaan.
  */
-export function bouwGrafiekgegevens(rijen, waardeVan, tegel) {
+export function bouwGrafiekgegevens(rijen, waardeVan, tegel, { maxReeksen = MAX_REEKSEN } = {}) {
   const { categorie, meetwaarde, aggregatie, reeks } = tegel;
   const categorieen = [];
   const reeksNamen = [];
@@ -106,12 +119,12 @@ export function bouwGrafiekgegevens(rijen, waardeVan, tegel) {
     waarden: categorieen.map((c) => voegSamen(agg, cellen.get(naam).get(c) || [])),
   }));
 
-  // Te veel reeksen: de eerste zeven blijven, de rest gaat samen in "Overig". Alleen bij
+  // Te veel reeksen: alle op één na blijven, de rest gaat samen in "Overig". Alleen bij
   // optellen (som/aantal) is dat een eerlijk getal; anders vervalt de staart.
   let samengevoegd = 0;
-  if (reeksen.length > MAX_REEKSEN) {
-    const kop = reeksen.slice(0, MAX_REEKSEN - 1);
-    const staart = reeksen.slice(MAX_REEKSEN - 1);
+  if (reeksen.length > maxReeksen) {
+    const kop = reeksen.slice(0, maxReeksen - 1);
+    const staart = reeksen.slice(maxReeksen - 1);
     samengevoegd = staart.length;
     if (agg === "som") {
       kop.push({
@@ -127,12 +140,25 @@ export function bouwGrafiekgegevens(rijen, waardeVan, tegel) {
   return { categorieen, reeksen, overgeslagen, samengevoegd };
 }
 
+/** Optellen (aantal of som): alleen dan zijn een stapel en een totaal een eerlijk getal. */
+export function teltOp({ meetwaarde, aggregatie }) {
+  return !meetwaarde || !aggregatie || aggregatie === "som";
+}
+
+/** Stapelen geldt voor staaf en lijn; taart en radar negeren het. */
+export function isGestapeld(tegel) {
+  return tegel.gestapeld === true && (tegel.grafieksoort === "staaf" || tegel.grafieksoort === "lijn");
+}
+
 /** Wat er aan de definitie ontbreekt om te kunnen tekenen; null als het klopt. */
 export function grafiekFout(tegel, gegevens) {
   if (!GRAFIEKSOORTEN.includes(tegel.grafieksoort)) {
     return `Kies een grafieksoort (${GRAFIEKSOORTEN.join(", ")}).`;
   }
   if (!tegel.categorie) return "Vul de categorie in: het veldpad waarop gegroepeerd wordt.";
+  if (isGestapeld(tegel) && !teltOp(tegel)) {
+    return `Stapelen kan alleen bij optellen; een gestapeld ${tegel.aggregatie} zegt niets. Kies aggregatie som of zet gestapeld uit.`;
+  }
   if (!gegevens) return null;
   if (gegevens.categorieen.length === 0) return null; // leeg is geen fout; de tegel zegt "Niets te tonen"
   if (tegel.grafieksoort === "radar" && gegevens.categorieen.length < 3) {
@@ -165,10 +191,13 @@ function taartpunten(gegevens) {
 /**
  * De ECharts-optie voor de gegevens van `bouwGrafiekgegevens`.
  * Eén reeks krijgt geen legenda (de titel van de tegel zegt wat het is); meerdere wel.
+ * `gestapeld` zet de reeksen van een staaf- of lijndiagram op elkaar (bij één reeks valt er
+ * niets te stapelen).
  */
-export function grafiekOptie(soort, gegevens) {
+export function grafiekOptie(soort, gegevens, { gestapeld = false } = {}) {
   const { categorieen, reeksen } = gegevens;
   const meerdere = reeksen.length > 1;
+  const stapel = gestapeld && meerdere ? "totaal" : undefined;
   const tekst = { color: INKT_ZACHT, fontFamily: "inherit", fontSize: 12 };
   const basis = {
     color: REEKSKLEUREN,
@@ -236,7 +265,12 @@ export function grafiekOptie(soort, gegevens) {
     tooltip: {
       trigger: "axis",
       axisPointer: { type: lijn ? "line" : "shadow", lineStyle: { color: AS }, shadowStyle: { color: "rgba(11,11,11,0.04)" } },
-      formatter: (ps) => `<strong>${ps[0]?.axisValueLabel ?? ""}</strong><br>${ps.filter((p) => p.value != null).map(metWaarde).join("<br>")}`,
+      formatter: (ps) => {
+        const zichtbaar = ps.filter((p) => p.value != null);
+        // Bij een stapel is het totaal wat de staaf als geheel toont: noem het erbij.
+        const totaal = stapel && zichtbaar.length > 1 ? `<br>Totaal: <strong>${getalTekst(zichtbaar.reduce((a, p) => a + p.value, 0))}</strong>` : "";
+        return `<strong>${ps[0]?.axisValueLabel ?? ""}</strong><br>${zichtbaar.map(metWaarde).join("<br>")}${totaal}`;
+      },
     },
     grid: { left: 8, right: 16, top: 16, bottom: meerdere ? 36 : 8, containLabel: true },
     xAxis: {
@@ -255,7 +289,34 @@ export function grafiekOptie(soort, gegevens) {
       splitLine: { lineStyle: { color: RASTER } },
     },
     series: reeksen.map((r) => (lijn
-      ? { type: "line", name: r.naam, data: r.waarden, lineStyle: { width: 2 }, symbol: "circle", symbolSize: 8, connectNulls: false }
-      : { type: "bar", name: r.naam, data: r.waarden, barMaxWidth: 28, barGap: "8%", itemStyle: { borderRadius: [4, 4, 0, 0] } })),
+      ? { type: "line", name: r.naam, data: r.waarden, stack: stapel, lineStyle: { width: 2 }, symbol: "circle", symbolSize: 8, connectNulls: false,
+        // Gestapelde lijnen zijn vlakken: de hoogte van een band is de waarde van de reeks.
+        areaStyle: stapel ? { opacity: 0.25 } : undefined }
+      : { type: "bar", name: r.naam, data: r.waarden, stack: stapel, barMaxWidth: stapel ? 44 : 28, barGap: "8%",
+        // In een stapel: rechte hoeken en 1 px wit, zodat aangrenzende segmenten elkaar niet raken.
+        itemStyle: stapel ? { borderColor: "#ffffff", borderWidth: 1 } : { borderRadius: [4, 4, 0, 0] } })),
   };
+}
+
+/** Rij- en kolomtotalen van een kruistabel; alleen zinvol als er opgeteld wordt (`teltOp`). */
+export function kruistabelTotalen({ categorieen, reeksen }) {
+  const som = (getallen) => getallen.reduce((a, w) => a + (w ?? 0), 0);
+  const perRij = categorieen.map((_, i) => som(reeksen.map((r) => r.waarden[i])));
+  const perKolom = reeksen.map((r) => som(r.waarden));
+  return { perRij, perKolom, totaal: som(perKolom) };
+}
+
+/** Grootste celwaarde van een kruistabel; de bovenkant van de kleurschaal. */
+export function kruistabelMaximum({ reeksen }) {
+  return Math.max(0, ...reeksen.flatMap((r) => r.waarden.map((w) => w ?? 0)));
+}
+
+/**
+ * Achtergrondkleur van een cel: de stap van de kleurschaal die bij de waarde hoort, vanaf nul.
+ * Leeg, nul of negatief krijgt geen kleur: "niets" hoort op het oppervlak te blijven.
+ */
+export function kruistabelKleur(waarde, maximum) {
+  if (waarde == null || waarde <= 0 || !(maximum > 0)) return null;
+  const stap = Math.min(KLEURSCHAAL.length - 1, Math.floor((waarde / maximum) * KLEURSCHAAL.length));
+  return KLEURSCHAAL[stap];
 }

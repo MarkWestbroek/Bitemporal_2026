@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alsGetal, bouwGrafiekgegevens, grafiekFout, grafiekOptie, meetwaardeNaam, MAX_REEKSEN, MAX_TAARTPUNTEN } from "./grafiek.js";
+import {
+  alsGetal, bouwGrafiekgegevens, grafiekFout, grafiekOptie, isGestapeld, kruistabelKleur, kruistabelMaximum, kruistabelTotalen,
+  meetwaardeNaam, teltOp, KLEURSCHAAL, MAX_KRUISTABELKOLOMMEN, MAX_REEKSEN, MAX_TAARTPUNTEN,
+} from "./grafiek.js";
 
 const lees = (rij, pad) => rij[pad];
 
@@ -107,4 +110,51 @@ test("taart: grootste eerst, nullen weg, de staart in Overig", () => {
   assert.equal(punten.at(-1).name, "Overig");
   // c0 heeft waarde 0 en valt weg; het totaal blijft gelijk.
   assert.equal(punten.reduce((a, p) => a + p.value, 0), (n * (n - 1)) / 2);
+});
+
+test("gestapeld: één stapel voor staaf en lijn, alleen bij meerdere reeksen en bij optellen", () => {
+  const twee = { categorieen: ["a", "b"], reeksen: [{ naam: "x", waarden: [1, 2] }, { naam: "y", waarden: [3, null] }] };
+  const staaf = grafiekOptie("staaf", twee, { gestapeld: true });
+  assert.deepEqual(staaf.series.map((s) => s.stack), ["totaal", "totaal"]);
+  assert.equal(staaf.series[0].itemStyle.borderRadius, undefined);
+  const lijn = grafiekOptie("lijn", twee, { gestapeld: true });
+  assert.ok(lijn.series[0].areaStyle);
+  assert.equal(grafiekOptie("staaf", twee).series[0].stack, undefined);
+  const een = { categorieen: ["a"], reeksen: [{ naam: "aantal", waarden: [1] }] };
+  assert.equal(grafiekOptie("staaf", een, { gestapeld: true }).series[0].stack, undefined);
+
+  assert.equal(isGestapeld({ gestapeld: true, grafieksoort: "staaf" }), true);
+  assert.equal(isGestapeld({ gestapeld: true, grafieksoort: "taart" }), false);
+  assert.equal(isGestapeld({ grafieksoort: "staaf" }), false);
+  assert.match(grafiekFout({ grafieksoort: "staaf", categorie: "k", gestapeld: true, meetwaarde: "n", aggregatie: "gemiddelde" }, null), /Stapelen/);
+  assert.equal(grafiekFout({ grafieksoort: "staaf", categorie: "k", gestapeld: true, meetwaarde: "n", aggregatie: "som" }, null), null);
+  assert.equal(grafiekFout({ grafieksoort: "taart", categorie: "k", gestapeld: true, meetwaarde: "n", aggregatie: "gemiddelde" }, null), null);
+});
+
+test("teltOp: aantal en som wel, de andere aggregaties niet", () => {
+  assert.equal(teltOp({}), true);
+  assert.equal(teltOp({ meetwaarde: "n" }), true);
+  assert.equal(teltOp({ meetwaarde: "n", aggregatie: "som" }), true);
+  assert.equal(teltOp({ meetwaarde: "n", aggregatie: "maximum" }), false);
+  assert.equal(teltOp({ aggregatie: "maximum" }), true, "zonder meetwaarde wordt er geteld");
+});
+
+test("kruistabel: meer kolommen dan reekskleuren, totalen en kleurschaal vanaf nul", () => {
+  const rijen = Array.from({ length: MAX_REEKSEN + 3 }, (_, i) => ({ k: i % 2 ? "b" : "a", r: `r${i}` }));
+  const g = bouwGrafiekgegevens(rijen, lees, { categorie: "k", reeks: "r" }, { maxReeksen: MAX_KRUISTABELKOLOMMEN });
+  assert.equal(g.reeksen.length, MAX_REEKSEN + 3);
+  assert.equal(g.samengevoegd, 0);
+  const t = kruistabelTotalen(g);
+  assert.deepEqual(t.perRij, [6, 5]);
+  assert.equal(t.perKolom.length, g.reeksen.length);
+  assert.equal(t.totaal, rijen.length);
+
+  const klein = { categorieen: ["a"], reeksen: [{ naam: "x", waarden: [2] }, { naam: "y", waarden: [null] }, { naam: "z", waarden: [10] }] };
+  assert.equal(kruistabelMaximum(klein), 10);
+  assert.equal(kruistabelKleur(10, 10), KLEURSCHAAL.at(-1));
+  assert.equal(kruistabelKleur(0.1, 10), KLEURSCHAAL[0]);
+  assert.equal(kruistabelKleur(5, 10), KLEURSCHAAL[3]);
+  assert.equal(kruistabelKleur(null, 10), null);
+  assert.equal(kruistabelKleur(0, 10), null);
+  assert.equal(kruistabelKleur(3, 0), null);
 });
