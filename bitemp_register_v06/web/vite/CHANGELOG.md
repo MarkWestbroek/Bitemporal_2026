@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.56.0] — 2026-12-04
 ### Toegevoegd
 - **Weergavenaam wijzigen** (04-12, vraag Mark via OMNIUM-MAIL): in *Gebruikers* kan iedereen de eigen
   weergavenaam wijzigen (*Mijn weergavenaam*), en de beheerder die van elk account (*Weergavenaam…*). Leeg =
@@ -17,7 +19,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   lijn, taart of radar (spider-diagram). Je kiest de categorie, eventueel een meetwaarde met som, gemiddelde,
   minimum of maximum (leeg = het aantal rijen) en eventueel een reeks. Onder elke grafiek staat *Toon als
   tabel*. Nieuwe afhankelijkheid: Apache ECharts (Apache 2.0), alleen geladen op een dashboard met een
-  grafiek. **Vraagt een api met de nieuwe tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de
+  grafiek. **Vraagt api 0.40.0** (de nieuwe tegelvelden; schemawijziging vanzelf bij de
   opstart, geen rebuild). Een grafiek telt hooguit de 100 rijen die een GraphQL-lijst per aanroep geeft.
 - **Profiel ArchiMate 4** (03-12, M2, fase 1–3): een eigen taal naast ArchiMate 3.2 (`archimate4`). 42 concepten
   in zeven domeinen; de typen die in 3.2 een eigen concept waren, als specialisatie met stereotype; multipliciteit
