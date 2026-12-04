@@ -498,6 +498,11 @@ te wijzigen.
 > `studio/MeldenHost.jsx`; de context komt uit `studio/meldContext.js` (Modelleren levert project,
 > pad en onderwerp-id). Backend: package `meldingen`.
 >
+> **Talen in groepen in de menu's (2026-12-04, Mark):** *Nieuw diagram ▸* en *Nieuw element ▸* in de
+> boom tonen bij negen of meer talen eerst de groepen van de startpagina (`profielGroepen.js`,
+> `inGroepen` in `modellerenActivity.jsx`). Een groep met één taal blijft een gewone regel, een
+> korte lijst blijft plat, en *Meer talen…* staat onderaan buiten de groepen.
+>
 > **Profiel Besluiten (ADR) (2026-12-03, BACKLOG ADR-1):** architectuurbeslissingen zijn een eigen
 > M2-profiel (`diagramprofielen/adr/`, activiteit `adr05`), in de vorm van **MADR** (Markdown
 > Architectural Decision Records; besluit Mark 03-12). MADR is een sjabloon, geen norm.

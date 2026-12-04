@@ -41,6 +41,8 @@ test("rechtsklik op een package: Nieuw diagram ▸ taal hangt een leeg diagram e
   await page.getByTestId("boom-el-pkg").locator("button.studio-project__element").click({ button: "right" });
   const menu = page.locator(".studio-ctxmenu");
   await menu.getByRole("button", { name: /^Nieuw diagram( ▸)?$/ }).click();
+  // De talen staan in de groepen van de startpagina (04-12).
+  await menu.getByRole("button", { name: /^Gegevensmodellering( ▸)?$/ }).click();
   await menu.getByRole("button", { name: "Canoniek model", exact: true }).click();
   const dlg = page.locator(".studio-dialoog");
   await dlg.locator("input").fill("Domeinoverzicht");

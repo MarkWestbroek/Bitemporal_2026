@@ -67,7 +67,10 @@ export const fieldTypes = [
         key: "typeLabel",
         label: "rol",
         datatype: "keuze",
+        // Eerst een lege keuze: zonder zou de lijst "beslisser" tonen terwijl er nog niets gekozen
+        // is (Mark 04-12).
         opties: [
+          { waarde: "", label: "(kies een rol)" },
           { waarde: "beslisser", label: "beslisser" },
           { waarde: "geraadpleegd", label: "geraadpleegd" },
           { waarde: "geïnformeerd", label: "geïnformeerd" },
@@ -223,7 +226,8 @@ export const adrDiagramType = {
   label: "Besluiten (ADR)",
   // 2.0.0 (03-12): beslissers, beslisfactoren en gevolgen zijn regels in een compartiment geworden
   // (eigenschappen weg = major); voor- en nadelen van een optie idem.
-  versie: "2.0.0",
+  // 2.0.1 (04-12): lege keuze bij de rol van een betrokkene.
+  versie: "2.0.1",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   hierarchie: "bevat",
