@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.57.0] — 2026-12-04
 ### Toegevoegd
 - **Dashboard: tegels lezen alle rijen, niet alleen de eerste honderd** (04-12, sessie BI;
   `docs/demo-rijksict/README.md`). Een tegel bladert met `$limit` en `$offset` door de pagina's van zijn
@@ -18,8 +20,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gemiddelde, minimum of maximum van een meetwaarde) en met `vergelijk_met` het verschil met een dag, week,
   maand, kwartaal of jaar geleden; dat verschil komt uit het register zelf, op het formele peilmoment van toen
   (het document moet `$peiltijdstip` aannemen). Een grafiek kan *gestapeld*. Nieuwe weergave *kruistabel*:
-  categorie tegen reeks, cellen gekleurd op waarde, met totalen bij optellen. **Vraagt een api met de nieuwe
-  tegelvelden** (nog niet uitgebracht; schemawijziging vanzelf bij de opstart, geen rebuild).
+  categorie tegen reeks, cellen gekleurd op waarde, met totalen bij optellen. **Vraagt api 0.41.0** (de nieuwe
+  tegelvelden; schemawijziging vanzelf bij de opstart, geen rebuild).
 
 ### Gewijzigd
 - **Nieuw diagram en Nieuw element in groepen** (04-12, Mark): bij negen of meer talen staan ze in submenu's
