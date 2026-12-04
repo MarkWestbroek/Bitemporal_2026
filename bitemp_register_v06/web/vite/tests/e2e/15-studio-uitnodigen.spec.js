@@ -197,3 +197,75 @@ test("Gebruikers → Naam wijzigen…: PUT met de nieuwe naam, waarschuwing over
   await expect.poll(() => verzonden).toEqual({ methode: "PUT", body: { gebruikersnaam: "omnium-koppelaar" } });
   await expect(page.getByRole("dialog")).toContainText("REGISTRATIE_SCHRIJFFILTER");
 });
+
+// De weergavenaam van een bestaand account (api 0.40.0): de beheerder per account, iedereen de eigen.
+// De Studio biedt het aan als /api/auth/me het veld `weergavenaam` geeft.
+async function naarGebruikers(page, { me, lijst }) {
+  await openStudio(page);
+  await page.route("**/api/auth/me", (r) => r.fulfill({ json: me() }));
+  await page.route("**/api/gebruikers", (r) => (lijst ? r.fulfill({ json: lijst() }) : r.fulfill({ status: 403, json: { error: "geen admin" } })));
+  await page.route("**/api/gebruikers/uitnodigingen", (r) => r.fulfill({ json: { aan: false, uitnodigingen: [] } }));
+  await page.evaluate(async () => {
+    const st = await import(location.origin + "/viz/react/src/studio/useStudioStore.js");
+    st.default.getState().setActief("gebruikers");
+  });
+}
+
+test("Gebruikers → Weergavenaam…: de beheerder wijzigt de weergavenaam van een account; leeg haalt hem weg", async ({ page }) => {
+  const verzonden = [];
+  let naam = "Inrichtingswizard";
+  await naarGebruikers(page, {
+    me: () => ({ gebruikersnaam: "mark", rol: "admin", weergavenaam: "" }),
+    lijst: () => [{ id: 7, gebruikersnaam: "wizard", ...(naam ? { weergavenaam: naam } : {}), status: "actief", mag_inloggen: true, heeft_wachtwoord: true, rollen: [{ rel_id: "r7", rol: "bouwer" }] }],
+  });
+  await page.route("**/api/gebruikers/7/weergavenaam", (r) => {
+    const body = r.request().postDataJSON();
+    verzonden.push({ methode: r.request().method(), body });
+    naam = body.weergavenaam;
+    return r.fulfill({ json: { weergavenaam: naam, gewijzigd: true } });
+  });
+  await page.getByRole("button", { name: "Weergavenaam…" }).click();
+  const dialoog = page.getByRole("dialog");
+  await expect(dialoog.locator("input").first()).toHaveValue("Inrichtingswizard");
+  await dialoog.locator("input").first().fill("  Wizard van de inrichting ");
+  await dialoog.getByRole("button", { name: "Bewaar" }).click();
+  await expect.poll(() => verzonden).toEqual([{ methode: "PUT", body: { weergavenaam: "Wizard van de inrichting" } }]);
+  await expect(page.locator("table")).toContainText("Wizard van de inrichting");
+  // Leeg = weg.
+  await page.getByRole("button", { name: "Weergavenaam…" }).click();
+  await page.getByRole("dialog").locator("input").first().fill("");
+  await page.getByRole("dialog").getByRole("button", { name: "Bewaar" }).click();
+  await expect.poll(() => verzonden.length).toBe(2);
+  expect(verzonden[1].body).toEqual({ weergavenaam: "" });
+  await expect(page.locator("table")).not.toContainText("Wizard van de inrichting");
+});
+
+test("eigen weergavenaam: elke ingelogde gebruiker, ook zonder beheer; een oudere api toont het veld niet", async ({ page }) => {
+  let verzonden = null;
+  let eigen = "";
+  let kent = true;
+  await naarGebruikers(page, { me: () => ({ gebruikersnaam: "mark", rol: "modelleur", ...(kent ? { weergavenaam: eigen } : {}) }), lijst: null });
+  await page.route("**/api/auth/weergavenaam", (r) => {
+    verzonden = { methode: r.request().method(), body: r.request().postDataJSON() };
+    eigen = verzonden.body.weergavenaam;
+    return r.fulfill({ json: { weergavenaam: eigen, gewijzigd: true } });
+  });
+  const kader = page.getByTestId("mijn-weergavenaam");
+  await expect(kader.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+  await kader.locator("input").fill("Mark Westbroek");
+  await kader.getByRole("button", { name: "Bewaar" }).click();
+  await expect.poll(() => verzonden).toEqual({ methode: "PUT", body: { weergavenaam: "Mark Westbroek" } });
+  await expect(kader).toContainText("Je heet nu Mark Westbroek.");
+  await expect(kader.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Weergavenaam…" })).toHaveCount(0); // geen beheer
+  // Een api die het veld niet geeft (ouder dan 0.40.0): geen veld.
+  kent = false;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".studio-activitybar");
+  await page.evaluate(async () => {
+    const st = await import(location.origin + "/viz/react/src/studio/useStudioStore.js");
+    st.default.getState().setActief("gebruikers");
+  });
+  await expect(page.getByText("Mijn wachtwoord")).toBeVisible();
+  await expect(page.getByTestId("mijn-weergavenaam")).toHaveCount(0);
+});

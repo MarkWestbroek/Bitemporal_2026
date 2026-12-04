@@ -8,6 +8,40 @@
 
 ---
 
+## studio 0.56.0 / render 0.6.3 (2026-12-04)
+
+Akkoord Mark 04-12 ("C&M en breng uit"). Bij api 0.40.0 (BACKEND, hieronder); de weergavenaam en de
+grafiektegel vragen die api, de rest werkt ook met 0.39.0.
+
+Schemawijziging: **nee** (de dashboardkolommen komen van api 0.40.0, vanzelf bij de opstart).
+Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Profiel ArchiMate 4** (`archimate4`, M2, fase 1–3 en de import): naast ArchiMate 3.2, met de
+  relatietabel van de specificatie bij het verbinden, de transformatie *ArchiMate 3.2-model →
+  ArchiMate 4* en de import van een 3.x-uitwisselbestand als ArchiMate 4-model.
+- **Besluit als kaart met compartimenten** (`adr05` 2.0.0): nummer linksboven, status rechtsboven;
+  betrokkenen, beslisfactoren en gevolgen als regels, met een optionele verwijzing naar een element
+  in een andere taal. Geen migratie van besluiten uit 0.55.0 (één dag oud).
+- **Motor**: afkappen met … en een hint met de volledige tekst; een kopregel boven de naam; een
+  afgeleid kruisverband vanaf een regel in een compartiment. M3 bijgewerkt.
+- **Dashboard: grafiek als tegelweergave** (BI, merge 919f5814): staaf, lijn, taart of radar; nieuwe
+  afhankelijkheid Apache ECharts, alleen geladen op een dashboard met een grafiek.
+- **Weergavenaam wijzigen** in *Gebruikers* (eigen account en per account voor de beheerder).
+- **ArchiMate heet ArchiMate 3.2**; groep *Architectuur* met ArchiMate 3.2, ArchiMate 4, TOGAF en
+  Besluiten (ADR).
+- render 0.6.3: de code van studio 0.56.0 (34 profielen; adr05 2.0.0). Geen wijziging in de routes.
+
+Getest op de releasebranch (main d8c21ea1 erin): 2070 unittests, render-svc 49 van 49, e2e 255 van
+256. De ene falende is `02-verwijder-diagram-context-menu` (oude editor `/ide/`): die krijgt een
+inlogscherm van de lokale API op 8082, die met inloggen aan draait; omgeving, niet deze release.
+De grafiektegel is door BI beproefd met AUTH_ENABLED=false; niet met login aan.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.56.0` en `bitemp-render-svc:0.6.3` (api 0.40.0 draait er al).
+- pf en devloop (Fundament): aan BACKEND.
+
+---
+
 ## api 0.40.0 / devloop 0.43.0 (2026-12-04): weergavenaam wijzigen
 
 Op verzoek van Mark via OMNIUM-MAIL (04-12): de uitnodigingsmail noemt de uitnodiger bij de

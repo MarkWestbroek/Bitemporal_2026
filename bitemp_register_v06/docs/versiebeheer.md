@@ -61,7 +61,10 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.55.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.56.0`**
+  (2026-12-04: profiel ArchiMate 4 met relatietabel, transformatie en import, besluit als kaart met
+  compartimenten (adr05 2.0.0), grafiek als tegelweergave in het dashboard, weergavenaam wijzigen, groep
+  Architectuur en de naam ArchiMate 3.2; samen met render 0.6.3, bij api 0.40.0), na `studio/v0.55.0`
   (2026-12-03: profielen TOGAF en Besluiten (ADR), meldingen-overzicht voor de beheerder, tijdlijn in de
   vormenbibliotheek; samen met render 0.6.2, bij api 0.39.0), na `studio/v0.54.0`
   (2026-12-03: talen voorinstellen per account (profielsets stap 4, werkt vanaf api 0.38.0), ArchiMate met
