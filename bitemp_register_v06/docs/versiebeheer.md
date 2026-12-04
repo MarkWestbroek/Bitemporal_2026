@@ -185,7 +185,9 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.40.0`** (2026-12-04: weergavenaam van een account wijzigen: `PUT /api/gebruikers/:id/weergavenaam`
+- Backend: **`api/v0.41.0`** (2026-12-04: dashboardtegel met kruistabel, gestapeld en kengetal met vergelijking
+  (twee kolommen vanzelf bij de opstart); demodomein `rijksict`; devloop-image 0.44.0 met studio 0.57.0),
+  na **`api/v0.40.0`** (2026-12-04: weergavenaam van een account wijzigen: `PUT /api/gebruikers/:id/weergavenaam`
   en `PUT /api/auth/weergavenaam`, `weergavenaam` in `/api/auth/me` en `/status`; vervaldatum in de uitnodigingsmail
   in Nederlandse tijd; configuratiemodel met dashboardweergave `grafiek` (vijf kolommen vanzelf bij de opstart)), na **`api/v0.39.0`** (2026-12-03: meldingstatus `klaar` (klaar om op te pakken); `GET /api/meldingen` geeft
   `statussen` uit het model, `PUT …/behandeling` toetst daartegen; geen schemawijziging; devloop-image 0.42.0
