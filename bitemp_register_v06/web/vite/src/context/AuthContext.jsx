@@ -60,6 +60,8 @@ export function AuthProvider({ children }) {
           email: data.email,
           // Studio-voorkeuren van het account (api 0.38.0); afwezig bij een oudere api.
           voorkeuren: data.voorkeuren,
+          // De naam waaronder anderen je zien (api 0.40.0); lege tekst = geen, afwezig bij een oudere api.
+          weergavenaam: data.weergavenaam,
         });
       } else {
         setGebruiker(null);

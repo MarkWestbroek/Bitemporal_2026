@@ -17,6 +17,9 @@
  *                        opvolging_zonder_aanvang, besluit Mark 27-10). Twee keer op één dag kan dus niet.
  *   - beëindigen:        DELETE /gebruikers/:id (afvoer; niets wordt hard verwijderd)
  *   - naam wijzigen:     PUT /api/gebruikers/:id/gebruikersnaam (29-11; gebruikers/hernoemen.go)
+ *   - weergavenaam:      PUT /api/gebruikers/:id/weergavenaam (beheerder) en PUT /api/auth/weergavenaam
+ *                        (zelf); api 0.40.0. Body {weergavenaam}, leeg = weg, hooguit 200 tekens. De
+ *                        Studio biedt het aan als /api/auth/me het veld `weergavenaam` geeft.
  *   - uitnodigen:        POST /api/gebruikers/uitnodigingen (plan 2026-10-12): rol + projecttoegang;
  *                        de genodigde kiest zelf gebruikersnaam en wachtwoord (UitnodigingPagina)
  *   - naar de centrale:  PUT /api/gebruikers/:id/centraal (30-11; gebruikers/centraal.go), alleen
@@ -144,6 +147,42 @@ function MijnWachtwoord({ ik }) {
       </label>
       <button type="submit" className="studio-btn studio-btn--primary" style={{ marginTop: 17 }}
         disabled={!w.huidig || !w.nieuw || !w.herhaal || ongelijk || teKort}>Wijzigen</button>
+      {melding && <div role={melding.ok ? "status" : "alert"} style={{ flex: "1 1 100%", fontSize: 13, color: melding.ok ? "#15803d" : "#b91c1c" }}>{melding.tekst}</div>}
+    </form>
+  );
+}
+
+/** Hooguit zoveel tekens (gelijk aan de api). */
+const MAX_WEERGAVENAAM = 200;
+
+/**
+ * Eigen weergavenaam wijzigen (elke ingelogde gebruiker; api 0.40.0). De naam waaronder anderen je
+ * zien, bv. als uitnodiger in de uitnodigingsmail; leeg = de gebruikersnaam.
+ */
+function MijnWeergavenaam({ ik, onGewijzigd }) {
+  const [naam, setNaam] = useState(ik.weergavenaam || "");
+  const [melding, setMelding] = useState(null); // { ok, tekst }
+  useEffect(() => setNaam(ik.weergavenaam || ""), [ik.weergavenaam]);
+  const gelijk = naam.trim() === (ik.weergavenaam || "");
+
+  async function opslaan(e) {
+    e.preventDefault();
+    try {
+      const d = await api("/api/auth/weergavenaam", { method: "PUT", body: JSON.stringify({ weergavenaam: naam.trim() }) });
+      onGewijzigd(d.weergavenaam ?? naam.trim());
+      setMelding({ ok: true, tekst: d.weergavenaam ? `Je heet nu ${d.weergavenaam}.` : "Weergavenaam weggehaald; anderen zien je gebruikersnaam." });
+    } catch (err) {
+      setMelding({ ok: false, tekst: err.message });
+    }
+  }
+  return (
+    <form onSubmit={opslaan} data-testid="mijn-weergavenaam" style={{ ...kader, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
+      <label style={{ ...veld, width: 280 }}>Mijn weergavenaam
+        <input style={invoer} value={naam} maxLength={MAX_WEERGAVENAAM} placeholder={ik.gebruikersnaam}
+          onChange={(e) => { setNaam(e.target.value); setMelding(null); }} />
+      </label>
+      <button type="submit" className="studio-btn studio-btn--primary" disabled={gelijk}>Bewaar</button>
+      <span style={{ ...gedempt, fontSize: 12, flex: "1 1 220px" }}>Zo zien anderen je, bijvoorbeeld in een uitnodiging. Leeg = je gebruikersnaam.</span>
       {melding && <div role={melding.ok ? "status" : "alert"} style={{ flex: "1 1 100%", fontSize: 13, color: melding.ok ? "#15803d" : "#b91c1c" }}>{melding.tekst}</div>}
     </form>
   );
@@ -591,6 +630,25 @@ function Main() {
   // Kent deze api de voorkeuren per account (0.38.0)? Dan staat het veld in /api/auth/me.
   const metVoorkeuren = !!ik && ik.voorkeuren !== undefined && ik.voorkeuren !== null;
 
+  // Kent deze api het wijzigen van de weergavenaam (0.40.0)? Dan geeft /api/auth/me het veld altijd.
+  const metWeergavenaam = !!ik && typeof ik.weergavenaam === "string";
+
+  async function wijzigWeergavenaam(g) {
+    const nieuw = await vraagNaam({
+      titel: `Weergavenaam van ${g.gebruikersnaam}`,
+      label: "Weergavenaam — zo zien anderen dit account, bijvoorbeeld in een uitnodiging; leeg = de gebruikersnaam",
+      waarde: g.weergavenaam || "",
+      bevestig: "Bewaar",
+      leegToegestaan: true,
+    });
+    if (nieuw === null || nieuw === undefined || nieuw.trim() === (g.weergavenaam || "")) return;
+    await doe(async () => {
+      const d = await api(`/api/gebruikers/${g.id}/weergavenaam`, { method: "PUT", body: JSON.stringify({ weergavenaam: nieuw.trim().slice(0, MAX_WEERGAVENAAM) }) });
+      // Het eigen account: ook het veld bovenaan volgt.
+      if (isIk(g)) setIk((v) => (v ? { ...v, weergavenaam: d.weergavenaam ?? "" } : v));
+    });
+  }
+
   async function resetWachtwoord(g) {
     if (!(await vraagBevestiging({ titel: "Nieuw wachtwoord", tekst: `Nieuw wachtwoord maken voor ${g.gebruikersnaam}? Het oude werkt dan niet meer.`, bevestig: "Maak nieuw wachtwoord" }))) return;
     doe(async () => {
@@ -666,6 +724,8 @@ function Main() {
       </p>
 
       <MijnWachtwoord ik={ik} />
+      {/* Wie via een andere instantie binnen is (naam@instantie) heeft hier geen account: de api geeft dan 409. */}
+      {metWeergavenaam && !String(ik.gebruikersnaam || "").includes("@") && <MijnWeergavenaam ik={ik} onGewijzigd={(weergavenaam) => { setIk((v) => (v ? { ...v, weergavenaam } : v)); if (lijst !== null) laad(); }} />}
       {ik && <MijnTokens />}
 
       {lijst !== null && <Uitnodigen metVoorkeuren={metVoorkeuren} />}
@@ -809,6 +869,7 @@ function Main() {
                             onClick={() => setTalenVoor(talenVoor === g.id ? null : g.id)} title="Welke talen de Studio deze gebruiker aanbiedt (een voorinstelling)">Talen…</button>
                         )}
                         <button type="button" className="studio-btn" onClick={() => resetWachtwoord(g)} title="Nieuw wachtwoord maken (het oude vervalt)">Nieuw wachtwoord</button>
+                        {metWeergavenaam && <button type="button" className="studio-btn" onClick={() => wijzigWeergavenaam(g)} title="De naam waaronder anderen dit account zien (bijvoorbeeld in een uitnodiging)">Weergavenaam…</button>}
                         {!zelf && <button type="button" className="studio-btn" onClick={() => hernoem(g)} title="Gebruikersnaam wijzigen; eigen projecten, projecttoegang en tokens gaan mee">Naam wijzigen…</button>}
                         {!zelf && (g.status === "geblokkeerd"
                           ? <button type="button" className="studio-btn" onClick={() => zetStatus(g, "actief")}>Deblokkeren</button>
