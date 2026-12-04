@@ -651,6 +651,16 @@ dat niet voor je eigen wijziging aanziet.
     (`>` tegenover `\u003e`): het script schrijft met Node, de export met Go. Invoer:
     `docs/Model files (V3)/configuratie 2026-12-04 Dashboard kengetal en kruistabel — v3-model.json`.
 
+13. **Een nieuw, klein domein uit een geschreven model** (04-12-2026, `rijksict`, Claude-sessie).
+    Geen delta-methode nodig: er is geen bestaande code. `scripts/rijksict/maak-model.mjs` schrijft
+    het V3-model, de codegen maakt `model/rijksict_*.go` en zet de init-aanroep in
+    `metaregistry_plumbing.go`. Lessen uit de proef ervoor (een model uit de Studio, niet
+    gecommit): de codegen eist een **domein** op elk element, **meervouden in snake_case** op
+    entiteiten, gegevenselementen én relaties, en **relatienamen in PascalCase**; en een meervoud
+    (padnaam) moet uniek zijn over alle domeinen, anders weigert hij met "dubbele route". De
+    sleutel van een gegevenselement in een registratie mag wel in twee domeinen voorkomen: het
+    register kiest op het ouder-id. Zie `docs/demo-rijksict/README.md`.
+
 **Databasegevolg**: geen migratie zolang je alleen toevoegt. `dbsetup.CreateTables` maakt bij de
 eerste start van de backend de nieuwe tabellen aan (`CREATE TABLE IF NOT EXISTS`); bestaande data
 blijft onaangeroerd. Een **nieuw optioneel veld** op een GE dat al tabellen heeft komt er

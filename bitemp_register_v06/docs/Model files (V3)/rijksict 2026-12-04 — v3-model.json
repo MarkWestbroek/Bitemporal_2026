@@ -1,0 +1,469 @@
+{
+  "versie": "v3",
+  "naam": "IDE export",
+  "enums": [
+    {
+      "goType": "IctProjectstatus",
+      "baseType": "string",
+      "waarden": [
+        {
+          "constNaam": "IctProjectstatusNogNietGestart",
+          "waarde": "nog_niet_gestart"
+        },
+        {
+          "constNaam": "IctProjectstatusInUitvoering",
+          "waarde": "in_uitvoering"
+        },
+        {
+          "constNaam": "IctProjectstatusInHerorientatie",
+          "waarde": "in_herorientatie"
+        },
+        {
+          "constNaam": "IctProjectstatusAfgerond",
+          "waarde": "afgerond"
+        },
+        {
+          "constNaam": "IctProjectstatusGeannuleerd",
+          "waarde": "geannuleerd"
+        }
+      ],
+      "domein": "rijksict",
+      "positie": {
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "goType": "IctSoortActiviteit",
+      "baseType": "string",
+      "waarden": [
+        {
+          "constNaam": "IctSoortActiviteitVernieuwing",
+          "waarde": "vernieuwing"
+        },
+        {
+          "constNaam": "IctSoortActiviteitLegacy",
+          "waarde": "legacy"
+        },
+        {
+          "constNaam": "IctSoortActiviteitOnderhoud",
+          "waarde": "onderhoud"
+        },
+        {
+          "constNaam": "IctSoortActiviteitNieuweDienstverlening",
+          "waarde": "nieuwe_dienstverlening"
+        },
+        {
+          "constNaam": "IctSoortActiviteitInnovatie",
+          "waarde": "innovatie"
+        },
+        {
+          "constNaam": "IctSoortActiviteitDoorontwikkeling",
+          "waarde": "doorontwikkeling"
+        },
+        {
+          "constNaam": "IctSoortActiviteitOnbekend",
+          "waarde": "onbekend"
+        }
+      ],
+      "domein": "rijksict",
+      "positie": {
+        "x": 900,
+        "y": 110
+      }
+    },
+    {
+      "goType": "IctJaNee",
+      "baseType": "string",
+      "waarden": [
+        {
+          "constNaam": "IctJaNeeJa",
+          "waarde": "ja"
+        },
+        {
+          "constNaam": "IctJaNeeNee",
+          "waarde": "nee"
+        },
+        {
+          "constNaam": "IctJaNeeOnbekend",
+          "waarde": "onbekend"
+        }
+      ],
+      "domein": "rijksict",
+      "positie": {
+        "x": 900,
+        "y": 220
+      }
+    },
+    {
+      "goType": "IctOntwikkelwijze",
+      "baseType": "string",
+      "waarden": [
+        {
+          "constNaam": "IctOntwikkelwijzeAgile",
+          "waarde": "agile"
+        },
+        {
+          "constNaam": "IctOntwikkelwijzeWaterval",
+          "waarde": "waterval"
+        },
+        {
+          "constNaam": "IctOntwikkelwijzeDevops",
+          "waarde": "devops"
+        },
+        {
+          "constNaam": "IctOntwikkelwijzeStandaardproduct",
+          "waarde": "standaardproduct"
+        },
+        {
+          "constNaam": "IctOntwikkelwijzeGemengd",
+          "waarde": "gemengd"
+        },
+        {
+          "constNaam": "IctOntwikkelwijzeOnbekend",
+          "waarde": "onbekend"
+        }
+      ],
+      "domein": "rijksict",
+      "positie": {
+        "x": 900,
+        "y": 330
+      }
+    },
+    {
+      "goType": "IctRealisatie",
+      "baseType": "string",
+      "waarden": [
+        {
+          "constNaam": "IctRealisatieOverwegendIntern",
+          "waarde": "overwegend_intern"
+        },
+        {
+          "constNaam": "IctRealisatieGemengd",
+          "waarde": "gemengd"
+        },
+        {
+          "constNaam": "IctRealisatieOverwegendExtern",
+          "waarde": "overwegend_extern"
+        },
+        {
+          "constNaam": "IctRealisatieOnbekend",
+          "waarde": "onbekend"
+        }
+      ],
+      "domein": "rijksict",
+      "positie": {
+        "x": 900,
+        "y": 440
+      }
+    }
+  ],
+  "entiteiten": [
+    {
+      "typenaam": "IctProject",
+      "meervoud": "ict_projecten",
+      "description": "Een grote ICT-activiteit van de Rijksoverheid, zoals gerapporteerd op het Rijks ICT-dashboard (open data, CC0). Voorbeelddomein voor dashboards: alle gegevens komen uit die bron of zijn er bij het laden uit afgeleid (zie docs/demo-rijksict/README.md).",
+      "domein": "rijksict",
+      "kleur": "#bfdbfe",
+      "positie": {
+        "x": 300,
+        "y": 0
+      },
+      "afgeleideVelden": [
+        {
+          "naam": "weergavenaam",
+          "goType": "string",
+          "afleidingsregelTaal": "cel",
+          "afleidingsregel": "Projectgegevens.naam",
+          "isWeergaveVeld": true
+        }
+      ],
+      "gegevenselementen": [
+        {
+          "naam": "Projectgegevens",
+          "meervoud": "ict_projectgegevens",
+          "momentvoorkomen": "enkelvoudig",
+          "description": "Wat het project is: naam, ministerie en organisatie, onderwerp, soort activiteit, start en doelstelling. Startjaar is afgeleid uit de startdatum (om op te groeperen).",
+          "domein": "rijksict",
+          "positie": {
+            "x": 0,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "naam",
+              "goType": "string",
+              "type": "string",
+              "verplicht": true
+            },
+            {
+              "naam": "ministerie",
+              "goType": "string",
+              "type": "string",
+              "verplicht": true
+            },
+            {
+              "naam": "organisatie",
+              "goType": "*string",
+              "type": "string"
+            },
+            {
+              "naam": "onderwerp",
+              "goType": "*string",
+              "type": "string"
+            },
+            {
+              "naam": "soort_activiteit",
+              "goType": "IctSoortActiviteit",
+              "type": "string",
+              "verplicht": true,
+              "enum": "IctSoortActiviteit"
+            },
+            {
+              "naam": "startdatum",
+              "goType": "*string",
+              "type": "date"
+            },
+            {
+              "naam": "startjaar",
+              "goType": "*int",
+              "type": "integer"
+            },
+            {
+              "naam": "doelstelling",
+              "goType": "*string",
+              "type": "string"
+            },
+            {
+              "naam": "acict_advies",
+              "goType": "*bool",
+              "type": "boolean"
+            }
+          ],
+          "useEdges": [
+            {
+              "doel": "IctSoortActiviteit",
+              "id": "use_gebr_IctProject_Projectgegevens__enum_IctSoortActiviteit_overzicht"
+            }
+          ]
+        },
+        {
+          "naam": "Projectaanpak",
+          "meervoud": "ict_projectaanpakken",
+          "momentvoorkomen": "enkelvoudig",
+          "description": "Hoe het gemaakt wordt: maatwerk of niet, de ontwikkelwijze (teruggebracht tot vaste waarden), wie het werk overwegend doet (afgeleid uit het aandeel extern personeel in de werkelijke kosten) en of het resultaat open source is (niet in de bron; leeg tot iemand het invult).",
+          "domein": "rijksict",
+          "positie": {
+            "x": 150,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "maatwerk",
+              "goType": "IctJaNee",
+              "type": "string",
+              "verplicht": true,
+              "enum": "IctJaNee"
+            },
+            {
+              "naam": "ontwikkelwijze",
+              "goType": "IctOntwikkelwijze",
+              "type": "string",
+              "verplicht": true,
+              "enum": "IctOntwikkelwijze"
+            },
+            {
+              "naam": "realisatie",
+              "goType": "IctRealisatie",
+              "type": "string",
+              "verplicht": true,
+              "enum": "IctRealisatie"
+            },
+            {
+              "naam": "open_source",
+              "goType": "*IctJaNee",
+              "type": "string",
+              "enum": "IctJaNee"
+            }
+          ],
+          "useEdges": [
+            {
+              "doel": "IctJaNee",
+              "id": "use_gebr_IctProject_Projectaanpak__enum_IctJaNee_overzicht"
+            },
+            {
+              "doel": "IctOntwikkelwijze",
+              "id": "use_gebr_IctProject_Projectaanpak__enum_IctOntwikkelwijze_overzicht"
+            },
+            {
+              "doel": "IctRealisatie",
+              "id": "use_gebr_IctProject_Projectaanpak__enum_IctRealisatie_overzicht"
+            }
+          ]
+        },
+        {
+          "naam": "Projectstatus",
+          "meervoud": "ict_projectstatussen",
+          "momentvoorkomen": "enkelvoudig",
+          "description": "De status op de laatste peildatum.",
+          "domein": "rijksict",
+          "positie": {
+            "x": 300,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "status",
+              "goType": "IctProjectstatus",
+              "type": "string",
+              "verplicht": true,
+              "enum": "IctProjectstatus"
+            },
+            {
+              "naam": "peildatum",
+              "goType": "*string",
+              "type": "date"
+            }
+          ],
+          "useEdges": [
+            {
+              "doel": "IctProjectstatus",
+              "id": "use_gebr_IctProject_Projectstatus__enum_IctProjectstatus_overzicht"
+            }
+          ]
+        },
+        {
+          "naam": "Projectkosten",
+          "meervoud": "ict_projectkosten",
+          "momentvoorkomen": "enkelvoudig",
+          "description": "De stand van de laatste rapportage, in miljoenen euro, met wat daaruit is afgeleid: de eerste schatting, de ontwikkeling van de schatting in procenten, de doorlooptijd en de uitloop in maanden, en het aandeel extern personeel in de werkelijke personeelskosten.",
+          "domein": "rijksict",
+          "positie": {
+            "x": 450,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "geschatte_kosten",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "werkelijke_kosten",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "eerste_schatting",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "kostenontwikkeling_pct",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "geschatte_einddatum",
+              "goType": "*string",
+              "type": "date"
+            },
+            {
+              "naam": "doorlooptijd_maanden",
+              "goType": "*int",
+              "type": "integer"
+            },
+            {
+              "naam": "uitloop_maanden",
+              "goType": "*int",
+              "type": "integer"
+            },
+            {
+              "naam": "aandeel_extern_pct",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "aantal_rapportages",
+              "goType": "*int",
+              "type": "integer"
+            }
+          ]
+        },
+        {
+          "naam": "Rapportage",
+          "meervoud": "ict_rapportages",
+          "momentvoorkomen": "meervoudig",
+          "description": "Eén rapportage of herijking: de geschatte en werkelijke kosten (miljoenen euro) en de geschatte einddatum op die datum. Meervoudig: het verloop van de schattingen.",
+          "domein": "rijksict",
+          "positie": {
+            "x": 600,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "rapportagedatum",
+              "goType": "string",
+              "type": "date",
+              "verplicht": true
+            },
+            {
+              "naam": "soort_actie",
+              "goType": "*string",
+              "type": "string"
+            },
+            {
+              "naam": "geschatte_kosten",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "werkelijke_kosten",
+              "goType": "*float64",
+              "type": "number"
+            },
+            {
+              "naam": "geschatte_einddatum",
+              "goType": "*string",
+              "type": "date"
+            },
+            {
+              "naam": "reden_herijking",
+              "goType": "*string",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "naam": "Ontwikkelpartij",
+          "meervoud": "ict_ontwikkelpartijen",
+          "momentvoorkomen": "meervoudig",
+          "description": "Een partij die aan het project werkt, met haar rol en of ze intern of extern is (voor zover de bron dat zegt).",
+          "domein": "rijksict",
+          "positie": {
+            "x": 750,
+            "y": 220
+          },
+          "velden": [
+            {
+              "naam": "partijnaam",
+              "goType": "string",
+              "type": "string",
+              "verplicht": true
+            },
+            {
+              "naam": "rol",
+              "goType": "*string",
+              "type": "string"
+            },
+            {
+              "naam": "intern_extern",
+              "goType": "*string",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

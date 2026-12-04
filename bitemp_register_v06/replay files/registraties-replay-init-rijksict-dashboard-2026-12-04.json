@@ -1,0 +1,438 @@
+{
+ "version": 1,
+ "exported_at": "2026-12-04T10:53:05Z",
+ "source": "scripts/rijksict/maak-dashboard.mjs --replay",
+ "description": "Voorbeelddomein rijksict: drie QueryDefinities (rijksict-projecten, rijksict-lopend, rijksict-bzk-lopend) en het dashboard 'rijksict' met twaalf tegels. Vereist een backend met het domein rijksict en de tegelvelden gestapeld en vergelijk_met (api 0.41.0), en een frontend met kengetal, kruistabel en bladeren (studio 0.57.0). Eén keer afspelen. Openen: /viz/react/dashboard.html?dashboard=rijksict. Zie docs/demo-rijksict/README.md.",
+ "count": 4,
+ "entries": [
+  {
+   "registratietype": "registratie",
+   "tijdstip": "2026-12-04T10:53:05Z",
+   "request_path": "/registratie/",
+   "request_method": "POST",
+   "description": "QueryDefinitie rijksict-projecten",
+   "expected_response_code": 201,
+   "request_body": {
+    "registratie": {
+     "registratietype": "registratie",
+     "opmerking": "Voorbeelddomein rijksict: QueryDefinitie voor het dashboard"
+    },
+    "wijzigingen": [
+     {
+      "opvoer": {
+       "querydefinitie": {
+        "id": "$nieuw.q"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitie_aanvang": {
+        "querydefinitie_id": "$nieuw.q",
+        "datum": "2026-12-04"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitienaam": {
+        "querydefinitie_id": "$nieuw.q",
+        "naam": "rijksict-projecten"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiebeschrijving": {
+        "querydefinitie_id": "$nieuw.q",
+        "beschrijving": "Alle grote ICT-activiteiten van het Rijk (voorbeelddomein rijksict), met de gegevens voor het dashboard."
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiestatus": {
+        "querydefinitie_id": "$nieuw.q",
+        "status": "actief"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitietoegankelijkheid": {
+        "querydefinitie_id": "$nieuw.q",
+        "toegankelijkheid": "publiek"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiedocument": {
+        "querydefinitie_id": "$nieuw.q",
+        "graphql_document": "query RijksictProjecten($peiltijdstip: DateTime, $limit: Int = 100, $offset: Int = 0) {\n  full_ict_projecten_list(peiltijdstip: $peiltijdstip, limit: $limit, offset: $offset) {\n    id\n    weergavenaam\n    ict_projectgegevens { naam ministerie organisatie onderwerp soort_activiteit startjaar }\n    ict_projectaanpakken { maatwerk ontwikkelwijze realisatie open_source }\n    ict_projectstatussen { status peildatum }\n    ict_projectkosten { geschatte_kosten werkelijke_kosten kostenontwikkeling_pct geschatte_einddatum doorlooptijd_maanden uitloop_maanden aandeel_extern_pct }\n  }\n}",
+        "definitie_versie": "1.0",
+        "toelichting": "Bron: open data van het Rijks ICT-dashboard (CC0)."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "registratietype": "registratie",
+   "tijdstip": "2026-12-04T10:53:05Z",
+   "request_path": "/registratie/",
+   "request_method": "POST",
+   "description": "QueryDefinitie rijksict-lopend",
+   "expected_response_code": 201,
+   "request_body": {
+    "registratie": {
+     "registratietype": "registratie",
+     "opmerking": "Voorbeelddomein rijksict: QueryDefinitie voor het dashboard"
+    },
+    "wijzigingen": [
+     {
+      "opvoer": {
+       "querydefinitie": {
+        "id": "$nieuw.q"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitie_aanvang": {
+        "querydefinitie_id": "$nieuw.q",
+        "datum": "2026-12-04"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitienaam": {
+        "querydefinitie_id": "$nieuw.q",
+        "naam": "rijksict-lopend"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiebeschrijving": {
+        "querydefinitie_id": "$nieuw.q",
+        "beschrijving": "De lopende ICT-activiteiten: in uitvoering, in heroriëntatie of nog niet gestart."
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiestatus": {
+        "querydefinitie_id": "$nieuw.q",
+        "status": "actief"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitietoegankelijkheid": {
+        "querydefinitie_id": "$nieuw.q",
+        "toegankelijkheid": "publiek"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiedocument": {
+        "querydefinitie_id": "$nieuw.q",
+        "graphql_document": "query RijksictLopend($peiltijdstip: DateTime, $limit: Int = 100, $offset: Int = 0) {\n  full_ict_projecten_list(filter: { ict_projectstatussen: { status: { in: [\"in_uitvoering\", \"in_herorientatie\", \"nog_niet_gestart\"] } } }, peiltijdstip: $peiltijdstip, limit: $limit, offset: $offset) {\n    id\n    weergavenaam\n    ict_projectgegevens { naam ministerie organisatie onderwerp soort_activiteit startjaar }\n    ict_projectaanpakken { maatwerk ontwikkelwijze realisatie open_source }\n    ict_projectstatussen { status peildatum }\n    ict_projectkosten { geschatte_kosten werkelijke_kosten kostenontwikkeling_pct geschatte_einddatum doorlooptijd_maanden uitloop_maanden aandeel_extern_pct }\n  }\n}",
+        "definitie_versie": "1.0",
+        "toelichting": "Bron: open data van het Rijks ICT-dashboard (CC0)."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "registratietype": "registratie",
+   "tijdstip": "2026-12-04T10:53:05Z",
+   "request_path": "/registratie/",
+   "request_method": "POST",
+   "description": "QueryDefinitie rijksict-bzk-lopend",
+   "expected_response_code": 201,
+   "request_body": {
+    "registratie": {
+     "registratietype": "registratie",
+     "opmerking": "Voorbeelddomein rijksict: QueryDefinitie voor het dashboard"
+    },
+    "wijzigingen": [
+     {
+      "opvoer": {
+       "querydefinitie": {
+        "id": "$nieuw.q"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitie_aanvang": {
+        "querydefinitie_id": "$nieuw.q",
+        "datum": "2026-12-04"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitienaam": {
+        "querydefinitie_id": "$nieuw.q",
+        "naam": "rijksict-bzk-lopend"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiebeschrijving": {
+        "querydefinitie_id": "$nieuw.q",
+        "beschrijving": "De lopende ICT-activiteiten van het ministerie van BZK."
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiestatus": {
+        "querydefinitie_id": "$nieuw.q",
+        "status": "actief"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitietoegankelijkheid": {
+        "querydefinitie_id": "$nieuw.q",
+        "toegankelijkheid": "publiek"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "querydefinitiedocument": {
+        "querydefinitie_id": "$nieuw.q",
+        "graphql_document": "query RijksictBzkLopend($peiltijdstip: DateTime, $limit: Int = 100, $offset: Int = 0) {\n  full_ict_projecten_list(filter: { and: [ { ict_projectstatussen: { status: { in: [\"in_uitvoering\", \"in_herorientatie\", \"nog_niet_gestart\"] } } }, { ict_projectgegevens: { ministerie: { eq: \"Binnenlandse Zaken en Koninkrijksrelaties\" } } } ] }, peiltijdstip: $peiltijdstip, limit: $limit, offset: $offset) {\n    id\n    weergavenaam\n    ict_projectgegevens { naam ministerie organisatie onderwerp soort_activiteit startjaar }\n    ict_projectaanpakken { maatwerk ontwikkelwijze realisatie open_source }\n    ict_projectstatussen { status peildatum }\n    ict_projectkosten { geschatte_kosten werkelijke_kosten kostenontwikkeling_pct geschatte_einddatum doorlooptijd_maanden uitloop_maanden aandeel_extern_pct }\n  }\n}",
+        "definitie_versie": "1.0",
+        "toelichting": "Bron: open data van het Rijks ICT-dashboard (CC0)."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "registratietype": "registratie",
+   "tijdstip": "2026-12-04T10:53:05Z",
+   "request_path": "/registratie/",
+   "request_method": "POST",
+   "description": "Dashboard rijksict",
+   "expected_response_code": 201,
+   "request_body": {
+    "registratie": {
+     "registratietype": "registratie",
+     "opmerking": "Voorbeelddomein rijksict: dashboard"
+    },
+    "wijzigingen": [
+     {
+      "opvoer": {
+       "dashboarddefinitie": {
+        "id": "$nieuw.d"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitie_aanvang": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "datum": "2026-12-04"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitienaam": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "naam": "rijksict",
+        "beschrijving": "Grote ICT-activiteiten van het Rijk. Bron: open data van het Rijks ICT-dashboard (CC0). Aanpak en kosten zijn bij het laden teruggebracht tot vaste waarden; zie docs/demo-rijksict."
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 10,
+        "titel": "Lopende ICT-activiteiten",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "aantal",
+        "vergelijk_met": "maand"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 20,
+        "titel": "Geschatte kosten, lopend (mln euro)",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "aantal",
+        "meetwaarde": "ict_projectkosten.geschatte_kosten",
+        "aggregatie": "som",
+        "vergelijk_met": "maand"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 30,
+        "titel": "Gemiddelde uitloop, lopend (maanden)",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "aantal",
+        "meetwaarde": "ict_projectkosten.uitloop_maanden",
+        "aggregatie": "gemiddelde"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 40,
+        "titel": "Gemiddeld aandeel extern personeel, lopend (%)",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "aantal",
+        "meetwaarde": "ict_projectkosten.aandeel_extern_pct",
+        "aggregatie": "gemiddelde"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 50,
+        "titel": "Activiteiten per ministerie, naar status",
+        "querydefinitie": "rijksict-projecten",
+        "weergave": "grafiek",
+        "grafieksoort": "staaf",
+        "gestapeld": true,
+        "categorie": "ict_projectgegevens.ministerie",
+        "reeks": "ict_projectstatussen.status"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 60,
+        "titel": "Lopend: maatwerk of niet",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "grafiek",
+        "grafieksoort": "taart",
+        "categorie": "ict_projectaanpakken.maatwerk"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 70,
+        "titel": "Lopend: geschatte kosten per ministerie (mln euro)",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "grafiek",
+        "grafieksoort": "staaf",
+        "categorie": "ict_projectgegevens.ministerie",
+        "meetwaarde": "ict_projectkosten.geschatte_kosten",
+        "aggregatie": "som"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 80,
+        "titel": "Ministerie tegen ontwikkelwijze (alle activiteiten)",
+        "querydefinitie": "rijksict-projecten",
+        "weergave": "kruistabel",
+        "categorie": "ict_projectgegevens.ministerie",
+        "reeks": "ict_projectaanpakken.ontwikkelwijze"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 90,
+        "titel": "Wie doet het werk: ministerie tegen realisatie (lopend)",
+        "querydefinitie": "rijksict-lopend",
+        "weergave": "kruistabel",
+        "categorie": "ict_projectgegevens.ministerie",
+        "reeks": "ict_projectaanpakken.realisatie"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 100,
+        "titel": "Gemiddelde uitloop per soort activiteit (maanden, alle activiteiten)",
+        "querydefinitie": "rijksict-projecten",
+        "weergave": "grafiek",
+        "grafieksoort": "radar",
+        "categorie": "ict_projectgegevens.soort_activiteit",
+        "meetwaarde": "ict_projectkosten.uitloop_maanden",
+        "aggregatie": "gemiddelde"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 110,
+        "titel": "Gestarte activiteiten per jaar, maatwerk of niet",
+        "querydefinitie": "rijksict-projecten",
+        "weergave": "grafiek",
+        "grafieksoort": "lijn",
+        "categorie": "ict_projectgegevens.startjaar",
+        "reeks": "ict_projectaanpakken.maatwerk"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitietegel": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "volgorde": 120,
+        "titel": "Lopende activiteiten van BZK",
+        "querydefinitie": "rijksict-bzk-lopend",
+        "weergave": "tabel",
+        "kolommen": "weergavenaam, ict_projectstatussen.status, ict_projectaanpakken.maatwerk, ict_projectaanpakken.ontwikkelwijze, ict_projectaanpakken.realisatie, ict_projectkosten.geschatte_kosten, ict_projectkosten.uitloop_maanden, ict_projectkosten.geschatte_einddatum"
+       }
+      }
+     },
+     {
+      "opvoer": {
+       "dashboarddefinitiestatus": {
+        "dashboarddefinitie_id": "$nieuw.d",
+        "status": "actief"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

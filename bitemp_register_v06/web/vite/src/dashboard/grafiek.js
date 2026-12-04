@@ -87,7 +87,8 @@ export function meetwaardeNaam({ meetwaarde, aggregatie }) {
  * @returns {{categorieen: string[], reeksen: {naam: string, waarden: (number|null)[]}[],
  *            overgeslagen: number, samengevoegd: number}}
  *   `categorieen` staan in de volgorde waarin ze in de rijen voorkomen: de sortering van de
- *   query bepaalt de volgorde van de grafiek. `overgeslagen` telt rijen waarvan de meetwaarde
+ *   query bepaalt de volgorde van de grafiek. Eén uitzondering: zijn alle categorieën getallen
+ *   (jaren, klassen), dan staan ze oplopend; een tijdas door elkaar is nooit de bedoeling. `overgeslagen` telt rijen waarvan de meetwaarde
  *   geen getal is; `samengevoegd` het aantal reeksen dat in "Overig" is opgegaan.
  */
 export function bouwGrafiekgegevens(rijen, waardeVan, tegel, { maxReeksen = MAX_REEKSEN } = {}) {
@@ -110,6 +111,12 @@ export function bouwGrafiekgegevens(rijen, waardeVan, tegel, { maxReeksen = MAX_
     const perCat = cellen.get(rks);
     if (!perCat.has(cat)) perCat.set(cat, []);
     perCat.get(cat).push(getal);
+  }
+
+  // Alleen getallen als categorie (een jaartal): oplopend, met "(leeg)" achteraan.
+  const echte = categorieen.filter((c) => c !== LEEG);
+  if (echte.length > 1 && echte.every((c) => alsGetal(c) != null)) {
+    categorieen.sort((a, b) => (a === LEEG) - (b === LEEG) || alsGetal(a) - alsGetal(b));
   }
 
   // Zonder meetwaarde tellen we rijen: dat is altijd een som van enen.
