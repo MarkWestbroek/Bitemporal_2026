@@ -421,3 +421,15 @@ omlaag met echte gegevens (alleen in de unittest), en `go test ./...` (alleen `.
 **Databasegevolg:** twee nieuwe, optionele kolommen op
 `dashboarddefinitie_dashboarddefinitietegel_data` (`gestapeld`, `vergelijk_met`). De backend
 voegt ze bij de opstart zelf toe. Geen rebuild, geen script.
+
+
+## 9. Alle rijen, en een voorbeeld op echte gegevens (04-12-2026)
+
+De grens van 100 rijen uit §7 en §8.4 is voor de tegels weg: een tegel bladert door alle
+pagina's van zijn QueryDefinitie (`web/vite/src/dashboard/rijen.js`), tot 2000 rijen. Het
+document moet `$limit` en `$offset` aannemen; doet het dat niet, dan blijft het bij de eerste
+pagina. Optellen gebeurt nog steeds in de browser.
+
+Het voorbeeld waarmee dit beproefd is: het domein `rijksict`, 517 grote ICT-activiteiten van
+het Rijk uit de open data van het Rijks ICT-dashboard, met een dashboard van twaalf tegels.
+Beschrijving, laadscript en resultaten: `docs/demo-rijksict/README.md`.

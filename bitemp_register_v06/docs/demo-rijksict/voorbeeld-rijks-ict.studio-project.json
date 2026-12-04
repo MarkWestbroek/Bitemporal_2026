@@ -1,0 +1,2092 @@
+{
+  "formaat": "studio-project",
+  "versie": 3,
+  "project": {
+    "id": "5b1f6d2e-3c4a-4e8b-9f70-a1c2d3e4f505",
+    "naam": "Voorbeeld Rijks-ICT"
+  },
+  "structuur": {
+    "mappen": {},
+    "plaatsing": {},
+    "plaatsingVolgorde": []
+  },
+  "kruisverbanden": [],
+  "profielen": {
+    "diagram05": {
+      "diagramTypeId": "canoniek-uml",
+      "elements": {
+        "enum_IctProjectstatus": {
+          "id": "enum_IctProjectstatus",
+          "elementType": "enumeratie",
+          "naam": "IctProjectstatus",
+          "compartimenten": [
+            {
+              "compartmentType": "waarden",
+              "velden": [
+                {
+                  "naam": "nog_niet_gestart",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "in_uitvoering",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "in_herorientatie",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "afgerond",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "geannuleerd",
+                  "fieldType": "waarde"
+                }
+              ]
+            }
+          ],
+          "data": {
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "naam": "IctProjectstatus",
+              "domein": "rijksict",
+              "baseType": "string",
+              "waarden": [
+                "nog_niet_gestart",
+                "in_uitvoering",
+                "in_herorientatie",
+                "afgerond",
+                "geannuleerd"
+              ],
+              "constNamen": {
+                "nog_niet_gestart": "IctProjectstatusNogNietGestart",
+                "in_uitvoering": "IctProjectstatusInUitvoering",
+                "in_herorientatie": "IctProjectstatusInHerorientatie",
+                "afgerond": "IctProjectstatusAfgerond",
+                "geannuleerd": "IctProjectstatusGeannuleerd"
+              }
+            }
+          }
+        },
+        "enum_IctSoortActiviteit": {
+          "id": "enum_IctSoortActiviteit",
+          "elementType": "enumeratie",
+          "naam": "IctSoortActiviteit",
+          "compartimenten": [
+            {
+              "compartmentType": "waarden",
+              "velden": [
+                {
+                  "naam": "vernieuwing",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "legacy",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "onderhoud",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "nieuwe_dienstverlening",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "innovatie",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "doorontwikkeling",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "onbekend",
+                  "fieldType": "waarde"
+                }
+              ]
+            }
+          ],
+          "data": {
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "naam": "IctSoortActiviteit",
+              "domein": "rijksict",
+              "baseType": "string",
+              "waarden": [
+                "vernieuwing",
+                "legacy",
+                "onderhoud",
+                "nieuwe_dienstverlening",
+                "innovatie",
+                "doorontwikkeling",
+                "onbekend"
+              ],
+              "constNamen": {
+                "vernieuwing": "IctSoortActiviteitVernieuwing",
+                "legacy": "IctSoortActiviteitLegacy",
+                "onderhoud": "IctSoortActiviteitOnderhoud",
+                "nieuwe_dienstverlening": "IctSoortActiviteitNieuweDienstverlening",
+                "innovatie": "IctSoortActiviteitInnovatie",
+                "doorontwikkeling": "IctSoortActiviteitDoorontwikkeling",
+                "onbekend": "IctSoortActiviteitOnbekend"
+              }
+            }
+          }
+        },
+        "enum_IctJaNee": {
+          "id": "enum_IctJaNee",
+          "elementType": "enumeratie",
+          "naam": "IctJaNee",
+          "compartimenten": [
+            {
+              "compartmentType": "waarden",
+              "velden": [
+                {
+                  "naam": "ja",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "nee",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "onbekend",
+                  "fieldType": "waarde"
+                }
+              ]
+            }
+          ],
+          "data": {
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "naam": "IctJaNee",
+              "domein": "rijksict",
+              "baseType": "string",
+              "waarden": [
+                "ja",
+                "nee",
+                "onbekend"
+              ],
+              "constNamen": {
+                "ja": "IctJaNeeJa",
+                "nee": "IctJaNeeNee",
+                "onbekend": "IctJaNeeOnbekend"
+              }
+            }
+          }
+        },
+        "enum_IctOntwikkelwijze": {
+          "id": "enum_IctOntwikkelwijze",
+          "elementType": "enumeratie",
+          "naam": "IctOntwikkelwijze",
+          "compartimenten": [
+            {
+              "compartmentType": "waarden",
+              "velden": [
+                {
+                  "naam": "agile",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "waterval",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "devops",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "standaardproduct",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "gemengd",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "onbekend",
+                  "fieldType": "waarde"
+                }
+              ]
+            }
+          ],
+          "data": {
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "naam": "IctOntwikkelwijze",
+              "domein": "rijksict",
+              "baseType": "string",
+              "waarden": [
+                "agile",
+                "waterval",
+                "devops",
+                "standaardproduct",
+                "gemengd",
+                "onbekend"
+              ],
+              "constNamen": {
+                "agile": "IctOntwikkelwijzeAgile",
+                "waterval": "IctOntwikkelwijzeWaterval",
+                "devops": "IctOntwikkelwijzeDevops",
+                "standaardproduct": "IctOntwikkelwijzeStandaardproduct",
+                "gemengd": "IctOntwikkelwijzeGemengd",
+                "onbekend": "IctOntwikkelwijzeOnbekend"
+              }
+            }
+          }
+        },
+        "enum_IctRealisatie": {
+          "id": "enum_IctRealisatie",
+          "elementType": "enumeratie",
+          "naam": "IctRealisatie",
+          "compartimenten": [
+            {
+              "compartmentType": "waarden",
+              "velden": [
+                {
+                  "naam": "overwegend_intern",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "gemengd",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "overwegend_extern",
+                  "fieldType": "waarde"
+                },
+                {
+                  "naam": "onbekend",
+                  "fieldType": "waarde"
+                }
+              ]
+            }
+          ],
+          "data": {
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "naam": "IctRealisatie",
+              "domein": "rijksict",
+              "baseType": "string",
+              "waarden": [
+                "overwegend_intern",
+                "gemengd",
+                "overwegend_extern",
+                "onbekend"
+              ],
+              "constNamen": {
+                "overwegend_intern": "IctRealisatieOverwegendIntern",
+                "gemengd": "IctRealisatieGemengd",
+                "overwegend_extern": "IctRealisatieOverwegendExtern",
+                "onbekend": "IctRealisatieOnbekend"
+              }
+            }
+          }
+        },
+        "IctProject": {
+          "id": "IctProject",
+          "elementType": "entiteit",
+          "naam": "IctProject",
+          "compartimenten": [
+            {
+              "compartmentType": "afgeleid",
+              "velden": [
+                {
+                  "naam": "weergavenaam",
+                  "fieldType": "afgeleidVeld",
+                  "data": {
+                    "afgeleid": true,
+                    "cursief": true,
+                    "typeLabel": "string",
+                    "afleidingsregel": "Projectgegevens.naam"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bfdbfe",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject",
+              "klassenaam": "IctProject",
+              "description": "Een grote ICT-activiteit van de Rijksoverheid, zoals gerapporteerd op het Rijks ICT-dashboard (open data, CC0). Voorbeelddomein voor dashboards: alle gegevens komen uit die bron of zijn er bij het laden uit afgeleid (zie docs/demo-rijksict/README.md).",
+              "domein": "rijksict",
+              "meervoud": "ict_projecten",
+              "metatype": "entiteit",
+              "isMaterieel": false,
+              "entiteitSubtype": "",
+              "kleur": "#bfdbfe",
+              "velden": [],
+              "afgeleideVelden": [
+                {
+                  "naam": "weergavenaam",
+                  "description": "",
+                  "goType": "string",
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": "Projectgegevens.naam",
+                  "isWeergaveVeld": true
+                }
+              ]
+            },
+            "meervoud": "ict_projecten",
+            "beschrijving": "Een grote ICT-activiteit van de Rijksoverheid, zoals gerapporteerd op het Rijks ICT-dashboard (open data, CC0). Voorbeelddomein voor dashboards: alle gegevens komen uit die bron of zijn er bij het laden uit afgeleid (zie docs/demo-rijksict/README.md)."
+          }
+        },
+        "IctProject_Projectgegevens": {
+          "id": "IctProject_Projectgegevens",
+          "elementType": "gegevenselement",
+          "naam": "Projectgegevens",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "naam",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "ministerie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "organisatie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "onderwerp",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "soort_activiteit",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "IctSoortActiviteit"
+                  }
+                },
+                {
+                  "naam": "startdatum",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "date"
+                  }
+                },
+                {
+                  "naam": "startjaar",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "integer"
+                  }
+                },
+                {
+                  "naam": "doelstelling",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "acict_advies",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "boolean"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Projectgegevens",
+              "klassenaam": "Projectgegevens",
+              "description": "Wat het project is: naam, ministerie en organisatie, onderwerp, soort activiteit, start en doelstelling. Startjaar is afgeleid uit de startdatum (om op te groeperen).",
+              "domein": "rijksict",
+              "meervoud": "ict_projectgegevens",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "naam",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "ministerie",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "organisatie",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "onderwerp",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "soort_activiteit",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "vernieuwing",
+                    "legacy",
+                    "onderhoud",
+                    "nieuwe_dienstverlening",
+                    "innovatie",
+                    "doorontwikkeling",
+                    "onbekend"
+                  ],
+                  "enumNaam": "IctSoortActiviteit",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "startdatum",
+                  "type": "date",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "startjaar",
+                  "type": "integer",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "doelstelling",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "acict_advies",
+                  "type": "boolean",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Projectgegevens",
+            "meervoud": "ict_projectgegevens",
+            "beschrijving": "Wat het project is: naam, ministerie en organisatie, onderwerp, soort activiteit, start en doelstelling. Startjaar is afgeleid uit de startdatum (om op te groeperen)."
+          }
+        },
+        "IctProject_Projectaanpak": {
+          "id": "IctProject_Projectaanpak",
+          "elementType": "gegevenselement",
+          "naam": "Projectaanpak",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "maatwerk",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "IctJaNee"
+                  }
+                },
+                {
+                  "naam": "ontwikkelwijze",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "IctOntwikkelwijze"
+                  }
+                },
+                {
+                  "naam": "realisatie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "IctRealisatie"
+                  }
+                },
+                {
+                  "naam": "open_source",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "IctJaNee"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Projectaanpak",
+              "klassenaam": "Projectaanpak",
+              "description": "Hoe het gemaakt wordt: maatwerk of niet, de ontwikkelwijze (teruggebracht tot vaste waarden), wie het werk overwegend doet (afgeleid uit het aandeel extern personeel in de werkelijke kosten) en of het resultaat open source is (niet in de bron; leeg tot iemand het invult).",
+              "domein": "rijksict",
+              "meervoud": "ict_projectaanpakken",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "maatwerk",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "ja",
+                    "nee",
+                    "onbekend"
+                  ],
+                  "enumNaam": "IctJaNee",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "ontwikkelwijze",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "agile",
+                    "waterval",
+                    "devops",
+                    "standaardproduct",
+                    "gemengd",
+                    "onbekend"
+                  ],
+                  "enumNaam": "IctOntwikkelwijze",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "realisatie",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "overwegend_intern",
+                    "gemengd",
+                    "overwegend_extern",
+                    "onbekend"
+                  ],
+                  "enumNaam": "IctRealisatie",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "open_source",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "ja",
+                    "nee",
+                    "onbekend"
+                  ],
+                  "enumNaam": "IctJaNee",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Projectaanpak",
+            "meervoud": "ict_projectaanpakken",
+            "beschrijving": "Hoe het gemaakt wordt: maatwerk of niet, de ontwikkelwijze (teruggebracht tot vaste waarden), wie het werk overwegend doet (afgeleid uit het aandeel extern personeel in de werkelijke kosten) en of het resultaat open source is (niet in de bron; leeg tot iemand het invult)."
+          }
+        },
+        "IctProject_Projectstatus": {
+          "id": "IctProject_Projectstatus",
+          "elementType": "gegevenselement",
+          "naam": "Projectstatus",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "status",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "IctProjectstatus"
+                  }
+                },
+                {
+                  "naam": "peildatum",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "date"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Projectstatus",
+              "klassenaam": "Projectstatus",
+              "description": "De status op de laatste peildatum.",
+              "domein": "rijksict",
+              "meervoud": "ict_projectstatussen",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "status",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": [
+                    "nog_niet_gestart",
+                    "in_uitvoering",
+                    "in_herorientatie",
+                    "afgerond",
+                    "geannuleerd"
+                  ],
+                  "enumNaam": "IctProjectstatus",
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "peildatum",
+                  "type": "date",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Projectstatus",
+            "meervoud": "ict_projectstatussen",
+            "beschrijving": "De status op de laatste peildatum."
+          }
+        },
+        "IctProject_Projectkosten": {
+          "id": "IctProject_Projectkosten",
+          "elementType": "gegevenselement",
+          "naam": "Projectkosten",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "geschatte_kosten",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "werkelijke_kosten",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "eerste_schatting",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "kostenontwikkeling_pct",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "geschatte_einddatum",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "date"
+                  }
+                },
+                {
+                  "naam": "doorlooptijd_maanden",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "integer"
+                  }
+                },
+                {
+                  "naam": "uitloop_maanden",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "integer"
+                  }
+                },
+                {
+                  "naam": "aandeel_extern_pct",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "aantal_rapportages",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "integer"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Projectkosten",
+              "klassenaam": "Projectkosten",
+              "description": "De stand van de laatste rapportage, in miljoenen euro, met wat daaruit is afgeleid: de eerste schatting, de ontwikkeling van de schatting in procenten, de doorlooptijd en de uitloop in maanden, en het aandeel extern personeel in de werkelijke personeelskosten.",
+              "domein": "rijksict",
+              "meervoud": "ict_projectkosten",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "geschatte_kosten",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "werkelijke_kosten",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "eerste_schatting",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "kostenontwikkeling_pct",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "geschatte_einddatum",
+                  "type": "date",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "doorlooptijd_maanden",
+                  "type": "integer",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "uitloop_maanden",
+                  "type": "integer",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "aandeel_extern_pct",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "aantal_rapportages",
+                  "type": "integer",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Projectkosten",
+            "meervoud": "ict_projectkosten",
+            "beschrijving": "De stand van de laatste rapportage, in miljoenen euro, met wat daaruit is afgeleid: de eerste schatting, de ontwikkeling van de schatting in procenten, de doorlooptijd en de uitloop in maanden, en het aandeel extern personeel in de werkelijke personeelskosten."
+          }
+        },
+        "IctProject_Rapportage": {
+          "id": "IctProject_Rapportage",
+          "elementType": "gegevenselement",
+          "naam": "Rapportage",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "rapportagedatum",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "date"
+                  }
+                },
+                {
+                  "naam": "soort_actie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "geschatte_kosten",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "werkelijke_kosten",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "number «float64»"
+                  }
+                },
+                {
+                  "naam": "geschatte_einddatum",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "date"
+                  }
+                },
+                {
+                  "naam": "reden_herijking",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Rapportage",
+              "klassenaam": "Rapportage",
+              "description": "Eén rapportage of herijking: de geschatte en werkelijke kosten (miljoenen euro) en de geschatte einddatum op die datum. Meervoudig: het verloop van de schattingen.",
+              "domein": "rijksict",
+              "meervoud": "ict_rapportages",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "rapportagedatum",
+                  "type": "date",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "soort_actie",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "geschatte_kosten",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "werkelijke_kosten",
+                  "type": "number",
+                  "format": "float64",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "geschatte_einddatum",
+                  "type": "date",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "reden_herijking",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Rapportage",
+            "meervoud": "ict_rapportages",
+            "beschrijving": "Eén rapportage of herijking: de geschatte en werkelijke kosten (miljoenen euro) en de geschatte einddatum op die datum. Meervoudig: het verloop van de schattingen."
+          }
+        },
+        "IctProject_Ontwikkelpartij": {
+          "id": "IctProject_Ontwikkelpartij",
+          "elementType": "gegevenselement",
+          "naam": "Ontwikkelpartij",
+          "compartimenten": [
+            {
+              "compartmentType": "velden",
+              "velden": [
+                {
+                  "naam": "partijnaam",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": true,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "rol",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "intern_extern",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "verplicht": false,
+                    "afgeleid": false,
+                    "typeLabel": "string"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#bbf7d0",
+            "abstract": false,
+            "materieel": false,
+            "domein": "rijksict",
+            "bron": {
+              "typenaam": "IctProject_Ontwikkelpartij",
+              "klassenaam": "Ontwikkelpartij",
+              "description": "Een partij die aan het project werkt, met haar rol en of ze intern of extern is (voor zover de bron dat zegt).",
+              "domein": "rijksict",
+              "meervoud": "ict_ontwikkelpartijen",
+              "metatype": "gegevenselement",
+              "domeinExpliciet": true,
+              "isMaterieel": false,
+              "kleur": "#bbf7d0",
+              "naamLabelHeen": "",
+              "naamLabelTerug": "",
+              "velden": [
+                {
+                  "naam": "partijnaam",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": true,
+                  "v31Sleutels": [
+                    "type",
+                    "verplicht"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "rol",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                },
+                {
+                  "naam": "intern_extern",
+                  "type": "string",
+                  "format": "",
+                  "datatypeNaam": null,
+                  "enum": null,
+                  "enumNaam": null,
+                  "refNaam": null,
+                  "refItemNaam": null,
+                  "verplicht": false,
+                  "v31Sleutels": [
+                    "type"
+                  ],
+                  "autoIncrement": false,
+                  "description": "",
+                  "afgeleid": false,
+                  "afleidingsregelTaal": "cel",
+                  "afleidingsregel": ""
+                }
+              ],
+              "afgeleideVelden": []
+            },
+            "typenaam": "IctProject_Ontwikkelpartij",
+            "meervoud": "ict_ontwikkelpartijen",
+            "beschrijving": "Een partij die aan het project werkt, met haar rol en of ze intern of extern is (voor zover de bron dat zegt)."
+          }
+        },
+        "pkg_rijksict": {
+          "id": "pkg_rijksict",
+          "naam": "rijksict",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_enum_IctProjectstatus": {
+          "id": "bevat_pkg_rijksict_enum_IctProjectstatus",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "enum_IctProjectstatus",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_enum_IctSoortActiviteit": {
+          "id": "bevat_pkg_rijksict_enum_IctSoortActiviteit",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "enum_IctSoortActiviteit",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_enum_IctJaNee": {
+          "id": "bevat_pkg_rijksict_enum_IctJaNee",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "enum_IctJaNee",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_enum_IctOntwikkelwijze": {
+          "id": "bevat_pkg_rijksict_enum_IctOntwikkelwijze",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "enum_IctOntwikkelwijze",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_enum_IctRealisatie": {
+          "id": "bevat_pkg_rijksict_enum_IctRealisatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "enum_IctRealisatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bevat_pkg_rijksict_IctProject": {
+          "id": "bevat_pkg_rijksict_IctProject",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg_rijksict",
+          "target": "IctProject",
+          "compartimenten": [],
+          "data": {}
+        },
+        "comp_IctProject->IctProject_Projectgegevens": {
+          "id": "comp_IctProject->IctProject_Projectgegevens",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Projectgegevens",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Projectgegevens",
+              "jsonRolnaam": "ict_projectgegevens",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Projectgegevens",
+            "rolnaam": "Projectgegevens",
+            "jsonRolnaam": "ict_projectgegevens",
+            "momentvoorkomen": "enkelvoudig",
+            "kardinaliteit": "0..*"
+          }
+        },
+        "comp_IctProject->IctProject_Projectaanpak": {
+          "id": "comp_IctProject->IctProject_Projectaanpak",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Projectaanpak",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Projectaanpak",
+              "jsonRolnaam": "ict_projectaanpakken",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Projectaanpak",
+            "rolnaam": "Projectaanpak",
+            "jsonRolnaam": "ict_projectaanpakken",
+            "momentvoorkomen": "enkelvoudig",
+            "kardinaliteit": "0..*"
+          }
+        },
+        "comp_IctProject->IctProject_Projectstatus": {
+          "id": "comp_IctProject->IctProject_Projectstatus",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Projectstatus",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Projectstatus",
+              "jsonRolnaam": "ict_projectstatussen",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Projectstatus",
+            "rolnaam": "Projectstatus",
+            "jsonRolnaam": "ict_projectstatussen",
+            "momentvoorkomen": "enkelvoudig",
+            "kardinaliteit": "0..*"
+          }
+        },
+        "comp_IctProject->IctProject_Projectkosten": {
+          "id": "comp_IctProject->IctProject_Projectkosten",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Projectkosten",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Projectkosten",
+              "jsonRolnaam": "ict_projectkosten",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Projectkosten",
+            "rolnaam": "Projectkosten",
+            "jsonRolnaam": "ict_projectkosten",
+            "momentvoorkomen": "enkelvoudig",
+            "kardinaliteit": "0..*"
+          }
+        },
+        "comp_IctProject->IctProject_Rapportage": {
+          "id": "comp_IctProject->IctProject_Rapportage",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Rapportage",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Rapportage",
+              "jsonRolnaam": "ict_rapportages",
+              "momentvoorkomen": "meervoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Rapportage",
+            "rolnaam": "Rapportage",
+            "jsonRolnaam": "ict_rapportages",
+            "momentvoorkomen": "meervoudig",
+            "kardinaliteit": "0..*"
+          }
+        },
+        "comp_IctProject->IctProject_Ontwikkelpartij": {
+          "id": "comp_IctProject->IctProject_Ontwikkelpartij",
+          "naam": "",
+          "elementType": "compositie",
+          "source": "IctProject",
+          "target": "IctProject_Ontwikkelpartij",
+          "compartimenten": [],
+          "data": {
+            "bron": {
+              "rolnaam": "Ontwikkelpartij",
+              "jsonRolnaam": "ict_ontwikkelpartijen",
+              "momentvoorkomen": "meervoudig",
+              "kardinaliteit": "0..*"
+            },
+            "structuralEdgeId": "IctProject->IctProject_Ontwikkelpartij",
+            "rolnaam": "Ontwikkelpartij",
+            "jsonRolnaam": "ict_ontwikkelpartijen",
+            "momentvoorkomen": "meervoudig",
+            "kardinaliteit": "0..*"
+          }
+        }
+      },
+      "diagrams": {
+        "overzicht": {
+          "id": "overzicht",
+          "naam": "Overzicht",
+          "diagramType": "canoniek-uml",
+          "nodes": [
+            {
+              "elementId": "enum_IctProjectstatus",
+              "position": {
+                "x": 900,
+                "y": 0
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "enum_IctSoortActiviteit",
+              "position": {
+                "x": 900,
+                "y": 110
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "enum_IctJaNee",
+              "position": {
+                "x": 900,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "enum_IctOntwikkelwijze",
+              "position": {
+                "x": 900,
+                "y": 330
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "enum_IctRealisatie",
+              "position": {
+                "x": 900,
+                "y": 440
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject",
+              "position": {
+                "x": 300,
+                "y": 0
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Projectgegevens",
+              "position": {
+                "x": 0,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Projectaanpak",
+              "position": {
+                "x": 150,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Projectstatus",
+              "position": {
+                "x": 300,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Projectkosten",
+              "position": {
+                "x": 450,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Rapportage",
+              "position": {
+                "x": 600,
+                "y": 220
+              },
+              "layoutLocked": false
+            },
+            {
+              "elementId": "IctProject_Ontwikkelpartij",
+              "position": {
+                "x": 750,
+                "y": 220
+              },
+              "layoutLocked": false
+            }
+          ],
+          "edges": [
+            {
+              "id": "IctProject_Projectgegevens-->IctSoortActiviteit",
+              "source": "IctProject_Projectgegevens",
+              "target": "enum_IctSoortActiviteit",
+              "sourceHandle": null,
+              "targetHandle": null,
+              "hidden": false,
+              "data": {
+                "presentatie": {
+                  "lijn": "dash-6-3",
+                  "kleur": "#64748b",
+                  "markerEnd": "pijl-open",
+                  "labels": [
+                    {
+                      "zijde": "midden",
+                      "delen": [
+                        {
+                          "tekst": "«gebruikt»",
+                          "soort": "constraint",
+                          "kleur": "#7c3aed"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "bron": {
+                  "isDependency": true,
+                  "rolnaam": "",
+                  "jsonRolnaam": "",
+                  "momentvoorkomen": "",
+                  "kardinaliteit": ""
+                }
+              }
+            },
+            {
+              "id": "IctProject_Projectaanpak-->IctJaNee",
+              "source": "IctProject_Projectaanpak",
+              "target": "enum_IctJaNee",
+              "sourceHandle": null,
+              "targetHandle": null,
+              "hidden": false,
+              "data": {
+                "presentatie": {
+                  "lijn": "dash-6-3",
+                  "kleur": "#64748b",
+                  "markerEnd": "pijl-open",
+                  "labels": [
+                    {
+                      "zijde": "midden",
+                      "delen": [
+                        {
+                          "tekst": "«gebruikt»",
+                          "soort": "constraint",
+                          "kleur": "#7c3aed"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "bron": {
+                  "isDependency": true,
+                  "rolnaam": "",
+                  "jsonRolnaam": "",
+                  "momentvoorkomen": "",
+                  "kardinaliteit": ""
+                }
+              }
+            },
+            {
+              "id": "IctProject_Projectaanpak-->IctOntwikkelwijze",
+              "source": "IctProject_Projectaanpak",
+              "target": "enum_IctOntwikkelwijze",
+              "sourceHandle": null,
+              "targetHandle": null,
+              "hidden": false,
+              "data": {
+                "presentatie": {
+                  "lijn": "dash-6-3",
+                  "kleur": "#64748b",
+                  "markerEnd": "pijl-open",
+                  "labels": [
+                    {
+                      "zijde": "midden",
+                      "delen": [
+                        {
+                          "tekst": "«gebruikt»",
+                          "soort": "constraint",
+                          "kleur": "#7c3aed"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "bron": {
+                  "isDependency": true,
+                  "rolnaam": "",
+                  "jsonRolnaam": "",
+                  "momentvoorkomen": "",
+                  "kardinaliteit": ""
+                }
+              }
+            },
+            {
+              "id": "IctProject_Projectaanpak-->IctRealisatie",
+              "source": "IctProject_Projectaanpak",
+              "target": "enum_IctRealisatie",
+              "sourceHandle": null,
+              "targetHandle": null,
+              "hidden": false,
+              "data": {
+                "presentatie": {
+                  "lijn": "dash-6-3",
+                  "kleur": "#64748b",
+                  "markerEnd": "pijl-open",
+                  "labels": [
+                    {
+                      "zijde": "midden",
+                      "delen": [
+                        {
+                          "tekst": "«gebruikt»",
+                          "soort": "constraint",
+                          "kleur": "#7c3aed"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "bron": {
+                  "isDependency": true,
+                  "rolnaam": "",
+                  "jsonRolnaam": "",
+                  "momentvoorkomen": "",
+                  "kardinaliteit": ""
+                }
+              }
+            },
+            {
+              "id": "IctProject_Projectstatus-->IctProjectstatus",
+              "source": "IctProject_Projectstatus",
+              "target": "enum_IctProjectstatus",
+              "sourceHandle": null,
+              "targetHandle": null,
+              "hidden": false,
+              "data": {
+                "presentatie": {
+                  "lijn": "dash-6-3",
+                  "kleur": "#64748b",
+                  "markerEnd": "pijl-open",
+                  "labels": [
+                    {
+                      "zijde": "midden",
+                      "delen": [
+                        {
+                          "tekst": "«gebruikt»",
+                          "soort": "constraint",
+                          "kleur": "#7c3aed"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "bron": {
+                  "isDependency": true,
+                  "rolnaam": "",
+                  "jsonRolnaam": "",
+                  "momentvoorkomen": "",
+                  "kardinaliteit": ""
+                }
+              }
+            }
+          ],
+          "viewport": null
+        }
+      },
+      "meta": {
+        "compositiesGevouwen": true,
+        "modelMeta": {
+          "bron": "import",
+          "build_versie": "",
+          "go_module": "",
+          "id": null,
+          "indiener": "",
+          "versie": "v3",
+          "naam": "",
+          "beschrijving": ""
+        },
+        "domains": [
+          "rijksict"
+        ],
+        "domainMeta": {},
+        "compositieEdges": [
+          {
+            "id": "IctProject->IctProject_Projectgegevens",
+            "source": "IctProject",
+            "target": "IctProject_Projectgegevens",
+            "data": {
+              "rolnaam": "Projectgegevens",
+              "jsonRolnaam": "ict_projectgegevens",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            }
+          },
+          {
+            "id": "IctProject->IctProject_Projectaanpak",
+            "source": "IctProject",
+            "target": "IctProject_Projectaanpak",
+            "data": {
+              "rolnaam": "Projectaanpak",
+              "jsonRolnaam": "ict_projectaanpakken",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            }
+          },
+          {
+            "id": "IctProject->IctProject_Projectstatus",
+            "source": "IctProject",
+            "target": "IctProject_Projectstatus",
+            "data": {
+              "rolnaam": "Projectstatus",
+              "jsonRolnaam": "ict_projectstatussen",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            }
+          },
+          {
+            "id": "IctProject->IctProject_Projectkosten",
+            "source": "IctProject",
+            "target": "IctProject_Projectkosten",
+            "data": {
+              "rolnaam": "Projectkosten",
+              "jsonRolnaam": "ict_projectkosten",
+              "momentvoorkomen": "enkelvoudig",
+              "kardinaliteit": "0..*"
+            }
+          },
+          {
+            "id": "IctProject->IctProject_Rapportage",
+            "source": "IctProject",
+            "target": "IctProject_Rapportage",
+            "data": {
+              "rolnaam": "Rapportage",
+              "jsonRolnaam": "ict_rapportages",
+              "momentvoorkomen": "meervoudig",
+              "kardinaliteit": "0..*"
+            }
+          },
+          {
+            "id": "IctProject->IctProject_Ontwikkelpartij",
+            "source": "IctProject",
+            "target": "IctProject_Ontwikkelpartij",
+            "data": {
+              "rolnaam": "Ontwikkelpartij",
+              "jsonRolnaam": "ict_ontwikkelpartijen",
+              "momentvoorkomen": "meervoudig",
+              "kardinaliteit": "0..*"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

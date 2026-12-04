@@ -598,6 +598,11 @@ func init() {
 	initMeldingenDatatypeRegistry()
 	initMeldingenMetaRegistry()
 
+	// rijksict — domein-specifieke uitbreiding
+	initRijksictEnumRegistry()
+	initRijksictDatatypeRegistry()
+	initRijksictMetaRegistry()
+
 	propageerDomeinNaarOnderliggende()
 }
 

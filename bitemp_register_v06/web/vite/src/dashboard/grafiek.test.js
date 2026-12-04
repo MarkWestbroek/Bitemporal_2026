@@ -158,3 +158,12 @@ test("kruistabel: meer kolommen dan reekskleuren, totalen en kleurschaal vanaf n
   assert.equal(kruistabelKleur(0, 10), null);
   assert.equal(kruistabelKleur(3, 0), null);
 });
+
+test("categorieën die allemaal getallen zijn staan oplopend, (leeg) achteraan", () => {
+  const rijen = [{ j: 2020 }, { j: null }, { j: 2016 }, { j: "2018" }, { j: 2016 }];
+  const g = bouwGrafiekgegevens(rijen, lees, { categorie: "j" });
+  assert.deepEqual(g.categorieen, ["2016", "2018", "2020", "(leeg)"]);
+  assert.deepEqual(g.reeksen[0].waarden, [2, 1, 1, 1]);
+  // Tekst blijft in de volgorde van de rijen.
+  assert.deepEqual(bouwGrafiekgegevens([{ j: "b" }, { j: "a" }], lees, { categorie: "j" }).categorieen, ["b", "a"]);
+});

@@ -6,12 +6,14 @@ import AuthBeschermd from "../components/AuthBeschermd";
 import GebruikerBadge from "../components/GebruikerBadge";
 import { SchemaProvider, useSchema } from "../context/SchemaContext";
 import { safeArray } from "../shared/schemaUtils";
-import { voerDocumentUit, eersteLijst, resolveVeldpad } from "../publicatie/publicatieData";
+import { voerDocumentUit, resolveVeldpad } from "../publicatie/publicatieData";
 import { isEmbedModus } from "../publicatie/embed";
 // De grafiek brengt ECharts mee (ca. 190 kB gzip); alleen laden als een tegel hem vraagt.
 const Grafiek = lazy(() => import("./Grafiek.jsx"));
 import Kruistabel from "./Kruistabel.jsx";
 import { getalTekst } from "./grafiek.js";
+import { haalAlleRijen, MAX_PAGINAS } from "./rijen.js";
+import { PAGINA_GROOTTE } from "../publicatie/publicatieData";
 import { kengetal, neemtPeiltijdstipAan, peilVoorVergelijking, vergelijkingOmschrijving, verschil } from "./kengetal.js";
 
 import "@utrecht/component-library-css";
@@ -138,12 +140,11 @@ function Vergelijking({ tegel, nu, waardeVan, ronde }) {
       if (document != null && !neemtPeiltijdstipAan(document)) {
         throw new Error("Geen vergelijking: het document neemt $peiltijdstip niet aan.");
       }
-      const data = await voerDocumentUit({
-        baseUrl, documentId: tegel.querydefinitie,
-        variables: { ...tegel.variabelen, peiltijdstip: peil.toISOString() },
-        fetchFn: (u, o) => fetch(u, { ...o, credentials: "include" }),
-      });
-      return kengetal(eersteLijst(data), waardeVan, tegel).waarde;
+      const { rijen } = await haalAlleRijen(
+        (variables) => voerDocumentUit({ baseUrl, documentId: tegel.querydefinitie, variables, fetchFn: (u, o) => fetch(u, { ...o, credentials: "include" }) }),
+        { ...tegel.variabelen, peiltijdstip: peil.toISOString() },
+      );
+      return kengetal(rijen, waardeVan, tegel).waarde;
     })()
       .then((toen) => { if (!cancelled) setSt({ laden: false, fout: null, toen, peil }); })
       .catch((e) => { if (!cancelled) setSt({ laden: false, fout: String(e.message || e), toen: null, peil }); });
@@ -168,13 +169,17 @@ function Vergelijking({ tegel, nu, waardeVan, ronde }) {
 
 function Tegel({ tegel, ronde }) {
   const { baseUrl, typeMetaByPadnaam, typeMetaByTypenaam } = useSchema();
-  const [st, setSt] = useState({ laden: true, fout: null, rijen: [], padnaam: null });
+  const [st, setSt] = useState({ laden: true, fout: null, rijen: [], padnaam: null, afgekapt: false });
   useEffect(() => {
     let cancelled = false;
     setSt((p) => ({ ...p, laden: true }));
-    voerDocumentUit({ baseUrl, documentId: tegel.querydefinitie, variables: tegel.variabelen, fetchFn: (u, o) => fetch(u, { ...o, credentials: "include" }) })
-      .then((data) => { if (!cancelled) setSt({ laden: false, fout: null, rijen: eersteLijst(data), padnaam: padnaamUit(data) }); })
-      .catch((e) => { if (!cancelled) setSt({ laden: false, fout: String(e.message || e), rijen: [], padnaam: null }); });
+    // Alle pagina's, niet alleen de eerste honderd rijen: een tegel die optelt moet alles zien (rijen.js).
+    haalAlleRijen(
+      (variables) => voerDocumentUit({ baseUrl, documentId: tegel.querydefinitie, variables, fetchFn: (u, o) => fetch(u, { ...o, credentials: "include" }) }),
+      tegel.variabelen,
+    )
+      .then((r) => { if (!cancelled) setSt({ laden: false, fout: null, rijen: r.rijen, padnaam: padnaamUit(r.eersteData), afgekapt: r.afgekapt }); })
+      .catch((e) => { if (!cancelled) setSt({ laden: false, fout: String(e.message || e), rijen: [], padnaam: null, afgekapt: false }); });
     return () => { cancelled = true; };
   }, [baseUrl, tegel.querydefinitie, JSON.stringify(tegel.variabelen), ronde]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -188,10 +193,21 @@ function Tegel({ tegel, ronde }) {
   const waarde = (rij, pad) => {
     const v = typeMeta ? resolveVeldpad(rij, pad, typeMeta, typeMetaByTypenaam) : rij?.[pad];
     if (v == null) return "";
+    // Een kommagetal in Nederlandse notatie, hooguit twee decimalen; gehele getallen (ook id's) blijven zoals ze zijn.
+    if (typeof v === "number" && !Number.isInteger(v)) return getalTekst(v);
     return typeof v === "object" ? JSON.stringify(v) : String(v);
   };
   const kaart = { background: "var(--cg-wit, #fff)", border: "1px solid var(--cg-rand, #e2e8f0)", borderRadius: 8, padding: "1rem" };
-  const kop = <h3 className="utrecht-heading-3" style={{ margin: "0 0 0.5rem", fontSize: "1rem" }}>{tegel.titel}</h3>;
+  const kop = (
+    <>
+      <h3 className="utrecht-heading-3" style={{ margin: "0 0 0.5rem", fontSize: "1rem" }}>{tegel.titel}</h3>
+      {st.afgekapt && (
+        <div className="cg-feedback--fout" style={{ fontSize: "0.8125rem", marginBottom: "0.5rem" }}>
+          Alleen de eerste {MAX_PAGINAS * PAGINA_GROOTTE} rijen zijn meegeteld; de selectie is groter.
+        </div>
+      )}
+    </>
+  );
   if (st.fout) return <section style={kaart}>{kop}<div className="cg-feedback--fout">{st.fout}</div></section>;
 
   // De ruwe waarde, niet de tekst van `waarde`: de meetwaarde moet een getal kunnen blijven.

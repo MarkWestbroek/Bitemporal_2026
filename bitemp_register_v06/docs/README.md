@@ -101,6 +101,7 @@ stand van het moment waarop ze geschreven zijn.
 | Map | Inhoud |
 |---|---|
 | [demo-project/](demo-project/) | het demo-project (gemeente Waterstede) |
+| [demo-rijksict/](demo-rijksict/) | voorbeelddomein voor dashboards: grote ICT-activiteiten van het Rijk (open data), met laadscript |
 | [voorbeelden/](voorbeelden/) (met `demos/` en `modellen/`), [Model files (V3)/](Model%20files%20(V3)/), [exports/](exports/), [uml/](uml/), [metamodel/](metamodel/), [OAS/](OAS/) | voorbeeldmodellen en uitvoer |
 | [transformaties-records/](transformaties-records/) | vastgelegde transformaties |
 | [CG PF/](CG%20PF/) | materiaal voor het Common Ground-portfolio |

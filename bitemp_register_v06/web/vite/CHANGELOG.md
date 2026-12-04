@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Dashboard: tegels lezen alle rijen, niet alleen de eerste honderd** (04-12, sessie BI;
+  `docs/demo-rijksict/README.md`). Een tegel bladert met `$limit` en `$offset` door de pagina's van zijn
+  QueryDefinitie (tot 2000 rijen; daarboven een melding). Een kengetal of grafiek over meer dan 100 rijen was
+  tot nu toe stil te laag. Een tegel met een eigen `limit` van hooguit 100 blijft één aanroep. Verder: een as
+  met alleen getallen (jaartallen) staat oplopend, en kommagetallen in een tabel staan in Nederlandse notatie.
 - **Dashboard: kengetal met verschil, gestapelde staaf en kruistabel** (04-12, sessie BI;
   `docs/plans/2026-09-25 Notificeren en dashboards…` §8). De tegel *aantal* kan een kengetal tonen (som,
   gemiddelde, minimum of maximum van een meetwaarde) en met `vergelijk_met` het verschil met een dag, week,
