@@ -8,6 +8,35 @@
 
 ---
 
+## studio 0.57.0 / render 0.6.4 (2026-12-04)
+
+Mark 04-12: "Wil jij de release zo coordineren?" (BI, Studio en BACKEND samen). Bij api 0.41.0
+(BACKEND, hieronder): het dashboardwerk vraagt die api; de rest werkt ook met 0.40.0.
+
+Schemawijziging: **nee** in de Studio zelf (api 0.41.0 voegt bij de opstart twee kolommen op de
+dashboardtegel toe, en dertien tabellen van het voorbeelddomein rijksict waar dat domein gebouwd
+wordt). Rebuild uit het Studio-project: **nee**. Andere stap: **alleen op app**: de twee replays
+van het Rijks-ICT-voorbeeld, elk precies één keer (`docs/demo-rijksict/README.md`).
+
+- **Dashboard** (BI, merges fa6572a1 en 950f2198): kengetal met verschil ten opzichte van een
+  eerder peilmoment, gestapelde staaf, kruistabel; een tegel bladert door alle pagina's van zijn
+  QueryDefinitie (tot 2000 rijen).
+- **Voorbeelddomein Rijks-ICT** (BI): domein `rijksict`, laadscripts en twee replay-bestanden met
+  open data van het Rijks ICT-dashboard (CC0); dashboard `rijksict` met twaalf tegels.
+- **Nieuw diagram en Nieuw element in groepen**: bij negen of meer talen submenu's met de groepen
+  van de startpagina.
+- **Besluiten (ADR) 2.0.1**: de rol van een betrokkene begint met een lege keuze.
+- render 0.6.4: de code van studio 0.57.0 (adr05 2.0.1). Geen wijziging in de routes.
+
+Getest op main 950f2198: 2087 unittests, render-svc 49 van 49, e2e 255 van 256 (de ene falende is
+`02-verwijder-diagram-context-menu` van de oude editor: inlogscherm van de lokale API op 8082;
+omgeving). De dashboardpagina is door BI beproefd tegen een lokale api; niet in de e2e en niet in
+een browser met login.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.57.0`, `bitemp-render-svc:0.6.4` en api 0.41.0 via `update.sh`;
+  daarna de twee replays.
+- pf en devloop (Fundament): aan BACKEND. Niet de replays.
 ## api 0.41.0 / devloop 0.44.0 (2026-12-04): dashboardtegels en demodomein rijksict
 
 Samen met studio 0.57.0 (OMNIUM-UI coördineert). Geen eigen Go-werk van BACKEND: deze api bevat
