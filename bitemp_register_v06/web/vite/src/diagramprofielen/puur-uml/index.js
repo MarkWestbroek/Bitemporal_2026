@@ -333,7 +333,8 @@ export const puurUmlDiagramType = {
   id: PUUR_UML_ID,
   // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (15-11): aard "gegevens" op
   // de typen die data dragen (het type van een BPMN-data-object wijst ernaar); minor.
-  versie: "1.1.0",
+  // 1.1.1 (05-12): de lijn van een package naar een lid verdwijnt zolang het lid erbinnen ligt; patch.
+  versie: "1.1.1",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
