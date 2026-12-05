@@ -1,0 +1,3646 @@
+{
+  "formaat": "studio-project",
+  "versie": 3,
+  "project": {
+    "id": "6f3c2a10-4b7e-4d2a-9e51-0a6e9b7c0915",
+    "naam": "Open Gegevenslaag (Maykin)"
+  },
+  "structuur": {
+    "mappen": {},
+    "plaatsing": {},
+    "plaatsingVolgorde": []
+  },
+  "kruisverbanden": [],
+  "profielen": {
+    "puurUml05": {
+      "diagramTypeId": "puurUml05",
+      "elements": {
+        "mcp_open_klant": {
+          "id": "mcp_open_klant",
+          "naam": "Open Klant",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Klantinteracties API · Contactgegevens API. Kanalen: partijen, klantcontacten, internetaken."
+          }
+        },
+        "mcp_open_plan": {
+          "id": "mcp_open_plan",
+          "naam": "Open Plan",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Plannen API. Geen kanalen."
+          }
+        },
+        "mcp_open_object": {
+          "id": "mcp_open_object",
+          "naam": "Open Object",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Objecten API · ObjectTypen API. Kanaal: objecten + CloudEvents."
+          }
+        },
+        "mcp_open_zaak": {
+          "id": "mcp_open_zaak",
+          "naam": "Open Zaak",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Catalogi · Zaken · Documenten · Besluiten API. Kanalen: zaken, documenten, besluiten, zaaktypen, informatieobjecttypen, besluittypen."
+          }
+        },
+        "mcp_open_vtb": {
+          "id": "mcp_open_vtb",
+          "naam": "Open VTB",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Verzoeken · Taken · Berichten API. CloudEvents: taken, berichten."
+          }
+        },
+        "mcp_open_product": {
+          "id": "mcp_open_product",
+          "naam": "Open Product",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "ProductTypen API · Producten API. Kanaal: producten + CloudEvents."
+          }
+        },
+        "mcp_open_organisatie": {
+          "id": "mcp_open_organisatie",
+          "naam": "Open Organisatie",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Organisatie API · Identiteit API. Kanalen: medewerkers, users."
+          }
+        },
+        "mcp_referentielijsten": {
+          "id": "mcp_referentielijsten",
+          "naam": "Referentielijsten",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Referentielijsten API. Geen kanalen."
+          }
+        },
+        "mcp_open_notificaties": {
+          "id": "mcp_open_notificaties",
+          "naam": "Open Notificaties",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Notificaties API (infrastructuur). Autorisatie via de Autorisaties API van Open Zaak."
+          }
+        },
+        "mcp_open_zaak_autorisaties": {
+          "id": "mcp_open_zaak_autorisaties",
+          "naam": "Open Zaak — Autorisaties",
+          "elementType": "package",
+          "compartimenten": [],
+          "data": {
+            "beschrijving": "Autorisaties API (infrastructuur)."
+          }
+        },
+        "mcp_categorie": {
+          "id": "mcp_categorie",
+          "naam": "Categorie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_persoon_organisatie": {
+          "id": "mcp_persoon_organisatie",
+          "naam": "Persoon / Organisatie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Contactgegevens API. Geen relaties met Klantinteracties."
+          }
+        },
+        "mcp_digitaaladres_rekeningnummer": {
+          "id": "mcp_digitaaladres_rekeningnummer",
+          "naam": "DigitaalAdres / Rekeningnummer",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_internetaak": {
+          "id": "mcp_internetaak",
+          "naam": "InterneTaak",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_betrokkene": {
+          "id": "mcp_betrokkene",
+          "naam": "Betrokkene",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_partij": {
+          "id": "mcp_partij",
+          "naam": "Partij",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Persoon, organisatie of contactpersoon. Vertegenwoordiging: partij vertegenwoordigt partij."
+          }
+        },
+        "mcp_actor": {
+          "id": "mcp_actor",
+          "naam": "Actor",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Medewerker, organisatorische eenheid of geautomatiseerde actor (identificator, deprecated)."
+          }
+        },
+        "mcp_klantcontact": {
+          "id": "mcp_klantcontact",
+          "naam": "Klantcontact",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Contactmoment. Onderwerpobject (bijv. zaak), bijlage (document), hoofdOnderwerpType (bijv. zaaktype, URL)."
+          }
+        },
+        "mcp_partijidentificator": {
+          "id": "mcp_partijidentificator",
+          "naam": "PartijIdentificator",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Identificatie in BRP / HR (bsn, kvk, vestigingsnummer, rsin)."
+          }
+        },
+        "mcp_domein": {
+          "id": "mcp_domein",
+          "naam": "Domein",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_configuratie": {
+          "id": "mcp_configuratie",
+          "naam": "Configuratie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_subdoeltype": {
+          "id": "mcp_subdoeltype",
+          "naam": "SubdoelType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_positietype": {
+          "id": "mcp_positietype",
+          "naam": "PositieType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_doeltype": {
+          "id": "mcp_doeltype",
+          "naam": "DoelType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_evaluatietype": {
+          "id": "mcp_evaluatietype",
+          "naam": "Evaluatietype",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_positie": {
+          "id": "mcp_positie",
+          "naam": "Positie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_doel": {
+          "id": "mcp_doel",
+          "naam": "Doel",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_subject": {
+          "id": "mcp_subject",
+          "naam": "Subject",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Persoon (klant / bsn) of fysiek object (ruimtelijk object)."
+          }
+        },
+        "mcp_plan": {
+          "id": "mcp_plan",
+          "naam": "Plan",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_evaluatie": {
+          "id": "mcp_evaluatie",
+          "naam": "Evaluatie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Evalueert posities, doelen, subdoelen; verwijst ook naar zaak, contactmoment, eigenaar."
+          }
+        },
+        "mcp_subdoel": {
+          "id": "mcp_subdoel",
+          "naam": "Subdoel",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_objecttype": {
+          "id": "mcp_objecttype",
+          "naam": "ObjectType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_objecttypeversie": {
+          "id": "mcp_objecttypeversie",
+          "naam": "ObjectTypeVersie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "JSON schema."
+          }
+        },
+        "mcp_object": {
+          "id": "mcp_object",
+          "naam": "Object",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_objectrecord": {
+          "id": "mcp_objectrecord",
+          "naam": "ObjectRecord",
+          "elementType": "klasse",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "data",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "geometrie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "geldigheid",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "data · geometrie · geldigheid."
+          }
+        },
+        "mcp_zaakobjecttype": {
+          "id": "mcp_zaakobjecttype",
+          "naam": "ZaakObjectType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_catalogus": {
+          "id": "mcp_catalogus",
+          "naam": "Catalogus",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_informatieobjecttype": {
+          "id": "mcp_informatieobjecttype",
+          "naam": "InformatieObjectType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_statustype_roltype_resultaattype_eigensc": {
+          "id": "mcp_statustype_roltype_resultaattype_eigensc",
+          "naam": "StatusType · RolType · ResultaatType · Eigenschap",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "In de bron één blok voor vier typen."
+          }
+        },
+        "mcp_zaaktype": {
+          "id": "mcp_zaaktype",
+          "naam": "ZaakType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_besluittype": {
+          "id": "mcp_besluittype",
+          "naam": "BesluitType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_zaakobject": {
+          "id": "mcp_zaakobject",
+          "naam": "ZaakObject",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Object waar de zaak over gaat (URL, o.a. Objecten API)."
+          }
+        },
+        "mcp_besluit": {
+          "id": "mcp_besluit",
+          "naam": "Besluit",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_status_rol_resultaat_zaakeigenschap": {
+          "id": "mcp_status_rol_resultaat_zaakeigenschap",
+          "naam": "Status · Rol · Resultaat · ZaakEigenschap",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "In de bron één blok voor vier resources. Rol.betrokkene (URL) en betrokkeneIdentificatie (bsn, kvk, vestigingsnummer, medewerker)."
+          }
+        },
+        "mcp_zaak": {
+          "id": "mcp_zaak",
+          "naam": "Zaak",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_document": {
+          "id": "mcp_document",
+          "naam": "Document",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "EnkelvoudigInformatieObject."
+          }
+        },
+        "mcp_verzoektype": {
+          "id": "mcp_verzoektype",
+          "naam": "VerzoekType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "Versies + JSON schema."
+          }
+        },
+        "mcp_berichttype": {
+          "id": "mcp_berichttype",
+          "naam": "BerichtType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_bericht": {
+          "id": "mcp_bericht",
+          "naam": "Bericht",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_externetaak": {
+          "id": "mcp_externetaak",
+          "naam": "ExterneTaak",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Soorten: betaal · url · formulier."
+          }
+        },
+        "mcp_verzoek": {
+          "id": "mcp_verzoek",
+          "naam": "Verzoek",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Aanvraag van burger/bedrijf; aanvraaggegevens gevalideerd tegen de verzoektypeversie; betaling."
+          }
+        },
+        "mcp_prijs_actie_content_link": {
+          "id": "mcp_prijs_actie_content_link",
+          "naam": "Prijs · Actie · Content · Link",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "In de bron één blok voor vier resources."
+          }
+        },
+        "mcp_organisatie_locatie_contact": {
+          "id": "mcp_organisatie_locatie_contact",
+          "naam": "Organisatie · Locatie · Contact",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "In de bron één blok voor drie resources."
+          }
+        },
+        "mcp_producttype": {
+          "id": "mcp_producttype",
+          "naam": "ProductType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_jsonschema": {
+          "id": "mcp_jsonschema",
+          "naam": "JsonSchema",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc",
+            "beschrijving": "Verbruik / data."
+          }
+        },
+        "mcp_thema": {
+          "id": "mcp_thema",
+          "naam": "Thema",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_product": {
+          "id": "mcp_product",
+          "naam": "Product",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Eigenaren (bsn, kvk, vestigingsnummer, klantnummer), zaken, taken, documenten."
+          }
+        },
+        "mcp_functietype": {
+          "id": "mcp_functietype",
+          "naam": "FunctieType",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_group": {
+          "id": "mcp_group",
+          "naam": "Group",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Identiteit API (ook SCIM)."
+          }
+        },
+        "mcp_functie": {
+          "id": "mcp_functie",
+          "naam": "Functie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_team": {
+          "id": "mcp_team",
+          "naam": "Team",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_user": {
+          "id": "mcp_user",
+          "naam": "User",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Identiteit API (ook SCIM)."
+          }
+        },
+        "mcp_medewerker": {
+          "id": "mcp_medewerker",
+          "naam": "Medewerker",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_organisatorische_eenheid": {
+          "id": "mcp_organisatorische_eenheid",
+          "naam": "Organisatorische eenheid",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Afdeling of onderdeel, hiërarchisch (hoofd-eenheid)."
+          }
+        },
+        "mcp_vestiging": {
+          "id": "mcp_vestiging",
+          "naam": "Vestiging",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc",
+            "beschrijving": "Fysieke vestiging met adres en KVK-gegevens."
+          }
+        },
+        "mcp_tabel": {
+          "id": "mcp_tabel",
+          "naam": "Tabel",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#dae8fc"
+          }
+        },
+        "mcp_item": {
+          "id": "mcp_item",
+          "naam": "Item",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#ffe6cc"
+          }
+        },
+        "mcp_notificatie": {
+          "id": "mcp_notificatie",
+          "naam": "Notificatie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7"
+          }
+        },
+        "mcp_kanaal": {
+          "id": "mcp_kanaal",
+          "naam": "Kanaal",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7",
+            "beschrijving": "Bron-kanaal, bijv. zaken, objecten; filters (kenmerken)."
+          }
+        },
+        "mcp_abonnement": {
+          "id": "mcp_abonnement",
+          "naam": "Abonnement",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7",
+            "beschrijving": "Callback-URL + auth van een afnemer; filtergroepen per kanaal of CloudEvent-type."
+          }
+        },
+        "mcp_cloudevent": {
+          "id": "mcp_cloudevent",
+          "naam": "CloudEvent",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7",
+            "beschrijving": "Ontvangen CloudEvent (type, source, subject, data)."
+          }
+        },
+        "mcp_applicatie": {
+          "id": "mcp_applicatie",
+          "naam": "Applicatie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7",
+            "beschrijving": "Client-applicatie met client_ids."
+          }
+        },
+        "mcp_autorisatie": {
+          "id": "mcp_autorisatie",
+          "naam": "Autorisatie",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#e1d5e7",
+            "beschrijving": "Scopes + max. vertrouwelijkheid per component, per zaaktype / informatieobjecttype / besluittype (of per catalogus)."
+          }
+        },
+        "mcp_selectielijst": {
+          "id": "mcp_selectielijst",
+          "naam": "Selectielijst",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#fff2cc"
+          }
+        },
+        "mcp_upl": {
+          "id": "mcp_upl",
+          "naam": "UPL",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#fff2cc",
+            "beschrijving": "Uniforme productnaam."
+          }
+        },
+        "mcp_dmn_engine": {
+          "id": "mcp_dmn_engine",
+          "naam": "DMN-engine",
+          "elementType": "klasse",
+          "compartimenten": [],
+          "data": {
+            "kleur": "#fff2cc"
+          }
+        },
+        "mcp_basisregistraties": {
+          "id": "mcp_basisregistraties",
+          "naam": "Basisregistraties",
+          "elementType": "klasse",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "bsn",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "kvkNummer",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "vestigingsnummer",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "rsin",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "nummeraanduiding",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "ruimtelijkObject",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "kleur": "#fff2cc",
+            "beschrijving": "BRP (bsn) · HR / KVK (kvk-nummer, vestigingsnummer, rsin) · BAG (nummeraanduiding, ruimtelijk object) · klantnummer (= Partij in Open Klant)."
+          }
+        },
+        "mcp_bevat_categorie": {
+          "id": "mcp_bevat_categorie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_categorie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_persoon_organisatie": {
+          "id": "mcp_bevat_persoon_organisatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_persoon_organisatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_digitaaladres_rekeningnummer": {
+          "id": "mcp_bevat_digitaaladres_rekeningnummer",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_digitaaladres_rekeningnummer",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_internetaak": {
+          "id": "mcp_bevat_internetaak",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_internetaak",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_betrokkene": {
+          "id": "mcp_bevat_betrokkene",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_betrokkene",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_partij": {
+          "id": "mcp_bevat_partij",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_partij",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_actor": {
+          "id": "mcp_bevat_actor",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_actor",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_klantcontact": {
+          "id": "mcp_bevat_klantcontact",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_partijidentificator": {
+          "id": "mcp_bevat_partijidentificator",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_klant",
+          "target": "mcp_partijidentificator",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_domein": {
+          "id": "mcp_bevat_domein",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_domein",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_configuratie": {
+          "id": "mcp_bevat_configuratie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_configuratie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_subdoeltype": {
+          "id": "mcp_bevat_subdoeltype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_subdoeltype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_positietype": {
+          "id": "mcp_bevat_positietype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_positietype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_doeltype": {
+          "id": "mcp_bevat_doeltype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_doeltype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_evaluatietype": {
+          "id": "mcp_bevat_evaluatietype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_evaluatietype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_positie": {
+          "id": "mcp_bevat_positie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_positie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_doel": {
+          "id": "mcp_bevat_doel",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_doel",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_subject": {
+          "id": "mcp_bevat_subject",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_subject",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_plan": {
+          "id": "mcp_bevat_plan",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_plan",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_evaluatie": {
+          "id": "mcp_bevat_evaluatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_evaluatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_subdoel": {
+          "id": "mcp_bevat_subdoel",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_plan",
+          "target": "mcp_subdoel",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_objecttype": {
+          "id": "mcp_bevat_objecttype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_object",
+          "target": "mcp_objecttype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_objecttypeversie": {
+          "id": "mcp_bevat_objecttypeversie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_object",
+          "target": "mcp_objecttypeversie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_object": {
+          "id": "mcp_bevat_object",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_object",
+          "target": "mcp_object",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_objectrecord": {
+          "id": "mcp_bevat_objectrecord",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_object",
+          "target": "mcp_objectrecord",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_zaakobjecttype": {
+          "id": "mcp_bevat_zaakobjecttype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_zaakobjecttype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_catalogus": {
+          "id": "mcp_bevat_catalogus",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_catalogus",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_informatieobjecttype": {
+          "id": "mcp_bevat_informatieobjecttype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_statustype_roltype_resultaattype_eigensc": {
+          "id": "mcp_bevat_statustype_roltype_resultaattype_eigensc",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_statustype_roltype_resultaattype_eigensc",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_zaaktype": {
+          "id": "mcp_bevat_zaaktype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_zaaktype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_besluittype": {
+          "id": "mcp_bevat_besluittype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_besluittype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_zaakobject": {
+          "id": "mcp_bevat_zaakobject",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_zaakobject",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_besluit": {
+          "id": "mcp_bevat_besluit",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_besluit",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_status_rol_resultaat_zaakeigenschap": {
+          "id": "mcp_bevat_status_rol_resultaat_zaakeigenschap",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_status_rol_resultaat_zaakeigenschap",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_zaak": {
+          "id": "mcp_bevat_zaak",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_document": {
+          "id": "mcp_bevat_document",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_verzoektype": {
+          "id": "mcp_bevat_verzoektype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_vtb",
+          "target": "mcp_verzoektype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_berichttype": {
+          "id": "mcp_bevat_berichttype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_vtb",
+          "target": "mcp_berichttype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_bericht": {
+          "id": "mcp_bevat_bericht",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_vtb",
+          "target": "mcp_bericht",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_externetaak": {
+          "id": "mcp_bevat_externetaak",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_vtb",
+          "target": "mcp_externetaak",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_verzoek": {
+          "id": "mcp_bevat_verzoek",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_vtb",
+          "target": "mcp_verzoek",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_prijs_actie_content_link": {
+          "id": "mcp_bevat_prijs_actie_content_link",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_prijs_actie_content_link",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_organisatie_locatie_contact": {
+          "id": "mcp_bevat_organisatie_locatie_contact",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_organisatie_locatie_contact",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_producttype": {
+          "id": "mcp_bevat_producttype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_producttype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_jsonschema": {
+          "id": "mcp_bevat_jsonschema",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_jsonschema",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_thema": {
+          "id": "mcp_bevat_thema",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_thema",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_product": {
+          "id": "mcp_bevat_product",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_product",
+          "target": "mcp_product",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_functietype": {
+          "id": "mcp_bevat_functietype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_functietype",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_group": {
+          "id": "mcp_bevat_group",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_group",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_functie": {
+          "id": "mcp_bevat_functie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_functie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_team": {
+          "id": "mcp_bevat_team",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_team",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_user": {
+          "id": "mcp_bevat_user",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_user",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_medewerker": {
+          "id": "mcp_bevat_medewerker",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_medewerker",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_organisatorische_eenheid": {
+          "id": "mcp_bevat_organisatorische_eenheid",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_organisatorische_eenheid",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_vestiging": {
+          "id": "mcp_bevat_vestiging",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_organisatie",
+          "target": "mcp_vestiging",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_tabel": {
+          "id": "mcp_bevat_tabel",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_referentielijsten",
+          "target": "mcp_tabel",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_item": {
+          "id": "mcp_bevat_item",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_referentielijsten",
+          "target": "mcp_item",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_notificatie": {
+          "id": "mcp_bevat_notificatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_notificaties",
+          "target": "mcp_notificatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_kanaal": {
+          "id": "mcp_bevat_kanaal",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_notificaties",
+          "target": "mcp_kanaal",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_abonnement": {
+          "id": "mcp_bevat_abonnement",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_notificaties",
+          "target": "mcp_abonnement",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_cloudevent": {
+          "id": "mcp_bevat_cloudevent",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_notificaties",
+          "target": "mcp_cloudevent",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_applicatie": {
+          "id": "mcp_bevat_applicatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak_autorisaties",
+          "target": "mcp_applicatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_bevat_autorisatie": {
+          "id": "mcp_bevat_autorisatie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "mcp_open_zaak_autorisaties",
+          "target": "mcp_autorisatie",
+          "compartimenten": [],
+          "data": {}
+        },
+        "mcp_associatie_functie_functietype": {
+          "id": "mcp_associatie_functie_functietype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_functie",
+          "target": "mcp_functietype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e1."
+          }
+        },
+        "mcp_associatie_functie_medewerker": {
+          "id": "mcp_associatie_functie_medewerker",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_functie",
+          "target": "mcp_medewerker",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "0..1",
+            "beschrijving": "relatie binnen het component. Draw.io: e2."
+          }
+        },
+        "mcp_associatie_functie_organisatorische_eenheid": {
+          "id": "mcp_associatie_functie_organisatorische_eenheid",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_functie",
+          "target": "mcp_organisatorische_eenheid",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e3."
+          }
+        },
+        "mcp_associatie_functie_team": {
+          "id": "mcp_associatie_functie_team",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_functie",
+          "target": "mcp_team",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e4."
+          }
+        },
+        "mcp_associatie_organisatorische_eenheid_vestiging": {
+          "id": "mcp_associatie_organisatorische_eenheid_vestiging",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_organisatorische_eenheid",
+          "target": "mcp_vestiging",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e5."
+          }
+        },
+        "mcp_associatie_team_vestiging": {
+          "id": "mcp_associatie_team_vestiging",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_team",
+          "target": "mcp_vestiging",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e6."
+          }
+        },
+        "mcp_associatie_user_medewerker": {
+          "id": "mcp_associatie_user_medewerker",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_user",
+          "target": "mcp_medewerker",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "0..1",
+            "beschrijving": "relatie binnen het component. Draw.io: e7."
+          }
+        },
+        "mcp_associatie_user_group": {
+          "id": "mcp_associatie_user_group",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_user",
+          "target": "mcp_group",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e8."
+          }
+        },
+        "mcp_associatie_partij_categorie": {
+          "id": "mcp_associatie_partij_categorie",
+          "naam": "CategorieRelatie",
+          "elementType": "associatie",
+          "source": "mcp_partij",
+          "target": "mcp_categorie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e9."
+          }
+        },
+        "mcp_associatie_partij_digitaaladres_rekeningnummer": {
+          "id": "mcp_associatie_partij_digitaaladres_rekeningnummer",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_partij",
+          "target": "mcp_digitaaladres_rekeningnummer",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e10."
+          }
+        },
+        "mcp_associatie_partij_partijidentificator": {
+          "id": "mcp_associatie_partij_partijidentificator",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_partij",
+          "target": "mcp_partijidentificator",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e11."
+          }
+        },
+        "mcp_associatie_betrokkene_partij": {
+          "id": "mcp_associatie_betrokkene_partij",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_betrokkene",
+          "target": "mcp_partij",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "0..1",
+            "beschrijving": "relatie binnen het component. Draw.io: e12."
+          }
+        },
+        "mcp_associatie_betrokkene_klantcontact": {
+          "id": "mcp_associatie_betrokkene_klantcontact",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_betrokkene",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1",
+            "beschrijving": "relatie binnen het component. Draw.io: e13."
+          }
+        },
+        "mcp_associatie_actor_klantcontact": {
+          "id": "mcp_associatie_actor_klantcontact",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_actor",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e14."
+          }
+        },
+        "mcp_associatie_internetaak_actor": {
+          "id": "mcp_associatie_internetaak_actor",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_internetaak",
+          "target": "mcp_actor",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e15."
+          }
+        },
+        "mcp_associatie_internetaak_klantcontact": {
+          "id": "mcp_associatie_internetaak_klantcontact",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_internetaak",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1",
+            "beschrijving": "relatie binnen het component. Draw.io: e16."
+          }
+        },
+        "mcp_associatie_configuratie_domein": {
+          "id": "mcp_associatie_configuratie_domein",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_configuratie",
+          "target": "mcp_domein",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1",
+            "beschrijving": "relatie binnen het component. Draw.io: e17."
+          }
+        },
+        "mcp_associatie_positietype_configuratie": {
+          "id": "mcp_associatie_positietype_configuratie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_positietype",
+          "target": "mcp_configuratie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e18."
+          }
+        },
+        "mcp_associatie_doeltype_configuratie": {
+          "id": "mcp_associatie_doeltype_configuratie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_doeltype",
+          "target": "mcp_configuratie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e19."
+          }
+        },
+        "mcp_associatie_subdoeltype_configuratie": {
+          "id": "mcp_associatie_subdoeltype_configuratie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subdoeltype",
+          "target": "mcp_configuratie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e20."
+          }
+        },
+        "mcp_associatie_evaluatietype_configuratie": {
+          "id": "mcp_associatie_evaluatietype_configuratie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_evaluatietype",
+          "target": "mcp_configuratie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e21."
+          }
+        },
+        "mcp_associatie_positie_positietype": {
+          "id": "mcp_associatie_positie_positietype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_positie",
+          "target": "mcp_positietype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e22."
+          }
+        },
+        "mcp_associatie_doel_doeltype": {
+          "id": "mcp_associatie_doel_doeltype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_doel",
+          "target": "mcp_doeltype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e23."
+          }
+        },
+        "mcp_associatie_subdoel_subdoeltype": {
+          "id": "mcp_associatie_subdoel_subdoeltype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subdoel",
+          "target": "mcp_subdoeltype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e24."
+          }
+        },
+        "mcp_associatie_evaluatie_evaluatietype": {
+          "id": "mcp_associatie_evaluatie_evaluatietype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_evaluatie",
+          "target": "mcp_evaluatietype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e25."
+          }
+        },
+        "mcp_associatie_positie_doel": {
+          "id": "mcp_associatie_positie_doel",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_positie",
+          "target": "mcp_doel",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e26."
+          }
+        },
+        "mcp_associatie_doel_subdoel": {
+          "id": "mcp_associatie_doel_subdoel",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_doel",
+          "target": "mcp_subdoel",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e27."
+          }
+        },
+        "mcp_associatie_subject_positie": {
+          "id": "mcp_associatie_subject_positie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subject",
+          "target": "mcp_positie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e28."
+          }
+        },
+        "mcp_associatie_plan_subject": {
+          "id": "mcp_associatie_plan_subject",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_plan",
+          "target": "mcp_subject",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1..*",
+            "beschrijving": "relatie binnen het component. Draw.io: e29."
+          }
+        },
+        "mcp_associatie_plan_evaluatie": {
+          "id": "mcp_associatie_plan_evaluatie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_plan",
+          "target": "mcp_evaluatie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e30."
+          }
+        },
+        "mcp_associatie_evaluatie_positie": {
+          "id": "mcp_associatie_evaluatie_positie",
+          "naam": "evalueert",
+          "elementType": "associatie",
+          "source": "mcp_evaluatie",
+          "target": "mcp_positie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e31."
+          }
+        },
+        "mcp_associatie_evaluatie_doel": {
+          "id": "mcp_associatie_evaluatie_doel",
+          "naam": "evalueert",
+          "elementType": "associatie",
+          "source": "mcp_evaluatie",
+          "target": "mcp_doel",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e32."
+          }
+        },
+        "mcp_associatie_evaluatie_subdoel": {
+          "id": "mcp_associatie_evaluatie_subdoel",
+          "naam": "evalueert",
+          "elementType": "associatie",
+          "source": "mcp_evaluatie",
+          "target": "mcp_subdoel",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e33."
+          }
+        },
+        "mcp_associatie_catalogus_zaaktype": {
+          "id": "mcp_associatie_catalogus_zaaktype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_catalogus",
+          "target": "mcp_zaaktype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e34."
+          }
+        },
+        "mcp_associatie_catalogus_informatieobjecttype": {
+          "id": "mcp_associatie_catalogus_informatieobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_catalogus",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e35."
+          }
+        },
+        "mcp_associatie_catalogus_besluittype": {
+          "id": "mcp_associatie_catalogus_besluittype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_catalogus",
+          "target": "mcp_besluittype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e36."
+          }
+        },
+        "mcp_associatie_zaaktype_statustype_roltype_resultaattype_eig": {
+          "id": "mcp_associatie_zaaktype_statustype_roltype_resultaattype_eig",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaaktype",
+          "target": "mcp_statustype_roltype_resultaattype_eigensc",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e37."
+          }
+        },
+        "mcp_associatie_zaakobjecttype_zaaktype": {
+          "id": "mcp_associatie_zaakobjecttype_zaaktype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaakobjecttype",
+          "target": "mcp_zaaktype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1",
+            "beschrijving": "relatie binnen het component. Draw.io: e38."
+          }
+        },
+        "mcp_associatie_besluittype_informatieobjecttype": {
+          "id": "mcp_associatie_besluittype_informatieobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_besluittype",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e39."
+          }
+        },
+        "mcp_associatie_zaaktype_informatieobjecttype": {
+          "id": "mcp_associatie_zaaktype_informatieobjecttype",
+          "naam": "ZTIOT",
+          "elementType": "associatie",
+          "source": "mcp_zaaktype",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e40."
+          }
+        },
+        "mcp_associatie_zaakobject_zaakobjecttype": {
+          "id": "mcp_associatie_zaakobject_zaakobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaakobject",
+          "target": "mcp_zaakobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e41."
+          }
+        },
+        "mcp_associatie_zaak_zaaktype": {
+          "id": "mcp_associatie_zaak_zaaktype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaak",
+          "target": "mcp_zaaktype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e42."
+          }
+        },
+        "mcp_associatie_status_rol_resultaat_zaakeigenschap_statustyp": {
+          "id": "mcp_associatie_status_rol_resultaat_zaakeigenschap_statustyp",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_status_rol_resultaat_zaakeigenschap",
+          "target": "mcp_statustype_roltype_resultaattype_eigensc",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e43."
+          }
+        },
+        "mcp_associatie_document_informatieobjecttype": {
+          "id": "mcp_associatie_document_informatieobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_document",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e44."
+          }
+        },
+        "mcp_associatie_besluit_besluittype": {
+          "id": "mcp_associatie_besluit_besluittype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_besluit",
+          "target": "mcp_besluittype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e45."
+          }
+        },
+        "mcp_associatie_zaak_zaakobject": {
+          "id": "mcp_associatie_zaak_zaakobject",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaak",
+          "target": "mcp_zaakobject",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e46."
+          }
+        },
+        "mcp_associatie_zaak_status_rol_resultaat_zaakeigenschap": {
+          "id": "mcp_associatie_zaak_status_rol_resultaat_zaakeigenschap",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaak",
+          "target": "mcp_status_rol_resultaat_zaakeigenschap",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e47."
+          }
+        },
+        "mcp_associatie_besluit_zaak": {
+          "id": "mcp_associatie_besluit_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_besluit",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "0..1",
+            "beschrijving": "relatie binnen het component. Draw.io: e49."
+          }
+        },
+        "mcp_associatie_besluit_document": {
+          "id": "mcp_associatie_besluit_document",
+          "naam": "BesluitInformatieObject",
+          "elementType": "associatie",
+          "source": "mcp_besluit",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e50."
+          }
+        },
+        "mcp_associatie_verzoek_verzoektype": {
+          "id": "mcp_associatie_verzoek_verzoektype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_verzoek",
+          "target": "mcp_verzoektype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e51."
+          }
+        },
+        "mcp_associatie_bericht_berichttype": {
+          "id": "mcp_associatie_bericht_berichttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_berichttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e52."
+          }
+        },
+        "mcp_associatie_producttype_thema": {
+          "id": "mcp_associatie_producttype_thema",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_thema",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e53."
+          }
+        },
+        "mcp_associatie_producttype_organisatie_locatie_contact": {
+          "id": "mcp_associatie_producttype_organisatie_locatie_contact",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_organisatie_locatie_contact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e54."
+          }
+        },
+        "mcp_associatie_producttype_prijs_actie_content_link": {
+          "id": "mcp_associatie_producttype_prijs_actie_content_link",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_prijs_actie_content_link",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e55."
+          }
+        },
+        "mcp_associatie_producttype_jsonschema": {
+          "id": "mcp_associatie_producttype_jsonschema",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_jsonschema",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "0..2",
+            "beschrijving": "relatie binnen het component. Draw.io: e56."
+          }
+        },
+        "mcp_associatie_product_producttype": {
+          "id": "mcp_associatie_product_producttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_product",
+          "target": "mcp_producttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e57."
+          }
+        },
+        "mcp_associatie_objecttype_objecttypeversie": {
+          "id": "mcp_associatie_objecttype_objecttypeversie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_objecttype",
+          "target": "mcp_objecttypeversie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1..*",
+            "beschrijving": "relatie binnen het component. Draw.io: e58."
+          }
+        },
+        "mcp_associatie_object_objecttype": {
+          "id": "mcp_associatie_object_objecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_object",
+          "target": "mcp_objecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e59."
+          }
+        },
+        "mcp_associatie_object_objectrecord": {
+          "id": "mcp_associatie_object_objectrecord",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_object",
+          "target": "mcp_objectrecord",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1..*",
+            "beschrijving": "relatie binnen het component. Draw.io: e60."
+          }
+        },
+        "mcp_associatie_objectrecord_objecttypeversie": {
+          "id": "mcp_associatie_objectrecord_objecttypeversie",
+          "naam": "valideert tegen",
+          "elementType": "associatie",
+          "source": "mcp_objectrecord",
+          "target": "mcp_objecttypeversie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "relatie binnen het component. Draw.io: e61."
+          }
+        },
+        "mcp_associatie_item_tabel": {
+          "id": "mcp_associatie_item_tabel",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_item",
+          "target": "mcp_tabel",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "is van soort (instantie → type). Draw.io: e62."
+          }
+        },
+        "mcp_associatie_notificatie_kanaal": {
+          "id": "mcp_associatie_notificatie_kanaal",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_notificatie",
+          "target": "mcp_kanaal",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "1",
+            "beschrijving": "relatie binnen het component. Draw.io: e101."
+          }
+        },
+        "mcp_associatie_abonnement_kanaal": {
+          "id": "mcp_associatie_abonnement_kanaal",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_abonnement",
+          "target": "mcp_kanaal",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e102."
+          }
+        },
+        "mcp_associatie_abonnement_cloudevent": {
+          "id": "mcp_associatie_abonnement_cloudevent",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_abonnement",
+          "target": "mcp_cloudevent",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e103."
+          }
+        },
+        "mcp_associatie_applicatie_autorisatie": {
+          "id": "mcp_associatie_applicatie_autorisatie",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_applicatie",
+          "target": "mcp_autorisatie",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "beschrijving": "relatie binnen het component. Draw.io: e104."
+          }
+        },
+        "mcp_associatie_bericht_product": {
+          "id": "mcp_associatie_bericht_product",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_product",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "isGerelateerdAan",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e63."
+          }
+        },
+        "mcp_associatie_verzoek_product": {
+          "id": "mcp_associatie_verzoek_product",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_verzoek",
+          "target": "mcp_product",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "isGerelateerdAan",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e64."
+          }
+        },
+        "mcp_associatie_externetaak_product": {
+          "id": "mcp_associatie_externetaak_product",
+          "naam": "isGerelateerdAan / taken",
+          "elementType": "associatie",
+          "source": "mcp_externetaak",
+          "target": "mcp_product",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "bronNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator), in beide richtingen. Draw.io: e65."
+          }
+        },
+        "mcp_associatie_verzoektype_informatieobjecttype": {
+          "id": "mcp_associatie_verzoektype_informatieobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_verzoektype",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "BijlageType",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e66."
+          }
+        },
+        "mcp_associatie_berichttype_informatieobjecttype": {
+          "id": "mcp_associatie_berichttype_informatieobjecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_berichttype",
+          "target": "mcp_informatieobjecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "BijlageType",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e67."
+          }
+        },
+        "mcp_associatie_producttype_zaaktype": {
+          "id": "mcp_associatie_producttype_zaaktype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_zaaktype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "zaaktypen",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e68."
+          }
+        },
+        "mcp_associatie_producttype_verzoektype": {
+          "id": "mcp_associatie_producttype_verzoektype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_verzoektype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "verzoektypen",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e69."
+          }
+        },
+        "mcp_associatie_zaakobjecttype_objecttype": {
+          "id": "mcp_associatie_zaakobjecttype_objecttype",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaakobjecttype",
+          "target": "mcp_objecttype",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "objecttype",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e70."
+          }
+        },
+        "mcp_associatie_producttype_medewerker": {
+          "id": "mcp_associatie_producttype_medewerker",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_medewerker",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "eigenaar",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e71."
+          }
+        },
+        "mcp_associatie_bericht_organisatorische_eenheid": {
+          "id": "mcp_associatie_bericht_organisatorische_eenheid",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_organisatorische_eenheid",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "verantwoordelijke organisatie",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e72."
+          }
+        },
+        "mcp_associatie_verzoek_zaak": {
+          "id": "mcp_associatie_verzoek_zaak",
+          "naam": "zaakverzoek / isGerelateerdAan",
+          "elementType": "associatie",
+          "source": "mcp_verzoek",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "bronNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator), in beide richtingen. Draw.io: e73."
+          }
+        },
+        "mcp_associatie_externetaak_zaak": {
+          "id": "mcp_associatie_externetaak_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_externetaak",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "isGerelateerdAan",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e74."
+          }
+        },
+        "mcp_associatie_bericht_zaak": {
+          "id": "mcp_associatie_bericht_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "isGerelateerdAan",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e75."
+          }
+        },
+        "mcp_associatie_verzoek_document": {
+          "id": "mcp_associatie_verzoek_document",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_verzoek",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "informatieobject / bijlagen",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e76."
+          }
+        },
+        "mcp_associatie_bericht_document": {
+          "id": "mcp_associatie_bericht_document",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "bijlagen",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e77."
+          }
+        },
+        "mcp_associatie_product_zaak": {
+          "id": "mcp_associatie_product_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_product",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "zaken / aanvraagzaak",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e78."
+          }
+        },
+        "mcp_associatie_product_document": {
+          "id": "mcp_associatie_product_document",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_product",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "documenten",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e79."
+          }
+        },
+        "mcp_associatie_objectrecord_zaakobject": {
+          "id": "mcp_associatie_objectrecord_zaakobject",
+          "naam": "zaakobject ↔ reference (zaak)",
+          "elementType": "associatie",
+          "source": "mcp_objectrecord",
+          "target": "mcp_zaakobject",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "bronNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator), in beide richtingen. Draw.io: e80."
+          }
+        },
+        "mcp_associatie_plan_zaak": {
+          "id": "mcp_associatie_plan_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_plan",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "zaak",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e81."
+          }
+        },
+        "mcp_associatie_evaluatie_document": {
+          "id": "mcp_associatie_evaluatie_document",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_evaluatie",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "verslag",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e82."
+          }
+        },
+        "mcp_associatie_zaak_klantcontact": {
+          "id": "mcp_associatie_zaak_klantcontact",
+          "naam": "zaakcontactmoment / onderwerpobject",
+          "elementType": "associatie",
+          "source": "mcp_zaak",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "bronNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator), in beide richtingen. Draw.io: e83."
+          }
+        },
+        "mcp_associatie_klantcontact_document": {
+          "id": "mcp_associatie_klantcontact_document",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_klantcontact",
+          "target": "mcp_document",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "bijlage",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e84."
+          }
+        },
+        "mcp_associatie_plan_klantcontact": {
+          "id": "mcp_associatie_plan_klantcontact",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_plan",
+          "target": "mcp_klantcontact",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "contactmoment",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e85."
+          }
+        },
+        "mcp_associatie_status_rol_resultaat_zaakeigenschap_partij": {
+          "id": "mcp_associatie_status_rol_resultaat_zaakeigenschap_partij",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_status_rol_resultaat_zaakeigenschap",
+          "target": "mcp_partij",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "Rol.betrokkene",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e86."
+          }
+        },
+        "mcp_associatie_subject_partij": {
+          "id": "mcp_associatie_subject_partij",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subject",
+          "target": "mcp_partij",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "klant",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e87."
+          }
+        },
+        "mcp_associatie_subdoel_product": {
+          "id": "mcp_associatie_subdoel_product",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subdoel",
+          "target": "mcp_product",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelKardinaliteit": "*",
+            "doelRolNaam": "producten",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e88."
+          }
+        },
+        "mcp_associatie_plan_medewerker": {
+          "id": "mcp_associatie_plan_medewerker",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_plan",
+          "target": "mcp_medewerker",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "eigenaar",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e89."
+          }
+        },
+        "mcp_associatie_document_zaak": {
+          "id": "mcp_associatie_document_zaak",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_document",
+          "target": "mcp_zaak",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "bronNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator), in beide richtingen. Draw.io: RErhbbG7Rjiu5_t6YRbG-2."
+          }
+        },
+        "mcp_associatie_vestiging_basisregistraties": {
+          "id": "mcp_associatie_vestiging_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_vestiging",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "kvk / vestigingsnr",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e90."
+          }
+        },
+        "mcp_associatie_partijidentificator_basisregistraties": {
+          "id": "mcp_associatie_partijidentificator_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_partijidentificator",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "bsn / kvk / rsin",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e91."
+          }
+        },
+        "mcp_associatie_subject_basisregistraties": {
+          "id": "mcp_associatie_subject_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_subject",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "bsn / ruimtelijk object",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e92."
+          }
+        },
+        "mcp_associatie_status_rol_resultaat_zaakeigenschap_basisregi": {
+          "id": "mcp_associatie_status_rol_resultaat_zaakeigenschap_basisregi",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_status_rol_resultaat_zaakeigenschap",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "betrokkeneIdentificatie",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e93."
+          }
+        },
+        "mcp_associatie_verzoek_basisregistraties": {
+          "id": "mcp_associatie_verzoek_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_verzoek",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "initiator",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e94."
+          }
+        },
+        "mcp_associatie_externetaak_basisregistraties": {
+          "id": "mcp_associatie_externetaak_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_externetaak",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "toegewezen aan",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e95."
+          }
+        },
+        "mcp_associatie_bericht_basisregistraties": {
+          "id": "mcp_associatie_bericht_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_bericht",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "ontvanger",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e96."
+          }
+        },
+        "mcp_associatie_product_basisregistraties": {
+          "id": "mcp_associatie_product_basisregistraties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_product",
+          "target": "mcp_basisregistraties",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "eigenaren",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e97."
+          }
+        },
+        "mcp_associatie_zaaktype_selectielijst": {
+          "id": "mcp_associatie_zaaktype_selectielijst",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_zaaktype",
+          "target": "mcp_selectielijst",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "procestype / resultaat",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e98."
+          }
+        },
+        "mcp_associatie_producttype_upl": {
+          "id": "mcp_associatie_producttype_upl",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_producttype",
+          "target": "mcp_upl",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e99."
+          }
+        },
+        "mcp_associatie_prijs_actie_content_link_dmn_engine": {
+          "id": "mcp_associatie_prijs_actie_content_link_dmn_engine",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "mcp_prijs_actie_content_link",
+          "target": "mcp_dmn_engine",
+          "compartimenten": [],
+          "data": {
+            "doelNavigeerbaar": "ja",
+            "doelRolNaam": "DMN-tabel",
+            "beschrijving": "verwijzing naar een ander component of register (URL, URN of identificator). Draw.io: e100."
+          }
+        },
+        "ogl_notPubliceert": {
+          "id": "ogl_notPubliceert",
+          "naam": "",
+          "elementType": "notitie",
+          "compartimenten": [],
+          "data": {
+            "tekst": "Notificaties: Open Klant, Open Object, Open Zaak, Open Product en Open Organisatie publiceren notificaties op een kanaal; Open VTB publiceert CloudEvents (taken, berichten). Open Plan en Referentielijsten hebben geen kanalen."
+          }
+        },
+        "ogl_notPubliceert_kanaal": {
+          "id": "ogl_notPubliceert_kanaal",
+          "naam": "",
+          "elementType": "notitielijn",
+          "source": "ogl_notPubliceert",
+          "target": "mcp_kanaal",
+          "compartimenten": [],
+          "data": {}
+        },
+        "ogl_notPubliceert_cloudevent": {
+          "id": "ogl_notPubliceert_cloudevent",
+          "naam": "",
+          "elementType": "notitielijn",
+          "source": "ogl_notPubliceert",
+          "target": "mcp_cloudevent",
+          "compartimenten": [],
+          "data": {}
+        },
+        "ogl_notLegenda": {
+          "id": "ogl_notLegenda",
+          "naam": "",
+          "elementType": "notitie",
+          "compartimenten": [],
+          "data": {
+            "tekst": "Legenda. Blauw: typen & configuratie · oranje: instanties · geel: extern register · paars: infrastructuur. Relatie met naam of kardinaliteit en zonder naam (instantie → type, 'is van soort'): binnen een component. Relatie met rolnaam aan de doelkant: verwijzing naar een ander component of register (URL, URN of identificator). Bron: maykinmedia/open-gegevenslaag (draw.io)."
+          }
+        }
+      },
+      "diagrams": {
+        "mcp_diagram_open_gegevenslaag_informatiemodel_op_hoo": {
+          "id": "mcp_diagram_open_gegevenslaag_informatiemodel_op_hoo",
+          "naam": "Open Gegevenslaag — informatiemodel op hoofdlijnen",
+          "diagramType": "puur-uml",
+          "nodes": [
+            {
+              "elementId": "mcp_open_klant",
+              "position": {
+                "x": 58,
+                "y": 650
+              },
+              "size": {
+                "width": 841,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_plan",
+              "position": {
+                "x": 943,
+                "y": 650
+              },
+              "size": {
+                "width": 841,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_object",
+              "position": {
+                "x": 1827,
+                "y": 650
+              },
+              "size": {
+                "width": 435,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_zaak",
+              "position": {
+                "x": 2306,
+                "y": 650
+              },
+              "size": {
+                "width": 1044,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_vtb",
+              "position": {
+                "x": 3393,
+                "y": 650
+              },
+              "size": {
+                "width": 638,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_product",
+              "position": {
+                "x": 4075,
+                "y": 650
+              },
+              "size": {
+                "width": 638,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_organisatie",
+              "position": {
+                "x": 4756,
+                "y": 650
+              },
+              "size": {
+                "width": 638,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_referentielijsten",
+              "position": {
+                "x": 5438,
+                "y": 650
+              },
+              "size": {
+                "width": 232,
+                "height": 1063
+              }
+            },
+            {
+              "elementId": "mcp_open_notificaties",
+              "position": {
+                "x": 58,
+                "y": 50
+              },
+              "size": {
+                "width": 870,
+                "height": 250
+              }
+            },
+            {
+              "elementId": "mcp_open_zaak_autorisaties",
+              "position": {
+                "x": 957,
+                "y": 50
+              },
+              "size": {
+                "width": 609,
+                "height": 250
+              }
+            },
+            {
+              "elementId": "mcp_categorie",
+              "position": {
+                "x": 696,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_persoon_organisatie",
+              "position": {
+                "x": 87,
+                "y": 1150
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_digitaaladres_rekeningnummer",
+              "position": {
+                "x": 493,
+                "y": 1150
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_internetaak",
+              "position": {
+                "x": 87,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_betrokkene",
+              "position": {
+                "x": 493,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_partij",
+              "position": {
+                "x": 696,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_actor",
+              "position": {
+                "x": 87,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_klantcontact",
+              "position": {
+                "x": 290,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_partijidentificator",
+              "position": {
+                "x": 493,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_domein",
+              "position": {
+                "x": 1175,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_configuratie",
+              "position": {
+                "x": 1378,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_subdoeltype",
+              "position": {
+                "x": 1581,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_positietype",
+              "position": {
+                "x": 972,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_doeltype",
+              "position": {
+                "x": 1175,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_evaluatietype",
+              "position": {
+                "x": 1378,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_positie",
+              "position": {
+                "x": 972,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_doel",
+              "position": {
+                "x": 1175,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_subject",
+              "position": {
+                "x": 972,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_plan",
+              "position": {
+                "x": 1175,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_evaluatie",
+              "position": {
+                "x": 1378,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_subdoel",
+              "position": {
+                "x": 1581,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_objecttype",
+              "position": {
+                "x": 2059,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_objecttypeversie",
+              "position": {
+                "x": 1856,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_object",
+              "position": {
+                "x": 2059,
+                "y": 1150
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_objectrecord",
+              "position": {
+                "x": 1856,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_zaakobjecttype",
+              "position": {
+                "x": 2335,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_catalogus",
+              "position": {
+                "x": 2538,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_informatieobjecttype",
+              "position": {
+                "x": 2944,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_statustype_roltype_resultaattype_eigensc",
+              "position": {
+                "x": 2538,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_zaaktype",
+              "position": {
+                "x": 2741,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_besluittype",
+              "position": {
+                "x": 3147,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_zaakobject",
+              "position": {
+                "x": 2335,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_besluit",
+              "position": {
+                "x": 3147,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_status_rol_resultaat_zaakeigenschap",
+              "position": {
+                "x": 2538,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_zaak",
+              "position": {
+                "x": 2741,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_document",
+              "position": {
+                "x": 2944,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_verzoektype",
+              "position": {
+                "x": 3828,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_berichttype",
+              "position": {
+                "x": 3625,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_bericht",
+              "position": {
+                "x": 3625,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_externetaak",
+              "position": {
+                "x": 3422,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_verzoek",
+              "position": {
+                "x": 3828,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_prijs_actie_content_link",
+              "position": {
+                "x": 4307,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_organisatie_locatie_contact",
+              "position": {
+                "x": 4510,
+                "y": 750
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_producttype",
+              "position": {
+                "x": 4104,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_jsonschema",
+              "position": {
+                "x": 4307,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_thema",
+              "position": {
+                "x": 4510,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_product",
+              "position": {
+                "x": 4104,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_functietype",
+              "position": {
+                "x": 4785,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_group",
+              "position": {
+                "x": 5191,
+                "y": 1150
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_functie",
+              "position": {
+                "x": 4785,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_team",
+              "position": {
+                "x": 4988,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_user",
+              "position": {
+                "x": 5191,
+                "y": 1288
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_medewerker",
+              "position": {
+                "x": 4785,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_organisatorische_eenheid",
+              "position": {
+                "x": 4988,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_vestiging",
+              "position": {
+                "x": 5191,
+                "y": 1425
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_tabel",
+              "position": {
+                "x": 5467,
+                "y": 888
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_item",
+              "position": {
+                "x": 5467,
+                "y": 1150
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_notificatie",
+              "position": {
+                "x": 116,
+                "y": 100
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_kanaal",
+              "position": {
+                "x": 116,
+                "y": 206
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_abonnement",
+              "position": {
+                "x": 406,
+                "y": 206
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_cloudevent",
+              "position": {
+                "x": 696,
+                "y": 206
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_applicatie",
+              "position": {
+                "x": 1015,
+                "y": 206
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_autorisatie",
+              "position": {
+                "x": 1305,
+                "y": 206
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_selectielijst",
+              "position": {
+                "x": 2741,
+                "y": 413
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_upl",
+              "position": {
+                "x": 4104,
+                "y": 413
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_dmn_engine",
+              "position": {
+                "x": 4307,
+                "y": 413
+              },
+              "size": {
+                "width": 160,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "mcp_basisregistraties",
+              "position": {
+                "x": 58,
+                "y": 1763
+              },
+              "size": {
+                "width": 5612,
+                "height": 170
+              }
+            },
+            {
+              "elementId": "ogl_notPubliceert",
+              "position": {
+                "x": 58,
+                "y": 325
+              },
+              "size": {
+                "width": 1500,
+                "height": 70
+              }
+            },
+            {
+              "elementId": "ogl_notLegenda",
+              "position": {
+                "x": 2393,
+                "y": 50
+              },
+              "size": {
+                "width": 560,
+                "height": 150
+              }
+            }
+          ],
+          "edges": []
+        }
+      },
+      "actiefDiagramId": "mcp_diagram_open_gegevenslaag_informatiemodel_op_hoo",
+      "meta": null
+    }
+  }
+}

@@ -293,7 +293,9 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: ["package"] },
     doel: { elementTypes: [...MET_DATATYPE, "package", "notitie"] },
-    edgePresentatie: { lijn: "dash-4-3", vorm: "hoekig", kleur: "#94a3b8" },
+    // Ligt het lid ín zijn package, dan toont de nesting het lidmaatschap al: geen lijn (zoals
+    // BPMN, ERD, SysML). Ligt het erbuiten, dan blijft de stippellijn staan.
+    edgePresentatie: { lijn: "dash-4-3", vorm: "hoekig", kleur: "#94a3b8", verbergBijNesting: true },
   },
 ];
 

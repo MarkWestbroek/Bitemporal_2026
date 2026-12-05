@@ -102,6 +102,7 @@ stand van het moment waarop ze geschreven zijn.
 |---|---|
 | [demo-project/](demo-project/) | het demo-project (gemeente Waterstede) |
 | [demo-rijksict/](demo-rijksict/) | voorbeelddomein voor dashboards: grote ICT-activiteiten van het Rijk (open data), met laadscript |
+| [open-gegevenslaag/](open-gegevenslaag/) | het informatiemodel van de Open Gegevenslaag (Maykin) als UML-klassediagram (puur UML), gebouwd uit hun draw.io |
 | [voorbeelden/](voorbeelden/) (met `demos/` en `modellen/`), [Model files (V3)/](Model%20files%20(V3)/), [exports/](exports/), [uml/](uml/), [metamodel/](metamodel/), [OAS/](OAS/) | voorbeeldmodellen en uitvoer |
 | [transformaties-records/](transformaties-records/) | vastgelegde transformaties |
 | [CG PF/](CG%20PF/) | materiaal voor het Common Ground-portfolio |
