@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.57.2] — 2026-12-05
+### Gewijzigd
+- **Puur UML: geen lijn van een package naar een klasse die erbinnen ligt** (05-12, Mark, sessie CG-DV): de
+  stippellijn van het lidmaatschap (`bevat`) is er alleen nog als het lid buiten zijn package ligt
+  (`verbergBijNesting`, zoals bij BPMN, ERD en SysML). Aanleiding: het project Open Gegevenslaag op app, waar
+  van elk package een lijn naar elke klasse liep. Profiel `puurUml05` 1.1.1; render 0.6.5.
+
 ## [studio/v0.57.1] — 2026-12-04
 ### Toegevoegd
 - **Dashboard: adressen in de beschrijving zijn een link** (04-12, Mark, sessie BI): een dashboard noemt zo de

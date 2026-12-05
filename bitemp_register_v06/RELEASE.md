@@ -8,6 +8,26 @@
 
 ---
 
+## studio 0.57.2 / render 0.6.5 (2026-12-05)
+
+Mark 05-12: "Rol maar uit." Frontend en render; de api blijft 0.41.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Puur UML: geen lijn van een package naar een lid dat erbinnen ligt** (CG-DV, merge 8d09ecdf):
+  het connectortype `bevat` heeft `verbergBijNesting`, zoals BPMN, ERD en SysML. Ligt het lid
+  buiten zijn package, dan blijft de stippellijn staan. Profiel `puurUml05` 1.1.1 (patch: weergave).
+- Docs: `docs/open-gegevenslaag/` (Open Gegevenslaag als puur-UML-model, met bouwscript).
+- render 0.6.5: de code van studio 0.57.2 (de render-svc bundelt de profielen). Geen wijziging in
+  de routes.
+
+Getest op main 8d09ecdf: 2091 unittests, render-svc 49 van 49, e2e 256 van 256. Na de versiestap
+opnieuw: unittests en render-svc.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.57.2` en `bitemp-render-svc:0.6.5`.
+- pf en devloop (Fundament): staan nog op 0.57.0; komt mee met de volgende release van BACKEND.
+
 ## studio 0.57.1 (2026-12-04)
 
 Mark 04-12: "Breng uit". Alleen de frontend; render blijft 0.6.4 en de api blijft 0.41.0.
