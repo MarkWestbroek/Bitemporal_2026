@@ -27,17 +27,27 @@ test("opdracht: de feiten en de tips staan erin, en de AI krijgt geen coördinat
   assert.ok(gebruiker.includes('"x.Team"') && gebruiker.includes('"bijVerwijderen": "CASCADE"'));
 });
 
-test("toets rang: onbekende klasse, zichzelf en een kring worden afgekeurd", () => {
+test("toets rang: onbekende klasse, zichzelf, een kring en een verzonnen verband worden afgekeurd", () => {
   const { goed, afgekeurd } = toetsAanwijzingen({ rang: [
     { boven: "x.Afdeling", onder: "x.Team", reden: "afdeling" },
     { boven: "x.Team", onder: "x.Lid", reden: "team" },
-    { boven: "x.Lid", onder: "x.Afdeling", reden: "kring" },
+    { boven: "x.Lid", onder: "x.Team", reden: "kring" },
     { boven: "x.Bestaatniet", onder: "x.Team", reden: "x" },
     { boven: "x.Team", onder: "x.Team", reden: "x" },
-    { boven: "x.Afdeling", onder: "x.Soort" },
+    { boven: "x.Afdeling", onder: "x.Team" },
+    { boven: "x.Afdeling", onder: "x.Soort", reden: "verzonnen: de code kent geen relatie" },
   ] }, feiten);
   assert.equal(goed.rang.length, 2);
-  assert.deepEqual(afgekeurd.map((a) => a.waarom), ["sluit een kring met een eerdere aanwijzing", "een van de klassen bestaat niet in de feiten", "een klasse kan niet boven zichzelf staan", "geen reden"]);
+  assert.deepEqual(afgekeurd.map((a) => a.waarom), ["sluit een kring met een eerdere aanwijzing", "een van de klassen bestaat niet in de feiten", "een klasse kan niet boven zichzelf staan", "geen reden", "de feiten kennen geen relatie tussen deze twee klassen"]);
+});
+
+test("toets relaties: een deel heeft één geheel", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ relaties: [
+    { klasse: "x.Team", veld: "afdeling", soort: "compositie", geheel: "x.Afdeling", reden: "SET_NULL" },
+    { klasse: "x.Lid", veld: "team", soort: "compositie", geheel: "x.Team", reden: "CASCADE" },
+  ] }, feiten, new Set(["x.Lid|anderveld"]));
+  assert.deepEqual(goed.relaties.map((r) => r.klasse), ["x.Team"]);
+  assert.ok(afgekeurd[0].waarom.includes("is al deel van een ander geheel"));
 });
 
 test("toets nadruk: hooguit een derde van de klassen", () => {

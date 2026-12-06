@@ -85,13 +85,17 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
   const af = (soort, aanwijzing, waarom) => afgekeurd.push({ soort, aanwijzing, waarom });
   const tekst = (x) => typeof x === "string" && x.trim().length > 0;
 
-  // rang: beide klassen bestaan, verschillen, en de aanwijzing sluit geen kring met wat al is aangenomen.
+  // rang: beide klassen bestaan, verschillen, hebben in de feiten een relatie met elkaar (anders is de
+  // rang verzonnen), en de aanwijzing sluit geen kring met wat al is aangenomen.
+  const wijstNaar = (a, b) => klassen.get(a).velden.some((f) => f.relatie && kortId(f.relatie.doel || "") === b);
+  const verbonden = (a, b) => wijstNaar(a, b) || wijstNaar(b, a);
   const onder = new Map();
   const bereikt = (van, naar, gezien = new Set()) => van === naar || [...(onder.get(van) || [])].some((n) => !gezien.has(n) && (gezien.add(n), bereikt(n, naar, gezien)));
   for (const r of Array.isArray(aanwijzingen?.rang) ? aanwijzingen.rang : []) {
     if (!klassen.has(r?.boven) || !klassen.has(r?.onder)) af("rang", r, "een van de klassen bestaat niet in de feiten");
     else if (r.boven === r.onder) af("rang", r, "een klasse kan niet boven zichzelf staan");
     else if (!tekst(r.reden)) af("rang", r, "geen reden");
+    else if (!verbonden(r.boven, r.onder)) af("rang", r, "de feiten kennen geen relatie tussen deze twee klassen");
     else if (bereikt(r.onder, r.boven)) af("rang", r, "sluit een kring met een eerdere aanwijzing");
     else { if (!onder.has(r.boven)) onder.set(r.boven, new Set()); onder.get(r.boven).add(r.onder); goed.rang.push({ boven: r.boven, onder: r.onder, reden: r.reden.trim() }); }
   }
@@ -107,6 +111,8 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
   }
 
   // relaties: het veld bestaat en is een relatie; een andere soort dan associatie vraagt een feit.
+  // Een klasse is deel van hooguit één geheel (UML): wie al deel is, wordt het niet nog eens.
+  const alDeel = new Set([...vasteComposities].map((x) => x.split("|")[0]));
   for (const r of Array.isArray(aanwijzingen?.relaties) ? aanwijzingen.relaties : []) {
     const k = klassen.get(r?.klasse), v = k?.velden.find((f) => f.naam === r?.veld && f.relatie);
     if (!v) { af("relatie", r, "klasse of veld bestaat niet als relatie in de feiten"); continue; }
@@ -138,6 +144,9 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
       const citaatKlopt = tekst(r.citaat) && r.citaat.trim().length >= 8 && teksten.includes(r.citaat.trim());
       const noemtFeit = (v.relatie.bijVerwijderen && uit.reden.includes(v.relatie.bijVerwijderen)) || (v.relatie.via && uit.reden.includes(String(v.relatie.via).split(".").pop()));
       if (!citaatKlopt && !noemtFeit) { af("relatie", r, "de reden noemt geen feit (bijVerwijderen, koppelklasse) en er is geen citaat dat letterlijk in de feiten staat"); continue; }
+      const deel = r.geheel === r.klasse ? doelId : r.klasse;
+      if (soort === "compositie" && alDeel.has(deel)) { af("relatie", r, `${deel} is al deel van een ander geheel; een deel heeft één geheel`); continue; }
+      if (soort === "compositie") alDeel.add(deel);
       uit.geheel = r.geheel;
       if (citaatKlopt) uit.citaat = r.citaat.trim();
     }

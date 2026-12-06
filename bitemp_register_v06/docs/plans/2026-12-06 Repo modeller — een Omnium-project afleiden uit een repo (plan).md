@@ -463,3 +463,33 @@ FunctieType eronder, de technische klassen onderaan.
 de hoofdzaken in de bovenste rij liggen nog over elkaar; nadruk is alleen tekst (dikkere rand of
 groter lettertype vraagt een uitbreiding van het profiel); de tips staan nog in de repo modeller en
 niet in de descriptor (M2); stap G voor de andere diagrammen; stap H.
+
+### 15.3 Eerste vergelijking: DeepSeek naast Claude (07-12)
+
+Dezelfde opdracht, open-organisatie, één run per model. DeepSeek via de AI-proxy van app
+(`deepseek-flash`, 5066 tokens); Claude in de sessie geschreven. Beide antwoorden staan in
+`tools/repo-modeller/voorbeelden/`.
+
+| | Claude | DeepSeek |
+|---|---|---|
+| rang overgenomen / afgekeurd | 6 / 0 | 6 / 1 |
+| hoofdzaken | Medewerker, OrganisatorischeEenheid, Team, Vestiging | Medewerker, Functie, OrganisatorischeEenheid, Team (Vestiging als vijfde: te veel) |
+| relaties overgenomen / afgekeurd | 10 / 0 | 14 / 3 |
+| koppelklassen | tussen het team of de eenheid en de functie | onder de functie |
+
+Wat DeepSeek gaf en de toets tegenhield:
+
+- **Een verzonnen verband:** "OrganisatorischeEenheid boven Team, de eenheid is het overkoepelende
+  geheel". De code kent geen relatie tussen die twee. De toets eist daarom nu dat twee klassen in een
+  rang-aanwijzing in de feiten een relatie met elkaar hebben.
+- **Een tweede geheel:** FunctieTeam als compositie van Team, terwijl de vaste regel haar al deel van
+  Functie maakt (en hetzelfde voor OrganisatorischeEenheidFunctie). De reden noemde `CASCADE`, dus de
+  oude toets liet het door. Nu geldt: een deel heeft één geheel.
+
+Wat de toets niet kan zien: DeepSeek noemde `Functie.vervanger` "vervangt", terwijl de tekst bij het
+veld zegt dat de vervanger de functie is die déze functie vervangt (dus "wordt vervangen door"). Een
+naam in de verkeerde leesrichting is alleen door lezen te vinden.
+
+De opstelling uit de aanwijzingen van DeepSeek is minder rustig: de koppelklassen staan onder Functie
+en naast elkaar aan de rechterkant, en hun lijnen lopen door Vestiging. Eén run per model is te weinig
+voor een oordeel; de aangescherpte toets is de winst van deze ronde.
