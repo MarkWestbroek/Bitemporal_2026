@@ -122,7 +122,7 @@ test("project uit de code: apps, mechanismen, gegevensmodel met zelfverwijzing e
 });
 
 // ── vormregels voor de opstelling (06-12) ───────────────────────────────────
-import { lagenVan, samenhangendeGroepen, isDeelVan } from "../bouwers/code.mjs";
+import { lagenVan, samenhangendeGroepen, isDeelVan, kolommenLiggend } from "../bouwers/code.mjs";
 
 test("lagenVan: wat niets gebruikt staat onderaan; bij wederzijds gebruik telt de zwaarste richting", () => {
   const gebruik = new Map([["org→utils", 13], ["ident→utils", 4], ["ident→org", 2], ["org→ident", 1], ["accounts→project", 1]]);
@@ -149,4 +149,12 @@ test("isDeelVan: alleen de enige CASCADE-verwijzing die geen typering is", () =>
   assert.equal(isDeelVan(functie, functie.velden[2]), false, "SET_NULL is een losse verwijzing");
   const koppel = { id: "k:FunctieTeam", velden: [fk("functie", "k:Functie", "CASCADE"), fk("team", "k:Team", "CASCADE")] };
   assert.equal(isDeelVan(koppel, koppel.velden[0]), false, "een koppelklasse hoort bij geen van beide alleen");
+});
+
+test("kolommenLiggend: een groep onderdelen ligt, ze staat niet", () => {
+  assert.equal(kolommenLiggend(1, 150, 108), 1);
+  assert.equal(kolommenLiggend(8, 150, 108), 4);
+  assert.equal(kolommenLiggend(9, 150, 108), 4);
+  assert.equal(kolommenLiggend(11, 150, 108), 4);
+  assert.equal(kolommenLiggend(2, 150, 108), 2);
 });

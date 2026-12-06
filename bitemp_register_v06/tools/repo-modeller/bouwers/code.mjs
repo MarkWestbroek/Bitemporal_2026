@@ -12,6 +12,11 @@ const bronRegel = (k) => `Bron: ${bronTekst(k.bron)} (vast, uitgelezen).`;
 const kort = (id) => String(id).replace(/^[a-zA-Z]+:/, "");
 
 // ── map 3: apps en hun onderdelen ───────────────────────────────────────────
+/** Het aantal kolommen waarmee `n` vakken (stap `stapX` bij `stapY`) een liggend blok vormen, ongeveer 2 : 1. */
+export function kolommenLiggend(n, stapX, stapY) {
+  return Math.max(1, Math.min(n, Math.ceil(Math.sqrt((2 * n * stapY) / stapX))));
+}
+
 /** Lagen op de richting van de imports: wat niets van de anderen gebruikt is laag 0 (onderaan),
  *  wie iets gebruikt staat een laag boven het hoogste dat hij gebruikt. Gebruiken twee apps
  *  elkaar, dan telt alleen de zwaarste richting (de meeste imports); wat dan nog een kring is,
@@ -59,7 +64,7 @@ export async function bouwApps(project, feiten, django, map) {
   // Een vak per onderdeel met ruimte eronder: in de icoonnotatie staat de naam onder het teken.
   // Een component is zo breed als zijn figuur (ArchiMate "Iconen als vorm": 84x60, hier 90x64), niet als zijn naam:
   // de naam mag uitsteken (Mark, 06-12). TX laat ruimte voor het buitenlabel van 132 breed.
-  const B = 90, H = 64, TX = 60, TY = 44, RAND = 24, KOP = 48, PER_KOLOM = 6, TUSSEN_APPS = 90, TUSSEN_LAGEN = 130, VERSPRINGING = 330;
+  const B = 90, H = 64, TX = 60, TY = 44, RAND = 24, KOP = 48, TUSSEN_APPS = 90, TUSSEN_LAGEN = 130;
   const elementen = [], connectoren = [], posities = [], gegevens = [], diagrammen = [], maten = new Map();
   // Wie gebruikt wie: imports tussen modules, opgeteld per app.
   const perModule = new Map(modules.map((m) => [m.id, appVan(m)]));
@@ -75,6 +80,10 @@ export async function bouwApps(project, feiten, django, map) {
   // Apps die niemand gebruiken en zelf niets gebruiken: samen op één plaat.
   const los = platen.filter((g) => g.length === 1).flat();
   const lijsten = [...platen.filter((g) => g.length > 1), ...(los.length ? [los] : [])];
+  // Onderdelen: het eerste niveau onder de app (een submap telt als één onderdeel).
+  const delenVan = (app) => [...Map.groupBy(groepen.get(app).filter((m) => m.sleutel !== app), (m) => m.sleutel.slice(app.length + 1).split(".")[0]).entries()]
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const breedVan = (app) => { const k = kolommenLiggend(delenVan(app).length, B + TX, H + TY); return 2 * RAND + k * B + (k - 1) * TX; };
   lijsten.forEach((lijst, nr) => {
     const d = `dApps${nr}`;
     const naamD = lijsten.length === 1 ? `${repo.naam} — apps en hun onderdelen` : `${repo.naam} — apps: ${lijst.map(kort).join(", ")}`;
@@ -82,16 +91,17 @@ export async function bouwApps(project, feiten, django, map) {
     maten.set(naamD, []);
     let y = 40;
     const hoogsteLaag = Math.max(...lijst.map((a) => laag.get(a)));
+    // Ruim de helft van de breedste app: een rechte lijn van midden naar midden gaat dan links langs de tussenlaag.
+    const VERSPRINGING = Math.max(...lijst.map(breedVan)) / 2 + 80;
     for (let l = hoogsteLaag; l >= 0; l--) {
       // Om en om een stuk naar rechts: een lijn die een laag overslaat loopt dan langs de tussenlaag, niet erdoor.
       let x = 40 + ((hoogsteLaag - l) % 2) * VERSPRINGING, rijHoog = 0;
       for (const app of lijst.filter((a) => laag.get(a) === l)) {
         const isApp = apps.some((x) => x.sleutel === app);
         const naam = kort(app);
-        // Onderdelen: het eerste niveau onder de app (een submap telt als één onderdeel).
-        const delen = [...Map.groupBy(groepen.get(app).filter((m) => m.sleutel !== app), (m) => m.sleutel.slice(app.length + 1).split(".")[0]).entries()]
-          .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-        const kolommen = Math.max(1, Math.ceil(delen.length / PER_KOLOM)), rijen = Math.max(1, Math.ceil(delen.length / kolommen));
+        const delen = delenVan(app);
+        // Liggend, niet staand: een scherm is breder dan hoog (Mark, 06-12). Ongeveer twee keer zo breed als hoog.
+        const kolommen = kolommenLiggend(delen.length, B + TX, H + TY), rijen = Math.max(1, Math.ceil(delen.length / kolommen));
         const breed = 2 * RAND + kolommen * B + (kolommen - 1) * TX, hoog = KOP + rijen * (H + TY) + RAND;
         // De app zelf is een grouping: in het ArchiMate-profiel kan een component geen leden bevatten.
         elementen.push({ sleutel: s(`app:${app}`), type: "grouping", naam, diagram: d });
@@ -101,7 +111,7 @@ export async function bouwApps(project, feiten, django, map) {
         delen.forEach(([deel, mods], j) => {
           const sleutel = s(`deel:${app}.${deel}`);
           const naamDeel = isApp ? `${naam}.${deel}` : `${deel} (project)`;
-          const px = x + RAND + Math.floor(j / rijen) * (B + TX), py = y + KOP + (j % rijen) * (H + TY);
+          const px = x + RAND + (j % kolommen) * (B + TX), py = y + KOP + Math.floor(j / kolommen) * (H + TY);
           elementen.push({ sleutel, type: "app-component", naam: naamDeel, diagram: d, in: s(`app:${app}`) });
           gegevens.push({ naam: naamDeel, type: "app-component", data: { beschrijving: `${mods.length > 1 ? `Pakket met ${mods.length} modules` : "Module"}, ${mods.reduce((n, m) => n + m.regels, 0)} regels; ${mods.reduce((n, m) => n + m.klassen, 0)} klassen, ${mods.reduce((n, m) => n + m.functies, 0)} functies.\n\n${bronRegel(mods[0])}` } });
           posities.push({ diagram: d, element: sleutel, x: px, y: py });
