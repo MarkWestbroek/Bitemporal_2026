@@ -181,7 +181,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "1.1.1"
+    "puurUml05": "1.1.2"
   },
   "profielen": {
     "puurUml05": {
@@ -627,6 +627,15 @@
                   "data": {
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "naarZichzelf",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "connector: mag de relatie van een element naar hetzelfde element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard \"specialisatie\". Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js)."
                   }
                 },
                 {
@@ -2040,6 +2049,15 @@
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1",
                     "beschrijving": "deze renderer tekent uit `ctx.diagram` en `ctx.elementen` (levenslijn: activaties uit de berichten). Het canvas geeft zo'n renderer het levende diagram mee (posities tijdens slepen) en hertekent hem bij elke verplaatsing; een renderer zonder deze vlag krijgt op het canvas geen diagram"
+                  }
+                },
+                {
+                  "naam": "leestDelen",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "deze renderer tekent anders als er een deel van het element binnen zijn vlak ligt (`ctx.delenBinnen`; tekenaar/delenBinnen.js): de ArchiMate-box zet de naam dan bovenaan. Nesting als weergave van een compositie of aggregatie, geen lidmaatschap (vgl. `ElementType.containerVoor`). Het canvas volgt alleen de uitkomst (ja/nee) en hertekent dus niet bij elke verplaatsing; sinds 06-12"
                   }
                 }
               ]
@@ -5011,7 +5029,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 727
+                "height": 743
               }
             },
             {
@@ -5727,7 +5745,7 @@
               },
               "size": {
                 "width": 258,
-                "height": 194
+                "height": 210
               }
             },
             {

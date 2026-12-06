@@ -172,3 +172,34 @@ test("vakOmvang: een gedraaid inhoudsvak telt na het draaien om zijn midden (poo
   const o = vakOmvang({ x: 15 - 80, y: 80 - 15, w: 160, h: 30, rotatie: -90 });
   assert.deepEqual([o.x0, o.y0, o.x1, o.y1].map((v) => Math.round(v * 1000) / 1000 + 0), [0, 0, 30, 160]);
 });
+
+test("een deel in de buik van het geheel: de tekenaar zet ctx.delenBinnen voor een renderer met leestDelen (06-12)", async () => {
+  // Het profiel zelf laadt JSX (iconen); voor de tekenaar volstaan de typen en de vormen.
+  await import("../../diagramprofielen/archimate/vormen.js");
+  const { elementTypeVan, relatieTypen } = await import("../../diagramprofielen/archimate/typen.js");
+  const { ELEMENTEN } = await import("../../diagramprofielen/archimate/elementen.js");
+  const component = elementTypeVan(ELEMENTEN.find((r) => r[0] === "app-component"));
+  assert.equal(component.sleeptInhoudMee, true, "wat erbinnen ligt schuift mee (gebaar, geen lidmaatschap)");
+  assert.equal(component.containerVoor, undefined, "een component is geen container");
+  const archimateDiagramType = { id: "archimate", elementTypes: [component, ...relatieTypen().map((r) => ({ ...r, bron: { elementTypes: ["app-component"] }, doel: { elementTypes: ["app-component"] } }))] };
+  const elements = {
+    app: { id: "app", naam: "Organisatie", elementType: "app-component", data: {}, compartimenten: [] },
+    deel: { id: "deel", naam: "Medewerkers", elementType: "app-component", data: {}, compartimenten: [] },
+    los: { id: "los", naam: "Los", elementType: "app-component", data: {}, compartimenten: [] },
+    c1: { id: "c1", elementType: "compositie", source: "app", target: "deel", data: {} },
+    c2: { id: "c2", elementType: "compositie", source: "los", target: "deel", data: {} },
+  };
+  const diagram = {
+    id: "d",
+    nodes: [
+      { elementId: "app", position: { x: 0, y: 0 }, size: { width: 400, height: 240 } },
+      { elementId: "deel", position: { x: 40, y: 80 }, size: { width: 160, height: 60 } },
+      { elementId: "los", position: { x: 600, y: 0 }, size: { width: 200, height: 80 } },
+    ],
+  };
+  const svg = diagramSvg({ diagram, elements, descriptor: archimateDiagramType, thema: "light" });
+  const y = (naam) => Number(new RegExp(`<text[^>]* y="([0-9.]+)"[^>]*>(?:<tspan[^>]*>)?${naam}`).exec(svg)?.[1]);
+  // Het geheel: naam in de kopstrook (y < 26); het losse element: in het midden (y rond 40).
+  assert.ok(y("Organisatie") < 26, `Organisatie bovenaan (${y("Organisatie")})`);
+  assert.ok(y("Los") > 30, `Los in het midden (${y("Los")})`);
+});

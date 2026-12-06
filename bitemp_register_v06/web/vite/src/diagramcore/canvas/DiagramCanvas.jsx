@@ -66,6 +66,7 @@ import "../styles/diagramcore.css";
 import "../tekenaar/basisVormen.js"; // registreert de basis-ShapeTypes en de bibliotheek-renderers
 import ElementNode from "./ElementNode.jsx";
 import { TekenContext, sjabloonBegrensdeMaat } from "./SjabloonShape.jsx";
+import { stapelVanGehelen } from "../tekenaar/delenBinnen.js";
 import { InlineNaamContext, isVlakHandle } from "./inlineNaam.js";
 import ConnectorEdge from "./ConnectorEdge.jsx";
 import { weigeringTekst } from "./afbakening.js";
@@ -297,6 +298,19 @@ function CanvasBinnenkant({
     () => bepaalNesting(elements, diagram, lookups.elementTypesById, maten),
     [elements, diagram, lookups, maten]
   );
+  // Een geheel met een deel in zijn buik (delenBinnen.js, 06-12) ligt onder zijn delen: nesting
+  // als weergave van een compositie of aggregatie, geen lidmaatschap.
+  const stapel = useMemo(
+    () =>
+      stapelVanGehelen(
+        elements,
+        diagram,
+        lookups.elementTypesById,
+        (ref) => ({ w: ref.size?.width ?? maten?.[voorkomenId(ref)]?.width ?? 200, h: ref.size?.height ?? maten?.[voorkomenId(ref)]?.height ?? 80 }),
+        voorkomenId
+      ),
+    [elements, diagram, lookups, maten]
+  );
   // Alt ingedrukt = begrenzing tijdelijk uit, zodat je een lid over de rand
   // van zijn container kunt tillen (loslaten erbuiten = losmaken).
   const [altTilt, setAltTilt] = useState(false);
@@ -428,8 +442,9 @@ function CanvasBinnenkant({
           // kaders onderling naar voren/achteren kunnen.
           // Notities liggen bovenop (5): een levenslijn of kader dat later in
           // de volgorde komt, tekende er anders dwars doorheen (Mark, 14-10).
-          ...(elementType.achtergrond || elementType.shape === "note" || element.data?.zOrde
-            ? { zIndex: (elementType.achtergrond ? -10 : elementType.shape === "note" ? 5 : 0) + (element.data?.zOrde || 0) }
+          // Een geheel met een deel in zijn buik ligt onder zijn delen (stapel, −9 … −1).
+          ...(elementType.achtergrond || elementType.shape === "note" || element.data?.zOrde || stapel.has(voorkomenId(ref))
+            ? { zIndex: (elementType.achtergrond ? -10 : elementType.shape === "note" ? 5 : stapel.get(voorkomenId(ref)) || 0) + (element.data?.zOrde || 0) }
             : {}),
           // Achtergrondkaders (systeemkader, kader, groepering, laag): het lege
           // binnenvlak is "canvas" — klikken deselecteert, slepen maakt
@@ -617,7 +632,7 @@ function CanvasBinnenkant({
     // en die loopt één render achter op onze nodes-state.
     const w = wachtendHernoemRef.current;
     if (w && elements[w.elementId] !== w.vorige) w.klaar = true;
-  }, [diagram, elements, lookups, gematerialiseerd, opnames, nesting, altTilt, verrijk, setNodes, bewerkbaar, handleNodeResize, selectieId]);
+  }, [diagram, elements, lookups, gematerialiseerd, opnames, nesting, stapel, altTilt, verrijk, setNodes, bewerkbaar, handleNodeResize, selectieId]);
   useEffect(() => {
     const w = wachtendHernoemRef.current;
     if (!w?.klaar) return;
@@ -962,8 +977,14 @@ function CanvasBinnenkant({
         const nEt = lookups.elementTypesById[n.data?.element?.elementType];
         if (nEt?.achtergrond) continue;
         const p = absVan(n);
-        const mx = p.x + (n.measured?.width ?? 0) / 2;
-        const my = p.y + (n.measured?.height ?? 0) / 2;
+        const nw = n.measured?.width ?? 0;
+        const nh = n.measured?.height ?? 0;
+        // Alleen wat kleiner is dan het kader ligt erin. Het midden van een groter vlak kan ook
+        // binnen het kader vallen: een deel in de buik van zijn geheel sleepte anders het geheel
+        // mee (ArchiMate, 06-12).
+        if (nw * nh >= kw * kh) continue;
+        const mx = p.x + nw / 2;
+        const my = p.y + nh / 2;
         if (mx >= kp.x && mx <= kp.x + kw && my >= kp.y && my <= kp.y + kh) leden.set(n.id, { ...n.position });
       }
       if (leden.size) meesleepRef.current = { kaderId: node.id, start: kp, leden };
@@ -1203,7 +1224,7 @@ function CanvasBinnenkant({
   // Diagramkennis voor renderers met `leestDiagram` (SjabloonShape): de elementen van het model
   // (de berichten van een sequence zijn geen nodes); de posities leest de vorm live uit de
   // React Flow-store.
-  const tekenWaarde = useMemo(() => ({ elements, diagramId: diagram?.id || null }), [elements, diagram?.id]);
+  const tekenWaarde = useMemo(() => ({ elements, diagramId: diagram?.id || null, elementTypesById: lookups.elementTypesById }), [elements, diagram?.id, lookups]);
   const inlineNaamWaarde = useMemo(
     () => ({
       nodeId: hernoem?.nodeId ?? null,

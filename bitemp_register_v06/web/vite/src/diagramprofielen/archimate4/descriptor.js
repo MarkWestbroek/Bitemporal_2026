@@ -148,7 +148,9 @@ const BLOK_SET = {
 export const archimate4DiagramType = {
   id: ARCHIMATE4_ID,
   label: "ArchiMate 4",
-  versie: "1.0.0",
+  // 1.1.0 (06-12): een deel in de buik van het geheel als weergave van compositie of aggregatie,
+  // gedeeld met 3.2 (typen.js, vormen.js); het model verandert niet.
+  versie: "1.1.0",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   meerdereVoorkomens: true,

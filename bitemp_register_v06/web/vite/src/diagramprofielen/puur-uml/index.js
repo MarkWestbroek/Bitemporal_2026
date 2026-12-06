@@ -238,6 +238,8 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: MET_DATATYPE },
     doel: { elementTypes: MET_DATATYPE },
+    // Niets is een soort van zichzelf (M3 naarZichzelf, 06-12): canvas en plan weigeren de lus.
+    naarZichzelf: false,
     edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "driehoek" },
   },
   {
@@ -334,7 +336,8 @@ export const puurUmlDiagramType = {
   // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (15-11): aard "gegevens" op
   // de typen die data dragen (het type van een BPMN-data-object wijst ernaar); minor.
   // 1.1.1 (05-12): de lijn van een package naar een lid verdwijnt zolang het lid erbinnen ligt; patch.
-  versie: "1.1.1",
+  // 1.1.2 (06-12): een generalisatie loopt niet naar zichzelf (naarZichzelf: false); patch.
+  versie: "1.1.2",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],

@@ -35,6 +35,7 @@ import { toetsAfbakening } from "./afbakening.js";
 import { kortsteVoorkomenPaar, voorkomenId, voorkomensPerElement } from "../model/voorkomens.js";
 import { bepaalOpnames } from "./opname.js";
 import { isAfgeleid } from "../model/afgeleid.js";
+import { magNaarZichzelf } from "../types/naarZichzelf.js";
 
 export const ANKER_PREFIX = "anker:";
 
@@ -75,6 +76,8 @@ function passendOpType(diagramType, bronElement, doelElement) {
   return kandidaten.filter(
     (et) =>
       regelsVan(et).some((r) => r.bron.includes(bronElement.elementType) && r.doel.includes(doelElement.elementType)) &&
+      // Naar zichzelf (06-12): mag, tenzij het type het uitsluit (een generalisatie).
+      (!bronElement.id || bronElement.id !== doelElement.id || magNaarZichzelf(et)) &&
       // M3-hook (06-11): een connectortype mag binnen zijn regels verder beperken, bv. op een
       // subtype van het doel (canoniek «gebruikt» naar een entiteit = alleen een ref.lijst-item).
       (typeof et.hooks?.magVerbinden !== "function" || et.hooks.magVerbinden(bronElement, doelElement) !== false)

@@ -80,8 +80,10 @@ export function basisVanPalet(palet) {
  * @param {{naam: string|null, weg: boolean}|null} [p.verwijzing] - canvas: de naam van het doel
  *   live en of het doel verdwenen is (SjabloonShape leest die uit `model/diagramNamen.js`); wint
  *   van `verwijzingNaam`
+ * @param {boolean} [p.delenBinnen]        - er ligt een deel van dit element binnen zijn vlak
+ *   (tekenaar/delenBinnen.js); alleen gezet voor een renderer met `leestDelen`
  */
-export function bouwVoorkomen({ element, elementType, shapeType, renderer, ref = null, maat = null, diagram = null, elements = null, fieldTypesById, compartmentTypesById, basis, idPrefix, verborgen = false, verwijzingNaam = null, verwijzing = null }) {
+export function bouwVoorkomen({ element, elementType, shapeType, renderer, ref = null, maat = null, diagram = null, elements = null, fieldTypesById, compartmentTypesById, basis, idPrefix, verborgen = false, verwijzingNaam = null, verwijzing = null, delenBinnen = false }) {
   const et = elementType || {};
   // Diagramverwijzing: zonder eigen naam de naam van het doeldiagram (van de host); is het doel
   // weg, dan streept de motor de naam door en kleurt de renderer de rand rood.
@@ -142,6 +144,7 @@ export function bouwVoorkomen({ element, elementType, shapeType, renderer, ref =
     verwijzing: et.shape === "diagramverwijzing" ? { weg: doelWeg } : null,
     thema: kleurenVoor(basis, stijl, parameters),
     inhoud: plan ? { h: plan.h, minW: plan.minW } : null,
+    delenBinnen: !!delenBinnen,
     idPrefix,
   };
   return { ctx, renderer, w, h, plan, element, et, ondergrens, bovengrens, rand: renderer.rand ? (hoek) => renderer.rand(ctx, hoek) : null };

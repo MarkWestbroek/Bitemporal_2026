@@ -42,7 +42,9 @@ export const archimateDiagramType = {
   label: "ArchiMate 3.2",
   // 1.1.0 (19-11): abstract basistype "archimate-element" als bereik van de relaties. Voor een
   // model verandert er niets: dezelfde concrete typen, dezelfde toegestane verbindingen.
-  versie: "1.1.0",
+  // 1.2.0 (06-12): een deel in de buik van het geheel als weergave van compositie of aggregatie
+  // (naam boven, geheel onder zijn delen, meeslepen); geen lidmaatschap, het model verandert niet.
+  versie: "1.2.0",
   style: "uml-klassiek",
   // Connectoren hechten aan de omtrek i.p.v. aan vier handles: dozen
   // dragen vaak veel lijnen, en die moeten kunnen uitwaaieren.

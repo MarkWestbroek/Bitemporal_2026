@@ -28,7 +28,7 @@
  * tekent zo'n vorm zonder diagram.
  */
 import { createContext, useContext, useId, useMemo } from "react";
-import { useStore } from "@xyflow/react";
+import { useStore, useNodeId } from "@xyflow/react";
 import { tekenbareVorm, minMaatVan } from "../types/shapeType.js";
 import { vormVoor } from "../tekenaar/vormen.js";
 import { useDiagramNaam, heeftDiagramNaamBron } from "../model/diagramNamen.js";
@@ -36,12 +36,14 @@ import { normaliseerVerwijzing } from "../model/verwijstNaar.js";
 import { maakPalet } from "../../diagramsvg/thema.js";
 import { bouwVoorkomen, tekenVoorkomen, basisVanPalet, isPuntNode } from "../tekenaar/voorkomen.js";
 import { naarReact } from "../tekenaar/naarReact.js";
+import { delenVan, heeftDeelBinnen } from "../tekenaar/delenBinnen.js";
 import "../tekenaar/basisVormen.js"; // registreert de basis-ShapeTypes en de bibliotheek-renderers
 
 /**
  * Wat het canvas aan diagramkennis meegeeft aan een renderer met `leestDiagram`: de elementen
  * van het model (ook de connectoren — berichten zijn geen nodes). DiagramCanvas zet hem.
- * @type {import("react").Context<{elements: Record<string, Object>, diagramId: string|null}|null>}
+ * Voor `leestDelen` ook de typen (welke relatie verbergt haar lijn bij nesting).
+ * @type {import("react").Context<{elements: Record<string, Object>, diagramId: string|null, elementTypesById?: Record<string, Object>}|null>}
  */
 export const TekenContext = createContext(null);
 
@@ -96,6 +98,7 @@ export function SjabloonShape(props) {
   // Alleen een renderer die het diagram leest volgt de canvas-store; de rest hertekent niet bij
   // elke verplaatsing van een andere node.
   if (teken && props.vormInfo.renderer.leestDiagram) return <SjabloonMetDiagram {...props} teken={teken} />;
+  if (teken && props.vormInfo.renderer.leestDelen) return <SjabloonMetDelen {...props} teken={teken} />;
   if (props.vormInfo.shapeType.id === "diagramverwijzing") return <SjabloonVerwijzing {...props} />;
   return <SjabloonKern {...props} />;
 }
@@ -123,7 +126,35 @@ function SjabloonMetDiagram({ teken, ...props }) {
   return <SjabloonKern {...props} diagram={diagram} elements={teken.elements} />;
 }
 
-function SjabloonKern({ element, elementType, selected, fieldTypesById, compartmentTypesById, vormInfo, maat, diagram = null, elements = null, verwijzing = null, titel = undefined, children }) {
+/**
+ * Een deel in de buik van het geheel (`leestDelen`, tekenaar/delenBinnen.js): volgt alleen de
+ * uitkomst ja/nee uit de React Flow-store, met de absolute vlakken (een geheel of deel kan zelf
+ * in een grouping liggen). De selector geeft een boolean, dus de vorm hertekent alleen als die omslaat.
+ */
+function SjabloonMetDelen({ teken, ...props }) {
+  const nodeId = useNodeId();
+  const elementId = props.element.id;
+  const delen = useMemo(() => delenVan(elementId, teken.elements, teken.elementTypesById), [elementId, teken.elements, teken.elementTypesById]);
+  const delenBinnen = useStore((s) => {
+    if (!delen.size || !nodeId) return false;
+    const vlakVan = (n) => {
+      const p = n?.internals?.positionAbsolute || n?.position;
+      return p ? { elementId: n.data?.element?.id, x: p.x, y: p.y, w: n.measured?.width ?? n.width ?? 0, h: n.measured?.height ?? n.height ?? 0 } : null;
+    };
+    const zelf = vlakVan(s.nodeLookup.get(nodeId));
+    if (!zelf) return false;
+    const vlakken = [];
+    for (const n of s.nodeLookup.values()) {
+      if (n.id === nodeId || !delen.has(n.data?.element?.id)) continue;
+      const v = vlakVan(n);
+      if (v) vlakken.push(v);
+    }
+    return heeftDeelBinnen(zelf, delen, vlakken);
+  });
+  return <SjabloonKern {...props} delenBinnen={delenBinnen} />;
+}
+
+function SjabloonKern({ element, elementType, selected, fieldTypesById, compartmentTypesById, vormInfo, maat, diagram = null, elements = null, verwijzing = null, delenBinnen = false, titel = undefined, children }) {
   // Uniek per node-instantie (clip-id); twee canvassen in één document delen anders id's.
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const getekend = useMemo(() => {
@@ -136,6 +167,7 @@ function SjabloonKern({ element, elementType, selected, fieldTypesById, compartm
       diagram,
       elements,
       verwijzing,
+      delenBinnen,
       fieldTypesById,
       compartmentTypesById,
       basis: BASIS,
