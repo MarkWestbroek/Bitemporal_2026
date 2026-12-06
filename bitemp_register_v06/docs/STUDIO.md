@@ -1488,6 +1488,16 @@ fase 2 een **bewerkbare sandbox**:
     - Nog niet: na het verslepen van een **element** worden de bewaarde knikken niet bijgewerkt
       (het tekenen rekent ze wel goed); ze lopen pas gelijk bij de volgende bewerking van de lijn.
       Plan stap 4.
+  - **Labels boven containers** (Mark 06-12, via CG-DV; "Open Gegevenslaag": associatie- en
+    rolnamen lagen onder de packages). React Flow tilt een lijn tussen twee leden van een
+    container boven die container uit (de lijn krijgt de z van zijn uiteinden), maar de labellaag
+    (`.react-flow__edgelabel-renderer`) staat in de DOM vóór de nodes en heeft geen eigen z-index:
+    een label viel onder elke node met z ≥ 0. Nu krijgt elk label in `ConnectorEdge` een z-index
+    van één boven zijn uiteinden, en minstens 4 (`LABEL_Z_MIN`): boven drie niveaus containers,
+    onder notities (5), poorten (20) en de naambewerker (30). De lijn zelf kan nog onder een
+    container doorlopen; zet het package naar achteren als je dat niet wilt. De tekenaar
+    (render-svc) tekende de lijnen met hun labels al ná alle vormen. E2e:
+    `53-studio-label-boven-container`.
 - **Vormgeving (plan §8.5b/§8.5c/§8.6a)**: rechtsklik op een
   connector geeft **"Lijnvorm"** (kromme/hoekig/recht, per connector bewaard
   in `data.vorm`); de core kent **StyleType-tokens v2** (CSS-variabelen

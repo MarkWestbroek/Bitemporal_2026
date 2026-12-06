@@ -54,6 +54,9 @@ import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrich
 import { InlineNaamContext } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
 
+/** Laagste z-index van een lijnlabel: boven drie niveaus containers (zie labelZ). */
+const LABEL_Z_MIN = 4;
+
 const DASHES = {
   "dash-6-3": "6 3",
   "dash-4-3": "4 3",
@@ -167,6 +170,14 @@ function ConnectorEdge({
   // hooks draaien altijd (regels van hooks), het rekenwerk alleen als het mag.
   const bronNode = useInternalNode(source);
   const doelNode = useInternalNode(target);
+  // Labels liggen boven containers (package, grouping, kader), ook als de lijn eronder doorloopt
+  // (Mark 06-12, via CG-DV). De labellaag van React Flow staat in de DOM vóór de nodes en heeft
+  // zelf geen z-index; een label zonder z-index viel dus onder elke node met z ≥ 0, ook onder het
+  // package om de twee leden heen, terwijl React Flow de lijn zelf daarboven tilde (een lijn tussen
+  // kinderen krijgt de z van die kinderen). Nu: één boven de uiteinden, en minstens 4, zodat ook een
+  // package in een package in een package eronder blijft. Notities (5), poorten (20) en de
+  // naambewerker (30) blijven erboven.
+  const labelZ = Math.max(LABEL_Z_MIN, Math.max(bronNode?.internals?.z ?? 0, doelNode?.internals?.z ?? 0) + 1);
   // Met knikpunten mikt elk uiteinde op zijn dichtstbijzijnde knik (zie
   // zwevendeRand.richtpuntOfAanhechtpunt), niet op de andere doos.
   const knikkenOpgeslagen = Array.isArray(data?.knikken) && data.knikken.length ? data.knikken : null;
@@ -984,6 +995,7 @@ function ConnectorEdge({
                 pointerEvents: "all",
                 userSelect: "none",
                 cursor: magSlepen ? "move" : undefined,
+                zIndex: labelZ,
               }}
             >
               {label.delen.map((deel, j) => {
