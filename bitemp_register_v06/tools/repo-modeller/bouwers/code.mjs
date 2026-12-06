@@ -57,7 +57,9 @@ export async function bouwApps(project, feiten, django, map) {
   const appVan = (m) => django.appVan(m.sleutel) || m.sleutel.split(".")[0];
   const groepen = Map.groupBy(modules, appVan);
   // Een vak per onderdeel met ruimte eronder: in de icoonnotatie staat de naam onder het teken.
-  const B = 190, H = 64, TX = 30, TY = 44, RAND = 24, KOP = 48, PER_KOLOM = 6, TUSSEN_APPS = 90, TUSSEN_LAGEN = 130, VERSPRINGING = 330;
+  // Een component is zo breed als zijn figuur (ArchiMate "Iconen als vorm": 84x60, hier 90x64), niet als zijn naam:
+  // de naam mag uitsteken (Mark, 06-12). TX laat ruimte voor het buitenlabel van 132 breed.
+  const B = 90, H = 64, TX = 60, TY = 44, RAND = 24, KOP = 48, PER_KOLOM = 6, TUSSEN_APPS = 90, TUSSEN_LAGEN = 130, VERSPRINGING = 330;
   const elementen = [], connectoren = [], posities = [], gegevens = [], diagrammen = [], maten = new Map();
   // Wie gebruikt wie: imports tussen modules, opgeteld per app.
   const perModule = new Map(modules.map((m) => [m.id, appVan(m)]));
