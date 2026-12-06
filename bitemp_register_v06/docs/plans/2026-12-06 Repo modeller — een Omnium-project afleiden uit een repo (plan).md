@@ -429,3 +429,37 @@ overzichtsdiagram met één blok per resource dat naar het resource-diagram door
   - een lus naar zichzelf (het "oortje") mag geen andere lijnen kruisen: kies de hoek waar niets
     aankomt. Waar de lus getekend wordt bepaalt nu het canvas, niet het model; dat is een punt voor
     de Studio.
+
+### 15.2 AI-stap G gebouwd voor het gegevensmodel (07-12)
+
+Stap G staat er voor het logisch gegevensmodel (`ai/opstelling.mjs`, `ai/aanroep.mjs`, `bouwers/code.mjs`):
+
+- **Opdracht.** `opdrachtOpstelling` geeft de AI de klassen en relaties (met `bijVerwijderen`, de
+  koppelklasse en de tekst uit de code) en de tips voor een UML-diagram uit een ORM. Elke run schrijft
+  haar naar `opstelling.opdracht.json`, zodat je haar aan elk model kunt geven.
+- **Antwoord.** Drie soorten aanwijzingen: `rang` (A boven B), `nadruk` (hoofdzaken) en `relaties`
+  (een naam in twee leesrichtingen, en aggregatie of compositie met het geheel erbij).
+- **Toets** (`toetsAanwijzingen`): klassen en velden moeten bestaan; geen kring in de rang; nadruk op
+  hooguit een derde; aggregatie of compositie alleen als de reden `bijVerwijderen` of de koppelklasse
+  noemt, of met een citaat dat letterlijk in de feiten staat. Waar de vaste regel compositie zegt, wint
+  de regel. Wat is afgekeurd staat als melding in het rapport en in `opstelling.aanwijzingen.json`.
+- **Opstelling.** Rijen op rang (niveau 0 bovenaan), hoofdzaken zonder rang bovenaan, wie nergens in
+  voorkomt een rij onder wat hij gebruikt, keuzelijsten onderaan. Elk blok staat onder het midden van
+  zijn buren in de rijen erboven; de bovenste rij is geordend naar haar buren eronder. Met namen op de
+  lijnen is de ruimte tussen de kolommen verdubbeld.
+- **Herkomst.** Een overgenomen aanwijzing staat in de beschrijving van de relatie of klasse als
+  "Afgeleid (AI, <bron>)", met de reden.
+- **Aanroep.** `--ai <naam-omgevingsvariabele>` vraagt de aanwijzingen aan een OpenAI-compatibele
+  dienst; standaard de AI-proxy van app.omnium-ide.nl, waarvoor een toegangscode volstaat (de
+  DeepSeek-sleutel zelf is niet nodig). `--aanwijzingen <bestand>` leest ze uit een bestand.
+
+**Proef op open-organisatie** met aanwijzingen van Claude, in de sessie geschreven en niet via de
+aanroeplaag (`voorbeelden/open-organisatie-opstelling-aanwijzingen-claude.json`): 6 keer rang, 4
+hoofdzaken en 10 relaties overgenomen, niets afgekeurd. De plaat volgt de lijn van Marks handwerk:
+de hoofdzaken bovenaan, de koppelklassen eronder, Functie in het midden recht onder Medewerker,
+FunctieType eronder, de technische klassen onderaan.
+
+**Nog open:** de vergelijking met DeepSeek (wacht op een toegangscode); de labels op de lijnen tussen
+de hoofdzaken in de bovenste rij liggen nog over elkaar; nadruk is alleen tekst (dikkere rand of
+groter lettertype vraagt een uitbreiding van het profiel); de tips staan nog in de repo modeller en
+niet in de descriptor (M2); stap G voor de andere diagrammen; stap H.

@@ -101,7 +101,7 @@ export function maakProject(id, naam) {
       const zet = {};
       for (const t of lijst) {
         const e = alle.find((x) => x.elementType === t.type && naamVan(x.source) === t.bron && naamVan(x.target) === t.doel && !zet[x.id]);
-        if (e) zet[e.id] = { ...e, data: { ...e.data, beschrijving: t.tekst } };
+        if (e) zet[e.id] = { ...e, ...(t.naam ? { naam: t.naam } : {}), data: { ...e.data, beschrijving: t.tekst } };
       }
       if (Object.keys(zet).length) await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchElementen", args: [{ zet, wis: [] }] }]);
       return Object.keys(zet).length;

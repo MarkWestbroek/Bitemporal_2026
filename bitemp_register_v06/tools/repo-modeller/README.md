@@ -14,7 +14,9 @@ API-operaties aan hun handler gekoppeld, 12 gegevensklassen, 18 mechanismen) en 
 
 ```
 node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]      (vanuit bitemp_register_v06/)
-node --test tools/repo-modeller/test/repo-modeller.test.mjs
+node tools/repo-modeller/repo-modeller.mjs <map> --aanwijzingen <bestand.json>     AI-stap G uit een bestand
+node tools/repo-modeller/repo-modeller.mjs <map> --ai <NAAM_VAN_OMGEVINGSVARIABELE>   AI-stap G via een AI-dienst
+node --test tools/repo-modeller/test/repo-modeller.test.mjs tools/repo-modeller/test/opstelling.test.mjs
 node tools/repo-modeller/naar-server.mjs <werkbestand.json> <basis> <token-env> [schrijver …]
 ```
 
@@ -125,3 +127,16 @@ Elk element noemt in zijn beschrijving de bron (`Bron: requirements/base.in:9 (v
   inzetbare component. Een eigen specialisatie ("bibliotheek") zou netter zijn.
 - **Go, Maven, Gradle, Cargo:** het manifest wordt gemeld, niet gelezen.
 - **Opnieuw draaien** geeft dezelfde id's. `naar-server.mjs --bijwerken --behoud <deel van de naam>` zet een nieuwe run over een project op de server en laat van de genoemde diagrammen de opstelling staan; ander handwerk (hernoemd, toegevoegd) gaat daarbij nog verloren (fase 6).
+
+## AI-stap G: opstelling op betekenis (gegevensmodel)
+
+De AI geeft aanwijzingen (rang, hoofdzaken, namen en soort van relaties), geen coördinaten; de repo
+modeller toetst ze tegen de feiten en rekent er de opstelling mee uit. Zie het plan §15.2.
+
+- Elke run schrijft de opdracht naar `opstelling.opdracht.json`. Geef haar aan een model naar keuze en
+  lees het antwoord in met `--aanwijzingen`, of laat de repo modeller zelf vragen met `--ai`.
+- `--ai` krijgt de **naam** van een omgevingsvariabele met de sleutel of toegangscode; de waarde komt
+  nergens in een bestand. De dienst is standaard de AI-proxy van app.omnium-ide.nl
+  (`REPO_MODELLER_AI_URL` en `REPO_MODELLER_AI_MODEL` om een andere te kiezen).
+- Wat is overgenomen en wat is afgekeurd staat in `opstelling.aanwijzingen.json` en in het rapport.
+- Voorbeeld: `voorbeelden/open-organisatie-opstelling-aanwijzingen-claude.json`.

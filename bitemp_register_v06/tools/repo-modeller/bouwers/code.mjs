@@ -5,6 +5,7 @@
 // Alles vast: de feiten komen van lezers/python.mjs en de herkenners. Omschrijvingen en een
 // indeling op een hoger niveau zijn werk voor de AI-stappen.
 import { bronTekst } from "../lib/feiten.mjs";
+import { niveausUitRang } from "../ai/opstelling.mjs";
 
 const AM = "archimate05", UML = "puurUml05", OAS = "oas05";
 const s = (id) => id.replace(/[^A-Za-z0-9]/g, "_");
@@ -196,8 +197,78 @@ export function isDeelVan(k, v, eigenaarVan = null) {
   return kandidaat(v) && k.velden.filter(kandidaat).length === 1;
 }
 
+/** Koppelklasse → de klasse die haar als `through` noemt (de eigenaar van de koppeling). */
+function eigenaarVanKoppelklasse(klassen) {
+  return new Map(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => [klassen.find((o) => o.id === v.relatie.via || o.naam === String(v.relatie.via).split(".").pop())?.id, k.id])).filter(([id]) => id));
+}
+/** De relaties waar de vaste regels compositie zeggen, als "klasse|veld" (klasse zonder voorvoegsel). Daar wint de regel van de AI. */
+export function vasteComposities(feiten) {
+  const klassen = feiten.soort("gegevensklasse"), eigenaarVan = eigenaarVanKoppelklasse(klassen), ids = new Set(klassen.map((k) => k.id));
+  return new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie && ids.has(v.relatie.doel) && v.relatie.doel !== k.id && isDeelVan(k, v, eigenaarVan)).map((v) => `${kort(k.id)}|${v.naam}`)));
+}
+
+/**
+ * De rijen van een package op rang (AI-stap G): niveau 0 bovenaan. Wie in geen aanwijzing voorkomt staat
+ * een rij onder het laagste waar hij naar verwijst; keuzelijsten onderaan. Binnen een rij eerst de
+ * hoofdzaken, daarna op de plek van hun buren in de rij erboven (minder kruisende lijnen).
+ * Geeft null als geen aanwijzing dit package raakt: dan blijft het raster.
+ */
+export function rijenOpRang(items, aanwijzingen, perRij = 5) {
+  const klassen = items.filter((it) => it.soort === "klasse"), idVan = (it) => kort(it.k.id);
+  const niveau = niveausUitRang(klassen.map(idVan), aanwijzingen.rang || []);
+  if (!niveau.size) return null;
+  // Een hoofdzaak waar geen rang over gaat staat bovenaan.
+  for (const n of aanwijzingen.nadruk || []) if (klassen.some((it) => idVan(it) === n.klasse) && !niveau.has(n.klasse)) niveau.set(n.klasse, 0);
+  const buren = (it) => it.k.velden.filter((v) => v.relatie).map((v) => kort(v.relatie.doel || ""));
+  for (let ronde = 0; ronde < klassen.length; ronde++) {
+    let erbij = false;
+    for (const it of klassen) {
+      if (niveau.has(idVan(it))) continue;
+      const n = buren(it).filter((b) => b !== idVan(it) && niveau.has(b)).map((b) => niveau.get(b));
+      if (n.length) { niveau.set(idVan(it), Math.max(...n) + 1); erbij = true; }
+    }
+    if (!erbij) break;
+  }
+  const onderste = Math.max(...niveau.values()) + 1;
+  const nadruk = new Set((aanwijzingen.nadruk || []).map((n) => n.klasse));
+  const rijen = [];
+  for (const it of klassen) { const n = niveau.get(idVan(it)) ?? onderste; (rijen[n] ||= []).push(it); }
+  const enums = items.filter((it) => it.soort !== "klasse");
+  const uit = [];
+  let vorige = [];
+  for (const rij of rijen.filter(Boolean)) {
+    const plek = new Map(vorige.map((it, i) => [idVan(it), i]));
+    const zwaartepunt = (it) => {
+      const p = [...buren(it), ...vorige.filter((o) => buren(o).includes(idVan(it))).map(idVan)].filter((b) => plek.has(b)).map((b) => plek.get(b));
+      return p.length ? p.reduce((a, b) => a + b, 0) / p.length : Infinity;
+    };
+    const gesorteerd = rij.map((it, i) => ({ it, i, z: zwaartepunt(it), n: nadruk.has(idVan(it)) ? 0 : 1 }))
+      .sort((a, b) => (a.z === b.z ? a.n - b.n || a.i - b.i : a.z - b.z)).map((x) => x.it);
+    for (let i = 0; i < gesorteerd.length; i += perRij) uit.push(gesorteerd.slice(i, i + perRij));
+    vorige = gesorteerd;
+  }
+  // De bovenste rij heeft geen rij boven zich: orden haar naar waar haar buren eronder staan,
+  // zodat een lijn naar een lagere rij niet schuin door de tussenrij loopt.
+  if (uit.length > 1) {
+    const deel = new Map(uit.flatMap((rij) => rij.map((it, i) => [idVan(it), (i + 0.5) / rij.length])));
+    const lager = new Set(uit.slice(1).flat().map(idVan));
+    const doel = (it) => {
+      const p = [...buren(it), ...uit.slice(1).flat().filter((o) => buren(o).includes(idVan(it))).map(idVan)].filter((b) => lager.has(b)).map((b) => deel.get(b));
+      return p.length ? p.reduce((a, b) => a + b, 0) / p.length : deel.get(idVan(it));
+    };
+    uit[0] = uit[0].map((it, i) => ({ it, i, z: doel(it) })).sort((a, b) => a.z - b.z || a.i - b.i).map((x) => x.it);
+  }
+  for (let i = 0; i < enums.length; i += perRij) uit.push(enums.slice(i, i + perRij));
+  return uit;
+}
+
 // ── map 8: logisch gegevensmodel ────────────────────────────────────────────
-export async function bouwGegevensmodel(project, feiten, map) {
+/** `aanwijzingen`: de goedgekeurde aanwijzingen van AI-stap G (`{ rang, nadruk, relaties, bron }`), of null. */
+export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = null) {
+  const aw = aanwijzingen || { rang: [], nadruk: [], relaties: [] };
+  const awBron = aanwijzingen?.bron ? `AI, ${aanwijzingen.bron}` : "AI";
+  const awRelatie = new Map((aw.relaties || []).map((x) => [`${x.klasse}|${x.veld}`, x]));
+  const awNadruk = new Map((aw.nadruk || []).map((x) => [x.klasse, x.reden]));
   const repo = feiten.knopen.get("repo:repo");
   const klassen = feiten.soort("gegevensklasse");
   if (!klassen.length) return;
@@ -219,16 +290,44 @@ export async function bouwGegevensmodel(project, feiten, map) {
       ...enums.map((k) => ({ soort: "enum", k, regels: k.waarden?.length || 0 })),
     ];
     const kolommen = Math.max(1, Math.ceil(Math.sqrt(items.length)));
+    // Rijen: op rang als de AI-stap aanwijzingen gaf, anders een raster.
+    const opRang = aanwijzingen ? rijenOpRang(items, aw) : null;
+    const rijen = opRang || Array.from({ length: Math.ceil(items.length / kolommen) }, (_, i) => items.slice(i * kolommen, (i + 1) * kolommen));
+    const hoogVan = (it) => KOPK + Math.max(1, it.regels) * REGEL + 14;
+    // Op rang staan er namen op de lijnen: meer ruimte tussen de kolommen (truc van Mark: ruimte geven).
+    const TH = opRang ? 2 * T : T;
+    const breedste = Math.max(...rijen.map((rij) => rij.length));
+    const plek = new Map();
+    const buurIds = (it) => (it.k.velden || []).filter((v) => v.relatie).map((v) => v.relatie.doel);
+    let yRij = 40 + KOP, rechts = 0;
+    for (const rij of rijen) {
+      if (opRang) {
+        // Elk blok onder het midden van zijn buren in de rijen erboven; wie geen buur heeft sluit links aan.
+        const geplaatst = [...plek.keys()];
+        const wens = rij.map((it, i) => {
+          const p = geplaatst.filter((o) => buurIds(it).includes(o.k.id) || buurIds(o).includes(it.k.id)).map((o) => plek.get(o).px);
+          return { it, i, px: p.length ? p.reduce((a, b) => a + b, 0) / p.length : null };
+        }).sort((a, b) => (a.px ?? Infinity) - (b.px ?? Infinity) || a.i - b.i);
+        let vrij = x + RAND;
+        for (const w of wens) {
+          const px = Math.max(vrij, Math.round(w.px ?? vrij));
+          plek.set(w.it, { px, y: yRij, hoog: hoogVan(w.it) });
+          vrij = px + B + TH;
+        }
+      } else {
+        // Een kortere rij staat in het midden onder de breedste.
+        const inspring = ((breedste - rij.length) * (B + T)) / 2;
+        rij.forEach((it, i) => plek.set(it, { px: x + RAND + inspring + i * (B + T), y: yRij, hoog: hoogVan(it) }));
+      }
+      rechts = Math.max(rechts, ...rij.map((it) => plek.get(it).px + B));
+      yRij += Math.max(...rij.map(hoogVan)) + T;
+    }
+    const breed = rechts - x + RAND;
+    const hoogPkg = yRij - T + RAND - 40;
     elementen.push({ sleutel: s(`pkg:${app}`), type: "package", naam: appNaam, diagram: d });
     gegevens.push({ naam: appNaam, type: "package", data: { beschrijving: `Django-app \`${app}\`: ${lijst.length} gegevensklassen.` } });
-    let y = 40 + KOP, rijHoog = 0, breedste = 0;
-    items.forEach((it, i) => {
-      const kol = i % kolommen;
-      if (kol === 0 && i) { y += rijHoog + T; rijHoog = 0; }
-      const hoog = KOPK + Math.max(1, it.regels) * REGEL + 14;
-      rijHoog = Math.max(rijHoog, hoog);
-      breedste = Math.max(breedste, kol + 1);
-      const px = x + RAND + kol * (B + T), k = it.k;
+    items.forEach((it) => {
+      const { px, y, hoog } = plek.get(it), k = it.k;
       // Twee apps kunnen een klasse met dezelfde naam hebben; dan de app erbij.
       const dubbel = klassen.filter((o) => o.naam === k.naam).length > 1 || lijsten.filter((o) => o.naam === k.naam).length > 1;
       const naam = dubbel ? `${k.naam} (${appNaam})` : k.naam;
@@ -244,6 +343,7 @@ export async function bouwGegevensmodel(project, feiten, map) {
           schemas.length ? `In de API als schema: ${schemas.map((x) => x.naam).join(", ")}.` : "Niet als eigen schema in de API gevonden.",
           k.externeBasis.filter((b) => b !== "django.db.models.Model").length ? `Erft ook van: ${k.externeBasis.filter((b) => b !== "django.db.models.Model").join(", ")} (bibliotheek; velden daaruit staan hier niet).` : "",
           bronRegel(k),
+          awNadruk.has(kort(k.id)) ? `Hoofdzaak van het domein (afgeleid, ${awBron}): ${awNadruk.get(kort(k.id))}` : "",
         ].filter(Boolean).join("\n\n") } });
         for (const sc of schemas) verbanden.push({ van: { profiel: OAS, id: `${sc.api}__${sc.naam}` }, naar: { profiel: UML, naam, type: "klasse" }, soort: "komt voort uit" });
       } else {
@@ -253,13 +353,12 @@ export async function bouwGegevensmodel(project, feiten, map) {
       posities.push({ diagram: d, element: s(k.id), x: px, y });
       maten.push({ naam, type: it.soort === "klasse" ? "klasse" : "enumeratie", x: px, y, w: B, h: hoog });
     });
-    const breed = 2 * RAND + breedste * B + (breedste - 1) * T;
     posities.push({ diagram: d, element: s(`pkg:${app}`), x, y: 40 });
-    maten.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: y + rijHoog + RAND - 40 });
+    maten.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg });
     x += breed + 60;
   }
   // Koppelklasse → de klasse die haar als `through` noemt (de eigenaar van de koppeling).
-  const eigenaarVan = new Map(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => [klassen.find((o) => o.id === v.relatie.via || o.naam === String(v.relatie.via).split(".").pop())?.id, k.id])).filter(([id]) => id));
+  const eigenaarVan = eigenaarVanKoppelklasse(klassen);
   const doorTussenklasse = new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => `${k.id}|${v.naam}`)));
   for (const k of klassen) {
     for (const v of k.velden.filter((f) => f.relatie)) {
@@ -271,17 +370,27 @@ export async function bouwGegevensmodel(project, feiten, map) {
         doelRolNaam: v.naam, doelKardinaliteit: veel ? "*" : v.leeg ? "0..1" : "1", doelNavigeerbaar: "ja",
         bronKardinaliteit: r.soort === "o2o" ? "0..1" : "*", ...(r.terug && r.terug !== "+" ? { bronRolNaam: r.terug } : {}),
       };
+      // Wat de AI-stap over deze relatie zei (al getoetst): een naam, en soms aggregatie of compositie.
+      const a = awRelatie.get(`${kort(k.id)}|${v.naam}`);
+      const awTekst = a ? `\n\nAfgeleid (${awBron}): ${[a.naam || a.naamTerug ? `naam "${[a.naam, a.naamTerug].filter(Boolean).join(" / ")}"` : "", a.soort === "aggregatie" || a.soort === "compositie" ? `${a.soort}, het geheel is ${a.geheel}` : ""].filter(Boolean).join("; ")}. ${a.reden}${a.citaat ? ` Citaat: "${a.citaat}".` : ""}` : "";
       // Een verwijzing naar de eigen klasse neemt de plantoets niet aan; die gaat er daarna als operatie bij.
-      if (r.doel === k.id) zelf.push({ type: "associatie", sleutel: v.naam, bron: { naam: k.modelNaam, type: "klasse" }, doel: { naam: k.modelNaam, type: "klasse" }, data: { ...eigenschappen, beschrijving: relatieTekst(k, v) } });
+      if (r.doel === k.id) zelf.push({ type: "associatie", sleutel: v.naam, naam: a?.naam || "", bron: { naam: k.modelNaam, type: "klasse" }, doel: { naam: k.modelNaam, type: "klasse" }, data: { ...eigenschappen, beschrijving: relatieTekst(k, v) + awTekst } });
       else if (isDeelVan(k, v, eigenaarVan)) {
         // Compositie: de bron is het geheel (de ruit), dus de uiteinden wisselen om.
         connectoren.push({ type: "compositie", bron: s(r.doel), doel: s(k.id), eigenschappen: {
           bronRolNaam: v.naam, bronKardinaliteit: v.leeg ? "0..1" : "1", doelKardinaliteit: r.soort === "o2o" ? "0..1" : "*", ...(r.terug && r.terug !== "+" ? { doelRolNaam: r.terug } : {}),
         } });
-        teksten.push({ type: "compositie", bron: r.doel, doel: k.id, tekst: `${relatieTekst(k, v)}\n\nCompositie afgeleid (vast): verdwijnt het doel, dan verdwijnt deze klasse mee (CASCADE), ${eigenaarVan.has(k.id) ? "en het geheel is de klasse die deze koppelklasse als `through` van een veel-op-veel-veld noemt" : "het is de enige zulke verwijzing van de klasse en het doel is geen typering"}. Een aanname over de bedoeling; controleer haar.` });
+        teksten.push({ type: "compositie", bron: r.doel, doel: k.id, naam: a?.naamTerug, tekst: `${relatieTekst(k, v)}${awTekst}\n\nCompositie afgeleid (vast): verdwijnt het doel, dan verdwijnt deze klasse mee (CASCADE), ${eigenaarVan.has(k.id) ? "en het geheel is de klasse die deze koppelklasse als `through` van een veel-op-veel-veld noemt" : "het is de enige zulke verwijzing van de klasse en het doel is geen typering"}. Een aanname over de bedoeling; controleer haar.` });
+      } else if (a && (a.soort === "aggregatie" || a.soort === "compositie")) {
+        // De AI wijst een geheel aan, met een feit als reden. De bron van de relatie is het geheel (de ruit).
+        const deelIsK = a.geheel !== kort(k.id);
+        connectoren.push(deelIsK
+          ? { type: a.soort, bron: s(r.doel), doel: s(k.id), eigenschappen: { bronRolNaam: v.naam, bronKardinaliteit: veel ? "*" : v.leeg ? "0..1" : "1", doelKardinaliteit: r.soort === "o2o" ? "0..1" : "*", ...(r.terug && r.terug !== "+" ? { doelRolNaam: r.terug } : {}) } }
+          : { type: a.soort, bron: s(k.id), doel: s(r.doel), eigenschappen: { doelRolNaam: v.naam, doelKardinaliteit: eigenschappen.doelKardinaliteit, bronKardinaliteit: eigenschappen.bronKardinaliteit, ...(eigenschappen.bronRolNaam ? { bronRolNaam: eigenschappen.bronRolNaam } : {}) } });
+        teksten.push({ type: a.soort, bron: deelIsK ? r.doel : k.id, doel: deelIsK ? k.id : r.doel, naam: deelIsK ? a.naamTerug : a.naam, tekst: relatieTekst(k, v) + awTekst });
       } else {
         connectoren.push({ type: "associatie", bron: s(k.id), doel: s(r.doel), eigenschappen });
-        teksten.push({ type: "associatie", bron: k.id, doel: r.doel, tekst: relatieTekst(k, v) });
+        teksten.push({ type: "associatie", bron: k.id, doel: r.doel, naam: a?.naam, tekst: relatieTekst(k, v) + awTekst });
       }
     }
     for (const ouder of k.erftVan.filter((o) => ids.has(o))) connectoren.push({ type: "generalisatie", bron: s(k.id), doel: s(ouder) });

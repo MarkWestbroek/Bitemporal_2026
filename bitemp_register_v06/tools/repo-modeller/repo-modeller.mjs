@@ -2,6 +2,8 @@
 // repo-modeller.mjs — leidt uit een repo een Omnium-project af.
 //
 //   node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]     (vanuit bitemp_register_v06/)
+//        [--aanwijzingen <bestand>]   AI-stap G: aanwijzingen voor de opstelling uit een bestand (getoetst tegen de feiten)
+//        [--ai <naam-omgevingsvariabele>]   AI-stap G: vraag de aanwijzingen aan een AI-dienst; de variabele bevat de sleutel of toegangscode
 //
 // Uitvoer in <uit> (standaard ./repo-modeller-uit/<naam>):
 //   feiten.json                  wat uit de repo is gelezen, met bron per feit
@@ -26,7 +28,9 @@ import { bouwStructuur } from "./bouwers/structuur.mjs";
 import { leesPython } from "./lezers/python.mjs";
 import { herkenDjango } from "./herkenners/django.mjs";
 import { herkenMechanismen } from "./herkenners/mechanismen.mjs";
-import { bouwApps, bouwMechanismen, bouwGegevensmodel } from "./bouwers/code.mjs";
+import { bouwApps, bouwMechanismen, bouwGegevensmodel, vasteComposities } from "./bouwers/code.mjs";
+import { opdrachtOpstelling, toetsAanwijzingen } from "./ai/opstelling.mjs";
+import { vraagJson } from "./ai/aanroep.mjs";
 import { maakRapport } from "./rapport.mjs";
 
 export const VERSIE = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
@@ -47,6 +51,7 @@ export async function modelleer(bron, opties = {}) {
   herkenMechanismen(feiten, django);
   if (py && !django) feiten.meld("herkenners", "Python-code gevonden, maar geen raamwerk waarvoor een herkenner bestaat (nu alleen Django/DRF).");
 
+  let opdracht = null, aanwijzingen = null;
   const project = maakProject(projectId(repo.url || repo.naam), opties.naam || `${repo.naam} (uit de repo)`);
   await project.maakMappen(MAPPEN);
   const apiTelling = await bouwApi(project, documenten, "map_2", feiten);
@@ -54,7 +59,22 @@ export async function modelleer(bron, opties = {}) {
   if (django) {
     await bouwApps(project, feiten, django, "3 Structuur");
     await bouwMechanismen(project, feiten, "6 Mechanismen");
-    await bouwGegevensmodel(project, feiten, "8 Logisch gegevensmodel");
+    // AI-stap G (plan §15b): aanwijzingen voor de opstelling, uit een bestand of van een AI-dienst.
+    // Ze worden getoetst tegen de feiten; wat is afgekeurd komt als melding in het rapport.
+    opdracht = opdrachtOpstelling(feiten, repo.naam);
+    let ruw = opties.aanwijzingen || null;
+    if (!ruw && opties.aiSleutelEnv) {
+      const antwoord = await vraagJson(opdracht, { sleutelEnv: opties.aiSleutelEnv });
+      ruw = { ...antwoord.json, bron: antwoord.model || "AI-dienst" };
+      feiten.meld("ai-opstelling", `Aanwijzingen gevraagd aan ${ruw.bron}${antwoord.tokens ? ` (${antwoord.tokens} tokens)` : ""}.`);
+    }
+    if (ruw) {
+      const { goed, afgekeurd } = toetsAanwijzingen(ruw, feiten, vasteComposities(feiten));
+      for (const x of afgekeurd) feiten.meld("ai-opstelling", `Afgekeurd (${x.soort}): ${x.waarom}. ${JSON.stringify(x.aanwijzing)}`);
+      feiten.meld("ai-opstelling", `Overgenomen van ${ruw.bron || "onbekende bron"}: ${goed.rang.length} keer rang, ${goed.nadruk.length} hoofdzaken, ${goed.relaties.length} relaties; ${afgekeurd.length} afgekeurd.`);
+      aanwijzingen = { ruw, goed, afgekeurd };
+    }
+    await bouwGegevensmodel(project, feiten, "8 Logisch gegevensmodel", aanwijzingen ? { ...aanwijzingen.goed, bron: aanwijzingen.ruw.bron } : null);
   }
   const werkbestand = await project.werkbestand();
   // Algemene trigger: een diagram met heel veel blokken is niet te lezen. Wat geen vaste regel
@@ -64,28 +84,36 @@ export async function modelleer(bron, opties = {}) {
   }
   project.stand = await project.lees();
   const rapport = maakRapport(feiten, { project, apiTelling, transitief, versie: VERSIE });
-  return { repo, feiten, project, werkbestand, rapport };
+  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const i = args.indexOf("--uit");
   const uitArg = i >= 0 ? args.splice(i, 2)[1] : null;
+  const j = args.indexOf("--aanwijzingen");
+  const awBestand = j >= 0 ? args.splice(j, 2)[1] : null;
+  const k = args.indexOf("--ai");
+  const aiSleutelEnv = k >= 0 ? args.splice(k, 2)[1] : null;
   const bron = args[0];
   if (!bron) {
     console.error("gebruik: node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]");
     process.exit(2);
   }
-  const { repo, feiten, project, werkbestand, rapport } = await modelleer(bron);
+  const { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen } = await modelleer(bron, { aanwijzingen: awBestand ? JSON.parse(fs.readFileSync(awBestand, "utf8")) : null, aiSleutelEnv });
   const uit = path.resolve(uitArg || path.join("repo-modeller-uit", repo.naam));
   fs.mkdirSync(uit, { recursive: true });
   fs.writeFileSync(path.join(uit, "feiten.json"), JSON.stringify(feiten, null, 1) + "\n");
   fs.writeFileSync(path.join(uit, `${repo.naam}.studio-project.json`), JSON.stringify(werkbestand, null, 1) + "\n");
   fs.writeFileSync(path.join(uit, "rapport.md"), rapport);
+  // De opdracht van AI-stap G staat er altijd bij: je kunt haar aan elk model geven en het antwoord met --aanwijzingen inlezen.
+  if (opdracht) fs.writeFileSync(path.join(uit, "opstelling.opdracht.json"), JSON.stringify(opdracht, null, 1) + "\n");
+  if (aanwijzingen) fs.writeFileSync(path.join(uit, "opstelling.aanwijzingen.json"), JSON.stringify(aanwijzingen, null, 1) + "\n");
   const tel = {};
   for (const k of feiten.knopen.values()) tel[k.soort] = (tel[k.soort] || 0) + 1;
   console.log(`${repo.naam} @ ${repo.commit || "geen git"} → ${uit}`);
   console.log(`feiten: ${Object.entries(tel).map(([s, n]) => `${n} ${s}`).join(", ")}; ${feiten.verbanden.length} verbanden`);
   console.log(`project: ${Object.entries(werkbestand.profielen).map(([p, m]) => `${p} ${Object.keys(m.diagrams).length} diagrammen / ${Object.keys(m.elements).length} elementen`).join("; ")}`);
+  if (aanwijzingen) console.log(`AI-stap G: ${aanwijzingen.goed.rang.length} rang, ${aanwijzingen.goed.nadruk.length} hoofdzaken, ${aanwijzingen.goed.relaties.length} relaties overgenomen; ${aanwijzingen.afgekeurd.length} afgekeurd`);
   if (project.weggelaten.length) console.log(`\nLET OP, door de modeltoets weggelaten:\n${project.weggelaten.join("\n")}`);
 }
