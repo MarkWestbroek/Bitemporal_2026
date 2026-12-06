@@ -48,7 +48,8 @@ import {
   useStore,
   useInternalNode,
 } from "@xyflow/react";
-import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten } from "./zwevendeRand.js";
+import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten, onderLabel } from "./zwevendeRand.js";
+import { haakseRoute, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrichting.js";
 import { InlineNaamContext } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
@@ -168,12 +169,55 @@ function ConnectorEdge({
   const doelNode = useInternalNode(target);
   // Met knikpunten mikt elk uiteinde op zijn dichtstbijzijnde knik (zie
   // zwevendeRand.richtpuntOfAanhechtpunt), niet op de andere doos.
-  const knikkenRand = Array.isArray(data?.knikken) && data.knikken.length ? data.knikken : null;
+  const knikkenOpgeslagen = Array.isArray(data?.knikken) && data.knikken.length ? data.knikken : null;
+  // Knikpunten (ctrl-klik op de lijn): het pad loopt als polylijn door de
+  // punten in data.knikken — de gebruiker "rekt" de lijn met de hand.
+  const [sleepKnik, setSleepKnik] = useState(null); // {index, x, y} tijdens slepen
+  // Segment-slepen (duwen/trekken van haakse lijnen): tijdens de sleep staat
+  // hier de volledige tussenpunten-lijst als voorbeeld.
+  const [sleepSegment, setSleepSegment] = useState(null); // {interieur: [{x,y}]}
+  // Orthogonal Square (Mark 06-12, haakseLijn.js): een hoekige lijn met haakse knikken. De
+  // uiteinden komen uit de route (haaks op de rand, hoeken erbij, ingeklapt), ook tijdens het
+  // slepen van een element of een stuk lijn. Oude data met schuine knikken: zoals vroeger.
+  const knikkenVoorlopig = sleepSegment ? sleepSegment.interieur : knikkenOpgeslagen;
+  const haaksModus = p.vorm === "hoekig" && !!knikkenVoorlopig && zijnHaaks(knikkenVoorlopig);
+  const bronRectH = nodeRechthoek(bronNode);
+  const doelRectH = nodeRechthoek(doelNode);
+  const haaks = haaksModus
+    ? haakseRoute({
+        bronRect: bronRectH,
+        doelRect: doelRectH,
+        knikken: knikkenVoorlopig,
+        bronOmtrek: p.bronOmtrek || "rechthoek",
+        doelOmtrek: p.doelOmtrek || "rechthoek",
+        bronVast: p.bronVast ? { x: sourceXVast, y: sourceYVast, zijde: sourcePositionVast } : null,
+        doelVast: p.doelVast ? { x: targetXVast, y: targetYVast, zijde: targetPositionVast } : null,
+      })
+    : null;
+  // In haakse modus zonder route (alle knikken in de elementen): Auto Routing.
+  const knikkenRand = haaksModus ? null : knikkenOpgeslagen;
   // Een rechte lijn zijwaarts slepen (06-11): tijdens het slepen een voorlopige verschuiving.
   const [verschuivingLive, setVerschuivingLive] = useState(null);
   const verschuiving = verschuivingLive ?? (p.verschuiving || 0);
-  const uiteinden0 =
-    zwevendeUiteinden({
+  // Buitenlabel onder de vorm (ArchiMate-figuur, BPMN-event): het hoort bij de vorm, dus een lijn
+  // aan de onderkant stopt eronder (Mark 06-12). Het label staat absoluut onder de node en telt
+  // niet mee in `measured`; we meten het in de pagina. Labels uit (Beeld) = hoogte 0 = geen effect.
+  const domVlak = useStore((s) => s.domNode);
+  const labelOnder = (nodeId) => {
+    if (!domVlak || !nodeId || source === target) return 0;
+    const el = domVlak.querySelector?.(`.react-flow__node[data-id="${CSS.escape(nodeId)}"] .dc-buitenlabel`);
+    const h = el instanceof HTMLElement ? el.offsetHeight : 0;
+    return h ? h + 3 : 0; // + margin-top van .dc-buitenlabel
+  };
+  const uiteinden0 = haaks
+    ? onderLabel(
+        { ...haaks, sourcePosition: haaks.sourcePosition, targetPosition: haaks.targetPosition },
+        p.bronVast ? 0 : labelOnder(source),
+        p.doelVast ? 0 : labelOnder(target)
+      )
+    : zwevendeUiteinden({
+      bronOnder: labelOnder(source),
+      doelOnder: labelOnder(target),
       bronRect: nodeRechthoek(bronNode),
       doelRect: nodeRechthoek(doelNode),
       // Een zelf-lus heeft geen richting om mee te snijden — die houdt zijn
@@ -201,7 +245,7 @@ function ConnectorEdge({
   // Verschuiving langs de zijden (lijn.verschuiving, of automatisch gespreid; Mark 06-11): beide
   // uiteinden schuiven mee, de lijn blijft recht. Niet bij een lus of met knikken.
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } =
-    verschuiving && source !== target && !knikkenRand
+    verschuiving && source !== target && !knikkenRand && !haaks
       ? verschuifUiteinden(uiteinden0, verschuiving, nodeRechthoek(bronNode), nodeRechthoek(doelNode))
       : uiteinden0;
   const padArgs = { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition };
@@ -273,18 +317,29 @@ function ConnectorEdge({
       (c1.y + c2.y) / 2,
     ];
   };
-  // Knikpunten (ctrl-klik op de lijn): het pad loopt als polylijn door de
-  // punten in data.knikken — de gebruiker "rekt" de lijn met de hand.
-  const [sleepKnik, setSleepKnik] = useState(null); // {index, x, y} tijdens slepen
-  // Segment-slepen (duwen/trekken van haakse lijnen): tijdens de sleep staat
-  // hier de volledige tussenpunten-lijst als voorbeeld.
-  const [sleepSegment, setSleepSegment] = useState(null); // {interieur: [{x,y}]}
-  const knikkenBasis = Array.isArray(data?.knikken) && data.knikken.length ? data.knikken : null;
-  const knikken = sleepSegment
-    ? sleepSegment.interieur
-    : knikkenBasis
-      ? knikkenBasis.map((k, i) => (sleepKnik?.index === i ? { x: sleepKnik.x, y: sleepKnik.y } : k))
-      : null;
+  // De knikken waarmee gewerkt wordt: in haakse modus de route (wat je ziet, met de hoeken die er
+  // vanzelf bij kwamen), anders de bewaarde knikken. Haakse modus zonder route: geen knikken.
+  const knikkenBasis = haaksModus ? (haaks ? haaks.knikken : null) : knikkenOpgeslagen;
+  const knikken = haaksModus
+    ? knikkenBasis
+    : sleepSegment
+      ? sleepSegment.interieur
+      : knikkenBasis
+        ? knikkenBasis.map((k, i) => (sleepKnik?.index === i ? { x: sleepKnik.x, y: sleepKnik.y } : k))
+        : null;
+  /** Haakse modus: bewaar de genormaliseerde route van een bewerkte knikkenlijst. */
+  const bewaarHaaks = (lijst) => {
+    const route = haakseRoute({
+      bronRect: nodeRechthoek(bronNode),
+      doelRect: nodeRechthoek(doelNode),
+      knikken: lijst,
+      bronOmtrek: p.bronOmtrek || "rechthoek",
+      doelOmtrek: p.doelOmtrek || "rechthoek",
+      bronVast: p.bronVast ? { x: sourceXVast, y: sourceYVast, zijde: sourcePositionVast } : null,
+      doelVast: p.doelVast ? { x: targetXVast, y: targetYVast, zijde: targetPositionVast } : null,
+    });
+    data.onKnikken(teBewarenKnikken(route));
+  };
   const knikPad = () => {
     const pts = [{ x: sourceX, y: sourceY }, ...knikken, { x: targetX, y: targetY }];
     const pad = pts.map((q, i) => `${i ? "L" : "M"} ${q.x} ${q.y}`).join(" ");
@@ -473,7 +528,7 @@ function ConnectorEdge({
     }
     // Recht = niet hoekig, of hoekig maar één recht stuk (dozen recht boven of naast elkaar).
     const eenRechtStuk = p.vorm !== "hoekig" || Math.abs(sourceX - targetX) < 1 || Math.abs(sourceY - targetY) < 1;
-    if (typeof data?.onVerschuifLijn === "function" && !knikkenRand && eenRechtStuk && source !== target && !e.ctrlKey && e.button === 0) {
+    if (typeof data?.onVerschuifLijn === "function" && !knikkenRand && !haaksModus && eenRechtStuk && source !== target && !e.ctrlKey && e.button === 0) {
       startVerschuifLijn(e);
       return;
     }
@@ -508,6 +563,48 @@ function ConnectorEdge({
     const a = basisPts[beste];
     const b = basisPts[beste + 1];
     const horizontaal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+    // Ook een hoekige lijn zonder knikken (Auto Routing) wordt bij het slepen Orthogonal Square.
+    if (haaksModus || (p.vorm === "hoekig" && !knikkenOpgeslagen && source !== target)) {
+      // Orthogonal Square: alleen de knikken schuiven; de uiteinden volgen uit de route (een
+      // eindstuk schuift langs de rand, voorbij de rand komt er vanzelf een hoek bij).
+      const binnenPts = basisPts.slice(1, -1);
+      const verschoven = (dx, dy) => {
+        if (!binnenPts.length) {
+          // Eén recht stuk: één knik midden op de lijn, mee verschoven (de route klapt hem in).
+          const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          return [horizontaal ? { x: m.x, y: m.y + dy } : { x: m.x + dx, y: m.y }];
+        }
+        return binnenPts.map((q, i) =>
+          i === beste - 1 || i === beste ? (horizontaal ? { x: q.x, y: q.y + dy } : { x: q.x + dx, y: q.y }) : q
+        );
+      };
+      const doelElH = e.currentTarget;
+      let begonnenH = false;
+      let laatsteH = null;
+      const beweegH = (ev) => {
+        const nu = naarFlow(ev);
+        const dx = nu.x - start.x;
+        const dy = nu.y - start.y;
+        if (!begonnenH && Math.hypot(dx, dy) < 4) return;
+        if (!begonnenH) {
+          begonnenH = true;
+          doelElH.setPointerCapture?.(ev.pointerId);
+        }
+        laatsteH = verschoven(dx, dy);
+        setSleepSegment({ interieur: laatsteH });
+      };
+      const klaarH = () => {
+        doelElH.removeEventListener("pointermove", beweegH);
+        doelElH.removeEventListener("pointerup", klaarH);
+        setSleepSegment(null);
+        if (!begonnenH || !laatsteH) return;
+        netGesleeptRef.current = true;
+        bewaarHaaks(laatsteH);
+      };
+      doelElH.addEventListener("pointermove", beweegH);
+      doelElH.addEventListener("pointerup", klaarH);
+      return;
+    }
     // Interieur-lijst met het gepakte segment volledig binnenin: grenst het
     // aan een uiteinde, voeg dan een hoekpunt op het uiteinde toe zodat de
     // stomp haaks blijft (EA-gedrag).
@@ -574,6 +671,13 @@ function ConnectorEdge({
       x: Math.round((e.clientX - rect.left - verschuifX) / zoom),
       y: Math.round((e.clientY - rect.top - verschuifY) / zoom),
     };
+    // Hoekige lijn: een haakse bult in plaats van een losse knik, die de lijn schuin zou maken
+    // (Mark 06-12). Daarna is hij Orthogonal Square.
+    if (haaksModus || (p.vorm === "hoekig" && !knikkenOpgeslagen && source !== target)) {
+      const route = huidigePolyline() || [{ x: sourceX, y: sourceY }, { x: targetX, y: targetY }];
+      bewaarHaaks(voegBultToe(route, punt));
+      return;
+    }
     // Invoegen op het dichtstbijzijnde segment, zodat de polylijn zijn
     // volgorde houdt.
     const pts = [{ x: sourceX, y: sourceY }, ...(knikkenBasis || []), { x: targetX, y: targetY }];
@@ -606,6 +710,24 @@ function ConnectorEdge({
     const basis = knikkenBasis[index];
     const startX = e.clientX;
     const startY = e.clientY;
+    if (haaksModus) {
+      // Orthogonal Square: de buren schuiven mee, zodat de lijn haaks blijft.
+      const lijst = knikkenBasis.map((k) => ({ ...k }));
+      let laatsteH = null;
+      const beweegH = (ev) => {
+        laatsteH = verplaatsHoek(lijst, index, { x: basis.x + (ev.clientX - startX) / zoom, y: basis.y + (ev.clientY - startY) / zoom });
+        setSleepSegment({ interieur: laatsteH });
+      };
+      const klaarH = () => {
+        doelEl.removeEventListener("pointermove", beweegH);
+        doelEl.removeEventListener("pointerup", klaarH);
+        setSleepSegment(null);
+        if (laatsteH) bewaarHaaks(laatsteH);
+      };
+      doelEl.addEventListener("pointermove", beweegH);
+      doelEl.addEventListener("pointerup", klaarH);
+      return;
+    }
     let laatste = { ...basis };
     const beweeg = (ev) => {
       laatste = { x: basis.x + (ev.clientX - startX) / zoom, y: basis.y + (ev.clientY - startY) / zoom };
@@ -972,7 +1094,9 @@ function ConnectorEdge({
               onPointerDown={(e) => startKnikSleep(e, i)}
               onDoubleClick={(e) => {
                 e.stopPropagation();
-                data.onKnikken(knikkenBasis.filter((_, j) => j !== i));
+                // Orthogonal Square: de hoek klapt om (weghalen zou de lijn schuin maken).
+                if (haaksModus) bewaarHaaks(klapHoekOm([{ x: sourceX, y: sourceY }, ...knikkenBasis, { x: targetX, y: targetY }], i + 1));
+                else data.onKnikken(knikkenBasis.filter((_, j) => j !== i));
               }}
               style={{
                 position: "absolute",

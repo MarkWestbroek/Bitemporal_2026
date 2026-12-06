@@ -134,8 +134,30 @@ export function nodeRechthoek(node) {
  * @param {boolean} args.zwevendDoel
  * @param {{sourceX: number, sourceY: number, targetX: number, targetY: number,
  *          sourcePosition: string, targetPosition: string}} args.vast
+ * @param {number} [args.bronOnder] - hoogte van het buitenlabel onder de bron (zie onderLabel)
+ * @param {number} [args.doelOnder]
  */
-export function zwevendeUiteinden({ bronRect, doelRect, zwevendBron, zwevendDoel, vast, bronRicht = null, doelRicht = null, bronOmtrek = "rechthoek", doelOmtrek = "rechthoek", orthogonaal = false, bronToppen = false, doelToppen = false }) {
+export function zwevendeUiteinden(args) {
+  return onderLabel(zwevendeUiteindenKern(args), args.bronOnder || 0, args.doelOnder || 0);
+}
+
+/**
+ * Een vorm met zijn naam eronder (buitenlabel: de ArchiMate-figuren, BPMN-events): het label hoort
+ * bij de vorm (Mark 06-12), dus een lijn die aan de onderkant aanhecht stopt onder het label en niet
+ * tegen de vorm erboven (daar viel de pijlpunt over de naam). Links, rechts en boven blijven op de vorm.
+ * @param {{sourceY: number, targetY: number, sourcePosition: string, targetPosition: string}} u
+ * @param {number} bronOnder - hoogte van het label onder de bron (px), 0 = geen label
+ * @param {number} doelOnder
+ */
+export function onderLabel(u, bronOnder, doelOnder) {
+  if (!bronOnder && !doelOnder) return u;
+  const uit = { ...u };
+  if (bronOnder && u.sourcePosition === "bottom") uit.sourceY = u.sourceY + bronOnder;
+  if (doelOnder && u.targetPosition === "bottom") uit.targetY = u.targetY + doelOnder;
+  return uit;
+}
+
+function zwevendeUiteindenKern({ bronRect, doelRect, zwevendBron, zwevendDoel, vast, bronRicht = null, doelRicht = null, bronOmtrek = "rechthoek", doelOmtrek = "rechthoek", orthogonaal = false, bronToppen = false, doelToppen = false }) {
   if ((!zwevendBron && !zwevendDoel) || !bronRect || !doelRect) return vast;
   // Hoekige lijn zonder knikken, beide uiteinden vrij: zo recht mogelijk, zoals
   // EA's Auto Routing (zie orthogonaleUiteinden). Met een vaste handle aan één
@@ -180,10 +202,14 @@ export function zwevendeUiteinden({ bronRect, doelRect, zwevendBron, zwevendDoel
   return uit;
 }
 
+/** Minimale afstand (px) van de rechte lijn tot de rand van de overlap, zie orthogonaleUiteinden. */
+const MARGE_RECHT = 6;
+
 /**
  * Uiteinden voor een hoekige lijn "zo recht als het kan" (EA Auto Routing,
- * Mark 10-10): overlappen de dozen in x, dan één verticale lijn midden in de
- * overlap tussen de naar elkaar toe gekeerde zijden; overlappen ze in y, dan
+ * Mark 10-10): overlappen de dozen in x, dan één verticale lijn tussen de naar
+ * elkaar toe gekeerde zijden, op het midden van het smalste element (sinds 06-12;
+ * daarvoor het midden van de overlap); overlappen ze in y, dan
  * één horizontale; anders een Z — beide uiteinden op de zijde van de dominante
  * as, uitgewaaierd langs die zijde (Mark 05-11: "Z"; dezelfde regel als de
  * tekenaar, lijnen.js). Tot 05-11 was dat een L met één hoek, zie onder.
@@ -197,16 +223,25 @@ export function orthogonaleUiteinden(bron, doel, minOverlap = 12) {
   const dl = doel.x, dr = doel.x + doel.width, db = doel.y, dO = doel.y + doel.height;
   const overlapX = Math.min(br, dr) - Math.max(bl, dl);
   const overlapY = Math.min(bo, dO) - Math.max(bb, db);
+  // De plek van de rechte lijn: het midden van het **smalste** element; het bredere element volgt
+  // (Mark 06-12, zoals EA's Auto Routing). Zijn ze even breed, of valt dat midden niet ruim binnen
+  // de overlap (dan ligt het op de hoek van de ander), dan het midden van de overlap — tot 06-12 de
+  // enige regel; bij een smal element onder een breed viel die ergens tussen de twee middens in.
+  const plek = (a, b, lo, hi) => {
+    if (Math.abs(a.maat - b.maat) < 1) return (lo + hi) / 2;
+    const m = a.maat < b.maat ? a.midden : b.midden;
+    return m >= lo + MARGE_RECHT && m <= hi - MARGE_RECHT ? m : (lo + hi) / 2;
+  };
   if (overlapX >= minOverlap && overlapY < 0) {
     // Boven elkaar: rechte verticale lijn.
-    const x = (Math.max(bl, dl) + Math.min(br, dr)) / 2;
+    const x = plek({ maat: bron.width, midden: (bl + br) / 2 }, { maat: doel.width, midden: (dl + dr) / 2 }, Math.max(bl, dl), Math.min(br, dr));
     return bo <= db
       ? { sourceX: x, sourceY: bo, sourcePosition: "bottom", targetX: x, targetY: db, targetPosition: "top" }
       : { sourceX: x, sourceY: bb, sourcePosition: "top", targetX: x, targetY: dO, targetPosition: "bottom" };
   }
   if (overlapY >= minOverlap && overlapX < 0) {
     // Naast elkaar: rechte horizontale lijn.
-    const y = (Math.max(bb, db) + Math.min(bo, dO)) / 2;
+    const y = plek({ maat: bron.height, midden: (bb + bo) / 2 }, { maat: doel.height, midden: (db + dO) / 2 }, Math.max(bb, db), Math.min(bo, dO));
     return br <= dl
       ? { sourceX: br, sourceY: y, sourcePosition: "right", targetX: dl, targetY: y, targetPosition: "left" }
       : { sourceX: bl, sourceY: y, sourcePosition: "left", targetX: dr, targetY: y, targetPosition: "right" };

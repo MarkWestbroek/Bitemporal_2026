@@ -117,6 +117,58 @@ test("buitenlabel onder een vorm zonder inhoudsvak; kader met eigen kleur; thema
   assert.doesNotMatch(licht, /var\(--diagram/);
 });
 
+test("een lijn aan de onderkant van een vorm met buitenlabel stopt onder het label (Mark 06-12)", () => {
+  const d = {
+    id: "lb",
+    elementTypes: [
+      { id: "klasse", label: "Klasse", shape: "class-box", randAanhechting: "zwevend" },
+      { id: "event", label: "Event", shape: "bpmn-event", naamLabel: "buiten", minBreedte: 36, minHoogte: 36, randAanhechting: "zwevend" },
+      { id: "lijn", label: "Lijn", isConnector: true, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["event"] }, edgePresentatie: { lijn: "solid", vorm: "hoekig" } },
+    ],
+    fieldTypes: [],
+    compartmentTypes: [],
+  };
+  const els = {
+    k: { id: "k", naam: "Onder", elementType: "klasse", data: {}, compartimenten: [] },
+    e: { id: "e", naam: "Start", elementType: "event", data: {} },
+    l: { id: "l", naam: "", elementType: "lijn", source: "k", target: "e", data: {} },
+  };
+  const dia = { id: "d", naam: "d", nodes: [{ elementId: "e", position: { x: 100, y: 0 }, size: { width: 36, height: 36 } }, { elementId: "k", position: { x: 0, y: 200 }, size: { width: 300, height: 60 } }] };
+  const svg = diagramSvg({ diagram: dia, elements: els, descriptor: d, idPrefix: "lb" });
+  // Recht omhoog op het midden van het event (x = 118), en eindigend onder de naam (36 + 3 + 14).
+  const pad = /data-connector-id="l" d="([^"]+)"/.exec(svg)?.[1] || "";
+  assert.match(pad, /^M118 200.*L118 53$/);
+  assert.deepEqual([...new Set([...pad.matchAll(/[ML]\s?([\d.]+)/g)].map((m) => m[1]))], ["118"], "één rechte verticale lijn");
+});
+
+test("Orthogonal Square: een zelf-lus met knikken blijft haaks (Mark 06-12, het oortje)", () => {
+  const d = {
+    id: "os",
+    elementTypes: [
+      { id: "klasse", label: "Klasse", shape: "class-box" },
+      { id: "lijn", label: "Lijn", isConnector: true, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] }, edgePresentatie: { lijn: "solid" } },
+    ],
+    fieldTypes: [],
+    compartmentTypes: [],
+  };
+  const els = {
+    k: { id: "k", naam: "Eenheid", elementType: "klasse", data: {}, compartimenten: [] },
+    l: { id: "l", naam: "", elementType: "lijn", source: "k", target: "k", data: {} },
+  };
+  // Marks plaatje b: het laatste stuk liep schuin naar de hoek van de klasse.
+  const dia = {
+    id: "d", naam: "d",
+    nodes: [{ elementId: "k", position: { x: 50, y: 210 }, size: { width: 400, height: 600 } }],
+    lijnen: { l: { vorm: "hoekig", knikken: [{ x: 255, y: 58 }, { x: 585, y: 58 }, { x: 585, y: 268 }] } },
+  };
+  const svg = diagramSvg({ diagram: dia, elements: els, descriptor: d, idPrefix: "os" });
+  const pad = /data-connector-id="l" d="([^"]+)"/.exec(svg)?.[1] || "";
+  assert.match(pad, /^M ?255 210/);
+  assert.match(pad, /L ?450 268$/, "het laatste stuk komt horizontaal binnen op de rechterkant");
+  const pts = [...pad.matchAll(/[ML]\s?([\d.]+)[ ,]([\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+  for (let i = 1; i < pts.length; i += 1) assert.ok(pts[i].x === pts[i - 1].x || pts[i].y === pts[i - 1].y, `stuk ${i} is haaks`);
+});
+
 test("golden: klein proefdiagram", () => {
   const svg = diagramSvg(invoer);
   const pad = hier("./fixtures/proef.svg");

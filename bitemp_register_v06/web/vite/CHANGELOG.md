@@ -7,6 +7,21 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Gewijzigd
+- **Lijnen zoals in EA** (06-12, Mark): *Hoekig* (EA's Auto Routing) legt een rechte lijn tussen twee
+  elementen die elkaar overlappen nu op het midden van het **smalste** element, niet meer op het
+  midden van de overlap. Sneltoetsen op de geselecteerde lijnen: **Ctrl+Shift+A** = hoekig,
+  **Ctrl+Shift+D** = recht (instelbaar, groep *Lijnen*).
+- **Een lijn stopt onder de naam van een vorm** (06-12, Mark): bij een vorm met zijn naam eronder
+  (ArchiMate-figuren, BPMN-events) viel de pijlpunt over de naam; het label hoort nu bij de vorm,
+  op het canvas en in de tekenaar (render-svc).
+
+### Toegevoegd
+- **Orthogonal Square** (06-12, Mark, naar EA): een hoekige lijn met knikken blijft altijd haaks.
+  Verschuif je een element of sleep je een stuk lijn, dan schuiven de uiteinden mee langs de rand,
+  komen er vanzelf hoeken bij en klappen hoeken in die in elkaars verlengde komen. Ctrl+klik op
+  een hoekige lijn zet een haakse bult; dubbelklik op een hoek klapt hem om. Ook het oortje
+  (zelf-lus) loopt niet meer schuin. Scherpe hoeken; canvas en tekenaar gelijk.
 
 ## [studio/v0.57.2] — 2026-12-05
 ### Gewijzigd

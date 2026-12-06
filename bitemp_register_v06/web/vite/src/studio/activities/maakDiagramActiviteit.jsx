@@ -2746,6 +2746,8 @@ export function maakDiagramActiviteit(opties) {
                   id: `vorm-${vorm}`,
                   label: vormLabel + (huidig === vorm ? "  ✓" : ""),
                   icoon,
+                  // Recht en hoekig hebben een sneltoets (EA: Ctrl+Shift+D / A; sneltoetsen.js).
+                  shortcut: toonBinding(bindingVoor(`lijn:${vorm}`)) || undefined,
                   // Expliciet (ook "bezier"): de keuze geldt voor dít diagram.
                   // Knikpunten gaan weg: die winnen anders van de vorm, en een
                   // EA-import brengt ze mee — "Hoekig" deed dan niets (Mark,
@@ -3308,7 +3310,14 @@ export function maakDiagramActiviteit(opties) {
           if (actie.startsWith("uitlijnen:")) api?.lijnUit(actie.slice("uitlijnen:".length));
           else if (actie === "canvas:snap") api?.snapRaster();
           else if (actie === "canvas:normaliseer") menuBus.emit(ev("normaliseer"));
-          else if (actie === "canvas:maat-inhoud") {
+          else if (actie.startsWith("lijn:")) {
+            // Lijnvorm van de geselecteerde lijnen (EA Ctrl+Shift+D / A), zoals het contextmenu:
+            // knikpunten gaan weg, anders winnen die van de vorm. Eén store-stap, één Ctrl+Z.
+            const s = useStore.getState();
+            const vorm = actie.slice("lijn:".length);
+            const ids = (api?.selectieConnectorIds?.() || []).filter((cid) => !isKoppelingId(cid) && !ontleedVreemdeId(cid) && s.elements[cid]);
+            if (s.actiefDiagramId && ids.length) s.zetLijnen(s.actiefDiagramId, Object.fromEntries(ids.map((cid) => [cid, { vorm, knikken: [] }])));
+          } else if (actie === "canvas:maat-inhoud") {
             const s = useStore.getState();
             if (s.actiefDiagramId) for (const { nodeId } of api?.selectieIds?.() || []) s.wisNodeMaten(s.actiefDiagramId, nodeId);
           } else if (actie === "canvas:zoek-in-boom") {

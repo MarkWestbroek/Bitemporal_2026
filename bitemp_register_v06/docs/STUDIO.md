@@ -1453,7 +1453,41 @@ fase 2 een **bewerkbare sandbox**:
   De terugreis telt kardinaliteit `1..1` nu ook als enkelvoudig.
 - **Lijnvormen**: edges kennen `presentatie.vorm` — bezier (default),
   hoekig (orthogonaal) of recht. Het puur-UML-profiel gebruikt hoekig voor
-  de klassieke UML-look.
+  de klassieke UML-look. **Sinds 06-12 (Mark, naar EA):**
+  - *Hoekig* is EA's *Auto Routing*: haaks en zo recht als het kan, en dat blijft zo bij
+    verschuiven (`orthogonaleUiteinden` in `diagramcore/canvas/zwevendeRand.js`). Overlappen twee
+    elementen in x (of y), dan wordt het één rechte lijn op het **midden van het smalste
+    element**; het bredere volgt. Even breed, of dat midden valt niet ruim in de overlap: het
+    midden van de overlap (de regel tot 06-12).
+  - Sneltoetsen op de geselecteerde lijnen, zoals in EA: **Ctrl+Shift+A** = hoekig (Auto
+    Routing), **Ctrl+Shift+D** = recht (Direct). Instelbaar in Studio-instellingen → Sneltoetsen
+    (groep *Lijnen*); ze staan ook achter de keuzes in het contextmenu. Knikpunten gaan weg, zoals
+    bij de menukeuze.
+  - Een vorm met zijn **naam eronder** (buitenlabel: ArchiMate-figuren, BPMN-events) neemt het
+    label mee als deel van de vorm: een lijn aan de onderkant stopt onder het label
+    (`onderLabel`); links, rechts en boven blijft de lijn op de vorm. Het canvas meet het label in
+    de pagina, de tekenaar kent de hoogte zelf (`labelOnder`).
+  - *Hoekig mét knikken* is EA's **Orthogonal - Square** (`diagramcore/canvas/haakseLijn.js`,
+    gedeeld door canvas en tekenaar; plan `docs/plans/2026-12-06 Orthogonal Square …`):
+    - De uiteinden worden niet bewaard maar uit de eerste/laatste knik afgeleid (`haakseRoute`):
+      haaks op de rand, en ze schuiven mee als een element verschuift. Ligt de knik schuin naast
+      het element, dan komt er vanzelf een hoek bij. Een vastgezette zijde (`bronVast`/`doelVast`
+      uit materialiseerConnectoren) blijft op zijn handle.
+    - Knikken die in het element vallen gaan weg; stukken die minder dan 4 px afwijken worden
+      recht getrokken; stukken in elkaars verlengde worden één (de hoek klapt in).
+    - Een stuk slepen verschuift alleen knikken (een eindstuk schuift langs de rand); een hoek
+      slepen neemt de buren mee; dubbelklik op een hoek klapt hem om; **Ctrl+klik** zet een
+      haakse bult (vier hoeken) in plaats van een losse knik. Ook een hoekige lijn zonder knikken
+      wordt zo bij het eerste slepen Orthogonal Square.
+    - Bewaard wordt de genormaliseerde route (`teBewarenKnikken`); een lijn die helemaal recht
+      is geworden houdt één knik midden op de lijn, zodat Auto Routing hem niet verplaatst.
+    - Geldt ook voor het **oortje** (zelf-lus): voorheen liep het laatste stuk schuin naar de
+      hoek van het element zodra het knikken had.
+    - Hoeken zijn scherp (Mark 06-12: *Rounded* kan later als eigen stijl). Oude hoekige lijnen
+      met schuine knikken tekenen zoals vroeger tot je ze bewerkt.
+    - Nog niet: na het verslepen van een **element** worden de bewaarde knikken niet bijgewerkt
+      (het tekenen rekent ze wel goed); ze lopen pas gelijk bij de volgende bewerking van de lijn.
+      Plan stap 4.
 - **Vormgeving (plan §8.5b/§8.5c/§8.6a)**: rechtsklik op een
   connector geeft **"Lijnvorm"** (kromme/hoekig/recht, per connector bewaard
   in `data.vorm`); de core kent **StyleType-tokens v2** (CSS-variabelen

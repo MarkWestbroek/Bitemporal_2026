@@ -29,7 +29,8 @@ import { vorm } from "../types/shapeType.js";
 import { num } from "../../diagramsvg/svg.js";
 import { veiligeKleur } from "../../diagramsvg/thema.js";
 import { tekstBreedte } from "../../diagramsvg/tekstmaat.js";
-import { zwevendeUiteinden, verschuifUiteinden, boomPunten } from "../canvas/zwevendeRand.js";
+import { zwevendeUiteinden, verschuifUiteinden, boomPunten, onderLabel } from "../canvas/zwevendeRand.js";
+import { haakseRoute, zijnHaaks } from "../canvas/haakseLijn.js";
 import { isPuntNode } from "./voorkomen.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "../canvas/leesrichting.js";
 
@@ -244,13 +245,30 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
     if (p.lijn === "onzichtbaar") continue;
     const el = elements[e.data?.connectorId] || {};
     const isLus = e.source === e.target;
-    const knikken = Array.isArray(e.data?.knikken) && e.data.knikken.length ? e.data.knikken : null;
+    const knikkenOpgeslagen = Array.isArray(e.data?.knikken) && e.data.knikken.length ? e.data.knikken : null;
     const zA = zijdeVan(e.sourceHandle) || (isLus ? "top" : "right");
     const zB = zijdeVan(e.targetHandle) || (isLus ? "right" : "left");
     const sM = handlePunt(a, zA);
     const tM = handlePunt(b, zB);
+    // Orthogonal Square (haakseLijn.js, Mark 06-12), zoals ConnectorEdge: hoekig met haakse knikken.
+    const haaksModus = p.vorm === "hoekig" && !!knikkenOpgeslagen && zijnHaaks(knikkenOpgeslagen);
+    const haaks = haaksModus
+      ? haakseRoute({
+          bronRect: rect(a),
+          doelRect: rect(b),
+          knikken: knikkenOpgeslagen,
+          bronOmtrek: p.bronOmtrek || "rechthoek",
+          doelOmtrek: p.doelOmtrek || "rechthoek",
+          bronVast: p.bronVast ? { x: sM.x, y: sM.y, zijde: zA } : null,
+          doelVast: p.doelVast ? { x: tM.x, y: tM.y, zijde: zB } : null,
+        })
+      : null;
+    // Haakse modus zonder route (alle knikken in de elementen): Auto Routing.
+    const knikken = haaksModus ? (haaks ? haaks.knikken : null) : knikkenOpgeslagen;
     // Dezelfde aanroep als ConnectorEdge: vaste handles tenzij het uiteinde zweeft.
-    const u0 = zwevendeUiteinden({
+    const u0 = haaks
+      ? onderLabel({ ...haaks }, p.bronVast || isLus ? 0 : a.labelOnder || 0, p.doelVast || isLus ? 0 : b.labelOnder || 0)
+      : zwevendeUiteinden({
       bronRect: rect(a),
       doelRect: rect(b),
       zwevendBron: !!p.zwevendBron && (!isLus || !!knikken),
@@ -262,10 +280,13 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
       doelOmtrek: p.doelOmtrek || "rechthoek",
       bronToppen: !!p.bronToppen,
       doelToppen: !!p.doelToppen,
+      // Buitenlabel onder de vorm (index.js zet labelOnder): een lijn aan de onderkant stopt eronder.
+      bronOnder: isLus ? 0 : a.labelOnder || 0,
+      doelOnder: isLus ? 0 : b.labelOnder || 0,
       vast: { sourceX: sM.x, sourceY: sM.y, targetX: tM.x, targetY: tM.y, sourcePosition: zA, targetPosition: zB },
     });
     // Verschuiving langs de zijden (06-11), zoals ConnectorEdge: alleen zonder knikken en geen lus.
-    const u = !knikken && !isLus && p.verschuiving ? verschuifUiteinden(u0, p.verschuiving, rect(a), rect(b)) : u0;
+    const u = !knikken && !haaks && !isLus && p.verschuiving ? verschuifUiteinden(u0, p.verschuiving, rect(a), rect(b)) : u0;
     const [d, labelX, labelY] = knikken
       ? knikPad(u, knikken)
       : isLus

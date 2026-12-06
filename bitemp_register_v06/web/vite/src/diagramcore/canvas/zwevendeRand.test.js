@@ -167,6 +167,34 @@ test("orthogonaleUiteinden: naast elkaar → één horizontale lijn; diagonaal �
   assert.deepEqual([g.sourcePosition, g.targetPosition], ["bottom", "top"]);
 });
 
+test("orthogonaleUiteinden: smal onder breed → de lijn op het midden van het smalste (Mark 06-12)", () => {
+  // Container (breed) onder een component (smal), het component staat rechts van het midden.
+  const comp = { x: 300, y: 0, width: 90, height: 64 };
+  const kader = { x: 0, y: 200, width: 1000, height: 300 };
+  const u = orthogonaleUiteinden(kader, comp);
+  assert.deepEqual([u.sourceX, u.targetX], [345, 345], "midden van het component, niet van de overlap");
+  assert.deepEqual([u.sourcePosition, u.targetPosition], ["top", "bottom"]);
+  // Horizontaal hetzelfde: een laag element naast een hoog.
+  const h = orthogonaleUiteinden({ x: 0, y: 100, width: 80, height: 40 }, { x: 300, y: 0, width: 80, height: 400 });
+  assert.equal(h.sourceY, 120);
+  assert.equal(h.targetY, 120);
+  // Het smalste midden valt buiten de overlap (smal half naast breed): terug naar het midden van de overlap.
+  const r = orthogonaleUiteinden({ x: 180, y: 0, width: 40, height: 40 }, { x: 0, y: 200, width: 200, height: 40 });
+  assert.equal(r.sourceX, 190);
+});
+
+test("onderLabel: een lijn aan de onderkant stopt onder het buitenlabel; andere zijden niet (Mark 06-12)", () => {
+  const vast = { sourceX: 0, sourceY: 0, targetX: 0, targetY: 0, sourcePosition: "left", targetPosition: "left" };
+  const comp = { x: 300, y: 0, width: 90, height: 64 };
+  const kader = { x: 0, y: 200, width: 1000, height: 300 };
+  const u = zwevendeUiteinden({ bronRect: kader, doelRect: comp, zwevendBron: true, zwevendDoel: true, vast, orthogonaal: true, doelOnder: 17 });
+  assert.equal(u.targetPosition, "bottom");
+  assert.equal(u.targetY, 64 + 17, "onder het label, niet tegen het icoon");
+  assert.equal(u.sourceY, 200, "het kader zonder label blijft gelijk");
+  const zij = zwevendeUiteinden({ bronRect: { x: 0, y: 0, width: 90, height: 64 }, doelRect: { x: 400, y: 0, width: 90, height: 64 }, zwevendBron: true, zwevendDoel: true, vast, orthogonaal: true, bronOnder: 17, doelOnder: 17 });
+  assert.deepEqual([zij.sourceY, zij.targetY], [32, 32], "naast elkaar: op het midden van de vorm");
+});
+
 test("zwevendeUiteinden met orthogonaal: alleen als beide kanten vrij zijn en er geen knikken zijn", () => {
   const bron = { x: 0, y: 0, width: 200, height: 60 }, doel = { x: 100, y: 200, width: 200, height: 60 };
   const vast = { sourceX: 1, sourceY: 1, targetX: 2, targetY: 2, sourcePosition: "left", targetPosition: "left" };
