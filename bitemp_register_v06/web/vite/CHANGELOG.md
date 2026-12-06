@@ -7,6 +7,11 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Opgelost
+- **Lijnlabels liggen boven containers** (06-12, Mark): de associatie- en rolnamen van een relatie
+  tussen twee elementen in een package vielen onder dat package (je moest het package naar achteren
+  zetten). Nu ligt een label altijd boven de containers, op het canvas; in de tekenaar was dat al zo.
+
 ### Gewijzigd
 - **Lijnen zoals in EA** (06-12, Mark): *Hoekig* (EA's Auto Routing) legt een rechte lijn tussen twee
   elementen die elkaar overlappen nu op het midden van het **smalste** element, niet meer op het
