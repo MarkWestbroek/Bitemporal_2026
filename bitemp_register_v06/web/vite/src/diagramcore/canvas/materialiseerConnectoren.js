@@ -416,6 +416,10 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
             ...(lijn.boomOuder === "doel" ? { boomOuder: "doel" } : {}),
             zwevendBron,
             zwevendDoel,
+            // Door de gebruiker (of het type) vastgezette zijde: een haakse lijn met knikken
+            // (Orthogonal Square, haakseLijn.js) houdt dat uiteinde op zijn handle.
+            ...(bronHandle ? { bronVast: true } : {}),
+            ...(doelHandle ? { doelVast: true } : {}),
             // Echte omtrek (ruit/ellips) voor het aanhechtpunt — zie zwevendeRand.
             ...(elementTypesById[elements[el.source]?.elementType]?.omtrek ? { bronOmtrek: elementTypesById[elements[el.source].elementType].omtrek } : {}),
             ...(elementTypesById[elements[el.target]?.elementType]?.omtrek ? { doelOmtrek: elementTypesById[elements[el.target].elementType].omtrek } : {}),

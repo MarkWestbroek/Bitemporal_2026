@@ -35,6 +35,10 @@ export const SNELTOETS_ACTIES = [
   { id: "canvas:verwijder-uit-model", groep: "Bewerken", label: "Verwijderen uit model", standaard: "Ctrl+Delete" },
   { id: "canvas:zoek-in-boom", groep: "Bewerken", label: "Zoek in projectboom", standaard: "Alt+G" },
   { id: "canvas:normaliseer", groep: "Bewerken", label: "Normaliseer relaties", standaard: null },
+  // Lijnvorm van de geselecteerde lijnen, met de toetsen van EA (Mark 06-12): Direct = recht,
+  // Auto Routing = hoekig (haaks en zo recht als het kan; blijft recht bij verschuiven).
+  { id: "lijn:recht", groep: "Lijnen", label: "Lijnvorm recht (EA: Direct)", standaard: "Ctrl+Shift+D" },
+  { id: "lijn:hoekig", groep: "Lijnen", label: "Lijnvorm hoekig, zo recht als het kan (EA: Auto Routing)", standaard: "Ctrl+Shift+A" },
   // Melden (studio/MeldenHost.jsx; Mark 14-10: F8 en Alt+M). Overal in de Studio, niet alleen
   // op het canvas; het canvas laat help:-acties door.
   { id: "help:melden-kader", groep: "Help", label: "Melden met schermafbeelding", standaard: "F8" },

@@ -177,6 +177,8 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
       const regels = breekAf(element.naam, 11, BUITENLABEL_BREEDTE, { vet: true });
       regels.forEach((r, i) => kinderen.push(vorm("text", { class: "dc-buitenlabel", x: b.w / 2, y: b.h + 3 + 11 + i * 14, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: canvasInkt(basis, { inktOpCanvas: true }), ...(i === 0 ? { "data-dc-naam": "" } : {}) }, r)));
       onder = 3 + regels.length * 14;
+      // Het label hoort bij de vorm: een lijn aan de onderkant stopt eronder (lijnen.js, 06-12).
+      b.labelOnder = onder;
       punten.push({ x: b.x + b.w / 2 - BUITENLABEL_BREEDTE / 2, y: b.y }, { x: b.x + b.w / 2 + BUITENLABEL_BREEDTE / 2, y: b.y + b.h + onder });
     }
     const attrs = { class: `dc-voorkomen${b.soort === "anker" ? " is-anker" : ""}`, transform: `translate(${b.x} ${b.y})`, "data-element-id": element.id };

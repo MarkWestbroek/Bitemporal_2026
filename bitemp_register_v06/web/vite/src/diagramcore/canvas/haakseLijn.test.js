@@ -1,0 +1,81 @@
+// Orthogonal Square (Mark 06-12): de gevallen uit Marks EA-reeks.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { haakseRoute, vereenvoudig, trekRecht, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
+
+const BOVEN = { x: 100, y: 0, width: 100, height: 60 }; // bron
+const ONDER = { x: 300, y: 300, width: 100, height: 60 }; // doel, rechtsonder
+
+const allesHaaks = (r) => zijnHaaks([{ x: r.sourceX, y: r.sourceY }, ...r.knikken, { x: r.targetX, y: r.targetY }], 0.01);
+
+test("haaks uiteinde volgt de knik en schuift mee met het element", () => {
+  // Z: van onder BOVEN, op y 150 naar rechts, dan omlaag naar ONDER.
+  const knikken = [{ x: 150, y: 150 }, { x: 350, y: 150 }];
+  const r = haakseRoute({ bronRect: BOVEN, doelRect: ONDER, knikken });
+  assert.deepEqual([r.sourceX, r.sourceY, r.sourcePosition], [150, 60, "bottom"]);
+  assert.deepEqual([r.targetX, r.targetY, r.targetPosition], [350, 300, "top"]);
+  assert.equal(r.knikken.length, 2);
+  // Het doel schuift 30 naar rechts: het laatste stuk blijft verticaal, er komt een hoek bij.
+  const r2 = haakseRoute({ bronRect: BOVEN, doelRect: { ...ONDER, x: 330 }, knikken });
+  assert.ok(allesHaaks(r2));
+  assert.equal(r2.targetX, 350, "knik x 350 ligt nog binnen het doel: het uiteinde schuift langs de rand");
+  // Ver naar rechts: de knik (350,150) ligt nu verder links van het doel dan erboven → de lijn
+  // komt links binnen, met een hoek erbij.
+  const r3 = haakseRoute({ bronRect: BOVEN, doelRect: { ...ONDER, x: 600 }, knikken });
+  assert.ok(allesHaaks(r3));
+  assert.equal(r3.targetPosition, "left");
+  assert.equal(r3.targetX, 600);
+});
+
+test("in het verlengde gesleept: de hoeken klappen in tot één recht stuk", () => {
+  // Doel recht onder de bron; knikken die bijna (3 px) recht liggen.
+  const doel = { x: 100, y: 300, width: 100, height: 60 };
+  const r = haakseRoute({ bronRect: BOVEN, doelRect: doel, knikken: [{ x: 150, y: 150 }, { x: 153, y: 150 }] });
+  assert.deepEqual(r.knikken, []);
+  assert.equal(r.sourceX, r.targetX);
+  // Bewaren: één knik midden op de lijn, zodat hij blijft waar hij is.
+  assert.deepEqual(teBewarenKnikken(r), [{ x: 150, y: 180 }]);
+});
+
+test("een knik in het element valt weg; alle knikken weg = geen route", () => {
+  const r = haakseRoute({ bronRect: BOVEN, doelRect: ONDER, knikken: [{ x: 150, y: 30 }, { x: 150, y: 150 }, { x: 350, y: 150 }] });
+  assert.equal(r.sourceY, 60);
+  assert.equal(r.knikken.length, 2);
+  assert.equal(haakseRoute({ bronRect: BOVEN, doelRect: ONDER, knikken: [{ x: 150, y: 30 }] }), null);
+});
+
+test("knik schuin naast het element: uiteinde uit de verste zijde, met een hoek", () => {
+  // Knik rechtsboven de bron, verder boven dan rechts.
+  const r = haakseRoute({ bronRect: BOVEN, doelRect: ONDER, knikken: [{ x: 230, y: -100 }, { x: 350, y: -100 }] });
+  assert.equal(r.sourcePosition, "top");
+  assert.ok(allesHaaks(r));
+});
+
+test("oortje (bron = doel): beide uiteinden haaks, geen schuin laatste stuk", () => {
+  // Marks plaatje b: boven eruit, rechtsom, en terug aan de rechterkant.
+  const klasse = { x: 50, y: 210, width: 400, height: 1700 };
+  const r = haakseRoute({ bronRect: klasse, doelRect: klasse, knikken: [{ x: 255, y: 58 }, { x: 585, y: 58 }, { x: 585, y: 268 }] });
+  assert.deepEqual([r.sourceX, r.sourceY, r.sourcePosition], [255, 210, "top"]);
+  assert.deepEqual([r.targetX, r.targetY, r.targetPosition], [450, 268, "right"]);
+  assert.ok(allesHaaks(r));
+});
+
+test("vastgezette handle: het punt blijft, er komt een hoek bij", () => {
+  const r = haakseRoute({
+    bronRect: BOVEN, doelRect: ONDER, knikken: [{ x: 250, y: 150 }],
+    bronVast: { x: 200, y: 30, zijde: "right" },
+  });
+  assert.deepEqual([r.sourceX, r.sourceY], [200, 30]);
+  assert.ok(allesHaaks(r));
+});
+
+test("hulpjes: vereenvoudig, trekRecht, verplaatsHoek, klapHoekOm, voegBultToe", () => {
+  assert.deepEqual(vereenvoudig([{ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 0, y: 20 }, { x: 5, y: 20 }]), [{ x: 0, y: 0 }, { x: 0, y: 20 }, { x: 5, y: 20 }]);
+  assert.deepEqual(trekRecht([{ x: 0, y: 0 }, { x: 3, y: 50 }, { x: 3, y: 100 }]), [{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 0, y: 100 }]);
+  // Hoek (100,50) naar (120,70): de buur op het verticale stuk volgt in x, die op het horizontale in y.
+  assert.deepEqual(verplaatsHoek([{ x: 100, y: 0 }, { x: 100, y: 50 }, { x: 200, y: 50 }], 1, { x: 120, y: 70 }), [{ x: 120, y: 0 }, { x: 120, y: 70 }, { x: 200, y: 70 }]);
+  assert.deepEqual(klapHoekOm([{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 100, y: 50 }], 1), [{ x: 100, y: 0 }]);
+  const bult = voegBultToe([{ x: 0, y: 0 }, { x: 100, y: 0 }], { x: 50, y: 2 });
+  assert.equal(bult.length, 4);
+  assert.ok(zijnHaaks([{ x: 0, y: 0 }, ...bult, { x: 100, y: 0 }], 0.01));
+});
