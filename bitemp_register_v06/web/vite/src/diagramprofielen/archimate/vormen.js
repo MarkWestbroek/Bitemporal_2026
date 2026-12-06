@@ -36,6 +36,8 @@ function hoekIcoon(ctx, { afgeschuind = false } = {}) {
  * De box: rechthoek (hoekradius uit de stijl: gedrag rond, structuur recht) of achthoek
  * (motivation, `hoekStijl: "afgeschuind"`), in de laagkleur; icoon rechtsboven.
  */
+/** Hoogte van de kopstrook: de naam boven de leden (laagkader) of de delen (box met delen in de buik). */
+const KOP = 26;
 const amBox = {
   omtrek(ctx) {
     const { w, h } = ctx.maat;
@@ -49,9 +51,15 @@ const amBox = {
     }
     return vorm("rect", { x: d / 2, y: d / 2, width: w - d, height: h - d, rx: ctx.stijl.hoekRadius ?? ctx.parameters.hoekRadius ?? 2, ...basis });
   },
-  // Ruimte rechts voor het icoon (oude box: padding 6px 22px 6px 10px).
-  inhoudsvak: (ctx) => ({ x: 0, y: 0, w: ctx.maat.w - 12, h: ctx.maat.h, uitlijning: "midden" }),
-  kindervak: (ctx) => ({ x: 0, y: 0, w: ctx.maat.w, h: ctx.maat.h }),
+  // Ruimte rechts voor het icoon (oude box: padding 6px 22px 6px 10px). Ligt er een deel in de
+  // buik (compositie of aggregatie, getekend binnen het geheel; delenBinnen.js, 06-12), dan staat
+  // de naam bovenaan in een kopstrook, zoals Archi: anders loopt hij dwars door de delen.
+  leestDelen: true,
+  inhoudsvak: (ctx) =>
+    ctx.delenBinnen
+      ? { x: 0, y: 0, w: ctx.maat.w - 12, h: Math.min(KOP, ctx.maat.h), uitlijning: "boven" }
+      : { x: 0, y: 0, w: ctx.maat.w - 12, h: ctx.maat.h, uitlijning: "midden" },
+  kindervak: (ctx) => (ctx.delenBinnen ? { x: 0, y: KOP, w: ctx.maat.w, h: ctx.maat.h - KOP } : { x: 0, y: 0, w: ctx.maat.w, h: ctx.maat.h }),
   ornament: (ctx) => hoekIcoon(ctx, { afgeschuind: ctx.elementType?.hoekStijl === "afgeschuind" }),
   rand: (ctx, hoek) => randRechthoek(ctx.maat, hoek),
 };
@@ -61,7 +69,6 @@ const amBox = {
  * vaste `parameters.rand`, gestippeld of doorgetrokken; achtergrondkleur uit het element, anders
  * `parameters.vulling` of open. De naam linksboven; de leden eronder. Icoon alleen met `icoon: true`.
  */
-const KOP = 26;
 const amLaag = {
   omtrek(ctx) {
     const { w, h } = ctx.maat;

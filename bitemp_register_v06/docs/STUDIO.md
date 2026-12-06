@@ -294,6 +294,23 @@ te wijzigen.
 > boom VPS → Caddy/Compose/NAS → instanties → containers) en "Applicatiecomponenten en
 > interfaces". Open: lijnen die over lagen springen lopen soms door een element (tussenknopen).
 >
+> **Een deel in de buik van het geheel (2026-12-06, Mark):** een compositie of aggregatie zegt
+> niet "zit in". Compositie gaat over ontstaan en ophouden, en een deel kan bij meer gehelen
+> horen; in de projectboom staat alles naast elkaar en ordenen alleen de mappen (zoals in Archi).
+> Een ArchiMate-component is dus **geen container** (`containerVoor` blijft bij grouping en
+> locatie). Het deel binnen het geheel tekenen is een **weergave van de relatie**, per diagram:
+> de lijn verdwijnt (`verbergBijNesting`, al sinds 20-10), de box zet de naam bovenaan in een
+> kopstrook (`ShapeRenderer.leestDelen` → `ctx.delenBinnen`, `tekenaar/delenBinnen.js`), het
+> geheel ligt onder zijn delen (`stapelVanGehelen`, zIndex −9 … −1) en bij het verslepen schuift
+> mee wat binnen het vlak ligt (`sleeptInhoudMee` op de ArchiMate-elementen: het gebaar, geen
+> lidmaatschap). Sleep je het deel eruit, dan staat de lijn er weer en de naam in het midden. Het
+> model verandert niet. Meeslepen neemt sindsdien alleen mee wat **kleiner** is dan het kader:
+> het midden van een groter vlak kan ook binnen het kader vallen, en een deel sleepte anders zijn
+> geheel mee. Canvas en tekenaar (documenten, plaatje-link) volgen dezelfde regel. e2e
+> `89-studio-archimate-deel-in-geheel`. Open: de lagen-layout nest alleen via `containerVoor`
+> (een optie "delen in het geheel tekenen" per diagram), en of grouping en locatie ook weergave
+> horen te zijn in plaats van bevatter.
+>
 > **Leden van een grouping (2026-10-20, besluit Mark via ARCH-PROJECT; ArchiMate 3 §4.5):**
 > `ElementType.containerVoor` mag nu een **lijst** zijn (M3, `schema.js`): een grouping of locatie
 > is container voor `["aggregatie", "compositie"]`. Elke lezer gaat via `types/containerVoor.js`
@@ -1635,6 +1652,15 @@ fase 2 een **bewerkbare sandbox**:
   centreren, verdelen — op de selectie via Ctrl-klik — plus alles-op-raster)
   en de **Auto-layout**-taakbalk met de gelaagde plaatsingsstrategie van het
   profiel; ook via menu Diagram (0.5). Iedere layout-actie is één undo-stap.
+  **OAS: het CRUD-recept (2026-12-06, Mark):** de Auto-layout van het OAS-profiel
+  (`oasRijenPosities`, ook gebruikt bij het importeren van een OAS-document) stelt per
+  resource (tag, of het eerste padsegment) een blok op: de operaties op een rij in de volgorde
+  create, retrieve, list, update, partial update, destroy, met de onderkanten op één lijn;
+  het hoofdschema `XXX` eronder, `PatchedXXX` onder de PATCH en wat die twee delen ertussen;
+  de gepagineerde lijst tussen de lijst-operatie en `XXX`. De maat van een blok wordt geschat
+  uit zijn inhoud (`oasSchatMaat`), zodat een operatie met twintig parameters niet over het
+  blok eronder ligt. Dit is een vormregel van de taal (M2); opstellen op betekenis is iets anders
+  (zie het plan van de repo modeller, §15).
   **Verdelen = gelijke tussenruimte** (2026-09-18): de uitersten blijven
   staan en de gaten ertussen worden even groot, ook bij ongelijke breedtes
   (voorheen werden de *linkerranden* gelijk verdeeld, wat bij een brede taak

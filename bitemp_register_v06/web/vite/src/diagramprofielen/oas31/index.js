@@ -413,104 +413,155 @@ const referenceTypes = [
   { id: "schema-ref", label: "Schema ($ref)" },
 ];
 
+/** Geschatte maat van een blok, uit zijn inhoud: de layout moet weten hoe hoog een operatie met
+ *  twintig parameters is, anders liggen de blokken over elkaar. Gemeten aan de tekenaar
+ *  (regel 20, kop 46, padregel 34); een schatting, geen meting. */
+export function oasSchatMaat(el) {
+  const t = el?.elementType;
+  if (t === "api" || t === "server") return { w: 260, h: 110 };
+  const vakken = (el?.compartimenten || []).filter((c) => (c.velden || []).length);
+  const velden = vakken.flatMap((c) => c.velden);
+  const breedste = Math.max(0, ...velden.map((v) => (v.naam || "").length + String(v.data?.typeLabel || "").length + 2));
+  const w = Math.round(Math.max(222, 24 + 7.2 * breedste, 40 + 9 * (el?.naam || "").length));
+  const h = t === "operatie"
+    ? 46 + 34 + vakken.reduce((som, c) => som + 30 + 20 * c.velden.length, 0)
+    : 46 + 16 + 20 * Math.max(1, velden.length);
+  return { w, h };
+}
+
+/** Rang van een operatie binnen haar resource: create, retrieve, list, update, partial update,
+ *  destroy. Een pad dat op een parameter eindigt (`/x/{id}`) is één exemplaar, anders de lijst. */
+function crudRang(el) {
+  const m = (el?.data?.method || "").toLowerCase();
+  const exemplaar = /\}\/?$/.test(el?.data?.pad || "");
+  if (m === "post" && !exemplaar) return 0;
+  if (m === "get") return exemplaar ? 1 : 2;
+  return { put: 3, patch: 4, delete: 5 }[m] ?? 6;
+}
+
 /**
- * Gedeelde rijen-layout (auto-layout én import-plaatsing): operaties op rij 0
- * gesorteerd op CRUD (POST, GET, PUT, PATCH, DELETE, daarbinnen op pad),
- * daarna per $ref-stap een rij naar beneden; wat nergens aan hangt komt op de
- * onderste rij. Binnen een rij wordt per `perRij` elementen omgeslagen.
+ * Gedeelde layout (auto-layout én import-plaatsing), per resource een blok onder elkaar:
+ *
+ *   create   retrieve   list   update   partial update   destroy      ← onderkanten op één lijn
+ *                     PaginatedXList                                   ← wat alleen een operatie gebruikt
+ *        X        [ gedeeld door X en PatchedX ]        PatchedX
+ *                 wat daaronder hangt, per $ref-stap een rij
+ *
+ * Een resource is een tag, of zonder tag het eerste padsegment. Het hoofdschema X is het schema
+ * waar de meeste operaties van de resource naar verwijzen; PatchedX is het schema dat alleen de
+ * PATCH-operatie gebruikt. Zonder PatchedX staat X midden onder de operaties. De api en zijn
+ * servers staan bovenaan; wat nergens aan hangt onderaan. De maten zijn geschat (`oasSchatMaat`).
  *
  * @param {{ids: string[], elements: Record<string, any>, edges: {source: string, target: string}[], perRij?: number}} opties
  * @returns {Record<string, {x: number, y: number}>} posities per element-id
  */
 export function oasRijenPosities({ ids, elements, edges, perRij = 5 }) {
+  const X0 = 80, TUSSEN = 60, KOLOM = 150, RIJ = 90, BLOK = 140;
   const idSet = new Set(ids);
-  const uitgaand = new Map();
+  const uitgaand = new Map(), inkomend = new Map();
   for (const e of edges || []) {
-    if (!idSet.has(e.source) || !idSet.has(e.target)) continue;
-    if (!uitgaand.has(e.source)) uitgaand.set(e.source, []);
-    uitgaand.get(e.source).push(e.target);
+    if (!idSet.has(e.source) || !idSet.has(e.target) || e.source === e.target) continue;
+    (uitgaand.get(e.source) || uitgaand.set(e.source, []).get(e.source)).push(e.target);
+    (inkomend.get(e.target) || inkomend.set(e.target, []).get(e.target)).push(e.source);
   }
-  const laag = new Map();
-  let rand = ids.filter((eid) => elements?.[eid]?.elementType === "operatie");
-  rand.forEach((eid) => laag.set(eid, 0));
-  let diepte = 0;
-  while (rand.length) {
-    diepte += 1;
-    const volgende = [];
-    for (const vanId of rand) {
-      for (const doel of uitgaand.get(vanId) || []) {
-        if (!laag.has(doel)) {
-          laag.set(doel, diepte);
-          volgende.push(doel);
-        }
-      }
-    }
-    rand = volgende;
-  }
-  // De api en zijn servers horen bovenaan (rij -1), boven de operaties.
-  for (const eid of ids) {
-    const t = elements?.[eid]?.elementType;
-    if (t === "api" || t === "server") laag.set(eid, -1);
-  }
-  const maxLaag = Math.max(0, ...laag.values());
-  for (const eid of ids) if (!laag.has(eid)) laag.set(eid, maxLaag + 1);
-
-  const perLaag = new Map();
-  for (const eid of ids) {
-    const l = laag.get(eid);
-    if (!perLaag.has(l)) perLaag.set(l, []);
-    perLaag.get(l).push(eid);
-  }
-  const CRUD = { post: 0, get: 1, put: 2, patch: 3, delete: 4 };
-  // Ouders per kind (voor het zwaartepunt van volgende rijen).
-  const inkomend = new Map();
-  for (const e of edges || []) {
-    if (!idSet.has(e.source) || !idSet.has(e.target)) continue;
-    if (!inkomend.has(e.target)) inkomend.set(e.target, []);
-    inkomend.get(e.target).push(e.source);
-  }
+  const el = (id) => elements?.[id];
+  const maat = new Map(ids.map((id) => [id, oasSchatMaat(el(id))]));
+  const naam = (id) => el(id)?.naam || id;
   const posities = {};
-  let y = 60;
-  for (const l of [...perLaag.keys()].sort((a, b) => a - b)) {
-    const groep = perLaag.get(l);
-    if (l === -1) {
-      // api eerst, dan de servers (alfabetisch op url).
-      groep.sort((a, b) => {
-        const ta = elements?.[a]?.elementType === "api" ? 0 : 1;
-        const tb = elements?.[b]?.elementType === "api" ? 0 : 1;
-        if (ta !== tb) return ta - tb;
-        return (elements?.[a]?.naam || a).localeCompare(elements?.[b]?.naam || b);
-      });
-    } else if (l === 0) {
-      groep.sort((a, b) => {
-        const ea = elements?.[a]?.data || {};
-        const eb = elements?.[b]?.data || {};
-        const ra = CRUD[(ea.method || "").toLowerCase()] ?? 9;
-        const rb = CRUD[(eb.method || "").toLowerCase()] ?? 9;
-        if (ra !== rb) return ra - rb;
-        return (ea.pad || a).localeCompare(eb.pad || b);
-      });
-    } else {
-      // Zwaartepunt van de (al geplaatste) ouders: kinderen komen zo
-      // (ongeveer) ónder hun operatie/schema te staan; alfabetisch als
-      // scheidsrechter bij gelijkspel of zonder geplaatste ouder.
-      const zwaartepunt = (eid) => {
-        const xs = (inkomend.get(eid) || [])
-          .map((ouder) => posities[ouder]?.x)
-          .filter((x) => x !== undefined);
-        return xs.length ? xs.reduce((som, x) => som + x, 0) / xs.length : Infinity;
-      };
-      groep.sort((a, b) => {
-        const za = zwaartepunt(a);
-        const zb = zwaartepunt(b);
-        if (za !== zb) return za - zb;
-        return (elements?.[a]?.naam || a).localeCompare(elements?.[b]?.naam || b);
-      });
+  const midden = (id) => posities[id].x + maat.get(id).w / 2;
+  const onder = (lijst) => Math.max(...lijst.map((id) => posities[id].y + maat.get(id).h));
+
+  /** Een rij op hoogte `y`: elk blok zo dicht mogelijk bij zijn gewenste midden, zonder overlap. */
+  const zetRij = (lijst, y, wens) => {
+    const gesorteerd = [...lijst].sort((a, b) => wens(a) - wens(b) || naam(a).localeCompare(naam(b)));
+    let vrij = X0;
+    for (const id of gesorteerd) {
+      const w = maat.get(id).w;
+      const x = Math.max(vrij, Math.round((Number.isFinite(wens(id)) ? wens(id) : vrij + w / 2) - w / 2));
+      posities[id] = { x, y };
+      vrij = x + w + TUSSEN;
     }
-    groep.forEach((eid, i) => {
-      posities[eid] = { x: 80 + (i % perRij) * 320, y: y + Math.floor(i / perRij) * 280 };
-    });
-    y += Math.ceil(groep.length / perRij) * 280 + 40;
+  };
+  const zwaartepunt = (id) => {
+    const xs = (inkomend.get(id) || []).filter((o) => posities[o]).map(midden);
+    return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : Infinity;
+  };
+
+  let y = 60;
+  // De api en zijn servers bovenaan: api eerst, dan de servers op url.
+  const kop = ids.filter((id) => ["api", "server"].includes(el(id)?.elementType))
+    .sort((a, b) => (el(a).elementType === "api" ? 0 : 1) - (el(b).elementType === "api" ? 0 : 1) || naam(a).localeCompare(naam(b)));
+  if (kop.length) {
+    let x = X0;
+    for (const id of kop) { posities[id] = { x, y }; x += maat.get(id).w + KOLOM; }
+    y = onder(kop) + BLOK;
+  }
+
+  const perResource = new Map();
+  for (const id of ids) {
+    if (el(id)?.elementType !== "operatie") continue;
+    const d = el(id).data || {};
+    const sleutel = d.tag || (d.pad || "").split("/").filter(Boolean)[0] || "overig";
+    (perResource.get(sleutel) || perResource.set(sleutel, []).get(sleutel)).push(id);
+  }
+  for (const sleutel of [...perResource.keys()].sort((a, b) => a.localeCompare(b))) {
+    const ops = perResource.get(sleutel).sort((a, b) => crudRang(el(a)) - crudRang(el(b)) || (el(a).data?.pad || a).localeCompare(el(b).data?.pad || b));
+    // De operaties op een rij, met de onderkanten op één lijn: de lijnen vertrekken van één hoogte.
+    const hoogste = Math.max(...ops.map((id) => maat.get(id).h));
+    let x = X0;
+    for (const id of ops) { posities[id] = { x, y: y + hoogste - maat.get(id).h }; x += maat.get(id).w + TUSSEN; }
+    const opsMidden = (X0 + x - TUSSEN) / 2;
+    y += hoogste + RIJ;
+
+    const opSet = new Set(ops);
+    const direct = [...new Set(ops.flatMap((id) => uitgaand.get(id) || []))].filter((id) => !posities[id]);
+    const vanOps = (id) => (inkomend.get(id) || []).filter((o) => opSet.has(o));
+    const hoofd = [...direct].sort((a, b) => new Set(vanOps(b)).size - new Set(vanOps(a)).size || naam(a).length - naam(b).length || naam(a).localeCompare(naam(b)))[0];
+    const patched = direct.find((id) => id !== hoofd && vanOps(id).length && vanOps(id).every((o) => (el(o).data?.method || "").toLowerCase() === "patch"));
+    // Wat alleen een operatie gebruikt (de gepagineerde lijst, een eigen request-schema): eronder.
+    const tussen = direct.filter((id) => id !== hoofd && id !== patched);
+    if (tussen.length) { zetRij(tussen, y, zwaartepunt); y = onder(tussen) + RIJ; }
+
+    let rand = [];
+    if (hoofd && patched) {
+      const doelen = (id) => new Set(uitgaand.get(id) || []);
+      const gedeeld = [...doelen(hoofd)].filter((id) => doelen(patched).has(id) && !posities[id]).sort((a, b) => naam(a).localeCompare(naam(b)));
+      const wG = Math.max(0, ...gedeeld.map((id) => maat.get(id).w));
+      // X onder de operaties die hem gebruiken (zonder de PATCH), PatchedX onder de PATCH; het
+      // gedeelde ertussen. Zo lopen de lijnen naar X niet door PatchedX en omgekeerd.
+      const gebruikers = vanOps(hoofd).filter((o) => !vanOps(patched).includes(o));
+      const wensX = gebruikers.length ? gebruikers.map(midden).reduce((a, b) => a + b, 0) / gebruikers.length : opsMidden;
+      let px = Math.max(X0, Math.round(wensX - maat.get(hoofd).w / 2));
+      posities[hoofd] = { x: px, y };
+      px += maat.get(hoofd).w + KOLOM;
+      let gy = y;
+      for (const id of gedeeld) { posities[id] = { x: px + Math.round((wG - maat.get(id).w) / 2), y: gy }; gy += maat.get(id).h + 40; }
+      if (gedeeld.length) px += wG + KOLOM;
+      const wensP = vanOps(patched).map(midden).reduce((a, b) => a + b, 0) / vanOps(patched).length;
+      posities[patched] = { x: Math.max(px, Math.round(wensP - maat.get(patched).w / 2)), y };
+      rand = [hoofd, ...gedeeld, patched];
+    } else if (hoofd) {
+      posities[hoofd] = { x: Math.max(X0, Math.round(opsMidden - maat.get(hoofd).w / 2)), y };
+      rand = [hoofd];
+    }
+    const blok = [...ops, ...tussen, ...rand];
+    rand = [...tussen, ...rand];
+    // Wat eronder hangt: per $ref-stap een rij, onder zijn ouders.
+    while (rand.length) {
+      const volgende = [...new Set(rand.flatMap((id) => uitgaand.get(id) || []))].filter((id) => !posities[id]);
+      if (!volgende.length) break;
+      zetRij(volgende, onder(blok) + RIJ, zwaartepunt);
+      blok.push(...volgende);
+      rand = volgende;
+    }
+    y = onder(blok) + BLOK;
+  }
+  // Wat nergens aan hangt: onderaan, in rijen.
+  const rest = ids.filter((id) => !posities[id]).sort((a, b) => naam(a).localeCompare(naam(b)));
+  for (let i = 0; i < rest.length; i += perRij) {
+    const rij = rest.slice(i, i + perRij);
+    zetRij(rij, y, () => Infinity);
+    y = onder(rij) + RIJ;
   }
   return posities;
 }
@@ -533,13 +584,7 @@ export const oas31DiagramType = {
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },
     { id: "auto-layout", label: "Auto-layout", acties: "layouts" },
   ],
-  /**
-   * Gelaagde OAS-layout: operaties op rij 0 (bovenaan), daarna per $ref-stap
-   * een rij naar beneden (schemas op afhankelijkheidsafstand); wat nergens
-   * aan hangt komt op de onderste rij. De operatie-rij sorteert van links
-   * naar rechts volgens CRUD (POST, GET, PUT/PATCH, DELETE), daarbinnen op
-   * pad; schema-rijen alfabetisch op naam.
-   */
+  /** De OAS-layout per resource (CRUD-recept): zie `oasRijenPosities`. */
   layouts: [
     {
       id: "oas-lagen",

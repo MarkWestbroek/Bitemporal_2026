@@ -722,6 +722,8 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: ["entiteit"] },
     doel: { elementTypes: ["entiteit"] },
+    // Niets is een soort van zichzelf (M3 naarZichzelf, 06-12): canvas en plan weigeren de lus.
+    naarZichzelf: false,
     edgePresentatie: {
       lijn: "solid",
       kleur: "#475569",
@@ -839,7 +841,8 @@ export const canoniekUmlDiagramType = {
   id: CANONIEK_UML_ID,
   // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (15-11): aard "gegevens" op
   // de typen die data dragen (het type van een BPMN-data-object wijst ernaar); minor.
-  versie: "1.1.0",
+  // 1.1.1 (06-12): een generalisatie loopt niet naar zichzelf (naarZichzelf: false); patch.
+  versie: "1.1.1",
   label: "Canoniek datamodel",
   // Beschrijving: vóór 2026-10-12 het profielveld "description" (de V3-naam) → M3 data.beschrijving; de adapter vertaalt naar V3 `description`.
   oudeBeschrijvingSleutels: ["description"],

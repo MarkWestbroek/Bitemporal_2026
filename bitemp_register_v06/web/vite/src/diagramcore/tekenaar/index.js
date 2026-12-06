@@ -21,6 +21,7 @@
  * `detail: "schets"` geeft de lichte stand (transformatie/sjabloon/schets.js, zeven families;
  * besluit Mark 04-11: die blijft voorlopig).
  */
+import { delenVan, heeftDeelBinnen } from "./delenBinnen.js";
 import { maakPalet } from "../../diagramsvg/thema.js";
 import { breekAf } from "../../diagramsvg/tekstmaat.js";
 import { fnv1a } from "../../diagramsvg/svg.js";
@@ -142,6 +143,14 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
   }
   if (!boxen.size) return { boom: null, viewBox: null, terugval: [] };
 
+  // Een deel in de buik van het geheel (delenBinnen.js): een renderer met `leestDelen` hoort of
+  // er een deel binnen zijn vlak ligt, zoals op het canvas (de ArchiMate-box zet de naam dan boven).
+  const vlakken = [...boxen.values()].filter((b) => b.ref).map((b) => ({ elementId: b.ref.elementId, x: b.x, y: b.y, w: b.w, h: b.h }));
+  for (const b of boxen.values()) {
+    if (!b.ref || !b.renderer?.leestDelen) continue;
+    b.ctx.delenBinnen = heeftDeelBinnen({ x: b.x, y: b.y, w: b.w, h: b.h }, delenVan(b.ref.elementId, elements, typen), vlakken);
+  }
+
   // Lijnen en hun ankers/boxen: dezelfde materialisatie als het canvas, met onze maten.
   const maten = Object.fromEntries([...boxen].map(([id, b]) => [id, { width: b.w, height: b.h }]));
   const gematerialiseerd = materialiseerConnectoren(elements, diagram, typen, maten);
@@ -157,8 +166,9 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
     else boxen.set(n.id, maakBox(null, element, et, n.position, "box"));
   }
 
-  // Tekenvolgorde: achtergrondkaders, dan containers (groot eerst), dan de rest; stabiel op positie.
-  const laag = (b) => (b.et.achtergrond ? 0 : lidConnectoren(b.et).length || b.ctx.shapeType.renderer === "kader" ? 1 : 2);
+  // Tekenvolgorde: achtergrondkaders, dan containers en gehelen met een deel in hun buik (groot
+  // eerst), dan de rest; stabiel op positie.
+  const laag = (b) => (b.et.achtergrond ? 0 : lidConnectoren(b.et).length || b.ctx.shapeType.renderer === "kader" || b.ctx.delenBinnen ? 1 : 2);
   const volgorde = [...boxen.values()].sort((a, b) => laag(a) - laag(b) || (laag(a) < 2 ? b.w * b.h - a.w * a.h : 0) || a.y - b.y || a.x - b.x);
 
   const punten = [];

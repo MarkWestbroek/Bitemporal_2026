@@ -123,3 +123,17 @@ test("blokken-set: effen blok zonder icoon, de laag als licht kader met de naam 
   assert.equal(laag.omtrek.attrs["stroke-dasharray"], undefined, "doorgetrokken");
   assert.equal(laag.ornament, null);
 });
+
+test("box met een deel in de buik: naam bovenaan in een kopstrook, anders in het midden (06-12)", () => {
+  const comp = { id: "applicatie-component", icoon: "am-component", kleur: "#b5ffff", shape: "archimate-box" };
+  const el = { id: "c1", naam: "Organisatie", elementType: "applicatie-component", data: {}, compartimenten: [] };
+  const maat = { w: 400, h: 240 };
+  const leeg = teken("archimate-box", el, comp, { maat });
+  assert.equal(leeg.box.renderer.leestDelen, true);
+  assert.deepEqual([leeg.vak.h, leeg.vak.uitlijning], [240, "midden"]);
+  const vol = teken("archimate-box", el, comp, { maat, delenBinnen: true });
+  assert.deepEqual([vol.vak.y, vol.vak.h, vol.vak.uitlijning], [0, 26, "boven"]);
+  assert.equal(vol.box.renderer.kindervak(vol.box.ctx).y, 26, "de delen onder de naamstrook");
+  // De maat verandert niet: alleen de plek van de naam.
+  assert.deepEqual([vol.box.w, vol.box.h], [400, 240]);
+});

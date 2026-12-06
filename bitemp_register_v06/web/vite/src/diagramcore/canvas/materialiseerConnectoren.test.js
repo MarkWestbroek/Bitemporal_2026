@@ -696,3 +696,18 @@ test("twee relaties tussen hetzelfde paar waaieren uit; een eigen verschuiving w
   const uit2 = materialiseerConnectoren(elements, { ...diagram, lijnen: { r2: { verschuiving: 40 } } }, typen);
   assert.deepEqual([v(uit2, "r1"), v(uit2, "r2")], [undefined, 40]);
 });
+
+test("naar zichzelf (M3 naarZichzelf, 06-12): mag binnen de regels, tenzij het type het uitsluit", () => {
+  const dt = {
+    elementTypes: [
+      { id: "klasse" },
+      { id: "associatie", isConnector: true, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+      { id: "generalisatie", isConnector: true, naarZichzelf: false, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+      { id: "specialisatie", isConnector: true, aard: "specialisatie", bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+    ],
+  };
+  const a = { id: "a", elementType: "klasse" }, b = { id: "b", elementType: "klasse" };
+  assert.deepEqual(vindConnectorTypes(dt, a, a).map((t) => t.id), ["associatie"]);
+  assert.deepEqual(vindConnectorTypes(dt, a, b).map((t) => t.id), ["associatie", "generalisatie", "specialisatie"]);
+  assert.equal(vindConnectorType(dt, a, a, "generalisatie"), null, "gekozen in de taakbalk: de lus wordt geweigerd");
+});

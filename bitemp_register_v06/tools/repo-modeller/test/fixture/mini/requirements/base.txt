@@ -1,0 +1,7 @@
+asgiref==3.8.1
+    # via django
+django==5.2.1
+    # via -r base.in
+django-redis==6.0.0
+mini-extra[a,b]==1.0
+redis==5.0

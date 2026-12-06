@@ -8,11 +8,11 @@
     "vingerafdruk": "5357131f5ada42ad"
   },
   "archimate05": {
-    "versie": "1.1.0",
+    "versie": "1.2.0",
     "vingerafdruk": "ea2ec8eb8c1f0561"
   },
   "archimate4": {
-    "versie": "1.0.0",
+    "versie": "1.1.0",
     "vingerafdruk": "16adb2ebf4dd4c6d"
   },
   "bpmnMotor05": {
@@ -44,7 +44,7 @@
     "vingerafdruk": "4a8e13ff2eeda515"
   },
   "diagram05": {
-    "versie": "1.1.0",
+    "versie": "1.1.1",
     "vingerafdruk": "fb6b8e73498a2f59"
   },
   "dmnDrd05": {
@@ -64,8 +64,8 @@
     "vingerafdruk": "ba9b072565a3062b"
   },
   "m3Profiel05": {
-    "versie": "1.2.0",
-    "vingerafdruk": "c2f1b16c8da6900e"
+    "versie": "1.3.0",
+    "vingerafdruk": "976f6f3eb04738e0"
   },
   "mim05": {
     "versie": "1.1.0",
@@ -80,7 +80,7 @@
     "vingerafdruk": "973c6c9f3ae65209"
   },
   "puurUml05": {
-    "versie": "1.1.1",
+    "versie": "1.1.2",
     "vingerafdruk": "052797212bbb309f"
   },
   "requirements05": {

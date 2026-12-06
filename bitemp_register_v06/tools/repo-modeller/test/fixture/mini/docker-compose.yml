@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:${PG_VERSION:-17}
+  cache:
+    image: redis
+  web:
+    build: .
+    image: voorbeeld/mini:latest
+    environment: &env
+      DB_HOST: db
+      CACHE_DEFAULT: cache:6379/0
+      SECRET_KEY: niet-bewaren
+    ports: ["8000:8000"]
+    depends_on: [db]
+  worker:
+    image: voorbeeld/mini:latest
+    environment: *env
+    command: celery worker
+    depends_on: [web]

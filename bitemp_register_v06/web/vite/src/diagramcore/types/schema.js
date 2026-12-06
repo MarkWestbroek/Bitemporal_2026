@@ -291,6 +291,9 @@
  *   scheidingsteken. Zonder groepen geen scheidingen — zie
  *   diagramcore/taskbar/scheidingen.js
  * @property {boolean} [isConnector]
+ * @property {boolean} [naarZichzelf] - connector: mag de relatie van een element naar hetzelfde
+ *   element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard "specialisatie".
+ *   Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js).
  * @property {string} [aard] - **betekenis** van het type (M3, 2026-10-18; zie
  *   types/layoutStijl.js): wat het ís, niet hoe het getekend wordt. Connector:
  *   "stroom" | "specialisatie" | "realisatie" | "bericht" | "associatie" |
@@ -435,6 +438,11 @@
  *   `ctx.elementen` (levenslijn: activaties uit de berichten). Het canvas geeft zo'n renderer het
  *   levende diagram mee (posities tijdens slepen) en hertekent hem bij elke verplaatsing; een
  *   renderer zonder deze vlag krijgt op het canvas geen diagram
+ * @property {boolean} [leestDelen]         - deze renderer tekent anders als er een deel van het
+ *   element binnen zijn vlak ligt (`ctx.delenBinnen`; tekenaar/delenBinnen.js): de ArchiMate-box
+ *   zet de naam dan bovenaan. Nesting als weergave van een compositie of aggregatie, geen
+ *   lidmaatschap (vgl. `ElementType.containerVoor`). Het canvas volgt alleen de uitkomst
+ *   (ja/nee) en hertekent dus niet bij elke verplaatsing; sinds 06-12
  */
 
 /**

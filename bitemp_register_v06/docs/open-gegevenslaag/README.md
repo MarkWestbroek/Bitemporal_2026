@@ -32,7 +32,9 @@ notities.
 ## Inhoud
 
 Eén diagram, *Open Gegevenslaag — informatiemodel op hoofdlijnen*, met 10 packages, 67 klassen,
-104 associaties en 2 notities. De opstelling is die van de bron, op schaal (×1,45 breed, ×1,25 hoog).
+104 associaties en 2 notities. De opstelling was eerst die van de bron, op schaal (×1,45 breed, ×1,25 hoog).
+Mark heeft haar op 06-12-2026 op app herschikt en de packages naar achteren gezet (z-order −1), omdat de namen
+op de relaties anders onder de packages vielen. Die stand is opgehaald (t/m operatie 227) en is de geldende.
 
 ## Hoe de tekening op UML is afgebeeld
 

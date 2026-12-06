@@ -1,0 +1,11 @@
+{
+  "name": "repo-modeller",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Leidt uit een repo een Omnium-project af: eerst feiten (deterministisch), dan AI-stappen, dan plannen per modeltaal.",
+  "type": "module",
+  "bin": { "repo-modeller": "repo-modeller.mjs" },
+  "scripts": { "test": "node --test test/repo-modeller.test.mjs" },
+  "dependencies": { "yaml": "2.8.1" },
+  "license": "EUPL-1.2"
+}

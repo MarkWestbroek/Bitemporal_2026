@@ -180,6 +180,8 @@ const elementTypes = [
     kort: "«i»",
     shape: "edge",
     isConnector: true,
+    // Een use case sluit zichzelf niet in en breidt zichzelf niet uit (M3 naarZichzelf, 06-12).
+    naarZichzelf: false,
     bron: { elementTypes: ["usecase"] },
     doel: { elementTypes: ["usecase"] },
     properties: [{ key: "voorwaarde", label: "voorwaarde", datatype: "string" }],
@@ -194,6 +196,8 @@ const elementTypes = [
     kort: "«e»",
     shape: "edge",
     isConnector: true,
+    // Een use case sluit zichzelf niet in en breidt zichzelf niet uit (M3 naarZichzelf, 06-12).
+    naarZichzelf: false,
     bron: { elementTypes: ["usecase"] },
     doel: { elementTypes: ["usecase"] },
     properties: [{ key: "voorwaarde", label: "voorwaarde", datatype: "string" }],
