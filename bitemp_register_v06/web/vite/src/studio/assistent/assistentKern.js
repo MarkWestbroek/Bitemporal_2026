@@ -19,6 +19,7 @@
  */
 import { eersteLidConnector } from "../../diagramcore/types/containerVoor.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
+import { magNaarZichzelf } from "../../diagramcore/types/naarZichzelf.js";
 import { LIJNVORMEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 
 /**
@@ -85,6 +86,7 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
         .filter((r) => r.bron.length && r.doel.length),
       ...(eigenschapSleutels(et).length ? { eigenschappen: eigenschapSleutels(et) } : {}),
       ...(wijstNaarOuder(et) ? { naarOuder: true } : {}),
+      ...(magNaarZichzelf(et) ? {} : { nietNaarZichzelf: true }),
     }))
     .filter((c) => c.regels.length);
   const a = descriptor?.assistent || {};
@@ -100,9 +102,9 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
     ...(layouts.length ? { layouts } : {}),
     ...(a.aanwijzingen?.length ? { aanwijzingen: a.aanwijzingen } : {}),
     ...(a.paren ? { paren: a.paren } : {}),
-    // AI-3 (08-11): een verbinding naar zichzelf mag (zelf-aanroep), en dezelfde verbinding tussen
-    // hetzelfde paar mag vaker voorkomen (berichten in een sequence).
-    ...(a.zelfVerbindingen ? { zelfVerbindingen: true } : {}),
+    // AI-3 (08-11): dezelfde verbinding tussen hetzelfde paar mag vaker voorkomen (berichten in
+    // een sequence). Een verbinding naar zichzelf is sinds 06-12 een regel van het connectortype
+    // (`nietNaarZichzelf`, uit M3 `naarZichzelf`), niet meer van de taal.
     ...(a.herhaling ? { herhaling: true } : {}),
   };
 }
@@ -697,6 +699,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const c = los(e.in);
     const s = taalVan.get(e.profielId);
     const ct = c && s && typeIn(s, c.type);
+    // Een element ligt niet in zichzelf.
+    if (c?.nieuw && c.nieuw === e.sleutel) { problemen.push(`"${e.naam}" kan niet in zichzelf liggen; los geplaatst.`); e.in = ""; continue; }
     if (!c || c.profielId !== e.profielId || !ct?.container || (ct.leden && !ct.leden.includes(e.type))) {
       problemen.push(lidFout(e.naam, e.in, e.type, ct, s));
       e.in = "";
@@ -715,7 +719,9 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const s = taalVan.get(bron.profielId);
     const ct = s?.connectoren.find((x) => x.id === c.type);
     if (!ct) { problemen.push(`Relatietype "${c?.type}" bestaat niet in ${s?.naam || bron.profielId}; overgeslagen.`); continue; }
-    if ((bron.nieuw ?? bron.id) === (doel.nieuw ?? doel.id) && !s.zelfVerbindingen) { problemen.push(`${ct.label} van "${bron.naam}" naar zichzelf overgeslagen.`); continue; }
+    // Naar zichzelf: zoals op het canvas, tenzij het connectortype het uitsluit (06-12; tot dan
+    // viel elke zelfrelatie weg, behalve in een taal met `zelfVerbindingen`).
+    if ((bron.nieuw ?? bron.id) === (doel.nieuw ?? doel.id) && ct.nietNaarZichzelf) { problemen.push(`${ct.label} van "${bron.naam}" naar zichzelf kan niet; overgeslagen.`); continue; }
     const paren = s.paren?.[ct.id];
     if (paren) {
       const past = (b, d) => paren.some(([pb, pd]) => pb === b.type && pd === d.type);

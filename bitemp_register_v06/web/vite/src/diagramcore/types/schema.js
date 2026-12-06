@@ -291,6 +291,9 @@
  *   scheidingsteken. Zonder groepen geen scheidingen — zie
  *   diagramcore/taskbar/scheidingen.js
  * @property {boolean} [isConnector]
+ * @property {boolean} [naarZichzelf] - connector: mag de relatie van een element naar hetzelfde
+ *   element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard "specialisatie".
+ *   Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js).
  * @property {string} [aard] - **betekenis** van het type (M3, 2026-10-18; zie
  *   types/layoutStijl.js): wat het ís, niet hoe het getekend wordt. Connector:
  *   "stroom" | "specialisatie" | "realisatie" | "bericht" | "associatie" |

@@ -181,7 +181,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "1.1.1"
+    "puurUml05": "1.1.2"
   },
   "profielen": {
     "puurUml05": {
@@ -627,6 +627,15 @@
                   "data": {
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "naarZichzelf",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "connector: mag de relatie van een element naar hetzelfde element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard \"specialisatie\". Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js)."
                   }
                 },
                 {
@@ -5011,7 +5020,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 727
+                "height": 743
               }
             },
             {

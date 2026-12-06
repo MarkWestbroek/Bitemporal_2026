@@ -153,6 +153,7 @@ export const M3_KLASSEN = [
       e("kort", "string"),
       e("taakbalkGroep", "string"),
       e("isConnector", "boolean"),
+      e("naarZichzelf", "boolean"),
       e("aard", "Aard"),
       e("facetten", "string", "*", { sleutel: "facet-naam" }),
       e("containerVoor", "ElementType", "*"),

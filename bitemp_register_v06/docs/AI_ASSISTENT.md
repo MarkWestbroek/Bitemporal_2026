@@ -229,10 +229,34 @@ maar het MCP-proces draaide nog oudere code. De berichten vielen weg in `control
 tweede verbinding van hetzelfde type tussen hetzelfde paar werd ontdubbeld, en een verbinding naar
 zichzelf overgeslagen. Sindsdien:
 - ontdubbelen gebeurt op type, paar **en naam**;
-- een taal kan in `descriptor.assistent` zeggen dat dezelfde verbinding vaker mag (`herhaling`) en
-  dat een verbinding naar zichzelf mag (`zelfVerbindingen`); sequence doet beide;
+- een taal kan in `descriptor.assistent` zeggen dat dezelfde verbinding vaker mag (`herhaling`);
+  sequence doet dat. De vlag `zelfVerbindingen` uit dezelfde ronde is op 06-12 vervallen, zie hieronder;
 - de MCP zegt welke code hij draait (`codestand.mjs`): in `omnium_wie_ben_ik`, en boven het
   antwoord van `model_wijzigen` als de repo inmiddels verder is. Dan: server herstarten.
+
+## Een relatie naar zichzelf (06-12)
+
+Tot 06-12 sloeg `controleerPlan` elke relatie van een element naar zichzelf over, tenzij de taal
+`assistent.zelfVerbindingen` zette (alleen sequence). Het canvas kende die regel niet: daar mag een
+verbinding zodra de verbindingsregels het brontype en het doeltype toelaten. Een plan was dus
+strenger dan de taal. De repo modeller liep ertegenaan met een associatie van een klasse naar
+zichzelf (bovenliggende eenheid).
+
+De regel stamt uit assistent stap 1b (14-10, "zelf-/dubbele relaties eruit"), toen de assistent
+alleen use case en activity kende; daar is een lus vrijwel altijd een vergissing van het taalmodel.
+Een onderbouwing als taalregel is er nooit geweest, en niets verderop leunt erop: canvas en
+tekenaar tekenen een lus, de layouts en de nesting slaan haar over.
+
+Sindsdien is het één regel van het **connectortype** (M3 `ElementType.naarZichzelf`,
+`diagramcore/types/naarZichzelf.js`), voor het canvas én het plan:
+
+- standaard mag een relatie naar zichzelf, binnen de verbindingsregels;
+- een type met `naarZichzelf: false` mag het niet: generalisatie (puur UML, canoniek), include en
+  extend (use case);
+- een type met aard `specialisatie` mag het standaard niet (ArchiMate, use case).
+
+De samenvatting voor de MCP draagt dit als `nietNaarZichzelf` op de relatie. Een element kan ook
+niet in zichzelf liggen (`in`); dat wordt gemeld en het element komt los te staan.
 
 ## Nog niet
 

@@ -14,7 +14,7 @@ const useCaseDescriptor = {
     { id: "systeem", label: "Systeemkader", containerVoor: "bevat" },
     { id: "notitie", label: "Notitie" },
     { id: "associatie", label: "Associatie", isConnector: true, bron: { elementTypes: ["actor", "usecase"] }, doel: { elementTypes: ["actor", "usecase"] } },
-    { id: "extend", label: "Extend", isConnector: true, bron: { elementTypes: ["usecase"] }, doel: { elementTypes: ["usecase"] }, properties: [{ key: "voorwaarde" }] },
+    { id: "extend", label: "Extend", isConnector: true, naarZichzelf: false, bron: { elementTypes: ["usecase"] }, doel: { elementTypes: ["usecase"] }, properties: [{ key: "voorwaarde" }] },
     { id: "notitielijn", label: "Notitie-lijn", isConnector: true, bron: { elementTypes: ["notitie"] }, doel: { elementTypes: ["actor"] } },
     { id: "bevat", label: "Bevat", isConnector: true, bron: { elementTypes: ["systeem"] }, doel: { elementTypes: ["usecase", "systeem"] } },
   ],
@@ -103,6 +103,42 @@ test("controleerPlan: verzonnen type, actor–actor, zelfrelatie, onbekend id en
   assert.match(p, /onbekende elementen/);
   assert.match(p, /"Leeg" blijft leeg/);
   assert.deepEqual(r.diagrammen.map((d) => d.sleutel), ["d1"]);
+});
+
+test("controleerPlan: een relatie naar zichzelf mag, tenzij het connectortype het uitsluit (06-12)", () => {
+  // Zoals het canvas: de verbindingsregels beslissen; `naarZichzelf: false` en aard "specialisatie" sluiten uit.
+  const uml = profielSamenvatting({
+    id: "puurUml", label: "Puur UML",
+    elementTypes: [
+      { id: "klasse", label: "Klasse" },
+      { id: "package", label: "Package", containerVoor: "bevat" },
+      { id: "associatie", label: "Associatie", isConnector: true, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+      { id: "generalisatie", label: "Generalisatie", isConnector: true, naarZichzelf: false, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+      { id: "specialisatie", label: "Specialisatie", isConnector: true, aard: "specialisatie", bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] } },
+      { id: "bevat", label: "Bevat", isConnector: true, bron: { elementTypes: ["package"] }, doel: { elementTypes: ["klasse", "package"] } },
+    ],
+  }, "puurUml05");
+  assert.deepEqual(uml.connectoren.map((c) => [c.id, !!c.nietNaarZichzelf]), [["associatie", false], ["generalisatie", true], ["specialisatie", true]]);
+  const r = controleerPlan({
+    uitleg: "x",
+    diagrammen: [{ sleutel: "d1", taal: "puurUml05", naam: "Model" }],
+    elementen: [
+      { sleutel: "k1", type: "klasse", naam: "Eenheid", diagram: "d1" },
+      { sleutel: "p1", type: "package", naam: "Kern", diagram: "d1", in: "p1" },
+    ],
+    connectoren: [
+      { type: "associatie", bron: "k1", doel: "k1", naam: "bovenliggend" },
+      { type: "generalisatie", bron: "k1", doel: "k1" },
+      { type: "specialisatie", bron: "k1", doel: "k1" },
+    ],
+  }, [uml], []);
+  assert.deepEqual(r.connectoren.map((c) => c.type), ["associatie"]);
+  assert.deepEqual([r.connectoren[0].bron, r.connectoren[0].doel], [{ nieuw: "k1" }, { nieuw: "k1" }]);
+  const p = r.problemen.join(" | ");
+  assert.match(p, /Generalisatie van "Eenheid" naar zichzelf kan niet/);
+  assert.match(p, /Specialisatie van "Eenheid" naar zichzelf kan niet/);
+  assert.match(p, /"Kern" kan niet in zichzelf liggen/);
+  assert.ok(!r.elementen.find((e) => e.sleutel === "p1").in, "het package staat los");
 });
 
 test("wijziging: relatie tussen bestaande elementen → alleen de connector, geen diagram", () => {
@@ -666,8 +702,7 @@ test("AI-3 (08-11): sequence — zelf-berichten en herhaalde berichten tussen he
       { type: "synchroon", bron: "a", doel: "a", naam: "denk na" },
     ],
   };
-  const met = profielSamenvatting(seq({ zelfVerbindingen: true, herhaling: true }), "sequence05");
-  assert.equal(met.zelfVerbindingen, true);
+  const met = profielSamenvatting(seq({ herhaling: true }), "sequence05");
   const p1 = controleerPlan(plan, [met], []);
   assert.deepEqual(p1.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag", "vraag", "denk na"]);
   assert.deepEqual(p1.problemen, []);
@@ -675,9 +710,9 @@ test("AI-3 (08-11): sequence — zelf-berichten en herhaalde berichten tussen he
   const w = maakWijziging(p1, { mappen: {}, plaatsing: {}, profielen: { sequence05: { elements: {}, diagrams: {} } } }, { mapId: null, samenvattingen: [met], nu: 1 });
   assert.equal(Object.values(w.profielen.sequence05.elements).filter((e) => e.elementType === "synchroon").length, 4);
 
-  // Zonder de aanwijzingen: andere naam blijft, dezelfde naam ontdubbelt, naar zichzelf valt weg.
+  // Zonder `herhaling`: andere naam blijft, dezelfde naam ontdubbelt. Naar zichzelf blijft (06-12).
   const zonder = profielSamenvatting(seq(null), "sequence05");
   const p2 = controleerPlan(plan, [zonder], []);
-  assert.deepEqual(p2.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag"]);
-  assert.match(p2.problemen.join(" "), /naar zichzelf/);
+  assert.deepEqual(p2.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag", "denk na"]);
+  assert.deepEqual(p2.problemen, []);
 });

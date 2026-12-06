@@ -1972,7 +1972,8 @@
        ]
       }
      ],
-     "naarOuder": true
+     "naarOuder": true,
+     "nietNaarZichzelf": true
     },
     {
      "id": "associatie",
@@ -4649,7 +4650,8 @@
       "multipliciteitBron",
       "multipliciteitDoel"
      ],
-     "naarOuder": true
+     "naarOuder": true,
+     "nietNaarZichzelf": true
     },
     {
      "id": "associatie",
@@ -6949,7 +6951,8 @@
        ]
       }
      ],
-     "naarOuder": true
+     "naarOuder": true,
+     "nietNaarZichzelf": true
     },
     {
      "id": "gebruik",
@@ -11451,7 +11454,6 @@
     "Een bericht van een levenslijn naar zichzelf is een zelf-aanroep.",
     "Stel een sequence-diagram niet opnieuw op met `opstelling`: de hoogte van de berichten is de volgorde."
    ],
-   "zelfVerbindingen": true,
    "herhaling": true,
    "layoutStijlen": [],
    "layoutTypen": [
@@ -14931,7 +14933,8 @@
        ]
       }
      ],
-     "naarOuder": true
+     "naarOuder": true,
+     "nietNaarZichzelf": true
     },
     {
      "id": "realisatie",
@@ -15187,7 +15190,8 @@
      ],
      "eigenschappen": [
       "voorwaarde"
-     ]
+     ],
+     "nietNaarZichzelf": true
     },
     {
      "id": "extend",
@@ -15205,7 +15209,8 @@
      ],
      "eigenschappen": [
       "voorwaarde"
-     ]
+     ],
+     "nietNaarZichzelf": true
     },
     {
      "id": "generalisatie",
@@ -15237,7 +15242,8 @@
        ]
       }
      ],
-     "naarOuder": true
+     "naarOuder": true,
+     "nietNaarZichzelf": true
     },
     {
      "id": "realiseert",
