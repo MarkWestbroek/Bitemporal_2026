@@ -42,3 +42,6 @@ replay files/registraties-replay-load-*.json
 
 # AI-proxy: toegangscodes (hashes) en verbruik (handlers/ai_proxy.go)
 data/ai/
+
+# uitvoer van tools/repo-modeller (per repo opnieuw te maken)
+repo-modeller-uit/

@@ -1,0 +1,148 @@
+{
+ "open-organisatie — logisch gegevensmodel (uit de code)": [
+  {
+   "naam": "accounts",
+   "type": "package",
+   "x": 1505.3882064966667,
+   "y": 41.96496757455762,
+   "w": 330,
+   "h": 288
+  },
+  {
+   "naam": "identiteit",
+   "type": "package",
+   "x": 1923.5502277461842,
+   "y": 35.97839263423754,
+   "w": 690,
+   "h": 496
+  },
+  {
+   "naam": "organisatie",
+   "type": "package",
+   "x": 955,
+   "y": 622,
+   "w": 1736,
+   "h": 1253
+  },
+  {
+   "naam": "User (accounts)",
+   "type": "klasse",
+   "x": 1545.3882064966667,
+   "y": 91.96496757455759,
+   "w": 250,
+   "h": 198
+  },
+  {
+   "naam": "Group",
+   "type": "klasse",
+   "x": 1957.7245171004947,
+   "y": 129.67122247690958,
+   "w": 250,
+   "h": 118
+  },
+  {
+   "naam": "User (identiteit)",
+   "type": "klasse",
+   "x": 2296.5975062539947,
+   "y": 120.41798120759051,
+   "w": 250,
+   "h": 178
+  },
+  {
+   "naam": "AttribuutChoices (identiteit)",
+   "type": "enumeratie",
+   "x": 1969.3759383918741,
+   "y": 368.15268198854784,
+   "w": 250,
+   "h": 118
+  },
+  {
+   "naam": "AttribuutMappingConfig",
+   "type": "klasse",
+   "x": 1071.5302236821512,
+   "y": 1709.463202743025,
+   "w": 250,
+   "h": 98
+  },
+  {
+   "naam": "Functie",
+   "type": "klasse",
+   "x": 1948.0495511207723,
+   "y": 1102.2434802354778,
+   "w": 250,
+   "h": 178
+  },
+  {
+   "naam": "FunctieType",
+   "type": "klasse",
+   "x": 1947,
+   "y": 1341.9684809947928,
+   "w": 244,
+   "h": 106
+  },
+  {
+   "naam": "Medewerker",
+   "type": "klasse",
+   "x": 2303.1424242445955,
+   "y": 748.2654532773261,
+   "w": 276,
+   "h": 863
+  },
+  {
+   "naam": "OrganisatorischeEenheid",
+   "type": "klasse",
+   "x": 1057,
+   "y": 751,
+   "w": 203,
+   "h": 862
+  },
+  {
+   "naam": "FunctieTeam",
+   "type": "klasse",
+   "x": 1764.989064898232,
+   "y": 948.6073601147478,
+   "w": 250,
+   "h": 98
+  },
+  {
+   "naam": "OrganisatorischeEenheidFunctie",
+   "type": "klasse",
+   "x": 1471.5026265837673,
+   "y": 1142.9842404973963,
+   "w": 260,
+   "h": 106
+  },
+  {
+   "naam": "Team",
+   "type": "klasse",
+   "x": 1897.4077805099519,
+   "y": 697.5037825156551,
+   "w": 247,
+   "h": 207
+  },
+  {
+   "naam": "Vestiging",
+   "type": "klasse",
+   "x": 1459.5502866524585,
+   "y": 708.1229471348197,
+   "w": 293,
+   "h": 194
+  },
+  {
+   "naam": "AttribuutChoices (organisatie)",
+   "type": "enumeratie",
+   "x": 1414.9477204142636,
+   "y": 1689.3156021054851,
+   "w": 250,
+   "h": 118
+  },
+  {
+   "naam": "GenderIndicator",
+   "type": "enumeratie",
+   "x": 1733.745705747976,
+   "y": 1728.4206017354481,
+   "w": 250,
+   "h": 118
+  }
+ ]
+}

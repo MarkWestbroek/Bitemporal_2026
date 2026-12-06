@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info: { title: Mini API, version: 1.2.0 }
+paths:
+  /notities:
+    get:
+      operationId: notities_list
+      summary: Alle notities.
+      tags: [Notities]
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Notitie' } } } } } }
+    post:
+      operationId: notities_create
+      tags: [Notities]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Notitie' } } } }
+      responses: { '201': { description: gemaakt } }
+components:
+  schemas:
+    Notitie:
+      type: object
+      required: [tekst]
+      properties: { tekst: { type: string }, soort: { $ref: '#/components/schemas/Soort' } }
+    Soort: { type: string, enum: [kort, lang] }
