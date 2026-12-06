@@ -1,0 +1,42 @@
+{
+  "uitleg": "Catalogus van mechanismen voor Django/DRF-repo's: kenmerk in de code → mechanisme. Een kenmerk heeft een soort (waar gekeken wordt) en een patroon (reguliere expressie). Aanvullen mag; de AI-stap F doet voorstellen, een mens neemt ze op. Soorten: basisklasse (externe voorouder van een handler, serializer, gegevensklasse of bouwsteen), toegang / authenticatie / filter (instelling op een handler), decorator en aanroep (in een methode van een handler of serializer), gooit (uitzondering), validatiemethode (validate_* op een serializer), instelling (naam in de settings), middleware en app (regel in MIDDLEWARE / INSTALLED_APPS), pakket (direct pakket in het manifest), module (naam van een eigen module), bouwsteen (aard van een herkende klasse of functie).",
+  "mechanismen": [
+    { "id": "authenticatie", "naam": "Authenticatie", "groep": "Beveiliging", "omschrijving": "Vaststellen wie de aanroeper is.", "kenmerken": [
+      { "soort": "authenticatie", "patroon": "." }, { "soort": "bouwsteen", "patroon": "^authenticatie$" },
+      { "soort": "middleware", "patroon": "Auth" }, { "soort": "app", "patroon": "authtoken|mozilla_django_oidc|django_scim" }, { "soort": "pakket", "patroon": "oidc|maykin-2fa|django-axes" } ] },
+    { "id": "autorisatie", "naam": "Autorisatie", "groep": "Beveiliging", "omschrijving": "Bepalen wat de aanroeper mag.", "kenmerken": [
+      { "soort": "toegang", "patroon": "." }, { "soort": "bouwsteen", "patroon": "^permissie$" }, { "soort": "instelling", "patroon": "DEFAULT_PERMISSION_CLASSES" } ] },
+    { "id": "aanmeldbeveiliging", "naam": "Aanmeldbeveiliging", "groep": "Beveiliging", "omschrijving": "Blokkeren na mislukte pogingen, tweede factor, begrenzen van verzoeken.", "kenmerken": [
+      { "soort": "pakket", "patroon": "^django-axes$|^maykin-2fa$|ratelimit" }, { "soort": "basisklasse", "patroon": "Throttle" }, { "soort": "instelling", "patroon": "^AXES_|THROTTLE" } ] },
+    { "id": "validatie", "naam": "Validatie", "groep": "Gegevens", "omschrijving": "Controleren van invoer voordat ze wordt opgeslagen.", "kenmerken": [
+      { "soort": "validatiemethode", "patroon": "." }, { "soort": "gooit", "patroon": "ValidationError" }, { "soort": "module", "patroon": "\\.validators$" }, { "soort": "aanroep", "patroon": "\\.validators\\.|(^|\\.)validate_\\w+$" } ] },
+    { "id": "filteren", "naam": "Filteren en zoeken", "groep": "Gegevens", "omschrijving": "Een lijst beperken met parameters in de query.", "kenmerken": [
+      { "soort": "filter", "patroon": "." }, { "soort": "bouwsteen", "patroon": "^filter$" } ] },
+    { "id": "pagineren", "naam": "Pagineren", "groep": "Gegevens", "omschrijving": "Lijsten in pagina's teruggeven.", "kenmerken": [
+      { "soort": "instelling", "patroon": "PAGINATION|PAGE_SIZE" }, { "soort": "handler-attribuut", "patroon": "^pagination_class$" } ] },
+    { "id": "transactie", "naam": "Transactiegrens", "groep": "Gegevens", "omschrijving": "Een wijziging slaagt in haar geheel of niet.", "kenmerken": [
+      { "soort": "decorator", "patroon": "transaction\\.atomic" }, { "soort": "aanroep", "patroon": "transaction\\.atomic" }, { "soort": "instelling", "patroon": "ATOMIC_REQUESTS" } ] },
+    { "id": "audit", "naam": "Audit en versiehistorie", "groep": "Gegevens", "omschrijving": "Bijhouden wie wat wanneer heeft gewijzigd.", "kenmerken": [
+      { "soort": "basisklasse", "patroon": "^reversion\\.|RevisionMixin|VersionAdmin|AuditTrail" }, { "soort": "app", "patroon": "^reversion|auditlog|timeline_logger" } ] },
+    { "id": "caching", "naam": "Caching", "groep": "Prestatie", "omschrijving": "Resultaten bewaren om ze niet opnieuw te hoeven berekenen of ophalen.", "kenmerken": [
+      { "soort": "instelling", "patroon": "^CACHES$" }, { "soort": "decorator", "patroon": "cache_page|cached_property|lru_cache" }, { "soort": "aanroep", "patroon": "(^|\\.)cache\\.(get|set|get_or_set)$" }, { "soort": "pakket", "patroon": "^django-redis$" } ] },
+    { "id": "asynchroon", "naam": "Asynchrone taken", "groep": "Prestatie", "omschrijving": "Werk buiten het verzoek om, door een worker.", "kenmerken": [
+      { "soort": "bouwsteen", "patroon": "^taak$" }, { "soort": "module", "patroon": "(^|\\.)celery$|\\.tasks$" }, { "soort": "instelling", "patroon": "^CELERY_" } ] },
+    { "id": "notificaties", "naam": "Notificaties", "groep": "Integratie", "omschrijving": "Wijzigingen publiceren op een kanaal (Notificaties API, CloudEvents).", "kenmerken": [
+      { "soort": "basisklasse", "patroon": "notifications_api_common|Notification\\w*Mixin" }, { "soort": "module", "patroon": "\\.kanalen$" }, { "soort": "app", "patroon": "notifications" } ] },
+    { "id": "provisioning", "naam": "Provisioning (SCIM)", "groep": "Integratie", "omschrijving": "Gebruikers en groepen laten aanleveren door een identiteitsbron.", "kenmerken": [
+      { "soort": "basisklasse", "patroon": "^django_scim\\." }, { "soort": "app", "patroon": "^django_scim$" }, { "soort": "middleware", "patroon": "SCIM" } ] },
+    { "id": "foutformaat", "naam": "Foutformaat", "groep": "Integratie", "omschrijving": "Fouten in een vast formaat teruggeven (problem+json).", "kenmerken": [
+      { "soort": "instelling", "patroon": "EXCEPTION_HANDLER" }, { "soort": "module", "patroon": "\\.renderers$|\\.exception" }, { "soort": "basisklasse", "patroon": "Renderer$" } ] },
+    { "id": "api-documentatie", "naam": "API-documentatie uit de code", "groep": "Integratie", "omschrijving": "De OpenAPI-specificatie wordt uit de code gegenereerd.", "kenmerken": [
+      { "soort": "instelling", "patroon": "^SPECTACULAR_SETTINGS$|SWAGGER_SETTINGS" }, { "soort": "klassedecorator", "patroon": "extend_schema" } ] },
+    { "id": "logging", "naam": "Logging", "groep": "Observatie", "omschrijving": "Gestructureerd vastleggen wat er gebeurt.", "kenmerken": [
+      { "soort": "aanroep", "patroon": "(^|\\.)logger\\.(info|warning|error|exception|debug)$" }, { "soort": "pakket", "patroon": "structlog" }, { "soort": "instelling", "patroon": "^LOGGING$" } ] },
+    { "id": "metrieken", "naam": "Metrieken en tracing", "groep": "Observatie", "omschrijving": "Tellers en traces voor bewaking (OpenTelemetry).", "kenmerken": [
+      { "soort": "module", "patroon": "\\.metrics$" }, { "soort": "aanroep", "patroon": "_counter\\.add$|\\.metrics\\." }, { "soort": "pakket", "patroon": "opentelemetry|maykin-common" } ] },
+    { "id": "foutbewaking", "naam": "Foutbewaking", "groep": "Observatie", "omschrijving": "Fouten doorsturen naar een bewakingsdienst.", "kenmerken": [
+      { "soort": "pakket", "patroon": "^sentry-sdk$|^elastic-apm$" }, { "soort": "instelling", "patroon": "SENTRY|ELASTIC_APM" } ] },
+    { "id": "beheer", "naam": "Beheerscherm", "groep": "Beheer", "omschrijving": "Gegevens beheren via de Django-admin.", "kenmerken": [
+      { "soort": "bouwsteen", "patroon": "^admin$" } ] }
+  ]
+}

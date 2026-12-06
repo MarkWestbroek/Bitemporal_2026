@@ -1618,6 +1618,15 @@ fase 2 een **bewerkbare sandbox**:
   centreren, verdelen — op de selectie via Ctrl-klik — plus alles-op-raster)
   en de **Auto-layout**-taakbalk met de gelaagde plaatsingsstrategie van het
   profiel; ook via menu Diagram (0.5). Iedere layout-actie is één undo-stap.
+  **OAS: het CRUD-recept (2026-12-06, Mark):** de Auto-layout van het OAS-profiel
+  (`oasRijenPosities`, ook gebruikt bij het importeren van een OAS-document) stelt per
+  resource (tag, of het eerste padsegment) een blok op: de operaties op een rij in de volgorde
+  create, retrieve, list, update, partial update, destroy, met de onderkanten op één lijn;
+  het hoofdschema `XXX` eronder, `PatchedXXX` onder de PATCH en wat die twee delen ertussen;
+  de gepagineerde lijst tussen de lijst-operatie en `XXX`. De maat van een blok wordt geschat
+  uit zijn inhoud (`oasSchatMaat`), zodat een operatie met twintig parameters niet over het
+  blok eronder ligt. Dit is een vormregel van de taal (M2); opstellen op betekenis is iets anders
+  (zie het plan van de repo modeller, §15).
   **Verdelen = gelijke tussenruimte** (2026-09-18): de uitersten blijven
   staan en de gaten ertussen worden even groot, ook bij ongelijke breedtes
   (voorheen werden de *linkerranden* gelijk verdeeld, wat bij een brede taak

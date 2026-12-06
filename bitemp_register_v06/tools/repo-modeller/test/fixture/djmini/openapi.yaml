@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info: { title: Winkel API, version: 1.0.0 }
+paths:
+  /artikelen:
+    get: { operationId: artikelen_list, responses: { '200': { description: ok } } }
+    post: { operationId: artikelen_create, responses: { '201': { description: ok } } }
+  /artikelen/{uuid}:
+    delete: { operationId: artikelen_destroy, responses: { '204': { description: ok } } }
+components:
+  schemas:
+    Artikel: { type: object, properties: { naam: { type: string } } }

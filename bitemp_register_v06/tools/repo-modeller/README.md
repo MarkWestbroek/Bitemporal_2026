@@ -1,0 +1,127 @@
+# repo modeller — een Omnium-project afleiden uit een repo
+
+Leest een repo uit en maakt er een Omnium-project van, met een vaste indeling. Eerst feiten
+(deterministisch, met bron per feit), later AI-stappen die alleen feiten ordenen en benoemen.
+Plan en fasen: [`docs/plans/2026-12-06 Repo modeller — … (plan).md`](../../docs/plans/).
+
+**Stand (06-12-2026): fase 0, 1 en het grootste deel van fase 2.** De algemene lezers en de
+herkenner voor Django/DRF, zonder AI. Nog niet: realisaties als sequence-diagram (map 5), de
+database uit de migraties (map 7), en alles met AI (use cases, omschrijvingen, indeling).
+
+Beproefd op [open-organisatie](https://github.com/maykinmedia/open-organisatie) (40 van 40
+API-operaties aan hun handler gekoppeld, 12 gegevensklassen, 18 mechanismen) en op
+[objects-api](https://github.com/maykinmedia/objects-api) (22 van 22, 13 klassen, 12 mechanismen).
+
+```
+node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]      (vanuit bitemp_register_v06/)
+node --test tools/repo-modeller/test/repo-modeller.test.mjs
+node tools/repo-modeller/naar-server.mjs <werkbestand.json> <basis> <token-env> [schrijver …]
+```
+
+Eenmalig `npm install` in deze map (voor `yaml`) en in `web/vite` (de modeltoets gebruikt de
+Studio-code, net als `tools/omnium-mcp`). Voor Python-repo's moet `python` (3.9+) op het pad staan;
+zonder Python slaat de modeller de code over en meldt dat. Een https-URL wordt ondiep opgehaald naar de tijdelijke
+map van het systeem.
+
+Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
+
+| Bestand | Wat |
+|---|---|
+| `feiten.json` | wat is gelezen: knopen en verbanden, elk met `bron` (bestand, regel) |
+| `<naam>.studio-project.json` | het project; in de Studio *Project → Importeer project…* |
+| `rapport.md` | de verantwoording: inventaris, tabellen, wat niet gevonden is |
+
+## Veiligheid
+
+- **De repo wordt alleen gelezen.** Geen install, geen build, geen scripts. Python-code wordt
+  ontleed met `ast.parse` (tekst → boom); er wordt niets geïmporteerd of uitgevoerd, en het hulpscript
+  draait met `python -I`. Git wordt zonder shell
+  aangeroepen; paden buiten de repo en symbolische links worden geweigerd.
+- **Van omgevingsvariabelen bewaren we alleen de naam.** Een waarde in een compose-bestand kan een
+  geheim zijn. Wel bewaard: naar welke andere dienst een waarde wijst.
+
+## Opbouw
+
+| Map | Wat |
+|---|---|
+| `lib/feiten.mjs` | het feitenmodel. Een id is `<soort>:<sleutel>` en hangt alleen van de inhoud af |
+| `lib/repo.mjs` | de repo openen (map of URL), bestanden lezen |
+| `lib/project.mjs` | het project in het geheugen, via `tools/omnium-mcp/model.mjs` (plan → toets → operaties) |
+| `lezers/` | per soort bestand een lezer die feiten toevoegt |
+| `syntax/python_syntax.py` | syntaxsamenvatting per Python-bestand (klassen, basisklassen, attributen, methoden, imports, toekenningen). De vorm is taalonafhankelijk bedoeld: een lezer voor een andere taal kan dezelfde vorm leveren |
+| `herkenners/django.mjs` | Django/DRF: apps, gegevensklassen, serializers, handlers, routes, en welke handler welke API-operatie afhandelt |
+| `herkenners/mechanismen.mjs` + `catalogus/django.json` | mechanismen: kenmerk in de code → mechanisme. De catalogus is een gegevensbestand; aanvullen vraagt geen code |
+| `bouwers/` | per map van het project een bouwer die feiten omzet in een model |
+| `rapport.mjs` | het rapport |
+
+### Lezers
+
+| Lezer | Leest | Feiten |
+|---|---|---|
+| `inventaris` | bestandsboom, licentie, README | `repo` (talen, omvang, commit) |
+| `oas` | `*openapi*`/`*swagger*` `.yaml`/`.json` | `api`, `operatie`, `schema` |
+| `afhankelijkheden` | `requirements/*.in` en `.txt`, `pyproject.toml`, `package.json` | `afhankelijkheid`: direct of meegekomen, eis, vastgezette versie, bereik (runtime of ontwikkel, uit de bestandsnaam) |
+| `uitrol` | `Dockerfile`, `docker-compose*.yml`, `Chart.yaml`, workflows | `image`, `dienst` (rol, image, poorten), `gebruikt`, `wachtOp`, `helmchart`, `workflow` |
+| `documentatie` | `.md`, `.rst` | `document` met koppen en omvang; `diagrambron` |
+
+| `python` | alle `.py` (via `syntax/python_syntax.py`) | `module`, `importeert`; koppelt importnamen aan pakketten uit het manifest |
+
+### Herkenner Django/DRF
+
+Wat een klasse is, volgt uit haar **voorouders**: de keten van basisklassen wordt gevolgd door de
+eigen code heen tot de eerste klasse van buiten (`rest_framework.viewsets.ModelViewSet`,
+`reversion.views.RevisionMixin`). Een instelling op een eigen basisklasse erft mee.
+
+| Feit | Uit |
+|---|---|
+| `app` | `INSTALLED_APPS` (ook `+=` en `X = X + [...]`) en `apps.py` |
+| `gegevensklasse` | klassen die van een Django-model erven: velden (type, verplicht, uniek, uitleg), relaties (`ForeignKey`, `OneToOne`, `ManyToMany`, ook `"self"` en `"app.Model"`), `Meta` |
+| `serializer` | `Meta.model` → gegevensklasse, velden, `validate_*` |
+| `handler` | viewsets en views: gegevensklasse (uit `queryset`), serializer, filter, toegang, authenticatie, eigen methoden met decorators en aanroepen |
+| `route` | de URL-boom vanaf `ROOT_URLCONF`: `path`, `include` (module, lijst, router), `router.register`, geneste routers, f-strings met een instelling |
+| `afgehandeldDoor` | API-operatie → handler met de actie (`list`, `create`, `retrieve`, …, of een eigen `@action`) |
+| `bouwsteen` | admin, filter, middleware, keuzelijst, signaal, taak, … |
+| `mechanisme` + `werktOp` | de catalogus toegepast: validatie, autorisatie, audit, notificaties, caching, … en op welke klasse |
+
+Wat een lezer niet vindt of niet kan lezen, meldt hij (`feiten.meld`); dat staat onderaan het rapport.
+
+### Hoe de feiten op de talen zijn afgebeeld
+
+| Feit | In het project |
+|---|---|
+| OpenAPI-document | map **2 API**: OAS-model via de bestaande adapter (`diagramprofielen/oas31/adapter.js`), één diagram per resource (tag). Het diagram met alles vervalt boven de 30 blokken (niet te lezen; melding in het rapport). De opstelling is het CRUD-recept van het OAS-profiel (`oasRijenPosities`). Id's krijgen een voorvoegsel per API |
+| de repo | **applicatiecomponent** (ArchiMate), map 1 Overzicht |
+| OpenAPI-document | **applicatie-interface**, compositie vanuit de component |
+| eigen dienst in de compose | **node**, in een grouping per image; de grouping realiseert de component |
+| dienst van een ander (database, cache) | **systeemsoftware** |
+| omgevingsvariabele die naar een andere dienst wijst | **bediening**. Gebruiken alle eigen diensten hetzelfde, dan één lijn naar de grouping. De naam zegt waarvoor (database, cache, broker); de variabelen staan in de beschrijving |
+| `depends_on` tussen eigen diensten | **trigger** (startvolgorde, van links naar rechts; wat op hetzelfde wacht staat onder elkaar) |
+| direct runtime-pakket | **systeemsoftware** in een grouping per ecosysteem, map 3 Structuur |
+
+| app | **grouping** met haar onderdelen (pakketten, modules) als applicatiecomponent; `bediening` tussen apps = aantal imports. Lagen op de richting van de imports (wat niets gebruikt onderaan); apps die onderling niet verbonden zijn krijgen een eigen plaat. Een component heeft de maat van zijn figuur (90×64, de naam mag uitsteken) en de onderdelen van een app liggen in een blok dat breder is dan hoog (`kolommenLiggend`, ongeveer 2 : 1). Map 3 Structuur |
+| mechanisme | **applicatiefunctie** in een grouping per soort (beveiliging, gegevens, integratie, …), map 6. De beschrijving noemt de kenmerken met hun bron en de klassen waarop het werkt |
+| gegevensklasse | **klasse** (Puur UML) in een package per app, map 8; velden als attributen, relaties als associaties (rolnaam = veldnaam, kardinaliteit uit `null`), keuzelijsten als enumeratie. Een **compositie** waar de levensloop het zegt (`on_delete=CASCADE`, de enige zulke verwijzing, geen typering; een koppelklasse hoort bij de klasse die haar als `through` noemt); elke relatie noemt het veld, wat er bij verwijderen gebeurt en de bron |
+| serializer → gegevensklasse, en schema met de naam van de serializer | **kruisverband** *komt voort uit* tussen het OAS-schema en de klasse |
+
+Elk element noemt in zijn beschrijving de bron (`Bron: requirements/base.in:9 (vast, uitgelezen)`).
+
+## Bekende beperkingen
+
+- **Wat een bibliotheek doet, staat niet in de repo.** De herkenner weet dat een handler van
+  `NotificationViewSetMixin` erft; wát die mixin doet zegt de catalogus. Basisklassen die de catalogus
+  niet kent staan in het rapport. De bron van de pakketten uitpakken (zonder te installeren) is de
+  volgende stap om de keten verder te volgen.
+- **Velden uit een bibliotheekklasse** (bv. een SCIM-mixin op een model) ontbreken in het
+  gegevensmodel; de klasse noemt wel waarvan ze erft.
+- **De opstelling** van het gegevensmodel is een raster. Opstellen op betekenis (hoofdzaken, wat boven wat hoort) is een AI-stap; zie het plan §15. De apps en de API volgen vaste vormregels.
+- **Compositie is een aanname** over de bedoeling, afgeleid uit `CASCADE`. Aggregatie is uit de code niet af te leiden.
+- **Alleen Django/DRF.** Een andere stapel (Spring, Go) vraagt een eigen syntaxsamenvatting en
+  herkenner; het feitenmodel en de bouwers blijven gelijk.
+
+- **Twee OAS-documenten in één project** delen de modeltaal OAS; de `meta` van het document
+  (info, tags) gaat daarbij niet mee. Tekenen en lezen werkt; terugschrijven naar YAML per document
+  nog niet.
+- **Externe pakketten als systeemsoftware** is een keuze: een bibliotheek is geen zelfstandig
+  inzetbare component. Een eigen specialisatie ("bibliotheek") zou netter zijn.
+- **Go, Maven, Gradle, Cargo:** het manifest wordt gemeld, niet gelezen.
+- **Opnieuw draaien** geeft dezelfde id's. `naar-server.mjs --bijwerken --behoud <deel van de naam>` zet een nieuwe run over een project op de server en laat van de genoemde diagrammen de opstelling staan; ander handwerk (hernoemd, toegevoegd) gaat daarbij nog verloren (fase 6).

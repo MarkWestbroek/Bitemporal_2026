@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { vanOasDocument, naarOasDocument } from "./adapter.js";
-import { oasRijenPosities } from "./index.js";
+import { oasRijenPosities, oasSchatMaat } from "./index.js";
 
 const doc = {
   openapi: "3.1.0",
@@ -498,23 +498,41 @@ test("oasRijenPosities: api en servers staan op de rij bóven de operaties", () 
   assert.ok(pos.op.y < pos.sch.y, "operaties boven de schemas");
 });
 
-test("oasRijenPosities: kinderen sorteren onder hun ouders (zwaartepunt)", () => {
-  const elements = {
-    opA: { id: "opA", elementType: "operatie", naam: "a", data: { method: "POST", pad: "/a" } },
-    opB: { id: "opB", elementType: "operatie", naam: "b", data: { method: "GET", pad: "/b" } },
-    sA: { id: "sA", elementType: "schema", naam: "Zebra", data: {} },
-    sB: { id: "sB", elementType: "schema", naam: "Aap", data: {} },
-  };
+test("oasRijenPosities: het CRUD-recept per resource", () => {
+  const op = (id, method, pad, n = 0) => ({ id, elementType: "operatie", naam: id, data: { method, pad, tag: "Functies" },
+    compartimenten: [{ compartmentType: "parameters", velden: Array.from({ length: n }, (_, i) => ({ naam: `p${i}` })) }] });
+  const sch = (id) => ({ id, elementType: "schema", naam: id, data: {}, compartimenten: [] });
+  const elements = Object.fromEntries([
+    op("destroy", "DELETE", "/functie/{uuid}"), op("partial", "PATCH", "/functie/{uuid}"), op("update", "PUT", "/functie/{uuid}"),
+    op("list", "GET", "/functie", 12), op("retrieve", "GET", "/functie/{uuid}"), op("create", "POST", "/functie"),
+    sch("Functie"), sch("PatchedFunctie"), sch("PaginatedFunctieList"), sch("TeamPeriode"), sch("Genest"),
+    { id: "los", elementType: "schema", naam: "Los", data: {}, compartimenten: [] },
+  ].map((e) => [e.id, e]));
+  const r = (source, target) => ({ source, target });
   const pos = oasRijenPosities({
-    ids: ["opA", "opB", "sA", "sB"],
-    elements,
-    edges: [
-      { source: "opA", target: "sA" },
-      { source: "opB", target: "sB" },
-    ],
+    ids: Object.keys(elements), elements,
+    edges: [r("create", "Functie"), r("retrieve", "Functie"), r("update", "Functie"), r("partial", "Functie"), r("partial", "PatchedFunctie"),
+      r("list", "PaginatedFunctieList"), r("PaginatedFunctieList", "Functie"), r("Functie", "TeamPeriode"), r("PatchedFunctie", "TeamPeriode"), r("TeamPeriode", "Genest")],
   });
-  assert.ok(pos.opA.x < pos.opB.x, "POST links van GET");
-  // alfabetisch zou Aap eerst komen; het ouder-zwaartepunt zet Zebra (kind
-  // van de linker operatie) links van Aap (kind van de rechter operatie)
-  assert.ok(pos.sA.x < pos.sB.x, "kind volgt zijn ouder, niet het alfabet");
+  const volgorde = ["create", "retrieve", "list", "update", "partial", "destroy"];
+  for (let i = 1; i < volgorde.length; i++) assert.ok(pos[volgorde[i - 1]].x < pos[volgorde[i]].x, `${volgorde[i - 1]} links van ${volgorde[i]}`);
+  // De onderkanten van de operaties liggen op één lijn: de hoge lijst-operatie begint dus hoger.
+  assert.ok(pos.list.y < pos.create.y, "de operatie met veel parameters steekt naar boven uit");
+  assert.ok(pos.PaginatedFunctieList.y > pos.create.y && pos.PaginatedFunctieList.y < pos.Functie.y, "de gepagineerde lijst tussen operaties en hoofdschema");
+  assert.equal(pos.Functie.y, pos.PatchedFunctie.y, "X en PatchedX op één hoogte");
+  assert.ok(pos.Functie.x < pos.TeamPeriode.x && pos.TeamPeriode.x < pos.PatchedFunctie.x, "het gedeelde schema ertussen");
+  assert.equal(pos.TeamPeriode.y, pos.Functie.y);
+  assert.ok(pos.Genest.y > pos.TeamPeriode.y, "wat eronder hangt een rij lager");
+  assert.ok(pos.los.y > pos.Genest.y, "wat nergens aan hangt onderaan");
+});
+
+test("oasRijenPosities: zonder PatchedX staat het hoofdschema onder de operaties; blokken overlappen niet", () => {
+  const elements = {
+    a: { id: "a", elementType: "operatie", naam: "a", data: { method: "GET", pad: "/a" }, compartimenten: [{ velden: Array.from({ length: 30 }, (_, i) => ({ naam: `p${i}` })) }] },
+    b: { id: "b", elementType: "operatie", naam: "b", data: { method: "GET", pad: "/b" }, compartimenten: [] },
+    A: { id: "A", elementType: "schema", naam: "A", data: {}, compartimenten: [] },
+  };
+  const pos = oasRijenPosities({ ids: ["a", "b", "A"], elements, edges: [{ source: "a", target: "A" }] });
+  assert.ok(pos.A.y >= pos.a.y + oasSchatMaat(elements.a).h, "het schema begint onder de hoge operatie");
+  assert.ok(pos.b.y > pos.A.y, "de tweede resource is een eigen blok eronder");
 });
