@@ -83,6 +83,12 @@ export const elementTypeVan = ([id, label, kleur, icoon, rond, omschrijving, kor
     // reist mee, en de lagen-layout legt de grouping om zijn leden. Slepen erin legt de eerste
     // (aggregatie), zoals EA.
     ...(id === "grouping" || id === "locatie" ? { containerVoor: ["aggregatie", "compositie"] } : {}),
+    // Een deel in de buik van het geheel (Mark 06-12): een compositie of aggregatie zegt niet
+    // "zit in", dus een gewoon element is geen container. Het deel erbinnen tekenen is een
+    // weergave van de relatie: de lijn verdwijnt (verbergBijNesting), de box zet de naam boven
+    // (vormen.js, leestDelen) en wat binnen het vlak ligt schuift mee bij het verslepen
+    // (sleeptInhoudMee: het gebaar, geen lidmaatschap; de boom verandert niet).
+    ...(id !== "grouping" && id !== "locatie" && id !== "junction" ? { sleeptInhoudMee: true } : {}),
     kleur,
     // Laag als taakbalkgroep: de Maken-balk krijgt een scheidingsteken op
     // elke laaggrens (business | application | technology | motivation).

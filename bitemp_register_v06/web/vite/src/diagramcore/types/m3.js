@@ -471,6 +471,7 @@ export const M3_KLASSEN = [
       op("ondergrens", "p", "Maat", "0..1", { optioneel: true }),
       op("bovengrens", "p", "Maat", "0..1", { optioneel: true }),
       e("leestDiagram", "boolean"),
+      e("leestDelen", "boolean"),
     ],
   },
   {

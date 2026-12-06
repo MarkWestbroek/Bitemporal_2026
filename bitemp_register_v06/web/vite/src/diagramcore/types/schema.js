@@ -438,6 +438,11 @@
  *   `ctx.elementen` (levenslijn: activaties uit de berichten). Het canvas geeft zo'n renderer het
  *   levende diagram mee (posities tijdens slepen) en hertekent hem bij elke verplaatsing; een
  *   renderer zonder deze vlag krijgt op het canvas geen diagram
+ * @property {boolean} [leestDelen]         - deze renderer tekent anders als er een deel van het
+ *   element binnen zijn vlak ligt (`ctx.delenBinnen`; tekenaar/delenBinnen.js): de ArchiMate-box
+ *   zet de naam dan bovenaan. Nesting als weergave van een compositie of aggregatie, geen
+ *   lidmaatschap (vgl. `ElementType.containerVoor`). Het canvas volgt alleen de uitkomst
+ *   (ja/nee) en hertekent dus niet bij elke verplaatsing; sinds 06-12
  */
 
 /**
