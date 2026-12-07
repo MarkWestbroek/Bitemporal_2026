@@ -7,7 +7,8 @@ onder het buitenlabel (STUDIO.md §Lijnvormen).*
 
 > **Stand 06-12:** stap 1–3 en 6 gebouwd op `feat/lijnen-ea` (Mark: scherpe hoeken; Ctrl+klik =
 > haakse bult; bestaande lijnen haaks bij de eerste bewerking). Ook het oortje valt eronder. Stap 4
-> (knikken bewaren na een elementsleep) en stap 5 (rondreis XMI/qea controleren) staan nog open.
+> (knikken bewaren na een elementsleep) en stap 5 (rondreis met EA) gebouwd 07-12; de rondreis
+> loopt ook via EA's XMI 1.1 (`xmi11NaarQea.js`, Marks OrthSquareTestUML.xml).
 
 ## 1. Wat EA doet
 

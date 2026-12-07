@@ -15,6 +15,7 @@ import { losStijlOp, inhoudsregelsVan, naamWeergaveVan, valideerVormBoom, valide
 import { veiligeKleur, tekstOp } from "../../diagramsvg/thema.js";
 import { planInhoud, tekenInhoud } from "./inhoud.js";
 import { meetVoorkomen } from "./maat.js";
+import { zonderZichtbaarheid } from "../model/afgeleid.js";
 import { host } from "./host.js";
 
 /** Lettertype van de tekening (canvas én SVG-uitvoer). */
@@ -95,6 +96,8 @@ export function bouwVoorkomen({ element, elementType, shapeType, renderer, ref =
     if (!element.naam) element = { ...element, naam: info.naam || "diagram" };
   }
   if (verborgen && (element.compartimenten || []).length) element = { ...element, compartimenten: [] };
+  // Zichtbaarheid (+ - # ~) verborgen op dit diagram (Mark 07-12; EA HideQuals).
+  if (diagram?.verbergZichtbaarheid) element = zonderZichtbaarheid(element);
   const parameters = shapeType.parameters || {};
   // Een kadervorm (`kleurAls: "rand"`) neemt de typekleur niet over: alleen een eigen kleur van
   // het element kleurt zijn rand (een ArchiMate-grouping draagt de laagkleur van zijn type, maar

@@ -30,6 +30,10 @@
  * Puur: geen DOM, geen store — testbaar in node.
  */
 import { EA_SCHAAL } from "./qeaHulp.js";
+import { haakseRoute, zijnHaaks } from "../../diagramcore/canvas/haakseLijn.js";
+
+/** Omnium-zijde → EA's EDGE in de lijngeometrie (1 boven, 2 rechts, 3 onder, 4 links). */
+const ZIJDE_EDGE = { top: 1, right: 2, bottom: 3, left: 4 };
 
 /** Omnium elementtype → UML-type in het uml:Model (puur-uml en mim12). */
 const UML_TYPE = {
@@ -112,6 +116,16 @@ function zichtbaarheidXmi(z) {
 function propertyVlaggen(data, kant) {
   const d = data || {};
   const k = (naam) => (kant ? `${kant}${naam[0].toUpperCase()}${naam.slice(1)}` : naam);
+  // Een attribuut: geordend en uniek altijd expliciet. EA vult een ontbrekende waarde niet met de
+  // UML-default in; na import stond er bij elk attribuut {bag} (Mark 07-12, rondreis).
+  if (!kant) {
+    return [
+      ` isOrdered="${d.geordend ? "true" : "false"}"`,
+      ` isUnique="${d.nietUniek ? "false" : "true"}"`,
+      d.alleenLezen ? ' isReadOnly="true"' : "",
+      d.isId || d.identificerend ? ' isID="true"' : "",
+    ].join("");
+  }
   return [
     d[k("geordend")] ? ' isOrdered="true"' : "",
     d[k("nietUniek")] ? ' isUnique="false"' : "",
@@ -131,9 +145,55 @@ function standaardXmi(vid, waarde) {
  * @param {{naam?: string, schaal?: number, exporter?: string}} [opties]
  * @returns {{xml: string, nieuweGuids: Map<string, string>, verslag: {elementen: number, connectoren: number, diagrammen: number, overgeslagen: Record<string, number>}}}
  */
-export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporter = "Omnium Studio" } = {}) {
-  const elements = model.elements || {};
-  const diagrams = model.diagrams || {};
+/**
+ * Geheel en deel in EA's richting (Mark 07-12): EA trekt een aggregatie/compositie van het deel
+ * (bron) naar het geheel (doel), de ruit aan het doel. Omnium (puur-uml, MIM) heeft het geheel als
+ * bron. De lezer draait EA's lijn bij import om (`omgedraaid` in qeaKern); hier draaien we hem
+ * terug, zodat een rondreis dezelfde bron en hetzelfde doel teruggeeft (bijwerken op GUID in EA ziet
+ * anders omgewisselde uiteinden). Gewisseld: source/target, de `bron…`/`doel…`-gegevens en de
+ * knikken op elk diagram. `_geheelAanDoel` zegt de schrijver waar de aggregatie hoort.
+ * @param {Record<string, any>} elements
+ * @param {Record<string, any>} diagrams
+ */
+export function naarEaRichting(elements, diagrams) {
+  const om = new Set(Object.values(elements).filter((c) => c?.source && c?.target && GEHEEL_AAN_BRON[c.elementType]).map((c) => c.id));
+  if (!om.size) return { elements, diagrams };
+  const wissel = (data) => {
+    const uit = {};
+    for (const [k, v] of Object.entries(data || {})) {
+      const m = /^(bron|doel)(.+)$/.exec(k);
+      uit[m ? `${m[1] === "bron" ? "doel" : "bron"}${m[2]}` : k] = v;
+    }
+    // `kardinaliteit` (zonder kant) hoort bij het doel; na het wisselen bij de nieuwe bron.
+    if (data?.kardinaliteit != null && data?.doelKardinaliteit == null) {
+      delete uit.kardinaliteit;
+      uit.bronKardinaliteit = data.kardinaliteit;
+    }
+    return uit;
+  };
+  const nieuweElements = { ...elements };
+  for (const id of om) {
+    const c = elements[id];
+    nieuweElements[id] = { ...c, source: c.target, target: c.source, data: wissel(c.data), _geheelAanDoel: true };
+  }
+  const nieuweDiagrams = {};
+  for (const [did, d] of Object.entries(diagrams)) {
+    if (!d?.lijnen) {
+      nieuweDiagrams[did] = d;
+      continue;
+    }
+    const lijnen = { ...d.lijnen };
+    for (const id of om) if (lijnen[id]?.knikken) lijnen[id] = { ...lijnen[id], knikken: [...lijnen[id].knikken].reverse() };
+    nieuweDiagrams[did] = { ...d, lijnen };
+  }
+  return { elements: nieuweElements, diagrams: nieuweDiagrams };
+}
+
+// `exporter`: EA leest zijn eigen `xmi:Extension` (diagrammen, tags, stijl) alleen als het bestand
+// zegt van Enterprise Architect te komen. Met "Omnium Studio" importeerde EA de klassen maar geen
+// diagram (Mark 07-12, rondreis OrthSquareTestUML). Wie het bestand maakte, staat in een commentaar.
+export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporter = "Enterprise Architect" } = {}) {
+  const { elements, diagrams } = naarEaRichting(model.elements || {}, model.diagrams || {});
   const nieuweGuids = new Map();
   const verslag = { elementen: 0, connectoren: 0, diagrammen: 0, overgeslagen: {} };
   const sla = (soort) => (verslag.overgeslagen[soort] = (verslag.overgeslagen[soort] || 0) + 1);
@@ -234,7 +294,10 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
         return `${inspr}\t<memberEnd xmi:idref="${eid}"/>\n${inspr}\t<ownedEnd xmi:type="uml:Property" xmi:id="${eid}"${rol ? ` name="${esc(rol)}"` : ""} visibility="public" association="${id}" aggregation="${aggregatie}"${propertyVlaggen(d, kant)}><type xmi:idref="${xmiId(typeEl)}"/>${lu}</ownedEnd>`;
       };
       const agg = GEHEEL_AAN_BRON[c.elementType] || "none";
-      // Bron = het geheel (ruit aan de bron): dat uiteinde draagt de aggregatie.
+      // Het uiteinde van het geheel draagt de aggregatie. Na naarEaRichting is dat het doel
+      // (`_geheelAanDoel`, zoals EA); een model dat al zo stond: de bron.
+      const aggDoel = c._geheelAanDoel ? agg : "none";
+      const aggBron = c._geheelAanDoel ? "none" : agg;
       // Navigeerbare uiteinden (UML 2.5.1 §11.5): eigendom van de associatie,
       // dus via navigableOwnedEnd; "doel" leest ook het oude directioneel.
       const navigeerbaar = (kant) =>
@@ -244,8 +307,8 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
         // isDerived op de associatie zelf (UML 2.5.1 §11.5): puur-uml/SysML
         // `afgeleid`, MIM `indicatieAfleidbaar`.
         `${inspr}<packagedElement xmi:type="uml:Association" xmi:id="${id}" name="${esc(c.naam)}" visibility="public"${d.afgeleid || d.indicatieAfleidbaar ? ` isDerived="true"` : ""}${navEnds.length ? ` navigableOwnedEnd="${navEnds.join(" ")}"` : ""}>\n` +
-        `${einde("dst", doel, d.doelKardinaliteit ?? d.kardinaliteit, d.doelRolNaam, "none", "doel")}\n` +
-        `${einde("src", bron, d.bronKardinaliteit, d.bronRolNaam, agg, "bron")}\n${inspr}</packagedElement>\n`
+        `${einde("dst", doel, d.doelKardinaliteit ?? d.kardinaliteit, d.doelRolNaam, aggDoel, "doel")}\n` +
+        `${einde("src", bron, d.bronKardinaliteit, d.bronRolNaam, aggBron, "bron")}\n${inspr}</packagedElement>\n`
       );
     }
     if (c.elementType === "dependency" || c.elementType === "realisatie" || c.elementType === "realiseert") {
@@ -277,9 +340,21 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
     verslag.elementen += 1;
     return `${inspr}<packagedElement xmi:type="uml:Package" xmi:id="${pkId(el)}" name="${esc(el.naam)}" visibility="public">\n${kinderen}${conns}${inspr}</packagedElement>\n`;
   };
-  const wortelInhoud =
-    wortelKinderen.map((k) => (k.elementType === "package" ? umlPakket(k, 3) : umlElement(k, 3))).join("") +
-    (perPakket.get("__wortel__") || []).map((c) => umlConnector(c, 3)).join("");
+  // Eén pakket bovenaan (zo komt een EA-import binnen: het pakket dat je importeerde) wordt zelf de
+  // wortel, met zijn eigen GUID — zoals EA's eigen export van een pakket. Daarvoor kwam er een
+  // pakket "<naam>" omheen met elke export een nieuwe GUID, en maakte EA bij een import mét GUIDs
+  // telkens een nieuw pakket (Mark 07-12, rondreis).
+  const enigPakket =
+    wortelKinderen.length === 1 &&
+    wortelKinderen[0].elementType === "package" &&
+    // Lidmaatschap (bevat) en notitielijnen van het pakket zelf staan niet in het uml:Model.
+    !(perPakket.get("__wortel__") || []).some((c) => c.elementType !== "bevat" && c.elementType !== "notitielijn")
+      ? wortelKinderen[0]
+      : null;
+  const wortelInhoud = enigPakket
+    ? umlPakket(enigPakket, 2)
+    : wortelKinderen.map((k) => (k.elementType === "package" ? umlPakket(k, 3) : umlElement(k, 3))).join("") +
+      (perPakket.get("__wortel__") || []).map((c) => umlConnector(c, 3)).join("");
 
   // ── xmi:Extension ──────────────────────────────────────────────────────
   const tags = (el, eig) => {
@@ -289,22 +364,47 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
     }
     return uit.length ? `\t\t\t\t<tags>\n${uit.join("\n")}\n\t\t\t\t</tags>\n` : "\t\t\t\t<tags/>\n";
   };
+  // De attributen ook in EA's eigen vorm (Extension → element → attributes), zoals EA ze zelf
+  // exporteert: type, afgeleid, dubbelen (`duplicates`), grenzen. Zonder dit blok gaf EA elk
+  // attribuut {bag} (dubbelen toegestaan) zodra het de Extension las (Mark 07-12).
+  const extAttributen = (el) => {
+    const regels = [];
+    for (const comp of el.compartimenten || []) {
+      if (comp.compartmentType !== "attributen") continue;
+      for (const veld of comp.velden || []) {
+        if (veld.fieldType && veld.fieldType !== "attribuut") continue;
+        const vid = `EAID_${guidStaart(guidVan(veld, `${el.id}#${comp.compartmentType}#${veld.naam}`))}`;
+        const d = veld.data || {};
+        const g = grenzen(d.kardinaliteit) || ["1", "1"];
+        const scope = zichtbaarheidXmi(d.zichtbaarheid).replace(/^./, (c) => c.toUpperCase());
+        regels.push(
+          `\t\t\t\t\t<attribute xmi:idref="${vid}" name="${esc(veld.naam)}" scope="${scope}">\n` +
+            `\t\t\t\t\t\t<properties${d.typeLabel ? ` type="${esc(d.typeLabel)}"` : ""} derived="${d.afgeleid || d.indicatieAfleidbaar ? 1 : 0}" collection="false" duplicates="${d.nietUniek ? 1 : 0}" changeability="${d.alleenLezen ? "frozen" : "changeable"}"/>\n` +
+            `\t\t\t\t\t\t<coords ordered="${d.geordend ? 1 : 0}" scale="0"/>\n` +
+            `\t\t\t\t\t\t<bounds lower="${g[0]}" upper="${g[1] === "-1" ? "*" : g[1]}"/>\n` +
+            `\t\t\t\t\t</attribute>\n`
+        );
+      }
+    }
+    return regels.length ? `\t\t\t\t<attributes>\n${regels.join("")}\t\t\t\t</attributes>\n` : "";
+  };
   const extElementen = alle
     .filter((el) => !isConnector(el) && el.elementType !== "bevat" && (UML_TYPE[el.elementType] || el.elementType === "notitie"))
     .map((el) => {
       const id = xmiId(el);
       const t = el.elementType === "notitie" ? "uml:Note" : UML_TYPE[el.elementType];
       const ouder = ouderVan.get(el.id);
-      const pkg = ouder && elements[ouder]?.elementType === "package" ? pkId(elements[ouder]) : wortelId;
+      const pkg = ouder && elements[ouder]?.elementType === "package" ? pkId(elements[ouder]) : enigPakket ? "" : wortelId;
       const stereotype = el.data?.stereotypen?.[0] || MIM_STEREOTYPE[el.elementType] || "";
       // EA Notes ← de M3-beschrijving (MIM: definitie); een notitie schrijft haar tekst.
       const doc = el.elementType === "notitie" ? el.data?.tekst || "" : el.data?.beschrijving || el.data?.definitie || el.data?.notes || "";
       const sType = t.replace("uml:", "");
       return (
         `\t\t\t<element xmi:idref="${id}" xmi:type="${t}"${el.naam ? ` name="${esc(el.naam)}"` : ""} scope="public">\n` +
-        `\t\t\t\t<model package="${pkg}" ea_eleType="${el.elementType === "package" ? "package" : "element"}"/>\n` +
+        `\t\t\t\t<model${pkg ? ` package="${pkg}"` : ""} ea_eleType="${el.elementType === "package" ? "package" : "element"}"/>\n` +
         `\t\t\t\t<properties${doc ? ` documentation="${esc(doc)}"` : ""} isSpecification="false" sType="${sType}" nType="0" scope="public"${stereotype ? ` stereotype="${esc(stereotype)}"` : ""} isAbstract="${el.data?.abstract || el.data?.indicatieAbstract ? "true" : "false"}"/>\n` +
         (el.data?.kleur ? `\t\t\t\t<style appearance="BackColor=${kleurNaarBgr(el.data.kleur)};"/>\n` : "") +
+        extAttributen(el) +
         tags(el, id) +
         `\t\t\t</element>\n`
       );
@@ -328,8 +428,8 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
       const stereotype = d.stereotypen?.[0] || (c.elementType === "externeKoppeling" ? "Externe koppeling" : c.elementType === "gegevensgroep" ? "Gegevensgroep" : "");
       return (
         `\t\t\t<connector xmi:idref="${eaId(c)}"${c.naam ? ` name="${esc(c.naam)}"` : ""}>\n` +
-        `\t\t\t\t<source xmi:idref="${xmiId(bron)}">\n${kant(bron, d.bronRolNaam, d.bronKardinaliteit, agg)}\t\t\t\t</source>\n` +
-        `\t\t\t\t<target xmi:idref="${xmiId(doel)}">\n${kant(doel, d.doelRolNaam, d.doelKardinaliteit ?? d.kardinaliteit, "none")}\t\t\t\t</target>\n` +
+        `\t\t\t\t<source xmi:idref="${xmiId(bron)}">\n${kant(bron, d.bronRolNaam, d.bronKardinaliteit, c._geheelAanDoel ? "none" : agg)}\t\t\t\t</source>\n` +
+        `\t\t\t\t<target xmi:idref="${xmiId(doel)}">\n${kant(doel, d.doelRolNaam, d.doelKardinaliteit ?? d.kardinaliteit, c._geheelAanDoel ? agg : "none")}\t\t\t\t</target>\n` +
         `\t\t\t\t<properties ea_type="${EA_TYPE[c.elementType]}" direction="${d.unidirectioneel ? "Source -&gt; Destination" : "Unspecified"}"${stereotype ? ` stereotype="${esc(stereotype)}"` : ""}/>\n` +
         `\t\t\t\t<labels${d.bronKardinaliteit ? ` lb="${esc(d.bronKardinaliteit)}"` : ""}${c.naam ? ` mt="${esc(c.naam)}"` : ""}${d.doelKardinaliteit ?? d.kardinaliteit ? ` rb="${esc(d.doelKardinaliteit ?? d.kardinaliteit)}"` : ""}/>\n` +
         tags(c, eaId(c)) +
@@ -340,10 +440,12 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
   const extDiagrammen = Object.values(diagrams)
     .map((d) => {
       verslag.diagrammen += 1;
-      const did = `EAID_${guidStaart(guidVan(d, d.id))}`;
+      // De EA-GUID zoals EA hem schreef (d.eaGuid, sinds 07-12): uit het id afgeleid werd hij in
+      // hoofdletters ("47d2" → "47D2"), en of EA bij bijwerken hoofdletters negeert is niet zeker.
+      const did = `EAID_${guidStaart(d.eaGuid || guidVan(d, d.id))}`;
       const nodes = (d.nodes || []).filter((n) => geexporteerd(elements[n.elementId]));
       const eersteOuder = nodes.map((n) => ouderVan.get(n.elementId)).find((o) => o && elements[o]?.elementType === "package");
-      const pkg = eersteOuder ? pkId(elements[eersteOuder]) : wortelId;
+      const pkg = eersteOuder ? pkId(elements[eersteOuder]) : enigPakket ? pkId(enigPakket) : wortelId;
       const nodeRegels = nodes.map((n, i) => {
         const el = elements[n.elementId];
         const w = n.size?.width ?? 160, h = n.size?.height ?? 80;
@@ -351,18 +453,46 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
         return `\t\t\t\t\t<element geometry="Left=${L};Top=${T};Right=${L + Math.round(w / schaal)};Bottom=${T + Math.round(h / schaal)};" subject="${xmiId(el)}" seqno="${nodes.length - i}"${el.data?.kleur ? ` style="BCol=${kleurNaarBgr(el.data.kleur)};"` : ""}/>`;
       });
       const opDiagram = new Set(nodes.map((n) => n.elementId));
+      // Rechthoek per element op dit diagram (zelfde maat als de geometry hierboven), voor de route.
+      const rectVan = (elementId) => {
+        const n = nodes.find((m) => m.elementId === elementId);
+        return n ? { x: n.position.x, y: n.position.y, width: n.size?.width ?? 160, height: n.size?.height ?? 80 } : null;
+      };
+      // Pad naar EA: een hoekige lijn met haakse knikken (Orthogonal Square, haakseLijn.js) krijgt
+      // de route zoals Omnium hem tekent: alleen de waypoints (geen aanhechtpunten op de rand, geen
+      // knikken in een element) en de offsets van de uiteinden tot het midden (SX/SY, EX/EY) met de
+      // zijde (EDGE), zodat EA het eerste en laatste stuk net zo haaks tekent (Mark 07-12, rondreis
+      // OrthSquareTestUML). Andere lijnen: de knikken zoals ze zijn.
+      const eaPad = (lijn, br, dr) => {
+        const knikken = lijn.knikken || [];
+        const route = lijn.vorm === "hoekig" && knikken.length && zijnHaaks(knikken) && br && dr ? haakseRoute({ bronRect: br, doelRect: dr, knikken }) : null;
+        if (!route) return { knikken, eind: "SX=0;SY=0;EX=0;EY=0;EDGE=1;" };
+        const offset = (x, y, zijde, r) => {
+          const verticaal = zijde === "top" || zijde === "bottom";
+          const dx = Math.round((x - (r.x + r.width / 2)) / schaal);
+          const dy = -Math.round((y - (r.y + r.height / 2)) / schaal); // EA: y omhoog
+          return verticaal ? [dx, 0] : [0, dy];
+        };
+        const [sx, sy] = offset(route.sourceX, route.sourceY, route.sourcePosition, br);
+        const [ex, ey] = offset(route.targetX, route.targetY, route.targetPosition, dr);
+        return { knikken: route.knikken, eind: `SX=${sx};SY=${sy};EX=${ex};EY=${ey};EDGE=${ZIJDE_EDGE[route.sourcePosition] || 1};` };
+      };
       const verborgen = new Set(d.verborgenConnectoren || []);
       const lijnRegels = alle
         .filter((c) => isConnector(c) && connectorGeexporteerd(c) && opDiagram.has(c.source) && opDiagram.has(c.target))
         .map((c) => {
           const lijn = { ...(c.data || {}), ...(d.lijnen?.[c.id] || {}) };
-          const pad = (lijn.knikken || []).map((k) => `${Math.round(k.x / schaal)}:${-Math.round(k.y / schaal)}`).join("$");
+          const { knikken, eind } = eaPad(lijn, rectVan(c.source), rectVan(c.target));
+          const pad = knikken.map((k) => `${Math.round(k.x / schaal)}:${-Math.round(k.y / schaal)}`).join("$");
           const stijl = STIJL_VOOR_VORM[lijn.vorm] || "Mode=3;";
-          return `\t\t\t\t\t<element geometry="SX=0;SY=0;EX=0;EY=0;EDGE=1;$LLB=;LLT=;LMT=;LMB=;LRT=;LRB=;IRHS=;ILHS=;Path=${pad ? pad + "$" : ""};" subject="${eaId(c)}" style="${stijl}Color=-1;LWidth=0;Hidden=${verborgen.has(c.id) ? 1 : 0};"/>`;
+          return `\t\t\t\t\t<element geometry="${eind}$LLB=;LLT=;LMT=;LMB=;LRT=;LRB=;IRHS=;ILHS=;Path=${pad ? pad + "$" : ""};" subject="${eaId(c)}" style="${stijl}Color=-1;LWidth=0;Hidden=${verborgen.has(c.id) ? 1 : 0};"/>`;
         });
       return (
         `\t\t\t<diagram xmi:id="${did}">\n\t\t\t\t<model package="${pkg}" owner="${pkg}"/>\n\t\t\t\t<properties name="${esc(d.naam)}" type="Logical"/>\n` +
-        (d.verbergCompartimenten ? `\t\t\t\t<style1 value="HideAtts=1;HideOps=1;"/>\n` : "") +
+        // Zoals EA zelf een diagram schrijft (project, extendedProperties).
+        `\t\t\t\t<project author="Omnium" version="1.0"/>\n` +
+        diagramStijl(d) +
+        `\t\t\t\t<extendedProperties/>\n` +
         `\t\t\t\t<elements>\n${[...nodeRegels, ...lijnRegels].join("\n")}\n\t\t\t\t</elements>\n\t\t\t</diagram>\n`
       );
     })
@@ -370,19 +500,62 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<!-- Gemaakt door Omnium Studio (schrijfXmi.js) in de XMI 2.1-vorm van EA -->\n` +
     `<xmi:XMI xmlns:xmi="http://schema.omg.org/spec/XMI/2.1" xmi:version="2.1" xmlns:uml="http://schema.omg.org/spec/UML/2.1">\n` +
     `\t<xmi:Documentation exporter="${esc(exporter)}" exporterVersion="6.5"/>\n` +
     `\t<uml:Model xmi:type="uml:Model" name="EA_Model" visibility="public">\n` +
-    `\t\t<packagedElement xmi:type="uml:Package" xmi:id="${wortelId}" name="${esc(naam)}" visibility="public">\n` +
-    wortelInhoud +
-    `\t\t</packagedElement>\n\t</uml:Model>\n` +
+    (enigPakket
+      ? wortelInhoud
+      : `\t\t<packagedElement xmi:type="uml:Package" xmi:id="${wortelId}" name="${esc(naam)}" visibility="public">\n` + wortelInhoud + `\t\t</packagedElement>\n`) +
+    `\t</uml:Model>\n` +
     `\t<xmi:Extension extender="Enterprise Architect" extenderID="6.5">\n` +
     `\t\t<elements>\n` +
-    `\t\t\t<element xmi:idref="${wortelId}" xmi:type="uml:Package" name="${esc(naam)}" scope="public">\n\t\t\t\t<model ea_eleType="package"/>\n\t\t\t\t<properties isSpecification="false" sType="Package" nType="0" scope="public"/>\n\t\t\t</element>\n` +
+    (enigPakket
+      ? ""
+      : `\t\t\t<element xmi:idref="${wortelId}" xmi:type="uml:Package" name="${esc(naam)}" scope="public">\n\t\t\t\t<model ea_eleType="package"/>\n\t\t\t\t<properties isSpecification="false" sType="Package" nType="0" scope="public"/>\n\t\t\t</element>\n`) +
     extElementen +
     `\t\t</elements>\n\t\t<connectors>\n${extConnectoren}\t\t</connectors>\n\t\t<primitivetypes/>\n\t\t<diagrams>\n${extDiagrammen}\t\t</diagrams>\n` +
     `\t</xmi:Extension>\n</xmi:XMI>\n`;
   return { xml, nieuweGuids, verslag };
+}
+
+/**
+ * Zet sleutels in een EA-stijlregel (`A=1;B=0;`): bestaande worden overschreven, nieuwe achteraan.
+ * @param {string} regel
+ * @param {Record<string, string>} waarden
+ */
+export function zetStijl(regel, waarden) {
+  const delen = String(regel || "").split(";").filter(Boolean);
+  const gezien = new Set();
+  const uit = delen.map((deel) => {
+    const i = deel.indexOf("=");
+    const k = i > 0 ? deel.slice(0, i) : deel;
+    if (k in waarden) {
+      gezien.add(k);
+      return `${k}=${waarden[k]}`;
+    }
+    return deel;
+  });
+  for (const [k, v] of Object.entries(waarden)) if (!gezien.has(k)) uit.push(`${k}=${v}`);
+  return uit.length ? `${uit.join(";")};` : "";
+}
+
+/**
+ * EA's diagraminstellingen (Mark 07-12): `style1` = PDATA/EAStyle, `style2` = StyleEx, letterlijk
+ * zoals de import ze bewaarde (`diagram.eaStijl`), met daaroverheen wat Omnium zelf beheert:
+ * compartimenten verbergen (HideAtts/HideOps) en zichtbaarheid tonen (HideQuals, "Show Qualifiers and
+ * Visibility Indicators"). Zo gaan ook de EA-schakelaars die Omnium niet kent heen en terug.
+ * @param {any} d - diagram
+ */
+function diagramStijl(d) {
+  const stijl = d.eaStijl || {};
+  const style1 = d.verbergCompartimenten
+    ? zetStijl(stijl.pdata, { HideAtts: "1", HideOps: "1" })
+    : stijl.pdata && /(^|;)HideAtts=1/.test(stijl.pdata)
+      ? zetStijl(stijl.pdata, { HideAtts: "0", HideOps: "0" })
+      : stijl.pdata || "";
+  const style2 = zetStijl(stijl.styleEx, { HideQuals: d.verbergZichtbaarheid ? "1" : "0" });
+  return (style1 ? `\t\t\t\t<style1 value="${esc(style1)}"/>\n` : "") + (style2 ? `\t\t\t\t<style2 value="${esc(style2)}"/>\n` : "");
 }
 
 /** `#rrggbb` → EA BGR-getal. */

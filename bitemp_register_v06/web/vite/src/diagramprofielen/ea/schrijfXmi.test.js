@@ -26,7 +26,10 @@ test("ids komen uit de EA-GUIDs: geen nieuwe GUIDs, elementen en pakketten met E
   assert.ok(xml.includes(`xmi:type="uml:Class" xmi:id="${eaId(et.data.eaGuid)}" name="ElementType"`));
   const pakket = els.find((e) => e.elementType === "package" && e.data.eaGuid);
   assert.ok(xml.includes(`xmi:type="uml:Package" xmi:id="EAPK_${pakket.data.eaGuid.replace(/[{}]/g, "").replace(/-/g, "_")}"`));
-  assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<xmi:XMI xmlns:xmi="http://schema.omg.org/spec/XMI/2.1"'));
+  assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Gemaakt door Omnium Studio'));
+  assert.ok(xml.includes('\n<xmi:XMI xmlns:xmi="http://schema.omg.org/spec/XMI/2.1"'));
+  // EA leest zijn xmi:Extension (diagrammen) alleen bij exporter "Enterprise Architect" (Mark 07-12).
+  assert.ok(xml.includes('<xmi:Documentation exporter="Enterprise Architect"'));
   assert.ok(xml.includes('<xmi:Extension extender="Enterprise Architect"'));
 });
 
@@ -43,10 +46,12 @@ test("klassen, attributen, enumeraties, generalisaties en associaties staan in h
   const assocs = els.filter((e) => ["associatie", "aggregatie", "compositie"].includes(e.elementType));
   assert.equal(tel(/<packagedElement xmi:type="uml:Association"/g), assocs.length);
   assert.equal(tel(/<memberEnd /g), assocs.length * 2);
-  // Compositie: het bron-uiteinde (het geheel) draagt aggregation="composite".
+  // Compositie in EA's richting (Mark 07-12): deel = bron, geheel = doel; het doel-uiteinde (het
+  // geheel) draagt aggregation="composite", net als in EA's eigen export.
   const comp = els.find((e) => e.elementType === "compositie");
   const staart = comp.data.eaGuid.replace(/[{}]/g, "").replace(/-/g, "_").slice(2);
-  assert.ok(xml.includes(`xmi:id="EAID_src${staart}"`) && new RegExp(`xmi:id="EAID_src${staart}"[^>]*aggregation="composite"`).test(xml));
+  assert.ok(xml.includes(`xmi:id="EAID_dst${staart}"`) && new RegExp(`xmi:id="EAID_dst${staart}"[^>]*aggregation="composite"`).test(xml));
+  assert.ok(new RegExp(`xmi:id="EAID_src${staart}"[^>]*aggregation="none"`).test(xml));
   assert.equal(verslag.connectoren, assocs.length + gens.length + els.filter((e) => ["dependency", "realisatie"].includes(e.elementType)).length);
 });
 

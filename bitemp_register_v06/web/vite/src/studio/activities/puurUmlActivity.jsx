@@ -8,7 +8,7 @@ import { IconUML05 } from "../icons";
 import { registreerPuurUml, puurUmlDiagramType, maakElement, operatiesVan } from "../../diagramprofielen/puur-uml/index.js";
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
 import { schrijfXmi } from "../../diagramprofielen/ea/schrijfXmi.js";
-import { importeerQeaAlsPuurUml } from "../../diagramprofielen/ea/importQea.js";
+import { importeerEaAlsPuurUml } from "../../diagramprofielen/ea/importQea.js";
 
 registreerPuurUml();
 
@@ -42,12 +42,15 @@ export default maakDiagramActiviteit({
       },
       bestandsnaam: () => `${"omnium-uml"}.xmi`,
     },
-    /** Sparx EA-repository (.qea = SQLite) → puur-uml, één pakket met deelpakketten. */
+    /**
+     * Sparx EA → puur-uml, één pakket met deelpakketten: een repository (.qea = SQLite) of EA's
+     * XMI 1.1-export (.xml/.xmi, sinds 07-12; xmi11NaarQea.js).
+     */
     importBestand: {
-      label: "Importeer Sparx EA (.qea) — alleen dit profiel, zonder projectboom…",
-      accept: ".qea,.qeax",
+      label: "Importeer Sparx EA (.qea of XMI 1.1) — alleen dit profiel, zonder projectboom…",
+      accept: ".qea,.qeax,.xml,.xmi",
       binair: true,
-      verwerk: (bytes, bestandsnaam) => importeerQeaAlsPuurUml(bytes, bestandsnaam),
+      verwerk: (bytes, bestandsnaam) => importeerEaAlsPuurUml(bytes, bestandsnaam),
     },
   },
 });

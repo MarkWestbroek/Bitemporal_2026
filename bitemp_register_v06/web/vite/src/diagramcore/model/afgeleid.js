@@ -67,3 +67,25 @@ export function veldAanvulling(data, type) {
   for (const [betekenis, tekst] of EIGENSCHAPPEN) if (waardeVan(betekenis) === true) uit.eigenschappen.push(tekst);
   return uit;
 }
+
+/**
+ * Het element zonder zichtbaarheid op zijn velden: voor een diagram met "zichtbaarheid verbergen"
+ * (`diagram.verbergZichtbaarheid`, Mark 07-12; EA "Show Qualifiers and Visibility Indicators" uit,
+ * `HideQuals=1`). Het model houdt de zichtbaarheid; alleen de + - # ~ vóór de naam valt weg.
+ * Gedeeld door het canvas (ElementNode) en de tekenaar (voorkomen.js).
+ * @param {any} element
+ */
+export function zonderZichtbaarheid(element) {
+  if (!element?.compartimenten?.some((c) => (c.velden || []).some((v) => v?.data?.zichtbaarheid))) return element;
+  return {
+    ...element,
+    compartimenten: element.compartimenten.map((c) => ({
+      ...c,
+      velden: (c.velden || []).map((v) => {
+        if (!v?.data?.zichtbaarheid) return v;
+        const { zichtbaarheid, ...rest } = v.data;
+        return { ...v, data: rest };
+      }),
+    })),
+  };
+}

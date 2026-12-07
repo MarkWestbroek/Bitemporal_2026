@@ -67,6 +67,7 @@ import "../tekenaar/basisVormen.js"; // registreert de basis-ShapeTypes en de bi
 import ElementNode from "./ElementNode.jsx";
 import { TekenContext, sjabloonBegrensdeMaat } from "./SjabloonShape.jsx";
 import { stapelVanGehelen } from "../tekenaar/delenBinnen.js";
+import { herrouteerNaVerplaatsing } from "./haakseLijn.js";
 import { InlineNaamContext, isVlakHandle } from "./inlineNaam.js";
 import ConnectorEdge from "./ConnectorEdge.jsx";
 import { weigeringTekst } from "./afbakening.js";
@@ -466,6 +467,9 @@ function CanvasBinnenkant({
             // (`diagram.verbergCompartimenten`, Position-default) met per
             // voorkomen een override: gedaante "kop" = verbergen, "vol" = tonen.
             compartimentenVerborgen: ref.gedaante === "kop" || (!!diagram?.verbergCompartimenten && ref.gedaante !== "vol"),
+            // Zichtbaarheid (+ - # ~) verbergen op dit diagram (Mark 07-12; EA "Show Qualifiers and
+            // Visibility Indicators" uit = HideQuals=1).
+            zichtbaarheidVerborgen: !!diagram?.verbergZichtbaarheid,
             // De bewaarde maat ook als gegeven (sjabloonvormen tekenen op die maat; zie
             // SjabloonShape), naast de wrapper-stijl hierboven.
             size: ref.size && (!ref.gedaante || ref.gedaante === "kop" || ref.gedaante === "vol") ? ref.size : null,
@@ -1094,10 +1098,30 @@ function CanvasBinnenkant({
           }
         }
       }
+      // Orthogonal Square (haakseLijn.js, plan stap 4, Mark 07-12): de bewaarde knikken van de
+      // hoekige lijnen aan de versleepte elementen bijwerken — in dezelfde store-stap (één undo).
+      const verplaatst = new Map();
+      for (const [id, pos] of Object.entries(record)) {
+        const oud = opgeslagen.get(id)?.position;
+        if (oud && (pos.x !== oud.x || pos.y !== oud.y)) verplaatst.set(id, { dx: pos.x - oud.x, dy: pos.y - oud.y });
+      }
+      let lijnPatches = null;
+      if (verplaatst.size) {
+        const huidig = new Map(getNodes().map((k) => [k.id, k]));
+        const rectVoor = (id) => {
+          const k = huidig.get(id);
+          const w = k?.measured?.width, h = k?.measured?.height;
+          if (!k || !w || !h) return null;
+          const pos = record[id] && !isAangehechtRand(k) ? record[id] : absVan(k);
+          return { x: pos.x, y: pos.y, width: w, height: h };
+        };
+        const p = herrouteerNaVerplaatsing({ edges, verplaatst, rectVoor });
+        if (Object.keys(p).length) lijnPatches = p;
+      }
       const ids = Object.keys(record);
-      if (ids.length > 1 && onNodePosities) onNodePosities(record);
-      else if (ids.length === 1 && onNodePositie) onNodePositie(ids[0], record[ids[0]]);
-      else if (ids.length > 1 && onNodePositie) for (const id of ids) onNodePositie(id, record[id]);
+      if (ids.length > 1 && onNodePosities) onNodePosities(record, lijnPatches);
+      else if (ids.length === 1 && onNodePositie) onNodePositie(ids[0], record[ids[0]], lijnPatches);
+      else if (ids.length > 1 && onNodePositie) ids.forEach((id, i) => onNodePositie(id, record[id], i === 0 ? lijnPatches : null));
       // "Slepen ín een package": eindigt een enkele sleep met het middelpunt
       // binnen een container-node (ElementType.containerVoor), meld dat aan
       // de activiteit — die legt de lidmaatschaps-connector of hangt hem om.
@@ -1134,7 +1158,7 @@ function CanvasBinnenkant({
         }
       }
     },
-    [bewerkbaar, onNodePositie, onNodePosities, onContainerDrop, getNodes, lookups, verwerkRandAanhechting, absVan, nesting, diagram, vastgezet]
+    [bewerkbaar, onNodePositie, onNodePosities, onContainerDrop, getNodes, lookups, verwerkRandAanhechting, absVan, nesting, diagram, vastgezet, edges]
   );
   // (handleNodeDragStart/handleNodeDrag hierboven: informeel kader.)
 
