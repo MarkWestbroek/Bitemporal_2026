@@ -1,0 +1,191 @@
+{
+ "plek": [
+  {
+   "klasse": "accounts.User",
+   "plek": "terzijde",
+   "reden": "technisch: gebruikersaccount"
+  },
+  {
+   "klasse": "identiteit.Group",
+   "plek": "boven",
+   "reden": "groepeert: groep boven haar leden (users)"
+  },
+  {
+   "klasse": "identiteit.User",
+   "plek": "onder",
+   "reden": "individueel: gebruiker/account"
+  },
+  {
+   "klasse": "organisatie.AttribuutMappingConfig",
+   "plek": "terzijde",
+   "reden": "technisch: instelling voor attribuutkoppeling"
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "plek": "onder",
+   "reden": "individueel: functie van een medewerker"
+  },
+  {
+   "klasse": "organisatie.FunctieType",
+   "plek": "onder",
+   "reden": "typering: type onder wat het typeert"
+  },
+  {
+   "klasse": "organisatie.Medewerker",
+   "plek": "onder",
+   "reden": "individueel: persoon"
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "plek": "boven",
+   "reden": "groot of groeperend: eenheid boven functies en vestigingen"
+  },
+  {
+   "klasse": "organisatie.Team",
+   "plek": "boven",
+   "reden": "groepeert: team boven de functie"
+  },
+  {
+   "klasse": "organisatie.Vestiging",
+   "plek": "midden",
+   "reden": "locatie: tussen groeperende eenheid en individuele functie"
+  }
+ ],
+ "rang": [
+  {
+   "boven": "organisatie.OrganisatorischeEenheid",
+   "onder": "organisatie.OrganisatorischeEenheid",
+   "reden": "hoofd_organisatorische_eenheid: bovenliggende eenheid boven sub_organisatorische_eenheden"
+  },
+  {
+   "boven": "organisatie.FunctieType",
+   "onder": "organisatie.Functie",
+   "reden": "functie_type typeert de functie"
+  }
+ ],
+ "nadruk": [
+  {
+   "klasse": "organisatie.Functie",
+   "reden": "centrale klasse met veel relaties (type, medewerker, vervanger, teams, eenheden)"
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "reden": "hoofdzaak: groepeert functies en vestigingen en heeft een boomstructuur"
+  },
+  {
+   "klasse": "organisatie.Medewerker",
+   "reden": "vaak verwezen: functies, contactpersoon van eenheid en team, gekoppeld aan user"
+  }
+ ],
+ "relaties": [
+  {
+   "klasse": "identiteit.User",
+   "veld": "groups",
+   "naam": "zit in",
+   "naamTerug": "bevat",
+   "soort": "associatie",
+   "reden": "veel-op-veel tussen user en group",
+   "citaat": "Groups van de user."
+  },
+  {
+   "klasse": "identiteit.User",
+   "veld": "medewerker",
+   "naam": "koppelt aan",
+   "naamTerug": "users",
+   "soort": "associatie",
+   "reden": "verwijzing met SET_NULL",
+   "citaat": "De gekoppelde medewerker (optioneel, wordt automatisch gekoppeld)."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "functie_type",
+   "naam": "is van type",
+   "naamTerug": "functies",
+   "soort": "associatie",
+   "reden": "typering: verwijzing naar FunctieType",
+   "citaat": "Het type functie dat hieraan gekoppeld is."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "medewerker",
+   "naam": "toegewezen aan",
+   "naamTerug": "functies",
+   "soort": "associatie",
+   "reden": "verwijzing met CASCADE",
+   "citaat": "De medewerker die aan deze functie gekoppeld is."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "vervanger",
+   "naam": "vervangt",
+   "naamTerug": "vervangen_functies",
+   "soort": "associatie",
+   "reden": "zelfverwijzing tussen gelijken (vervanger)",
+   "citaat": "Verwijzing naar de functie die deze functie vervangt bij afwezigheid."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "teams",
+   "naam": "zit in",
+   "naamTerug": "functies",
+   "soort": "associatie",
+   "reden": "veel-op-veel via koppelklasse FunctieTeam",
+   "citaat": "Teams van de functie."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "organisatorische_eenheid",
+   "naam": "valt onder",
+   "naamTerug": "functies",
+   "soort": "associatie",
+   "reden": "veel-op-veel via koppelklasse OrganisatorischeEenheidFunctie",
+   "citaat": "Organisatorische eenheden van de functie."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "contactpersoon",
+   "naam": "heeft contactpersoon",
+   "naamTerug": "organisatorische_eenheden_als_contactpersoon",
+   "soort": "associatie",
+   "reden": "verwijzing met SET_NULL",
+   "citaat": "De medewerker die contactpersoon is voor deze organisatorische eenheid."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "vestigingen",
+   "naam": "omvat",
+   "naamTerug": "organisatorische_eenheden",
+   "soort": "associatie",
+   "reden": "veel-op-veel tussen eenheid en vestiging",
+   "citaat": "Vestigingen waaraan de medewerker gekoppeld is."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "hoofd_organisatorische_eenheid",
+   "naam": "valt onder",
+   "naamTerug": "sub_organisatorische_eenheden",
+   "soort": "associatie",
+   "reden": "zelfverwijzing als boom (bovenliggende eenheid)",
+   "citaat": "Optionele bovenliggende organisatorische eenheid."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "contactpersoon",
+   "naam": "heeft contactpersoon",
+   "naamTerug": "teams_als_contactpersoon",
+   "soort": "associatie",
+   "reden": "verwijzing met SET_NULL",
+   "citaat": "De medewerker die contactpersoon is voor dit team."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "vestigingen",
+   "naam": "omvat",
+   "naamTerug": "teams",
+   "soort": "associatie",
+   "reden": "veel-op-veel tussen team en vestiging",
+   "citaat": "Vestigingen waaraan de medewerker gekoppeld is."
+  }
+ ],
+ "bron": "deepseek-flash"
+}

@@ -1,0 +1,233 @@
+// Tests voor AI-stap G (opstelling op betekenis): de toets op de aanwijzingen en de rijen die eruit volgen.
+// Er wordt geen AI-dienst aangeroepen.
+//   node --test tools/repo-modeller/test/opstelling.test.mjs     (vanuit bitemp_register_v06/)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { modelleer } from "../repo-modeller.mjs";
+import { opdrachtOpstelling, toetsAanwijzingen } from "../ai/opstelling.mjs";
+import { niveausVan, rijenUitNiveaus, schudOp, straf } from "../bouwers/opstelling.mjs";
+import { leesJsonAntwoord, vraagJson } from "../ai/aanroep.mjs";
+
+// Een klein feitenmodel: Afdeling, Team (FK afdeling, SET_NULL), Lid (FK team, CASCADE), Soort.
+const veld = (naam, doel, bijVerwijderen, extra = {}) => ({ naam, relatie: { soort: "fk", doel: `gegevensklasse:x.${doel}`, bijVerwijderen, terug: "", via: "" }, ...extra });
+const klasse = (naam, velden = [], doc = "") => ({ id: `gegevensklasse:x.${naam}`, soort: "gegevensklasse", naam, app: "pkg.x", doc, meta: {}, velden });
+const KLASSEN = [
+  klasse("Afdeling"),
+  klasse("Team", [{ naam: "naam" }, veld("afdeling", "Afdeling", "SET_NULL", { leeg: true, uitleg: "Het team is onderdeel van deze afdeling." }), veld("vervanger", "Team", "SET_NULL", { leeg: true })]),
+  klasse("Lid", [veld("team", "Team", "CASCADE")]),
+  klasse("Soort"),
+];
+const feiten = { soort: (s) => (s === "gegevensklasse" ? KLASSEN : []) };
+
+test("opdracht: de feiten en de tips staan erin, en de AI krijgt geen coördinaten te geven", () => {
+  const { systeem, gebruiker } = opdrachtOpstelling(feiten, "proef");
+  assert.ok(systeem.includes("geen coördinaten"));
+  assert.ok(systeem.includes("koppelklasse"));
+  assert.ok(gebruiker.includes('"x.Team"') && gebruiker.includes('"bijVerwijderen": "CASCADE"'));
+});
+
+test("toets rang: onbekende klasse, zichzelf, een kring en een verzonnen verband worden afgekeurd", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ rang: [
+    { boven: "x.Afdeling", onder: "x.Team", reden: "afdeling" },
+    { boven: "x.Team", onder: "x.Lid", reden: "team" },
+    { boven: "x.Lid", onder: "x.Team", reden: "kring" },
+    { boven: "x.Bestaatniet", onder: "x.Team", reden: "x" },
+    { boven: "x.Team", onder: "x.Team", reden: "x" },
+    { boven: "x.Afdeling", onder: "x.Team" },
+    { boven: "x.Afdeling", onder: "x.Soort", reden: "verzonnen: de code kent geen relatie" },
+  ] }, feiten);
+  assert.equal(goed.rang.length, 2);
+  assert.deepEqual(afgekeurd.map((a) => a.waarom), ["sluit een kring met een eerdere aanwijzing", "een van de klassen bestaat niet in de feiten", "een klasse kan niet boven zichzelf staan", "geen reden", "de feiten kennen geen relatie tussen deze twee klassen"]);
+});
+
+test("toets relaties: een deel heeft één geheel", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ relaties: [
+    { klasse: "x.Team", veld: "afdeling", soort: "compositie", geheel: "x.Afdeling", reden: "SET_NULL" },
+    { klasse: "x.Lid", veld: "team", soort: "compositie", geheel: "x.Team", reden: "CASCADE" },
+  ] }, feiten, new Set(["x.Lid|anderveld"]));
+  assert.deepEqual(goed.relaties.map((r) => r.klasse), ["x.Team"]);
+  assert.ok(afgekeurd[0].waarom.includes("is al deel van een ander geheel"));
+});
+
+test("toets nadruk: hooguit een derde van de klassen", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ nadruk: [{ klasse: "x.Afdeling", reden: "a" }, { klasse: "x.Team", reden: "b" }, { klasse: "x.Lid", reden: "c" }] }, feiten);
+  assert.deepEqual(goed.nadruk.map((n) => n.klasse), ["x.Afdeling", "x.Team"]);
+  assert.equal(afgekeurd.length, 1);
+});
+
+test("toets relaties: aggregatie vraagt een feit of een letterlijk citaat; de vaste regel wint", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ relaties: [
+    { klasse: "x.Team", veld: "afdeling", soort: "aggregatie", geheel: "x.Afdeling", naam: "hoort bij", reden: "De tekst zegt het.", citaat: "onderdeel van deze afdeling" },
+    { klasse: "x.Team", veld: "afdeling", soort: "compositie", geheel: "x.Afdeling", reden: "Het voelt als een onderdeel." },
+    { klasse: "x.Team", veld: "afdeling", soort: "aggregatie", geheel: "x.Soort", reden: "SET_NULL" },
+    { klasse: "x.Team", veld: "vervanger", soort: "aggregatie", geheel: "x.Team", reden: "SET_NULL" },
+    { klasse: "x.Lid", veld: "team", soort: "associatie", naamTerug: "heeft als lid", reden: "vast" },
+    { klasse: "x.Team", veld: "naam", naam: "x", reden: "geen relatie" },
+    { klasse: "x.Team", veld: "vervanger", naam: "wordt vervangen door", reden: "veldnaam" },
+  ] }, feiten, new Set(["x.Lid|team"]));
+  assert.deepEqual(goed.relaties.map((r) => [r.klasse, r.veld, r.soort]), [["x.Team", "afdeling", "aggregatie"], ["x.Lid", "team", "vast"], ["x.Team", "vervanger", "associatie"]]);
+  assert.equal(goed.relaties[0].citaat, "onderdeel van deze afdeling");
+  assert.equal(afgekeurd.length, 5);
+  assert.ok(afgekeurd.some((a) => a.waarom.startsWith("de vaste regel zegt compositie")));
+});
+
+test("toets plek: de klasse bestaat en de plek is een van de vier", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ plek: [{ klasse: "x.Afdeling", plek: "boven", reden: "groeperend" }, { klasse: "x.Lid", plek: "ergens", reden: "x" }, { klasse: "x.Nee", plek: "onder", reden: "x" }, { klasse: "x.Afdeling", plek: "onder", reden: "dubbel" }] }, feiten);
+  assert.deepEqual(goed.plek.map((p) => [p.klasse, p.plek]), [["x.Afdeling", "boven"]]);
+  assert.equal(afgekeurd.length, 3);
+});
+
+const K = (id, ...doelen) => ({ id, doelen });
+test("niveausVan: plek geeft boven en onder, de rang duwt omlaag, een tussenklasse staat ertussen", () => {
+  const klassen = [K("afdeling"), K("team"), K("persoon"), K("plaatsing", "persoon", "team"), K("soort"), K("instelling"), K("los", "persoon")];
+  const n = niveausVan(klassen, {
+    plek: [{ klasse: "afdeling", plek: "boven" }, { klasse: "team", plek: "boven" }, { klasse: "persoon", plek: "onder" }, { klasse: "instelling", plek: "terzijde" }],
+    rang: [{ boven: "persoon", onder: "soort" }],
+  }, new Map([["plaatsing", ["persoon", "team"]]]));
+  assert.deepEqual(["afdeling", "team", "plaatsing", "persoon", "soort", "los", "instelling"].map((id) => n.get(id)), [0, 0, 2, 4, 5, 5, 6]);
+  assert.equal(niveausVan(klassen, { plek: [], rang: [] }), null);
+  assert.deepEqual(rijenUitNiveaus(klassen.map((k) => k.id), (id) => n.get(id)).map((r) => r.length), [2, 1, 1, 2, 1]);
+});
+
+test("schudOp: een blok schuift opzij als er een lijn doorheen loopt; de rijen blijven", () => {
+  // a boven, c onder, b ertussen in de middelste rij: de lijn a–c mag niet door b.
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a"], ["b"], ["c"]], { maat, randen: [["a", "c", 1]] });
+  const { a, b, c } = Object.fromEntries(uit.plek);
+  assert.ok(a.y < b.y && b.y < c.y, "boven en onder blijven");
+  assert.equal(a.x, c.x, "a en c recht onder elkaar");
+  assert.notEqual(b.x, a.x, "b is opzij gezet");
+  assert.ok(uit.straf < 100);
+  // De straf telt een lijn door een blok.
+  const recht = new Map([["a", { x: 0, y: 0, w: 200, h: 100 }], ["b", { x: 0, y: 200, w: 200, h: 100 }], ["c", { x: 0, y: 400, w: 200, h: 100 }]]);
+  assert.ok(straf(recht, [["a", "c", 1]]) >= 100);
+});
+
+test("schudOp: wie naar een ander package verwijst, staat aan die kant", () => {
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a", "b", "c"]], { maat, randen: [], buiten: [["c", "links"]] });
+  assert.ok(uit.plek.get("c").x < uit.plek.get("a").x && uit.plek.get("c").x < uit.plek.get("b").x);
+});
+
+test("fixture: met aanwijzingen komen naam en soort in het model, met de herkomst in de beschrijving", async () => {
+  const DJMINI = fileURLToPath(new URL("./fixture/djmini", import.meta.url));
+  const zonder = await modelleer(DJMINI);
+  const klassen = zonder.feiten.soort("gegevensklasse");
+  const k = klassen.find((x) => x.velden.some((v) => v.relatie && v.relatie.doel === x.id));
+  assert.ok(k, "de fixture heeft een verwijzing naar de eigen klasse");
+  const v = k.velden.find((f) => f.relatie && f.relatie.doel === k.id);
+  const id = k.id.replace(/^gegevensklasse:/, "");
+  const run = await modelleer(DJMINI, { aanwijzingen: { bron: "test", relaties: [{ klasse: id, veld: v.naam, naam: "volgt op", reden: "proef" }, { klasse: id, veld: "bestaatniet", naam: "x", reden: "x" }] } });
+  assert.equal(run.aanwijzingen.afgekeurd.length, 1);
+  const rel = Object.values(run.werkbestand.profielen.puurUml05.elements).find((e) => e.naam === "volgt op");
+  assert.ok(rel && rel.source === rel.target);
+  assert.ok(rel.data.beschrijving.includes("Afgeleid (AI, test)"));
+  assert.ok(run.feiten.meldingen.some((m) => JSON.stringify(m).includes("Afgekeurd (relatie)")));
+  // Twee diagrammen met dezelfde elementen: het raster en de opstelling op betekenis; zonder aanwijzingen één.
+  // Zonder plek of rang is er geen opstelling op betekenis, dus één diagram.
+  const dias = (r) => Object.values(r.werkbestand.profielen.puurUml05.diagrams);
+  assert.equal(dias(zonder).length, 1);
+  assert.equal(dias(run).length, 1);
+  const metPlek = await modelleer(DJMINI, { aanwijzingen: { bron: "test", plek: klassen.map((x, i) => ({ klasse: x.id.replace(/^gegevensklasse:/, ""), plek: i ? "onder" : "boven", reden: "proef" })) } });
+  assert.equal(dias(metPlek).length, 2);
+  assert.ok(dias(metPlek).some((d) => d.naam.endsWith("(opstelling AI-stap G)")));
+  assert.deepEqual(dias(metPlek).map((d) => d.nodes.length), [dias(zonder)[0].nodes.length, dias(zonder)[0].nodes.length]);
+});
+
+test("aanroep: JSON uit het antwoord, ook met een codeblok eromheen; de sleutel komt uit de omgeving", async () => {
+  assert.deepEqual(leesJsonAntwoord('```json\n{"rang": []}\n```'), { rang: [] });
+  assert.throws(() => leesJsonAntwoord("geen json"));
+  await assert.rejects(() => vraagJson({ systeem: "", gebruiker: "" }, { sleutelEnv: "REPO_MODELLER_TEST_BESTAAT_NIET" }), /is leeg/);
+  process.env.REPO_MODELLER_TEST_CODE = "proefcode";
+  let gezien = null;
+  const haal = async (url, verzoek) => { gezien = { url, verzoek }; return { ok: true, status: 200, text: async () => JSON.stringify({ model: "proef", usage: { total_tokens: 7 }, choices: [{ message: { content: '{"nadruk": []}' } }] }) }; };
+  const uit = await vraagJson({ systeem: "s", gebruiker: "g" }, { sleutelEnv: "REPO_MODELLER_TEST_CODE", url: "http://proef.invalid/x", haal });
+  delete process.env.REPO_MODELLER_TEST_CODE;
+  assert.deepEqual(uit, { json: { nadruk: [] }, model: "proef", tokens: 7 });
+  assert.equal(gezien.verzoek.headers.Authorization, "Bearer proefcode");
+});
+
+test("routesOmBlokken: een lijn door een blok gaat door de gang eronder; het blok dat niet reikt wordt verlengd", async () => {
+  const { routesOmBlokken, lusKnikken } = await import("../bouwers/opstelling.mjs");
+  // a links, b in het midden, c rechts, op één rij: de lijn a–c loopt door b.
+  const plek = new Map([["a", { x: 0, y: 0, w: 200, h: 100 }], ["b", { x: 400, y: 0, w: 200, h: 100 }], ["c", { x: 800, y: 0, w: 200, h: 100 }]]);
+  const routes = routesOmBlokken(plek, [["a", "c", 1], ["a", "b", 1]], [165]);
+  assert.deepEqual([...routes.keys()], ["a|c"]);
+  assert.deepEqual(routes.get("a|c"), [{ x: 200, y: 165 }, { x: 800, y: 165 }]);
+  assert.equal(plek.get("a").h, 195);
+  assert.equal(plek.get("b").h, 100, "wat doorkruist werd blijft zoals het was");
+  // Een lus is klein en staat rechtsboven; een tweede lus rechtsonder.
+  const lus = lusKnikken({ x: 0, y: 0, w: 300, h: 200 });
+  assert.equal(lus.length, 5);
+  assert.deepEqual([lus[0], lus[4]], [{ x: 300, y: 40 }, { x: 240, y: 0 }]);
+  assert.deepEqual(lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, 1)[0], { x: 300, y: 160 });
+});
+
+test("schuifOmhoog: een blok in een andere kolom komt naast zijn buur te staan, niet een volle rij lager", async () => {
+  const { schuifOmhoog } = await import("../bouwers/opstelling.mjs");
+  const maat = (id) => ({ w: 200, h: id === "groot" ? 300 : 100 });
+  // groot boven; tussen (verbonden met groot) staat in een andere kolom; klein hoort onder tussen.
+  const uit = schuifOmhoog(schudOp([["groot"], ["tussen"], ["klein"]], { maat, randen: [["groot", "tussen", 1], ["tussen", "klein", 1], ["groot", "klein", 1]] }));
+  const { groot, tussen, klein } = Object.fromEntries(uit.plek);
+  assert.ok(tussen.y > groot.y && tussen.y < groot.y + groot.h, "tussen staat naast groot, lager dan zijn bovenkant");
+  assert.ok(klein.y > tussen.y, "boven en onder blijven");
+  assert.ok(uit.hoog < 300 + 130 + 100 + 130 + 100, "compacter dan drie volle rijen");
+});
+
+test("schudOp: twee kolommen wisselen als dat een kruising weghaalt", () => {
+  // a1–a2 en b1–b2 horen recht onder elkaar; per rij staat het al goed, maar c trekt a1 en b2 uit elkaar.
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a1", "b1"], ["b2", "a2"]], { maat, randen: [["a1", "a2", 1], ["b1", "b2", 1]] });
+  const p = Object.fromEntries(uit.plek);
+  assert.equal(p.a1.x, p.a2.x);
+  assert.equal(p.b1.x, p.b2.x);
+});
+
+test("opLijn en bladeren: een keten staat recht onder elkaar, een blad komt rechtsonder naast zijn eigenaar", async () => {
+  const { zetBladeren } = await import("../bouwers/opstelling.mjs");
+  const maat = () => ({ w: 200, h: 100 });
+  // team en ander boven, koppel in het midden, functie onder; ander trekt functie naar zijn kant.
+  const uit = schudOp([["ander", "team"], ["koppel"], ["functie"]], { maat, randen: [["team", "koppel", 1], ["koppel", "functie", 1], ["ander", "functie", 1]], opLijn: [["koppel", "team", "functie"]] });
+  const p = Object.fromEntries(uit.plek);
+  assert.equal(p.team.x, p.koppel.x);
+  assert.equal(p.koppel.x, p.functie.x);
+  zetBladeren(uit, [{ id: "type", eigenaar: "functie" }], maat);
+  const blad = uit.plek.get("type"), f = uit.plek.get("functie");
+  assert.ok(blad.x > f.x + f.w, "rechts van de eigenaar");
+  assert.equal(blad.y + blad.h, f.y + f.h, "onderkanten gelijk");
+});
+
+test("zetLosse: wat geen relaties heeft komt op een rij onder de rest", async () => {
+  const { zetLosse } = await import("../bouwers/opstelling.mjs");
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a"], ["b"]], { maat, randen: [["a", "b", 1]] });
+  const onder = Math.max(...[...uit.plek.values()].map((s) => s.y + s.h));
+  zetLosse(uit, ["los1", "los2"], maat);
+  assert.ok(uit.plek.get("los1").y > onder && uit.plek.get("los2").y === uit.plek.get("los1").y);
+  assert.ok(uit.plek.get("los2").x > uit.plek.get("los1").x + 200);
+});
+
+test("zetTussenklassen en bladeren: de tussenklasse staat recht tussen haar kant en de zuil, onder de lus; het blad zakt eronder en de eigenaar verlengt", async () => {
+  const { zetTussenklassen, zetBladeren, rechteLijnen } = await import("../bouwers/opstelling.mjs");
+  const plek = new Map([
+    ["F", { x: 0, y: 300, w: 200, h: 160 }],
+    ["TK", { x: 400, y: 0, w: 200, h: 60 }],
+    ["Z", { x: 800, y: 0, w: 200, h: 200, eigenH: 200 }],
+  ]);
+  const randen = [["F", "TK", 1], ["TK", "Z", 1], ["F", "B", 1]];
+  const uit = { plek, zuilen: new Map([["Z", "rechts"]]), randen, breed: 1000, hoog: 460 };
+  zetTussenklassen(uit, [["TK", "F", "Z"]], new Set(["F"]));
+  const tk = plek.get("TK"), f = plek.get("F"), z = plek.get("Z");
+  assert.equal(tk.y, 370, "onder de hoek van de lus");
+  assert.ok(tk.y + tk.h / 2 < f.y + f.h, "het midden ligt binnen de hoogte van F");
+  assert.ok(z.y + z.h >= tk.y + tk.h, "de zuil loopt door tot de tussenklasse");
+  zetBladeren(uit, [{ id: "B", eigenaar: "F" }], () => ({ w: 200, h: 80 }));
+  const b = plek.get("B");
+  assert.ok(b.y >= tk.y + tk.h + 40, "het blad staat onder de tussenklasse");
+  assert.equal(plek.get("F").y + plek.get("F").h, b.y + b.h, "de eigenaar is verlengd tot de onderkant van het blad");
+  const routes = rechteLijnen(plek, randen, new Map(), uit.zuilen);
+  const pad = routes.get("F|B");
+  assert.equal(pad[0].y, pad[1].y, "de lijn naar het blad is recht");
+  assert.equal(routes.get("F|TK")[0].y, tk.y + tk.h / 2);
+});

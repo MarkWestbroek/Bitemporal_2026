@@ -75,6 +75,31 @@ export function maakProject(id, naam) {
       });
       await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet: { [dia.id]: { ...dia, nodes } }, wis: [] }] }]);
     },
+    /** Een tweede diagram met dezelfde elementen: een kopie van `vanNaam`, in dezelfde map. Bestaat het al, dan gebeurt er niets. */
+    async kopieerDiagram(profiel, vanNaam, naarNaam) {
+      const proj = await this.lees();
+      const m = proj.profielen[profiel], alle = Object.values(m?.diagrams || {});
+      const dia = alle.find((d) => d.naam === vanNaam);
+      if (!dia || alle.some((d) => d.naam === naarNaam)) return null;
+      const nieuwId = `${dia.id}_2`.slice(0, 80);
+      const sleutel = Object.keys(proj.plaatsing || {}).find((k) => k.endsWith(`::${dia.id}`));
+      await this.voegOpsToe([
+        { store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet: { [nieuwId]: { ...structuredClone(dia), id: nieuwId, naam: naarNaam, lijnen: {} } }, wis: [] }] },
+        ...(sleutel ? [{ store: "structuur", op: "patchStructuur", args: [{ zetPlaatsing: { [sleutel.replace(dia.id, nieuwId)]: proj.plaatsing[sleutel] } }] }] : []),
+      ]);
+      return nieuwId;
+    },
+    /** Zet lijndata (vorm, knikpunten) op relaties van een diagram. `kies(elementen)` geeft { relatie-id: lijndata }. */
+    async zetLijnen(profiel, diagramNaam, kies) {
+      const proj = await this.lees();
+      const m = proj.profielen[profiel];
+      const dia = Object.values(m?.diagrams || {}).find((d) => d.naam === diagramNaam);
+      if (!dia) return 0;
+      const lijnen = kies(m.elements) || {};
+      if (!Object.keys(lijnen).length) return 0;
+      await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet: { [dia.id]: { ...dia, lijnen: { ...(dia.lijnen || {}), ...lijnen } } }, wis: [] }] }]);
+      return Object.keys(lijnen).length;
+    },
     /** Het id van een element, gezocht op naam en type. */
     async idVan(profiel, naam, type) {
       const proj = await this.lees();
@@ -101,7 +126,7 @@ export function maakProject(id, naam) {
       const zet = {};
       for (const t of lijst) {
         const e = alle.find((x) => x.elementType === t.type && naamVan(x.source) === t.bron && naamVan(x.target) === t.doel && !zet[x.id]);
-        if (e) zet[e.id] = { ...e, data: { ...e.data, beschrijving: t.tekst } };
+        if (e) zet[e.id] = { ...e, ...(t.naam ? { naam: t.naam } : {}), data: { ...e.data, beschrijving: t.tekst } };
       }
       if (Object.keys(zet).length) await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchElementen", args: [{ zet, wis: [] }] }]);
       return Object.keys(zet).length;

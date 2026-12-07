@@ -45,6 +45,8 @@ if (schrijvers[0] === "--bijwerken") {
       const stond = new Map((oud.nodes || []).map((n) => [n.elementId, n]));
       d.nodes = d.nodes.map((n) => stond.get(n.elementId) || n);
       d.edges = (oud.edges || []).filter((k) => !k.elementId || m.elements[k.elementId]);
+      // Ook de lijndata (vorm, knikpunten) van relaties die nog bestaan.
+      d.lijnen = Object.fromEntries(Object.entries(oud.lijnen || {}).filter(([id]) => m.elements[id]));
       voorbeeld[d.naam] = d.nodes.map((n) => ({ naam: m.elements[n.elementId]?.naam, type: m.elements[n.elementId]?.elementType, ...n.position, ...(n.size ? { w: n.size.width, h: n.size.height } : {}) }));
       console.log(`opstelling behouden: ${d.naam} (${d.nodes.filter((n) => stond.has(n.elementId)).length} van ${d.nodes.length} blokken)`);
     }
