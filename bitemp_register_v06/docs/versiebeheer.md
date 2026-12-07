@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.57.2`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.58.0`**
+  (2026-12-07: lijnen zoals in EA met Orthogonal Square, labels boven containers, klein oortje, EA XMI 1.1 en rondreis met EA, geheel en deel in UML zoals EA (puurUml05 2.0.0); samen met render 0.6.6), na `studio/v0.57.2`
   (2026-12-05: puur UML toont geen lijn van een package naar een lid dat erbinnen ligt (puurUml05 1.1.1); samen
   met render 0.6.5), na `studio/v0.57.1`
   (2026-12-04: adressen in de beschrijving van een dashboard zijn een link; alleen frontend, render blijft

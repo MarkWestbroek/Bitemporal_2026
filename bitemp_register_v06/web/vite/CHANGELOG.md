@@ -7,7 +7,17 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.58.0] — 2026-12-07
 ### Toegevoegd
+- **ArchiMate: een deel in de buik van het geheel** (06-12, Mark, via CG-DV): ligt een deel (compositie
+  of aggregatie) binnen het vlak van zijn geheel, dan zet het geheel zijn naam bovenaan, ligt het onder
+  zijn delen en schuift mee wat erbinnen ligt. Model en projectboom veranderen niet; alleen grouping en
+  locatie blijven echte containers. ArchiMate 3.2 1.2.0, ArchiMate 4 1.1.0.
+- **Relatie naar zichzelf is een regel van het relatietype** (06-12): een associatie van een klasse
+  naar zichzelf kan nu ook via de assistent en de MCP; een generalisatie, include of extend naar
+  zichzelf kan nergens (M3 `naarZichzelf`).
+- **OAS: Auto-layout volgens het CRUD-recept** per resource (06-12, repo modeller).
 - **Kleiner oortje** (07-12, Mark): een relatie naar zichzelf staat nu als klein oortje bij een hoek,
   op de hoek waar de minste andere lijnen aankomen, in plaats van een grote lus van het midden van de
   bovenkant naar het midden van de rechterkant.
