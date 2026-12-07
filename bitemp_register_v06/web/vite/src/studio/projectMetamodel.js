@@ -150,6 +150,7 @@ export const PROJECT_KLASSEN = [
       deel("compartimenten", "Compartiment", "0..9"),
       e("source", "Element", "0..1", { uitleg: "Bron (connector)." }),
       e("target", "Element", "0..1", { uitleg: "Doel (connector)." }),
+      e("geheelAanDoel", "boolean", "0..1", { uitleg: "Aggregatie/compositie in puur-uml (2.0.0, zoals EA): het deel is de bron, het geheel het doel. Zonder dit merkteken is hij van daarvóór en draait de migratie hem om (puur-uml/geheelDeel.js)." }),
       e("data", "ElementData", "0..1"),
     ],
   },

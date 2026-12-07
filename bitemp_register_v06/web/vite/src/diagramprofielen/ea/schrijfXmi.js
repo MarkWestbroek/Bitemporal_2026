@@ -152,12 +152,17 @@ function standaardXmi(vid, waarde) {
  * terug, zodat een rondreis dezelfde bron en hetzelfde doel teruggeeft (bijwerken op GUID in EA ziet
  * anders omgewisselde uiteinden). Gewisseld: source/target, de `bron…`/`doel…`-gegevens en de
  * knikken op elk diagram. `_geheelAanDoel` zegt de schrijver waar de aggregatie hoort.
+ * Puur-uml staat sinds 2.0.0 zelf al zo (merkteken `geheelAanDoel`, puur-uml/geheelDeel.js): die
+ * lijnen gaan ongewijzigd door, alleen met `_geheelAanDoel` voor de schrijver.
  * @param {Record<string, any>} elements
  * @param {Record<string, any>} diagrams
  */
 export function naarEaRichting(elements, diagrams) {
-  const om = new Set(Object.values(elements).filter((c) => c?.source && c?.target && GEHEEL_AAN_BRON[c.elementType]).map((c) => c.id));
-  if (!om.size) return { elements, diagrams };
+  const geheelDeel = Object.values(elements).filter((c) => c?.source && c?.target && GEHEEL_AAN_BRON[c.elementType]);
+  const al = geheelDeel.filter((c) => c.geheelAanDoel === true);
+  const om = new Set(geheelDeel.filter((c) => c.geheelAanDoel !== true).map((c) => c.id));
+  if (!om.size && !al.length) return { elements, diagrams };
+  if (!om.size) return { elements: { ...elements, ...Object.fromEntries(al.map((c) => [c.id, { ...c, _geheelAanDoel: true }])) }, diagrams };
   const wissel = (data) => {
     const uit = {};
     for (const [k, v] of Object.entries(data || {})) {
@@ -172,6 +177,7 @@ export function naarEaRichting(elements, diagrams) {
     return uit;
   };
   const nieuweElements = { ...elements };
+  for (const c of al) nieuweElements[c.id] = { ...c, _geheelAanDoel: true };
   for (const id of om) {
     const c = elements[id];
     nieuweElements[id] = { ...c, source: c.target, target: c.source, data: wissel(c.data), _geheelAanDoel: true };

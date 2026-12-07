@@ -135,6 +135,8 @@ export function qeaNaarPuurUml(bron, { packageId, diagramTypeId = PUUR_UML_DIAGR
       continue;
     }
     const el = maakConnectorElement(h, c, vertaald);
+    // Al in de richting van puur-uml 2.0.0 (deel = bron): het merkteken, zodat de migratie hem laat.
+    if (vertaald.geheelAanDoel) el.geheelAanDoel = true;
     idVanConnector.set(c.Connector_ID, el.id);
     elements[el.id] = el;
     verslag.connectoren += 1;
@@ -214,10 +216,12 @@ function veldData(rij) {
 }
 
 /**
- * EA-connector → puur-uml-connector. Let op de richting van aggregaties: in
- * EA is Start het deel en End het geheel (ruit aan End); puur-uml tekent de
- * ruit aan de bron, dus bron = geheel (`omgedraaid` draait de knikken mee).
- * @returns {{elementType:string, naam:string, source:string, target:string, data:Record<string,any>, omgedraaid?:boolean}|null}
+ * EA-connector → puur-uml-connector. Aggregaties: in EA is Start het deel en End
+ * het geheel (ruit aan End); puur-uml doet sinds 2.0.0 hetzelfde (deel = bron,
+ * geheel = doel, plan geheel en deel 07-12), dus EA's lijn blijft zoals hij is.
+ * Alleen een EA-lijn met het geheel aan Start draait om (`omgedraaid` draait de
+ * knikken mee).
+ * @returns {{elementType:string, naam:string, source:string, target:string, data:Record<string,any>, omgedraaid?:boolean, geheelAanDoel?:boolean}|null}
  */
 function vertaalConnector(c, bronId, doelId, elements) {
   // Afgeleide associatie (UML isDerived): "/" in de EA-naam of een rol met
@@ -289,7 +293,7 @@ function aggregatie(c, bronId, doelId, naam, geheelAanDoel) {
   const sterk = Number(geheelAanDoel ? c.DestIsAggregate : c.SourceIsAggregate) === 2 || c.SubType === "Strong";
   const geheel = geheelAanDoel ? doelId : bronId;
   const deel = geheelAanDoel ? bronId : doelId;
-  // Kardinaliteiten/rollen volgen de kant: bron (ruit) = geheel.
+  // Kardinaliteiten/rollen volgen de kant: bron = deel, doel (ruit) = geheel.
   const geheelCard = geheelAanDoel ? c.DestCard : c.SourceCard;
   const deelCard = geheelAanDoel ? c.SourceCard : c.DestCard;
   const geheelRol = geheelAanDoel ? c.DestRole : c.SourceRole;
@@ -297,17 +301,18 @@ function aggregatie(c, bronId, doelId, naam, geheelAanDoel) {
   return {
     elementType: sterk ? "compositie" : "aggregatie",
     naam,
-    source: geheel,
-    target: deel,
-    omgedraaid: geheelAanDoel,
+    source: deel,
+    target: geheel,
+    omgedraaid: !geheelAanDoel,
+    geheelAanDoel: true,
     data: {
-      ...(geheelCard ? { bronKardinaliteit: geheelCard } : {}),
-      ...(deelCard ? { doelKardinaliteit: deelCard } : {}),
-      ...(geheelRol ? { bronRolNaam: geheelRol } : {}),
-      ...(deelRol ? { doelRolNaam: deelRol } : {}),
-      // Bron = geheel: haal de rol-eigenschappen van de juiste EA-kant.
-      ...rolEigenschappen(c, geheelAanDoel ? "Dest" : "Source", "bron"),
-      ...rolEigenschappen(c, geheelAanDoel ? "Source" : "Dest", "doel"),
+      ...(deelCard ? { bronKardinaliteit: deelCard } : {}),
+      ...(geheelCard ? { doelKardinaliteit: geheelCard } : {}),
+      ...(deelRol ? { bronRolNaam: deelRol } : {}),
+      ...(geheelRol ? { doelRolNaam: geheelRol } : {}),
+      // Doel = geheel: haal de rol-eigenschappen van de juiste EA-kant.
+      ...rolEigenschappen(c, geheelAanDoel ? "Source" : "Dest", "bron"),
+      ...rolEigenschappen(c, geheelAanDoel ? "Dest" : "Source", "doel"),
     },
   };
 }

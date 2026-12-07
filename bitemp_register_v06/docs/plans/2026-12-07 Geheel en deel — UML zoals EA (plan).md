@@ -72,8 +72,34 @@ Voorstel: CM **niet** in fase 1. Wil je CM toch omdraaien voor de eenheid, dan a
 (ruit en pijlrichting aan de GE-kant tonen) en het model laten zoals het is; dat is een descriptor-
 wijziging zonder migratie. Te beslissen door Mark.
 
-## 5. Vragen aan Mark
+## 5. Besluiten (Mark 07-12)
 
-1. Fase 1 voor puur-uml akkoord? MIM en SysML meenemen nadat ik de EA-voorbeelden heb nagelopen?
-2. CM: laten zoals het is, alleen de tekening omdraaien, of ook het model (met migratie van alle CM-
-   projecten)?
+1. **Fase 1 alleen puur-uml.** MIM en SysML later, als aparte stap, na controle met een EA-voorbeeld.
+2. **CM blijft zoals het is** (ENT → GE, ruit aan de bron); geen tekening omdraaien, geen migratie.
+3. **Migratie bij het openen**, ook voor projecten op de server (app, pf), zodra iemand ze in de
+   nieuwe Studio opent. Mark: "Dit kan worden gedetecteerd via de profielversie toch?" — zie §6.
+
+## 6. Gebouwd (fase 1, 07-12)
+
+- **Waarom een merkteken naast de profielversie.** De versie (2.0.0, major) staat in het werkbestand
+  (`profielVersies`) en laat een oudere Studio waarschuwen. Maar ze reist niet mee in de operaties
+  naar de server (die dragen alleen `elements` en `diagrams`), en de render-service krijgt haar niet.
+  Een tweede client zou dan een oude snapshot plus de omdraai-operaties laden en alles nog eens
+  omdraaien. Daarom draagt elke aggregatie/compositie in de nieuwe richting `geheelAanDoel: true`,
+  en draait de migratie alleen om wat dat mist. Idempotent, en het merkteken gaat in dezelfde
+  operatie mee als het omdraaien.
+- **Code:** `puur-uml/geheelDeel.js` (migratie, merkteken, `spiegelLijn`, `telOudeRichting`),
+  descriptor puur-uml 2.0.0 (`markerEnd`, `ouderAanDoel`, hiërarchie omgekeerd, hooks), M3
+  `ouderAanDoel` (profiel-ontwerp 1.4.0), DiagramType-hook `nieuwElement` in de store, ruit aan het
+  einde in canvas en tekenaar, omhangen met een omgekeerde hiërarchie, EA-import zonder omdraaien,
+  export laat gemerkte lijnen staan, assistent/MCP (`deelNaarGeheel`, merkteken in `wijziging.js`),
+  metamodel-generator in de nieuwe richting.
+- **Tests:** `geheelDeel.test.js` (7), EA-tests bijgewerkt, e2e `90-studio-geheel-deel-uml`.
+- **Bekend:** zolang een oudere Studio open staat (vóór herladen) kan die een compositie in de oude
+  richting toevoegen die de nieuwe Studio als nieuw ziet. Na uitrol en herladen speelt dat niet.
+  De repo-modeller maakt nog de oude richting zonder merkteken; die draait gewoon om.
+
+## 7. Nog open
+
+- MIM en SysML (fase 1b): nagaan met een EA-voorbeeld (.qea), dan zelfde aanpak.
+- Een droge run op app (alleen lezen): hoeveel composities per project omdraaien (`telOudeRichting`).

@@ -10596,6 +10596,7 @@
       "m3:kort",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
+      "m3:ouderAanDoel",
       "m3:aard",
       "m3:facetten",
       "m3:containerVoor",
@@ -10766,6 +10767,7 @@
       "m3:kort",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
+      "m3:ouderAanDoel",
       "m3:aard",
       "m3:facetten",
       "m3:containerVoor",
@@ -14886,7 +14888,9 @@
       "doelGeordend",
       "doelNietUniek",
       "doelAlleenLezen"
-     ]
+     ],
+     "naarOuder": true,
+     "deelNaarGeheel": true
     },
     {
      "id": "compositie",
@@ -14914,7 +14918,9 @@
       "doelGeordend",
       "doelNietUniek",
       "doelAlleenLezen"
-     ]
+     ],
+     "naarOuder": true,
+     "deelNaarGeheel": true
     },
     {
      "id": "generalisatie",

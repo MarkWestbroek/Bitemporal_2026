@@ -22,6 +22,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   ongewijzigd mee terug naar EA, ook de instellingen die Omnium zelf niet kent.
 
 ### Gewijzigd
+- **Geheel en deel in UML zoals EA** (07-12, Mark: "zoals EA is meer mijn stijl"; puur-uml 2.0.0):
+  bij een aggregatie of compositie is het deel de bron en het geheel het doel, met de ruit aan het
+  geheel. Bestaande UML-modellen draaien om bij het openen, met hun rollen, kardinaliteiten,
+  knikken en vaste zijden; ook projecten op de server, zodra iemand ze in deze Studio opent. Een
+  oudere Studio meldt dat het project met een nieuwere hoofdversie is bewaard. De EA-import draait
+  niets meer om. Het canonieke model, MIM, SysML en ArchiMate blijven zoals ze zijn.
 - **Export naar EA (XMI 2.1)** (07-12, rondreis met Mark): EA neemt nu de diagrammen over (exporter
   "Enterprise Architect"); attributen krijgen geen {bag} meer; een compositie of aggregatie gaat terug
   met dezelfde bron en hetzelfde doel als in EA (deel → geheel); diagrammen en het geïmporteerde pakket

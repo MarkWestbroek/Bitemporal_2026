@@ -18,7 +18,8 @@
  *   dikte?:      lijndikte in px (default 1.5; selectie blijft 2.5) — bv. de
  *                kernzin-keten van het toegangsregel-profiel op 2
  *   opacity?:    number
- *   markerStart: "ruit" | "ruit-open" — compositie- (◆) of aggregatie-ruit (◇)
+ *   markerStart: "ruit" | "ruit-open" — compositie- (◆) of aggregatie-ruit (◇); ook als
+ *   markerEnd (geheel aan het doel, puur-uml zoals EA)
  *                aan de bronzijde (polygon: buigt met de curve mee)
  *              | "schuine-streep" — BPMN default flow (streepje ná de bron)
  *              | "kruis-cirkel" — SysML containment (⊕ aan de ouderkant)
@@ -771,11 +772,16 @@ function ConnectorEdge({
   // liggen óp het pad zelf (punt-op-lengte 0, ½L en L, dwarsas loodrecht op
   // de raaklijn in het midden), zodat de ruit met de kromming van de curve
   // meebuigt — onder elke hoek.
-  const heeftRuit = p.markerStart === "ruit" || p.markerStart === "ruit-open";
+  // De ruit staat aan het begin (markerStart: geheel = bron, CM, ArchiMate) of aan het einde
+  // (markerEnd: geheel = doel, puur-uml sinds 2.0.0 zoals EA; plan geheel en deel 07-12).
+  const isRuit = (m) => m === "ruit" || m === "ruit-open";
+  const ruitAanEinde = !isRuit(p.markerStart) && isRuit(p.markerEnd);
+  const ruitSoort = ruitAanEinde ? p.markerEnd : p.markerStart;
+  const heeftRuit = isRuit(ruitSoort);
   // Open ruit: gevuld met de canvaskleur (--dc-marker-vulling, tokens v2) —
   // net als de generalisatie-driehoek. Zo blijft ◇ ook in het donkere thema
   // duidelijk te onderscheiden van de gevulde compositie-ruit ◆.
-  const ruitVulling = p.markerStart === "ruit-open" ? "var(--dc-marker-vulling, #ffffff)" : kleur;
+  const ruitVulling = ruitSoort === "ruit-open" ? "var(--dc-marker-vulling, #ffffff)" : kleur;
   const meetRef = useRef(null);
   const [ruitPunten, setRuitPunten] = useState(null);
   useLayoutEffect(() => {
@@ -785,12 +791,14 @@ function ConnectorEdge({
     try {
       const totaal = pad.getTotalLength();
       const L = Math.min(RUIT_LENGTE, Math.max(8, totaal - 2));
-      const p0 = pad.getPointAtLength(0);
-      const pm = pad.getPointAtLength(L / 2);
-      const p1 = pad.getPointAtLength(L);
+      // Aan het einde: dezelfde ruit, gemeten vanaf het eind van het pad.
+      const op = (s) => pad.getPointAtLength(ruitAanEinde ? Math.max(totaal - s, 0) : s);
+      const p0 = op(0);
+      const pm = op(L / 2);
+      const p1 = op(L);
       // Normaal op de raaklijn in het midden van de ruit
-      const ta = pad.getPointAtLength(Math.max(L / 2 - 1, 0));
-      const tb = pad.getPointAtLength(Math.min(L / 2 + 1, totaal));
+      const ta = op(Math.max(L / 2 - 1, 0));
+      const tb = op(Math.min(L / 2 + 1, totaal));
       let nx = -(tb.y - ta.y);
       let ny = tb.x - ta.x;
       const nl = Math.hypot(nx, ny) || 1;
@@ -802,9 +810,10 @@ function ConnectorEdge({
     } catch {
       setRuitPunten(null);
     }
-  }, [heeftRuit, edgePath]);
+  }, [heeftRuit, ruitAanEinde, edgePath]);
   // Fallback (eerste render, vóór de meting): richting van de handle-zijde.
-  const fallbackHoek = { right: 0, left: 180, top: -90, bottom: 90 }[sourcePosition] ?? 0;
+  const fallbackHoek = { right: 0, left: 180, top: -90, bottom: 90 }[ruitAanEinde ? targetPosition : sourcePosition] ?? 0;
+  const ruitAnker = ruitAanEinde ? { x: targetX, y: targetY } : { x: sourceX, y: sourceY };
 
   // Labelposities: 70% richting doel resp. bron (zelfde heuristiek als de
   // umleditor-edge, voor visuele pariteit).
@@ -942,7 +951,7 @@ function ConnectorEdge({
           {ruitPunten ? (
             <polygon points={ruitPunten} fill={ruitVulling} stroke={kleur} strokeWidth="1.2" strokeLinejoin="round" />
           ) : (
-            <g transform={`translate(${sourceX} ${sourceY}) rotate(${fallbackHoek})`}>
+            <g transform={`translate(${ruitAnker.x} ${ruitAnker.y}) rotate(${fallbackHoek})`}>
               <polygon
                 points={`0,0 ${RUIT_LENGTE / 2},${-RUIT_BREEDTE / 2} ${RUIT_LENGTE},0 ${RUIT_LENGTE / 2},${RUIT_BREEDTE / 2}`}
                 fill={ruitVulling}

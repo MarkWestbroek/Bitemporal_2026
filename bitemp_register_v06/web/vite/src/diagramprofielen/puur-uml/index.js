@@ -15,6 +15,7 @@
  */
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { AFGELEID, AFLEIDINGSREGEL, ATTRIBUUT_KERNSET, uiteinde, navigatiePresentatie, uiteindeLabels } from "../umlEigenschappen.js";
+import { migreerGeheelDeel, nieuwGeheelDeel } from "./geheelDeel.js";
 
 export const PUUR_UML_ID = "puur-uml";
 
@@ -205,11 +206,13 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: ["klasse"] },
     doel: { elementTypes: ["klasse"] },
-    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerStart: "ruit-open" },
-    // Aggregatie is een associatie: dezelfde uiteinden (bron = geheel, de ruit).
+    // Sinds 2.0.0 (07-12, zoals EA): deel = bron, geheel = doel, de ruit aan het doel (geheelDeel.js).
+    ouderAanDoel: true,
+    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "ruit-open" },
+    // Aggregatie is een associatie: dezelfde uiteinden (doel = geheel, de ruit).
     properties: [...uiteinde("bron"), ...uiteinde("doel")],
     hooks: {
-      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerStart: "ruit-open" }),
+      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerEnd: "ruit-open" }),
       edgeLabels: (conn) => uiteindeLabels(conn),
     },
   },
@@ -222,10 +225,11 @@ const elementTypes = [
     isConnector: true,
     bron: { elementTypes: ["klasse"] },
     doel: { elementTypes: ["klasse"] },
-    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerStart: "ruit" },
+    ouderAanDoel: true,
+    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "ruit" },
     properties: [...uiteinde("bron"), ...uiteinde("doel")],
     hooks: {
-      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerStart: "ruit" }),
+      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerEnd: "ruit" }),
       edgeLabels: (conn) => uiteindeLabels(conn),
     },
   },
@@ -337,7 +341,10 @@ export const puurUmlDiagramType = {
   // de typen die data dragen (het type van een BPMN-data-object wijst ernaar); minor.
   // 1.1.1 (05-12): de lijn van een package naar een lid verdwijnt zolang het lid erbinnen ligt; patch.
   // 1.1.2 (06-12): een generalisatie loopt niet naar zichzelf (naarZichzelf: false); patch.
-  versie: "1.1.2",
+  // 2.0.0 (07-12): geheel en deel zoals EA — bij aggregatie en compositie is het deel de bron en
+  // het geheel het doel, de ruit aan het doel; bestaande modellen draaien om bij het laden
+  // (geheelDeel.js, plan "Geheel en deel — UML zoals EA"); major.
+  versie: "2.0.0",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
@@ -349,8 +356,9 @@ export const puurUmlDiagramType = {
   randAanhechting: "zwevend",
   meerdereVoorkomens: true,
   // Boomordening: eerst package-lidmaatschap ("plaatsing in"), daarna de
-  // compositie — wie in een package hangt neemt zo zijn ◆-kinderen mee.
-  hierarchie: ["bevat", "compositie"],
+  // compositie — wie in een package hangt neemt zo zijn ◆-delen mee. De compositie
+  // wijst sinds 2.0.0 van deel naar geheel: omgekeerd.
+  hierarchie: ["bevat", { type: "compositie", omgekeerd: true }],
   fieldTypes,
   elementTypes,
   referenceTypes,
@@ -360,6 +368,11 @@ export const puurUmlDiagramType = {
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },
   ],
   layouts: [],
+  hooks: {
+    // Geheel en deel zoals EA (2.0.0): oude aggregaties/composities omdraaien, nieuwe merken.
+    migreerModel: migreerGeheelDeel,
+    nieuwElement: nieuwGeheelDeel,
+  },
 };
 
 let _teller = 0;

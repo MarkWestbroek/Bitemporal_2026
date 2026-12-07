@@ -181,7 +181,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "1.1.2"
+    "puurUml05": "2.0.0"
   },
   "profielen": {
     "puurUml05": {
@@ -636,6 +636,15 @@
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1",
                     "beschrijving": "connector: mag de relatie van een element naar hetzelfde element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard \"specialisatie\". Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js)."
+                  }
+                },
+                {
+                  "naam": "ouderAanDoel",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "connector: wijst de relatie van kind of deel naar ouder of geheel (de ouder is het doel)? Overschrijft wat de aard zegt (specialisatie en realisatie: ja; de rest: nee). Puur-uml zet het op aggregatie en compositie: het deel is de bron, zoals in EA (07-12-2026). Gebruikt door de boom, de boomstijl en de leesvolgorde (types/layoutStijl.js wijstNaarOuder)."
                   }
                 },
                 {
@@ -3633,6 +3642,13 @@
                   }
                 },
                 {
+                  "naam": "nieuwElement",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Nieuw element (op DiagramType). Maakt een element af dat via een handeling in de store komt (toevoegen, wijzigen, plakken, een plan), niet bij laden: (element) → element. Bv. puur-uml merkt een nieuwe aggregatie of compositie als 'geheel aan het doel', zodat de model-migratie hem niet omdraait."
+                  }
+                },
+                {
                   "naam": "stereotype",
                   "fieldType": "literal",
                   "data": {
@@ -3969,29 +3985,31 @@
           "id": "as__DiagramType__shapeTypes",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__ShapeType",
+          "source": "m__ShapeType",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "shapeTypes",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "shapeTypes",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "de eigen vormen van dit profiel als gegevens (M3, 2026-11-04); `registreerDiagramType` registreert ze. Zie types/shapeType.js."
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__shapeSets": {
           "id": "as__DiagramType__shapeSets",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__ShapeSet",
+          "source": "m__ShapeSet",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "shapeSets",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "shapeSets",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "alternatieve gedaanten (P07, menu \"Shape-set\"); zie ShapeSet en model/shapeSet.js"
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__hooks": {
           "id": "as__DiagramType__hooks",
@@ -4004,49 +4022,52 @@
             "doelRolNaam": "hooks",
             "doelKardinaliteit": "*",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm) en hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie handlerCatalogus.js."
+            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie handlerCatalogus.js."
           }
         },
         "as__DiagramType__elementTypes": {
           "id": "as__DiagramType__elementTypes",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__ElementType",
+          "source": "m__ElementType",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "elementTypes",
-            "doelKardinaliteit": "1..*",
-            "doelNavigeerbaar": "ja"
-          }
+            "bronRolNaam": "elementTypes",
+            "bronKardinaliteit": "1..*",
+            "bronNavigeerbaar": "ja"
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__fieldTypes": {
           "id": "as__DiagramType__fieldTypes",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__FieldType",
+          "source": "m__FieldType",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "fieldTypes",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "fieldTypes",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "de veldtypen waar CompartmentTypes naar verwijzen"
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__referenceTypes": {
           "id": "as__DiagramType__referenceTypes",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__ReferenceType",
+          "source": "m__ReferenceType",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "referenceTypes",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "referenceTypes",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "declaratieve soorten verwijzings-kandidaten (§4.5b)"
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__referenceResolvers": {
           "id": "as__DiagramType__referenceResolvers",
@@ -4066,41 +4087,44 @@
           "id": "as__DiagramType__taakbalken",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__TaskbarType",
+          "source": "m__TaskbarType",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "taakbalken",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja"
-          }
+            "bronRolNaam": "taakbalken",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja"
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__layouts": {
           "id": "as__DiagramType__layouts",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__LayoutStrategie",
+          "source": "m__LayoutStrategie",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "layouts",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja"
-          }
+            "bronRolNaam": "layouts",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja"
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__layoutStijlen": {
           "id": "as__DiagramType__layoutStijlen",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__DiagramType",
-          "target": "m__LayoutStijl",
+          "source": "m__LayoutStijl",
+          "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "layoutStijlen",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "layoutStijlen",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "weergave: de layoutstijlen van dit profiel; een diagram kiest er één met `diagram.layoutStijl` (id), anders geldt de eerste. Zonder stijlen een generieke standaard (types/layoutStijl.js stijlVoor)."
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__DiagramType__serialisatie": {
           "id": "as__DiagramType__serialisatie",
@@ -4189,29 +4213,31 @@
           "id": "as__ElementType__properties",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__ElementType",
-          "target": "m__PropertyType",
+          "source": "m__PropertyType",
+          "target": "m__ElementType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "properties",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "properties",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "element-brede eigenschappen voor de inspector (bv. tekst, expressie, kleur) — PropertyTypes van het ElementType"
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__ElementType__compartments": {
           "id": "as__ElementType__compartments",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__ElementType",
-          "target": "m__CompartmentType",
+          "source": "m__CompartmentType",
+          "target": "m__ElementType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "compartments",
-            "doelKardinaliteit": "0..9",
-            "doelNavigeerbaar": "ja",
+            "bronRolNaam": "compartments",
+            "bronKardinaliteit": "0..9",
+            "bronNavigeerbaar": "ja",
             "beschrijving": "max 9, {ordered}"
-          }
+          },
+          "geheelAanDoel": true
         },
         "as__ElementType__hooks": {
           "id": "as__ElementType__hooks",
@@ -4245,14 +4271,15 @@
           "id": "as__FieldType__properties",
           "naam": "",
           "elementType": "compositie",
-          "source": "m__FieldType",
-          "target": "m__PropertyType",
+          "source": "m__PropertyType",
+          "target": "m__FieldType",
           "compartimenten": [],
           "data": {
-            "doelRolNaam": "properties",
-            "doelKardinaliteit": "*",
-            "doelNavigeerbaar": "ja"
-          }
+            "bronRolNaam": "properties",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja"
+          },
+          "geheelAanDoel": true
         },
         "as__PropertyType__referenceTypes": {
           "id": "as__PropertyType__referenceTypes",
@@ -5029,7 +5056,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 743
+                "height": 759
               }
             },
             {
@@ -5932,7 +5959,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 308
+                "height": 324
               }
             },
             {

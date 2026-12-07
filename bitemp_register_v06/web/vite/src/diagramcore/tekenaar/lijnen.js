@@ -15,9 +15,11 @@
  *     knikken mikt elk uiteinde op zijn knik;
  *   - het pad met de padfuncties van React Flow (`@xyflow/system`): bezier, hoekig
  *     (smoothstep, radius 4), recht; knikken als polylijn; boom (EA tree style: dwarslat op 40
- *     van de ouder); een zelf-lus als oortje langs de handles (hoekig of gebogen, 56 uit);
+ *     van de ouder); een zelf-lus als klein oortje bij een hoek (lusGeometrie, 24 uit; zonder
+ *     lusHoek langs de handles, 56 uit);
  *   - markers met dezelfde maten en `markerUnits="strokeWidth"` als het canvas; de ruit van
- *     compositie/aggregatie als polygon op het begin van de lijn;
+ *     compositie/aggregatie als polygon op het begin van de lijn (markerStart) of op het einde
+ *     (markerEnd, puur-uml);
  *   - labels als chip (achtergrond, rand) op het labelpunt van de padfunctie; bron- en
  *     doellabels op 70% richting dat uiteinde (zelfde heuristiek als het canvas); meerdere
  *     labels op dezelfde zijde stapelen 18 px onder elkaar.
@@ -196,9 +198,13 @@ for (const [soort, k] of Object.entries(KRAAIENPOTEN)) {
 
 const kleurSleutel = (k) => String(k).replace(/[^a-z0-9]/gi, "").slice(-12) || "x";
 
-/** Ruit (compositie ◆ / aggregatie ◇) als polygon op het begin van het pad, zoals het canvas. */
-function ruitPolygon(d, open, kleur, vulling) {
-  const pts = padPunten(d);
+/**
+ * Ruit (compositie ◆ / aggregatie ◇) als polygon op het begin van het pad, of op het einde
+ * (`aanEinde`: geheel = doel, puur-uml zoals EA), zoals het canvas.
+ */
+function ruitPolygon(d, open, kleur, vulling, aanEinde = false) {
+  const alle = padPunten(d);
+  const pts = aanEinde ? [...alle].reverse() : alle;
   if (pts.length < 2) return null;
   const p0 = pts[0];
   const naar = pts[1];
@@ -318,14 +324,17 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
     const attrs = { class: "dc-lijn", "data-connector-id": el.id, ...(el.id || !e.id ? {} : { "data-edge-id": e.id }), d, fill: "none", stroke: kleur, "stroke-width": p.dikte || 1.5, "stroke-linejoin": "round" };
     if (DASHES[p.lijn]) attrs["stroke-dasharray"] = DASHES[p.lijn];
     if (p.opacity !== undefined) attrs.opacity = p.opacity;
-    const mEnd = p.markerEnd ? markerId(p.markerEnd, kleur, false) : null;
-    const heeftRuit = p.markerStart === "ruit" || p.markerStart === "ruit-open";
+    const isRuit = (m) => m === "ruit" || m === "ruit-open";
+    const heeftRuit = isRuit(p.markerStart);
+    const ruitAanEinde = !heeftRuit && isRuit(p.markerEnd);
+    const mEnd = p.markerEnd && !ruitAanEinde ? markerId(p.markerEnd, kleur, false) : null;
     const mStart = p.markerStart && !heeftRuit ? markerId(p.markerStart, kleur, true) : null;
     if (mEnd) attrs["marker-end"] = `url(#${mEnd})`;
     if (mStart) attrs["marker-start"] = `url(#${mStart})`;
     kinderen.push(vorm("path", attrs));
-    if (heeftRuit) {
-      const ruit = ruitPolygon(d, p.markerStart === "ruit-open", kleur, thema.surface);
+    if (heeftRuit || ruitAanEinde) {
+      const soort = heeftRuit ? p.markerStart : p.markerEnd;
+      const ruit = ruitPolygon(d, soort === "ruit-open", kleur, thema.surface, ruitAanEinde);
       if (ruit) kinderen.push(ruit);
     }
 

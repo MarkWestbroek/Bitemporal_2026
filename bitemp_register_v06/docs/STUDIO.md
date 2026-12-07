@@ -1543,6 +1543,30 @@ fase 2 een **bewerkbare sandbox**:
     container doorlopen; zet het package naar achteren als je dat niet wilt. De tekenaar
     (render-svc) tekende de lijnen met hun labels al ná alle vormen. E2e:
     `53-studio-label-boven-container`.
+  - **Geheel en deel in UML zoals EA** (puur-uml 2.0.0, Mark 07-12: "zoals EA is meer mijn
+    stijl"; plan `plans/2026-12-07 Geheel en deel — UML zoals EA (plan).md`). Bij een aggregatie
+    of compositie is het **deel de bron** en het **geheel het doel**, de ruit aan het doel
+    (`markerEnd: "ruit"`; canvas en tekenaar kennen de ruit nu aan beide uiteinden). Het type
+    draagt M3 `ouderAanDoel: true`, zodat de boomstijl, de leesvolgorde en de assistent weten dat
+    de lijn naar de ouder wijst; de elementenboom nest via `{type: "compositie", omgekeerd: true}`
+    (omhangen kent een omgekeerde hiërarchie sinds dezelfde dag). Het canonieke model, MIM,
+    SysML en ArchiMate houden het geheel als bron.
+    - **Migratie met een merkteken.** Elke aggregatie/compositie in de nieuwe richting draagt
+      `geheelAanDoel: true` op het element. De migratie (`puur-uml/geheelDeel.js`,
+      `hooks.migreerModel`) draait alleen om wat dat mist: bron en doel, de `bron…`/`doel…`-
+      gegevens, en per diagram de knikken, vaste zijden, labelverschuivingen en de boomstijl. De
+      profielversie alleen was niet genoeg: die staat op projectniveau, niet in de operaties, en
+      de render-service krijgt hem niet. Met het merkteken is de migratie idempotent, ook over de
+      sync en in de tekenaar (snapshots van vóór 2.0.0 tekenen goed).
+    - **Nieuw = al goed.** De migratie draait na elke wijziging; een getrokken compositie zou
+      ze dus meteen omdraaien. Daarom maakt de nieuwe DiagramType-hook `nieuwElement` een element
+      af zodra het via een handeling in de store komt (`createDiagramStore({nieuwElement})`:
+      toevoegen, wijzigen, plakken, een plan); laden gaat daar niet langs. De assistent en de MCP
+      (`wijziging.js`) zetten het merkteken zelf bij een type met `deelNaarGeheel` in de
+      taalsamenvatting; de EA-import ook. Wat zonder merkteken binnenkomt (de repo-modeller,
+      een oude Studio) geldt als oude richting en draait om.
+    - **EA:** de import draait EA's lijn niet meer om (EA trekt al van deel naar geheel); de
+      export laat gemerkte lijnen staan (`naarEaRichting`). E2e: `90-studio-geheel-deel-uml`.
 - **Vormgeving (plan §8.5b/§8.5c/§8.6a)**: rechtsklik op een
   connector geeft **"Lijnvorm"** (kromme/hoekig/recht, per connector bewaard
   in `data.vorm`); de core kent **StyleType-tokens v2** (CSS-variabelen

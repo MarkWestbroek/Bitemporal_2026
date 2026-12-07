@@ -52,8 +52,10 @@ test("afbeelding: klasse-naar-klasse wordt een associatie, de rest een attribuut
   const ops = geheel.compartimenten.find((c) => c.compartmentType === "operaties").velden;
   assert.deepEqual(ops.map((v) => [v.naam, v.data.typeLabel, v.data.beschrijving]), [["teken(ctx)", "any", "(optioneel)"]]);
   const lijnen = Object.values(p.elements).filter((e) => e.source && e.elementType !== "bevat");
-  assert.deepEqual(lijnen.map((e) => [e.elementType, e.source, e.target, e.data.doelRolNaam, e.data.doelKardinaliteit]), [
-    ["compositie", elementId("Geheel"), elementId("Deel"), "delen", "*"],
+  // De compositie zoals puur-uml 2.0.0 (EA): deel = bron met de rol, geheel = doel, gemerkt.
+  const rol = (e) => (e.elementType === "compositie" ? [e.data.bronRolNaam, e.data.bronKardinaliteit, e.geheelAanDoel] : [e.data.doelRolNaam, e.data.doelKardinaliteit]);
+  assert.deepEqual(lijnen.map((e) => [e.elementType, e.source, e.target, ...rol(e)]), [
+    ["compositie", elementId("Deel"), elementId("Geheel"), "delen", "*", true],
     ["associatie", elementId("Geheel"), elementId("Ander"), "ander", "0..1"],
   ]);
   assert.equal(lijnen[0].data.beschrijving, "de delen");

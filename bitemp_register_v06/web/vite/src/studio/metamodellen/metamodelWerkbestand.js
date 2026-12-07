@@ -128,19 +128,24 @@ export function metamodelWerkbestand(model, { maatVan = schatMaat, vorige = null
   }
   for (const { van, eigenschap: e, beschrijving, indeling } of associaties) {
     const id = idVan("as", van, e.naam);
+    // Compositie zoals puur-uml 2.0.0 (EA): het deel (het type van de eigenschap) is de bron, het
+    // geheel het doel; de rol en kardinaliteit horen bij het deel (puur-uml/geheelDeel.js).
+    const comp = indeling === "samenstelling";
+    const kant = comp ? "bron" : "doel";
     elements[id] = {
       id,
       naam: "",
-      elementType: indeling === "samenstelling" ? "compositie" : "associatie",
-      source: elementId(van),
-      target: elementId(e.type),
+      elementType: comp ? "compositie" : "associatie",
+      source: elementId(comp ? e.type : van),
+      target: elementId(comp ? van : e.type),
       compartimenten: [],
       data: {
-        doelRolNaam: e.sleutel ? `${e.naam} [${e.sleutel}]` : e.naam,
-        doelKardinaliteit: e.kard,
-        doelNavigeerbaar: "ja",
+        [`${kant}RolNaam`]: e.sleutel ? `${e.naam} [${e.sleutel}]` : e.naam,
+        [`${kant}Kardinaliteit`]: e.kard,
+        [`${kant}Navigeerbaar`]: "ja",
         ...(beschrijving ? { beschrijving } : {}),
       },
+      ...(comp ? { geheelAanDoel: true } : {}),
     };
   }
   // Lidmaatschap van de pakketten.
