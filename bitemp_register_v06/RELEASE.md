@@ -8,6 +8,33 @@
 
 ---
 
+## studio 0.58.0 / render 0.6.6 (2026-12-07)
+
+Mark 07-12: "Eerst de telling op app, dan uitbrengen." Frontend en render; de api blijft 0.41.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **Lijnen zoals in EA:** Auto Routing, Ctrl+Shift+A/D, een lijn stopt onder de naam van een vorm,
+  Orthogonal Square (hoekig mét haakse knikken), knikken lopen mee met een versleept element.
+- **Lijnlabels liggen boven containers** (via CG-DV, Open Gegevenslaag).
+- **Klein oortje** bij de rustigste hoek.
+- **EA:** XMI 1.1 importeren, rondreis met EA (diagrammen, geen {bag}, GUID's, diagraminstellingen),
+  *Zichtbaarheid tonen (+ - #)*.
+- **Geheel en deel in UML zoals EA** (puurUml05 2.0.0, major): deel = bron, ruit aan het geheel.
+  Bestaande projecten draaien om zodra ze in deze Studio worden geopend (merkteken `geheelAanDoel`).
+  Telling op app vooraf (alleen lezen, 07-12): 13 lijnen in 6 projecten (open-organisatie 3,
+  Imprint architectuur 6, Omnium proberen 1, Waterstede 2, CG-voorziening 1; Open Gegevenslaag 0).
+- Al gepusht, nu ook uitgebracht: ArchiMate deel in de buik van het geheel (ArchiMate 3.2 1.2.0,
+  ArchiMate 4 1.1.0; via CG-DV), relatie naar zichzelf als regel van het type (M3 `naarZichzelf`),
+  OAS CRUD-recept. M3 (profiel-ontwerp) 1.4.0 (`ouderAanDoel`).
+- render 0.6.6: de code van studio 0.58.0 (de render-svc bundelt de profielen en de tekenaar).
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.58.0` en `bitemp-render-svc:0.6.6`.
+- pf en devloop (Fundament): niet in deze release.
+
 ## studio 0.57.2 / render 0.6.5 (2026-12-05)
 
 Mark 05-12: "Rol maar uit." Frontend en render; de api blijft 0.41.0.
