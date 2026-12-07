@@ -75,14 +75,15 @@ test("generalisaties: ElementType → ElementType (zelf) en ConnectorType → El
   assert.equal(gens.length, 6);
 });
 
-test("aggregatie: ruit (bron) aan het geheel, kardinaliteit volgt de kant", () => {
+test("aggregatie: zoals EA deel = bron, geheel = doel (puur-uml 2.0.0); kardinaliteit volgt de kant", () => {
   // EA: Compartment (Start, deel, SourceCard 0..9) → Element (End, geheel).
   const comp = opNaam("Compartment");
   const element = opNaam("Element");
-  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.target === comp.id);
-  assert.ok(agg, "aggregatie Element ◇— Compartment");
-  assert.equal(agg.source, element.id, "bron = geheel (Element)");
-  assert.equal(agg.data.doelKardinaliteit, "0..9", "0..9 staat aan de deel-kant");
+  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.source === comp.id);
+  assert.ok(agg, "aggregatie Compartment —◇ Element");
+  assert.equal(agg.target, element.id, "doel = geheel (Element)");
+  assert.equal(agg.data.bronKardinaliteit, "0..9", "0..9 staat aan de deel-kant (bron)");
+  assert.equal(agg.geheelAanDoel, true, "merkteken: de migratie laat hem staan");
   // SubType Strong → compositie, Weak → aggregatie; beide soorten komen voor.
   assert.ok(els.some((e) => e.elementType === "compositie"));
   assert.ok(els.some((e) => e.elementType === "aggregatie"));
@@ -173,19 +174,19 @@ test("knikpunten uit Path (Mode 2/3), niet bij Mode 1", () => {
   assert.ok(metPad.every((l) => l.knikken.every((k) => Number.isFinite(k.x) && k.y >= 0)));
 });
 
-test("TREE=OS: aanhechtpunten haaks op de rand erbij, stukken haaks (Element ◆— ProjectFolder)", () => {
+test("TREE=OS: aanhechtpunten haaks op de rand erbij, stukken haaks (Element —◆ ProjectFolder)", () => {
   // EA: Element (398,-507)-(548,-587) → Path 408:-350;85:-350 → ProjectFolder (40,-253)-(130,-323).
   const element = opNaam("Element");
   const map = opNaam("ProjectFolder");
-  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.source === map.id && e.target === element.id);
-  assert.ok(agg, "ProjectFolder ◆— Element");
-  // Bron is het geheel (ProjectFolder); EA's Path liep van Element naar ProjectFolder
-  // en is daarom omgedraaid, mét de haakse aanhechtpunten erbij.
+  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.source === element.id && e.target === map.id);
+  assert.ok(agg, "Element —◆ ProjectFolder");
+  // Bron is het deel (Element), zoals in EA: EA's Path van Element naar ProjectFolder blijft in
+  // zijn volgorde, mét de haakse aanhechtpunten erbij.
   assert.deepEqual(lijnVan(model, agg.id).knikken, [
-    { x: 85, y: 323 }, // onderrand ProjectFolder, recht boven het hoekpunt
-    { x: 85, y: 350 },
-    { x: 408, y: 350 },
     { x: 408, y: 507 }, // bovenrand Element
+    { x: 408, y: 350 },
+    { x: 85, y: 350 },
+    { x: 85, y: 323 }, // onderrand ProjectFolder, recht boven het hoekpunt
   ]);
 });
 

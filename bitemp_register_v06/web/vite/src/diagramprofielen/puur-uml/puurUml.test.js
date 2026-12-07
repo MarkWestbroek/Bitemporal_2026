@@ -21,8 +21,12 @@ test("puur-uml: connectoren hebben UML-verbindingsregels", () => {
   assert.ok(et.realisatie.doel.elementTypes.includes("interface"));
   assert.ok(!et.realisatie.doel.elementTypes.includes("klasse"), "realisatie eindigt op een interface");
   assert.equal(et.generalisatie.edgePresentatie.markerEnd, "driehoek");
-  assert.equal(et.compositie.edgePresentatie.markerStart, "ruit");
-  assert.equal(et.aggregatie.edgePresentatie.markerStart, "ruit-open");
+  // Sinds 2.0.0 zoals EA: de ruit aan het doel (het geheel); de boom en de boomstijl weten dat.
+  assert.equal(et.compositie.edgePresentatie.markerEnd, "ruit");
+  assert.equal(et.aggregatie.edgePresentatie.markerEnd, "ruit-open");
+  assert.equal(et.compositie.ouderAanDoel, true);
+  // Navigeerbaar aan het geheel: de ruit blijft, geen pijl eroverheen.
+  assert.deepEqual(et.compositie.hooks.edgePresentatie({ data: { doelNavigeerbaar: "ja", bronNavigeerbaar: "ja" } }), { markerStart: "pijl-open" });
   assert.equal(et.realisatie.edgePresentatie.lijn, "dash-6-3");
   // Richting: de edgePresentatie-hook zet de pijl alleen bij directioneel.
   assert.deepEqual(et.associatie.hooks.edgePresentatie({ data: {} }), {});

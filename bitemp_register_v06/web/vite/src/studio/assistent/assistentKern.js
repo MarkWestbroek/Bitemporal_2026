@@ -28,8 +28,9 @@ import { LIJNVORMEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm
  * @property {string} naam
  * @property {string} diagramTypeId
  * @property {{id: string, label: string, omschrijving?: string, container?: string, leden?: string[], vast?: boolean, uitwerking?: boolean, eigenschappen?: string[]}[]} elementen
- * @property {{id: string, label: string, omschrijving?: string, regels: {bron: string[], doel: string[]}[], eigenschappen?: string[], naarOuder?: boolean}[]} connectoren
+ * @property {{id: string, label: string, omschrijving?: string, regels: {bron: string[], doel: string[]}[], eigenschappen?: string[], naarOuder?: boolean, deelNaarGeheel?: boolean}[]} connectoren
  *   `naarOuder`: de verbinding wijst van kind naar ouder (generalisatie); voor de boomstijl.
+ *   `deelNaarGeheel`: expliciet deel → geheel (puur-uml-compositie); nieuw krijgt `geheelAanDoel`.
  * @property {string[]} [aanwijzingen]
  * @property {Record<string, string[][]>} [paren]  - connector → toegestane [bron, doel]-paren (voorkeursrichting)
  */
@@ -86,6 +87,9 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
         .filter((r) => r.bron.length && r.doel.length),
       ...(eigenschapSleutels(et).length ? { eigenschappen: eigenschapSleutels(et) } : {}),
       ...(wijstNaarOuder(et) ? { naarOuder: true } : {}),
+      // Expliciet deel → geheel (M3 ouderAanDoel; puur-uml-aggregatie/-compositie sinds 2.0.0, zoals
+      // EA): het deel is de bron. Een nieuwe relatie krijgt het merkteken geheelAanDoel (wijziging.js).
+      ...(et.ouderAanDoel === true ? { deelNaarGeheel: true } : {}),
       ...(magNaarZichzelf(et) ? {} : { nietNaarZichzelf: true }),
     }))
     .filter((c) => c.regels.length);
@@ -367,7 +371,8 @@ function taalTekst(s) {
     ...s.connectoren.map((c) => {
       const paren = s.paren?.[c.id];
       const regel = paren ? paren.map(([b, d]) => `${b} → ${d}`).join("; ") : c.regels.map((r) => `${r.bron.join("|")} → ${r.doel.join("|")}`).join("; ");
-      return `- ${c.id}: ${c.label} — ${regel}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}`;
+      const richting = c.deelNaarGeheel ? " (bron = het deel, doel = het geheel)" : "";
+      return `- ${c.id}: ${c.label} — ${regel}${richting}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}`;
     }),
   ];
   if (s.layouts?.length) regels.push(`Layouts (actie in \`opstelling\`): ${s.layouts.map((l) => `${l.id} (${l.label})`).join(", ")}`);

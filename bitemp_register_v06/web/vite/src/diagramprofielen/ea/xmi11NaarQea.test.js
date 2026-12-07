@@ -32,7 +32,8 @@ test("XMI 1.1 → qea-rijen → puur-uml: klassen, compositie en het haakse pad"
   const [cid, lijn] = Object.entries(d.lijnen)[0];
   const c = m.elements[cid];
   assert.equal(c.elementType, "compositie");
-  assert.equal(m.elements[c.source].naam, "Klasse", "bron = het geheel");
+  assert.equal(m.elements[c.source].naam, "Klasse 3", "bron = het deel, zoals in EA (puur-uml 2.0.0)");
+  assert.equal(m.elements[c.target].naam, "Klasse", "doel = het geheel");
   // TREE=OS met knikken → hoekig, dus Orthogonal Square in Omnium.
   assert.equal(lijn.vorm, "hoekig");
   assert.ok(zijnHaaks(lijn.knikken));

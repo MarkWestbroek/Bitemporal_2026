@@ -133,7 +133,17 @@ function veiligeLocalStorage(persistKey) {
   };
 }
 
-export function createDiagramStore({ persistKey } = {}) {
+/**
+ * @param {Object} [opties]
+ * @param {string} [opties.persistKey]
+ * @param {(element: any) => any} [opties.nieuwElement] - DiagramType.hooks.nieuwElement: maakt een
+ *   element af dat via een handeling binnenkomt (toevoegen, wijzigen), niet bij laden. Bv.
+ *   puur-uml merkt een nieuwe compositie als "geheel aan het doel" (geheelDeel.js), zodat de
+ *   migratie hem niet omdraait.
+ */
+export function createDiagramStore({ persistKey, nieuwElement = null } = {}) {
+  /** @param {any} el */
+  const afmaken = (el) => (nieuwElement && el ? nieuwElement(el) || el : el);
   const leeg = {
     diagramTypeId: null,
     elements: {},
@@ -219,7 +229,7 @@ export function createDiagramStore({ persistKey } = {}) {
     addElement: (element) =>
       set((state) => {
         if (!element?.id) return state;
-        return { isDirty: true, elements: { ...state.elements, [element.id]: element } };
+        return { isDirty: true, elements: { ...state.elements, [element.id]: afmaken(element) } };
       }),
 
     /**
@@ -236,12 +246,12 @@ export function createDiagramStore({ persistKey } = {}) {
           isDirty: true,
           elements: {
             ...state.elements,
-            [id]: {
+            [id]: afmaken({
               ...el,
               ...top,
               ...(compartimenten !== undefined ? { compartimenten } : {}),
               data: dataPatch !== undefined ? { ...el.data, ...dataPatch } : el.data,
-            },
+            }),
           },
         };
       }),
@@ -261,12 +271,12 @@ export function createDiagramStore({ persistKey } = {}) {
           const { data: dataPatch, compartimenten, ...top } = patch;
           elements = {
             ...elements,
-            [id]: {
+            [id]: afmaken({
               ...el,
               ...top,
               ...(compartimenten !== undefined ? { compartimenten } : {}),
               data: dataPatch !== undefined ? { ...el.data, ...dataPatch } : el.data,
-            },
+            }),
           };
         }
         return elements === state.elements ? state : { isDirty: true, elements };
@@ -368,12 +378,12 @@ export function createDiagramStore({ persistKey } = {}) {
           const { data: dataPatch, compartimenten, ...top } = patch;
           elements = {
             ...elements,
-            [id]: {
+            [id]: afmaken({
               ...el,
               ...top,
               ...(compartimenten !== undefined ? { compartimenten } : {}),
               data: dataPatch !== undefined ? { ...el.data, ...dataPatch } : el.data,
-            },
+            }),
           };
         }
         return { isDirty: true, diagrams: { ...state.diagrams, [diagramId]: rest }, ...(elements !== state.elements ? { elements } : {}) };

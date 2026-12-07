@@ -100,17 +100,20 @@ export function navigeerbaar(data, kant) {
 
 /**
  * Pijlpunten voor navigeerbaarheid: doel "ja" → open pijl, "nee" → ×; bron
- * idem aan het begin. Een vaste bron-marker van het connectortype (de ruit van
- * aggregatie/compositie) gaat voor: die zit op dezelfde plek.
+ * idem aan het begin. Een vaste marker van het connectortype (de ruit van
+ * aggregatie/compositie: aan het begin in CM, aan het einde in puur-uml) gaat
+ * voor: die zit op dezelfde plek.
  * @param {{data?: Record<string, any>}} conn
- * @param {{markerStart?: string|null}} [basis] - de statische edgePresentatie van het type
+ * @param {{markerStart?: string|null, markerEnd?: string|null}} [basis] - de statische edgePresentatie van het type
  */
 export function navigatiePresentatie(conn, basis = {}) {
   const uit = {};
   const doel = navigeerbaar(conn?.data, "doel");
   const bron = navigeerbaar(conn?.data, "bron");
-  if (doel === "ja") uit.markerEnd = "pijl-open";
-  else if (doel === "nee") uit.markerEnd = "kruisje";
+  if (!basis.markerEnd) {
+    if (doel === "ja") uit.markerEnd = "pijl-open";
+    else if (doel === "nee") uit.markerEnd = "kruisje";
+  }
   if (!basis.markerStart) {
     if (bron === "ja") uit.markerStart = "pijl-open";
     else if (bron === "nee") uit.markerStart = "kruisje";

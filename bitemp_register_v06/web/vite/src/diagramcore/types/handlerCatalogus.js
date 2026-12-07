@@ -113,6 +113,12 @@ registreerHandlerInfo("hook", "migreerModel", {
   beschrijving:
     "Brengt een opgeslagen (persistente) sandbox bij met de huidige profielvorm — bv. oude presentatie-edges omzetten naar connectoren. Idempotent; geeft null als er niets te doen is.",
 });
+registreerHandlerInfo("hook", "nieuwElement", {
+  naam: "Nieuw element",
+  plek: "DiagramType",
+  beschrijving:
+    "Maakt een element af dat via een handeling in de store komt (toevoegen, wijzigen, plakken, een plan), niet bij laden: (element) → element. Bv. puur-uml merkt een nieuwe aggregatie of compositie als 'geheel aan het doel', zodat de model-migratie hem niet omdraait.",
+});
 registreerHandlerInfo("hook", "stereotype", {
   naam: "Stereotype (afgeleid)",
   beschrijving:

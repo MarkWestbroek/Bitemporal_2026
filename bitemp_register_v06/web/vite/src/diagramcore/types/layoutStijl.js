@@ -76,6 +76,8 @@ export const STANDAARD_VOLGORDE = Object.freeze({
  */
 export function wijstNaarOuder(et) {
   if (!et?.isConnector) return false;
+  // Expliciet op het type (M3 ouderAanDoel, 07-12): bv. puur-uml-compositie, deel → geheel.
+  if (typeof et.ouderAanDoel === "boolean") return et.ouderAanDoel;
   return et.aard ? STANDAARD_VOLGORDE[et.aard] === "omgekeerd" : STANDAARD_OMGEKEERD.includes(et.id);
 }
 

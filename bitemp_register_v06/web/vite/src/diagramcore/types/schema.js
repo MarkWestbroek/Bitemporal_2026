@@ -294,6 +294,11 @@
  * @property {boolean} [naarZichzelf] - connector: mag de relatie van een element naar hetzelfde
  *   element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard "specialisatie".
  *   Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js).
+ * @property {boolean} [ouderAanDoel] - connector: wijst de relatie van kind of deel naar ouder of
+ *   geheel (de ouder is het doel)? Overschrijft wat de aard zegt (specialisatie en realisatie:
+ *   ja; de rest: nee). Puur-uml zet het op aggregatie en compositie: het deel is de bron, zoals in
+ *   EA (07-12-2026). Gebruikt door de boom, de boomstijl en de leesvolgorde
+ *   (types/layoutStijl.js wijstNaarOuder).
  * @property {string} [aard] - **betekenis** van het type (M3, 2026-10-18; zie
  *   types/layoutStijl.js): wat het ís, niet hoe het getekend wordt. Connector:
  *   "stroom" | "specialisatie" | "realisatie" | "bericht" | "associatie" |
@@ -656,8 +661,10 @@
  * @property {ShapeSet[]} [shapeSets]       - alternatieve gedaanten (P07, menu "Shape-set"); zie
  *   ShapeSet en model/shapeSet.js
  * @property {Object} [hooks]               - Implementatie-domein, profielbreed: migreerModel
- *   (een bewaarde staat bijwerken naar de huidige profielvorm) en hierarchieParen (extra
- *   ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie handlerCatalogus.js.
+ *   (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element
+ *   afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en
+ *   hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie
+ *   handlerCatalogus.js.
  * @property {string|Array<string|{type: string, omgekeerd?: boolean}>} [hierarchie] - de
  *   connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, "bevat-relatie").
  *   Eén id (`"ref"`) of een lijst in volgorde van stapeling (`["bevat", "compositie"]`): de

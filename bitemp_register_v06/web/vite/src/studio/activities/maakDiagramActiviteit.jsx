@@ -259,7 +259,8 @@ export function maakDiagramActiviteit(opties) {
   const ev = (naam) => `${menuPrefix}:${naam}`;
   const diagramTermMv = diagramTerm === "diagram" ? "diagrammen" : `${diagramTerm}en`;
 
-  const useStore = createDiagramStore({ persistKey });
+  // hooks.nieuwElement: wat via een handeling binnenkomt afmaken (puur-uml: geheel-deel-merkteken).
+  const useStore = createDiagramStore({ persistKey, nieuwElement: descriptor.hooks?.nieuwElement || null });
 
   /**
    * Een andere taal als bron van vreemde elementen op een diagram van deze taal (vreemd.js):

@@ -289,7 +289,10 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     const bron = ref(c.bron), doel = ref(c.doel);
     const bronEl = elementVan(c.profielId, bron), doelEl = elementVan(c.profielId, doel);
     const id = uniek(c.profielId, `${prefix}_${c.type}_${slug(bronEl?.naam)}_${slug(doelEl?.naam)}`.slice(0, 60));
-    bij(c.profielId).elements[id] = { id, naam: c.naam || "", elementType: c.type, source: bron, target: doel, compartimenten: [], data: { ...c.data } };
+    // Deel → geheel (puur-uml 2.0.0): het plan volgt de huidige richting; het merkteken voorkomt dat
+    // de migratie in de Studio hem omdraait (puur-uml/geheelDeel.js).
+    const deelNaarGeheel = taal.get(c.profielId)?.connectoren?.find((x) => x.id === c.type)?.deelNaarGeheel;
+    bij(c.profielId).elements[id] = { id, naam: c.naam || "", elementType: c.type, source: bron, target: doel, compartimenten: [], data: { ...c.data }, ...(deelNaarGeheel ? { geheelAanDoel: true } : {}) };
     // Op welk diagram? Expliciet, anders dat van een nieuw uiteinde, anders een bestaand
     // diagram waar beide al staan (dan niets te doen), anders een plandiagram van die taal,
     // anders een bestaand diagram met één uiteinde.
