@@ -248,7 +248,10 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     return (eigenaarVan.has(k.id) || fk.length === 2) && doelen.length === 2 ? [[kort(k.id), doelen]] : [];
   }));
 
-  let x = 40;
+  // Met aanwijzingen komen er twee diagrammen: het raster (naamD) en de opstelling op betekenis (naamAI).
+  // Zo blijft een opstelling die iemand op het eerste diagram met de hand maakte staan (naar-server --behoud).
+  const naamAI = `${repo.naam} — logisch gegevensmodel (opstelling AI-stap G)`, matenAI = [];
+  let x = 40, xR = 40;
   for (const [app, lijst] of Map.groupBy(klassen, (k) => k.app || "(buiten de apps)")) {
     const appNaam = app.split(".").pop();
     const enums = lijsten.filter((l) => l.app === app);
@@ -258,7 +261,7 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     ];
     const kolommen = Math.max(1, Math.ceil(Math.sqrt(items.length)));
     const hoogVan = (it) => KOPK + Math.max(1, it.regels) * REGEL + 14;
-    const plek = new Map();
+    const plek = new Map(), plekR = new Map();
     let breed, hoogPkg;
     // Met aanwijzingen van de AI-stap: boven en onder op betekenis, daarna opschudden (bouwers/opstelling.mjs).
     const klasseItems = items.filter((it) => it.soort === "klasse");
@@ -301,23 +304,23 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
       }
       breed = Math.round(uit.breed) + 2 * RAND;
       hoogPkg = (metLus.size ? 30 : 0) + KOP + Math.max(uit.hoog, ...[...uit.plek.values()].map((r) => r.y + r.h)) + RAND;
-    } else {
+    }
+    {
       const rijen = Array.from({ length: Math.ceil(items.length / kolommen) }, (_, i) => items.slice(i * kolommen, (i + 1) * kolommen));
       const breedste = Math.max(...rijen.map((rij) => rij.length));
       let yRij = 40 + KOP;
       for (const rij of rijen) {
         // Een kortere rij staat in het midden onder de breedste.
         const inspring = ((breedste - rij.length) * (B + T)) / 2;
-        rij.forEach((it, i) => plek.set(it, { px: x + RAND + inspring + i * (B + T), y: yRij, hoog: hoogVan(it), breedBlok: B }));
+        rij.forEach((it, i) => plekR.set(it, { px: xR + RAND + inspring + i * (B + T), y: yRij, hoog: hoogVan(it), breedBlok: B }));
         yRij += Math.max(...rij.map(hoogVan)) + T;
       }
-      breed = 2 * RAND + breedste * B + (breedste - 1) * T;
-      hoogPkg = yRij - T + RAND - 40;
+      var breedR = 2 * RAND + breedste * B + (breedste - 1) * T, hoogR = yRij - T + RAND - 40;
     }
     elementen.push({ sleutel: s(`pkg:${app}`), type: "package", naam: appNaam, diagram: d });
     gegevens.push({ naam: appNaam, type: "package", data: { beschrijving: `Django-app \`${app}\`: ${lijst.length} gegevensklassen.` } });
     items.forEach((it) => {
-      const { px, y, hoog, breedBlok } = plek.get(it), k = it.k;
+      const { px, y, hoog, breedBlok } = plekR.get(it), k = it.k;
       // Twee apps kunnen een klasse met dezelfde naam hebben; dan de app erbij.
       const dubbel = klassen.filter((o) => o.naam === k.naam).length > 1 || lijsten.filter((o) => o.naam === k.naam).length > 1;
       const naam = dubbel ? `${k.naam} (${appNaam})` : k.naam;
@@ -343,10 +346,12 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
       }
       posities.push({ diagram: d, element: s(k.id), x: px, y });
       maten.push({ naam, type: it.soort === "klasse" ? "klasse" : "enumeratie", x: px, y, w: breedBlok, h: hoog });
+      if (niveau) { const p = plek.get(it); matenAI.push({ naam, type: it.soort === "klasse" ? "klasse" : "enumeratie", x: p.px, y: p.y, w: p.breedBlok, h: p.hoog }); }
     });
-    posities.push({ diagram: d, element: s(`pkg:${app}`), x, y: 40 });
-    maten.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg });
-    x += breed + 60;
+    posities.push({ diagram: d, element: s(`pkg:${app}`), x: xR, y: 40 });
+    maten.push({ naam: appNaam, type: "package", x: xR, y: 40, w: breedR, h: hoogR });
+    xR += breedR + 60;
+    if (niveau) { matenAI.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg }); x += breed + 60; }
   }
   // Koppelklasse → de klasse die haar als `through` noemt (de eigenaar van de koppeling).
   const doorTussenklasse = new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => `${k.id}|${v.naam}`)));
@@ -391,8 +396,12 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
   await project.voegRelatiesToe(UML, zelf);
   // Knikpunten: de routes om klassen heen, en een kleine lus voor een relatie naar zichzelf.
   if (blokVan.size) {
+    // Het tweede diagram: dezelfde elementen, met de opstelling op betekenis (een plan kan geen bestaande
+    // elementen op een nieuw diagram zetten, dus een kopie van het eerste).
+    await project.kopieerDiagram(UML, naamD, naamAI);
+    await project.zetMaten(UML, naamAI, matenAI);
     const kortVanNaam = new Map(klassen.map((k) => [k.modelNaam, kort(k.id)]));
-    await project.zetLijnen(UML, naamD, (el) => {
+    await project.zetLijnen(UML, naamAI, (el) => {
       const lijnen = {}, lussen = new Map();
       for (const e of Object.values(el)) {
         if (!e.source || !e.target || e.elementType === "bevat") continue;

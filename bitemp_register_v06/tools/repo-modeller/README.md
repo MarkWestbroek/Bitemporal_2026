@@ -130,6 +130,11 @@ Elk element noemt in zijn beschrijving de bron (`Bron: requirements/base.in:9 (v
 
 ## AI-stap G: opstelling op betekenis (gegevensmodel)
 
+Met aanwijzingen komen er **twee diagrammen** van het gegevensmodel, met dezelfde elementen: `… (uit de code)`
+houdt het raster, `… (opstelling AI-stap G)` krijgt de opstelling op betekenis. Zo blijft een opstelling die
+iemand op het eerste diagram met de hand maakte staan: `naar-server.mjs --bijwerken --behoud "logisch
+gegevensmodel (uit de code)"` laat daar plaats, maat en lijnen van de server staan.
+
 De AI geeft aanwijzingen (rang, hoofdzaken, namen en soort van relaties), geen coördinaten; de repo
 modeller toetst ze tegen de feiten en rekent er de opstelling mee uit. Zie het plan §15.2.
 

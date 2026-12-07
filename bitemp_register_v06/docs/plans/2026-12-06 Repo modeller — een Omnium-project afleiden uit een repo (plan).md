@@ -618,6 +618,10 @@ volgorde (`bouwers/code.mjs`): rijen (`schudOp`) → omhoog (`schuifOmhoog`) →
   recht blijft.
 - **Recht waar het kan.** Blokken die naast elkaar staan maar niet even hoog zijn, krijgen twee punten op de
   rand op de hoogte van het kleinste blok; zonder die punten tekent het canvas een knik.
+- **Tweede diagram.** Met aanwijzingen maakt de bouwer twee diagrammen met dezelfde elementen: `(uit de code)`
+  houdt het raster (of, op de server, de opstelling met de hand via `--behoud`) en `(opstelling AI-stap G)` krijgt
+  de opstelling op betekenis. Het tweede is een kopie van het eerste (`project.kopieerDiagram`): een plan kan geen
+  bestaande elementen op een nieuw diagram zetten.
 - **Recht naar het package ernaast.** Een zuil met een relatie naar een ander package begint bovenaan haar
   package: het package ernaast begint daar ook, dus die lijn kan recht (`schuifOmhoog`).
 - **Een verzameling staat boven haar leden** (tip voor de AI-stap): een groep boven het account, een team boven

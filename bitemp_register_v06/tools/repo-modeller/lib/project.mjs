@@ -75,6 +75,20 @@ export function maakProject(id, naam) {
       });
       await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet: { [dia.id]: { ...dia, nodes } }, wis: [] }] }]);
     },
+    /** Een tweede diagram met dezelfde elementen: een kopie van `vanNaam`, in dezelfde map. Bestaat het al, dan gebeurt er niets. */
+    async kopieerDiagram(profiel, vanNaam, naarNaam) {
+      const proj = await this.lees();
+      const m = proj.profielen[profiel], alle = Object.values(m?.diagrams || {});
+      const dia = alle.find((d) => d.naam === vanNaam);
+      if (!dia || alle.some((d) => d.naam === naarNaam)) return null;
+      const nieuwId = `${dia.id}_2`.slice(0, 80);
+      const sleutel = Object.keys(proj.plaatsing || {}).find((k) => k.endsWith(`::${dia.id}`));
+      await this.voegOpsToe([
+        { store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet: { [nieuwId]: { ...structuredClone(dia), id: nieuwId, naam: naarNaam, lijnen: {} } }, wis: [] }] },
+        ...(sleutel ? [{ store: "structuur", op: "patchStructuur", args: [{ zetPlaatsing: { [sleutel.replace(dia.id, nieuwId)]: proj.plaatsing[sleutel] } }] }] : []),
+      ]);
+      return nieuwId;
+    },
     /** Zet lijndata (vorm, knikpunten) op relaties van een diagram. `kies(elementen)` geeft { relatie-id: lijndata }. */
     async zetLijnen(profiel, diagramNaam, kies) {
       const proj = await this.lees();

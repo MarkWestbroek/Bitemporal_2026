@@ -124,6 +124,15 @@ test("fixture: met aanwijzingen komen naam en soort in het model, met de herkoms
   assert.ok(rel && rel.source === rel.target);
   assert.ok(rel.data.beschrijving.includes("Afgeleid (AI, test)"));
   assert.ok(run.feiten.meldingen.some((m) => JSON.stringify(m).includes("Afgekeurd (relatie)")));
+  // Twee diagrammen met dezelfde elementen: het raster en de opstelling op betekenis; zonder aanwijzingen één.
+  // Zonder plek of rang is er geen opstelling op betekenis, dus één diagram.
+  const dias = (r) => Object.values(r.werkbestand.profielen.puurUml05.diagrams);
+  assert.equal(dias(zonder).length, 1);
+  assert.equal(dias(run).length, 1);
+  const metPlek = await modelleer(DJMINI, { aanwijzingen: { bron: "test", plek: klassen.map((x, i) => ({ klasse: x.id.replace(/^gegevensklasse:/, ""), plek: i ? "onder" : "boven", reden: "proef" })) } });
+  assert.equal(dias(metPlek).length, 2);
+  assert.ok(dias(metPlek).some((d) => d.naam.endsWith("(opstelling AI-stap G)")));
+  assert.deepEqual(dias(metPlek).map((d) => d.nodes.length), [dias(zonder)[0].nodes.length, dias(zonder)[0].nodes.length]);
 });
 
 test("aanroep: JSON uit het antwoord, ook met een codeblok eromheen; de sleutel komt uit de omgeving", async () => {
