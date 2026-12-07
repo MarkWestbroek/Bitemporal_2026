@@ -267,3 +267,50 @@ export function voegBultToe(punten, klik, maat = 16) {
   knikken.splice(beste, 0, ...bult);
   return knikken;
 }
+
+/**
+ * Na het verslepen van elementen (plan stap 4, Mark 07-12): de bewaarde knikken van de hoekige
+ * lijnen die eraan hangen bijwerken, zodat wat bewaard (en naar EA geëxporteerd) wordt gelijk is
+ * aan wat het canvas tekent. Zonder dit bleef een knik die in een element viel bewaard en kwam hij
+ * terug zodra het element weer wegging.
+ *   - Beide uiteinden even ver verschoven (meerdere elementen samen, een container met inhoud, een
+ *     oortje): de knikken schuiven mee, zoals in EA.
+ *   - Eén uiteinde verschoven: de route opnieuw (`haakseRoute`) en die bewaren (`teBewarenKnikken`).
+ * Lijnen met een vastgezette zijde, oude schuine knikken of geen knikken: niets.
+ *
+ * @param {Object} args
+ * @param {Array<{source:string, target:string, data?:any}>} args.edges - React Flow-edges (data.connectorId, data.knikken, data.presentatie)
+ * @param {Map<string, {dx:number, dy:number}>} args.verplaatst - node-id → verschuiving
+ * @param {(nodeId: string) => Rechthoek|null} args.rectVoor - de rechthoek ná de verplaatsing
+ * @returns {Record<string, {knikken: Punt[]}>} lijn-patches per connector-id (voor zetLijnen)
+ */
+export function herrouteerNaVerplaatsing({ edges, verplaatst, rectVoor }) {
+  /** @type {Record<string, {knikken: Punt[]}>} */
+  const uit = {};
+  for (const e of edges || []) {
+    const cid = e.data?.connectorId;
+    const knikken = e.data?.knikken;
+    const p = e.data?.presentatie || {};
+    if (!cid || !Array.isArray(knikken) || !knikken.length || p.vorm !== "hoekig" || !zijnHaaks(knikken)) continue;
+    const vb = verplaatst.get(e.source), vd = verplaatst.get(e.target);
+    if (!vb && !vd) continue;
+    if (vb && vd && zelfde(vb.dx, vd.dx) && zelfde(vb.dy, vd.dy)) {
+      if (!vb.dx && !vb.dy) continue;
+      uit[cid] = { knikken: knikken.map((k) => ({ x: Math.round(k.x + vb.dx), y: Math.round(k.y + vb.dy) })) };
+      continue;
+    }
+    if (p.bronVast || p.doelVast) continue;
+    const route = haakseRoute({
+      bronRect: rectVoor(e.source),
+      doelRect: rectVoor(e.target),
+      knikken,
+      bronOmtrek: p.bronOmtrek || "rechthoek",
+      doelOmtrek: p.doelOmtrek || "rechthoek",
+    });
+    if (!rectVoor(e.source) || !rectVoor(e.target)) continue;
+    const nieuw = teBewarenKnikken(route);
+    const gelijk = nieuw.length === knikken.length && nieuw.every((k, i) => zelfde(k.x, knikken[i].x) && zelfde(k.y, knikken[i].y));
+    if (!gelijk) uit[cid] = { knikken: nieuw };
+  }
+  return uit;
+}

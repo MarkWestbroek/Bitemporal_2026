@@ -7,6 +7,26 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **EA XMI 1.1 importeren** (07-12, Mark): de EA-import in UML neemt naast een .qea ook EA's
+  XMI 1.1-export (.xml/.xmi) aan. Een EA-lijn in *Orthogonal - Square* komt binnen als hoekige lijn
+  die haaks blijft, en gaat met hetzelfde pad terug naar EA (XMI 2.1, met de offsets van de
+  uiteinden).
+- **Zichtbaarheid tonen (+ - #)** per diagram (07-12, Mark): *Beeld → Zichtbaarheid tonen* bij UML.
+  Uit voor een rustig gegevensmodel, aan voor een codemodel. Komt overeen met EA's "Show Qualifiers
+  and Visibility Indicators" en gaat mee in de rondreis.
+- **EA-diagraminstellingen blijven bewaard** (07-12): alle instellingen van een EA-diagram gaan
+  ongewijzigd mee terug naar EA, ook de instellingen die Omnium zelf niet kent.
+
+### Gewijzigd
+- **Export naar EA (XMI 2.1)** (07-12, rondreis met Mark): EA neemt nu de diagrammen over (exporter
+  "Enterprise Architect"); attributen krijgen geen {bag} meer; een compositie of aggregatie gaat terug
+  met dezelfde bron en hetzelfde doel als in EA (deel → geheel); diagrammen en het geïmporteerde pakket
+  houden hun GUID, zodat bijwerken in EA mét GUIDs werkt.
+- **Element verslepen werkt de knikken bij** (07-12): de bewaarde knikken van een hoekige lijn lopen
+  mee met een versleept element, in dezelfde stap (één Ctrl+Z). Verschuiven beide uiteinden even
+  ver, dan schuift de hele lijn mee.
+
 ### Opgelost
 - **Lijnlabels liggen boven containers** (06-12, Mark): de associatie- en rolnamen van een relatie
   tussen twee elementen in een package vielen onder dat package (je moest het package naar achteren

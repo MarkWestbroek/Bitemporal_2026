@@ -3479,17 +3479,20 @@ export function maakDiagramActiviteit(opties) {
                   verbindingsType={verbindingsType}
                   selectieId={selectieId}
                   onSelectElement={(el, voorkomenId) => selecteerVoorkomen(el?.id || null, voorkomenId)}
-                  onNodePositie={(voorkomenId, positie) => {
+                  onNodePositie={(voorkomenId, positie, lijnen = null) => {
                     const s = useStore.getState();
                     if (voorkomenId.startsWith(ANKER_PREFIX)) {
                       s.updateAnkerPosition(diagram.id, voorkomenId.slice(ANKER_PREFIX.length), positie);
                     } else if (!s.diagrams[diagram.id]?.nodes.some((n) => (n.nodeId || n.elementId) === voorkomenId)) {
                       s.addElementToDiagram(diagram.id, voorkomenId, positie);
+                    } else if (lijnen) {
+                      // Met de bijgewerkte knikken van de hoekige lijnen (haakseLijn.js): één stap.
+                      s.updateNodePositions(diagram.id, { [voorkomenId]: positie }, lijnen);
                     } else {
                       s.updateNodePosition(diagram.id, voorkomenId, positie);
                     }
                   }}
-                  onNodePosities={(posities) => {
+                  onNodePosities={(posities, lijnen = null) => {
                     const s = useStore.getState();
                     const leden = new Set(
                       (s.diagrams[diagram.id]?.nodes || []).map((n) => n.nodeId || n.elementId)
@@ -3507,7 +3510,7 @@ export function maakDiagramActiviteit(opties) {
                         rest[pid] = pos;
                       }
                     }
-                    if (Object.keys(rest).length) s.updateNodePositions(diagram.id, rest);
+                    if (Object.keys(rest).length) s.updateNodePositions(diagram.id, rest, lijnen);
                   }}
                   layoutApiRef={layoutApiRef}
                   onNodeSize={(voorkomenId, size, positie) =>
@@ -4252,6 +4255,19 @@ export function maakDiagramActiviteit(opties) {
                   checked: !!d.verbergCompartimenten,
                   onClick: () => useStore.getState().updateDiagramStijl(d.id, { verbergCompartimenten: !d.verbergCompartimenten }),
                 },
+                // Zichtbaarheid (+ - # ~) tonen op dit diagram (Mark 07-12): EA's "Show Qualifiers
+                // and Visibility Indicators" (HideQuals). Alleen voor talen met een zichtbaarheid op
+                // hun velden (UML); voor een LGM laat je hem uit.
+                ...((descriptor.fieldTypes || []).some((ft) => (ft.properties || []).some((p) => p.betekenis === "zichtbaarheid"))
+                  ? [
+                      {
+                        id: `${menuPrefix}-toon-zichtbaarheid`,
+                        label: "Zichtbaarheid tonen (+ - #)",
+                        checked: !d.verbergZichtbaarheid,
+                        onClick: () => useStore.getState().updateDiagramStijl(d.id, { verbergZichtbaarheid: !d.verbergZichtbaarheid }),
+                      },
+                    ]
+                  : []),
                 { type: "separator" },
               ]
             : [];

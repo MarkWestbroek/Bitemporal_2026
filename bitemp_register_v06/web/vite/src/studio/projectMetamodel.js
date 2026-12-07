@@ -218,6 +218,7 @@ export const PROJECT_KLASSEN = [
       e("gedaanteOverrides", "ConnectorGedaante", "*", { sleutel: "connector-id" }),
       e("connectorVoorkomens", "VoorkomenPaar", "*", { sleutel: "connector-id" }),
       e("verbergCompartimenten", "boolean"),
+      e("verbergZichtbaarheid", "boolean", "0..1", { uitleg: "Geen + - # ~ vóór de velden op dit diagram (EA HideQuals)." }),
       e("shapeSetId", "string"),
       e("beschrijving", "string"),
       e("layoutStijl", "string"),

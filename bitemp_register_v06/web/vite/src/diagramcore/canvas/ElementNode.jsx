@@ -20,6 +20,7 @@ import { Handle, NodeResizer, Position } from "@xyflow/react";
 import { InlineNaamContext, VLAK_HANDLE, splitsVeldSleutel } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
 import { doorklikVan } from "../model/verwijstNaar.js";
+import { zonderZichtbaarheid } from "../model/afgeleid.js";
 import { SjabloonShape, sjabloonOpCanvas, sjabloonMinMaat, sjabloonNaamBuiten } from "./SjabloonShape.jsx";
 
 const ONZICHTBAAR = {
@@ -177,7 +178,7 @@ function ElementNode({ id, data, selected }) {
   // type zonder compartimenten en een element zonder inhoud — alleen de kop.
   const verborgen = !!data.compartimentenVerborgen && (elementType.compartments?.length || element.compartimenten?.length);
   const shapeType = verborgen ? { ...elementType, compartments: [] } : elementType;
-  const shapeElement = verborgen ? { ...element, compartimenten: [] } : element;
+  const shapeElement = verborgen ? { ...element, compartimenten: [] } : data.zichtbaarheidVerborgen ? zonderZichtbaarheid(element) : element;
   const sjabloonMaat = liveMaat || (data.size ? { w: data.size.width, h: data.size.height } : null);
   const sjabloonMin = sjabloonMinMaat(vormInfo, elementType);
 

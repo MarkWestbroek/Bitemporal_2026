@@ -914,6 +914,15 @@
                   }
                 },
                 {
+                  "naam": "verbergZichtbaarheid",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Geen + - # ~ vóór de velden op dit diagram (EA HideQuals)."
+                  }
+                },
+                {
                   "naam": "shapeSetId",
                   "fieldType": "attribuut",
                   "data": {
@@ -2321,7 +2330,7 @@
               },
               "size": {
                 "width": 311,
-                "height": 199
+                "height": 215
               }
             },
             {

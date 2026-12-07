@@ -91,6 +91,30 @@ export function valideerImportModel(state, model, { modus = "toevoegen" } = {}) 
  */
 export { opslagFouten };
 
+/**
+ * Een diagram met lijn-patches samengevoegd in `diagram.lijnen` (zie zetLijnen): een waarde
+ * `undefined` wist die sleutel; een lege lijn verdwijnt.
+ * @param {any} d - diagram
+ * @param {Record<string, Record<string, any>|null>} patches
+ */
+function metLijnen(d, patches) {
+  const lijnen = { ...(d.lijnen || {}) };
+  for (const [cid, patch] of Object.entries(patches)) {
+    if (!patch) continue;
+    const lijn = { ...(lijnen[cid] || {}) };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete lijn[k];
+      else lijn[k] = v;
+    }
+    if (Object.keys(lijn).length) lijnen[cid] = lijn;
+    else delete lijnen[cid];
+  }
+  const rest = { ...d };
+  if (Object.keys(lijnen).length) rest.lijnen = lijnen;
+  else delete rest.lijnen;
+  return rest;
+}
+
 function veiligeLocalStorage(persistKey) {
   return {
     // Zonder eigen werkkopie: die van vóór "per project", als die bij dit project hoort (TAB-1).
@@ -336,20 +360,7 @@ export function createDiagramStore({ persistKey } = {}) {
       set((state) => {
         const d = state.diagrams[diagramId];
         if (!d || !patches) return state;
-        const lijnen = { ...(d.lijnen || {}) };
-        for (const [cid, patch] of Object.entries(patches)) {
-          if (!patch) continue;
-          const lijn = { ...(lijnen[cid] || {}) };
-          for (const [k, v] of Object.entries(patch)) {
-            if (v === undefined) delete lijn[k];
-            else lijn[k] = v;
-          }
-          if (Object.keys(lijn).length) lijnen[cid] = lijn;
-          else delete lijnen[cid];
-        }
-        const rest = { ...d };
-        if (Object.keys(lijnen).length) rest.lijnen = lijnen;
-        else delete rest.lijnen;
+        const rest = metLijnen(d, patches);
         let elements = state.elements;
         for (const [id, patch] of Object.entries(elementPatches || {})) {
           const el = elements[id];
@@ -456,16 +467,19 @@ export function createDiagramStore({ persistKey } = {}) {
      * Gebruikt door uitlijnen/verdelen/auto-layout.
      * @param {Record<string, {x:number,y:number}>} posities
      */
-    updateNodePositions: (diagramId, posities) =>
+    updateNodePositions: (diagramId, posities, lijnen = null) =>
       set((state) => {
         const d = state.diagrams[diagramId];
         if (!d || !posities || Object.keys(posities).length === 0) return state;
+        // `lijnen` (optioneel, Mark 07-12): de bijgewerkte knikken van de hoekige lijnen aan de
+        // versleepte elementen (haakseLijn.herrouteerNaVerplaatsing), in dezelfde stap: één undo.
+        const metL = lijnen && Object.keys(lijnen).length ? metLijnen(d, lijnen) : d;
         return {
           isDirty: true,
           diagrams: {
             ...state.diagrams,
             [diagramId]: {
-              ...d,
+              ...metL,
               nodes: d.nodes.map((n) => {
                 const position = posities[voorkomenId(n)] ?? posities[n.elementId];
                 return position ? { ...n, position } : n;

@@ -338,7 +338,10 @@ export function bouwDiagram(h, d, { idVanObject, idVanConnector, diagramTypeId, 
     if (!id || !c || Number(l.Hidden) === 1) continue;
     let knikken = knikkenVoor(h, c, l);
     if (h.omgedraaid.has(c.Connector_ID)) knikken = knikken.slice().reverse();
-    const vorm = knikken.length ? null : lijnvormVoor(l);
+    // Met knikken volgt de lijn zijn knikken; alleen EA's Orthogonal (TREE=OS/OR) wordt dan hoekig,
+    // zodat hij in Omnium Orthogonal Square is en haaks blijft (haakseLijn.js, Mark 07-12).
+    const boom = sleutelWaarden(l.Style).TREE;
+    const vorm = knikken.length ? (boom === "OS" || boom === "OR" ? "hoekig" : null) : lijnvormVoor(l);
     if (knikken.length || vorm) lijnen[id] = { ...(knikken.length ? { knikken } : {}), ...(vorm ? { vorm } : {}) };
   }
   return {
@@ -347,6 +350,15 @@ export function bouwDiagram(h, d, { idVanObject, idVanConnector, diagramTypeId, 
     diagramType: diagramTypeId,
     // EA-pakket van het diagram: nodig om bij een merge "verdwenen" te zien.
     eaPakket: d.Package_ID,
+    // De GUID precies zoals EA hem schreef (hoofdletters/kleine letters), voor de terugweg (schrijfXmi).
+    ...(d.ea_guid ? { eaGuid: d.ea_guid } : {}),
+    // EA's diagraminstellingen letterlijk (Mark 07-12): PDATA (in XMI "EAStyle"/style1: ShowPrivate,
+    // HideOps, ShowOpRetType, …) en StyleEx (style2: HideQuals, SuppressBrackets, …). Omnium begrijpt
+    // er een paar (HideAtts, HideQuals); de rest gaat ongewijzigd terug naar EA (schrijfXmi).
+    ...(d.PDATA || d.StyleEx ? { eaStijl: { ...(d.PDATA ? { pdata: String(d.PDATA) } : {}), ...(d.StyleEx ? { styleEx: String(d.StyleEx) } : {}) } } : {}),
+    // "Show Qualifiers and Visibility Indicators" uit (StyleEx HideQuals=1): ook Omnium toont dan
+    // geen + - # (diagram.verbergZichtbaarheid; Beeld → Zichtbaarheid tonen).
+    ...(/(^|;)HideQuals=1(;|$)/.test(String(d.StyleEx || "")) ? { verbergZichtbaarheid: true } : {}),
     nodes,
     edges: [],
     ...(verborgen.length ? { verborgenConnectoren: verborgen } : {}),

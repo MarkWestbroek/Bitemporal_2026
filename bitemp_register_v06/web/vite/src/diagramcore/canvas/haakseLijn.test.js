@@ -79,3 +79,33 @@ test("hulpjes: vereenvoudig, trekRecht, verplaatsHoek, klapHoekOm, voegBultToe",
   assert.equal(bult.length, 4);
   assert.ok(zijnHaaks([{ x: 0, y: 0 }, ...bult, { x: 100, y: 0 }], 0.01));
 });
+
+test("na verslepen: knikken bijgewerkt; samen verschoven = knikken schuiven mee", async () => {
+  const { herrouteerNaVerplaatsing } = await import("./haakseLijn.js");
+  const edge = { source: "B", target: "D", data: { connectorId: "c", knikken: [{ x: 150, y: 150 }, { x: 350, y: 150 }], presentatie: { vorm: "hoekig" } } };
+  const rects = { B: BOVEN, D: { ...ONDER } };
+  // D ver naar links, onder B: de knik (350,150) ligt nu boven-rechts schuin → hoek erbij of ingeklapt; in elk geval anders.
+  rects.D = { ...ONDER, x: 100 };
+  const p = herrouteerNaVerplaatsing({ edges: [edge], verplaatst: new Map([["D", { dx: -200, dy: 0 }]]), rectVoor: (id) => rects[id] });
+  assert.ok(p.c, "patch voor de lijn");
+  assert.ok(zijnHaaks(p.c.knikken));
+  // Beide even ver: knikken schuiven mee.
+  const s = herrouteerNaVerplaatsing({ edges: [edge], verplaatst: new Map([["B", { dx: 10, dy: 20 }], ["D", { dx: 10, dy: 20 }]]), rectVoor: (id) => rects[id] });
+  assert.deepEqual(s.c.knikken, [{ x: 160, y: 170 }, { x: 360, y: 170 }]);
+  // Een knik die in het element valt, verdwijnt ook uit wat bewaard wordt.
+  const r2 = { B: BOVEN, D: { x: 300, y: 120, width: 100, height: 60 } };
+  const q = herrouteerNaVerplaatsing({ edges: [edge], verplaatst: new Map([["D", { dx: 0, dy: -180 }]]), rectVoor: (id) => r2[id] });
+  assert.ok(q.c.knikken.every((k) => !(k.x >= 300 && k.x <= 400 && k.y >= 120 && k.y <= 180)));
+  // Vastgezette zijde, of geen hoekige lijn: niets.
+  assert.deepEqual(herrouteerNaVerplaatsing({ edges: [{ ...edge, data: { ...edge.data, presentatie: { vorm: "recht" } } }], verplaatst: new Map([["D", { dx: 5, dy: 0 }]]), rectVoor: (id) => rects[id] }), {});
+});
+
+test("zonderZichtbaarheid: alleen het teken weg, de rest blijft", async () => {
+  const { zonderZichtbaarheid } = await import("../model/afgeleid.js");
+  const el = { id: "k", compartimenten: [{ compartmentType: "attributen", velden: [{ naam: "a", data: { zichtbaarheid: "Private", typeLabel: "int" } }, { naam: "b", data: {} }] }] };
+  const uit = zonderZichtbaarheid(el);
+  assert.deepEqual(uit.compartimenten[0].velden[0].data, { typeLabel: "int" });
+  assert.equal(el.compartimenten[0].velden[0].data.zichtbaarheid, "Private", "het model zelf blijft");
+  const zonder = { id: "x", compartimenten: [] };
+  assert.equal(zonderZichtbaarheid(zonder), zonder);
+});

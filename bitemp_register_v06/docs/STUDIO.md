@@ -1202,7 +1202,41 @@ UML-activiteit (zelfde IDE), zoals gewenst.
 > business-), berichten met EA's conditie als guard, `retval`/`params` als retourwaarde en
 > argumenten, een zelf-bericht als twee punten (PtStartY/PtEndY); activaties rekent het profiel
 > zelf uit, zoals EA (14-10). Her-importeren werkt op de EA-GUID, ook voor de punten. **Terugweg**: *Bestand → Exporteer naar Sparx EA (XMI 2.1)…* in UML en MIM
-> schrijft het model mét diagrammen en de bewaarde EA-GUIDs in EA's XMI-vorm. *Beeld →
+> schrijft het model mét diagrammen en de bewaarde EA-GUIDs in EA's XMI-vorm.
+> **EA's XMI 1.1-export** (sinds 07-12, Mark: rondreis met *Orthogonal - Square*): de import in
+> UML neemt naast een .qea ook EA's XMI 1.1 (.xml/.xmi) aan. `diagramprofielen/ea/xmi11NaarQea.js`
+> zet die om naar dezelfde rijen als een .qea (`t_object`, `t_connector`, `t_diagramlinks`, …;
+> `ea_localid` als id, `ea_stype` als type, het pad `x:y$x:y$` → `x:y;x:y;`, Top/Bottom
+> gespiegeld), en daarna loopt alles via `qeaNaarPuurUml`. Een EA-lijn met knikken en `TREE=OS`
+> (of `OR`) wordt *hoekig*, dus Orthogonal Square (tot 07-12 kreeg een lijn met knikken geen
+> lijnvorm). De export schrijft voor zo'n lijn de route zoals Omnium hem tekent: alleen de
+> waypoints, met de offsets van de uiteinden (`SX/SY/EX/EY`) en de zijde (`EDGE`). Test:
+> `xmi11NaarQea.test.js` met Marks `fixtures/OrthSquareTestUML.xml`. Het pad komt exact terug, in
+> omgekeerde volgorde: bij een compositie is in Omnium het geheel de bron, in EA het deel.
+> EA's primitieve typen (`UML:DataType` met `xmi.id="eaxmiid…"`) zijn geen elementen.
+> **Exporter (07-12):** de XMI 2.1-export zegt `exporter="Enterprise Architect"`; met "Omnium
+> Studio" importeerde EA de klassen maar sloeg het zijn eigen `xmi:Extension` over, en daarmee
+> de diagrammen (Marks eerste rondreis). Een XML-commentaar bovenaan noemt Omnium als maker.
+> Sindsdien leest EA die Extension wel, en gaf het elk attribuut `{bag}` (dubbelen toegestaan): een
+> ontbrekende waarde vult EA niet met de UML-default in. Daarom schrijft de export per attribuut
+> `isOrdered`/`isUnique` altijd uit, en in de Extension per element een `<attributes>`-blok zoals EA
+> zelf (`properties type/derived/duplicates/changeability`, `coords ordered`, `bounds`).
+> **GUIDs voor bijwerken in EA (07-12):** wie in EA importeert *zonder* "strip GUIDs", werkt de
+> bestaande elementen bij. Daarvoor: een diagram houdt zijn EA-GUID letterlijk (`diagram.eaGuid`
+> uit de import; afgeleid uit het id werd hij in hoofdletters), en staat er bovenaan precies één
+> pakket (zo komt een EA-import binnen), dan is dat pakket zelf de wortel van de export, met zijn
+> eigen GUID. Daarvoor kwam er een pakket `<naam>` omheen met bij elke export een nieuwe GUID.
+> **Geheel en deel (07-12):** EA trekt een aggregatie/compositie van het deel naar het geheel;
+> Omnium heeft het geheel als bron. De import draait om (`omgedraaid`), de export draait sindsdien
+> terug (`naarEaRichting`): EA krijgt dezelfde bron, hetzelfde doel en hetzelfde pad als het
+> aanleverde. Of Omnium zelf EA's richting gaat volgen: plan `docs/plans/2026-12-07 Geheel en deel …`.
+> **Diagraminstellingen van EA (07-12):** de import bewaart EA's twee stijlregels letterlijk op het
+> diagram (`diagram.eaStijl`: `pdata` = EAStyle/style1, `styleEx` = style2) en de export schrijft ze
+> ongewijzigd terug, ook alle schakelaars die Omnium niet kent (Mark: "dom bewaren"). Alleen wat
+> Omnium zelf heeft gaat eroverheen: compartimenten verbergen (HideAtts/HideOps) en *Beeld →
+> Zichtbaarheid tonen (+ - #)* (`diagram.verbergZichtbaarheid` ↔ HideQuals, "Show Qualifiers and
+> Visibility Indicators"). Die schakelaar staat bij talen met een zichtbaarheid op hun velden (UML);
+> canvas en tekenaar laten dan de + - # ~ weg (`zonderZichtbaarheid`, `model/afgeleid.js`). *Beeld →
 > Compartimenten verbergen op dit diagram* (en per voorkomen in het contextmenu) toont alleen de
 > koppen, zoals EA's "Hide attributes"; de import neemt EA's instelling over. Zonder browser:
 > `npm run importeer-qea -- --qea … --pakket … --project <server-id>` (node-sidecar, zelfde
@@ -1485,9 +1519,13 @@ fase 2 een **bewerkbare sandbox**:
       hoek van het element zodra het knikken had.
     - Hoeken zijn scherp (Mark 06-12: *Rounded* kan later als eigen stijl). Oude hoekige lijnen
       met schuine knikken tekenen zoals vroeger tot je ze bewerkt.
-    - Nog niet: na het verslepen van een **element** worden de bewaarde knikken niet bijgewerkt
-      (het tekenen rekent ze wel goed); ze lopen pas gelijk bij de volgende bewerking van de lijn.
-      Plan stap 4.
+    - Na het verslepen van een **element** (sinds 07-12, plan stap 4) werkt het canvas de bewaarde
+      knikken van de hoekige lijnen eraan bij (`herrouteerNaVerplaatsing`), in dezelfde store-stap
+      als de verplaatsing (`updateNodePositions(diagramId, posities, lijnen)`): één Ctrl+Z zet
+      beide terug. Verschuiven beide uiteinden even ver (meer elementen samen, een container met
+      inhoud), dan schuiven de knikken mee, zoals in EA. Daarvoor bleef een knik die in een element
+      viel bewaard en kwam hij terug zodra het element weer wegging. Lijnen met een vastgezette
+      zijde doen (nog) niet mee. E2e: `54-studio-haaks-element-slepen`.
   - **Labels boven containers** (Mark 06-12, via CG-DV; "Open Gegevenslaag": associatie- en
     rolnamen lagen onder de packages). React Flow tilt een lijn tussen twee leden van een
     container boven die container uit (de lijn krijgt de z van zijn uiteinden), maar de labellaag
