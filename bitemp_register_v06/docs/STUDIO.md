@@ -1526,6 +1526,13 @@ fase 2 een **bewerkbare sandbox**:
       inhoud), dan schuiven de knikken mee, zoals in EA. Daarvoor bleef een knik die in een element
       viel bewaard en kwam hij terug zodra het element weer wegging. Lijnen met een vastgezette
       zijde doen (nog) niet mee. E2e: `54-studio-haaks-element-slepen`.
+  - **Het oortje** (zelf-lus, Mark 07-12: "niet kruisen met andere lijnen … mag kleiner"): zonder
+    eigen knikken of vastgezette zijden kiest `materialiseerConnectoren` de hoek waar de minste andere
+    lijnen aankomen (`kiesLusHoek`; gelijk = rechtsboven, linksboven, rechtsonder, linksonder), en
+    `lusGeometrie` legt het oortje daar: vertrek en aankomst op hooguit een kwart van de zijde en
+    ten hoogste 30 px van de hoek, 24 px uit (`presentatie.lusHoek`; canvas en tekenaar). Daarvoor
+    liep het van het midden van de bovenkant naar het midden van de rechterkant, 56 px uit: bij een
+    hoge klasse enorm. Met knikken blijft het een Orthogonal Square-lijn (haakseLijn.js).
   - **Labels boven containers** (Mark 06-12, via CG-DV; "Open Gegevenslaag": associatie- en
     rolnamen lagen onder de packages). React Flow tilt een lijn tussen twee leden van een
     container boven die container uit (de lijn krijgt de z van zijn uiteinden), maar de labellaag

@@ -431,3 +431,58 @@ export function boomPunten(u, ouderAanDoel = false, lat = 40) {
   const latY = sourceY + (sourcePosition === "top" ? -lat : lat);
   return [{ x: sourceX, y: sourceY }, { x: sourceX, y: latY }, { x: targetX, y: latY }, { x: targetX, y: targetY }];
 }
+
+/**
+ * Oortje (zelf-lus) bij een hoek (Mark 07-12: "De oortjes mogen kleiner zijn. De default is erg
+ * groot (midden rechts tot midden boven: zou een kwart of minder naar een kwart of minder moeten
+ * zijn)", en "niet kruisen met andere lijnen"). Een hoek = twee zijden; het oortje vertrekt op de
+ * eerste en komt binnen op de tweede, elk op hooguit een kwart van die zijde (en ten hoogste
+ * `afstand` px) van de hoek, en steekt `uitsteek` px uit. Voor het oortje daarvoor liep het van het
+ * midden van de bovenkant naar het midden van de rechterkant: bij een hoge klasse enorm.
+ */
+export const LUS_HOEKEN = Object.freeze({ rb: ["top", "right"], lb: ["top", "left"], ro: ["bottom", "right"], lo: ["bottom", "left"] });
+
+/**
+ * De hoek waar het minst andere lijnen aankomen (op de twee zijden van die hoek samen); bij gelijke
+ * stand rechtsboven, linksboven, rechtsonder, linksonder.
+ * @param {Record<string, number>} telling - aantal andere lijnen per zijde (top/right/bottom/left)
+ * @returns {"rb"|"lb"|"ro"|"lo"}
+ */
+export function kiesLusHoek(telling = {}) {
+  let beste = "rb";
+  let score = Infinity;
+  for (const hoek of /** @type {const} */ (["rb", "lb", "ro", "lo"])) {
+    const [a, b] = LUS_HOEKEN[hoek];
+    const s = (telling[a] || 0) + (telling[b] || 0);
+    if (s < score) {
+      score = s;
+      beste = hoek;
+    }
+  }
+  return beste;
+}
+
+/**
+ * Uiteinden en punten van een oortje bij `hoek` van `rect` (canvas en tekenaar).
+ * @param {Rechthoek} rect
+ * @param {string} hoek - "rb" | "lb" | "ro" | "lo"
+ * @returns {{sourceX:number, sourceY:number, sourcePosition:string, targetX:number, targetY:number, targetPosition:string, punten: Punt[], top: Punt}}
+ */
+export function lusGeometrie(rect, hoek, { afstand = 30, uitsteek = 24 } = {}) {
+  const [z1, z2] = LUS_HOEKEN[hoek] || LUS_HOEKEN.rb;
+  const l = rect.x, r = rect.x + rect.width, t = rect.y, o = rect.y + rect.height;
+  const dx = Math.min(afstand, rect.width / 4), dy = Math.min(afstand, rect.height / 4);
+  const hx = z2 === "right" ? r : l;
+  const hy = z1 === "top" ? t : o;
+  const s = { x: hx === r ? r - dx : l + dx, y: hy };
+  const e = { x: hx, y: hy === t ? t + dy : o - dy };
+  const uitY = hy === t ? t - uitsteek : o + uitsteek;
+  const uitX = hx === r ? r + uitsteek : l - uitsteek;
+  const top = { x: uitX, y: uitY };
+  return {
+    sourceX: s.x, sourceY: s.y, sourcePosition: z1,
+    targetX: e.x, targetY: e.y, targetPosition: z2,
+    punten: [s, { x: s.x, y: uitY }, top, { x: uitX, y: e.y }, e],
+    top,
+  };
+}

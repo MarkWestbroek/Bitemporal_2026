@@ -29,7 +29,7 @@ import { vorm } from "../types/shapeType.js";
 import { num } from "../../diagramsvg/svg.js";
 import { veiligeKleur } from "../../diagramsvg/thema.js";
 import { tekstBreedte } from "../../diagramsvg/tekstmaat.js";
-import { zwevendeUiteinden, verschuifUiteinden, boomPunten, onderLabel } from "../canvas/zwevendeRand.js";
+import { zwevendeUiteinden, verschuifUiteinden, boomPunten, onderLabel, lusGeometrie } from "../canvas/zwevendeRand.js";
 import { haakseRoute, zijnHaaks } from "../canvas/haakseLijn.js";
 import { isPuntNode } from "./voorkomen.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "../canvas/leesrichting.js";
@@ -96,6 +96,13 @@ function padPunten(d) {
 }
 
 /** Zelf-lus: het oortje van ConnectorEdge.lusPad — hoekig buitenom, anders gebogen. */
+/** Klein oortje bij een hoek (zwevendeRand.lusGeometrie, Mark 07-12), zoals ConnectorEdge. */
+function lusHoekPad(lus, hoekig) {
+  const [a, b, c, d, e] = lus.punten;
+  if (hoekig) return [padVan(lus.punten), c.x, c.y];
+  return [`M ${num(a.x)} ${num(a.y)} C ${num(b.x)} ${num(b.y + (b.y - a.y) * 0.5)}, ${num(d.x + (d.x - e.x) * 0.5)} ${num(d.y)}, ${num(e.x)} ${num(e.y)}`, c.x, c.y];
+}
+
 function lusPad(u, hoekig) {
   const nS = UIT[u.sourcePosition] || UIT.right;
   const nT = UIT[u.targetPosition] || UIT.right;
@@ -266,7 +273,11 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
     // Haakse modus zonder route (alle knikken in de elementen): Auto Routing.
     const knikken = haaksModus ? (haaks ? haaks.knikken : null) : knikkenOpgeslagen;
     // Dezelfde aanroep als ConnectorEdge: vaste handles tenzij het uiteinde zweeft.
-    const u0 = haaks
+    // Oortje bij een hoek (materialiseerConnectoren kiest hem): klein, zoals het canvas.
+    const lus = isLus && p.lusHoek && !knikkenOpgeslagen ? lusGeometrie(rect(a), p.lusHoek) : null;
+    const u0 = lus
+      ? lus
+      : haaks
       ? onderLabel({ ...haaks }, p.bronVast || isLus ? 0 : a.labelOnder || 0, p.doelVast || isLus ? 0 : b.labelOnder || 0)
       : zwevendeUiteinden({
       bronRect: rect(a),
@@ -290,7 +301,9 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
     const [d, labelX, labelY] = knikken
       ? knikPad(u, knikken)
       : isLus
-        ? lusPad(u, p.vorm === "hoekig")
+        ? lus
+          ? lusHoekPad(lus, p.vorm === "hoekig")
+          : lusPad(u, p.vorm === "hoekig")
         : p.vorm === "boom"
           ? boomPad(u, p.boomOuder === "doel")
           : p.vorm === "hoekig"

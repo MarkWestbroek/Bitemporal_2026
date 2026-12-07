@@ -36,6 +36,7 @@ import { kortsteVoorkomenPaar, voorkomenId, voorkomensPerElement } from "../mode
 import { bepaalOpnames } from "./opname.js";
 import { isAfgeleid } from "../model/afgeleid.js";
 import { magNaarZichzelf } from "../types/naarZichzelf.js";
+import { kiesLusHoek, LUS_HOEKEN } from "./zwevendeRand.js";
 
 export const ANKER_PREFIX = "anker:";
 
@@ -268,6 +269,23 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
     return geheel ? { lijst: nodeRefs.get(geheel) || [], elementId: geheel } : { lijst, elementId };
   };
 
+  // Oortjes (Mark 07-12): per voorkomen hoeveel andere lijnen op elke zijde aankomen (zelfde
+  // zijdekeuze als hieronder, op het eerste voorkomen), zodat een zelf-lus de rustigste hoek kiest.
+  const zijdenPerVoorkomen = new Map();
+  for (const c of Object.values(elements || {})) {
+    if (!elementTypesById[c.elementType]?.isConnector || !c.source || !c.target || c.source === c.target || verborgenConnectoren.has(c.id)) continue;
+    const b = (nodeRefs.get(c.source) || [])[0];
+    const d = (nodeRefs.get(c.target) || [])[0];
+    if (!b || !d) continue;
+    const bm = midden(b, maten?.[voorkomenId(b)]);
+    const dm = midden(d, maten?.[voorkomenId(d)]);
+    for (const [ref, zijde] of [[b, besteZijde(bm, dm)], [d, besteZijde(dm, bm)]]) {
+      const t = zijdenPerVoorkomen.get(voorkomenId(ref)) || {};
+      t[zijde] = (t[zijde] || 0) + 1;
+      zijdenPerVoorkomen.set(voorkomenId(ref), t);
+    }
+  }
+
   for (const el of Object.values(elements || {})) {
     const et = elementTypesById[el.elementType];
     if (!et?.isConnector || !el.source || !el.target) continue;
@@ -377,6 +395,11 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
       // Zelf-lus (oortje): standaard hoekig en van boven naar rechts —
       // de kortste weg is bij één punt betekenisloos.
       const isLus = el.source === el.target;
+      // Een oortje zonder eigen zijden of knikken: klein, bij de rustigste hoek (zwevendeRand.lusGeometrie).
+      const lusHoek =
+        isLus && !bronHandle && !doelHandle && !(Array.isArray(lijn.knikken) && lijn.knikken.length)
+          ? kiesLusHoek(zijdenPerVoorkomen.get(bronVoorkomenId) || {})
+          : null;
       // Lidmaatschaps-lijnen (edgePresentatie.verbergBijNesting): de lijn is
       // ruis zolang het lid geometrisch ín zijn container ligt — de nesting
       // toont de relatie al. Ligt het lid erbuiten, dan is de lijn juist
@@ -398,9 +421,9 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
         target: doelVoorkomenId,
         // Expliciete handles winnen; anders de kortste weg (of de lus-default).
         sourceHandle:
-          bronHandle || (isLus ? "source-top" : `source-${besteZijde(bronMid, doelMid)}`),
+          bronHandle || (isLus ? `source-${lusHoek ? LUS_HOEKEN[lusHoek][0] : "top"}` : `source-${besteZijde(bronMid, doelMid)}`),
         targetHandle:
-          doelHandle || (isLus ? "target-right" : `target-${besteZijde(doelMid, bronMid)}`),
+          doelHandle || (isLus ? `target-${lusHoek ? LUS_HOEKEN[lusHoek][1] : "right"}` : `target-${besteZijde(doelMid, bronMid)}`),
         data: {
           connectorId: el.id,
           // Handmatige knikpunten (ctrl-klik; alleen in deze directe gedaante —
@@ -419,6 +442,7 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
             ...(lijn.boomOuder === "doel" ? { boomOuder: "doel" } : {}),
             zwevendBron,
             zwevendDoel,
+            ...(lusHoek ? { lusHoek } : {}),
             // Door de gebruiker (of het type) vastgezette zijde: een haakse lijn met knikken
             // (Orthogonal Square, haakseLijn.js) houdt dat uiteinde op zijn handle.
             ...(bronHandle ? { bronVast: true } : {}),

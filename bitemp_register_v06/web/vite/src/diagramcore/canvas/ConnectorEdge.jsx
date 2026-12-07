@@ -48,7 +48,7 @@ import {
   useStore,
   useInternalNode,
 } from "@xyflow/react";
-import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten, onderLabel } from "./zwevendeRand.js";
+import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten, onderLabel, lusGeometrie } from "./zwevendeRand.js";
 import { haakseRoute, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrichting.js";
 import { InlineNaamContext } from "./inlineNaam.js";
@@ -220,7 +220,12 @@ function ConnectorEdge({
     const h = el instanceof HTMLElement ? el.offsetHeight : 0;
     return h ? h + 3 : 0; // + margin-top van .dc-buitenlabel
   };
-  const uiteinden0 = haaks
+  // Oortje bij een hoek (materialiseerConnectoren kiest de rustigste; Mark 07-12): klein, op hooguit
+  // een kwart van elke zijde. Niet met eigen knikken of vastgezette zijden (dan geen lusHoek).
+  const lus = source === target && p.lusHoek && !knikkenOpgeslagen && bronRectH ? lusGeometrie(bronRectH, p.lusHoek) : null;
+  const uiteinden0 = lus
+    ? lus
+    : haaks
     ? onderLabel(
         { ...haaks, sourcePosition: haaks.sourcePosition, targetPosition: haaks.targetPosition },
         p.bronVast ? 0 : labelOnder(source),
@@ -273,6 +278,12 @@ function ConnectorEdge({
       left: { x: -1, y: 0 },
       right: { x: 1, y: 0 },
     };
+    if (lus) {
+      // Klein oortje bij de hoek: haaks (standaard voor een lus) of krom.
+      const [a, b, c, d2, e] = lus.punten;
+      if (p.vorm === "hoekig") return [[a, b, c, d2, e].map((q, i) => `${i ? "L" : "M"} ${q.x} ${q.y}`).join(" "), c.x, c.y];
+      return [`M ${a.x} ${a.y} C ${b.x} ${b.y + (b.y - a.y) * 0.5}, ${d2.x + (d2.x - e.x) * 0.5} ${d2.y}, ${e.x} ${e.y}`, c.x, c.y];
+    }
     const nS = UIT[sourcePosition] || UIT.right;
     const nT = UIT[targetPosition] || UIT.right;
     const L = 56;
