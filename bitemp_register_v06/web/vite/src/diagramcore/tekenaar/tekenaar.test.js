@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { tekenDiagram, diagramSvg, naarSvg, vormVoor, vakOmvang } from "./index.js";
 import { BASIS_SHAPETYPES } from "./basisVormen.js";
 import { tekenbareVorm, valideerVormBoom, valideerVak, losStijlOp } from "../types/shapeType.js";
-import { planInhoud } from "./inhoud.js";
+import { planInhoud, tekenInhoud } from "./inhoud.js";
+import { tekstBreedte } from "../../diagramsvg/tekstmaat.js";
 
 const hier = (p) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -72,6 +73,32 @@ test("tekent een diagram volgens het vormcontract, met terugval voor vormen zond
   assert.equal(boom.tag, "svg");
   assert.ok(viewBox.w > 700 && viewBox.h > 300);
   assert.deepEqual(terugval, ["actor", "bpmn-event", "ellips"]);
+});
+
+test("een lang veldtype in een smal vak schuift niet over de naam: afgekapt op …, voluit in de hint", () => {
+  const element = {
+    id: "ctd",
+    naam: "ContentTypeDefinition",
+    compartimenten: [{ compartmentType: "attributen", velden: [{ naam: "flags", data: { typeLabel: "editable | ingestable | overview | viewable" } }, { naam: "name", data: { typeLabel: "string" } }] }],
+  };
+  const plan = planInhoud({ element, elementType: null, breedte: 160 });
+  const g = tekenInhoud({ x: 0, y: 0, w: 160, h: plan.h }, plan, { inkt: "#000", gedempt: "#666", rand: "#999" });
+  const teksten = [];
+  const titels = [];
+  const tekstVan = (k) => (k.kinderen || []).filter((c) => typeof c === "string").join("");
+  const loop = (k) => {
+    if (k?.tag === "text") teksten.push(k);
+    if (k?.tag === "title") titels.push(tekstVan(k));
+    for (const c of k?.kinderen || []) if (typeof c === "object") loop(c);
+  };
+  loop(g);
+  const type = teksten.find((t) => t.attrs["text-anchor"] === "end" && tekstVan(t).startsWith("editable"));
+  assert.ok(type, "het type staat er (afgekapt)");
+  assert.match(tekstVan(type), /…$/);
+  const naamEind = 10 + tekstBreedte("flags", 11);
+  assert.ok(150 - tekstBreedte(tekstVan(type), 10) >= naamEind + 12, "het type begint na de naam");
+  assert.ok(titels.includes("editable | ingestable | overview | viewable"), "hint met het volledige type");
+  assert.ok(teksten.some((t) => tekstVan(t) === "string"), "een kort type blijft heel");
 });
 
 test("is deterministisch", () => {

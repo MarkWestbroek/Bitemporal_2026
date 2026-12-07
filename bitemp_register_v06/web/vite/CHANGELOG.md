@@ -7,6 +7,11 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Opgelost
+- **Een lang veldtype schuift niet meer over de veldnaam** (07-12, Mark): in een vak dat smaller is
+  dan naam + type (bv. `flags: editable | ingestable | overview | viewable`) eindigt het type nu op
+  …, met het volledige type als hint bij aanwijzen; past er vrijwel niets, dan blijft het type weg.
+  In de tekenaar (`tekenaar/inhoud.js`), dus op het canvas, in de render en in exports.
 
 ## [studio/v0.58.0] — 2026-12-07
 ### Toegevoegd
