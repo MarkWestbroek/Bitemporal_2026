@@ -148,12 +148,11 @@ test("routesOmBlokken: een lijn door een blok gaat door de gang eronder; het blo
   assert.deepEqual(routes.get("a|c"), [{ x: 200, y: 165 }, { x: 800, y: 165 }]);
   assert.equal(plek.get("a").h, 195);
   assert.equal(plek.get("b").h, 100, "wat doorkruist werd blijft zoals het was");
-  // Een lus is klein en ligt om een hoek waar geen buur schuin ligt.
-  const lus = lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, [[600, 500]]);
+  // Een lus is klein en staat rechtsboven; een tweede lus rechtsonder.
+  const lus = lusKnikken({ x: 0, y: 0, w: 300, h: 200 });
   assert.equal(lus.length, 5);
-  assert.deepEqual(lus[0], { x: 300, y: 40 }, "rechtsboven is de conventie");
-  assert.deepEqual(lus[4], { x: 240, y: 0 });
-  assert.deepEqual(lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, [[600, -400]])[0], { x: 300, y: 160 }, "rechtsonder als rechtsboven een buur ligt");
+  assert.deepEqual([lus[0], lus[4]], [{ x: 300, y: 40 }, { x: 240, y: 0 }]);
+  assert.deepEqual(lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, 1)[0], { x: 300, y: 160 });
 });
 
 test("schuifOmhoog: een blok in een andere kolom komt naast zijn buur te staan, niet een volle rij lager", async () => {
@@ -174,4 +173,52 @@ test("schudOp: twee kolommen wisselen als dat een kruising weghaalt", () => {
   const p = Object.fromEntries(uit.plek);
   assert.equal(p.a1.x, p.a2.x);
   assert.equal(p.b1.x, p.b2.x);
+});
+
+test("opLijn en bladeren: een keten staat recht onder elkaar, een blad komt rechtsonder naast zijn eigenaar", async () => {
+  const { zetBladeren } = await import("../bouwers/opstelling.mjs");
+  const maat = () => ({ w: 200, h: 100 });
+  // team en ander boven, koppel in het midden, functie onder; ander trekt functie naar zijn kant.
+  const uit = schudOp([["ander", "team"], ["koppel"], ["functie"]], { maat, randen: [["team", "koppel", 1], ["koppel", "functie", 1], ["ander", "functie", 1]], opLijn: [["koppel", "team", "functie"]] });
+  const p = Object.fromEntries(uit.plek);
+  assert.equal(p.team.x, p.koppel.x);
+  assert.equal(p.koppel.x, p.functie.x);
+  zetBladeren(uit, [{ id: "type", eigenaar: "functie" }], maat);
+  const blad = uit.plek.get("type"), f = uit.plek.get("functie");
+  assert.ok(blad.x > f.x + f.w, "rechts van de eigenaar");
+  assert.equal(blad.y + blad.h, f.y + f.h, "onderkanten gelijk");
+});
+
+test("zetLosse: wat geen relaties heeft komt op een rij onder de rest", async () => {
+  const { zetLosse } = await import("../bouwers/opstelling.mjs");
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a"], ["b"]], { maat, randen: [["a", "b", 1]] });
+  const onder = Math.max(...[...uit.plek.values()].map((s) => s.y + s.h));
+  zetLosse(uit, ["los1", "los2"], maat);
+  assert.ok(uit.plek.get("los1").y > onder && uit.plek.get("los2").y === uit.plek.get("los1").y);
+  assert.ok(uit.plek.get("los2").x > uit.plek.get("los1").x + 200);
+});
+
+test("zetTussenklassen en bladeren: de tussenklasse staat recht tussen haar kant en de zuil, onder de lus; het blad zakt eronder en de eigenaar verlengt", async () => {
+  const { zetTussenklassen, zetBladeren, rechteLijnen } = await import("../bouwers/opstelling.mjs");
+  const plek = new Map([
+    ["F", { x: 0, y: 300, w: 200, h: 160 }],
+    ["TK", { x: 400, y: 0, w: 200, h: 60 }],
+    ["Z", { x: 800, y: 0, w: 200, h: 200, eigenH: 200 }],
+  ]);
+  const randen = [["F", "TK", 1], ["TK", "Z", 1], ["F", "B", 1]];
+  const uit = { plek, zuilen: new Map([["Z", "rechts"]]), randen, breed: 1000, hoog: 460 };
+  zetTussenklassen(uit, [["TK", "F", "Z"]], new Set(["F"]));
+  const tk = plek.get("TK"), f = plek.get("F"), z = plek.get("Z");
+  assert.equal(tk.y, 370, "onder de hoek van de lus");
+  assert.ok(tk.y + tk.h / 2 < f.y + f.h, "het midden ligt binnen de hoogte van F");
+  assert.ok(z.y + z.h >= tk.y + tk.h, "de zuil loopt door tot de tussenklasse");
+  zetBladeren(uit, [{ id: "B", eigenaar: "F" }], () => ({ w: 200, h: 80 }));
+  const b = plek.get("B");
+  assert.ok(b.y >= tk.y + tk.h + 40, "het blad staat onder de tussenklasse");
+  assert.equal(plek.get("F").y + plek.get("F").h, b.y + b.h, "de eigenaar is verlengd tot de onderkant van het blad");
+  const routes = rechteLijnen(plek, randen, new Map(), uit.zuilen);
+  const pad = routes.get("F|B");
+  assert.equal(pad[0].y, pad[1].y, "de lijn naar het blad is recht");
+  assert.equal(routes.get("F|TK")[0].y, tk.y + tk.h / 2);
 });

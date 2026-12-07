@@ -5,7 +5,7 @@
 // Alles vast: de feiten komen van lezers/python.mjs en de herkenners. Omschrijvingen en een
 // indeling op een hoger niveau zijn werk voor de AI-stappen.
 import { bronTekst } from "../lib/feiten.mjs";
-import { niveausVan, rijenUitNiveaus, schudOp, schuifOmhoog, routesOmBlokken, lusKnikken } from "./opstelling.mjs";
+import { niveausVan, rijenUitNiveaus, schudOp, schuifOmhoog, zetBladeren, zetLosse, zetTussenklassen, rechteLijnen, routesOmBlokken, lusKnikken } from "./opstelling.mjs";
 
 const AM = "archimate05", UML = "puurUml05", OAS = "oas05";
 const s = (id) => id.replace(/[^A-Za-z0-9]/g, "_");
@@ -266,25 +266,41 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     if (niveau) {
       const idVan = (it) => (it.soort === "klasse" ? kort(it.k.id) : `enum:${kort(it.k.id)}`), itemVan = new Map(items.map((it) => [idVan(it), it]));
       const onderste = Math.max(...niveau.values());
-      const rijen = rijenUitNiveaus(items, (it) => (it.soort === "klasse" ? niveau.get(kort(it.k.id)) : onderste + 1)).map((rij) => rij.map(idVan));
+      const hier = new Set(klasseItems.map((it) => kort(it.k.id)));
+      // Een blad: één relatie, en zelf niet uitdrukkelijk "boven". Het komt naast zijn eigenaar, niet in een rij
+      // (een rang die het blad boven zijn eigenaar wil, vervalt: een blad gaat naar de kant).
+      const bladeren = alleRanden.flatMap(([p, q]) => [[p, q], [q, p]]).filter(([blad, eig]) => hier.has(blad) && hier.has(eig) && (graad.get(blad) || 0) === 1 && !tussenklassen.has(blad) && (niveau.get(eig) < niveau.get(blad) || awPlek.get(blad)?.plek !== "boven")).map(([id, eigenaar]) => ({ id, eigenaar }));
+      const isBlad = new Set(bladeren.map((b) => b.id));
+      // Wat geen relaties heeft (technische klasse, keuzelijst) komt daarna op een rij onderaan.
+      const losse = items.map(idVan).filter((id) => !(graad.get(id) > 0));
+      const isLos = new Set(losse);
+      const rijen = rijenUitNiveaus(items.filter((it) => !isBlad.has(idVan(it)) && !isLos.has(idVan(it))), (it) => (it.soort === "klasse" ? niveau.get(kort(it.k.id)) : onderste + 1)).map((rij) => rij.map(idVan));
       // Een spil (veel relaties) krijgt een groter blok: meer ruimte voor haar lijnen.
       const maat = (id) => { const it = itemVan.get(id), extra = Math.max(0, (graad.get(id) || 0) - 3); return { w: B + Math.min(120, 30 * extra), h: hoogVan(it) + Math.min(160, 40 * extra) }; };
-      const hier = new Set(klasseItems.map((it) => kort(it.k.id)));
-      const uit = schuifOmhoog(schudOp(rijen, {
+      const leeg = { plek: new Map(), randen: [], gangen: [], zuilen: new Map(), rijen: [], breed: 0, hoog: 0 };
+      const opLijn = [...tussenklassen].map(([tk, [p, q]]) => [tk, p, q]);
+      const metLus = new Set(lijst.filter((k) => k.velden.some((v) => v.relatie && v.relatie.doel === k.id)).map((k) => kort(k.id)));
+      // Volgorde van het opschudden: rijen, omhoog, tussenklassen recht tussen hun kanten, en als laatste
+      // de bladeren in de ruimte die over is.
+      const uit = !rijen.length ? leeg : zetBladeren(zetTussenklassen(schuifOmhoog(schudOp(rijen, {
         maat, TX: 2 * T, TY: Math.round(1.3 * T),
         randen: alleRanden.filter(([p, q]) => hier.has(p) && hier.has(q)),
         buiten: alleRanden.flatMap(([p, q]) => (hier.has(p) !== hier.has(q) ? [[hier.has(p) ? p : q, appVolgorde.indexOf(appVanKlasse.get(hier.has(p) ? q : p)) < appVolgorde.indexOf(app) ? "links" : "rechts"]] : [])),
-      }));
+        // Een klasse, haar tussenklasse en de andere kant vormen een eenheid: liefst op één lijn.
+        opLijn,
+      })), opLijn, metLus), bladeren, maat);
       // Een lijn die door een klasse zou lopen krijgt een route door een gang tussen de rijen.
-      const routes = routesOmBlokken(uit.plek, uit.randen, uit.gangen, uit.zuilen);
-      const ox = x + RAND, oy = 40 + KOP;
+      const routes = rijen.length ? routesOmBlokken(uit.plek, uit.randen, uit.gangen, uit.zuilen) : new Map();
+      if (rijen.length) rechteLijnen(uit.plek, uit.randen, routes, uit.zuilen);
+      zetLosse(uit, losse, maat);
+      const ox = x + RAND, oy = 40 + KOP + (metLus.size ? 30 : 0); // een lus steekt boven haar blok uit
       for (const [paar, pad] of routes) lijnWensen.push({ paar, knikken: pad.map((p) => ({ x: Math.round(ox + p.x), y: Math.round(oy + p.y) })) });
       for (const [id, r] of uit.plek) {
         plek.set(itemVan.get(id), { px: ox + Math.round(r.x), y: oy + r.y, hoog: r.h, breedBlok: r.w });
         blokVan.set(id, { x: ox + Math.round(r.x), y: oy + r.y, w: r.w, h: r.h });
       }
       breed = Math.round(uit.breed) + 2 * RAND;
-      hoogPkg = KOP + Math.max(uit.hoog, ...[...uit.plek.values()].map((r) => r.y + r.h)) + RAND;
+      hoogPkg = (metLus.size ? 30 : 0) + KOP + Math.max(uit.hoog, ...[...uit.plek.values()].map((r) => r.y + r.h)) + RAND;
     } else {
       const rijen = Array.from({ length: Math.ceil(items.length / kolommen) }, (_, i) => items.slice(i * kolommen, (i + 1) * kolommen));
       const breedste = Math.max(...rijen.map((rij) => rij.length));
@@ -376,7 +392,6 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
   // Knikpunten: de routes om klassen heen, en een kleine lus voor een relatie naar zichzelf.
   if (blokVan.size) {
     const kortVanNaam = new Map(klassen.map((k) => [k.modelNaam, kort(k.id)]));
-    const buurMiddens = (id) => alleRanden.flatMap(([p, q]) => (p === id ? [q] : q === id ? [p] : [])).filter((b) => blokVan.has(b)).map((b) => [blokVan.get(b).x + blokVan.get(b).w / 2, blokVan.get(b).y + blokVan.get(b).h / 2]);
     await project.zetLijnen(UML, naamD, (el) => {
       const lijnen = {}, lussen = new Map();
       for (const e of Object.values(el)) {
@@ -387,7 +402,7 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
           if (!blokVan.has(a)) continue;
           const nr = lussen.get(a) || 0;
           lussen.set(a, nr + 1);
-          lijnen[e.id] = { vorm: "hoekig", knikken: lusKnikken(blokVan.get(a), buurMiddens(a), nr).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) };
+          lijnen[e.id] = { vorm: "hoekig", knikken: lusKnikken(blokVan.get(a), nr).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) };
           continue;
         }
         const w = lijnWensen.find((x) => x.paar === `${a}|${b}` || x.paar === `${b}|${a}`);

@@ -589,3 +589,54 @@ bovenste rij. Bij de niveaus van DeepSeek blijft één kruising van twee lijnen 
 Medewerker door de lijn van OrganisatorischeEenheid naar haar koppelklasse): elke andere verdeling
 die de zoekstap kent, kost een lijn door een klasse of een even zware kruising elders. Nog niet
 gebouwd: een blok in een eigen tussenkolom zetten om zo'n laatste kruising weg te halen.
+
+**Twee zuilen** (07-12, later). De laatste kruising verdween niet door kolommen te verschuiven, maar door
+de zoekstap twee dingen te leren: een lijn tussen twee zuilen loopt onder alles door wat lijnen heeft
+(beide zuilen lopen tot daar door), en een klasse die al bovenaan stond kost als zuil weinig (15 in
+plaats van 60), omdat ze boven blijft beginnen. Met de niveaus van DeepSeek én met die van Claude
+staat nu Medewerker links en OrganisatorischeEenheid rechts als hoge kolom, met de rest ertussen en
+de lijn naar de contactpersoon onderlangs: de opzet van Marks eigen plaat. Op beide platen is geen
+kruising meer te zien. Het opschudden is werk van de code, niet van de AI: de AI levert alleen boven
+en onder.
+
+**Keten, blad en losse blokken** (Mark 07-12, bij beide platen). Drie regels erbij in de modelleerstijl:
+
+**Ruimte maken: tussenklasse direct, blad in wat over is** (Mark 07-12, schets bij de plaat). De regel in
+één zin: *geef elk element zijn ruimte, zet een tussenklasse zo direct mogelijk tussen haar twee kanten, en
+laat de bladeren de ruimte nemen die dan nog over is.* Het zijn hulpmiddelen bij het opschudden, in deze
+volgorde (`bouwers/code.mjs`): rijen (`schudOp`) → omhoog (`schuifOmhoog`) → tussenklassen
+(`zetTussenklassen`) → bladeren (`zetBladeren`) → routes (`routesOmBlokken`, `rechteLijnen`) → losse blokken.
+
+- **Tussenklasse direct.** Staat een van haar kanten als zuil opzij, dan komt de tussenklasse naast de andere
+  kant, tussen die kant en de zuil: twee rechte, horizontale lijnen in plaats van een geknikte. Het blok
+  ernaast en de zuil worden zo nodig verlengd.
+- **De lus neemt haar ruimte.** Heeft een klasse een lus (rechtsboven), dan blijft die hoek vrij: wat rechts
+  aansluit, begint eronder. Het package krijgt bovenaan ruimte voor een lus die boven haar blok uitsteekt.
+- **Een blad neemt wat over is.** Een blad is een klasse met één relatie die niet uitdrukkelijk "boven" hoort
+  (een rang die een blad boven zijn eigenaar wil, vervalt). Het wordt als laatste gezet: rechtsonder naast
+  zijn eigenaar, en is die plek bezet, dan zakt het tot er ruimte is en verlengt de eigenaar mee, zodat de lijn
+  recht blijft.
+- **Recht waar het kan.** Blokken die naast elkaar staan maar niet even hoog zijn, krijgen twee punten op de
+  rand op de hoogte van het kleinste blok; zonder die punten tekent het canvas een knik.
+- **Recht naar het package ernaast.** Een zuil met een relatie naar een ander package begint bovenaan haar
+  package: het package ernaast begint daar ook, dus die lijn kan recht (`schuifOmhoog`).
+- **Een verzameling staat boven haar leden** (tip voor de AI-stap): een groep boven het account, een team boven
+  de functie. DeepSeek gaf Group en User eerst allebei "terzijde" (technisch) en zette ze naast elkaar; met de
+  tip geeft het Group boven en User onder (derde run, `voorbeelden/…-deepseek.json`).
+
+9. **Een keten staat op één lijn.** Team, FunctieTeam en Functie vormen een eenheid: een klasse, haar
+   tussenklasse en de andere kant staan recht onder elkaar. In de straf: 50 per schakel die scheef
+   staat; licht (5) als een van de kanten als zuil opzij staat, want dan kan de keten niet recht zijn.
+10. **Een blad gaat naar de kant.** Een klasse met één relatie, naar een klasse die hoger staat
+    (FunctieType bij Functie), doet niet mee in de rijen en komt rechtsonder naast haar eigenaar
+    (`zetBladeren`); is daar geen plek, dan linksonder, dan eronder.
+11. **De lus staat rechtsboven**, altijd; een tweede lus van dezelfde klasse rechtsonder.
+
+Daarnaast: wat geen relaties heeft (technische klasse, keuzelijsten) doet niet meer mee met opschudden
+en staat op een rij onderaan (`zetLosse`), zodat het een blad of een lijn niet in de weg staat. En een
+blok telt alleen als "tussen twee schuin verbonden blokken" als zijn midden daar echt tussen ligt.
+
+Op open-organisatie staan nu bij beide sets aanwijzingen Team, FunctieTeam en Functie recht onder
+elkaar, FunctieType rechts naast Functie, Medewerker links en OrganisatorischeEenheid rechts als hoge
+kolom, en de losse blokken onderaan; geen kruising. Wat schuurt: de lus rechtsboven op Functie ligt
+waar ook de lijn van OrganisatorischeEenheidFunctie aankomt.
