@@ -286,3 +286,18 @@ test("boomPunten: lat bij de ouder; ouder aan het doel geeft de lat bij het doel
   assert.equal(omg[1].y, 140, "de lat ligt 40 onder de ouder");
   assert.equal(omg[2].y, 140);
 });
+
+test("oortje: klein bij de rustigste hoek (Mark 07-12)", async () => {
+  const { kiesLusHoek, lusGeometrie } = await import("./zwevendeRand.js");
+  assert.equal(kiesLusHoek({}), "rb", "niets ernaast: rechtsboven");
+  assert.equal(kiesLusHoek({ top: 1 }), "ro", "boven bezet: rechtsonder");
+  assert.equal(kiesLusHoek({ top: 1, right: 2, bottom: 1 }), "lb");
+  // Een hoge klasse (400 × 1700): hooguit 30 px van de hoek, niet tot het midden van de zijde.
+  const g = lusGeometrie({ x: 50, y: 210, width: 400, height: 1700 }, "rb");
+  assert.deepEqual([g.sourceX, g.sourceY, g.sourcePosition], [420, 210, "top"]);
+  assert.deepEqual([g.targetX, g.targetY, g.targetPosition], [450, 240, "right"]);
+  assert.deepEqual(g.top, { x: 474, y: 186 });
+  // Een klein element: een kwart van de zijde.
+  const k = lusGeometrie({ x: 0, y: 0, width: 40, height: 40 }, "lo");
+  assert.deepEqual([k.sourceX, k.sourceY, k.targetX, k.targetY], [10, 40, 0, 30]);
+});

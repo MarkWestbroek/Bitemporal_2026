@@ -711,3 +711,26 @@ test("naar zichzelf (M3 naarZichzelf, 06-12): mag binnen de regels, tenzij het t
   assert.deepEqual(vindConnectorTypes(dt, a, b).map((t) => t.id), ["associatie", "generalisatie", "specialisatie"]);
   assert.equal(vindConnectorType(dt, a, a, "generalisatie"), null, "gekozen in de taakbalk: de lus wordt geweigerd");
 });
+
+test("oortje kiest de rustigste hoek; met eigen zijden of knikken niet (Mark 07-12)", () => {
+  const elements = {
+    A, B,
+    lus: { id: "lus", naam: "", elementType: "relatie", source: "A", target: "A", compartimenten: [], data: {} },
+    // B rechts van A: de rechterkant van A is bezet.
+    r1: { id: "r1", naam: "", elementType: "relatie", source: "A", target: "B", compartimenten: [], data: {} },
+  };
+  const diagram = { id: "d", nodes: [{ elementId: "A", position: { x: 0, y: 0 } }, { elementId: "B", position: { x: 400, y: 0 } }] };
+  const lusEdge = (els, d = diagram) => materialiseerConnectoren(els, d, elementTypesById).edges.find((e) => e.id === "conn:lus");
+  const e = lusEdge(elements);
+  assert.equal(e.data.presentatie.lusHoek, "lb", "rechts bezet → linksboven");
+  assert.equal(e.sourceHandle, "source-top");
+  assert.equal(e.targetHandle, "target-left");
+  // Zonder buren: rechtsboven, zoals het vroeger begon.
+  const { r1, ...zonder } = elements;
+  assert.equal(lusEdge(zonder).data.presentatie.lusHoek, "rb");
+  // Eigen knikken of een vastgezette zijde: geen hoekkeuze, de lijn blijft zoals de gebruiker hem legde.
+  const metKnik = { ...diagram, lijnen: { lus: { knikken: [{ x: 10, y: -40 }] } } };
+  assert.equal(lusEdge(elements, metKnik).data.presentatie.lusHoek, undefined);
+  const vast = { ...diagram, lijnen: { lus: { sourceHandle: "source-bottom" } } };
+  assert.equal(lusEdge(elements, vast).data.presentatie.lusHoek, undefined);
+});

@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Kleiner oortje** (07-12, Mark): een relatie naar zichzelf staat nu als klein oortje bij een hoek,
+  op de hoek waar de minste andere lijnen aankomen, in plaats van een grote lus van het midden van de
+  bovenkant naar het midden van de rechterkant.
 - **EA XMI 1.1 importeren** (07-12, Mark): de EA-import in UML neemt naast een .qea ook EA's
   XMI 1.1-export (.xml/.xmi) aan. Een EA-lijn in *Orthogonal - Square* komt binnen als hoekige lijn
   die haaks blijft, en gaat met hetzelfde pad terug naar EA (XMI 2.1, met de offsets van de
