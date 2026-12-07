@@ -493,3 +493,99 @@ naam in de verkeerde leesrichting is alleen door lezen te vinden.
 De opstelling uit de aanwijzingen van DeepSeek is minder rustig: de koppelklassen staan onder Functie
 en naast elkaar aan de rechterkant, en hun lijnen lopen door Vestiging. Eén run per model is te weinig
 voor een oordeel; de aangescherpte toets is de winst van deze ronde.
+
+### 15.4 De modelleerstijl (Mark, 07-12, na het zien van beide platen)
+
+Mark vond beide platen van §15.3 nog niet goed: veel lijnen door klassen, en de kennis over boven en
+onder zat er niet in. Wat een AI-stap moet toevoegen is een **modelleerstijl**: een inhoudelijk
+oordeel dat een vaste regel niet heeft. Zijn regels, in volgorde van gewicht:
+
+1. **Boven en onder dragen betekenis.** Boven: groot, bovenliggend, bevattend, groeperend
+   (organisatie, team). Onder: klein, individueel (medewerker, functie). Dit gaat voor alles.
+2. **Oorzaak en gevolg van links naar rechts**, waar dat speelt (niet in een gegevensmodel).
+3. **Zo min mogelijk kruisende lijnen**, en geen lijnen door klassen. Kruist er iets, schuif dan wat
+   doorkruist wordt opzij; blijf bij de ordening van punt 1.
+4. **Een spil is groter.** Veel relaties: belangrijk, dus een groter blok, met meer ruimte om de
+   klasse en haar lijnen.
+5. **Tussenklassen ertussen:** OrganisatorischeEenheidFunctie tussen de eenheid en de functie.
+6. **Veel relaties tussen twee klassen:** dicht bij elkaar, of ruimte ertussen maken en de directe
+   relaties erboven of eronder leggen.
+7. **Ruimte tussen de lijnen**, zodat het geen printplaat wordt.
+8. **Een lus naar zichzelf kruist geen andere lijn** en mag klein zijn: van een kwart van de ene
+   zijde naar een kwart van de andere, niet van midden tot midden (punt voor de Studio).
+
+**Gebouwd** (`bouwers/opstelling.mjs`, `ai/opstelling.mjs`):
+
+- De AI geeft per klasse een **plek**: boven, midden, onder of terzijde (technisch), met de reden. De
+  rang (A boven B) blijft voor wat de plek niet zegt, zoals een type onder wat het typeert. De tips
+  in de opdracht beginnen met de modelleerstijl, en zeggen erbij dat veel verwijzingen een klasse niet
+  "boven" maken.
+- Een **tussenklasse** krijgt geen plek van de AI: de opstelling zet haar halverwege haar twee kanten.
+- **Opschudden** (`schudOp`): binnen de vaste rijen krijgt elk blok een vak; per rij wordt elke
+  verdeling geprobeerd en de beste gehouden. De straf telt een lijn door een blok (100), een blok in
+  de rechthoek tussen twee schuin verbonden blokken (40, omdat de Studio haakse lijnen tekent), een
+  kruising van twee lijnen (30) en de lengte. Een relatie naar een ander package trekt het blok naar
+  die kant.
+- **Een spil als hoge kolom** (Marks uitrekken): blijft er straf over, dan mag een klasse met drie of
+  meer relaties als kolom aan de zijkant staan, van de bovenste tot de onderste rij waar ze een buur
+  heeft; hooguit één links en één rechts, en alleen als het kruisingen scheelt.
+- **Grootte:** boven de drie relaties groeit een blok per relatie (30 breed, 40 hoog, met een grens).
+
+**Proef op open-organisatie** (aanwijzingen van Claude, tweede versie): Team, Vestiging en
+OrganisatorischeEenheid boven, met Vestiging ertussen; OrganisatorischeEenheid als hoge kolom rechts;
+de twee koppelklassen in het midden; Medewerker en Functie onder, naast elkaar; FunctieType onder
+Functie; de technische klasse en de keuzelijsten onderaan. In het package identiteit staat Group
+boven User, en User staat aan de kant van Medewerker. Dat is in grote lijnen Marks eigen opstelling.
+Wat overblijft: de lijn van OrganisatorischeEenheid naar haar contactpersoon (Medewerker) loopt nog
+door Functie.
+
+**Nog open:** de proef opnieuw met DeepSeek (de opdracht is veranderd); de lus kleiner en vrij van
+andere lijnen (Studio); punt 6; nadruk zichtbaar maken; de stijl voor de andere talen.
+
+### 15.5 Routes om klassen heen, kleine lus, en DeepSeek opnieuw (07-12)
+
+Mark bij de plaat van §15.4: de lus moet kleiner, en een lijn door een klasse is erger dan een lijn
+door een lijn; als Medewerker en OrganisatorischeEenheid naar beneden doorlopen, past de rest ertussen.
+
+- **Routes** (`routesOmBlokken`): een lijn die door een klasse zou lopen krijgt knikpunten door een
+  gang tussen de rijen. Een blok dat niet tot de gang reikt wordt naar beneden verlengd als daar
+  ruimte is; anders vertrekt de lijn met een recht stuk uit de onder- of bovenkant. De knikpunten
+  staan in `diagram.lijnen` (hetzelfde als *vaste uiteinden* en knikken in de Studio); een punt op
+  de rand van een blok is het aanhechtpunt.
+- **Lus** (`lusKnikken`): om een hoek van het blok, van een vijfde van de ene zijde naar een vijfde
+  van de andere, bij voorkeur rechtsboven (de conventie, Mark 07-12), en een andere hoek alleen als daar een buur schuin ligt. Dit
+  geldt voor wat de repo modeller maakt; de standaardlus in de Studio is een punt voor het canvas.
+
+Op open-organisatie loopt de lijn van OrganisatorischeEenheid naar haar contactpersoon nu onder
+Functie door, met Medewerker verlengd; ze kruist alleen de lijn naar FunctieType.
+
+**DeepSeek met de nieuwe opdracht** (`deepseek-flash`, één run; 10 plek, 1 rang, 3 hoofdzaken en 11
+relaties overgenomen, 4 afgekeurd). Wat opvalt naast Claude:
+
+- Team en Functie kregen de plek *midden*, niet boven en onder; de accounts *terzijde*.
+- De rang zegt "FunctieType boven Functie", terwijl de reden bij de plek zegt dat het type onder
+  staat wat het typeert. De toets ziet die tegenspraak niet.
+- `naamTerug` is steeds de `related_name` uit de code (`functies`, `user_set`), geen werkwoord.
+- Twee namen in de verkeerde leesrichting: "vervangt" (zie §15.3) en "is contactpersoon van" bij
+  `Team.contactpersoon`.
+
+De opstelling zelf heeft ook bij DeepSeek geen lijn door een klasse: dat regelt de code. Het verschil
+zit in boven en onder, dus in het oordeel. Mogelijke aanscherpingen van de toets: een naam mag niet
+gelijk zijn aan een rolnaam uit de code, en een rang mag de plek niet tegenspreken.
+
+**Omhoog schuiven** (`schuifOmhoog`, Mark 07-12: "er is toch genoeg ruimte?"). Na het opschudden stond
+elk niveau op een eigen volle rij. Nu schuift elk blok omhoog tot het net onder zijn buren staat: lager
+dan de rij erboven, een stuk onder de bovenkant van elke buur uit een hogere rij, en onder wat in
+dezelfde kolom boven hem staat. FunctieTeam staat zo naast Team, en de plaat van open-organisatie is
+ruim een kwart minder hoog. Een blok verandert daarbij niet van kolom (FunctieType naast Functie in
+plaats van eronder doet de code dus niet).
+
+**Verder opschudden** (Mark 07-12, bij de plaat van DeepSeek: "er kruist wel iets"). De zoekstap wisselt
+nu ook twee hele kolommen (een kruising die alleen verdwijnt als blokken in meer rijen tegelijk
+verhuizen), en de lijn tussen een zuil en een blok kiest een vrije hoogte binnen dat blok (midden,
+bovenin of onderin). Bij de aanwijzingen van Claude wordt Medewerker daardoor de hoge kolom links,
+zoals in Marks eigen opstelling, en loopt de lijn naar de contactpersoon door de ruimte onder de
+bovenste rij. Bij de niveaus van DeepSeek blijft één kruising van twee lijnen over (Team naar
+Medewerker door de lijn van OrganisatorischeEenheid naar haar koppelklasse): elke andere verdeling
+die de zoekstap kent, kost een lijn door een klasse of een even zware kruising elders. Nog niet
+gebouwd: een blok in een eigen tussenkolom zetten om zo'n laatste kruising weg te halen.

@@ -5,7 +5,7 @@
 // Alles vast: de feiten komen van lezers/python.mjs en de herkenners. Omschrijvingen en een
 // indeling op een hoger niveau zijn werk voor de AI-stappen.
 import { bronTekst } from "../lib/feiten.mjs";
-import { niveausUitRang } from "../ai/opstelling.mjs";
+import { niveausVan, rijenUitNiveaus, schudOp, schuifOmhoog, routesOmBlokken, lusKnikken } from "./opstelling.mjs";
 
 const AM = "archimate05", UML = "puurUml05", OAS = "oas05";
 const s = (id) => id.replace(/[^A-Za-z0-9]/g, "_");
@@ -207,68 +207,14 @@ export function vasteComposities(feiten) {
   return new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie && ids.has(v.relatie.doel) && v.relatie.doel !== k.id && isDeelVan(k, v, eigenaarVan)).map((v) => `${kort(k.id)}|${v.naam}`)));
 }
 
-/**
- * De rijen van een package op rang (AI-stap G): niveau 0 bovenaan. Wie in geen aanwijzing voorkomt staat
- * een rij onder het laagste waar hij naar verwijst; keuzelijsten onderaan. Binnen een rij eerst de
- * hoofdzaken, daarna op de plek van hun buren in de rij erboven (minder kruisende lijnen).
- * Geeft null als geen aanwijzing dit package raakt: dan blijft het raster.
- */
-export function rijenOpRang(items, aanwijzingen, perRij = 5) {
-  const klassen = items.filter((it) => it.soort === "klasse"), idVan = (it) => kort(it.k.id);
-  const niveau = niveausUitRang(klassen.map(idVan), aanwijzingen.rang || []);
-  if (!niveau.size) return null;
-  // Een hoofdzaak waar geen rang over gaat staat bovenaan.
-  for (const n of aanwijzingen.nadruk || []) if (klassen.some((it) => idVan(it) === n.klasse) && !niveau.has(n.klasse)) niveau.set(n.klasse, 0);
-  const buren = (it) => it.k.velden.filter((v) => v.relatie).map((v) => kort(v.relatie.doel || ""));
-  for (let ronde = 0; ronde < klassen.length; ronde++) {
-    let erbij = false;
-    for (const it of klassen) {
-      if (niveau.has(idVan(it))) continue;
-      const n = buren(it).filter((b) => b !== idVan(it) && niveau.has(b)).map((b) => niveau.get(b));
-      if (n.length) { niveau.set(idVan(it), Math.max(...n) + 1); erbij = true; }
-    }
-    if (!erbij) break;
-  }
-  const onderste = Math.max(...niveau.values()) + 1;
-  const nadruk = new Set((aanwijzingen.nadruk || []).map((n) => n.klasse));
-  const rijen = [];
-  for (const it of klassen) { const n = niveau.get(idVan(it)) ?? onderste; (rijen[n] ||= []).push(it); }
-  const enums = items.filter((it) => it.soort !== "klasse");
-  const uit = [];
-  let vorige = [];
-  for (const rij of rijen.filter(Boolean)) {
-    const plek = new Map(vorige.map((it, i) => [idVan(it), i]));
-    const zwaartepunt = (it) => {
-      const p = [...buren(it), ...vorige.filter((o) => buren(o).includes(idVan(it))).map(idVan)].filter((b) => plek.has(b)).map((b) => plek.get(b));
-      return p.length ? p.reduce((a, b) => a + b, 0) / p.length : Infinity;
-    };
-    const gesorteerd = rij.map((it, i) => ({ it, i, z: zwaartepunt(it), n: nadruk.has(idVan(it)) ? 0 : 1 }))
-      .sort((a, b) => (a.z === b.z ? a.n - b.n || a.i - b.i : a.z - b.z)).map((x) => x.it);
-    for (let i = 0; i < gesorteerd.length; i += perRij) uit.push(gesorteerd.slice(i, i + perRij));
-    vorige = gesorteerd;
-  }
-  // De bovenste rij heeft geen rij boven zich: orden haar naar waar haar buren eronder staan,
-  // zodat een lijn naar een lagere rij niet schuin door de tussenrij loopt.
-  if (uit.length > 1) {
-    const deel = new Map(uit.flatMap((rij) => rij.map((it, i) => [idVan(it), (i + 0.5) / rij.length])));
-    const lager = new Set(uit.slice(1).flat().map(idVan));
-    const doel = (it) => {
-      const p = [...buren(it), ...uit.slice(1).flat().filter((o) => buren(o).includes(idVan(it))).map(idVan)].filter((b) => lager.has(b)).map((b) => deel.get(b));
-      return p.length ? p.reduce((a, b) => a + b, 0) / p.length : deel.get(idVan(it));
-    };
-    uit[0] = uit[0].map((it, i) => ({ it, i, z: doel(it) })).sort((a, b) => a.z - b.z || a.i - b.i).map((x) => x.it);
-  }
-  for (let i = 0; i < enums.length; i += perRij) uit.push(enums.slice(i, i + perRij));
-  return uit;
-}
-
 // ── map 8: logisch gegevensmodel ────────────────────────────────────────────
 /** `aanwijzingen`: de goedgekeurde aanwijzingen van AI-stap G (`{ rang, nadruk, relaties, bron }`), of null. */
 export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = null) {
-  const aw = aanwijzingen || { rang: [], nadruk: [], relaties: [] };
+  const aw = aanwijzingen || { plek: [], rang: [], nadruk: [], relaties: [] };
   const awBron = aanwijzingen?.bron ? `AI, ${aanwijzingen.bron}` : "AI";
   const awRelatie = new Map((aw.relaties || []).map((x) => [`${x.klasse}|${x.veld}`, x]));
   const awNadruk = new Map((aw.nadruk || []).map((x) => [x.klasse, x.reden]));
+  const awPlek = new Map((aw.plek || []).map((x) => [x.klasse, x]));
   const repo = feiten.knopen.get("repo:repo");
   const klassen = feiten.soort("gegevensklasse");
   if (!klassen.length) return;
@@ -281,6 +227,27 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
   const serializers = feiten.soort("serializer");
   const oasSchema = (klasseId) => serializers.filter((x) => x.model === klasseId).map((x) => feiten.soort("schema").find((sc) => sc.naam === x.naam.replace(/Serializer$/, ""))).filter(Boolean);
 
+  // Voor de opstelling: de relaties tussen klassen (een veel-op-veel via een tussenklasse loopt via die klasse),
+  // het aantal relaties per klasse, en de tussenklassen met hun twee kanten.
+  const eigenaarVan = eigenaarVanKoppelklasse(klassen);
+  const appVanKlasse = new Map(klassen.map((k) => [kort(k.id), k.app || "(buiten de apps)"]));
+  const appVolgorde = [...new Set(klassen.map((k) => k.app || "(buiten de apps)"))];
+  const paren = new Map();
+  for (const k of klassen) for (const v of k.velden.filter((f) => f.relatie && ids.has(f.relatie.doel) && !f.relatie.via)) {
+    const p = kort(k.id), q = kort(v.relatie.doel);
+    if (p !== q) paren.set([p, q].sort().join("|"), (paren.get([p, q].sort().join("|")) || 0) + 1);
+  }
+  const alleRanden = [...paren].map(([paar, n]) => [...paar.split("|"), n]);
+  const graad = new Map();
+  for (const k of klassen) for (const v of k.velden.filter((f) => f.relatie && ids.has(f.relatie.doel) && !f.relatie.via)) for (const id of new Set([kort(k.id), kort(v.relatie.doel)])) graad.set(id, (graad.get(id) || 0) + 1);
+  // Tussenklasse: een koppelklasse van een veel-op-veel-veld, of een klasse met precies twee verplichte verwijzingen naar twee andere klassen.
+  const lijnWensen = [], blokVan = new Map(); // routes en blokken (in diagramcoördinaten), voor de knikpunten
+  const tussenklassen = new Map(klassen.flatMap((k) => {
+    const fk = k.velden.filter((f) => f.relatie && f.relatie.soort !== "m2m" && ids.has(f.relatie.doel) && f.relatie.doel !== k.id);
+    const doelen = [...new Set(fk.filter((f) => !f.leeg).map((f) => kort(f.relatie.doel)))];
+    return (eigenaarVan.has(k.id) || fk.length === 2) && doelen.length === 2 ? [[kort(k.id), doelen]] : [];
+  }));
+
   let x = 40;
   for (const [app, lijst] of Map.groupBy(klassen, (k) => k.app || "(buiten de apps)")) {
     const appNaam = app.split(".").pop();
@@ -290,44 +257,51 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
       ...enums.map((k) => ({ soort: "enum", k, regels: k.waarden?.length || 0 })),
     ];
     const kolommen = Math.max(1, Math.ceil(Math.sqrt(items.length)));
-    // Rijen: op rang als de AI-stap aanwijzingen gaf, anders een raster.
-    const opRang = aanwijzingen ? rijenOpRang(items, aw) : null;
-    const rijen = opRang || Array.from({ length: Math.ceil(items.length / kolommen) }, (_, i) => items.slice(i * kolommen, (i + 1) * kolommen));
     const hoogVan = (it) => KOPK + Math.max(1, it.regels) * REGEL + 14;
-    // Op rang staan er namen op de lijnen: meer ruimte tussen de kolommen (truc van Mark: ruimte geven).
-    const TH = opRang ? 2 * T : T;
-    const breedste = Math.max(...rijen.map((rij) => rij.length));
     const plek = new Map();
-    const buurIds = (it) => (it.k.velden || []).filter((v) => v.relatie).map((v) => v.relatie.doel);
-    let yRij = 40 + KOP, rechts = 0;
-    for (const rij of rijen) {
-      if (opRang) {
-        // Elk blok onder het midden van zijn buren in de rijen erboven; wie geen buur heeft sluit links aan.
-        const geplaatst = [...plek.keys()];
-        const wens = rij.map((it, i) => {
-          const p = geplaatst.filter((o) => buurIds(it).includes(o.k.id) || buurIds(o).includes(it.k.id)).map((o) => plek.get(o).px);
-          return { it, i, px: p.length ? p.reduce((a, b) => a + b, 0) / p.length : null };
-        }).sort((a, b) => (a.px ?? Infinity) - (b.px ?? Infinity) || a.i - b.i);
-        let vrij = x + RAND;
-        for (const w of wens) {
-          const px = Math.max(vrij, Math.round(w.px ?? vrij));
-          plek.set(w.it, { px, y: yRij, hoog: hoogVan(w.it) });
-          vrij = px + B + TH;
-        }
-      } else {
+    let breed, hoogPkg;
+    // Met aanwijzingen van de AI-stap: boven en onder op betekenis, daarna opschudden (bouwers/opstelling.mjs).
+    const klasseItems = items.filter((it) => it.soort === "klasse");
+    const niveau = aanwijzingen ? niveausVan(klasseItems.map((it) => ({ id: kort(it.k.id), doelen: it.k.velden.filter((v) => v.relatie).map((v) => kort(v.relatie.doel || "")) })), aw, tussenklassen) : null;
+    if (niveau) {
+      const idVan = (it) => (it.soort === "klasse" ? kort(it.k.id) : `enum:${kort(it.k.id)}`), itemVan = new Map(items.map((it) => [idVan(it), it]));
+      const onderste = Math.max(...niveau.values());
+      const rijen = rijenUitNiveaus(items, (it) => (it.soort === "klasse" ? niveau.get(kort(it.k.id)) : onderste + 1)).map((rij) => rij.map(idVan));
+      // Een spil (veel relaties) krijgt een groter blok: meer ruimte voor haar lijnen.
+      const maat = (id) => { const it = itemVan.get(id), extra = Math.max(0, (graad.get(id) || 0) - 3); return { w: B + Math.min(120, 30 * extra), h: hoogVan(it) + Math.min(160, 40 * extra) }; };
+      const hier = new Set(klasseItems.map((it) => kort(it.k.id)));
+      const uit = schuifOmhoog(schudOp(rijen, {
+        maat, TX: 2 * T, TY: Math.round(1.3 * T),
+        randen: alleRanden.filter(([p, q]) => hier.has(p) && hier.has(q)),
+        buiten: alleRanden.flatMap(([p, q]) => (hier.has(p) !== hier.has(q) ? [[hier.has(p) ? p : q, appVolgorde.indexOf(appVanKlasse.get(hier.has(p) ? q : p)) < appVolgorde.indexOf(app) ? "links" : "rechts"]] : [])),
+      }));
+      // Een lijn die door een klasse zou lopen krijgt een route door een gang tussen de rijen.
+      const routes = routesOmBlokken(uit.plek, uit.randen, uit.gangen, uit.zuilen);
+      const ox = x + RAND, oy = 40 + KOP;
+      for (const [paar, pad] of routes) lijnWensen.push({ paar, knikken: pad.map((p) => ({ x: Math.round(ox + p.x), y: Math.round(oy + p.y) })) });
+      for (const [id, r] of uit.plek) {
+        plek.set(itemVan.get(id), { px: ox + Math.round(r.x), y: oy + r.y, hoog: r.h, breedBlok: r.w });
+        blokVan.set(id, { x: ox + Math.round(r.x), y: oy + r.y, w: r.w, h: r.h });
+      }
+      breed = Math.round(uit.breed) + 2 * RAND;
+      hoogPkg = KOP + Math.max(uit.hoog, ...[...uit.plek.values()].map((r) => r.y + r.h)) + RAND;
+    } else {
+      const rijen = Array.from({ length: Math.ceil(items.length / kolommen) }, (_, i) => items.slice(i * kolommen, (i + 1) * kolommen));
+      const breedste = Math.max(...rijen.map((rij) => rij.length));
+      let yRij = 40 + KOP;
+      for (const rij of rijen) {
         // Een kortere rij staat in het midden onder de breedste.
         const inspring = ((breedste - rij.length) * (B + T)) / 2;
-        rij.forEach((it, i) => plek.set(it, { px: x + RAND + inspring + i * (B + T), y: yRij, hoog: hoogVan(it) }));
+        rij.forEach((it, i) => plek.set(it, { px: x + RAND + inspring + i * (B + T), y: yRij, hoog: hoogVan(it), breedBlok: B }));
+        yRij += Math.max(...rij.map(hoogVan)) + T;
       }
-      rechts = Math.max(rechts, ...rij.map((it) => plek.get(it).px + B));
-      yRij += Math.max(...rij.map(hoogVan)) + T;
+      breed = 2 * RAND + breedste * B + (breedste - 1) * T;
+      hoogPkg = yRij - T + RAND - 40;
     }
-    const breed = rechts - x + RAND;
-    const hoogPkg = yRij - T + RAND - 40;
     elementen.push({ sleutel: s(`pkg:${app}`), type: "package", naam: appNaam, diagram: d });
     gegevens.push({ naam: appNaam, type: "package", data: { beschrijving: `Django-app \`${app}\`: ${lijst.length} gegevensklassen.` } });
     items.forEach((it) => {
-      const { px, y, hoog } = plek.get(it), k = it.k;
+      const { px, y, hoog, breedBlok } = plek.get(it), k = it.k;
       // Twee apps kunnen een klasse met dezelfde naam hebben; dan de app erbij.
       const dubbel = klassen.filter((o) => o.naam === k.naam).length > 1 || lijsten.filter((o) => o.naam === k.naam).length > 1;
       const naam = dubbel ? `${k.naam} (${appNaam})` : k.naam;
@@ -344,6 +318,7 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
           k.externeBasis.filter((b) => b !== "django.db.models.Model").length ? `Erft ook van: ${k.externeBasis.filter((b) => b !== "django.db.models.Model").join(", ")} (bibliotheek; velden daaruit staan hier niet).` : "",
           bronRegel(k),
           awNadruk.has(kort(k.id)) ? `Hoofdzaak van het domein (afgeleid, ${awBron}): ${awNadruk.get(kort(k.id))}` : "",
+          awPlek.has(kort(k.id)) ? `Plek in het diagram: ${awPlek.get(kort(k.id)).plek} (afgeleid, ${awBron}): ${awPlek.get(kort(k.id)).reden}` : "",
         ].filter(Boolean).join("\n\n") } });
         for (const sc of schemas) verbanden.push({ van: { profiel: OAS, id: `${sc.api}__${sc.naam}` }, naar: { profiel: UML, naam, type: "klasse" }, soort: "komt voort uit" });
       } else {
@@ -351,14 +326,13 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
         gegevens.push({ naam, type: "enumeratie", data: { beschrijving: `Keuzelijst in de code.\n\n${bronRegel(k)}` } });
       }
       posities.push({ diagram: d, element: s(k.id), x: px, y });
-      maten.push({ naam, type: it.soort === "klasse" ? "klasse" : "enumeratie", x: px, y, w: B, h: hoog });
+      maten.push({ naam, type: it.soort === "klasse" ? "klasse" : "enumeratie", x: px, y, w: breedBlok, h: hoog });
     });
     posities.push({ diagram: d, element: s(`pkg:${app}`), x, y: 40 });
     maten.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg });
     x += breed + 60;
   }
   // Koppelklasse → de klasse die haar als `through` noemt (de eigenaar van de koppeling).
-  const eigenaarVan = eigenaarVanKoppelklasse(klassen);
   const doorTussenklasse = new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => `${k.id}|${v.naam}`)));
   for (const k of klassen) {
     for (const v of k.velden.filter((f) => f.relatie)) {
@@ -399,6 +373,29 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
   await project.zetGegevens(UML, gegevens);
   await project.zetMaten(UML, naamD, maten);
   await project.voegRelatiesToe(UML, zelf);
+  // Knikpunten: de routes om klassen heen, en een kleine lus voor een relatie naar zichzelf.
+  if (blokVan.size) {
+    const kortVanNaam = new Map(klassen.map((k) => [k.modelNaam, kort(k.id)]));
+    const buurMiddens = (id) => alleRanden.flatMap(([p, q]) => (p === id ? [q] : q === id ? [p] : [])).filter((b) => blokVan.has(b)).map((b) => [blokVan.get(b).x + blokVan.get(b).w / 2, blokVan.get(b).y + blokVan.get(b).h / 2]);
+    await project.zetLijnen(UML, naamD, (el) => {
+      const lijnen = {}, lussen = new Map();
+      for (const e of Object.values(el)) {
+        if (!e.source || !e.target || e.elementType === "bevat") continue;
+        const a = kortVanNaam.get(el[e.source]?.naam), b = kortVanNaam.get(el[e.target]?.naam);
+        if (!a || !b) continue;
+        if (a === b) {
+          if (!blokVan.has(a)) continue;
+          const nr = lussen.get(a) || 0;
+          lussen.set(a, nr + 1);
+          lijnen[e.id] = { vorm: "hoekig", knikken: lusKnikken(blokVan.get(a), buurMiddens(a), nr).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) };
+          continue;
+        }
+        const w = lijnWensen.find((x) => x.paar === `${a}|${b}` || x.paar === `${b}|${a}`);
+        if (w) lijnen[e.id] = { vorm: "hoekig", knikken: w.paar === `${a}|${b}` ? w.knikken : [...w.knikken].reverse() };
+      }
+      return lijnen;
+    });
+  }
   await project.zetRelatieTeksten(UML, teksten.map((t) => ({ ...t, bron: feiten.knopen.get(t.bron).modelNaam, doel: feiten.knopen.get(t.doel).modelNaam })));
   // Kruisverband: het API-schema komt voort uit de klasse (serializer → model in de code, en de
   // naam van het schema is de naam van de serializer zonder "Serializer").

@@ -5,8 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { modelleer } from "../repo-modeller.mjs";
-import { opdrachtOpstelling, toetsAanwijzingen, niveausUitRang } from "../ai/opstelling.mjs";
-import { rijenOpRang } from "../bouwers/code.mjs";
+import { opdrachtOpstelling, toetsAanwijzingen } from "../ai/opstelling.mjs";
+import { niveausVan, rijenUitNiveaus, schudOp, straf } from "../bouwers/opstelling.mjs";
 import { leesJsonAntwoord, vraagJson } from "../ai/aanroep.mjs";
 
 // Een klein feitenmodel: Afdeling, Team (FK afdeling, SET_NULL), Lid (FK team, CASCADE), Soort.
@@ -72,16 +72,42 @@ test("toets relaties: aggregatie vraagt een feit of een letterlijk citaat; de va
   assert.ok(afgekeurd.some((a) => a.waarom.startsWith("de vaste regel zegt compositie")));
 });
 
-test("niveausUitRang: een klasse staat onder het laagste dat boven haar hoort", () => {
-  const n = niveausUitRang(["a", "b", "c", "d"], [{ boven: "a", onder: "b" }, { boven: "b", onder: "c" }, { boven: "a", onder: "c" }, { boven: "a", onder: "buiten" }]);
-  assert.deepEqual([n.get("a"), n.get("b"), n.get("c"), n.has("d")], [0, 1, 2, false]);
+test("toets plek: de klasse bestaat en de plek is een van de vier", () => {
+  const { goed, afgekeurd } = toetsAanwijzingen({ plek: [{ klasse: "x.Afdeling", plek: "boven", reden: "groeperend" }, { klasse: "x.Lid", plek: "ergens", reden: "x" }, { klasse: "x.Nee", plek: "onder", reden: "x" }, { klasse: "x.Afdeling", plek: "onder", reden: "dubbel" }] }, feiten);
+  assert.deepEqual(goed.plek.map((p) => [p.klasse, p.plek]), [["x.Afdeling", "boven"]]);
+  assert.equal(afgekeurd.length, 3);
 });
 
-test("rijenOpRang: hoofdzaken bovenaan, de rest onder wat ze gebruiken, keuzelijsten onderaan", () => {
-  const items = [...KLASSEN.map((k) => ({ soort: "klasse", k })), { soort: "enum", k: { id: "bouwsteen:x.Keuze", velden: [] } }];
-  const rijen = rijenOpRang(items, { rang: [{ boven: "x.Afdeling", onder: "x.Team" }], nadruk: [{ klasse: "x.Soort" }] });
-  assert.deepEqual(rijen.map((rij) => rij.map((it) => it.k.id.split(".").pop())), [["Soort", "Afdeling"], ["Team"], ["Lid"], ["Keuze"]]);
-  assert.equal(rijenOpRang(items, { rang: [], nadruk: [] }), null);
+const K = (id, ...doelen) => ({ id, doelen });
+test("niveausVan: plek geeft boven en onder, de rang duwt omlaag, een tussenklasse staat ertussen", () => {
+  const klassen = [K("afdeling"), K("team"), K("persoon"), K("plaatsing", "persoon", "team"), K("soort"), K("instelling"), K("los", "persoon")];
+  const n = niveausVan(klassen, {
+    plek: [{ klasse: "afdeling", plek: "boven" }, { klasse: "team", plek: "boven" }, { klasse: "persoon", plek: "onder" }, { klasse: "instelling", plek: "terzijde" }],
+    rang: [{ boven: "persoon", onder: "soort" }],
+  }, new Map([["plaatsing", ["persoon", "team"]]]));
+  assert.deepEqual(["afdeling", "team", "plaatsing", "persoon", "soort", "los", "instelling"].map((id) => n.get(id)), [0, 0, 2, 4, 5, 5, 6]);
+  assert.equal(niveausVan(klassen, { plek: [], rang: [] }), null);
+  assert.deepEqual(rijenUitNiveaus(klassen.map((k) => k.id), (id) => n.get(id)).map((r) => r.length), [2, 1, 1, 2, 1]);
+});
+
+test("schudOp: een blok schuift opzij als er een lijn doorheen loopt; de rijen blijven", () => {
+  // a boven, c onder, b ertussen in de middelste rij: de lijn a–c mag niet door b.
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a"], ["b"], ["c"]], { maat, randen: [["a", "c", 1]] });
+  const { a, b, c } = Object.fromEntries(uit.plek);
+  assert.ok(a.y < b.y && b.y < c.y, "boven en onder blijven");
+  assert.equal(a.x, c.x, "a en c recht onder elkaar");
+  assert.notEqual(b.x, a.x, "b is opzij gezet");
+  assert.ok(uit.straf < 100);
+  // De straf telt een lijn door een blok.
+  const recht = new Map([["a", { x: 0, y: 0, w: 200, h: 100 }], ["b", { x: 0, y: 200, w: 200, h: 100 }], ["c", { x: 0, y: 400, w: 200, h: 100 }]]);
+  assert.ok(straf(recht, [["a", "c", 1]]) >= 100);
+});
+
+test("schudOp: wie naar een ander package verwijst, staat aan die kant", () => {
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a", "b", "c"]], { maat, randen: [], buiten: [["c", "links"]] });
+  assert.ok(uit.plek.get("c").x < uit.plek.get("a").x && uit.plek.get("c").x < uit.plek.get("b").x);
 });
 
 test("fixture: met aanwijzingen komen naam en soort in het model, met de herkomst in de beschrijving", async () => {
@@ -111,4 +137,41 @@ test("aanroep: JSON uit het antwoord, ook met een codeblok eromheen; de sleutel 
   delete process.env.REPO_MODELLER_TEST_CODE;
   assert.deepEqual(uit, { json: { nadruk: [] }, model: "proef", tokens: 7 });
   assert.equal(gezien.verzoek.headers.Authorization, "Bearer proefcode");
+});
+
+test("routesOmBlokken: een lijn door een blok gaat door de gang eronder; het blok dat niet reikt wordt verlengd", async () => {
+  const { routesOmBlokken, lusKnikken } = await import("../bouwers/opstelling.mjs");
+  // a links, b in het midden, c rechts, op één rij: de lijn a–c loopt door b.
+  const plek = new Map([["a", { x: 0, y: 0, w: 200, h: 100 }], ["b", { x: 400, y: 0, w: 200, h: 100 }], ["c", { x: 800, y: 0, w: 200, h: 100 }]]);
+  const routes = routesOmBlokken(plek, [["a", "c", 1], ["a", "b", 1]], [165]);
+  assert.deepEqual([...routes.keys()], ["a|c"]);
+  assert.deepEqual(routes.get("a|c"), [{ x: 200, y: 165 }, { x: 800, y: 165 }]);
+  assert.equal(plek.get("a").h, 195);
+  assert.equal(plek.get("b").h, 100, "wat doorkruist werd blijft zoals het was");
+  // Een lus is klein en ligt om een hoek waar geen buur schuin ligt.
+  const lus = lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, [[600, 500]]);
+  assert.equal(lus.length, 5);
+  assert.deepEqual(lus[0], { x: 300, y: 40 }, "rechtsboven is de conventie");
+  assert.deepEqual(lus[4], { x: 240, y: 0 });
+  assert.deepEqual(lusKnikken({ x: 0, y: 0, w: 300, h: 200 }, [[600, -400]])[0], { x: 300, y: 160 }, "rechtsonder als rechtsboven een buur ligt");
+});
+
+test("schuifOmhoog: een blok in een andere kolom komt naast zijn buur te staan, niet een volle rij lager", async () => {
+  const { schuifOmhoog } = await import("../bouwers/opstelling.mjs");
+  const maat = (id) => ({ w: 200, h: id === "groot" ? 300 : 100 });
+  // groot boven; tussen (verbonden met groot) staat in een andere kolom; klein hoort onder tussen.
+  const uit = schuifOmhoog(schudOp([["groot"], ["tussen"], ["klein"]], { maat, randen: [["groot", "tussen", 1], ["tussen", "klein", 1], ["groot", "klein", 1]] }));
+  const { groot, tussen, klein } = Object.fromEntries(uit.plek);
+  assert.ok(tussen.y > groot.y && tussen.y < groot.y + groot.h, "tussen staat naast groot, lager dan zijn bovenkant");
+  assert.ok(klein.y > tussen.y, "boven en onder blijven");
+  assert.ok(uit.hoog < 300 + 130 + 100 + 130 + 100, "compacter dan drie volle rijen");
+});
+
+test("schudOp: twee kolommen wisselen als dat een kruising weghaalt", () => {
+  // a1–a2 en b1–b2 horen recht onder elkaar; per rij staat het al goed, maar c trekt a1 en b2 uit elkaar.
+  const maat = () => ({ w: 200, h: 100 });
+  const uit = schudOp([["a1", "b1"], ["b2", "a2"]], { maat, randen: [["a1", "a2", 1], ["b1", "b2", 1]] });
+  const p = Object.fromEntries(uit.plek);
+  assert.equal(p.a1.x, p.a2.x);
+  assert.equal(p.b1.x, p.b2.x);
 });

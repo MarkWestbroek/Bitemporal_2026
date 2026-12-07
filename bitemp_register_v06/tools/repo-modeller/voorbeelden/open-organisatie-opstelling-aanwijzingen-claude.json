@@ -1,29 +1,156 @@
 {
- "bron": "Claude Fable 5.2 (in de sessie geschreven, niet via de aanroeplaag)",
+ "bron": "Claude Fable 5.2 (in de sessie geschreven, niet via de aanroeplaag; tweede versie, met de modelleerstijl)",
+ "plek": [
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "plek": "boven",
+   "reden": "Groeperend en bovenliggend: de indeling van de organisatie, met een boom (hoofd_organisatorische_eenheid)."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "plek": "boven",
+   "reden": "Groeperend: functies horen bij een team (Functie.teams)."
+  },
+  {
+   "klasse": "organisatie.Vestiging",
+   "plek": "boven",
+   "reden": "Een locatie waar eenheden en teams gevestigd zijn (vestigingen)."
+  },
+  {
+   "klasse": "organisatie.Medewerker",
+   "plek": "onder",
+   "reden": "Individueel: een persoon."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "plek": "onder",
+   "reden": "Klein: de plaatsing van een medewerker (Functie.medewerker), ingedeeld bij teams en eenheden."
+  },
+  {
+   "klasse": "organisatie.FunctieType",
+   "plek": "onder",
+   "reden": "Typering van de functie; hoort bij het kleine."
+  },
+  {
+   "klasse": "organisatie.AttribuutMappingConfig",
+   "plek": "terzijde",
+   "reden": "Technisch: instelling voor de koppeling van accounts aan medewerkers."
+  },
+  {
+   "klasse": "identiteit.Group",
+   "plek": "boven",
+   "reden": "Groeperend: gebruikers zitten in groepen."
+  },
+  {
+   "klasse": "identiteit.User",
+   "plek": "onder",
+   "reden": "Individueel: het account van een persoon."
+  },
+  {
+   "klasse": "accounts.User",
+   "plek": "onder",
+   "reden": "Individueel: een account."
+  }
+ ],
  "rang": [
-  { "boven": "organisatie.Team", "onder": "organisatie.FunctieTeam", "reden": "FunctieTeam.team: de koppelklasse legt vast welke functie bij het team hoort." },
-  { "boven": "organisatie.FunctieTeam", "onder": "organisatie.Functie", "reden": "Functie.teams loopt via de koppelklasse FunctieTeam; ze staat tussen het team en de functie." },
-  { "boven": "organisatie.OrganisatorischeEenheid", "onder": "organisatie.OrganisatorischeEenheidFunctie", "reden": "OrganisatorischeEenheidFunctie.organisatorische_eenheid: de koppelklasse legt vast welke functie bij de eenheid hoort." },
-  { "boven": "organisatie.OrganisatorischeEenheidFunctie", "onder": "organisatie.Functie", "reden": "Functie.organisatorische_eenheid loopt via de koppelklasse OrganisatorischeEenheidFunctie." },
-  { "boven": "organisatie.Medewerker", "onder": "organisatie.Functie", "reden": "Functie.medewerker met bijVerwijderen CASCADE: de functie bestaat bij de medewerker." },
-  { "boven": "organisatie.Functie", "onder": "organisatie.FunctieType", "reden": "Functie.functie_type is een typering; het type staat onder wat het typeert." }
+  {
+   "boven": "organisatie.Functie",
+   "onder": "organisatie.FunctieType",
+   "reden": "Functie.functie_type is een typering; het type staat onder wat het typeert."
+  }
  ],
  "nadruk": [
-  { "klasse": "organisatie.Medewerker", "reden": "Functie, de contactpersoon van Team en OrganisatorischeEenheid en identiteit.User verwijzen ernaar." },
-  { "klasse": "organisatie.OrganisatorischeEenheid", "reden": "De eenheid waarin de organisatie is ingedeeld; ze heeft een boom (hoofd_organisatorische_eenheid)." },
-  { "klasse": "organisatie.Team", "reden": "Naast de eenheid de tweede indeling waar functies bij horen (Functie.teams)." },
-  { "klasse": "organisatie.Vestiging", "reden": "De locatie waar teams en eenheden aan gekoppeld zijn (vestigingen)." }
+  {
+   "klasse": "organisatie.Medewerker",
+   "reden": "Functie, de contactpersoon van Team en OrganisatorischeEenheid en identiteit.User verwijzen ernaar."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "reden": "De spil: verbindt de medewerker met teams en eenheden."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "reden": "De eenheid waarin de organisatie is ingedeeld."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "reden": "De tweede indeling waar functies bij horen."
+  }
  ],
  "relaties": [
-  { "klasse": "organisatie.Functie", "veld": "vervanger", "soort": "associatie", "naam": "wordt vervangen door", "reden": "Tekst bij het veld.", "citaat": "de functie die deze functie vervangt bij afw" },
-  { "klasse": "organisatie.Functie", "veld": "medewerker", "soort": "compositie", "geheel": "organisatie.Medewerker", "naam": "wordt bekleed door", "naamTerug": "bekleedt", "reden": "bijVerwijderen CASCADE: de functie verdwijnt met de medewerker." },
-  { "klasse": "organisatie.Functie", "veld": "functie_type", "soort": "associatie", "naam": "is van type", "reden": "Typering: het veld wijst naar FunctieType." },
-  { "klasse": "organisatie.OrganisatorischeEenheid", "veld": "hoofd_organisatorische_eenheid", "soort": "associatie", "naam": "valt onder", "reden": "Tekst bij het veld: de bovenliggende eenheid.", "citaat": "bovenliggende organisatorische eenheid" },
-  { "klasse": "organisatie.OrganisatorischeEenheid", "veld": "contactpersoon", "soort": "associatie", "naam": "heeft als contactpersoon", "reden": "Tekst bij het veld." },
-  { "klasse": "organisatie.Team", "veld": "contactpersoon", "soort": "associatie", "naam": "heeft als contactpersoon", "reden": "Tekst bij het veld." },
-  { "klasse": "organisatie.OrganisatorischeEenheid", "veld": "vestigingen", "soort": "associatie", "naam": "is gevestigd op", "reden": "Veel-op-veel naar Vestiging." },
-  { "klasse": "organisatie.Team", "veld": "vestigingen", "soort": "associatie", "naam": "is gevestigd op", "reden": "Veel-op-veel naar Vestiging." },
-  { "klasse": "identiteit.User", "veld": "medewerker", "soort": "associatie", "naam": "is het account van", "reden": "Tekst bij het veld: de gekoppelde medewerker." },
-  { "klasse": "identiteit.User", "veld": "groups", "soort": "associatie", "naam": "is lid van", "reden": "Veel-op-veel naar Group." }
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "vervanger",
+   "soort": "associatie",
+   "naam": "wordt vervangen door",
+   "reden": "Tekst bij het veld.",
+   "citaat": "de functie die deze functie vervangt bij afw"
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "medewerker",
+   "soort": "compositie",
+   "geheel": "organisatie.Medewerker",
+   "naam": "wordt bekleed door",
+   "naamTerug": "bekleedt",
+   "reden": "bijVerwijderen CASCADE: de functie verdwijnt met de medewerker."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "functie_type",
+   "soort": "associatie",
+   "naam": "is van type",
+   "reden": "Typering: het veld wijst naar FunctieType."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "hoofd_organisatorische_eenheid",
+   "soort": "associatie",
+   "naam": "valt onder",
+   "reden": "Tekst bij het veld: de bovenliggende eenheid.",
+   "citaat": "bovenliggende organisatorische eenheid"
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "contactpersoon",
+   "soort": "associatie",
+   "naam": "heeft als contactpersoon",
+   "reden": "Tekst bij het veld."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "contactpersoon",
+   "soort": "associatie",
+   "naam": "heeft als contactpersoon",
+   "reden": "Tekst bij het veld."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "vestigingen",
+   "soort": "associatie",
+   "naam": "is gevestigd op",
+   "reden": "Veel-op-veel naar Vestiging."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "vestigingen",
+   "soort": "associatie",
+   "naam": "is gevestigd op",
+   "reden": "Veel-op-veel naar Vestiging."
+  },
+  {
+   "klasse": "identiteit.User",
+   "veld": "medewerker",
+   "soort": "associatie",
+   "naam": "is het account van",
+   "reden": "Tekst bij het veld: de gekoppelde medewerker."
+  },
+  {
+   "klasse": "identiteit.User",
+   "veld": "groups",
+   "soort": "associatie",
+   "naam": "is lid van",
+   "reden": "Veel-op-veel naar Group."
+  }
  ]
 }

@@ -71,7 +71,7 @@ export async function modelleer(bron, opties = {}) {
     if (ruw) {
       const { goed, afgekeurd } = toetsAanwijzingen(ruw, feiten, vasteComposities(feiten));
       for (const x of afgekeurd) feiten.meld("ai-opstelling", `Afgekeurd (${x.soort}): ${x.waarom}. ${JSON.stringify(x.aanwijzing)}`);
-      feiten.meld("ai-opstelling", `Overgenomen van ${ruw.bron || "onbekende bron"}: ${goed.rang.length} keer rang, ${goed.nadruk.length} hoofdzaken, ${goed.relaties.length} relaties; ${afgekeurd.length} afgekeurd.`);
+      feiten.meld("ai-opstelling", `Overgenomen van ${ruw.bron || "onbekende bron"}: ${goed.plek.length} keer plek, ${goed.rang.length} keer rang, ${goed.nadruk.length} hoofdzaken, ${goed.relaties.length} relaties; ${afgekeurd.length} afgekeurd.`);
       aanwijzingen = { ruw, goed, afgekeurd };
     }
     await bouwGegevensmodel(project, feiten, "8 Logisch gegevensmodel", aanwijzingen ? { ...aanwijzingen.goed, bron: aanwijzingen.ruw.bron } : null);
@@ -114,6 +114,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(`${repo.naam} @ ${repo.commit || "geen git"} → ${uit}`);
   console.log(`feiten: ${Object.entries(tel).map(([s, n]) => `${n} ${s}`).join(", ")}; ${feiten.verbanden.length} verbanden`);
   console.log(`project: ${Object.entries(werkbestand.profielen).map(([p, m]) => `${p} ${Object.keys(m.diagrams).length} diagrammen / ${Object.keys(m.elements).length} elementen`).join("; ")}`);
-  if (aanwijzingen) console.log(`AI-stap G: ${aanwijzingen.goed.rang.length} rang, ${aanwijzingen.goed.nadruk.length} hoofdzaken, ${aanwijzingen.goed.relaties.length} relaties overgenomen; ${aanwijzingen.afgekeurd.length} afgekeurd`);
+  if (aanwijzingen) console.log(`AI-stap G: ${aanwijzingen.goed.plek.length} plek, ${aanwijzingen.goed.rang.length} rang, ${aanwijzingen.goed.nadruk.length} hoofdzaken, ${aanwijzingen.goed.relaties.length} relaties overgenomen; ${aanwijzingen.afgekeurd.length} afgekeurd`);
   if (project.weggelaten.length) console.log(`\nLET OP, door de modeltoets weggelaten:\n${project.weggelaten.join("\n")}`);
 }

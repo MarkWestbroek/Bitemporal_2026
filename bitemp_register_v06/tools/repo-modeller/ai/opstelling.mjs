@@ -18,10 +18,14 @@ const kortId = (id) => String(id).replace(/^gegevensklasse:/, "");
  * verhuizen naar de descriptor (naast `descriptor.assistent`) zodra de Studio ze ook gebruikt.
  */
 export const TIPS_UML_UIT_ORM = [
+  "Modelleerstijl: boven en onder dragen betekenis. Boven staat wat groot, bovenliggend, bevattend of groeperend is (een organisatie, een afdeling, een team, een locatie). Onder staat wat klein of individueel is (een persoon, een functie, een regel). Geef daarom elke domeinklasse een plek: boven, midden of onder.",
+  "Het aantal verwijzingen naar een klasse zegt niets over boven of onder: een persoon waar veel naar verwezen wordt blijft klein en staat onder. Veel relaties maakt een klasse wel een hoofdzaak (nadruk).",
+  "Een tussenklasse (koppelklasse) geef je geen plek en geen rang: de opstelling zet haar vanzelf tussen haar twee kanten.",
+  "Technische klassen (instellingen, koppeling met een ander systeem) krijgen de plek terzijde.",
+  "Gebruik rang alleen voor wat de plek niet zegt, bijvoorbeeld een type onder wat het typeert.",
   "Een klasse met twee verplichte verwijzingen en verder weinig eigen attributen is een koppelklasse. Heeft ze een begin- en einddatum, dan legt ze een periode vast (wie hoorde wanneer waarbij).",
   "Een verwijzing naar een klasse waarvan de naam eindigt op Type of Soort is een typering, geen onderdeel. Het type staat naast of onder wat het typeert, niet erboven.",
   "Een verwijzing van een klasse naar zichzelf is een boom (bovenliggend, ouder) of een verband tussen gelijken (vervanger, opvolger). De naam van het veld zegt welke.",
-  "Zet de hoofdzaken van het domein bovenaan en in het midden: de klassen waar de meeste andere naar verwijzen en die een gebruiker bij naam kent.",
   "Wat alleen bestaat als deel van iets anders (verdwijnt mee bij verwijderen, wordt alleen via het geheel geschreven) hoort onder zijn geheel en is een compositie.",
   "Aggregatie: het deel kan zonder het geheel bestaan, maar wordt in het domein als onderdeel gezien (een team in een afdeling). Gebruik haar alleen als de tekst in de code dat zegt.",
   "Een relatienaam is een werkwoord, kort en in de taal van de code (vervangt, is contactpersoon van). `naam` leest van de klasse met het veld naar het doel, `naamTerug` andersom; bij een compositie wordt het geheel de bron en geldt `naamTerug`.",
@@ -63,13 +67,14 @@ export function opdrachtOpstelling(feiten, repoNaam = "") {
     "",
     "Antwoord met één JSON-object, zonder tekst eromheen:",
     "{",
+    '  "plek": [{ "klasse": "<klasse-id>", "plek": "boven|midden|onder|terzijde", "reden": "<waarom: groot of groeperend, klein of individueel, technisch>" }],',
     '  "rang": [{ "boven": "<klasse-id>", "onder": "<klasse-id>", "reden": "<waarom>" }],',
     '  "nadruk": [{ "klasse": "<klasse-id>", "reden": "<waarom dit een hoofdzaak is>" }],',
     '  "relaties": [{ "klasse": "<klasse-id>", "veld": "<veldnaam>", "naam": "<werkwoord van klasse naar doel, optioneel>", "naamTerug": "<werkwoord van doel naar klasse, optioneel>",',
     '                 "soort": "associatie|aggregatie|compositie", "geheel": "<klasse-id, bij aggregatie of compositie>",',
     '                 "reden": "<waarom>", "citaat": "<letterlijk fragment uit een tekst in de feiten, optioneel>" }]',
     "}",
-    "Regels: geen kring in rang; nadruk op hooguit een derde van de klassen; bij aggregatie of compositie noemt de reden wat er bij verwijderen gebeurt (bijVerwijderen) of de koppelklasse, of er is een citaat.",
+    "Regels: een plek voor elke domeinklasse behalve tussenklassen; rang alleen tussen klassen die een relatie met elkaar hebben, zonder kring; nadruk op hooguit een derde van de klassen; bij aggregatie of compositie noemt de reden wat er bij verwijderen gebeurt (bijVerwijderen) of de koppelklasse, of er is een citaat.",
   ].join("\n");
   const gebruiker = `Repo: ${repoNaam || "(onbekend)"}\n\nFeiten:\n${JSON.stringify(gegevens, null, 1)}`;
   return { systeem, gebruiker };
@@ -81,9 +86,18 @@ export function opdrachtOpstelling(feiten, repoNaam = "") {
  */
 export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new Set()) {
   const klassen = new Map(feiten.soort("gegevensklasse").map((k) => [kortId(k.id), k]));
-  const goed = { rang: [], nadruk: [], relaties: [] }, afgekeurd = [];
+  const goed = { plek: [], rang: [], nadruk: [], relaties: [] }, afgekeurd = [];
   const af = (soort, aanwijzing, waarom) => afgekeurd.push({ soort, aanwijzing, waarom });
   const tekst = (x) => typeof x === "string" && x.trim().length > 0;
+
+  // plek: de klasse bestaat, de plek is een van de vier, en er is een reden. De eerste per klasse telt.
+  for (const p of Array.isArray(aanwijzingen?.plek) ? aanwijzingen.plek : []) {
+    if (!klassen.has(p?.klasse)) af("plek", p, "de klasse bestaat niet in de feiten");
+    else if (!["boven", "midden", "onder", "terzijde"].includes(p.plek)) af("plek", p, "onbekende plek");
+    else if (!tekst(p.reden)) af("plek", p, "geen reden");
+    else if (goed.plek.some((x) => x.klasse === p.klasse)) af("plek", p, "dubbel");
+    else goed.plek.push({ klasse: p.klasse, plek: p.plek, reden: p.reden.trim() });
+  }
 
   // rang: beide klassen bestaan, verschillen, hebben in de feiten een relatie met elkaar (anders is de
   // rang verzonnen), en de aanwijzing sluit geen kring met wat al is aangenomen.
@@ -154,26 +168,4 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
     goed.relaties.push(uit);
   }
   return { goed, afgekeurd };
-}
-
-/**
- * Niveaus uit de rang: 0 is bovenaan. Een klasse staat een niveau onder het laagste dat boven haar hoort.
- * `leden`: de id's die meedoen (een package); rang-aanwijzingen naar buiten tellen niet.
- * Wie in geen aanwijzing voorkomt krijgt geen niveau (de aanroeper zet die onder wat hij gebruikt).
- */
-export function niveausUitRang(leden, rang) {
-  const set = new Set(leden), boven = new Map();
-  for (const r of rang) if (set.has(r.boven) && set.has(r.onder)) { if (!boven.has(r.onder)) boven.set(r.onder, []); boven.get(r.onder).push(r.boven); }
-  const genoemd = new Set(rang.filter((r) => set.has(r.boven) && set.has(r.onder)).flatMap((r) => [r.boven, r.onder]));
-  const niveau = new Map();
-  const bepaal = (id, pad = new Set()) => {
-    if (niveau.has(id)) return niveau.get(id);
-    if (pad.has(id)) return 0; // een kring hoort er na de toets niet te zijn; loop niet vast
-    pad.add(id);
-    const n = (boven.get(id) || []).reduce((m, b) => Math.max(m, bepaal(b, pad) + 1), 0);
-    niveau.set(id, n);
-    return n;
-  };
-  for (const id of leden) if (genoemd.has(id)) bepaal(id);
-  return niveau;
 }
