@@ -319,11 +319,23 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
       if (b.cursief) attrs["font-style"] = "italic";
       if (b.sleutel) attrs["data-dc-veld"] = b.sleutel;
       kinderen.push(...metTitel(b.titel, [tekst(links + (b.inspring || 0), y + 12, b.naam, attrs)]));
+      let naamEind = links + (b.inspring || 0) + tekstBreedte(b.naam, VELD, { vet: b.vet });
       if (b.mark) {
-        const mx = links + (b.inspring || 0) + tekstBreedte(b.naam, VELD, { vet: b.vet }) + 4;
+        const mx = naamEind + 4;
         kinderen.push(tekst(mx, y + 12, b.mark, { "font-size": TYPE, fill: "#b45309", class: "dc-mark-teken", "data-dc-mark": b.sleutel || "veld" }));
+        naamEind = mx + tekstBreedte(b.mark, TYPE);
       }
-      if (b.type) kinderen.push(tekst(rechts, y + 12, b.type, { "text-anchor": "end", "font-size": TYPE, fill: kleuren.gedempt }));
+      if (b.type) {
+        // Het type staat rechts uitgelijnd. Is het vak smaller dan naam + type (een vak dat de
+        // gebruiker zelf smal maakte, een lang enumtype), dan schoof het type over de naam heen.
+        // Nu: wat niet past eindigt op …, voluit in de hint; past er vrijwel niets, dan geen type.
+        const ruimte = rechts - naamEind - 12;
+        const kort = ruimte >= 14 ? kapAf(b.type, TYPE, ruimte) : "";
+        if (kort) {
+          const typeTekst = tekst(rechts, y + 12, kort, { "text-anchor": "end", "font-size": TYPE, fill: kleuren.gedempt });
+          kinderen.push(...metTitel(kort !== b.type ? b.type : null, [typeTekst]));
+        }
+      }
     } else if (b.soort === "tekst") {
       const attrs = { "font-size": b.grootte, fill: b.leeg ? kleuren.gedempt : kleuren.inkt };
       if (b.mono) attrs["font-family"] = "ui-monospace, monospace";
