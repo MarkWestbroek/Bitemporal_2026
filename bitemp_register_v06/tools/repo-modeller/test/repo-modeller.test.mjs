@@ -113,7 +113,9 @@ test("project uit de code: apps, mechanismen, gegevensmodel met zelfverwijzing e
   assert.deepEqual(rel.sort(), [[true, "ouder", "0..1", "kinderen"]]);
   // Artikel.groep is de enige CASCADE-verwijzing van Artikel: compositie, met Groep als geheel en de herkomst erbij.
   const comp = uml.filter((e) => e.elementType === "compositie");
-  assert.deepEqual(comp.map((e) => [e.data.bronRolNaam, e.data.bronKardinaliteit, e.data.doelRolNaam]), [["groep", "1", "artikelen"]]);
+  // Zoals EA (puur-uml 2.0.0): het deel (Artikel) is de bron, het geheel (Groep) het doel, met het merkteken.
+  assert.deepEqual(comp.map((e) => [e.data.doelRolNaam, e.data.doelKardinaliteit, e.data.bronRolNaam, e.geheelAanDoel]), [["groep", "1", "artikelen", true]]);
+  assert.deepEqual(comp.map((e) => [p.profielen.puurUml05.elements[e.source].naam, p.profielen.puurUml05.elements[e.target].naam]), [["Artikel", "Groep"]]);
   for (const deel of ["CASCADE", "models.py:", "Compositie afgeleid"]) assert.ok(comp[0].data.beschrijving.includes(deel), deel);
   assert.ok(uml.filter((e) => e.elementType === "associatie").every((e) => /Bron: /.test(e.data.beschrijving)), "elke relatie draagt haar bron");
   assert.deepEqual(p.kruisverbanden.map((l) => [l.rij.elementId, l.soort]), [["winkel-api__Artikel", "komt voort uit"]]);

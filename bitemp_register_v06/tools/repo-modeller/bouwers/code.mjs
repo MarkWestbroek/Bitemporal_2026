@@ -297,7 +297,14 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
       if (rijen.length) rechteLijnen(uit.plek, uit.randen, routes, uit.zuilen);
       zetLosse(uit, losse, maat);
       const ox = x + RAND, oy = 40 + KOP + (metLus.size ? 30 : 0); // een lus steekt boven haar blok uit
-      for (const [paar, pad] of routes) lijnWensen.push({ paar, knikken: pad.map((p) => ({ x: Math.round(ox + p.x), y: Math.round(oy + p.y) })) });
+      // Het eerste en laatste punt van een route liggen op de rand van het blok. Sinds Orthogonal Square
+      // (studio 0.58.0) vervalt een knik op of in het element en leidt het canvas het uiteinde af uit de
+      // eerste knik ernaast. Daarom schuiven die twee punten een stukje van de rand af, langs hun eigen stuk.
+      const vanRand = (p, naar) => { const dx = naar.x - p.x, dy = naar.y - p.y, l = Math.hypot(dx, dy); const s = Math.min(20, l / 2 - 1); return l < 4 ? p : { x: p.x + (dx / l) * s, y: p.y + (dy / l) * s }; };
+      for (const [paar, pad] of routes) {
+        const los = pad.length < 2 ? pad : [vanRand(pad[0], pad[1]), ...pad.slice(1, -1), vanRand(pad[pad.length - 1], pad[pad.length - 2])];
+        lijnWensen.push({ paar, knikken: los.map((p) => ({ x: Math.round(ox + p.x), y: Math.round(oy + p.y) })) });
+      }
       for (const [id, r] of uit.plek) {
         plek.set(itemVan.get(id), { px: ox + Math.round(r.x), y: oy + r.y, hoog: r.h, breedBlok: r.w });
         blokVan.set(id, { x: ox + Math.round(r.x), y: oy + r.y, w: r.w, h: r.h });
@@ -375,14 +382,14 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
         connectoren.push({ type: "compositie", bron: s(r.doel), doel: s(k.id), eigenschappen: {
           bronRolNaam: v.naam, bronKardinaliteit: v.leeg ? "0..1" : "1", doelKardinaliteit: r.soort === "o2o" ? "0..1" : "*", ...(r.terug && r.terug !== "+" ? { doelRolNaam: r.terug } : {}),
         } });
-        teksten.push({ type: "compositie", bron: r.doel, doel: k.id, naam: a?.naamTerug, tekst: `${relatieTekst(k, v)}${awTekst}\n\nCompositie afgeleid (vast): verdwijnt het doel, dan verdwijnt deze klasse mee (CASCADE), ${eigenaarVan.has(k.id) ? "en het geheel is de klasse die deze koppelklasse als `through` van een veel-op-veel-veld noemt" : "het is de enige zulke verwijzing van de klasse en het doel is geen typering"}. Een aanname over de bedoeling; controleer haar.` });
+        teksten.push({ type: "compositie", bron: r.doel, doel: k.id, naam: a?.naam, tekst: `${relatieTekst(k, v)}${awTekst}\n\nCompositie afgeleid (vast): verdwijnt het doel, dan verdwijnt deze klasse mee (CASCADE), ${eigenaarVan.has(k.id) ? "en het geheel is de klasse die deze koppelklasse als `through` van een veel-op-veel-veld noemt" : "het is de enige zulke verwijzing van de klasse en het doel is geen typering"}. Een aanname over de bedoeling; controleer haar.` });
       } else if (a && (a.soort === "aggregatie" || a.soort === "compositie")) {
         // De AI wijst een geheel aan, met een feit als reden. De bron van de relatie is het geheel (de ruit).
         const deelIsK = a.geheel !== kort(k.id);
         connectoren.push(deelIsK
           ? { type: a.soort, bron: s(r.doel), doel: s(k.id), eigenschappen: { bronRolNaam: v.naam, bronKardinaliteit: veel ? "*" : v.leeg ? "0..1" : "1", doelKardinaliteit: r.soort === "o2o" ? "0..1" : "*", ...(r.terug && r.terug !== "+" ? { doelRolNaam: r.terug } : {}) } }
           : { type: a.soort, bron: s(k.id), doel: s(r.doel), eigenschappen: { doelRolNaam: v.naam, doelKardinaliteit: eigenschappen.doelKardinaliteit, bronKardinaliteit: eigenschappen.bronKardinaliteit, ...(eigenschappen.bronRolNaam ? { bronRolNaam: eigenschappen.bronRolNaam } : {}) } });
-        teksten.push({ type: a.soort, bron: deelIsK ? r.doel : k.id, doel: deelIsK ? k.id : r.doel, naam: deelIsK ? a.naamTerug : a.naam, tekst: relatieTekst(k, v) + awTekst });
+        teksten.push({ type: a.soort, bron: deelIsK ? r.doel : k.id, doel: deelIsK ? k.id : r.doel, naam: deelIsK ? a.naam : a.naamTerug, tekst: relatieTekst(k, v) + awTekst });
       } else {
         connectoren.push({ type: "associatie", bron: s(k.id), doel: s(r.doel), eigenschappen });
         teksten.push({ type: "associatie", bron: k.id, doel: r.doel, naam: a?.naam, tekst: relatieTekst(k, v) + awTekst });
@@ -390,6 +397,13 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     }
     for (const ouder of k.erftVan.filter((o) => ids.has(o))) connectoren.push({ type: "generalisatie", bron: s(k.id), doel: s(ouder) });
   }
+  // Geheel en deel zoals EA (puur-uml 2.0.0, 07-12): het deel is de bron, het geheel het doel, de ruit aan
+  // het doel. Hierboven staat het geheel nog als bron; hier draait elke aggregatie en compositie om, met
+  // de gegevens per uiteinde. De naam leest van bron naar doel, dus van deel naar geheel.
+  const wissel = (e = {}) => Object.fromEntries(Object.entries(e).map(([k, v]) => [/^bron[A-Z]/.test(k) ? `doel${k.slice(4)}` : /^doel[A-Z]/.test(k) ? `bron${k.slice(4)}` : k, v]));
+  const geheelDeel = (t) => t === "aggregatie" || t === "compositie";
+  for (const c of connectoren) if (geheelDeel(c.type)) Object.assign(c, { bron: c.doel, doel: c.bron, eigenschappen: wissel(c.eigenschappen) });
+  for (const t of teksten) if (geheelDeel(t.type)) Object.assign(t, { bron: t.doel, doel: t.bron });
   await project.plan("", { uitleg: "Logisch gegevensmodel uit de ORM-klassen.", diagrammen: [{ sleutel: d, taal: UML, naam: naamD, map }], elementen, connectoren, posities });
   await project.zetGegevens(UML, gegevens);
   await project.zetMaten(UML, naamD, maten);

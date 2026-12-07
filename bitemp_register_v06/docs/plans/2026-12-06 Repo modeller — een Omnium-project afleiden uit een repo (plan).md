@@ -622,6 +622,12 @@ volgorde (`bouwers/code.mjs`): rijen (`schudOp`) → omhoog (`schuifOmhoog`) →
   houdt het raster (of, op de server, de opstelling met de hand via `--behoud`) en `(opstelling AI-stap G)` krijgt
   de opstelling op betekenis. Het tweede is een kopie van het eerste (`project.kopieerDiagram`): een plan kan geen
   bestaande elementen op een nieuw diagram zetten.
+- **Na studio 0.58.0 (07-12).** Twee aanpassingen aan de Studio werken door in de bouwer. (1) Geheel en deel
+  zoals EA (puur-uml 2.0.0): een aggregatie of compositie gaat van deel (bron) naar geheel (doel); de bouwer
+  draait ze om vlak voor het plan, met de gegevens per uiteinde, en de naam leest van deel naar geheel. (2)
+  Orthogonal Square: een knik op de rand van een element vervalt, het uiteinde volgt uit de eerste knik
+  ernaast. Het eerste en laatste punt van een route schuiven daarom 20 px van de rand af. De eigen lus-route
+  blijft: het canvas kiest voor het oortje de rustigste hoek, de opstelling houdt rechtsboven vrij.
 - **Recht naar het package ernaast.** Een zuil met een relatie naar een ander package begint bovenaan haar
   package: het package ernaast begint daar ook, dus die lijn kan recht (`schuifOmhoog`).
 - **Een verzameling staat boven haar leden** (tip voor de AI-stap): een groep boven het account, een team boven
