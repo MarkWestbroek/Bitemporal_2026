@@ -8,11 +8,16 @@ De eerste reeks is de wrap-up van 21–23 november 2026: de centrale projecten (
 — weergaven en starten uit het project*), uitgebracht als api 0.32.0 / studio 0.48.0 / render 0.6.0.
 Waar een besluit een voorstel van Claude was dat Mark niet tegensprak, staat dat bij *Besloten door*.
 
-**Ook op app** (23-11, op Marks verzoek): in het project *Omnium architectuur*, map
-*4 Besluiten (ADR)*, diagram *ADR's centrale projecten (21–23-11)*. Zolang er geen ADR-profiel is,
-staat elk ADR daar als **requirement** met `soort` ADR, `reqId` ADR-00xx, `status` en een korte
-besluittekst met de bron. Onderling: *refine* = werkt uit, *trace* = hangt samen met. Deze
-bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op beide plekken.
+**Ook op app**: in het project *Omnium architectuur*, map *4 Besluiten (ADR)*, diagram *Besluiten
+centrale projecten (21–23-11)* in het profiel Besluiten (`adr05`). Sinds 06-12 (Mark: "Zet de ADR's
+op app maar om naar besluiten") staat elk ADR daar als **besluit**: nummer, status en datum op de kaart;
+context, besluit en meer informatie (wie besloot, de bronnen en een link naar dit bestand) als
+eigenschappen; de gevolgen en de betrokkenen (Mark beslisser, Claude geraadpleegd waar het bestand
+dat noemt) als regels. Onderling: *werkt uit* (was *refine*) en *hangt samen met* (was *trace*).
+Van 23-11 tot 06-12 stonden ze er als requirement; die zijn weggehaald, het lege Requirements-diagram
+*ADR's centrale projecten (21–23-11)* moet nog met de hand weg (de modeltools kunnen geen diagram
+weghalen). ADR-0011 (*Voorlopig*) staat op app als *voorgesteld*: MADR kent geen "voorlopig".
+Deze bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op beide plekken.
 
 | Nr | Besluit | Status | Datum |
 |---|---|---|---|
@@ -35,7 +40,7 @@ bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op beide
 (`adr05`, zie `docs/STUDIO.md`): een besluit is een kaart met nummer, status en datum, en met
 betrokkenen, beslisfactoren en gevolgen als regels in een compartiment. De veertien hieronder staan nog in de vorm van Nygard (Context →
 Besluit → Gevolgen); dat past zonder verlies in MADR, alleen de overwogen opties ontbreken. Op app
-staan ze nog als requirement; omzetten naar het profiel gebeurt op Marks woord.
+staan ze sinds 06-12 als besluit (zie boven).
 
 ## Nieuwe ADR
 
