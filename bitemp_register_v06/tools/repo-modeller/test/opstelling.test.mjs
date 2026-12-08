@@ -78,6 +78,33 @@ test("toets plek: de klasse bestaat en de plek is een van de vier", () => {
   assert.equal(afgekeurd.length, 3);
 });
 
+test("toets rang: een rang spreekt de plek niet tegen en zet een type niet boven wat het typeert", () => {
+  const f2 = { soort: (x) => (x === "gegevensklasse" ? [...KLASSEN.slice(0, 2), klasse("Lid", [veld("team", "Team", "CASCADE"), veld("lid_type", "LidType", "PROTECT")]), klasse("LidType")] : []) };
+  const { goed, afgekeurd } = toetsAanwijzingen({
+    plek: [{ klasse: "x.Afdeling", plek: "boven", reden: "groot" }, { klasse: "x.Team", plek: "midden", reden: "groep" }, { klasse: "x.Lid", plek: "onder", reden: "klein" }, { klasse: "x.LidType", plek: "onder", reden: "typering" }],
+    rang: [
+      { boven: "x.Team", onder: "x.Afdeling", reden: "tegen de plek in" },
+      { boven: "x.LidType", onder: "x.Lid", reden: "typeert het lid" },
+      { boven: "x.Lid", onder: "x.LidType", reden: "het type onder wat het typeert" },
+      { boven: "x.Afdeling", onder: "x.Team", reden: "in lijn met de plek" },
+    ] }, f2);
+  assert.deepEqual(goed.rang.map((r) => r.boven), ["x.Lid", "x.Afdeling"]);
+  assert.ok(afgekeurd[0].waarom.startsWith("spreekt de plek tegen"));
+  assert.equal(afgekeurd[1].waarom, "een type staat niet boven wat het typeert");
+});
+
+test("toets relaties: een rolnaam uit de code is geen relatienaam; alleen die naam vervalt", () => {
+  const f2 = { soort: (x) => (x === "gegevensklasse" ? [KLASSEN[0], klasse("Team", [veld("afdeling", "Afdeling", "SET_NULL")]), klasse("Lid", [{ naam: "team", relatie: { soort: "fk", doel: "gegevensklasse:x.Team", bijVerwijderen: "CASCADE", terug: "leden", via: "" } }])] : []) };
+  const { goed, afgekeurd } = toetsAanwijzingen({ relaties: [
+    { klasse: "x.Lid", veld: "team", naam: "hoort bij", naamTerug: "leden", reden: "proef" },
+    { klasse: "x.Team", veld: "afdeling", naam: "Afdeling", naamTerug: "teams_van_afdeling", reden: "proef" },
+  ] }, f2);
+  assert.deepEqual(goed.relaties.map((r) => [r.klasse, r.naam, r.naamTerug]), [["x.Lid", "hoort bij", undefined]]);
+  assert.equal(afgekeurd.length, 3);
+  assert.ok(afgekeurd.every((a) => a.waarom.includes("rolnaam uit de code")));
+  assert.deepEqual(afgekeurd[0].aanwijzing, { klasse: "x.Lid", veld: "team", naamTerug: "leden" });
+});
+
 const K = (id, ...doelen) => ({ id, doelen });
 test("niveausVan: plek geeft boven en onder, de rang duwt omlaag, een tussenklasse staat ertussen", () => {
   const klassen = [K("afdeling"), K("team"), K("persoon"), K("plaatsing", "persoon", "team"), K("soort"), K("instelling"), K("los", "persoon")];

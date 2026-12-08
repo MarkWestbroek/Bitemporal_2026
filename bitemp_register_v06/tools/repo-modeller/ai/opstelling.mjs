@@ -101,7 +101,12 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
   }
 
   // rang: beide klassen bestaan, verschillen, hebben in de feiten een relatie met elkaar (anders is de
-  // rang verzonnen), en de aanwijzing sluit geen kring met wat al is aangenomen.
+  // rang verzonnen), en de aanwijzing sluit geen kring met wat al is aangenomen. Een rang spreekt de
+  // plek niet tegen (wie "onder" staat komt niet boven wie "boven" staat), en zet een type niet boven
+  // wat het typeert (tip: het type staat naast of onder wat het typeert).
+  const hoogte = { boven: 0, midden: 1, onder: 2 };
+  const plekVan = (id) => hoogte[goed.plek.find((p) => p.klasse === id)?.plek];
+  const isType = (id) => /(Type|Soort)$/.test(id);
   const wijstNaar = (a, b) => klassen.get(a).velden.some((f) => f.relatie && kortId(f.relatie.doel || "") === b);
   const verbonden = (a, b) => wijstNaar(a, b) || wijstNaar(b, a);
   const onder = new Map();
@@ -111,6 +116,8 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
     else if (r.boven === r.onder) af("rang", r, "een klasse kan niet boven zichzelf staan");
     else if (!tekst(r.reden)) af("rang", r, "geen reden");
     else if (!verbonden(r.boven, r.onder)) af("rang", r, "de feiten kennen geen relatie tussen deze twee klassen");
+    else if (plekVan(r.boven) > plekVan(r.onder)) af("rang", r, "spreekt de plek tegen: de klasse die boven moet, heeft een lagere plek dan de klasse die onder moet");
+    else if (isType(r.boven) && wijstNaar(r.onder, r.boven)) af("rang", r, "een type staat niet boven wat het typeert");
     else if (bereikt(r.onder, r.boven)) af("rang", r, "sluit een kring met een eerdere aanwijzing");
     else { if (!onder.has(r.boven)) onder.set(r.boven, new Set()); onder.get(r.boven).add(r.onder); goed.rang.push({ boven: r.boven, onder: r.onder, reden: r.reden.trim() }); }
   }
@@ -136,11 +143,16 @@ export function toetsAanwijzingen(aanwijzingen, feiten, vasteComposities = new S
     const uit = { klasse: r.klasse, veld: r.veld, soort, reden: tekst(r.reden) ? r.reden.trim() : "" };
     if (!["associatie", "aggregatie", "compositie"].includes(soort)) { af("relatie", r, "onbekende soort"); continue; }
     // `naam` leest van de klasse met het veld naar het doel, `naamTerug` andersom.
+    // Een rolnaam uit de code (de veldnaam, de naam van de terugverwijzing, of iets met een
+    // onderstreping) is geen werkwoord: alleen die naam vervalt, de rest van de aanwijzing blijft.
+    const plat = (x) => String(x || "").toLowerCase().replace(/[\s_]+/g, "");
+    const rolnamen = new Set([v.naam, v.relatie.terug].filter((x) => x && x !== "+").map(plat));
     let naamFout = false;
     for (const sleutel of ["naam", "naamTerug"]) {
       if (!tekst(r[sleutel])) continue;
       const naam = r[sleutel].trim();
-      if (naam.length > 40 || /[\r\n]/.test(naam)) naamFout = true;
+      if (naam.includes("_") || rolnamen.has(plat(naam))) af("relatie", { klasse: r.klasse, veld: r.veld, [sleutel]: naam }, sleutel + " is een rolnaam uit de code, geen werkwoord; alleen deze naam is niet overgenomen");
+      else if (naam.length > 40 || /[\r\n]/.test(naam)) naamFout = true;
       else uit[sleutel] = naam;
     }
     if (naamFout) { af("relatie", r, "de naam is te lang"); continue; }
