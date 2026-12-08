@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.58.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.59.0`**
+  (2026-12-08: lijnvorm *Hoekig, afgerond* (EA Orthogonal - Rounded), een lang veldtype schuift niet meer over de naam, modelkeuze bij AI via de Omnium-server; samen met render 0.6.7, api 0.42.0 en devloop 0.45.0), na `studio/v0.58.0`
   (2026-12-07: lijnen zoals in EA met Orthogonal Square, labels boven containers, klein oortje, EA XMI 1.1 en rondreis met EA, geheel en deel in UML zoals EA (puurUml05 2.0.0); samen met render 0.6.6), na `studio/v0.57.2`
   (2026-12-05: puur UML toont geen lijn van een package naar een lid dat erbinnen ligt (puurUml05 1.1.1); samen
   met render 0.6.5), na `studio/v0.57.1`
@@ -193,7 +194,8 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.41.0`** (2026-12-04: dashboardtegel met kruistabel, gestapeld en kengetal met vergelijking
+- Backend: **`api/v0.42.0`** (2026-12-08: AI-proxy met meer diensten, modelkeuze en `GET /ai/v1/models`;
+  geen schemawijziging; devloop-image 0.45.0 met studio 0.59.0), na **`api/v0.41.0`** (2026-12-04: dashboardtegel met kruistabel, gestapeld en kengetal met vergelijking
   (twee kolommen vanzelf bij de opstart); demodomein `rijksict`; devloop-image 0.44.0 met studio 0.57.0),
   na **`api/v0.40.0`** (2026-12-04: weergavenaam van een account wijzigen: `PUT /api/gebruikers/:id/weergavenaam`
   en `PUT /api/auth/weergavenaam`, `weergavenaam` in `/api/auth/me` en `/status`; vervaldatum in de uitnodigingsmail

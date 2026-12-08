@@ -7,7 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.59.0] — 2026-12-08
 ### Toegevoegd
+- **AI via de Omnium-server: een model kiezen** (08-12, via CG-DV): bij de AI-instelling
+  *Omnium-server* staat een modelveld; de server biedt de modellen aan die jouw toegangscode mag
+  gebruiken (`GET /ai/v1/models`, api 0.42.0). In *AI-toegang* stel je per code in welke modellen
+  hij mag gebruiken. Zie `docs/AI_PROXY_MODEL.md` en `docs/AI_ASSISTENT.md`.
 - **Lijnvorm *Hoekig, afgerond*** (08-12, Mark): EA's *Orthogonal - Rounded*. Dezelfde hoekige lijn
   als Orthogonal Square (route, knikken, slepen), met een boogje in elke hoek. Kiezen via
   rechtsklik op de lijn → Lijnvorm; wisselen tussen *Hoekig* en *Hoekig, afgerond* laat de knikken
