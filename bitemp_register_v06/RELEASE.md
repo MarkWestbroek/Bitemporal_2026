@@ -8,6 +8,43 @@
 
 ---
 
+## api 0.42.0 / devloop 0.45.0 / studio 0.59.0 / render 0.6.7 (2026-12-08)
+
+Mark 08-12: "C&M en uitbrengen", "pf mag wel mee", "fundament mag mee". OMNIUM-UI brengt uit; de
+AI-proxy is van CG-DV, de suite en het model-diff van BACKEND.
+
+Schemawijziging: **nee** (`git diff api/v0.41.0..HEAD -- model/` is leeg). Rebuild uit het
+Studio-project: **nee**. Andere stap: **alleen op app**: de gewijzigde
+`deploy/vps/docker-compose.vps.yml` moet naar `/srv/omnium` vóór `update.sh`, anders komen de
+nieuwe AI-variabelen niet in de container. pf pakt de compose uit de checkout. Een devloop-omgeving
+hoeft niets te doen, tenzij ze een tweede AI-dienst wil (dan regels in de `.env`).
+
+- **AI-proxy: meer diensten, modelkeuze en een modellenlijst** (CG-DV, ef711eb1): genummerde
+  diensten (`AI_UPSTREAM_KEY_2` … `_9`, elk met adres en een kommalijst van modellen); de client
+  kiest in `model` uit die lijst, iets anders geeft het standaardmodel (`AI_UPSTREAM_STANDAARD`,
+  of het eerste model van de eerste dienst). Nieuwe route `GET /ai/v1/models`: de modellen die een
+  toegangscode mag gebruiken. Zonder nieuwe `.env`-regels verandert er niets. Studio: modelveld
+  bij de Omnium-server, modellen per code in AI-toegang. Zie `docs/AI_PROXY_MODEL.md`.
+- **Lijnvorm *Hoekig, afgerond*** (EA *Orthogonal - Rounded*): dezelfde hoekige lijn met een boogje
+  in elke hoek (`hoeken: "rond"`); canvas, render, exports, assistent/MCP en de rondreis met EA
+  (`TREE=OR`). M3: `EdgePresentatie.hoeken`.
+- **Een lang veldtype schuift niet meer over de veldnaam**: afgekapt op …, voluit in de hint.
+- render 0.6.7: de code van studio 0.59.0 (tekenaar: afgeronde hoeken, veldtype).
+- Geen image: repo-modeller (toets van AI-stap G aangescherpt; `tools/repo-modeller`).
+
+Getest: BACKEND op 76eca56c: `go vet`, `go test ./...` (groen op de bekende
+`TestEaImportPakkettenLezerMetNode` in die worktree na; de AI-proxy-tests los gedraaid en groen)
+en de integratiesuite op een wegwerp-postgres. Frontend op de releasebranch: zie de commit.
+Niet in een browser tegen een echte Claude-sleutel geprobeerd (CG-DV).
+
+Uitrol:
+- App: `bitemp-go-api:0.42.0`, `bitemp-viz-frontend:0.59.0`, `bitemp-render-svc:0.6.7`; compose
+  eerst naar de server. De `.env` op app en pf heeft het AI-blok al (CG-DV, 08-12).
+- pf: `pf.sh deploy` op deze main.
+- Fundament: `bitemp-devloop:0.45.0` (api 0.42.0 + studio 0.59.0), frontend 0.59.0, render 0.6.7;
+  uitrol door FUNDAMENT.
+- Rooktest: `/version`, `GET /ai/v1/models` met een toegangscode, één AI-vraag vanuit de Studio.
+
 ## studio 0.58.0 / render 0.6.6 (2026-12-07)
 
 Mark 07-12: "Eerst de telling op app, dan uitbrengen." Frontend en render; de api blijft 0.41.0.
