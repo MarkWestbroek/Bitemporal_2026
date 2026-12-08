@@ -102,12 +102,12 @@ export function vraagAi(profiel, { systeem, vraag, signal, baseUrl = "", jsonSch
 /**
  * De modellen die de dienst zelf aanbiedt, zodat je een submodel kiest zonder namen te raden.
  * Claude: models.list() (SDK, pagineert vanzelf). OpenAI-compatibel: GET …/models naast het
- * chat/completions-endpoint. De Omnium-proxy: geen lijst (de server kiest het model).
+ * chat/completions-endpoint. De Omnium-proxy geeft de modellen die de eigenaar heeft opgegeven en
+ * die deze toegangscode mag gebruiken, in de volgorde van de server; het eerste is het standaardmodel.
  * @returns {Promise<Array<{ id: string, naam: string }>>}
  */
 export async function haalModellen(profiel, { baseUrl = "", signal } = {}) {
   if (!profiel || !String(profiel.sleutel || "").trim()) throw new AiFout("Vul eerst een sleutel in.");
-  if (profiel.id === "server") return [];
   if (profiel.provider === "anthropic") {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const client = new Anthropic({ apiKey: profiel.sleutel, dangerouslyAllowBrowser: true, maxRetries: 1 });
@@ -126,9 +126,11 @@ export async function haalModellen(profiel, { baseUrl = "", signal } = {}) {
     res = await fetch(url, { signal, headers: { Authorization: `Bearer ${profiel.sleutel}` } });
   } catch (e) {
     if (e?.name === "AbortError") throw e;
-    throw new AiFout("De modellenlijst is niet bereikbaar vanuit de browser.");
+    throw new AiFout(profiel.id === "server" ? "De AI-proxy van deze server is niet bereikbaar." : "De modellenlijst is niet bereikbaar vanuit de browser.");
   }
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AiFout(res.status === 401 ? "De sleutel is ongeldig." : `Modellen ophalen mislukt: ${d?.error?.message || res.status}`);
-  return (Array.isArray(d?.data) ? d.data : []).map((m) => ({ id: String(m.id), naam: String(m.id) })).sort((a, b) => a.id.localeCompare(b.id));
+  if (!res.ok) throw new AiFout(res.status === 401 ? (profiel.id === "server" ? `Toegangscode: ${d?.error?.message || "ongeldig"}` : "De sleutel is ongeldig.") : `Modellen ophalen mislukt: ${d?.error?.message || res.status}`);
+  const lijst = (Array.isArray(d?.data) ? d.data : []).map((m) => ({ id: String(m.id), naam: String(m.id) }));
+  if (profiel.id !== "server") return lijst.sort((a, b) => a.id.localeCompare(b.id));
+  return lijst.map((m) => ({ id: m.id, naam: [m.id === d.standaard ? "standaard" : "", (d.data.find((x) => String(x.id) === m.id) || {}).owned_by || ""].filter(Boolean).join(", ") || m.id }));
 }

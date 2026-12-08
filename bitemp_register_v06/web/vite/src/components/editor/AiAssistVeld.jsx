@@ -182,9 +182,9 @@ export function AiInstellingen({ inst, onOpslaan, onAnnuleer, baseUrl: baseUrlPr
           )}
         </div>
       )}
-      {preset !== "server" && (
+      {(
         <div style={{ display: "grid", gap: 2 }}>
-          <label htmlFor={`${id}-model`}>Model</label>
+          <label htmlFor={`${id}-model`}>{preset === "server" ? "Model (leeg = het standaardmodel van de server)" : "Model"}</label>
           <div style={{ display: "flex", gap: 6 }}>
             <input id={`${id}-model`} type="text" list={`${id}-modellen`} className="utrecht-textbox utrecht-textbox--html-input" value={model}
               onChange={(e) => setModel(e.target.value)} style={{ flex: 1 }} />
@@ -196,7 +196,7 @@ export function AiInstellingen({ inst, onOpslaan, onAnnuleer, baseUrl: baseUrlPr
           <datalist id={`${id}-modellen`}>
             {(modellen || []).map((m) => <option key={m.id} value={m.id}>{m.naam !== m.id ? m.naam : undefined}</option>)}
           </datalist>
-          {modellen && <span style={{ fontSize: "0.72rem", color: "#64748b" }}>{modellen.length} modellen van de dienst; klik in het veld om te kiezen.</span>}
+          {modellen && <span style={{ fontSize: "0.72rem", color: "#64748b" }}>{preset === "server" ? `Deze code mag kiezen uit: ${modellen.map((m) => m.id).join(", ") || "(geen lijst; de server kiest)"}.` : `${modellen.length} modellen van de dienst; klik in het veld om te kiezen.`}</span>}
           {modellenFout && <span role="alert" style={{ fontSize: "0.75rem", color: "#b91c1c" }}>{modellenFout}</span>}
         </div>
       )}

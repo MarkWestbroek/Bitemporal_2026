@@ -132,3 +132,122 @@ func TestAIProxyUit(t *testing.T) {
 		t.Fatalf("zonder sleutel: %d", st)
 	}
 }
+
+// Twee diensten: het gevraagde model bepaalt de dienst en de sleutel; onbekend of leeg geeft het
+// standaardmodel; een code kan tot een deel van de modellen beperkt zijn.
+func TestAIProxyMeerDiensten(t *testing.T) {
+	type gezien struct{ model, sleutel string }
+	var bij1, bij2 gezien
+	nep := func(doel *gezien) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var b map[string]any
+			buf, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(buf, &b)
+			m, _ := b["model"].(string)
+			*doel = gezien{m, r.Header.Get("Authorization")}
+			w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":3,"completion_tokens":4}}`))
+		}))
+	}
+	up1, up2 := nep(&bij1), nep(&bij2)
+	defer up1.Close()
+	defer up2.Close()
+
+	t.Setenv("AI_UPSTREAM_KEY", "sk-een")
+	t.Setenv("AI_UPSTREAM_URL", up1.URL)
+	t.Setenv("AI_UPSTREAM_MODEL", "goedkoop, middel")
+	t.Setenv("AI_UPSTREAM_KEY_2", "sk-twee")
+	t.Setenv("AI_UPSTREAM_URL_2", up2.URL)
+	t.Setenv("AI_UPSTREAM_MODEL_2", "duur,middel") // middel hoort al bij dienst 1
+	t.Setenv("AI_UPSTREAM_KEY_3", "sk-drie")       // zonder adres en modellen: telt niet
+	t.Setenv("AI_DATA_DIR", t.TempDir())
+	aiState = &aiProxyState{verbruik: map[string]*aiVerbruik{}, ipTijden: map[string][]time.Time{}}
+	r := aiTestRouter()
+	r.GET("/ai/v1/models", MaakAIModellenHandler())
+
+	_, uit := aiDoe(r, "POST", "/api/ai/codes", `{"naam":"Alles"}`, "")
+	alles := uit["code"].(string)
+	if st, _ := aiDoe(r, "POST", "/api/ai/codes", `{"naam":"Fout","modellen":["bestaatniet"]}`, ""); st != 400 {
+		t.Fatalf("onbekend model bij aanmaken: %d", st)
+	}
+	_, uit = aiDoe(r, "POST", "/api/ai/codes", `{"naam":"Zuinig","modellen":["middel"]}`, "")
+	zuinig := uit["code"].(string)
+
+	vraag := func(code, model string) int {
+		st, _ := aiDoe(r, "POST", "/ai/v1/chat/completions", `{"model":"`+model+`","messages":[]}`, code)
+		return st
+	}
+	if st := vraag(alles, "duur"); st != 200 || bij2 != (gezien{"duur", "Bearer sk-twee"}) {
+		t.Fatalf("duur naar dienst 2: %d %v", st, bij2)
+	}
+	if st := vraag(alles, "middel"); st != 200 || bij1 != (gezien{"middel", "Bearer sk-een"}) {
+		t.Fatalf("middel naar dienst 1: %d %v", st, bij1)
+	}
+	if st := vraag(alles, "onbekend"); st != 200 || bij1.model != "goedkoop" {
+		t.Fatalf("onbekend geeft het standaardmodel: %d %v", st, bij1)
+	}
+	// De beperkte code krijgt het dure model niet, ook niet als hij erom vraagt.
+	bij2 = gezien{}
+	if st := vraag(zuinig, "duur"); st != 200 || bij1.model != "middel" || bij2.model != "" {
+		t.Fatalf("beperkte code: %d dienst1=%v dienst2=%v", st, bij1, bij2)
+	}
+
+	// De lijst: alleen met een code, en per code wat hij mag.
+	if st, _ := aiDoe(r, "GET", "/ai/v1/models", "", ""); st != 401 {
+		t.Fatalf("lijst zonder code: %d", st)
+	}
+	ids := func(code string) (string, string) {
+		_, uit := aiDoe(r, "GET", "/ai/v1/models", "", code)
+		var s []string
+		for _, m := range uit["data"].([]any) {
+			s = append(s, m.(map[string]any)["id"].(string))
+		}
+		return strings.Join(s, ","), uit["standaard"].(string)
+	}
+	if lijst, std := ids(alles); lijst != "goedkoop,middel,duur" || std != "goedkoop" {
+		t.Fatalf("lijst alles: %s (%s)", lijst, std)
+	}
+	if lijst, std := ids(zuinig); lijst != "middel" || std != "middel" {
+		t.Fatalf("lijst zuinig: %s (%s)", lijst, std)
+	}
+
+	// Het standaardmodel uitdrukkelijk gezet: geldt voor wie het mag; de beperkte code valt terug.
+	t.Setenv("AI_UPSTREAM_STANDAARD", "duur")
+	if _, std := ids(alles); std != "duur" {
+		t.Fatalf("standaard gezet: %s", std)
+	}
+	if _, std := ids(zuinig); std != "middel" {
+		t.Fatalf("standaard voor de beperkte code: %s", std)
+	}
+	t.Setenv("AI_UPSTREAM_STANDAARD", "")
+
+	// Tokens: prompt + completion als de dienst geen totaal geeft; de lijst telt niet als aanroep.
+	_, beheer := aiDoe(r, "GET", "/api/ai/codes", "", "")
+	eerste := beheer["codes"].([]any)[0].(map[string]any)["vandaag"].(map[string]any)
+	if eerste["aanroepen"].(float64) != 3 || eerste["tokens"].(float64) != 21 || len(beheer["modellen"].([]any)) != 3 {
+		t.Fatalf("beheer: %v", beheer)
+	}
+}
+
+// Zonder AI_UPSTREAM_MODEL geeft de proxy het model van de client door, zoals voorheen.
+func TestAIProxyZonderModellen(t *testing.T) {
+	var model string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		buf, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(buf, &b)
+		model, _ = b["model"].(string)
+		w.Write([]byte(`{"choices":[],"usage":{"total_tokens":1}}`))
+	}))
+	defer up.Close()
+	t.Setenv("AI_UPSTREAM_KEY_1", "sk-een") // _1 is een andere schrijfwijze voor de eerste dienst
+	t.Setenv("AI_UPSTREAM_KEY", "")
+	t.Setenv("AI_UPSTREAM_URL_1", up.URL)
+	t.Setenv("AI_UPSTREAM_MODEL", "")
+	t.Setenv("AI_DATA_DIR", t.TempDir())
+	aiState = &aiProxyState{verbruik: map[string]*aiVerbruik{}, ipTijden: map[string][]time.Time{}}
+	r := aiTestRouter()
+	_, uit := aiDoe(r, "POST", "/api/ai/codes", `{"naam":"A"}`, "")
+	if st, _ := aiDoe(r, "POST", "/ai/v1/chat/completions", `{"model":"eigen-keuze","messages":[]}`, uit["code"].(string)); st != 200 || model != "eigen-keuze" {
+		t.Fatalf("doorgeven: %d %q", st, model)
+	}
+}
