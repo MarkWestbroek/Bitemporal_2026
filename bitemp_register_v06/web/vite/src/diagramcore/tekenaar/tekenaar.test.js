@@ -282,3 +282,35 @@ test("een deel in de buik van het geheel: de tekenaar zet ctx.delenBinnen voor e
   assert.ok(y("Organisatie") < 26, `Organisatie bovenaan (${y("Organisatie")})`);
   assert.ok(y("Los") > 30, `Los in het midden (${y("Los")})`);
 });
+
+test("Orthogonal Rounded in de tekenaar: dezelfde route als Square, met een boogje in elke hoek", () => {
+  const d = {
+    id: "t", label: "t",
+    elementTypes: [
+      { id: "klasse", label: "Klasse", shape: "class-box" },
+      { id: "lijn", label: "Lijn", isConnector: true, bron: { elementTypes: ["klasse"] }, doel: { elementTypes: ["klasse"] }, edgePresentatie: { lijn: "solid", vorm: "hoekig" } },
+    ],
+  };
+  const els = {
+    a: { id: "a", naam: "A", elementType: "klasse", data: {}, compartimenten: [] },
+    b: { id: "b", naam: "B", elementType: "klasse", data: {}, compartimenten: [] },
+    l: { id: "l", naam: "", elementType: "lijn", source: "a", target: "b", data: {} },
+  };
+  const nodes = [
+    { elementId: "a", position: { x: 0, y: 0 }, size: { width: 100, height: 60 } },
+    { elementId: "b", position: { x: 300, y: 300 }, size: { width: 100, height: 60 } },
+  ];
+  const knikken = [{ x: 50, y: 150 }, { x: 350, y: 150 }];
+  const pad = (lijn) => /data-connector-id="l" d="([^"]+)"/.exec(diagramSvg({ diagram: { id: "d", naam: "d", nodes, lijnen: { l: lijn } }, elements: els, descriptor: d, idPrefix: "or" }))?.[1] || "";
+  const scherp = pad({ vorm: "hoekig", knikken });
+  const rond = pad({ vorm: "hoekig", hoeken: "rond", knikken });
+  assert.doesNotMatch(scherp, /Q/);
+  assert.equal((rond.match(/Q/g) || []).length, 2, "twee hoeken, twee boogjes");
+  assert.match(rond, /Q ?50 150 60 150/, "de boog draait om de knik");
+  const uiteinden = (p) => [/^M ?([\d.]+ [\d.]+)/.exec(p)?.[1], /L ?([\d.]+ [\d.]+)$/.exec(p)?.[1]];
+  assert.deepEqual(uiteinden(rond), uiteinden(scherp), "begin en eind gelijk");
+  // Zonder knikken (Auto Routing): een ruimere boog dan de 4 px van hoekig.
+  assert.notEqual(pad({ vorm: "hoekig", hoeken: "rond" }), pad({ vorm: "hoekig" }));
+  // Bij een andere vorm doet `hoeken` niets.
+  assert.equal(pad({ vorm: "recht", hoeken: "rond" }), pad({ vorm: "recht" }));
+});

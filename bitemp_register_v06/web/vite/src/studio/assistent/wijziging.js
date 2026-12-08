@@ -15,7 +15,7 @@
 import { legUit } from "../../transformatie/kolommenLayout.js";
 import { berekenUitlijning } from "../../diagramcore/layout/uitlijnen.js";
 import { plaatsSequenceUitPlan } from "../../diagramprofielen/sequence/plaatsUitPlan.js";
-import { boomLijn, boomKinderen, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
+import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 
 const slug = (tekst) =>
   String(tekst || "")
@@ -580,7 +580,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     }
     const lijnen = { ...(diagram.lijnen || {}) };
     for (const c of doelen) {
-      const patch = l.boom ? boomLijn(l.boom, naarOuder(c.elementType)) : l.vorm ? { vorm: l.vorm, knikken: [] } : {};
+      const patch = l.boom ? boomLijn(l.boom, naarOuder(c.elementType)) : l.vorm ? { ...stijlLijn(l.vorm), knikken: [] } : {};
       if (l.bron) patch.sourceHandle = l.bron === "auto" ? null : `source-${ZIJDE[l.bron]}`;
       if (l.doel) patch.targetHandle = l.doel === "auto" ? null : `target-${ZIJDE[l.doel]}`;
       lijnen[c.id] = { ...(lijnen[c.id] || {}), ...patch };

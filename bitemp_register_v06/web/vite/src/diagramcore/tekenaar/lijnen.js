@@ -32,7 +32,7 @@ import { num } from "../../diagramsvg/svg.js";
 import { veiligeKleur } from "../../diagramsvg/thema.js";
 import { tekstBreedte } from "../../diagramsvg/tekstmaat.js";
 import { zwevendeUiteinden, verschuifUiteinden, boomPunten, onderLabel, lusGeometrie } from "../canvas/zwevendeRand.js";
-import { haakseRoute, zijnHaaks } from "../canvas/haakseLijn.js";
+import { haakseRoute, zijnHaaks, afgerondPad, heeftRondeHoeken, HOEK_STRAAL } from "../canvas/haakseLijn.js";
 import { isPuntNode } from "./voorkomen.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "../canvas/leesrichting.js";
 
@@ -87,7 +87,8 @@ function handlePunt(box, zijde) {
   return { x: x + w + uit, y: y + h / 2 };
 }
 
-const padVan = (pts) => pts.map((q, i) => `${i ? "L" : "M"} ${num(q.x)} ${num(q.y)}`).join(" ");
+/** Polylijn; `rond` = Orthogonal Rounded (een boogje in elke hoek, haakseLijn.afgerondPad). */
+const padVan = (pts, rond = false) => (rond ? afgerondPad(pts, HOEK_STRAAL, num) : pts.map((q, i) => `${i ? "L" : "M"} ${num(q.x)} ${num(q.y)}`).join(" "));
 
 /** Alle coördinaten uit een pad (M/L/Q/C), voor de omvang van het diagram. */
 function padPunten(d) {
@@ -99,13 +100,13 @@ function padPunten(d) {
 
 /** Zelf-lus: het oortje van ConnectorEdge.lusPad — hoekig buitenom, anders gebogen. */
 /** Klein oortje bij een hoek (zwevendeRand.lusGeometrie, Mark 07-12), zoals ConnectorEdge. */
-function lusHoekPad(lus, hoekig) {
+function lusHoekPad(lus, hoekig, rond = false) {
   const [a, b, c, d, e] = lus.punten;
-  if (hoekig) return [padVan(lus.punten), c.x, c.y];
+  if (hoekig) return [padVan(lus.punten, rond), c.x, c.y];
   return [`M ${num(a.x)} ${num(a.y)} C ${num(b.x)} ${num(b.y + (b.y - a.y) * 0.5)}, ${num(d.x + (d.x - e.x) * 0.5)} ${num(d.y)}, ${num(e.x)} ${num(e.y)}`, c.x, c.y];
 }
 
-function lusPad(u, hoekig) {
+function lusPad(u, hoekig, rond = false) {
   const nS = UIT[u.sourcePosition] || UIT.right;
   const nT = UIT[u.targetPosition] || UIT.right;
   const L = LUS_UIT;
@@ -133,7 +134,7 @@ function lusPad(u, hoekig) {
     }
     if (pts) {
       const apex = pts[Math.floor((pts.length - 1) / 2)];
-      return [padVan([s, ...pts, t]), apex.x, apex.y];
+      return [padVan([s, ...pts, t], rond), apex.x, apex.y];
     }
   }
   let c1 = { x: s.x + nS.x * L, y: s.y + nS.y * L };
@@ -153,10 +154,10 @@ function boomPad(u, ouderAanDoel = false) {
 }
 
 /** Polylijn door de knikken; het label op het midden van het middelste segment. */
-function knikPad(u, knikken) {
+function knikPad(u, knikken, rond = false) {
   const pts = [{ x: u.sourceX, y: u.sourceY }, ...knikken, { x: u.targetX, y: u.targetY }];
   const midI = Math.floor(pts.length / 2);
-  return [padVan(pts), (pts[midI - 1].x + pts[midI].x) / 2, (pts[midI - 1].y + pts[midI].y) / 2];
+  return [padVan(pts, rond), (pts[midI - 1].x + pts[midI].x) / 2, (pts[midI - 1].y + pts[midI].y) / 2];
 }
 
 const KRAAIENPOTEN = {
@@ -304,16 +305,17 @@ export function tekenLijnen({ edges, boxen, elements, thema, idPrefix }) {
     });
     // Verschuiving langs de zijden (06-11), zoals ConnectorEdge: alleen zonder knikken en geen lus.
     const u = !knikken && !haaks && !isLus && p.verschuiving ? verschuifUiteinden(u0, p.verschuiving, rect(a), rect(b)) : u0;
+    const rond = heeftRondeHoeken(p);
     const [d, labelX, labelY] = knikken
-      ? knikPad(u, knikken)
+      ? knikPad(u, knikken, rond)
       : isLus
         ? lus
-          ? lusHoekPad(lus, p.vorm === "hoekig")
-          : lusPad(u, p.vorm === "hoekig")
+          ? lusHoekPad(lus, p.vorm === "hoekig", rond)
+          : lusPad(u, p.vorm === "hoekig", rond)
         : p.vorm === "boom"
           ? boomPad(u, p.boomOuder === "doel")
           : p.vorm === "hoekig"
-            ? getSmoothStepPath({ ...u, borderRadius: 4 })
+            ? getSmoothStepPath({ ...u, borderRadius: rond ? HOEK_STRAAL : 4 })
             : p.vorm === "recht"
               ? getStraightPath(u)
               : getBezierPath(u);

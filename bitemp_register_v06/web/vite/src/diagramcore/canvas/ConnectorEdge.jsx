@@ -50,7 +50,7 @@ import {
   useInternalNode,
 } from "@xyflow/react";
 import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten, onderLabel, lusGeometrie } from "./zwevendeRand.js";
-import { haakseRoute, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
+import { haakseRoute, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe, afgerondPad, heeftRondeHoeken, HOEK_STRAAL } from "./haakseLijn.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrichting.js";
 import { InlineNaamContext } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
@@ -160,6 +160,9 @@ function ConnectorEdge({
   selected,
 }) {
   const p = data?.presentatie || {};
+  // Orthogonal Rounded (Mark 08-12): hoekig met een boogje in elke hoek (`hoeken: "rond"`).
+  const rond = heeftRondeHoeken(p);
+  const lijnPad = (pts) => (rond ? afgerondPad(pts) : pts.map((q, i) => `${i ? "L" : "M"} ${q.x} ${q.y}`).join(" "));
   // Inline bewerken van de relatienaam (klik op het naamlabel, of F2 op de
   // geselecteerde lijn): dezelfde context als de nodes, gesleuteld op edge-id.
   const inlineNaam = useContext(InlineNaamContext);
@@ -282,7 +285,7 @@ function ConnectorEdge({
     if (lus) {
       // Klein oortje bij de hoek: haaks (standaard voor een lus) of krom.
       const [a, b, c, d2, e] = lus.punten;
-      if (p.vorm === "hoekig") return [[a, b, c, d2, e].map((q, i) => `${i ? "L" : "M"} ${q.x} ${q.y}`).join(" "), c.x, c.y];
+      if (p.vorm === "hoekig") return [lijnPad([a, b, c, d2, e]), c.x, c.y];
       return [`M ${a.x} ${a.y} C ${b.x} ${b.y + (b.y - a.y) * 0.5}, ${d2.x + (d2.x - e.x) * 0.5} ${d2.y}, ${e.x} ${e.y}`, c.x, c.y];
     }
     const nS = UIT[sourcePosition] || UIT.right;
@@ -320,7 +323,7 @@ function ConnectorEdge({
       // Tegenover elkaar (boven↔onder): geen nette orthogonale route — val
       // terug op de kromme lus hieronder.
       if (pts) {
-        const pad = [`M ${sourceX} ${sourceY}`, ...pts.map((q) => `L ${q.x} ${q.y}`), `L ${targetX} ${targetY}`].join(" ");
+        const pad = lijnPad([{ x: sourceX, y: sourceY }, ...pts, { x: targetX, y: targetY }]);
         const apex = pts[Math.floor((pts.length - 1) / 2)];
         return [pad, apex.x, apex.y];
       }
@@ -365,7 +368,7 @@ function ConnectorEdge({
   };
   const knikPad = () => {
     const pts = [{ x: sourceX, y: sourceY }, ...knikken, { x: targetX, y: targetY }];
-    const pad = pts.map((q, i) => `${i ? "L" : "M"} ${q.x} ${q.y}`).join(" ");
+    const pad = lijnPad(pts);
     const midI = Math.floor(pts.length / 2);
     return [pad, (pts[midI - 1].x + pts[midI].x) / 2, (pts[midI - 1].y + pts[midI].y) / 2];
   };
@@ -383,7 +386,7 @@ function ConnectorEdge({
       : p.vorm === "boom"
         ? boomPad()
         : p.vorm === "hoekig"
-          ? getSmoothStepPath({ ...padArgs, borderRadius: 4 })
+          ? getSmoothStepPath({ ...padArgs, borderRadius: rond ? HOEK_STRAAL : 4 })
           : p.vorm === "recht"
             ? getStraightPath(padArgs)
             : getBezierPath(padArgs);

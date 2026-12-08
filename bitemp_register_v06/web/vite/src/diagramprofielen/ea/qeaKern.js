@@ -241,8 +241,8 @@ export function knikkenVoor(h, c, link = h.linkPerConnector.get(c.Connector_ID))
  *     rechte lijn → "recht";
  *   - Auto Routing (Mode=2): EA routeert zelf orthogonaal → "hoekig";
  *   - Orthogonal - Square / Rounded (TREE=OS/OR) zonder waypoints: EA zet
- *     de hoeken zelf → "hoekig" (Omnium's orthogonale router, met afgeronde
- *     hoekjes — het dichtst bij beide);
+ *     de hoeken zelf → "hoekig" (Omnium's orthogonale router); Rounded krijgt in bouwDiagram
+ *     daarbij `hoeken: "rond"`;
  *   - Tree Style / Lateral (TREE=V/H/LV/LH) hebben in EA altijd een pad.
  * Geen t_diagramlinks-rij (connector staat op geen enkel gelezen diagram):
  * geen vaste vorm, het profiel bepaalt het.
@@ -342,7 +342,9 @@ export function bouwDiagram(h, d, { idVanObject, idVanConnector, diagramTypeId, 
     // zodat hij in Omnium Orthogonal Square is en haaks blijft (haakseLijn.js, Mark 07-12).
     const boom = sleutelWaarden(l.Style).TREE;
     const vorm = knikken.length ? (boom === "OS" || boom === "OR" ? "hoekig" : null) : lijnvormVoor(l);
-    if (knikken.length || vorm) lijnen[id] = { ...(knikken.length ? { knikken } : {}), ...(vorm ? { vorm } : {}) };
+    // Orthogonal - Rounded (TREE=OR): dezelfde hoekige lijn met ronde hoeken (Mark 08-12).
+    const rond = vorm === "hoekig" && boom === "OR";
+    if (knikken.length || vorm) lijnen[id] = { ...(knikken.length ? { knikken } : {}), ...(vorm ? { vorm } : {}), ...(rond ? { hoeken: "rond" } : {}) };
   }
   return {
     id: diagramId(d),

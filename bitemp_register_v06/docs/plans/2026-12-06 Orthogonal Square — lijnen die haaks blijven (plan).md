@@ -9,6 +9,9 @@ onder het buitenlabel (STUDIO.md §Lijnvormen).*
 > haakse bult; bestaande lijnen haaks bij de eerste bewerking). Ook het oortje valt eronder. Stap 4
 > (knikken bewaren na een elementsleep) en stap 5 (rondreis met EA) gebouwd 07-12; de rondreis
 > loopt ook via EA's XMI 1.1 (`xmi11NaarQea.js`, Marks OrthSquareTestUML.xml).
+> **08-12:** *Rounded* gebouwd als lijnvorm *Hoekig, afgerond* (`hoeken: "rond"`, STUDIO.md
+> §Lijnvormen). Open: knikken bij een vastgezette zijde; Mark wil vastzetten eerst opnieuw bekijken
+> (relatief aan het element in plaats van een vast punt).
 
 ## 1. Wat EA doet
 

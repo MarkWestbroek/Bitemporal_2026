@@ -7,6 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Lijnvorm *Hoekig, afgerond*** (08-12, Mark): EA's *Orthogonal - Rounded*. Dezelfde hoekige lijn
+  als Orthogonal Square (route, knikken, slepen), met een boogje in elke hoek. Kiezen via
+  rechtsklik op de lijn → Lijnvorm; wisselen tussen *Hoekig* en *Hoekig, afgerond* laat de knikken
+  staan. Ook in de render en de exports, voor de assistent en de MCP (`vorm: "afgerond"`), en in
+  de rondreis met EA (`TREE=OR`). Op de lijn: `hoeken: "rond"` naast `vorm: "hoekig"`.
+
 ### Opgelost
 - **Een lang veldtype schuift niet meer over de veldnaam** (07-12, Mark): in een vak dat smaller is
   dan naam + type (bv. `flags: editable | ingestable | overview | viewable`) eindigt het type nu op

@@ -45,6 +45,44 @@ export function zijnHaaks(punten, tolerantie = 1) {
 }
 
 /**
+ * Straal (px) van een afgeronde hoek: EA's **Orthogonal - Rounded** (Mark 08-12). Dezelfde lijn als
+ * Orthogonal Square (route, knikken, bediening), alleen met een boogje in elke hoek. Op de lijn
+ * staat dat als `hoeken: "rond"` naast `vorm: "hoekig"`.
+ */
+export const HOEK_STRAAL = 10;
+
+/** Heeft deze lijn (presentatie of lijndata) afgeronde hoeken? Alleen bij de vorm hoekig. */
+export const heeftRondeHoeken = (p) => p?.vorm === "hoekig" && p?.hoeken === "rond";
+
+/**
+ * SVG-pad door de punten met een boogje in elke hoek. De straal is hooguit de helft van de twee
+ * stukken aan de hoek, zodat twee hoeken dicht bij elkaar elkaar niet overlappen; een stuk van
+ * (bijna) niets krijgt geen boog. Gedeeld door het canvas en de tekenaar (`getal` = hun afronding).
+ * @param {Punt[]} punten - begin, hoeken, eind
+ * @param {number} [straal]
+ * @param {(n: number) => string|number} [getal]
+ */
+export function afgerondPad(punten, straal = HOEK_STRAAL, getal = (n) => n) {
+  const pt = (q) => `${getal(q.x)} ${getal(q.y)}`;
+  const delen = [`M ${pt(punten[0])}`];
+  for (let i = 1; i < punten.length - 1; i += 1) {
+    const a = punten[i - 1], h = punten[i], b = punten[i + 1];
+    const la = Math.hypot(h.x - a.x, h.y - a.y);
+    const lb = Math.hypot(b.x - h.x, b.y - h.y);
+    const r = Math.min(straal, la / 2, lb / 2);
+    if (!(r >= 0.5)) {
+      delen.push(`L ${pt(h)}`);
+      continue;
+    }
+    const voor = { x: h.x - ((h.x - a.x) / la) * r, y: h.y - ((h.y - a.y) / la) * r };
+    const na = { x: h.x + ((b.x - h.x) / lb) * r, y: h.y + ((b.y - h.y) / lb) * r };
+    delen.push(`L ${pt(voor)}`, `Q ${pt(h)} ${pt(na)}`);
+  }
+  if (punten.length > 1) delen.push(`L ${pt(punten[punten.length - 1])}`);
+  return delen.join(" ");
+}
+
+/**
  * Bijna-rechte stukken recht trekken: elk punt schuift naar zijn voorganger als het daar minder
  * dan `tolerantie` naast ligt. Van voor naar achter, zodat een correctie doorwerkt.
  * @param {Punt[]} punten

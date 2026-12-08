@@ -5,6 +5,7 @@
  * assistent/MCP (`lijnen` in het plan; Mark 07-11: "kan de MCP ook lijntypes wijzigen?").
  *
  *  - vorm: bezier (krom), hoekig, recht, boom; een nieuwe vorm wist de knikken (die winnen anders).
+ *  - hoeken: "rond" bij de vorm hoekig = afgeronde hoeken (EA Orthogonal - Rounded); de knikken blijven.
  *  - boomstijl (EA "tree style"): haakse vorm, uiteinden vast aan de kant van ouder en kind.
  *    Bij een verbinding die van kind naar ouder wijst (generalisatie, specialisatie;
  *    types/layoutStijl.wijstNaarOuder) is het doel de ouder: handles gespiegeld en
@@ -14,6 +15,26 @@
 
 /** De lijnvormen, met hun Nederlandse naam. */
 export const LIJNVORMEN = Object.freeze({ bezier: "krom", hoekig: "hoekig", recht: "recht", boom: "boom" });
+
+/**
+ * Lijnstijlen die een vorm met een extra zijn: `afgerond` = hoekig met ronde hoeken (EA's
+ * Orthogonal - Rounded, Mark 08-12; `hoeken: "rond"`, zie canvas/haakseLijn.js).
+ */
+export const LIJNSTIJLEN = Object.freeze({ ...LIJNVORMEN, afgerond: "afgerond" });
+
+/**
+ * De lijndata voor een lijnstijl. `hoekig` zet de hoeken weer scherp (null wist de vlag); de
+ * andere vormen laten `hoeken` staan, daar doet hij niets.
+ * @param {string} stijl - een sleutel van LIJNSTIJLEN
+ */
+export function stijlLijn(stijl) {
+  if (stijl === "afgerond") return { vorm: "hoekig", hoeken: "rond" };
+  if (stijl === "hoekig") return { vorm: "hoekig", hoeken: null };
+  return { vorm: stijl };
+}
+
+/** De lijnstijl van lijndata of een presentatie (omgekeerde van stijlLijn). */
+export const stijlVan = (lijn) => (lijn?.vorm === "hoekig" && lijn?.hoeken === "rond" ? "afgerond" : lijn?.vorm || null);
 
 /** Kanten in het Nederlands → handle-zijde. */
 export const ZIJDE = Object.freeze({ boven: "top", onder: "bottom", links: "left", rechts: "right" });

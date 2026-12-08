@@ -263,6 +263,7 @@ export const PROJECT_KLASSEN = [
     eigenschappen: [
       e("knikken", "Punt", "*"),
       e("vorm", "LijnVorm"),
+      e("hoeken", "string", "0..1", { uitleg: "`rond` = afgeronde hoeken bij de vorm hoekig (EA Orthogonal - Rounded; canvas/haakseLijn.js)." }),
       e("sourceHandle", "string"),
       e("targetHandle", "string"),
       e("labelOffsets", "any"),

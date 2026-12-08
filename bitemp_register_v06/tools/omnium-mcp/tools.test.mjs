@@ -216,7 +216,7 @@ test("model_wijzigen: lijnen (Mark, 07-11: \"kan de MCP ook lijntypes wijzigen?\
   assert.match(klaar.content[0].text, /^Toegepast/);
   const [, , body] = api.log.find(([m]) => m === "POST");
   const op = body.ops.find((o) => o.op === "patchDiagrammen");
-  assert.deepEqual(op.args[0].zet.d_uc.lijnen.e_as, { vorm: "hoekig", knikken: [], sourceHandle: "source-right" });
+  assert.deepEqual(op.args[0].zet.d_uc.lijnen.e_as, { vorm: "hoekig", hoeken: null, knikken: [], sourceHandle: "source-right" });
 });
 
 test("AI-3 (08-11): de server zegt welke code hij draait, en waarschuwt als de repo verder is", async () => {

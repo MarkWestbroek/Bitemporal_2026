@@ -490,7 +490,8 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
           const lijn = { ...(c.data || {}), ...(d.lijnen?.[c.id] || {}) };
           const { knikken, eind } = eaPad(lijn, rectVan(c.source), rectVan(c.target));
           const pad = knikken.map((k) => `${Math.round(k.x / schaal)}:${-Math.round(k.y / schaal)}`).join("$");
-          const stijl = STIJL_VOOR_VORM[lijn.vorm] || "Mode=3;";
+          // Hoekig met ronde hoeken = EA's Orthogonal - Rounded (TREE=OR).
+          const stijl = lijn.vorm === "hoekig" && lijn.hoeken === "rond" ? "Mode=3;TREE=OR;" : STIJL_VOOR_VORM[lijn.vorm] || "Mode=3;";
           return `\t\t\t\t\t<element geometry="${eind}$LLB=;LLT=;LMT=;LMB=;LRT=;LRB=;IRHS=;ILHS=;Path=${pad ? pad + "$" : ""};" subject="${eaId(c)}" style="${stijl}Color=-1;LWidth=0;Hidden=${verborgen.has(c.id) ? 1 : 0};"/>`;
         });
       return (

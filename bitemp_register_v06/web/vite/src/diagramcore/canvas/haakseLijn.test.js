@@ -109,3 +109,18 @@ test("zonderZichtbaarheid: alleen het teken weg, de rest blijft", async () => {
   const zonder = { id: "x", compartimenten: [] };
   assert.equal(zonderZichtbaarheid(zonder), zonder);
 });
+
+test("Orthogonal Rounded: een boogje in elke hoek, begin en eind blijven, straal past zich aan", async () => {
+  const { afgerondPad, heeftRondeHoeken, HOEK_STRAAL } = await import("./haakseLijn.js");
+  assert.equal(heeftRondeHoeken({ vorm: "hoekig", hoeken: "rond" }), true);
+  assert.equal(heeftRondeHoeken({ vorm: "recht", hoeken: "rond" }), false, "alleen bij hoekig");
+  assert.equal(heeftRondeHoeken({ vorm: "hoekig" }), false);
+  // Eén hoek, ruime stukken: de boog begint en eindigt op de straal van de hoek.
+  assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]), `M 0 0 L ${100 - HOEK_STRAAL} 0 Q 100 0 100 ${HOEK_STRAAL} L 100 100`);
+  // Twee hoeken 8 px uit elkaar: straal 4, de bogen raken elkaar en overlappen niet.
+  assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 8 }, { x: 200, y: 8 }]), "M 0 0 L 96 0 Q 100 0 100 4 L 100 4 Q 100 8 104 8 L 200 8");
+  // Een stuk van niets: geen boog (en geen deling door nul).
+  assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }]).includes("NaN"), false);
+  // Zonder hoeken: een rechte lijn.
+  assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 10, y: 0 }]), "M 0 0 L 10 0");
+});
