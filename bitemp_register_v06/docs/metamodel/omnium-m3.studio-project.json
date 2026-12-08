@@ -1645,6 +1645,15 @@
                   }
                 },
                 {
+                  "naam": "hoeken",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "\"rond\" = afgeronde hoeken bij de vorm hoekig (EA Orthogonal - Rounded)"
+                  }
+                },
+                {
                   "naam": "kleur",
                   "fieldType": "attribuut",
                   "data": {
@@ -5518,7 +5527,7 @@
               },
               "size": {
                 "width": 189,
-                "height": 196
+                "height": 212
               }
             },
             {

@@ -148,6 +148,7 @@
  * @property {string} [lijn]        - "solid" | "dash-4-3" | "dash-4-4" | "dash-6-3" | "gestippeld" |
  *   "onzichtbaar"
  * @property {string} [vorm]        - routering: "recht" | "hoekig" | "boom" | …
+ * @property {string} [hoeken]      - "rond" = afgeronde hoeken bij de vorm hoekig (EA Orthogonal - Rounded)
  * @property {string} [kleur]
  * @property {number} [dikte]       - lijndikte in px
  * @property {string} [markerStart] - pijlpunt aan de bron: "pijl-open" | "pijl-dicht" | "driehoek" |

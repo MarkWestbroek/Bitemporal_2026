@@ -89,3 +89,15 @@ test("diagraminstellingen van EA: letterlijk heen en terug; HideQuals volgt 'zic
   assert.equal(zetStijl("A=1;B=2;", { B: "0", C: "5" }), "A=1;B=0;C=5;");
   assert.equal(zetStijl("", { HideQuals: "0" }), "HideQuals=0;");
 });
+
+test("Orthogonal - Rounded (TREE=OR): hoekig met ronde hoeken, heen en terug", () => {
+  const { bron, wortelPakket } = xmi11NaarQea(tekst.replaceAll("TREE=OS", "TREE=OR"), { DOMParser });
+  const m = qeaNaarPuurUml(bron, { packageId: wortelPakket });
+  const lijnen = Object.values(m.diagrams).flatMap((d) => Object.values(d.lijnen || {}));
+  const rond = lijnen.filter((l) => l.hoeken === "rond");
+  assert.ok(rond.length > 0, "TREE=OR → hoeken rond");
+  assert.ok(rond.every((l) => l.vorm === "hoekig"));
+  const { xml } = schrijfXmi({ elements: m.elements, diagrams: m.diagrams }, { naam: "OrthSquareTestUML" });
+  assert.match(xml, /style="Mode=3;TREE=OR;/);
+  assert.doesNotMatch(xml, /TREE=OS/);
+});

@@ -117,7 +117,7 @@ import { gebruikteIds } from "../../diagramcore/model/gebruik.js";
 import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relaties.js";
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
-import { boomLijn, boomKinderen } from "../../diagramcore/model/lijnvorm.js";
+import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
 import { registreerIconenVocabulaire } from "../../diagramcore/shapes/iconenVocabulaire.jsx";
 import { hernoemElement } from "../../diagramcore/model/hernoemen.js";
@@ -2637,7 +2637,8 @@ export function maakDiagramActiviteit(opties) {
         // Rechtsklik op een connector: lijnvorm per connector (§8.5c).
         const connectorDeel = (connectorId
           ? (() => {
-              const huidig = useStore.getState().elements[connectorId]?.data?.vorm || "bezier";
+              // De lijnstijl zoals hij op dit diagram ligt (diagram.lijnen over het element).
+              const huidig = stijlVan(effectieveLijn(useStore.getState(), connectorId)) || "bezier";
               // De uiteinden ophalen (Mark, 06-11: "een REL onder Artefact, maar ik weet niet waar
               // ik de andere ENT vandaan moet halen"): wat niet op dit diagram staat, erbij zetten.
               const st0 = useStore.getState();
@@ -2741,6 +2742,8 @@ export function maakDiagramActiviteit(opties) {
                 ...[
                   ["bezier", "Kromme (bezier)", "∿"],
                   ["hoekig", "Hoekig", "⌐"],
+                  // EA's Orthogonal - Rounded (Mark 08-12): dezelfde lijn, een boogje in elke hoek.
+                  ["afgerond", "Hoekig, afgerond", "╭"],
                   ["recht", "Recht", "—"],
                   ["boom", "Boom (haaks)", "⊦"],
                 ].map(([vorm, vormLabel, icoon]) => ({
@@ -2753,7 +2756,11 @@ export function maakDiagramActiviteit(opties) {
                   // Knikpunten gaan weg: die winnen anders van de vorm, en een
                   // EA-import brengt ze mee — "Hoekig" deed dan niets (Mark,
                   // 10-10; zoals Boomstijl hieronder). Ctrl+Z zet ze terug.
-                  onClick: () => useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, { vorm, knikken: [] }),
+                  // Tussen hoekig en afgerond wisselen verandert alleen de hoeken: de knikken blijven.
+                  onClick: () => {
+                    const blijft = ["hoekig", "afgerond"].includes(vorm) && ["hoekig", "afgerond"].includes(huidig);
+                    useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, { ...stijlLijn(vorm), ...(blijft ? {} : { knikken: [] }) });
+                  },
                 })),
                 // Boomstijl in één klik: haakse vorm + uiteinden vastgezet
                 // (EA "tree style") — verticaal = ouder boven de kinderen,

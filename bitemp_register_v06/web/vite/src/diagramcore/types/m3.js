@@ -378,6 +378,7 @@ export const M3_KLASSEN = [
     eigenschappen: [
       e("lijn", "string"),
       e("vorm", "string"),
+      e("hoeken", "string"),
       e("kleur", "string"),
       e("dikte", "number"),
       e("markerStart", "string"),

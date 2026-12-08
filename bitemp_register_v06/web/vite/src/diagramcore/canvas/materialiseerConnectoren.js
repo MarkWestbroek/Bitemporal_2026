@@ -435,6 +435,8 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
             // Per-connector lijnvorm (contextmenu) wint van het type-default;
             // een lus is standaard hoekig (het nette EA-oortje).
             vorm: lijn.vorm || (isLus ? "hoekig" : basisPresentatie.vorm),
+            // Orthogonal Rounded (08-12): afgeronde hoeken, per diagram of van het type.
+            hoeken: lijn.hoeken ?? basisPresentatie.hoeken ?? null,
             // Verschuiving langs de zijden (per diagram, 06-11); zonder waarde spreidt
             // spreidParallel() hieronder meer lijnen tussen hetzelfde paar.
             ...(typeof lijn.verschuiving === "number" ? { verschuiving: lijn.verschuiving } : {}),
@@ -511,6 +513,7 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
         presentatie: {
           lijn: "solid",
           vorm: lijn.vorm || (isLusM ? "hoekig" : basisPresentatie.vorm),
+          hoeken: lijn.hoeken ?? basisPresentatie.hoeken ?? null,
           kleur: basisPresentatie.kleur || "#64748b",
           markerStart: basisPresentatie.markerStart,
           zwevendBron,
@@ -529,6 +532,7 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
         presentatie: {
           lijn: "solid",
           vorm: lijn.vorm || (isLusM ? "hoekig" : basisPresentatie.vorm),
+          hoeken: lijn.hoeken ?? basisPresentatie.hoeken ?? null,
           kleur: basisPresentatie.kleur || "#64748b",
           markerEnd: basisPresentatie.markerEnd ?? (el.data?.directioneel ? "pijl-open" : null),
           zwevendDoel,

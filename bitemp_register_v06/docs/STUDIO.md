@@ -1517,8 +1517,17 @@ fase 2 een **bewerkbare sandbox**:
       is geworden houdt één knik midden op de lijn, zodat Auto Routing hem niet verplaatst.
     - Geldt ook voor het **oortje** (zelf-lus): voorheen liep het laatste stuk schuin naar de
       hoek van het element zodra het knikken had.
-    - Hoeken zijn scherp (Mark 06-12: *Rounded* kan later als eigen stijl). Oude hoekige lijnen
-      met schuine knikken tekenen zoals vroeger tot je ze bewerkt.
+    - Hoeken zijn scherp. Oude hoekige lijnen met schuine knikken tekenen zoals vroeger tot je ze
+      bewerkt.
+    - **Hoekig, afgerond** (sinds 08-12) is EA's **Orthogonal - Rounded**: dezelfde lijn (route,
+      knikken, bediening), met een boogje van hooguit 10 px in elke hoek (`afgerondPad`; de straal
+      is nooit meer dan de helft van de twee stukken aan de hoek). Op de lijn staat het als
+      `hoeken: "rond"` naast `vorm: "hoekig"` (`model/lijnvorm.js`: `stijlLijn`, `stijlVan`), dus
+      alles wat op `vorm === "hoekig"` rekent blijft werken. Het rechtsklikmenu wisselt tussen
+      *Hoekig* en *Hoekig, afgerond* zonder de knikken te wissen; ook het oortje en een hoekige
+      lijn zonder knikken krijgen de ronde hoeken. Een type kan het als standaard zetten
+      (`edgePresentatie.hoeken`). De assistent en de MCP kennen de vorm `afgerond`. EA: `TREE=OR`
+      komt binnen als afgerond en gaat zo terug. E2e: `91-studio-orthogonal-rounded`.
     - Na het verslepen van een **element** (sinds 07-12, plan stap 4) werkt het canvas de bewaarde
       knikken van de hoekige lijnen eraan bij (`herrouteerNaVerplaatsing`), in dezelfde store-stap
       als de verplaatsing (`updateNodePositions(diagramId, posities, lijnen)`): één Ctrl+Z zet

@@ -20,7 +20,7 @@
 import { eersteLidConnector } from "../../diagramcore/types/containerVoor.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { magNaarZichzelf } from "../../diagramcore/types/naarZichzelf.js";
-import { LIJNVORMEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
+import { LIJNSTIJLEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 
 /**
  * @typedef {Object} Samenvatting
@@ -328,7 +328,7 @@ const SCHEMA_PLAN = {
           diagram: { type: "string" },
           relatie: { type: "string", description: "id van een bestaande relatie" },
           ouder: { type: "string", description: "id of sleutel van een element: al zijn kinderen (boomstijl)" },
-          vorm: { type: "string", enum: Object.values(LIJNVORMEN) },
+          vorm: { type: "string", enum: Object.values(LIJNSTIJLEN) },
           boom: { type: "string", enum: BOOM_KANTEN, description: "boomstijl: waar de ouder staat" },
           bron: { type: "string", enum: [...Object.keys(ZIJDE), "auto"] },
           doel: { type: "string", enum: [...Object.keys(ZIJDE), "auto"] },
@@ -444,7 +444,7 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Uitlijnen of opstellen: `opstelling` met het diagram (id of sleutel), een actie (naast-elkaar = op één rij, boven-elkaar = in één kolom, verdeel-horizontaal, verdeel-verticaal, links, rechts, boven, onder, automatisch = het hele diagram netjes opstellen, of een layout die de taal noemt, bv. hierarchisch) en de elementen (ids of sleutels; leeg = alle). \"Horizontaal uitlijnen\" = naast-elkaar (zelfde hoogte), \"verticaal uitlijnen\" = boven-elkaar (zelfde midden); verdelen alleen als om gelijke afstanden gevraagd wordt. Leden van een container schuiven mee.",
     "- Verplaatsen: `posities` met het diagram en het element, en óf `x`/`y` (linkerbovenhoek, in de coördinaten achter @ bij WAT ER AL IS), óf `naast` een ander element met `kant` (rechts, links, onder, boven) en eventueel `afstand` (standaard 60). Leden van een container schuiven mee.",
     "- Weghalen: `verwijderen` met ids van bestaande elementen of relaties — alleen als de opdracht dat vraagt. Een element verdwijnt met zijn relaties uit het model en van alle diagrammen; een relatie alleen zelf.",
-    "- Lijnen (07-11): `lijnen` met het diagram en óf `relatie` (id van een bestaande relatie) óf `ouder` (een element: al zijn kinderen). `vorm`: krom, hoekig, recht of boom. `boom`: boomstijl met de ouder boven, onder, links of rechts van de kinderen (overerving gaat vanzelf goed: daar is het doel de ouder). `bron`/`doel`: een uiteinde vastzetten op boven, onder, links of rechts, of auto.",
+    "- Lijnen (07-11): `lijnen` met het diagram en óf `relatie` (id van een bestaande relatie) óf `ouder` (een element: al zijn kinderen). `vorm`: krom, hoekig, afgerond (hoekig met ronde hoeken), recht of boom. `boom`: boomstijl met de ouder boven, onder, links of rechts van de kinderen (overerving gaat vanzelf goed: daar is het doel de ouder). `bron`/`doel`: een uiteinde vastzetten op boven, onder, links of rechts, of auto.",
     "- Wat je niet kunt: diagrammen of mappen weghalen, kleuren of lettertypen zetten, knikpunten of een eigen route van een lijn tekenen, en maten van elementen kiezen. Zet zulke delen van de opdracht in `nietGedaan` (korte zinnen) en beweer in de uitleg nooit dat je iets doet wat niet in het plan staat.",
     "- Hangen modellen in verschillende talen samen (bv. een use case met een activiteitendiagram dat hem uitwerkt), leg dan een `verband` tussen twee elementen — geen diagrammen; bv. de eerste actie van het activiteitendiagram realiseert de use case (soort: " + VERBAND_SOORTEN.join(", ") + ").",
     "- Namen in de taal van de opdracht, zoals een analist ze zou schrijven. Maak niets wat niet uit de opdracht volgt. Geef relaties de richting die de taal voorschrijft.",
@@ -838,15 +838,15 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // van bestaande relaties; `ouder` = al zijn kinderen (diagramcore/model/lijnvorm.js).
   const relatieOp = new Map();
   for (const p of bestaand) for (const r of p.relaties || []) relatieOp.set(r.id, { profielId: p.profielId, type: r.type });
-  const VORM_TERUG = Object.fromEntries(Object.entries(LIJNVORMEN).map(([k, v]) => [v, k]));
+  const VORM_TERUG = Object.fromEntries(Object.entries(LIJNSTIJLEN).map(([k, v]) => [v, k]));
   const zijdeOf = (w) => (w === "auto" ? "auto" : ZIJDE[tekst(w)] ? tekst(w) : null);
   const lijnen = [];
   for (const l of Array.isArray(antwoord?.lijnen) ? antwoord.lijnen : []) {
     const dia = diagramOp(l?.diagram) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
     if (!dia || !dia.bestaandId) { problemen.push(`Lijnen op onbekend of nieuw diagram ${l?.diagram || "?"} overgeslagen (alleen op een bestaand diagram).`); continue; }
     const vormIn = tekst(l?.vorm);
-    const vorm = vormIn ? VORM_TERUG[vormIn] || (LIJNVORMEN[vormIn] ? vormIn : null) : null;
-    if (vormIn && !vorm) { problemen.push(`Lijnvorm "${l.vorm}" bestaat niet (wel: ${Object.values(LIJNVORMEN).join(", ")}).`); continue; }
+    const vorm = vormIn ? VORM_TERUG[vormIn] || (LIJNSTIJLEN[vormIn] ? vormIn : null) : null;
+    if (vormIn && !vorm) { problemen.push(`Lijnvorm "${l.vorm}" bestaat niet (wel: ${Object.values(LIJNSTIJLEN).join(", ")}).`); continue; }
     const boom = tekst(l?.boom);
     if (boom && !BOOM_KANTEN.includes(boom)) { problemen.push(`Boomstijl "${l.boom}": kies ${BOOM_KANTEN.join(", ")}.`); continue; }
     const bron = l?.bron != null ? zijdeOf(l.bron) : null;
