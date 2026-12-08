@@ -570,8 +570,12 @@ relaties overgenomen, 4 afgekeurd). Wat opvalt naast Claude:
   `Team.contactpersoon`.
 
 De opstelling zelf heeft ook bij DeepSeek geen lijn door een klasse: dat regelt de code. Het verschil
-zit in boven en onder, dus in het oordeel. Mogelijke aanscherpingen van de toets: een naam mag niet
-gelijk zijn aan een rolnaam uit de code, en een rang mag de plek niet tegenspreken.
+zit in boven en onder, dus in het oordeel. De toets is daarop aangescherpt (08-12): een `naam` of `naamTerug` die gelijk is aan
+een rolnaam uit de code (de veldnaam, de naam van de terugverwijzing, of iets met een onderstreping) vervalt,
+de rest van de aanwijzing blijft; een rang die de plek tegenspreekt wordt afgekeurd; en een rang die een type
+(naam eindigt op Type of Soort) boven wat het typeert zet ook. Bij de DeepSeek-aanwijzingen uit `voorbeelden/`
+geeft dat 14 afkeuringen (11 rolnamen, de rang FunctieType boven Functie), bij die van Claude geen. De opstelling
+vangt een blad boven zijn eigenaar nog steeds zelf op, maar het staat nu ook in het rapport.
 
 **Omhoog schuiven** (`schuifOmhoog`, Mark 07-12: "er is toch genoeg ruimte?"). Na het opschudden stond
 elk niveau op een eigen volle rij. Nu schuift elk blok omhoog tot het net onder zijn buren staat: lager
