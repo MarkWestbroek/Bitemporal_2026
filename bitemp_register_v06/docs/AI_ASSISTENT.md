@@ -155,7 +155,12 @@ voor de matrix per rij een keuze.
 **Instellingen in `.env`:**
 - `AI_UPSTREAM_KEY`: de sleutel van de eigenaar. Leeg betekent de proxy staat uit (503).
 - `AI_UPSTREAM_URL`: standaard DeepSeek.
-- `AI_UPSTREAM_MODEL`: wordt altijd afgedwongen, zodat een client geen duur model kan kiezen.
+- `AI_UPSTREAM_MODEL`: de modellen van de dienst, met komma's ertussen. Een client kiest alleen uit
+  deze lijst; vraagt hij iets anders of niets, dan geldt het eerste (het standaardmodel).
+- `AI_UPSTREAM_STANDAARD`: het standaardmodel; leeg = het eerste model van de eerste dienst.
+- `AI_UPSTREAM_KEY_2`, `AI_UPSTREAM_URL_2`, `AI_UPSTREAM_MODEL_2` (en `_3` … `_9`): een volgende
+  dienst, bijvoorbeeld Claude naast DeepSeek. `GET /ai/v1/models` (met een toegangscode) geeft de
+  modellen waaruit die code mag kiezen. Zie [`AI_PROXY_MODEL.md`](AI_PROXY_MODEL.md).
 - `AI_DATA_DIR`: standaard `data/ai`. Op pf is dat het volume `pf_ai_data` op `/data/ai`.
 
 De nginx van de frontend stuurt `/ai/…` al door naar de API; Caddy hoeft niet te veranderen.
@@ -169,7 +174,7 @@ DeepSeek: zie [`AI_PROXY_MODEL.md`](AI_PROXY_MODEL.md).
 de volgende admin-endpoints:
 
 ```text
-POST   /api/ai/codes           {"naam": "Collega X", "dagen": 14, "perDag": 100, "maxTokensPerDag": 200000}
+POST   /api/ai/codes           {"naam": "Collega X", "dagen": 14, "perDag": 100, "maxTokensPerDag": 200000, "modellen": []}
 GET    /api/ai/codes           lijst met het verbruik van vandaag (zonder de codes zelf)
 DELETE /api/ai/codes/Collega%20X   intrekken (werkt meteen)
 ```
@@ -180,6 +185,8 @@ DELETE /api/ai/codes/Collega%20X   intrekken (werkt meteen)
 - Codes **verlopen**, standaard na 14 dagen.
 - Er zijn daglimieten op **aanroepen** en op **tokens**. Er wordt pas geteld na een geslaagde
   aanroep.
+- Een code kan beperkt zijn tot een deel van de **modellen** (`modellen`; leeg = alle). De
+  tokenlimiet telt tokens, geen euro's: geef een duur model dus alleen aan codes die dat mogen.
 - Verder: maximaal 30 aanroepen per minuut per IP, `stream` wordt weggehaald, het verzoek mag
   maximaal 512 KB zijn, en van een fout van de upstream komt alleen de boodschap door.
 

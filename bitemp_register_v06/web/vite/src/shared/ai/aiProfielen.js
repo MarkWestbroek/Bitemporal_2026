@@ -11,6 +11,8 @@
  *                 zet hem dan achter de proxy (AI_UPSTREAM_URL) en gebruik een toegangscode;
  *  - Omnium-server  een TOEGANGSCODE voor de proxy op deze server (handlers/ai_proxy.go), die de
  *                 sleutel van de eigenaar gebruikt. De code gaat in hetzelfde veld als een sleutel.
+ *                 Het model is leeg (de server kiest zijn standaardmodel) of een van de modellen
+ *                 die de server aanbiedt (GET /ai/v1/models).
  *
  * De sleutel staat in de browser (localStorage) en gaat alleen naar de gekozen dienst. Een eigen
  * sleutel is dus zo veilig als de pagina: geef hem niet op een gedeelde computer.
@@ -25,7 +27,7 @@ export const PRESETS = [
     endpointInvullen: true, endpointVoorbeeld: "https://<WorkspaceId>.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions" },
   { id: "openai-compatibel", label: "Andere OpenAI-compatibele dienst", provider: "openai", endpoint: "", model: "", sleutelLabel: "API-sleutel",
     endpointInvullen: true, endpointVoorbeeld: "https://…/v1/chat/completions" },
-  { id: "server", label: "Omnium-server (toegangscode)", provider: "openai", endpoint: "/ai/v1/chat/completions", model: "deepseek-chat", sleutelLabel: "Toegangscode" },
+  { id: "server", label: "Omnium-server (toegangscode)", provider: "openai", endpoint: "/ai/v1/chat/completions", model: "", sleutelLabel: "Toegangscode" },
 ];
 
 const leeg = () => ({ actief: "", profielen: [] });
@@ -56,7 +58,9 @@ export function zetProfiel(instellingen, presetId, { sleutel, model, endpoint } 
   const preset = PRESETS.find((p) => p.id === presetId);
   if (!preset) return instellingen;
   const bestaand = instellingen.profielen.find((p) => p.id === presetId) || {};
-  const profiel = { ...preset, ...bestaand, sleutel: sleutel ?? bestaand.sleutel ?? "", model: model || bestaand.model || preset.model,
+  // Bij de Omnium-server mag het model leeg zijn (dan kiest de server); elders valt leeg terug op de preset.
+  const gekozen = presetId === "server" ? String(model ?? bestaand.model ?? "").trim() : model || bestaand.model || preset.model;
+  const profiel = { ...preset, ...bestaand, sleutel: sleutel ?? bestaand.sleutel ?? "", model: gekozen,
     // Een vast endpoint komt altijd uit de preset; alleen bij endpointInvullen telt wat de gebruiker gaf.
     endpoint: preset.endpointInvullen ? String(endpoint ?? bestaand.endpoint ?? "").trim() : preset.endpoint };
   return { actief: presetId, profielen: [...instellingen.profielen.filter((p) => p.id !== presetId), profiel] };

@@ -144,6 +144,15 @@ services:
       AI_UPSTREAM_KEY: "${AI_UPSTREAM_KEY:-}"
       AI_UPSTREAM_URL: "${AI_UPSTREAM_URL:-https://api.deepseek.com/chat/completions}"
       AI_UPSTREAM_MODEL: "${AI_UPSTREAM_MODEL:-deepseek-chat}"
+      # Een tweede en derde dienst (bv. Claude naast DeepSeek); leeg = niet gebruikt. Modellen als
+      # kommalijst; het eerste model van de eerste dienst is het standaardmodel (docs/AI_PROXY_MODEL.md).
+      AI_UPSTREAM_STANDAARD: "${AI_UPSTREAM_STANDAARD:-}"
+      AI_UPSTREAM_KEY_2: "${AI_UPSTREAM_KEY_2:-}"
+      AI_UPSTREAM_URL_2: "${AI_UPSTREAM_URL_2:-}"
+      AI_UPSTREAM_MODEL_2: "${AI_UPSTREAM_MODEL_2:-}"
+      AI_UPSTREAM_KEY_3: "${AI_UPSTREAM_KEY_3:-}"
+      AI_UPSTREAM_URL_3: "${AI_UPSTREAM_URL_3:-}"
+      AI_UPSTREAM_MODEL_3: "${AI_UPSTREAM_MODEL_3:-}"
       AI_DATA_DIR: /data/ai
     volumes:
       - bitemp_api_ai_data:/data/ai   # codes en verbruik; overleeft een herstart

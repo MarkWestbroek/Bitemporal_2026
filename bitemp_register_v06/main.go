@@ -434,6 +434,7 @@ func NewRouter() *gin.Engine {
 	// AI-proxy (handlers/ai_proxy.go): toegangscodes voor proberen met de sleutel van de eigenaar.
 	// Uit zolang AI_UPSTREAM_KEY leeg is. Codes beheren: alleen admin.
 	router.POST("/ai/v1/chat/completions", handlers.MaakAIProxyHandler())
+	router.GET("/ai/v1/models", handlers.MaakAIModellenHandler())
 	router.GET("/api/ai/codes", admin, handlers.MaakAICodesLijstHandler())
 	router.POST("/api/ai/codes", admin, handlers.MaakAICodeAanmakenHandler())
 	router.DELETE("/api/ai/codes/:naam", admin, handlers.MaakAICodeIntrekkenHandler())

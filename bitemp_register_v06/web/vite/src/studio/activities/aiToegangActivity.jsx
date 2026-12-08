@@ -21,7 +21,8 @@ async function api(pad, opties = {}) {
 const datum = (iso) => (iso ? new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
 function Main() {
-  const [lijst, setLijst] = useState(null); // { codes, proxyIngesteld }
+  const [lijst, setLijst] = useState(null); // { codes, proxyIngesteld, modellen: [{ id, dienst }] }
+  const [kiesModellen, setKiesModellen] = useState([]); // leeg = alle modellen
   const [fout, setFout] = useState("");
   const [nieuw, setNieuw] = useState({ naam: "", dagen: 14, perDag: 100, maxTokensPerDag: 200000 });
   const [uitgegeven, setUitgegeven] = useState(null); // { naam, code, verloopt }
@@ -36,7 +37,7 @@ function Main() {
     e.preventDefault();
     setFout(""); setGekopieerd(false);
     try {
-      const d = await api("/api/ai/codes", { method: "POST", body: JSON.stringify({ ...nieuw, dagen: Number(nieuw.dagen), perDag: Number(nieuw.perDag), maxTokensPerDag: Number(nieuw.maxTokensPerDag) }) });
+      const d = await api("/api/ai/codes", { method: "POST", body: JSON.stringify({ ...nieuw, dagen: Number(nieuw.dagen), perDag: Number(nieuw.perDag), maxTokensPerDag: Number(nieuw.maxTokensPerDag), modellen: kiesModellen }) });
       setUitgegeven(d);
       setNieuw((n) => ({ ...n, naam: "" }));
       laad();
@@ -67,7 +68,7 @@ function Main() {
       </p>
       {lijst && !lijst.proxyIngesteld && (
         <p role="status" style={{ padding: "6px 10px", borderRadius: 6, background: "#fef3c7", color: "#92400e", fontSize: 13 }}>
-          De proxy staat op deze server uit: zet <code>AI_UPSTREAM_KEY</code> in de <code>.env</code>. Codes kun je al wel uitgeven.
+          De proxy staat op deze server uit: zet <code>AI_UPSTREAM_KEY</code> in de <code>.env</code> (zie <code>docs/AI_PROXY_MODEL.md</code>). Codes kun je al wel uitgeven.
         </p>
       )}
 
@@ -84,6 +85,20 @@ function Main() {
         <label style={veld}>Tokens per dag (0 = geen limiet)
           <input style={{ ...invoer, width: 130 }} type="number" min={0} step={1000} value={nieuw.maxTokensPerDag} onChange={(e) => setNieuw({ ...nieuw, maxTokensPerDag: e.target.value })} />
         </label>
+        {(lijst?.modellen || []).length > 1 && (
+          <fieldset style={{ ...veld, flex: "1 1 100%", border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ padding: 0 }}>Modellen (niets aangevinkt = alle; het eerste is het standaardmodel)</legend>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+              {lijst.modellen.map((m) => (
+                <label key={m.id} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                  <input type="checkbox" checked={kiesModellen.includes(m.id)}
+                    onChange={(e) => setKiesModellen((k) => (e.target.checked ? [...k, m.id] : k.filter((x) => x !== m.id)))} />
+                  <code>{m.id}</code>{m.dienst ? <span style={{ color: "var(--s-fg-muted, #64748b)" }}>({m.dienst})</span> : null}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <button type="submit" className="studio-btn studio-btn--primary">Code maken</button>
       </form>
 
@@ -106,11 +121,11 @@ function Main() {
       <table style={{ width: "100%", marginTop: 14, borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
           <tr style={{ textAlign: "left", borderBottom: "1px solid var(--s-border, #e2e8f0)" }}>
-            <th style={{ padding: 6 }}>Naam</th><th>Code</th><th>Status</th><th>Geldig tot</th><th>Vandaag</th><th />
+            <th style={{ padding: 6 }}>Naam</th><th>Code</th><th>Status</th><th>Geldig tot</th><th>Modellen</th><th>Vandaag</th><th />
           </tr>
         </thead>
         <tbody>
-          {(lijst?.codes || []).length === 0 && <tr><td colSpan={6} style={{ padding: 8, color: "var(--s-fg-muted, #64748b)" }}>Nog geen codes.</td></tr>}
+          {(lijst?.codes || []).length === 0 && <tr><td colSpan={7} style={{ padding: 8, color: "var(--s-fg-muted, #64748b)" }}>Nog geen codes.</td></tr>}
           {(lijst?.codes || []).map((c) => {
             const verlopen = c.verloopt && new Date(c.verloopt).getTime() < nu;
             const status = !c.actief ? "ingetrokken" : verlopen ? "verlopen" : "actief";
@@ -120,6 +135,7 @@ function Main() {
                 <td><code>{c.prefix}…</code></td>
                 <td>{status}</td>
                 <td>{datum(c.verloopt)}</td>
+                <td>{(c.modellen || []).length ? c.modellen.join(", ") : "alle"}</td>
                 <td>{c.vandaag?.aanroepen ?? 0}/{c.perDag} aanroepen{c.maxTokensPerDag ? `, ${c.vandaag?.tokens ?? 0}/${c.maxTokensPerDag} tokens` : ""}</td>
                 <td style={{ textAlign: "right" }}>
                   {status === "actief" && <button type="button" className="studio-btn" onClick={() => trekIn(c.naam)}>Intrekken</button>}

@@ -40,6 +40,11 @@ test("profielen: bewaren, actief, endpoint; zonder sleutel niet actief", () => {
   const claude = actiefProfiel(zetProfiel(terug, "claude", { sleutel: "sk-ant-x" }));
   assert.equal(claude.model, "claude-opus-5");
   assert.equal(claude.provider, "anthropic");
+  // Omnium-server: het model mag leeg zijn (de server kiest) en is weer leeg te maken.
+  assert.equal(actiefProfiel(terug).model, "");
+  const metModel = zetProfiel(terug, "server", { sleutel: "om-abc", model: "claude-sonnet-5-5" });
+  assert.equal(actiefProfiel(metModel).model, "claude-sonnet-5-5");
+  assert.equal(actiefProfiel(zetProfiel(metModel, "server", { model: "" })).model, "");
   // kapotte opslag breekt niets
   opslag.setItem(OPSLAGSLEUTEL, "{kapot");
   assert.deepEqual(leesInstellingen(opslag), { actief: "", profielen: [] });
