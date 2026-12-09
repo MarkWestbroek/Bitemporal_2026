@@ -22,12 +22,18 @@ import { NOTITIE, BOUNDARY, notitielijn } from "../uml2Basis.js";
 import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, labelErbij, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, labelErbij, metLeggen, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
  * pootjes en de volgende vrije naam (R7). Zie plaats.js.
  */
+/** Draaien of spiegelen; de draden aan het onderdeel leggen zich daarna opnieuw (één stap). */
+function draai(el, hoe, s, diagramId) {
+  const w = draaiOnderdeel(el, hoe, s, diagramId);
+  return w ? metLeggen(w, s, diagramId, [el.id]) : null;
+}
+
 function plaatsOnderdeel(el, { s, diagramId, positie, klik }) {
   const d = s.diagrams?.[diagramId];
   const eerst = onderdeelMetDelen(el, positie, s.elements);
@@ -105,9 +111,9 @@ export const elementTypes = [
     // Draaien en spiegelen (stap C): een handeling op de selectie, in het rechtsklikmenu en met een
     // toets (motor: ElementType.acties). Werkt op een onderdeel dat in de Studio is geplaatst.
     acties: [
-      { id: "draai-rechts", label: "Kwartslag rechts", toets: "R", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { kwartslag: 1 }, s, diagramId)) },
-      { id: "draai-links", label: "Kwartslag links", toets: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { kwartslag: -1 }, s, diagramId)) },
-      { id: "spiegel", label: "Spiegelen", toets: "X", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { spiegel: true }, s, diagramId)) },
+      { id: "draai-rechts", label: "Kwartslag rechts", toets: "R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: 1 }, s, diagramId)) },
+      { id: "draai-links", label: "Kwartslag links", toets: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
+      { id: "spiegel", label: "Spiegelen", toets: "X", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
     ],
@@ -253,10 +259,18 @@ export const elementTypes = [
       { bron: { elementTypes: ["net"] }, doel: { elementTypes: ["pootje"] } },
     ],
     edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: DRAADKLEUR },
+    // Een draad is altijd haaks; het profiel legt hem (route.js). Geen lijnvorm, boomstijl of
+    // vastgezet uiteinde in het lijnmenu.
+    lijnVast: true,
     properties: [],
     hooks: {
       /** Je tekent een draad; het model krijgt een net met aansluitingen. */
-      naVerbinden: (conn, { s, diagramId, knikken, van, naar }) => pasToe(s, verbindAansluiting(conn, s, diagramId, knikken || [], s.elements[conn.source]?.elementType === "pootje" ? naar : van)),
+      naVerbinden: (conn, { s, diagramId, knikken, van, naar }) => {
+        const w = verbindAansluiting(conn, s, diagramId, knikken || [], s.elements[conn.source]?.elementType === "pootje" ? naar : van);
+        // Zelf getekende hoeken blijven; anders legt de draad zich recht (route.js). Alleen het
+        // voorkomen van het net waar deze pootjes op uitkomen: de rest van het net blijft liggen.
+        return pasToe(s, knikken?.length ? w : metLeggen(w, s, diagramId, [conn.source, conn.target].filter((id) => s.elements[id]?.elementType === "pootje")));
+      },
     },
   },
   notitielijn(["onderdeel", "pootje", "net"]),
@@ -266,13 +280,17 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.3.0 (09-12): draden liggen recht. Het profiel legt de route zelf (route.js), ook na
+  // verplaatsen (hook naVerplaatsen); raster en lijnvorm staan vast (rasterVast, lijnVast).
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.2.0",
+  versie: "1.3.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
+  // Altijd op dat raster, ongeacht de voorkeur: anders liggen pootjes en punten net naast elkaar.
+  rasterVast: true,
   // Een onderdeel zet je neer waar je klikt, niet op een vrije plek (waar het onder de draden kan vallen).
   plaatsen: "klik",
   // Een draad teken je met een klik per hoek (slepen kan ook): de tekenaar bepaalt de loop.
@@ -297,7 +315,22 @@ export const schakelingDiagramType = {
   ],
   layouts: [],
   hooks: {
+    /**
+     * Knopen zijn verplaatst op het canvas: de draden van de geraakte netten leggen zich opnieuw
+     * (route.js). Een punt van een net dat zelf versleept is blijft liggen waar het is neergezet.
+     */
+    naVerplaatsen: (voorkomens, { s, diagramId }) => {
+      const ids = [...new Set((voorkomens || []).map((v) => v.elementId))];
+      const netten = ids.filter((id) => ["net", "aarde", "voeding"].includes(s.elements[id]?.elementType));
+      const rest = ids.filter((id) => !netten.includes(id));
+      // Eerst de versleepte punten (die blijven liggen), dan wat aan de onderdelen hangt.
+      const w = netten.length ? legDraden(netten, s, diagramId, { versleept: true }) : null;
+      return pasToe(s, metLeggen(w, s, diagramId, rest));
+    },
     /** Een sleep losgelaten op een draad: aansluiten op het net van die draad. Geeft false als er niets te doen is. */
-    naVerbindenMetLijn: (gebaar, { s, diagramId }) => pasToe(s, sluitAanOpLijn(gebaar, s, diagramId)),
+    naVerbindenMetLijn: (gebaar, { s, diagramId }) => {
+      const w = sluitAanOpLijn(gebaar, s, diagramId);
+      return pasToe(s, w && !gebaar.knikken?.length ? metLeggen(w, s, diagramId, [gebaar.bronId]) : w);
+    },
   },
 };

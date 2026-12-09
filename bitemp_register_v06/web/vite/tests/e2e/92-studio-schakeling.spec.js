@@ -141,9 +141,10 @@ test("tekenen: weerstanden plaatsen, een draad trekken en op die draad aftakken"
     await page.mouse.move(naar.x, naar.y, { steps: 10 });
     await page.mouse.up();
   };
-  // Versleep R3 met de muis: op raster valt hij op een veelvoud van 10, en zijn pootjes dus ook.
+  // Versleep R3 met de muis: hij valt op een veelvoud van 10, en zijn pootjes dus ook. Het raster
+  // staat vast (rasterVast): ook met de voorkeur "Op raster" uit.
   await laadModule(page, "/viz/react/src/studio/useStudioStore.js");
-  await page.evaluate(() => window.__e2eModules["/viz/react/src/studio/useStudioStore.js"].default.getState().zetVoorkeur("opRaster", true));
+  await page.evaluate(() => window.__e2eModules["/viz/react/src/studio/useStudioStore.js"].default.getState().zetVoorkeur("opRaster", false));
   const r3 = await page.locator(`.react-flow__node[data-id="${ids[2]}"]`).boundingBox();
   await sleep({ x: r3.x + r3.width / 2, y: r3.y + r3.height / 2 }, { x: r3.x + r3.width / 2 + 37, y: r3.y + r3.height / 2 + 23 });
   const plek = await winkel(`return store.getState().diagrams.d_t.nodes.find((n) => n.elementId === "${ids[2]}").position;`);
@@ -175,6 +176,39 @@ test("tekenen: weerstanden plaatsen, een draad trekken en op die draad aftakken"
   await expect.poll(netlijst).toEqual(["R1:2 R2:1 R3:1"]);
   await expect(page.locator(".dc-sch-stip")).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath("schakeling-tekenen.png") });
+
+  // Draden liggen recht (profiel 1.3.0, hook naVerplaatsen): na het verslepen van R1 legt het
+  // profiel zijn draad opnieuw, in dezelfde undo-stap; elke draad bestaat uit rechte stukken.
+  const ligging = () => winkel(`
+    const s = store.getState();
+    const d = Object.values(s.elements).find((e) => e.elementType === "draad" && e.source === "${ids[0]}_p2");
+    return JSON.stringify([s.diagrams.d_t.lijnen?.[d.id]?.knikken || [], s.diagrams.d_t.nodes.find((n) => n.elementId === "${ids[0]}").position]);`);
+  const haaks = () => page.evaluate(() => [...document.querySelectorAll(".react-flow__edge-path")].every((pad) => {
+    const d = pad.getAttribute("d") || "";
+    if (/[^ML0-9eE.,\s-]/.test(d)) return false; // alleen rechte stukken, geen bogen
+    const g = (d.match(/-?\d+(\.\d+)?(e-?\d+)?/g) || []).map(Number);
+    for (let i = 2; i + 1 < g.length; i += 2) if (Math.abs(g[i] - g[i - 2]) > 0.5 && Math.abs(g[i + 1] - g[i - 1]) > 0.5) return false;
+    return true;
+  }));
+  const voorSlepen = await ligging();
+  const stappen = await winkel("return store.temporal.getState().pastStates.length;");
+  const r1 = await page.locator(`.react-flow__node[data-id="${ids[0]}"]`).boundingBox();
+  await sleep({ x: r1.x + r1.width / 2, y: r1.y + r1.height / 2 }, { x: r1.x + r1.width / 2 - 30, y: r1.y + r1.height / 2 + 75 });
+  await expect.poll(ligging).not.toBe(voorSlepen);
+  expect(await netlijst()).toEqual(["R1:2 R2:1 R3:1"]);
+  await expect.poll(haaks).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("schakeling-versleept.png") });
+  expect(await winkel("return store.temporal.getState().pastStates.length;")).toBe(stappen + 1);
+  await winkel("store.temporal.getState().undo();");
+  expect(await ligging()).toBe(voorSlepen);
+  await winkel("store.temporal.getState().redo();");
+
+  // Het lijnmenu van een draad (lijnVast): geen lijnvorm, boomstijl of knikpunten wissen.
+  const draadId = await winkel(`return Object.values(store.getState().elements).find((e) => e.elementType === "draad" && e.source === "${ids[0]}_p2").id;`);
+  await page.locator(`.react-flow__edge[data-id="conn:${draadId}"] .react-flow__edge-interaction, .react-flow__edge[data-id="conn:${draadId}"] path`).first().click({ button: "right", force: true });
+  await expect(page.locator(".dc-contextmenu")).toBeVisible();
+  for (const tekst of ["Lijnvorm", "Boomstijl", "uiteinde vastzetten", "Knikpunten wissen"]) await expect(page.locator(".dc-contextmenu", { hasText: tekst })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 // De gebaren van na de eerste proef (09-12, zeven motorpunten van OMNIUM-UI): een pootje zit vast
@@ -336,12 +370,15 @@ test("tekenen: vast pootje, draad met een klik per hoek, draaien en uit het mode
   await winkel("store.temporal.getState().undo();");
   expect(await netlijst()).toEqual(["R1:1 R2:2 R3:2", "R1:2 R2:1 R3:1"]);
 
-  // Draden opnieuw leggen (rechtsklik op het net): de knikken gaan weg, het model blijft.
-  await page.mouse.click(n2.x, n2.y, { button: "right" });
-  await page.locator(".dc-contextmenu").getByText("Draden opnieuw leggen").click();
-  await expect.poll(() => winkel(`
+  // Draden opnieuw leggen (rechtsklik op het net): de zelf getekende hoeken maken plaats voor de
+  // route van het profiel; het model blijft.
+  const ligging = () => winkel(`
     const s = store.getState();
     const d = Object.values(s.elements).find((e) => e.elementType === "draad" && e.source === "${ids[0]}_p1");
-    return (s.diagrams.d_t.lijnen?.[d.id]?.knikken || []).length;`)).toBe(0);
+    return JSON.stringify([s.diagrams.d_t.lijnen?.[d.id]?.knikken || [], s.diagrams.d_t.nodes.find((n) => n.elementId === d.target).position]);`);
+  const getekend = await ligging();
+  await page.mouse.click(n2.x, n2.y, { button: "right" });
+  await page.locator(".dc-contextmenu").getByText("Draden opnieuw leggen").click();
+  await expect.poll(ligging).not.toBe(getekend);
   expect(await netlijst()).toEqual(["R1:1 R2:2 R3:2", "R1:2 R2:1 R3:1"]);
 });
