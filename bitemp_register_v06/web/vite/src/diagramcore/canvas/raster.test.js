@@ -20,3 +20,11 @@ test("opRasterpunt: het dichtstbijzijnde rasterpunt", () => {
   assert.deepEqual(opRasterpunt({ x: 23, y: 26 }, 10), { x: 20, y: 30 });
   assert.deepEqual(opRasterpunt({ x: -4, y: 0 }, 10), { x: -0, y: 0 });
 });
+
+test("opRasterVoor: een verplicht raster wint van de voorkeur", async () => {
+  const { opRasterVoor } = await import("./raster.js");
+  assert.equal(opRasterVoor({ rasterVast: true }, false), true);
+  assert.equal(opRasterVoor({}, true), true);
+  assert.equal(opRasterVoor({}, false), false);
+  assert.equal(opRasterVoor(null, false), false);
+});

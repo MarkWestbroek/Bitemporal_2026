@@ -1736,6 +1736,18 @@ fase 2 een **bewerkbare sandbox**:
     dubbelklik op leeg biedt een nieuw element aan, Esc of rechtsklik breekt af. De
     hoeken worden de knikken van de lijn en gaan als `knikken` mee naar de hooks
     `naVerbinden` en `naVerbindenMetLijn`. Slepen blijft werken.
+- **Draden recht leggen (09-12).** Drie M3-punten waarmee een profiel zijn lijnen zelf legt:
+  - hook `naVerplaatsen` op het diagramtype — `(voorkomens, { s, diagramId })` met
+    `voorkomens: [{ nodeId, elementId }]`, nadat knopen op het canvas een nieuwe plek
+    kregen (slepen, pijltjes, uitlijnen, alles op raster), in dezelfde undo-stap. Niet bij
+    een plan, een layout of laden;
+  - `DiagramType.rasterVast` — het raster van het profiel is verplicht; de voorkeur
+    "Op raster" telt niet en de schakelaar staat vast aan (`opRasterVoor` in
+    `diagramcore/canvas/raster.js`);
+  - `ElementType.lijnVast` op een connectortype — geen lijnvorm, boomstijl, "uiteinde
+    vastzetten" of "Knikpunten wissen" in het lijnmenu, en de sneltoetsen voor de lijnvorm slaan de lijn over.
+  Het vinkje bij de lijnvorm volgt de vorm van het type als de lijn geen eigen keuze
+  heeft (`getoondeStijl` in `diagramcore/model/lijnvorm.js`).
 
   Verder: **Ctrl+Delete** (uit het model) volgt `hooks.naVerwijderen`, en **Delete**
   op een gastheer neemt zijn randelementen mee van het diagram. De instructie staat in

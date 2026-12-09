@@ -8,6 +8,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Motor: draden recht leggen** (09-12, Mark, instructie van M2-ELECTRONICA, punten 1 t/m 3). M3-profiel 1.7.0.
+  - Hook `naVerplaatsen` op het diagramtype: `(voorkomens, { s, diagramId })` nadat knopen op het canvas zijn
+    verplaatst (slepen, pijltjes, uitlijnen, alles op raster), in dezelfde undo-stap. Schakeling legt daarin de
+    draden van de geraakte netten opnieuw.
+  - `DiagramType.rasterVast`: slepen en plaatsen vallen altijd op het raster van het profiel, ongeacht de voorkeur
+    "Op raster"; de schakelaar staat dan vast aan.
+  - `ElementType.lijnVast` op een connectortype: het profiel legt de lijn zelf. Het lijnmenu biedt dan geen
+    lijnvorm, boomstijl, "uiteinde vastzetten" of "Knikpunten wissen", en de sneltoetsen voor de lijnvorm slaan de lijn over.
+  Zonder de eigenschappen verandert er niets. e2e `101-studio-verplaatsen-raster-lijnmenu.spec.js`.
 - **Projectboom: Alles openen en Alles sluiten** (09-12, Mark). Rechtsklik op een map: de map met al zijn submappen
   gaat in één keer open of dicht. e2e `99-studio-boom-alles-openen-sluiten.spec.js`.
 - **Motor: twee hooks voor het tekenen van schakelingen** (09-12, Mark, via M2-ELECTRONICA). `naPlaatsen` op het
@@ -41,6 +50,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
     `97-studio-plaatsen-met-klik`, `98-studio-lijn-tekenen-hoeken`.
 
 ### Opgelost
+- **Lijnmenu: het vinkje bij de lijnvorm volgt het type** (09-12, uit de proef van M2-ELECTRONICA). Een lijn zonder
+  eigen keuze kreeg het vinkje bij "Kromme (bezier)", ook als zijn type hoekig tekent. Zie `getoondeStijl` in
+  `diagramcore/model/lijnvorm.js`.
 - **Naamlabel van een randelement viel in de naam van zijn gastheer** (09-12, Mark, gemeld door AI-INRICHTEN).
   Het buitenlabel stond altijd onder de vorm; bij een boundary event op de bovenrand van een taak ligt daar de taak
   zelf. Het label van een randelement staat nu aan de buitenkant van de gastheer: boven bij de bovenrand, links of

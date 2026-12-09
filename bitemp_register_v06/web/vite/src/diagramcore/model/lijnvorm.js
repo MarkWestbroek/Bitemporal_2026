@@ -34,6 +34,27 @@ export function stijlLijn(stijl) {
 }
 
 /** De lijnstijl van lijndata of een presentatie (omgekeerde van stijlLijn). */
+/**
+ * De lijnstijl die het lijnmenu aanvinkt: de keuze op het diagram, anders de vorm van het
+ * connectortype (`edgePresentatie`, aangevuld door `hooks.edgePresentatie`), anders de kromme.
+ * Zonder dit stond het vinkje bij een hoekig type op "Kromme" (Mark 09-12, de draad van Schakeling).
+ * @param {any} lijn - de lijn zoals hij op het diagram ligt (effectieveLijn)
+ * @param {any} [connectorType]
+ * @param {any} [connector]
+ * @param {Record<string, any>} [elements]
+ */
+export function getoondeStijl(lijn, connectorType = null, connector = null, elements = {}) {
+  const eigen = stijlVan(lijn);
+  if (eigen) return eigen;
+  let vanHook = null;
+  try {
+    vanHook = connector ? connectorType?.hooks?.edgePresentatie?.(connector, { elements }) : null;
+  } catch {
+    vanHook = null; // een profielregel mag het menu niet laten vallen
+  }
+  return stijlVan({ ...(connectorType?.edgePresentatie || {}), ...(vanHook || {}) }) || "bezier";
+}
+
 export const stijlVan = (lijn) => (lijn?.vorm === "hoekig" && lijn?.hoeken === "rond" ? "afgerond" : lijn?.vorm || null);
 
 /** Kanten in het Nederlands → handle-zijde. */

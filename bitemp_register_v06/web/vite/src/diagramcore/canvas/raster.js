@@ -22,6 +22,15 @@ export function rasterVan(diagramType) {
 }
 
 /**
+ * Staat "Op raster" aan voor dit diagram? Een profiel kan het raster verplichten
+ * (`DiagramType.rasterVast`, M3): dan telt de voorkeur van de gebruiker niet. In een schakeling
+ * liggen pootjes en netpunten anders een paar pixels naast elkaar (09-12).
+ * @param {{rasterVast?: boolean}|null|undefined} diagramType
+ * @param {boolean} voorkeur - de voorkeur "Op raster" van de gebruiker
+ */
+export const opRasterVoor = (diagramType, voorkeur) => !!diagramType?.rasterVast || !!voorkeur;
+
+/**
  * @param {{x: number, y: number}} positie
  * @param {number} maat
  * @returns {{x: number, y: number}} de positie op het dichtstbijzijnde rasterpunt

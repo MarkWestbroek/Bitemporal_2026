@@ -345,6 +345,9 @@
  * @property {string} [knopLabel]           - alleen bij een connectortype: de hele knoptekst op de
  *   "Verbinding"-taakbalk, in plaats van `kort` plus `label` (bv. "Draad" bij het type
  *   Aansluiting); de tooltip noemt het label. Zie studio/activities/taakbalkTekst.js
+ * @property {boolean} [lijnVast]           - alleen bij een connectortype: het profiel legt de lijn zelf
+ *   (de draad van een schakeling). Het lijnmenu biedt dan geen lijnvorm, boomstijl, "uiteinde
+ *   vastzetten" of "Knikpunten wissen", en de sneltoetsen voor de lijnvorm slaan deze lijn over. Standaard false
  * @property {string} [taakbalkGroep]       - groep in de afgeleide Maken-/
  *   Verbinding-balk (bv. de ArchiMate-laag); op elke groepsgrens komt een
  *   scheidingsteken. Zonder groepen geen scheidingen — zie
@@ -744,7 +747,9 @@
  *   (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element
  *   afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en
  *   hierarchieParen (extra ouder→kind-paren voor de boom), naVerbindenMetLijn (({bronId,
- *   connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12). Functies; NIET serialiseren. Zie
+ *   connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12) en naVerplaatsen
+ *   ((voorkomens: {nodeId, elementId}[], {s, diagramId}): na het verplaatsen van knopen op het canvas, in
+ *   dezelfde undo-stap; het profiel legt bv. de draden van een schakeling opnieuw; 09-12). Functies; NIET serialiseren. Zie
  *   handlerCatalogus.js.
  * @property {string|Array<string|{type: string, omgekeerd?: boolean, subtype?: string}>} [hierarchie] - de
  *   connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, "bevat-relatie").
@@ -795,6 +800,9 @@
  * @property {number} [raster]              - de rastermaat in px voor "Op raster" (slepen, plaatsen,
  *   alles op het raster) en het puntenraster op de achtergrond; standaard 16. Bv. 10 als de vormen
  *   van het profiel op tientallen rekenen. Zie diagramcore/canvas/raster.js
+ * @property {boolean} [rasterVast]         - het raster is verplicht: slepen en plaatsen vallen altijd op
+ *   het raster van het profiel (`raster`), ongeacht de voorkeur "Op raster" van de gebruiker.
+ *   Standaard false. Zie diagramcore/canvas/raster.js (`opRasterVoor`)
  * @property {{exporteer?: Function, importeer?: Function}} [serialisatie]
  * @property {(ctx: Object) => Array<Object>} [menus] - extra menubalk-menu's
  *   (zelfde itemmodel als studio/buildMenus.js)

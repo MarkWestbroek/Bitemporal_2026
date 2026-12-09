@@ -61,7 +61,9 @@ export const profielOntwerpKern = {
   // 1.6.0 (09-12): tekenen van schakelingen. DiagramType.raster, .plaatsen en
   // .lijnTekenen, ElementType.acties (ElementActie) en .vanDiagram, RandElement.vast.
   // 1.6.1 (09-12): `doe` van een handeling reist als code-id mee (ElementType.acties).
-  versie: "1.6.1",
+  // 1.7.0 (09-12): draden recht leggen. DiagramType.rasterVast en de hook naVerplaatsen,
+  // ElementType.lijnVast (het profiel legt de lijn; geen lijnvorm in het menu).
+  versie: "1.7.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

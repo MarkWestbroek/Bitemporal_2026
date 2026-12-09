@@ -118,10 +118,10 @@ import { relatiesVan, verborgenRelatiesVan, zichtbareLijnenVan } from "../../dia
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { knopTekst } from "./taakbalkTekst.js";
-import { rasterVan, opRasterpunt } from "../../diagramcore/canvas/raster.js";
+import { rasterVan, opRasterpunt, opRasterVoor } from "../../diagramcore/canvas/raster.js";
 import { plaatsMaat, hoekRondPunt } from "../../diagramcore/canvas/plaatsMaat.js";
 import { effectiefType, soortenVan, splitsSleutel, beginwaarden, hierarchieRegels, hierarchieRegelVoor } from "../../diagramcore/types/subtype.js";
-import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
+import { boomLijn, boomKinderen, stijlLijn, getoondeStijl } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
 import { registreerIconenVocabulaire } from "../../diagramcore/shapes/iconenVocabulaire.jsx";
 import { hernoemElement } from "../../diagramcore/model/hernoemen.js";
@@ -401,6 +401,25 @@ export function maakDiagramActiviteit(opties) {
         et?.hooks?.naPlaatsen?.(s.elements[el.id] || el, { s, diagramId, positie, klik });
       }
     );
+  }
+
+  /**
+   * Verplaats knopen op het canvas en laat het profiel daarna de weergave bijwerken (M3-hook
+   * `naVerplaatsen` op het DiagramType, 09-12): Schakeling legt de draden van de geraakte netten
+   * opnieuw. In één undo-stap met het verplaatsen. Zonder hook is het alleen de verplaatsing.
+   * @param {string} diagramId
+   * @param {string[]} nodeIds - de voorkomens die een nieuwe plek krijgen
+   * @param {() => void} verplaats - de store-mutatie
+   */
+  function verplaatsMetHook(diagramId, nodeIds, verplaats) {
+    const hook = descriptor.hooks?.naVerplaatsen;
+    if (!hook) return verplaats();
+    metHookInEenStap(verplaats, () => {
+      const s = useStore.getState();
+      const perNode = new Map((s.diagrams[diagramId]?.nodes || []).map((n) => [n.nodeId || n.elementId, n.elementId]));
+      const voorkomens = nodeIds.filter((nodeId) => perNode.has(nodeId)).map((nodeId) => ({ nodeId, elementId: perNode.get(nodeId) }));
+      if (voorkomens.length) hook(voorkomens, { s, diagramId });
+    });
   }
 
   /** Uit het model, met de opruiming van het profiel (hooks.naVerwijderen) in dezelfde undo-stap. */
@@ -1066,7 +1085,7 @@ export function maakDiagramActiviteit(opties) {
         }
       }
       // Op raster (melding #7, Hugo): ook een nieuw element valt op het raster.
-      if (useStudioStore.getState().opRaster) positie = opRasterpunt(positie, rasterVan(descriptor));
+      if (opRasterVoor(descriptor, useStudioStore.getState().opRaster)) positie = opRasterpunt(positie, rasterVan(descriptor));
       s.addElement(el);
       zetOpDiagramMetHook(dId, el, positie, opPunt);
       // De projectboom zet het nieuwe element in de map van dit diagram (boomregel
@@ -2477,9 +2496,11 @@ export function maakDiagramActiviteit(opties) {
         { id: "snap", label: "Snap nodes naar grid", icoon: UITLIJN_ICONEN.snap, onClick: () => layoutApiRef.current?.snapRaster() },
         {
           id: "op-raster",
-          label: useStudioStore.getState().opRaster ? "✓ Op raster (slepen en plaatsen)" : "Op raster (slepen en plaatsen)",
+          // Een profiel met een verplicht raster (M3 rasterVast): de voorkeur is daar niet te wijzigen.
+          label: descriptor.rasterVast ? "✓ Op raster (vast voor deze taal)" : useStudioStore.getState().opRaster ? "✓ Op raster (slepen en plaatsen)" : "Op raster (slepen en plaatsen)",
           icoon: "#",
-          onClick: () => useStudioStore.getState().zetVoorkeur("opRaster", !useStudioStore.getState().opRaster),
+          disabled: !!descriptor.rasterVast,
+          onClick: () => !descriptor.rasterVast && useStudioStore.getState().zetVoorkeur("opRaster", !useStudioStore.getState().opRaster),
         },
         {
           id: "maten-inhoud",
@@ -2750,11 +2771,16 @@ export function maakDiagramActiviteit(opties) {
         const connectorDeel = (connectorId
           ? (() => {
               // De lijnstijl zoals hij op dit diagram ligt (diagram.lijnen over het element).
-              const huidig = stijlVan(effectieveLijn(useStore.getState(), connectorId)) || "bezier";
               // De uiteinden ophalen (Mark, 06-11: "een REL onder Artefact, maar ik weet niet waar
               // ik de andere ENT vandaan moet halen"): wat niet op dit diagram staat, erbij zetten.
               const st0 = useStore.getState();
               const conn = st0.elements[connectorId];
+              const connType = elementTypesById[conn?.elementType];
+              // Zonder eigen keuze volgt het vinkje de vorm van het type (lijnvorm.js, 09-12).
+              const huidig = getoondeStijl(effectieveLijn(st0, connectorId), connType, conn, st0.elements);
+              // M3 `lijnVast`: het profiel legt de lijn; lijnvorm, boomstijl, uiteinden en
+              // "Knikpunten wissen" vervallen.
+              const lijnVast = !!connType?.lijnVast;
               const opDiagram0 = new Set((st0.diagrams[st0.actiefDiagramId]?.nodes || []).map((n) => n.elementId));
               const ontbreekt = conn?.source && conn?.target ? [conn.source, conn.target].filter((eid) => st0.elements[eid] && !opDiagram0.has(eid)) : [];
               const uiteindenItem = ontbreekt.length
@@ -2840,7 +2866,9 @@ export function maakDiagramActiviteit(opties) {
                 // alleen het wissen.
                 ...(() => {
                   const knikken = effectieveLijn(useStore.getState(), connectorId).knikken || [];
-                  return knikken.length
+                  // Niet bij een lijn die het profiel legt (lijnVast): zonder knikken valt hij terug
+                  // op de algemene lijnlegger.
+                  return knikken.length && !lijnVast
                     ? [
                         {
                           id: "knikken-wissen",
@@ -2850,6 +2878,7 @@ export function maakDiagramActiviteit(opties) {
                       ]
                     : [];
                 })(),
+                ...(lijnVast ? [] : [
                 { kop: true, label: "Lijnvorm" },
                 ...[
                   ["bezier", "Kromme (bezier)", "∿"],
@@ -2916,6 +2945,7 @@ export function maakDiagramActiviteit(opties) {
                     ...sectie("Doel", "targetHandle", "target"),
                   ];
                 })(),
+                ]),
               ];
             })()
           : []);
@@ -3444,7 +3474,8 @@ export function maakDiagramActiviteit(opties) {
             // knikpunten gaan weg, anders winnen die van de vorm. Eén store-stap, één Ctrl+Z.
             const s = useStore.getState();
             const vorm = actie.slice("lijn:".length);
-            const ids = (api?.selectieConnectorIds?.() || []).filter((cid) => !isKoppelingId(cid) && !ontleedVreemdeId(cid) && s.elements[cid]);
+            // Een lijn die het profiel zelf legt (M3 `lijnVast`) doet niet mee.
+            const ids = (api?.selectieConnectorIds?.() || []).filter((cid) => !isKoppelingId(cid) && !ontleedVreemdeId(cid) && s.elements[cid] && !elementTypesById[s.elements[cid].elementType]?.lijnVast);
             if (s.actiefDiagramId && ids.length) s.zetLijnen(s.actiefDiagramId, Object.fromEntries(ids.map((cid) => [cid, { vorm, knikken: [] }])));
           } else if (actie === "canvas:maat-inhoud") {
             const s = useStore.getState();
@@ -3497,7 +3528,7 @@ export function maakDiagramActiviteit(opties) {
     }, []);
 
     // Op raster (melding #7, Hugo): voorkeur per gebruiker, schakelaar in Uitlijnen.
-    const opRaster = useStudioStore((s) => s.opRaster);
+    const opRaster = opRasterVoor(descriptor, useStudioStore((s) => s.opRaster));
     // Plaatsen als gebaar (M3 `DiagramType.plaatsen: "klik"`, 09-12): een knop van de balk Maken
     // kiest het gereedschap, de volgende klik op het canvas bepaalt de plek. Escape of nog een
     // klik op de knop breekt af. `{ sleutel, typeId, begin }` of null.
@@ -3596,8 +3627,8 @@ export function maakDiagramActiviteit(opties) {
           id: "op-raster",
           label: "#",
           actief: opRaster,
-          titel: opRaster ? "Op raster: aan — klik om uit te zetten" : "Op raster: uit — elementen vallen bij slepen en plaatsen op het raster",
-          onClick: () => useStudioStore.getState().zetVoorkeur("opRaster", !useStudioStore.getState().opRaster),
+          titel: descriptor.rasterVast ? "Op raster: vast voor deze taal" : opRaster ? "Op raster: aan — klik om uit te zetten" : "Op raster: uit — elementen vallen bij slepen en plaatsen op het raster",
+          onClick: () => !descriptor.rasterVast && useStudioStore.getState().zetVoorkeur("opRaster", !useStudioStore.getState().opRaster),
         },
         { id: "sep-norm", sep: true },
         { id: "normaliseer", label: "↔", titel: "Normaliseer relaties (kortste weg)", onClick: () => menuBus.emit(ev("normaliseer")) },
@@ -3639,11 +3670,11 @@ export function maakDiagramActiviteit(opties) {
                       s.updateAnkerPosition(diagram.id, voorkomenId.slice(ANKER_PREFIX.length), positie);
                     } else if (!s.diagrams[diagram.id]?.nodes.some((n) => (n.nodeId || n.elementId) === voorkomenId)) {
                       s.addElementToDiagram(diagram.id, voorkomenId, positie);
-                    } else if (lijnen) {
-                      // Met de bijgewerkte knikken van de hoekige lijnen (haakseLijn.js): één stap.
-                      s.updateNodePositions(diagram.id, { [voorkomenId]: positie }, lijnen);
                     } else {
-                      s.updateNodePosition(diagram.id, voorkomenId, positie);
+                      // Met de bijgewerkte knikken van de hoekige lijnen (haakseLijn.js): één stap.
+                      verplaatsMetHook(diagram.id, [voorkomenId], () =>
+                        lijnen ? s.updateNodePositions(diagram.id, { [voorkomenId]: positie }, lijnen) : s.updateNodePosition(diagram.id, voorkomenId, positie)
+                      );
                     }
                   }}
                   onNodePosities={(posities, lijnen = null) => {
@@ -3664,7 +3695,7 @@ export function maakDiagramActiviteit(opties) {
                         rest[pid] = pos;
                       }
                     }
-                    if (Object.keys(rest).length) s.updateNodePositions(diagram.id, rest, lijnen);
+                    if (Object.keys(rest).length) verplaatsMetHook(diagram.id, Object.keys(rest), () => s.updateNodePositions(diagram.id, rest, lijnen));
                   }}
                   layoutApiRef={layoutApiRef}
                   onNodeSize={(voorkomenId, size, positie) =>
@@ -3754,7 +3785,7 @@ export function maakDiagramActiviteit(opties) {
                     const hoek = hoekRondPunt(positie, plaatsMaat(elementTypesById[elementTypeId], { width: 160, height: 70 }));
                     st.addElement(nieuw);
                     const maatRaster = rasterVan(descriptor);
-                    const raster = (v) => (useStudioStore.getState().opRaster ? Math.round(v / maatRaster) * maatRaster : v);
+                    const raster = (v) => (opRasterVoor(descriptor, useStudioStore.getState().opRaster) ? Math.round(v / maatRaster) * maatRaster : v);
                     zetOpDiagramMetHook(st.actiefDiagramId, nieuw, { x: raster(hoek.x), y: raster(hoek.y) }, positie);
                     // Losgelaten in een container (lane/pool): meteen lid.
                     if (containerId) hangOmNaarContainer(useStore, nieuw.id, containerId);

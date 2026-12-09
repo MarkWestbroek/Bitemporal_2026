@@ -372,6 +372,15 @@
                     "kardinaliteit": "0..1",
                     "beschrijving": "de rastermaat in px voor \"Op raster\" (slepen, plaatsen, alles op het raster) en het puntenraster op de achtergrond; standaard 16. Bv. 10 als de vormen van het profiel op tientallen rekenen. Zie diagramcore/canvas/raster.js"
                   }
+                },
+                {
+                  "naam": "rasterVast",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "het raster is verplicht: slepen en plaatsen vallen altijd op het raster van het profiel (`raster`), ongeacht de voorkeur \"Op raster\" van de gebruiker. Standaard false. Zie diagramcore/canvas/raster.js (`opRasterVoor`)"
+                  }
                 }
               ]
             },
@@ -656,6 +665,15 @@
                     "typeLabel": "string",
                     "kardinaliteit": "0..1",
                     "beschrijving": "alleen bij een connectortype: de hele knoptekst op de \"Verbinding\"-taakbalk, in plaats van `kort` plus `label` (bv. \"Draad\" bij het type Aansluiting); de tooltip noemt het label. Zie studio/activities/taakbalkTekst.js"
+                  }
+                },
+                {
+                  "naam": "lijnVast",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "alleen bij een connectortype: het profiel legt de lijn zelf (de draad van een schakeling). Het lijnmenu biedt dan geen lijnvorm, boomstijl, \"uiteinde vastzetten\" of \"Knikpunten wissen\", en de sneltoetsen voor de lijnvorm slaan deze lijn over. Standaard false"
                   }
                 },
                 {
@@ -3951,6 +3969,13 @@
                   }
                 },
                 {
+                  "naam": "naVerplaatsen",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Na verplaatsen (op DiagramType). Wordt aangeroepen nadat knopen op het canvas zijn verplaatst (slepen, pijltjes, uitlijnen, alles op raster): (voorkomens, {s: store-state, diagramId}) — voorkomens = [{nodeId, elementId}] van de knopen die een nieuwe plek kregen. Het profiel mag de weergave bijwerken, bv. de draden van de geraakte netten in een schakeling opnieuw leggen. In één undo-stap met het verplaatsen. Niet bij een plan, een layout of laden."
+                  }
+                },
+                {
                   "naam": "naVerbindenMetLijn",
                   "fieldType": "literal",
                   "data": {
@@ -4387,7 +4412,7 @@
             "doelRolNaam": "hooks",
             "doelKardinaliteit": "*",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en hierarchieParen (extra ouder→kind-paren voor de boom), naVerbindenMetLijn (({bronId, connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12). …"
+            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en hierarchieParen (extra ouder→kind-paren voor de boom), naVerbindenMetLijn (({bronId, connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12) en …"
           }
         },
         "as__DiagramType__elementTypes": {
@@ -5485,7 +5510,7 @@
               },
               "size": {
                 "width": 287,
-                "height": 322
+                "height": 338
               }
             },
             {
@@ -5496,7 +5521,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 791
+                "height": 807
               }
             },
             {
@@ -6468,7 +6493,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 356
+                "height": 372
               }
             },
             {
