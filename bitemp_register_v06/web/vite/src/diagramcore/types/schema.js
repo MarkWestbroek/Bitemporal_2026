@@ -428,7 +428,8 @@
  *   eigenschapUit ((element, key, {elements}) → reden of null: de inspector zet de eigenschap
  *   uit; 06-11), afgeleideEigenschappen ((element, {elements}) → [{key, label, waarde, uitleg?,
  *   inOndertitel?}]: alleen-lezen regels in de inspector, bv. het domein uit het package; 08-11),
- *   edgeLabels, naVerbinden, magVerbinden (connector: (bron, doel) → false = niet, verder dan
+ *   edgeLabels, naPlaatsen ((element, {s, diagramId, positie}): een nieuw element op het canvas
+ *   afmaken, bv. met zijn delen; 09-12), naVerbinden, magVerbinden (connector: (bron, doel) → false = niet, verder dan
  *   de verbindingsregels; 06-11), verschuifConnector, edgePresentatie (connector →
  *   presentatie-overrides o.b.v. data, bv. richting → pijl), … (functies;
  *   NIET serialiseren)
@@ -713,7 +714,8 @@
  * @property {Object} [hooks]               - Implementatie-domein, profielbreed: migreerModel
  *   (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element
  *   afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en
- *   hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie
+ *   hierarchieParen (extra ouder→kind-paren voor de boom), naVerbindenMetLijn (({bronId,
+ *   connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12). Functies; NIET serialiseren. Zie
  *   handlerCatalogus.js.
  * @property {string|Array<string|{type: string, omgekeerd?: boolean, subtype?: string}>} [hierarchie] - de
  *   connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, "bevat-relatie").

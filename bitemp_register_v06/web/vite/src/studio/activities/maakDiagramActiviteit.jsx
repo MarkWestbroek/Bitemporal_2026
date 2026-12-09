@@ -378,6 +378,23 @@ export function maakDiagramActiviteit(opties) {
     }
   }
 
+  /**
+   * Zet een nieuw element op het diagram en laat het elementtype het afmaken (M3-hook
+   * `naPlaatsen`, 09-12): het profiel mag er delen bij zetten (de pootjes van een onderdeel),
+   * het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één
+   * undo-stap met het plaatsen. Zonder hook is het alleen `addElementToDiagram`.
+   */
+  function zetOpDiagramMetHook(diagramId, el, positie) {
+    const et = descriptor.elementTypes.find((t) => t.id === el.elementType);
+    metHookInEenStap(
+      () => useStore.getState().addElementToDiagram(diagramId, el.id, positie),
+      () => {
+        const s = useStore.getState();
+        et?.hooks?.naPlaatsen?.(s.elements[el.id] || el, { s, diagramId, positie });
+      }
+    );
+  }
+
   /** Uit het model, met de opruiming van het profiel (hooks.naVerwijderen) in dezelfde undo-stap. */
   function verwijderUitModel(elementId) {
     const el = useStore.getState().elements[elementId];
@@ -1009,7 +1026,7 @@ export function maakDiagramActiviteit(opties) {
       // Op raster (melding #7, Hugo): ook een nieuw element valt op het raster.
       if (useStudioStore.getState().opRaster) positie = { x: Math.round(positie.x / 16) * 16, y: Math.round(positie.y / 16) * 16 };
       s.addElement(el);
-      s.addElementToDiagram(dId, el.id, positie);
+      zetOpDiagramMetHook(dId, el, positie);
       // De projectboom zet het nieuwe element in de map van dit diagram (boomregel
       // BOOM-1 in modellerenActivity: reageert op de nieuwe knoop in de store).
       // Belandt het nieuwe element in een container (lane/pool), dan wordt het
@@ -3615,7 +3632,7 @@ export function maakDiagramActiviteit(opties) {
                     const maat = elementTypesById[elementTypeId]?.standaardMaat || { width: 160, height: 70 };
                     st.addElement(nieuw);
                     const raster = (v) => (useStudioStore.getState().opRaster ? Math.round(v / 16) * 16 : v);
-                    st.addElementToDiagram(st.actiefDiagramId, nieuw.id, {
+                    zetOpDiagramMetHook(st.actiefDiagramId, nieuw, {
                       x: raster(positie.x - maat.width / 2),
                       y: raster(positie.y - maat.height / 2),
                     });
@@ -3630,6 +3647,21 @@ export function maakDiagramActiviteit(opties) {
                     });
                     selecteerVoorkomen(nieuw.id, null);
                   }}
+                  // Een verbindsleep losgelaten op een lijn (M3-hook naVerbindenMetLijn op het
+                  // DiagramType, 09-12): het profiel sluit aan op wat die lijn is (schakeling: het
+                  // net van de draad). Er ontstaat geen lijn naar een lijn. Eén undo-stap; geeft de
+                  // hook false, dan is er niets gebeurd.
+                  onVerbindMetLijn={
+                    descriptor.hooks?.naVerbindenMetLijn
+                      ? ({ bronId, connectorId, punt }) => {
+                          const s = useStore.getState();
+                          if (!s.actiefDiagramId) return;
+                          inEenUndoStap(useStore, () =>
+                            descriptor.hooks.naVerbindenMetLijn({ bronId, connectorId, punt }, { s: useStore.getState(), diagramId: s.actiefDiagramId })
+                          );
+                        }
+                      : undefined
+                  }
                   // Uiteinde van een lijn elders aangehecht (§31.5): zelfde
                   // connector, nieuw paar; knikpunten vervallen.
                   onHangConnectorOm={(connectorId, { source, target, sourceHandle, targetHandle }) => {
