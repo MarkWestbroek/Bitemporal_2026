@@ -16,7 +16,8 @@
  *   - fieldTypesById / compartmentTypesById — opgeloste lookups uit het DiagramType
  */
 import { memo, useContext, useLayoutEffect, useRef, useState } from "react";
-import { Handle, NodeResizer, Position } from "@xyflow/react";
+import { Handle, NodeResizer, Position, useInternalNode } from "@xyflow/react";
+import { buitenlabelZijde } from "../model/buitenlabel.js";
 import { InlineNaamContext, VLAK_HANDLE, splitsVeldSleutel } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
 import { doorklikVan } from "../model/verwijstNaar.js";
@@ -124,7 +125,14 @@ function ElementNode({ id, data, selected }) {
   // Live maat tijdens het slepen aan de resizer: de vorm tekent zichzelf op die maat. Weg na
   // het loslaten; dan staat de maat in het voorkomen (data.size).
   const [liveMaat, setLiveMaat] = useState(null);
+  // Een randelement dat op zijn gastheer zit (parentId): het buitenlabel staat aan de buitenkant
+  // van de gastheer, niet altijd eronder (model/buitenlabel.js).
+  const zelf = useInternalNode(id);
+  const gastheer = useInternalNode(elementType?.randElement && zelf?.parentId ? zelf.parentId : "");
   if (!element || !elementType) return null;
+  const labelZijde = gastheer?.measured?.width
+    ? buitenlabelZijde(zelf.position, { w: zelf.measured?.width || 0, h: zelf.measured?.height || 0 }, { w: gastheer.measured.width, h: gastheer.measured.height })
+    : "onder";
   const hernoemt = inlineNaam.nodeId === id;
   const veldSleutel = hernoemt ? inlineNaam.veld || null : null;
   const veld = veldSleutel ? veldBijSleutel(element, veldSleutel) : null;
@@ -291,7 +299,7 @@ function ElementNode({ id, data, selected }) {
         )}
       </Shape>
       {toonBuitenlabel && !(hernoemt && !veldSleutel) && (
-        <span className="dc-buitenlabel" data-dc-naam="">{element.naam}</span>
+        <span className={"dc-buitenlabel" + (labelZijde !== "onder" ? ` is-${labelZijde}` : "")} data-dc-naam="">{element.naam}</span>
       )}
       {editor}
     </>

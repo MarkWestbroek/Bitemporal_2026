@@ -314,3 +314,34 @@ test("Orthogonal Rounded in de tekenaar: dezelfde route als Square, met een boog
   // Bij een andere vorm doet `hoeken` niets.
   assert.equal(pad({ vorm: "recht", hoeken: "rond" }), pad({ vorm: "recht" }));
 });
+
+test("buitenlabel van een randelement staat aan de buitenkant van de gastheer (boven, links, rechts, onder)", () => {
+  const d = {
+    id: "rand",
+    elementTypes: [
+      { id: "taak", label: "Taak", shape: "class-box" },
+      { id: "timer", label: "Timer", shape: "anker", naamLabel: "buiten", resizebaar: false, randElement: { op: ["taak"] } },
+    ],
+  };
+  const el = (id, naam) => ({ id, naam, elementType: "timer", data: { randVan: "t" }, compartimenten: [] });
+  const els = { t: { id: "t", naam: "Vastleggen", elementType: "taak", data: {}, compartimenten: [] }, b: el("b", "Boven"), o: el("o", "Onder"), l: el("l", "Links"), r: el("r", "Rechts") };
+  const dg = {
+    id: "d", naam: "d", diagramType: "rand", edges: [],
+    nodes: [
+      { elementId: "t", position: { x: 200, y: 200 }, size: { width: 200, height: 100 } },
+      { elementId: "b", position: { x: 90, y: -7 } },
+      { elementId: "o", position: { x: 90, y: 93 } },
+      { elementId: "l", position: { x: -7, y: 43 } },
+      { elementId: "r", position: { x: 193, y: 43 } },
+    ],
+  };
+  const svg = diagramSvg({ diagram: dg, elements: els, descriptor: d, idPrefix: "r", controleer: true });
+  const attr = (naam, a) => Number(new RegExp(`class="dc-buitenlabel"[^>]*? ${a}="([0-9.-]+)"[^>]*>${naam}<`).exec(svg)?.[1]);
+  const anker = (naam) => new RegExp(`class="dc-buitenlabel"[^>]*text-anchor="([a-z]+)"[^>]*>${naam}<`).exec(svg)?.[1];
+  assert.ok(attr("Boven", "y") < 0, "boven de timer, dus boven de taak");
+  assert.ok(attr("Onder", "y") > 14, "onder de timer");
+  assert.equal(anker("Links"), "end");
+  assert.ok(attr("Links", "x") < 0);
+  assert.equal(anker("Rechts"), "start");
+  assert.ok(attr("Rechts", "x") > 14);
+});

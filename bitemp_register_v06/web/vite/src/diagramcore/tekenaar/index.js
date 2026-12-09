@@ -34,6 +34,7 @@ import { vorm } from "../types/shapeType.js";
 import { vormVoor } from "./vormen.js";
 import { bouwVoorkomen, tekenVoorkomen, basisVanPalet, canvasInkt, FONT } from "./voorkomen.js";
 import { tekenLijnen } from "./lijnen.js";
+import { buitenlabelZijde } from "../model/buitenlabel.js";
 import { naarSvg } from "./serialiseer.js";
 
 export { naarSvg } from "./serialiseer.js";
@@ -140,7 +141,9 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
     let positie = { x: ref.position?.x || 0, y: ref.position?.y || 0 };
     const gastheer = et?.randElement && element.data?.randVan ? posities.get(element.data.randVan) : null;
     if (gastheer) positie = { x: positie.x + gastheer.x, y: positie.y + gastheer.y };
-    boxen.set(voorkomenId(ref), maakBox(ref, element, et, positie));
+    const box = maakBox(ref, element, et, positie);
+    if (gastheer) box.randPlek = { positie: { x: ref.position?.x || 0, y: ref.position?.y || 0 }, gastheerElementId: element.data.randVan };
+    boxen.set(voorkomenId(ref), box);
   }
   if (!boxen.size) return { boom: null, viewBox: null, terugval: [] };
 
@@ -186,11 +189,29 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
     let onder = 0;
     if (buiten) {
       const regels = breekAf(element.naam, 11, BUITENLABEL_BREEDTE, { vet: true });
-      regels.forEach((r, i) => kinderen.push(vorm("text", { class: "dc-buitenlabel", x: b.w / 2, y: b.h + 3 + 11 + i * 14, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: canvasInkt(basis, { inktOpCanvas: true }), ...(i === 0 ? { "data-dc-naam": "" } : {}) }, r)));
-      onder = 3 + regels.length * 14;
-      // Het label hoort bij de vorm: een lijn aan de onderkant stopt eronder (lijnen.js, 06-12).
-      b.labelOnder = onder;
-      punten.push({ x: b.x + b.w / 2 - BUITENLABEL_BREEDTE / 2, y: b.y }, { x: b.x + b.w / 2 + BUITENLABEL_BREEDTE / 2, y: b.y + b.h + onder });
+      // Een randelement draagt zijn label aan de buitenkant van de gastheer (model/buitenlabel.js).
+      const gast = b.randPlek ? [...boxen.values()].find((g) => g.ref?.elementId === b.randPlek.gastheerElementId) : null;
+      const zijde = gast ? buitenlabelZijde(b.randPlek.positie, { w: b.w, h: b.h }, { w: gast.w, h: gast.h }) : "onder";
+      const n = regels.length;
+      const plek = {
+        onder: (i) => ({ x: b.w / 2, y: b.h + 3 + 11 + i * 14, "text-anchor": "middle" }),
+        boven: (i) => ({ x: b.w / 2, y: -3 - 3 - (n - 1 - i) * 14, "text-anchor": "middle" }),
+        links: (i) => ({ x: -4, y: b.h / 2 + 4 + (i - (n - 1) / 2) * 14, "text-anchor": "end" }),
+        rechts: (i) => ({ x: b.w + 4, y: b.h / 2 + 4 + (i - (n - 1) / 2) * 14, "text-anchor": "start" }),
+      }[zijde];
+      regels.forEach((r, i) => kinderen.push(vorm("text", { class: "dc-buitenlabel", ...plek(i), "font-size": 11, "font-weight": 600, fill: canvasInkt(basis, { inktOpCanvas: true }), ...(i === 0 ? { "data-dc-naam": "" } : {}) }, r)));
+      const hoogte = 3 + n * 14;
+      if (zijde === "onder") {
+        onder = hoogte;
+        // Het label hoort bij de vorm: een lijn aan de onderkant stopt eronder (lijnen.js, 06-12).
+        b.labelOnder = onder;
+        punten.push({ x: b.x + b.w / 2 - BUITENLABEL_BREEDTE / 2, y: b.y }, { x: b.x + b.w / 2 + BUITENLABEL_BREEDTE / 2, y: b.y + b.h + onder });
+      } else if (zijde === "boven") {
+        punten.push({ x: b.x + b.w / 2 - BUITENLABEL_BREEDTE / 2, y: b.y - hoogte }, { x: b.x + b.w / 2 + BUITENLABEL_BREEDTE / 2, y: b.y + b.h });
+      } else {
+        const x0 = zijde === "links" ? b.x - 4 - BUITENLABEL_BREEDTE : b.x + b.w + 4;
+        punten.push({ x: x0, y: b.y + b.h / 2 - hoogte / 2 }, { x: x0 + BUITENLABEL_BREEDTE, y: b.y + b.h / 2 + hoogte / 2 });
+      }
     }
     const attrs = { class: `dc-voorkomen${b.soort === "anker" ? " is-anker" : ""}`, transform: `translate(${b.x} ${b.y})`, "data-element-id": element.id };
     if (b.ref?.nodeId) attrs["data-voorkomen-id"] = b.ref.nodeId;
