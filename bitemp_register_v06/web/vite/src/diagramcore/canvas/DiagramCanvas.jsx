@@ -1250,7 +1250,7 @@ function CanvasBinnenkant({
   // Diagramkennis voor renderers met `leestDiagram` (SjabloonShape): de elementen van het model
   // (de berichten van een sequence zijn geen nodes); de posities leest de vorm live uit de
   // React Flow-store.
-  const tekenWaarde = useMemo(() => ({ elements, diagramId: diagram?.id || null, elementTypesById: lookups.elementTypesById }), [elements, diagram?.id, lookups]);
+  const tekenWaarde = useMemo(() => ({ elements, diagramId: diagram?.id || null, elementTypesById: lookups.elementTypesById, connectorVoorkomens: diagram?.connectorVoorkomens || null, lijnen: diagram?.lijnen || null }), [elements, diagram?.id, diagram?.connectorVoorkomens, diagram?.lijnen, lookups]);
   const inlineNaamWaarde = useMemo(
     () => ({
       nodeId: hernoem?.nodeId ?? null,
