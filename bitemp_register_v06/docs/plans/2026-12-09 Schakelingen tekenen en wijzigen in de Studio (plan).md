@@ -34,6 +34,44 @@ van de tekenaar is hier een klein plan van meer wijzigingen, en het profiel moet
 leveren. De motor heeft daar al voorbeelden van (`naVerbinden` bij een sequence-bericht, dat zijn
 twee punten op de levenslijnen krijgt), maar niet bij plaatsen en niet bij loslaten op een lijn.
 
+## 2a. Model of weergave: elk gebaar is een van de twee
+
+Mark, 09-12: "Het diagram veroorzaakt het model, dan wel wijzigingen aan het model. Soms is een
+diagramwijziging alleen een weergavewijziging, soms een modelwijziging." Dat is hier scherper dan
+bij de andere talen, omdat je een schema tekent en de netlijst daaruit volgt. Het profiel moet
+daarom van elk gebaar weten wat het is:
+
+| Gebaar op het diagram | Wat verandert |
+|---|---|
+| een onderdeel verslepen, draaien of spiegelen | weergave |
+| een draad anders leggen, een splitsing verschuiven | weergave |
+| naam of waarde verplaatsen; een netlabel verplaatsen | weergave |
+| een aardesymbool erbij zetten aan een draad die al aarde is | weergave (een extra voorkomen) |
+| een onderdeel plaatsen of weghalen | model (onderdeel en pootjes) |
+| een draad trekken van pootje naar pootje | model (een net, twee draden) |
+| een draad laten eindigen op een andere draad | model (het pootje komt aan dat net; twee netten worden één) |
+| een pootje losmaken | model (de draad vervalt; een net met één pootje vervalt mee) |
+| een stuk draad tussen twee splitsingen weghalen | **hangt ervan af**, zie hieronder |
+| een net een naam geven; twee netten dezelfde naam geven | model (bij gelijke naam: samenvoegen) |
+
+Het lastige geval is het stuk draad tussen twee splitsingen. Als lijn is het weergave (stap D),
+maar het draagt wel betekenis: het zegt dat wat links en rechts hangt één net is. Daaruit volgt
+de regel waar de rest op steunt:
+
+> **Op één diagram is alles wat met getekende draad aan elkaar hangt één net. Twee voorkomens van
+> een net zonder draad ertussen zijn alleen verbonden door hun naam** (een label, aarde, voeding).
+
+Haal je zo'n stuk draad weg, dan blijft een net met een naam één net (het staat er nu twee keer,
+met zijn naam) en valt een net zonder naam in tweeën: een modelwijziging, die het profiel uit de
+bedrading afleidt. Omgekeerd voegt een draad tussen twee netten ze samen. De controle krijgt er
+een regel bij: een net zonder naam dat op een diagram in losse stukken staat, klopt niet.
+
+Voor de gebruiker betekent het: de Studio moet bij een gebaar dat het model wijzigt hetzelfde doen
+als nu bij andere talen (één stap ongedaan te maken, zichtbaar in de boom, mee in de sync), en
+bij een gebaar dat twee netten samenvoegt of één net splitst dat ook zeggen. Voor de MCP en de
+assistent is het omgekeerd eenvoudiger: die wijzigen het model (de netlijst) en laten de
+bedrading aan de opstelling.
+
 ## 3. Voorstel, in stappen
 
 Elke stap is los te bouwen en levert iets bruikbaars op. Bij elke stap staat waar het werk zit:
@@ -80,7 +118,8 @@ dat net.
 aaneengesloten stuk bedrading; zie het 555-voorbeeld).
 
 Voorstel: elke splitsing wordt een voorkomen van het net, en het stuk draad tussen twee
-splitsingen is een **lijn die alleen op het diagram bestaat**. Dat begrip heeft de motor al:
+splitsingen is een **lijn die alleen op het diagram bestaat** (geen element, wel met de betekenis
+uit §2a: wat eraan hangt is één net). Dat begrip heeft de motor al:
 `diagram.edges`, de presentatielijnen waarmee de «use»-lijnen van het canonieke model getekend
 worden (canvas en tekenaar tekenen ze beide). Het past bij het uitgangspunt: de netlijst is het
 model, de bedrading het diagram. Het alternatief uit het voorwerk, een draadstuk als zelfrelatie
@@ -134,7 +173,8 @@ met poorten).
 
 1. Mag de motor deze drie haken krijgen (plaatsen met delen, verbinden via een knoop, een
    handeling van het profiel op de selectie), en bouwt OMNIUM-UI die of doe ik het in overleg?
-2. Het draadstuk tussen twee splitsingen als lijn die alleen op het diagram bestaat (stap D): akkoord?
+2. Het draadstuk tussen twee splitsingen als lijn die alleen op het diagram bestaat (stap D), met
+   de regel uit §2a (getekende draad = één net; zonder draad alleen via de naam): akkoord?
 3. De vaste pootjes van een onderdeel: als code in het profiel (hook), of als gegevens in het M3
    (een elementtype noemt zijn rand-elementen)? Het tweede is zuiverder en werkt ook in een
    zelf getekend profiel; het eerste is sneller.
