@@ -280,12 +280,14 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.4.0 (09-12): draden gaan om onderdelen heen (router.js), een net met drie of meer draden
+  // ligt als een boom, en op elke aftakking staat een stip.
   // 1.3.0 (09-12): draden liggen recht. Het profiel legt de route zelf (route.js), ook na
   // verplaatsen (hook naVerplaatsen); raster en lijnvorm staan vast (rasterVast, lijnVast).
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.3.0",
+  versie: "1.4.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

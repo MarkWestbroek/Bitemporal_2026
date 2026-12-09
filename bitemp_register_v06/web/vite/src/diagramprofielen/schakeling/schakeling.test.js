@@ -212,8 +212,10 @@ test("tekenen: de stip staat alleen waar drie of meer draden samenkomen", () => 
   }
   const svg = naarSvg(tekenDiagram({ diagram: hoofd, elements: model.elements, descriptor: dt, thema: "light" }).boom);
   // Het net UIT heeft op het hoofdblad twee voorkomens: de splitsing bij R4, C2 en T2 (drie
-  // draden: een stip) en het label bij de bladpen (één draad: geen stip).
-  assert.equal((svg.match(/dc-sch-stip/g) || []).length, 1);
+  // draden: een stip) en het label bij de bladpen (één draad: geen stip). De tweede stip ligt
+  // op de aarde: twee draden komen samen vóór ze het symbool bereiken (een splitsing naast het
+  // punt van het net, uit de ligging van de draden).
+  assert.equal((svg.match(/dc-sch-stip/g) || []).length, 2);
   const uitNet = Object.values(model.elements).find((e) => e.naam === "UIT");
   const voorkomens = hoofd.nodes.filter((n) => n.elementId === uitNet.id);
   assert.equal(voorkomens.length, 2);

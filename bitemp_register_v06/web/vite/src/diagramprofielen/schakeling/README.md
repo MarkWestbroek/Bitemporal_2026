@@ -89,8 +89,18 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   na verplaatsen (hook `naVerplaatsen`, sinds 1.3.0; versleep je het punt van een net zelf, dan
   blijft het liggen) en met **Draden opnieuw leggen** (rechtsklikmenu van een net of een
   onderdeel). Zelf getekende hoeken blijven tot je een van de onderdelen verplaatst. Het raster
-  staat vast aan (`rasterVast`) en een draad heeft geen lijnvorm-menu (`lijnVast`). Nog niet om
-  andere onderdelen heen: zie `docs/plans/2026-12-09 Schakeling — draden leggen (plan).md`.
+  staat vast aan (`rasterVast`) en een draad heeft geen lijnvorm-menu (`lijnVast`).
+- **Om onderdelen heen** (`router.js`, sinds 1.4.0): het diagram is een veld van cellen van
+  10 px; een draad zoekt de goedkoopste haakse weg. Een onderdeel en een aarde- of
+  voedingssymbool zijn dicht. Een draad van een ander net mag je haaks kruisen, maar je loopt er
+  niet overheen en buigt er niet op af. **Kruisen is geen verbinding, een stip wel; er zijn geen
+  bruggetjes.** Een net met drie of meer draden ligt als een boom: elk volgend pootje zoekt de
+  kortste weg naar wat er van het net al ligt, en de draden van één net liggen over elkaar. Op
+  elke aftakking tekent het net een stip (`splitsingen` in `vormen.js`, uit de ligging van de
+  draden). Het punt van het net blijft liggen waar het lag; alleen **Draden opnieuw leggen**
+  mag het naar de eerste aftakking verhuizen. Zet je een onderdeel op een draad van een ander
+  net, dan gaat die draad ook opnieuw. Vindt de router geen weg, dan valt het profiel terug op
+  de eenvoudige route van `route.js`. Meer: zie `docs/plans/2026-12-09 Schakeling — draden leggen (plan).md`.
 - **Weghalen**: Ctrl+Delete op een onderdeel neemt zijn pootjes mee en een naamloos net waar
   niets meer aan hangt (hook `naVerwijderen`). Een net met draden eraan blijft bij Delete op het
   diagram staan (`vanDiagram: "nietMetLijnen"`).
