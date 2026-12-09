@@ -79,6 +79,7 @@ import { bepaalNesting, nakomelingenVan, containerVanElementen } from "./nesting
 import { bepaalOpnames, verrijkElement } from "./opname.js";
 
 import { ELEMENT_REF_MIME } from "./externDrop.js";
+import { rasterVan } from "./raster.js";
 
 /** Intern core-ElementType voor de synthetische anker-nodes (ASOC-patroon). */
 const ANKER_ELEMENT_TYPE = {
@@ -1865,7 +1866,7 @@ function CanvasBinnenkant({
           }
         },
         /** Alle nodes op het raster. */
-        snapRaster: (raster = 16) => {
+        snapRaster: (raster = rasterVan(diagramType)) => {
           pasToe(berekenRasterSnap(naarItems(getNodes()), raster));
         },
         /** Element-id van de kleinste container onder een flow-punt (of null). */
@@ -2109,12 +2110,13 @@ function CanvasBinnenkant({
       defaultViewport={viewport || { x: 0, y: 0, zoom: 1 }}
       fitView={!viewport && (diagram?.nodes?.length || 0) > 0}
       minZoom={0.1}
-      // Op raster (melding #7, Hugo): slepen klikt vast op het puntenraster (zelfde 16px als de achtergrond).
+      // Op raster (melding #7, Hugo): slepen klikt vast op het puntenraster. De maat komt van het
+      // profiel (DiagramType.raster, standaard 16) en geldt ook voor de achtergrond: raster.js.
       snapToGrid={!!opRaster}
-      snapGrid={[16, 16]}
+      snapGrid={[rasterVan(diagramType), rasterVan(diagramType)]}
       proOptions={{ hideAttribution: true }}
     >
-      <Background gap={16} size={1} />
+      <Background gap={rasterVan(diagramType)} size={1} />
       <Controls showInteractive={false} />
       {contextMenu && createPortal(
         <div

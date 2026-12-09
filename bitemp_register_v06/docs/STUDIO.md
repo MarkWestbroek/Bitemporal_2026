@@ -1700,7 +1700,11 @@ fase 2 een **bewerkbare sandbox**:
   Taakbalken ▸): **Maken** (één knop per elementtype) en **Verbinding**
   (kies een connector-type; zonder keuze wordt het type automatisch afgeleid
   uit de verbindingsregels van het DiagramType). Ongeldige verbindingen worden
-  op de canvas geweigerd.
+  op de canvas geweigerd. De knoptekst van een connectortype is zijn korte
+  naam plus label, of het eigen `knopLabel` van het type (09-12: "Draad" bij
+  het type Aansluiting van het profiel Schakeling). De maat van **Op raster**
+  en van het puntenraster is 16 px, of de `raster` van het diagramtype
+  (Schakeling: 10) — `diagramcore/canvas/raster.js`.
 - **Magic link (2026-09-18).** Sleep een lijn van A naar B **zonder** vooraf
   een type te kiezen: past er precies één connectortype, dan ligt de lijn er
   direct; passen er meerdere, dan opent op de losplek een keuzemenu

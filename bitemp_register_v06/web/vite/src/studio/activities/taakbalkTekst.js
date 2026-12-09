@@ -7,11 +7,16 @@
  * nuttig. Een connectortype zonder `kort` (of zonder label) kreeg tot 09-12 geen knop maar een
  * vastgelopen Studio; nu valt het terug op het label, en anders op het id.
  *
+ * Met `knopLabel` (M3, 09-12) bepaalt het type de knoptekst zelf: in het profiel Schakeling heet
+ * het gereedschap "Draad" en het element dat het maakt "Aansluiting".
+ *
  * Puur: geen React.
- * @param {{id?: string, label?: string, kort?: string}} et - een (effectief) connectortype
+ * @param {{id?: string, label?: string, kort?: string, knopLabel?: string}} et - een (effectief) connectortype
  * @returns {string}
  */
 export function knopTekst(et) {
+  const eigen = String(et?.knopLabel || "").trim();
+  if (eigen) return eigen;
   const label = String(et?.label || et?.id || "").trim();
   const kort = String(et?.kort || "").trim();
   if (!kort) return label;

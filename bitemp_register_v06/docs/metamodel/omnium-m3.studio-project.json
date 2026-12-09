@@ -337,6 +337,15 @@
                     "kardinaliteit": "0..1",
                     "beschrijving": "elementen mogen meermaals in één diagram voorkomen (default false)"
                   }
+                },
+                {
+                  "naam": "raster",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "number",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "de rastermaat in px voor \"Op raster\" (slepen, plaatsen, alles op het raster) en het puntenraster op de achtergrond; standaard 16. Bv. 10 als de vormen van het profiel op tientallen rekenen. Zie diagramcore/canvas/raster.js"
+                  }
                 }
               ]
             },
@@ -612,6 +621,15 @@
                     "typeLabel": "string",
                     "kardinaliteit": "0..1",
                     "beschrijving": "korte knop-tekst voor de \"Maken\"-taakbalk (bv. \"ENT\")"
+                  }
+                },
+                {
+                  "naam": "knopLabel",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "alleen bij een connectortype: de hele knoptekst op de \"Verbinding\"-taakbalk, in plaats van `kort` plus `label` (bv. \"Draad\" bij het type Aansluiting); de tooltip noemt het label. Zie studio/activities/taakbalkTekst.js"
                   }
                 },
                 {
@@ -5237,7 +5255,7 @@
               },
               "size": {
                 "width": 287,
-                "height": 274
+                "height": 290
               }
             },
             {
@@ -5248,7 +5266,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 759
+                "height": 775
               }
             },
             {

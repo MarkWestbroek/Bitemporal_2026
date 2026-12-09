@@ -322,6 +322,9 @@
  *   het gebaar; vgl. containerVoor voor formele leden)
  * @property {boolean} [meerdereVoorkomens] - overschrijft de DiagramType-default voor dit elementtype
  * @property {string} [kort]                - korte knop-tekst voor de "Maken"-taakbalk (bv. "ENT")
+ * @property {string} [knopLabel]           - alleen bij een connectortype: de hele knoptekst op de
+ *   "Verbinding"-taakbalk, in plaats van `kort` plus `label` (bv. "Draad" bij het type
+ *   Aansluiting); de tooltip noemt het label. Zie studio/activities/taakbalkTekst.js
  * @property {string} [taakbalkGroep]       - groep in de afgeleide Maken-/
  *   Verbinding-balk (bv. de ArchiMate-laag); op elke groepsgrens komt een
  *   scheidingsteken. Zonder groepen geen scheidingen — zie
@@ -754,6 +757,9 @@
  *   profiel; een diagram kiest er één met `diagram.layoutStijl` (id), anders geldt de
  *   eerste. Zonder stijlen een generieke standaard (types/layoutStijl.js stijlVoor).
  * @property {boolean} [meerdereVoorkomens] - elementen mogen meermaals in één diagram voorkomen (default false)
+ * @property {number} [raster]              - de rastermaat in px voor "Op raster" (slepen, plaatsen,
+ *   alles op het raster) en het puntenraster op de achtergrond; standaard 16. Bv. 10 als de vormen
+ *   van het profiel op tientallen rekenen. Zie diagramcore/canvas/raster.js
  * @property {{exporteer?: Function, importeer?: Function}} [serialisatie]
  * @property {(ctx: Object) => Array<Object>} [menus] - extra menubalk-menu's
  *   (zelfde itemmodel als studio/buildMenus.js)

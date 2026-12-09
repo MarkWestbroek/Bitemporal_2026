@@ -13,6 +13,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   zijn delen, in één undo-stap met het plaatsen. `naVerbindenMetLijn` op het diagramtype: een verbindsleep die op een
   lijn eindigt; het profiel sluit aan op wat die lijn voorstelt. Zonder de hooks verandert er niets. Zie
   `diagramcore/types/handlerCatalogus.js`; e2e `93-studio-motor-hooks-plaatsen-lijn.spec.js`.
+- **Motor: raster per profiel en eigen knoptekst voor een lijnsoort** (09-12, Mark, uit de proef van M2-ELECTRONICA).
+  `raster` op het diagramtype: de maat van "Op raster" (slepen, plaatsen, alles op raster) en van het puntenraster,
+  standaard 16; het profiel Schakeling rekent met 10. `knopLabel` op een connectortype: de hele knoptekst op de
+  taakbalk Verbinding, in plaats van korte naam plus label ("Draad" bij het type Aansluiting). Zonder de
+  eigenschappen verandert er niets. Zie `diagramcore/canvas/raster.js` en `studio/activities/taakbalkTekst.js`;
+  e2e `94-studio-raster-knoplabel.spec.js`.
 
 ### Gewijzigd
 - **Puur-uml: associatieklasse zonder «associatie» op het vak** (09-12, Mark). Associatie is het elementtype, geen

@@ -118,6 +118,7 @@ import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relat
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { knopTekst } from "./taakbalkTekst.js";
+import { rasterVan, opRasterpunt } from "../../diagramcore/canvas/raster.js";
 import { effectiefType, soortenVan, splitsSleutel, beginwaarden, hierarchieRegels, hierarchieRegelVoor } from "../../diagramcore/types/subtype.js";
 import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
@@ -1024,7 +1025,7 @@ export function maakDiagramActiviteit(opties) {
         }
       }
       // Op raster (melding #7, Hugo): ook een nieuw element valt op het raster.
-      if (useStudioStore.getState().opRaster) positie = { x: Math.round(positie.x / 16) * 16, y: Math.round(positie.y / 16) * 16 };
+      if (useStudioStore.getState().opRaster) positie = opRasterpunt(positie, rasterVan(descriptor));
       s.addElement(el);
       zetOpDiagramMetHook(dId, el, positie);
       // De projectboom zet het nieuwe element in de map van dit diagram (boomregel
@@ -3631,7 +3632,8 @@ export function maakDiagramActiviteit(opties) {
                     if (!nieuw || !st.actiefDiagramId) return;
                     const maat = elementTypesById[elementTypeId]?.standaardMaat || { width: 160, height: 70 };
                     st.addElement(nieuw);
-                    const raster = (v) => (useStudioStore.getState().opRaster ? Math.round(v / 16) * 16 : v);
+                    const maatRaster = rasterVan(descriptor);
+                    const raster = (v) => (useStudioStore.getState().opRaster ? Math.round(v / maatRaster) * maatRaster : v);
                     zetOpDiagramMetHook(st.actiefDiagramId, nieuw, {
                       x: raster(positie.x - maat.width / 2),
                       y: raster(positie.y - maat.height / 2),

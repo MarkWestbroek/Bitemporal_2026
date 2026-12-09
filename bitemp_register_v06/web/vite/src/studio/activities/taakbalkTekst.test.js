@@ -12,6 +12,11 @@ test("knopTekst: het label volstaat als het met de korte naam begint; een glyph 
   assert.equal(knopTekst({ id: "x", label: "Afkorting", kort: "Afk." }), "Afkorting");
 });
 
+test("knopTekst: een eigen knoplabel gaat voor op korte naam en label", () => {
+  assert.equal(knopTekst({ id: "aansluiting", label: "Aansluiting", kort: "Draad", knopLabel: "Draad" }), "Draad");
+  assert.equal(knopTekst({ id: "aansluiting", label: "Aansluiting", kort: "Draad", knopLabel: "  " }), "Draad Aansluiting", "leeg telt niet");
+});
+
 test("knopTekst: zonder korte naam het label, zonder label het id; nooit een fout", () => {
   assert.equal(knopTekst({ id: "draad", label: "Draad" }), "Draad");
   assert.equal(knopTekst({ id: "draad", label: "Draad", kort: "" }), "Draad");
