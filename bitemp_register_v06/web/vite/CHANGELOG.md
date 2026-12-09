@@ -70,6 +70,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   `knopLabel` veranderden de structuur zonder versieverhoging, waardoor de render-test faalde; nu 1.6.0 met
   `profielVersies.vast.json` bijgewerkt.
 
+- **Formulierprofiel: taakformulieren** (09-12, Mark, na een meting door AI-INRICHTEN). Het profiel `formulier` kan
+  het formulier van een behandelaar dragen: `soort: taak` op het formulier; op een veld `bron` (dossier of proces)
+  met `bronPad`, `leesUit`, `verborgen` en `afleiding` (een vaste set, geen code); nieuwe elementtypen `tekst`
+  (tekstblok) en `knop`. Het veldpad is met een bron niet meer verplicht; een dossierveld zonder binding aan het
+  model geeft een waarschuwing. Renderer en formuliereditor volgen. Zie `docs/FORMULIERDEFINITIES.md` §2.7.
+
 ### Gewijzigd
 - **Puur-uml: associatieklasse zonder «associatie» op het vak** (09-12, Mark). Associatie is het elementtype, geen
   stereotype; een associatieklasse toont als een gewoon klassevak aan een stippellijn naar haar lijn.

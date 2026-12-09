@@ -31,6 +31,11 @@
  * Veld-adressering is **padgebaseerd** (`ENT.GE.veld`), consistent met CEL,
  * afgeleide velden en berichtdefinities. Zie docs/plans/2026-07-16 Formulier-editor.
  *
+ * Taakformulieren (09-12, FORMULIERDEFINITIES.md §2.7): `soort: "taak"` op de wortel; op een veld
+ * `bron` + `bronPad` (dossier of proces; het veldpad is dan niet verplicht), `leesUit`,
+ * `verborgen` en `afleiding`; en twee bladen: `tekst` { tekst, soort?, key? } en
+ * `knop` { label, actie?, key? }. Zie shared/formulierBron.js.
+ *
  * Elk element krijgt tijdens het bewerken een intern `_id` voor selectie; dat
  * wordt bij serialisatie gestript (het hoort niet in het opgeslagen JSON).
  */
@@ -47,6 +52,7 @@ const CONTAINER_MET_ELEMENTEN = new Set(["formulier", "stap", "groep", "rij", "l
 /** Kan dit elementtype kinderen bevatten? */
 import { VORMEN, normaliseerVorm, valideerVormConfig } from "../vormen/vormen.js";
 import { korteConditie } from "../shared/formulierConditie.js";
+import { BRONNEN, BRON_DOSSIER, SOORT_TAAK, adresVanVeld, isGebonden, leesAdres, valideerAfleiding, plaatshouders, isAdresPlaatshouder } from "../shared/formulierBron.js";
 
 export function isContainer(el) {
   if (!el) return false;
@@ -249,6 +255,9 @@ export function valideer(root, bekendePaden = null, opties = {}) {
   const keyTelling = new Map();
   const verplichtePaden = opties.verplichtePaden || null;
 
+  if (root?.soort && root.soort !== SOORT_TAAK) {
+    meldingen.push({ id: root._id, niveau: "fout", tekst: `Onbekende soort formulier "${root.soort}" (leeg of ${SOORT_TAAK}).` });
+  }
   const wortelKinderen = Array.isArray(root?.elementen) ? root.elementen : [];
   const aantalStappen = wortelKinderen.filter((k) => k?.type === "stap").length;
   if (aantalStappen > 0 && aantalStappen < wortelKinderen.length) {
@@ -274,10 +283,35 @@ export function valideer(root, bekendePaden = null, opties = {}) {
       if (!el.formulier) meldingen.push({ id: el._id, niveau: "fout", tekst: "Invoegen zonder formulier-code." });
       return;
     }
+    if (el.type === "tekst") {
+      if (!String(el.tekst || "").trim()) meldingen.push({ id: el._id, niveau: "waarschuwing", tekst: "Tekstblok zonder tekst." });
+      for (const p of plaatshouders(el.tekst)) {
+        if (!isAdresPlaatshouder(p)) meldingen.push({ id: el._id, niveau: "waarschuwing", tekst: `Tekstblok: {{${p}}} is geen adres; alleen een veldpad, dossier:… of proces:… vult in.` });
+      }
+      return;
+    }
+    if (el.type === "knop") {
+      if (!el.label) meldingen.push({ id: el._id, niveau: "waarschuwing", tekst: "Knop zonder label." });
+      return;
+    }
     if (el.type === "veld") {
       const pad = el.veld || "";
+      const naam = el.label || el.key || adresVanVeld(el) || "veld";
+      if (el.bron && !BRONNEN.includes(el.bron)) {
+        meldingen.push({ id: el._id, niveau: "fout", tekst: `${naam}: onbekende bron "${el.bron}" (wel: ${BRONNEN.join(", ")}).` });
+      } else if (el.bron && !el.bronPad) {
+        meldingen.push({ id: el._id, niveau: "fout", tekst: `${naam}: bron ${el.bron} zonder pad.` });
+      } else if (el.bron === BRON_DOSSIER && !isGebonden(el)) {
+        // Binden aan het model blijft het doel (Mark 09-12): zichtbaar, maar geen fout.
+        meldingen.push({ id: el._id, niveau: "waarschuwing", tekst: `${adresVanVeld(el)} is niet gebonden aan een gegevenselement in het model.` });
+      }
+      if (el.bronPad && !el.bron) meldingen.push({ id: el._id, niveau: "waarschuwing", tekst: `${naam}: een pad (${el.bronPad}) zonder bron.` });
+      if (el.leesUit && !leesAdres(el.leesUit).pad) meldingen.push({ id: el._id, niveau: "fout", tekst: `${naam}: lees uit "${el.leesUit}" is geen adres.` });
+      for (const f of valideerAfleiding(el.afleiding)) meldingen.push({ id: el._id, niveau: "fout", tekst: `${naam}: ${f}.` });
       if (!pad) {
-        meldingen.push({ id: el._id, niveau: "fout", tekst: "Veld zonder pad." });
+        // Een veld met een bron mag zonder veldpad; de vorm controleren kan dan nog wel.
+        if (!el.bron) meldingen.push({ id: el._id, niveau: "fout", tekst: "Veld zonder pad." });
+        else controleerVorm(el, naam);
         return;
       }
       const vol = bron ? `${bron}.${pad}` : pad;
@@ -319,7 +353,12 @@ export function elementLabel(el) {
     case "groep": return el.label ? `Groep · ${el.label}` : "Groep";
     case "rij": return "Rij";
     case "lijst": return `Lijst · ${el.label || el.bron || "?"}${el.widget === "meerkeuze" ? " (meerkeuze)" : Number(el.min) > 0 && el.min === el.max ? " (vaste rij)" : " (meervoudig)"}`;
-    case "veld": return el.label ? `${el.label} (${el.veld})` : (el.veld || "veld");
+    case "veld": {
+      const adres = adresVanVeld(el);
+      return el.label ? `${el.label} (${adres})` : (adres || "veld");
+    }
+    case "tekst": return `Tekst · ${String(el.tekst || "").trim().split("\n")[0].slice(0, 40) || "?"}`;
+    case "knop": return `Knop · ${el.label || "?"}`;
     case "conditioneel": return `Conditioneel · als ${el.conditie ? korteConditie(el.conditie) || "?" : (el.als || "?")}`;
     default: return el.type;
   }
