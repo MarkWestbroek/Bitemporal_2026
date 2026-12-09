@@ -32,6 +32,7 @@
  * Puur en store-loos: testbaar met kale objecten.
  */
 import { toetsAfbakening } from "./afbakening.js";
+import { effectiefType } from "../types/subtype.js";
 import { kortsteVoorkomenPaar, voorkomenId, voorkomensPerElement } from "../model/voorkomens.js";
 import { bepaalOpnames } from "./opname.js";
 import { isAfgeleid } from "../model/afgeleid.js";
@@ -149,10 +150,35 @@ function heeftVelden(connector) {
  * een samenstel": de gedaante hoort bij het voorkomen, niet bij het model).
  * Let op: in de lijn-gedaante worden aanwezige attributen niet getoond.
  */
-export function effectieveConnectorGedaante(connector, diagram) {
+export function effectieveConnectorGedaante(connector, diagram, uiteinden = null) {
+  // Een connector waar op dit diagram een andere lijn aan vastzit, toont altijd als vak: een
+  // lijn eindigt op een vak of een punt, nooit op een lijn (M3, 09-12; UML: alleen een
+  // associatieklasse kan een uiteinde zijn). Dat wint ook van een handmatige keuze "lijn".
+  if (uiteinden?.has(connector.id)) return "box";
   const keuze = diagram?.gedaanteOverrides?.[connector.id];
   if (keuze === "box" || keuze === "lijn") return keuze;
   return heeftVelden(connector) ? "box" : "lijn";
+}
+
+/**
+ * De connectoren die op dit diagram uiteinde van een andere connector zijn. Het andere uiteinde
+ * van die lijn moet zelf op het diagram staan (als knoop, of als connector die er dan ook als vak
+ * komt), anders wordt de lijn niet getekend en hoeft het vak er niet om te komen.
+ * @param {Record<string, any>} elements @param {any} diagram
+ * @returns {Set<string>}
+ */
+export function uiteindeConnectoren(elements, diagram) {
+  const opDiagram = new Set((diagram?.nodes || []).map((n) => n.elementId));
+  const verborgen = new Set(diagram?.verborgenConnectoren || []);
+  const isConn = (id) => !!(elements?.[id]?.source && elements?.[id]?.target);
+  const uit = new Set();
+  for (const c of Object.values(elements || {})) {
+    if (!c?.source || !c?.target || verborgen.has(c.id)) continue;
+    for (const [eind, ander] of [[c.source, c.target], [c.target, c.source]]) {
+      if (eind !== c.id && isConn(eind) && (opDiagram.has(ander) || isConn(ander))) uit.add(eind);
+    }
+  }
+  return uit;
 }
 
 /**
@@ -286,7 +312,22 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
     }
   }
 
-  for (const el of Object.values(elements || {})) {
+  // Connectoren die uiteinde van een andere lijn zijn, tonen als vak; en eerst de lijnen tussen
+  // knopen, dan de lijnen die aan zo'n vak vastzitten (het vak moet er dan al zijn).
+  const uiteinden = uiteindeConnectoren(elements, diagram);
+  const isConn = (id) => !!(elements?.[id]?.source && elements?.[id]?.target);
+  const diepte = (el, gezien = new Set()) => {
+    if (gezien.has(el.id)) return 0;
+    gezien.add(el.id);
+    return Math.max(0, ...[el.source, el.target].filter((e) => e !== el.id && isConn(e)).map((e) => 1 + diepte(elements[e], gezien)));
+  };
+  const opVolgorde = Object.values(elements || {})
+    .filter((el) => el?.source && el?.target)
+    .map((el, i) => ({ el, d: diepte(el), i }))
+    .sort((a, b) => a.d - b.d || a.i - b.i)
+    .map((x) => x.el);
+
+  for (const el of opVolgorde) {
     const et = elementTypesById[el.elementType];
     if (!et?.isConnector || !el.source || !el.target) continue;
     if (verborgenConnectoren.has(el.id)) continue;
@@ -340,8 +381,10 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
     // ook `sourceHandle`/`targetHandle`/`vorm` voorstellen (bv. een
     // sequence-zelfbericht: rechts eruit, rechts erin, hoekig); een keuze op
     // het diagram of het element wint daarvan.
+    // Volgorde: type → elementsubtype (M3 ElementSubtype, 09-12: bv. de ruit van een
+    // UML-associatie) → hook.
     const basisPresentatie = {
-      ...(et.edgePresentatie || {}),
+      ...(effectiefType(et, el).edgePresentatie || {}),
       ...(et.hooks?.edgePresentatie?.(el, { elements }) || {}),
     };
     const bronHandle = normaliseerHandle(lijn.sourceHandle || basisPresentatie.sourceHandle, "source");
@@ -369,7 +412,7 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
       basisPresentatie.markerEnd = null;
     }
 
-    if (effectieveConnectorGedaante(el, diagram) !== "box") {
+    if (effectieveConnectorGedaante(el, diagram, uiteinden) !== "box") {
       // ── Kale gedaante: één edge ──────────────────────────────────────────
       const kaalLabels = [...(basisPresentatie.labels || []), ...(labels.kaal || [])];
       const voor = labels.rondNaam?.voor || [];
@@ -497,6 +540,8 @@ export function materialiseerConnectoren(elements, diagram, elementTypesById, ma
         connectorId: el.id,
         soort: "box",
       });
+      // Bekend als voorkomen, zodat een lijn die aan dit vak vastzit het vindt.
+      nodeRefs.set(el.id, [{ elementId: el.id, position: extraNodes[extraNodes.length - 1].position }]);
     }
 
     const ankerMid = { x: ankerPos.x + 7, y: ankerPos.y + 7 };

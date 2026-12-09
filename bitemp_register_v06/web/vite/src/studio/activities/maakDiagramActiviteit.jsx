@@ -94,7 +94,7 @@ import { hangOmNaarContainer as hangOmNaarContainerKern, hangOmOnder as hangOmOn
 import { useExportInstellingen } from "../exportInstellingen.js";
 import useUIStore from "../../store/useUIStore";
 import { staatMeerdereVoorkomensToe, vindVoorkomen } from "../../diagramcore/model/voorkomens.js";
-import { effectieveConnectorGedaante } from "../../diagramcore/canvas/materialiseerConnectoren.js";
+import { effectieveConnectorGedaante, uiteindeConnectoren } from "../../diagramcore/canvas/materialiseerConnectoren.js";
 import { bepaalOpnames } from "../../diagramcore/canvas/opname.js";
 import { metGroepScheidingen } from "../../diagramcore/taskbar/scheidingen.js";
 
@@ -117,6 +117,7 @@ import { gebruikteIds } from "../../diagramcore/model/gebruik.js";
 import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relaties.js";
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
+import { effectiefType, soortenVan, splitsSleutel, beginwaarden, hierarchieRegels, hierarchieRegelVoor } from "../../diagramcore/types/subtype.js";
 import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
 import { registreerIconenVocabulaire } from "../../diagramcore/shapes/iconenVocabulaire.jsx";
@@ -325,7 +326,9 @@ export function maakDiagramActiviteit(opties) {
   // Verbindingen die van kind naar ouder wijzen (M3 `wijstNaarOuder`: aard specialisatie/realisatie,
   // bv. generalisatie in UML/CM/use case, specialisatie in ArchiMate): in de boomstijl staat de
   // ouder daar aan het doel (Mark, 07-11).
-  const ouderAanDoelTypes = new Set(descriptor.elementTypes.filter(wijstNaarOuder).map((et) => et.id));
+  // Per element, niet per type: een elementsubtype kan de richting bepalen (M3 ElementSubtype,
+  // 09-12: een associatie met een ruit wijst van deel naar geheel).
+  const wijstElementNaarOuder = (c) => !!c && wijstNaarOuder(effectiefType(elementTypesById[c.elementType], c));
 
   /**
    * Hang een element om naar een container (of maak het los met containerId = null). De regels
@@ -427,6 +430,26 @@ export function maakDiagramActiviteit(opties) {
       return () => window.removeEventListener("omnium:marks-toon", toon);
     }, [setSelectieId]);
     const [verbindingsType, setVerbindingsType] = useState(null);
+    // Het elementsubtype dat bij de verbindingsmodus gekozen is (M3 ElementSubtype, 09-12): de
+    // knop "Compositie" is de associatie met de ruit alvast gezet. In een ref, zodat `verbind`
+    // (zonder afhankelijkheden) de actuele keuze leest.
+    const [verbindingsSubtype, setVerbindingsSubtype] = useState(null);
+    const verbindingsSubtypeRef = useRef(null);
+    verbindingsSubtypeRef.current = verbindingsType && verbindingsSubtype ? { typeId: verbindingsType, subtypeId: verbindingsSubtype } : null;
+    const verbindingsTypeRef = useRef(null);
+    verbindingsTypeRef.current = verbindingsType;
+    /** Kies de verbindingsmodus op een soortsleutel ("associatie" of "associatie#compositie"); nogmaals = uit. */
+    const kiesVerbindingsSoort = useCallback((sleutel) => {
+      const { typeId, subtypeId } = splitsSleutel(sleutel);
+      const zelfde = verbindingsTypeRef.current === typeId && (verbindingsSubtypeRef.current?.subtypeId || null) === subtypeId;
+      setVerbindingsSubtype(zelfde ? null : subtypeId);
+      setVerbindingsType(zelfde ? null : typeId);
+    }, []);
+    /** De verbindingsmodus op een type zetten of uitzetten (zonder elementsubtype). */
+    const zetVerbindingsType = useCallback((typeId) => {
+      setVerbindingsSubtype(null);
+      setVerbindingsType(typeId);
+    }, []);
     // Werkbestand-import met keuze: het gelezen bestand wacht hier tot de
     // gebruiker kiest (over huidig diagram / ernaast / alles vervangen).
     const [importWacht, setImportWacht] = useState(null);
@@ -934,9 +957,11 @@ export function maakDiagramActiviteit(opties) {
     }, []);
 
     /** Nieuw element plaatsen op het actieve diagram (cascade rond het zwaartepunt). */
-    const plaatsNieuwElement = useCallback(async (elementTypeId) => {
+    const plaatsNieuwElement = useCallback(async (elementTypeId, beginData = null) => {
       const el = maakElement(elementTypeId);
       if (!el) return;
+      // Beginwaarden van een elementsubtype (de knop van een elementsubtype in de taakbalk).
+      if (beginData) el.data = { ...(el.data || {}), ...beginData };
       if (!useStore.getState().actiefDiagramId) return;
       // Diagramverwijzing (superprofiel, 20-10): eerst kiezen waar hij naar wijst — zonder doel
       // is hij niets. Annuleren = niet plaatsen.
@@ -1021,7 +1046,14 @@ export function maakDiagramActiviteit(opties) {
         source,
         target,
         compartimenten: [],
-        data: { sourceHandle, targetHandle },
+        data: {
+          sourceHandle,
+          targetHandle,
+          // Gekozen via de knop van een elementsubtype: de eigenschap alvast gezet.
+          ...(verbindingsSubtypeRef.current?.typeId === connectorType.id
+            ? beginwaarden((connectorType.subtypes || []).find((st) => st.id === verbindingsSubtypeRef.current.subtypeId))
+            : {}),
+        },
       };
       const s = useStore.getState();
       // M3-hook naVerbinden: het profiel mag de nieuwe verbinding afmaken —
@@ -1044,7 +1076,9 @@ export function maakDiagramActiviteit(opties) {
           selectieVoorkomenId,
           selecteerVoorkomen,
           verbindingsType,
-          setVerbindingsType,
+          setVerbindingsType: zetVerbindingsType,
+          verbindingsSubtype,
+          kiesVerbindingsSoort,
           herlaad,
           heeftKoppeling: !!koppeling?.herlaadUitModel,
           plaatsNieuwElement,
@@ -1530,9 +1564,7 @@ export function maakDiagramActiviteit(opties) {
     // nesten we de niet-connector-elementen als boom (zoeken → plat).
     // Meerdere typen stapelen; een entry mag ook {type, omgekeerd} zijn —
     // bv. DMN, waar de requirement-pijl náár de ouder (beslissing) wijst.
-    const hierRegels = [].concat(descriptor.hierarchie || [])
-      .map((h) => (typeof h === "string" ? { type: h } : h))
-      .filter((h) => h?.type);
+    const hierRegels = hierarchieRegels(descriptor.hierarchie);
     const boomModus = hierRegels.length > 0 && !term;
     const kinderenVan = new Map();
     const heeftOuder = new Set();
@@ -1542,12 +1574,15 @@ export function maakDiagramActiviteit(opties) {
         // de wortels halen én alleen onder zichzelf tonen — overslaan.
         if (ouder === kind) return;
         if (!inbegrepen.has(ouder) || !inbegrepen.has(kind)) return;
+        // Een verbinding als ouder (een associatieklasse als geheel): de boom toont verbindingen
+        // niet als knoop; het kind blijft dan een wortel in plaats van te verdwijnen.
+        if (elements[ouder]?.source && elements[ouder]?.target) return;
         if (!kinderenVan.has(ouder)) kinderenVan.set(ouder, []);
         if (!kinderenVan.get(ouder).includes(kind)) kinderenVan.get(ouder).push(kind);
         heeftOuder.add(kind);
       };
       for (const el of bronElementen) {
-        const regel = hierRegels.find((h) => h.type === el.elementType);
+        const regel = hierarchieRegelVoor(hierRegels, el);
         if (!regel || !el.source || !el.target) continue;
         if (regel.omgekeerd) voegPaar(el.target, el.source);
         else voegPaar(el.source, el.target);
@@ -2105,7 +2140,7 @@ export function maakDiagramActiviteit(opties) {
   };
 
   function Main() {
-    const { selectieId, selecteerVoorkomen, verbindingsType, setVerbindingsType, plaatsNieuwElement, verbind, layoutApiRef } =
+    const { selectieId, selecteerVoorkomen, verbindingsType, setVerbindingsType, verbindingsSubtype, kiesVerbindingsSoort, plaatsNieuwElement, verbind, layoutApiRef } =
       useContext(Ctx);
     const theme = useUIStore((s) => s.theme);
 
@@ -2676,7 +2711,7 @@ export function maakDiagramActiviteit(opties) {
                   const et = elementTypesById[conn?.elementType];
                   if (!et?.compartments?.length || !s.actiefDiagramId) return [];
                   const diagram = s.diagrams[s.actiefDiagramId];
-                  const alsBox = effectieveConnectorGedaante(conn, diagram) === "box";
+                  const alsBox = effectieveConnectorGedaante(conn, diagram, uiteindeConnectoren(s.elements, diagram)) === "box";
                   const heeftInhoud = (conn.compartimenten || []).some((c) => (c.velden || []).length > 0);
                   return [
                     {
@@ -2772,7 +2807,7 @@ export function maakDiagramActiviteit(opties) {
                   id: `boom-${kant}`,
                   label: `${label} (ouder ${kant})`,
                   onClick: () =>
-                    useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, boomLijn(kant, ouderAanDoelTypes.has(useStore.getState().elements[connectorId]?.elementType))),
+                    useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, boomLijn(kant, wijstElementNaarOuder(useStore.getState().elements[connectorId]))),
                 })),
                 // L03: uiteinden vastzetten (wint van de kortste weg; "auto"
                 // geeft het uiteinde weer vrij — normaliseren doet dat ook).
@@ -2820,11 +2855,11 @@ export function maakDiagramActiviteit(opties) {
               // Kinderen = de verbindingen waarvan deze node de ouder is: de bron, of het doel bij
               // een verbinding die van kind naar ouder wijst (generalisatie; Mark 07-11: "overerving
               // wordt andersom geïnterpreteerd").
-              const uitgaand = boomKinderen(s.elements, nodeId, (t) => !!elementTypesById[t]?.isConnector, (t) => ouderAanDoelTypes.has(t));
+              const uitgaand = boomKinderen(s.elements, nodeId, (t) => !!elementTypesById[t]?.isConnector, (_t, c) => wijstElementNaarOuder(c));
               if (uitgaand.length > 0) {
                 // Eén store-stap voor alle kinderen (één Ctrl+Z).
                 const zetBoomstijl = (kant) => {
-                  s.zetLijnen(s.actiefDiagramId, Object.fromEntries(uitgaand.map((c) => [c.id, boomLijn(kant, ouderAanDoelTypes.has(c.elementType))])));
+                  s.zetLijnen(s.actiefDiagramId, Object.fromEntries(uitgaand.map((c) => [c.id, boomLijn(kant, wijstElementNaarOuder(c))])));
                 };
                 items.push(
                   { sep: true },
@@ -3393,19 +3428,27 @@ export function maakDiagramActiviteit(opties) {
           </span>
         );
       if (balk.acties === "elementTypes") {
-        const types = descriptor.elementTypes.filter((et) => !et.isConnector && et.kort && !et.isAbstract && et.inPalet !== false);
+        // Per type zijn eigen knop, en een knop per elementsubtype met `inPalet` (M3 ElementSubtype,
+        // 09-12): die maakt het type met de eigenschap alvast gezet.
+        const types = descriptor.elementTypes
+          .filter((et) => !et.isConnector && et.kort && !et.isAbstract)
+          .flatMap((et) => soortenVan(et).filter(({ subtype }) => (subtype ? subtype.inPalet === true : et.inPalet !== false)).map(({ sleutel, type, subtype }) => ({ ...type, _sleutel: sleutel, _begin: subtype ? beginwaarden(subtype) : null })));
         acties = types
           .map((et) => ({
-            id: et.id,
+            id: et._sleutel,
             label: et.kort,
             icoon: knopInhoud(et, et.kort),
             titel: `Nieuw: ${et.label}`,
             uitleg: et.omschrijving || null,
-            onClick: () => plaatsNieuwElement(et.id),
+            onClick: () => plaatsNieuwElement(et.id, et._begin),
           }));
         acties = metGroepScheidingen(acties, (i) => types[i].taakbalkGroep);
       } else if (balk.acties === "connectorTypes") {
-        const types = descriptor.elementTypes.filter((et) => et.isConnector && !et.isAbstract);
+        // Per connectortype zijn knop, en een knop per elementsubtype met `inPalet` (de ruit van
+        // een UML-associatie): dezelfde verbinding, met de eigenschap alvast gezet.
+        const types = descriptor.elementTypes
+          .filter((et) => et.isConnector && !et.isAbstract)
+          .flatMap((et) => soortenVan(et).filter(({ subtype }) => !subtype || subtype.inPalet === true).map(({ sleutel, type, subtype }) => ({ ...type, _sleutel: sleutel, _subtypeId: subtype?.id || null })));
         // "Compositie Compositie" (ArchiMate: kort is afgeleid van het label)
         // is ruis — als het label al met de korte naam begint, volstaat het
         // label; het kort-glyph (◆, ▷, |<) blijft wél als voorvoegsel nuttig.
@@ -3415,13 +3458,13 @@ export function maakDiagramActiviteit(opties) {
             : `${et.kort} ${et.label}`;
         acties = types
           .map((et) => ({
-            id: et.id,
+            id: et._sleutel,
             label: knopTekst(et),
             icoon: knopInhoud(et, knopTekst(et)),
             titel: `Verbindingsmodus: ${et.label} (klik nogmaals voor automatisch)`,
             uitleg: et.omschrijving || null,
-            actief: verbindingsType === et.id,
-            onClick: () => setVerbindingsType(verbindingsType === et.id ? null : et.id),
+            actief: verbindingsType === et.id && (verbindingsSubtype || null) === et._subtypeId,
+            onClick: () => kiesVerbindingsSoort(et._sleutel),
           }));
         acties = metGroepScheidingen(acties, (i) => types[i].taakbalkGroep);
       } else if (balk.acties === "layouts") {

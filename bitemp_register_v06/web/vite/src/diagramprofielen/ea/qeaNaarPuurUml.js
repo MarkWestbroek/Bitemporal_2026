@@ -135,8 +135,6 @@ export function qeaNaarPuurUml(bron, { packageId, diagramTypeId = PUUR_UML_DIAGR
       continue;
     }
     const el = maakConnectorElement(h, c, vertaald);
-    // Al in de richting van puur-uml 2.0.0 (deel = bron): het merkteken, zodat de migratie hem laat.
-    if (vertaald.geheelAanDoel) el.geheelAanDoel = true;
     idVanConnector.set(c.Connector_ID, el.id);
     elements[el.id] = el;
     verslag.connectoren += 1;
@@ -299,13 +297,14 @@ function aggregatie(c, bronId, doelId, naam, geheelAanDoel) {
   const geheelRol = geheelAanDoel ? c.DestRole : c.SourceRole;
   const deelRol = geheelAanDoel ? c.SourceRole : c.DestRole;
   return {
-    elementType: sterk ? "compositie" : "aggregatie",
+    // Puur-uml 3.0.0: de ruit is een eigenschap van de associatie (UML Property.aggregation).
+    elementType: "associatie",
     naam,
     source: deel,
     target: geheel,
     omgedraaid: !geheelAanDoel,
-    geheelAanDoel: true,
     data: {
+      aggregatie: sterk ? "samengesteld" : "gedeeld",
       ...(deelCard ? { bronKardinaliteit: deelCard } : {}),
       ...(geheelCard ? { doelKardinaliteit: geheelCard } : {}),
       ...(deelRol ? { bronRolNaam: deelRol } : {}),

@@ -2819,6 +2819,16 @@ kende ze al. TOGAF gebruikt het voor *komt overeen met*: een TOGAF-Goal kiest al
 ArchiMate-model (`archimate05`). De ids horen bij een ánder profiel, dus het M3 typeert ze als tekst en de
 erfenis-expansie raakt ze niet. Profiel-ontwerp 1.2.0.
 
+**Elementsubtype (09-12).** Een elementtype kan elementsubtypen hebben (M3 `ElementSubtype`, lijst `subtypes`;
+`diagramcore/types/subtype.js`): een verbijzondering die **geen eigen type** is. Eén eigenschap van het element
+kiest met haar waarde het elementsubtype, en dat noemt alleen wat afwijkt (label, icoon, weergave van de lijn, aard,
+`ouderAanDoel`). Omzetten is dus een eigenschap wijzigen, geen typewisseling. Een elementsubtype met `inPalet` krijgt
+een eigen knop in de taakbalk. Eerste toepassing: de ruit van de UML-associatie. In puur-uml 3.0.0 zijn aggregatie en
+compositie de eigenschap `aggregatie` van de associatie (zoals UML `Property.aggregation`), en is de associatie een
+soort klasse met een bron en een doel: met attributen of operaties is het de associatieklasse, en ze mag zelf uiteinde
+van een lijn zijn. Een connector waar een lijn aan vastzit, toont altijd als vak. Bestaande modellen worden bij het
+laden omgezet. Plan: `docs/plans/2026-12-09 Elementsubtype en de associatie in puur-uml (plan).md`.
+
 ## Het M3 als gegevens (2026-11-16)
 
 Stap 1 van het plan *M3 en projectmetamodel als modellen in Omnium* (docs/plans/2026-11-15;

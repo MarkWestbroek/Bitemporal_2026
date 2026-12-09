@@ -43,6 +43,7 @@ const AFSTAND_STANDAARD = { laag: 70, dwars: 40, baan: 0 };
 
 /** Standaard: verbindingen die "ouder/abstract eerst" lezen — woont bij de betekenis (types/layoutStijl.js). */
 import { STANDAARD_OMGEKEERD, stijlVoor, regelsVoorStijl } from "../types/layoutStijl.js";
+import { soortSleutel } from "../types/subtype.js";
 import { isLidConnector } from "../types/containerVoor.js";
 export { STANDAARD_OMGEKEERD };
 
@@ -569,7 +570,7 @@ export function invoerVanCanvas({ flowNodes = [], selectieIds = null, elements =
   for (const c of Object.values(elements)) {
     if (!c?.source || !c?.target) continue;
     const a = nodeVanElement.get(c.source) ?? c.source, b = nodeVanElement.get(c.target) ?? c.target;
-    if (op.has(a) && op.has(b) && ouder.get(b) !== a) verbindingen.push({ bron: a, doel: b, soort: c.elementType, ...(c.data ? { data: c.data } : {}) });
+    if (op.has(a) && op.has(b) && ouder.get(b) !== a) verbindingen.push({ bron: a, doel: b, soort: soortSleutel(typen.get(c.elementType), c), ...(c.data ? { data: c.data } : {}) });
   }
   return { knopen, verbindingen };
 }

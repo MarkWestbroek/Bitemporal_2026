@@ -95,7 +95,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "2.0.0"
+    "puurUml05": "3.0.0"
   },
   "profielen": {
     "puurUml05": {
@@ -1615,35 +1615,35 @@
         "as__Werkbestand__structuur": {
           "id": "as__Werkbestand__structuur",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Structuur",
           "target": "m__Werkbestand",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "structuur",
             "bronKardinaliteit": "1",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Werkbestand__kruisverbanden": {
           "id": "as__Werkbestand__kruisverbanden",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Kruisverband",
           "target": "m__Werkbestand",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "kruisverbanden",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Werkbestand__koppelsoorten": {
           "id": "as__Werkbestand__koppelsoorten",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Koppelsoort",
           "target": "m__Werkbestand",
           "compartimenten": [],
@@ -1651,42 +1651,42 @@
             "bronRolNaam": "koppelsoorten",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "De soortenlijst van het project (07-11); ontbreekt = de standaardlijst."
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__Werkbestand__profielen": {
           "id": "as__Werkbestand__profielen",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__ProfielInhoud",
           "target": "m__Werkbestand",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "profielen [profiel-id]",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Structuur__mappen": {
           "id": "as__Structuur__mappen",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Map",
           "target": "m__Structuur",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "mappen [map-id]",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Structuur__bundels": {
           "id": "as__Structuur__bundels",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Bundel",
           "target": "m__Structuur",
           "compartimenten": [],
@@ -1694,9 +1694,9 @@
             "bronRolNaam": "bundels [bundel-id]",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "Gedeelde bundels; de eigen bundels staan in de werkruimte."
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__Map__ouderId": {
           "id": "as__Map__ouderId",
@@ -1729,30 +1729,30 @@
         "as__ProfielInhoud__elements": {
           "id": "as__ProfielInhoud__elements",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Element",
           "target": "m__ProfielInhoud",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "elements [element-id]",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__ProfielInhoud__diagrams": {
           "id": "as__ProfielInhoud__diagrams",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Diagram",
           "target": "m__ProfielInhoud",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "diagrams [diagram-id]",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__ProfielInhoud__actiefDiagramId": {
           "id": "as__ProfielInhoud__actiefDiagramId",
@@ -1770,16 +1770,16 @@
         "as__Element__compartimenten": {
           "id": "as__Element__compartimenten",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Compartiment",
           "target": "m__Element",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "compartimenten",
             "bronKardinaliteit": "0..9",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Element__source": {
           "id": "as__Element__source",
@@ -1812,35 +1812,35 @@
         "as__Compartiment__velden": {
           "id": "as__Compartiment__velden",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__Veld",
           "target": "m__Compartiment",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "velden",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Diagram__nodes": {
           "id": "as__Diagram__nodes",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__DiagramNode",
           "target": "m__Diagram",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "nodes",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__Diagram__edges": {
           "id": "as__Diagram__edges",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__DiagramEdge",
           "target": "m__Diagram",
           "compartimenten": [],
@@ -1848,9 +1848,9 @@
             "bronRolNaam": "edges",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "Alleen presentatie-edges uit een import."
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__Diagram__verborgenConnectoren": {
           "id": "as__Diagram__verborgenConnectoren",

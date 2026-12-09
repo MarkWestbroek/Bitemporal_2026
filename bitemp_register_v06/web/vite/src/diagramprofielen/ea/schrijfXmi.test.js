@@ -43,12 +43,12 @@ test("klassen, attributen, enumeraties, generalisaties en associaties staan in h
   assert.equal(tel(/<packagedElement xmi:type="uml:Enumeration"/g), enums.length);
   const gens = els.filter((e) => e.elementType === "generalisatie");
   assert.equal(tel(/<generalization /g), gens.length);
-  const assocs = els.filter((e) => ["associatie", "aggregatie", "compositie"].includes(e.elementType));
+  const assocs = els.filter((e) => e.elementType === "associatie");
   assert.equal(tel(/<packagedElement xmi:type="uml:Association"/g), assocs.length);
   assert.equal(tel(/<memberEnd /g), assocs.length * 2);
   // Compositie in EA's richting (Mark 07-12): deel = bron, geheel = doel; het doel-uiteinde (het
   // geheel) draagt aggregation="composite", net als in EA's eigen export.
-  const comp = els.find((e) => e.elementType === "compositie");
+  const comp = els.find((e) => e.elementType === "associatie" && e.data.aggregatie === "samengesteld");
   const staart = comp.data.eaGuid.replace(/[{}]/g, "").replace(/-/g, "_").slice(2);
   assert.ok(xml.includes(`xmi:id="EAID_dst${staart}"`) && new RegExp(`xmi:id="EAID_dst${staart}"[^>]*aggregation="composite"`).test(xml));
   assert.ok(new RegExp(`xmi:id="EAID_src${staart}"[^>]*aggregation="none"`).test(xml));

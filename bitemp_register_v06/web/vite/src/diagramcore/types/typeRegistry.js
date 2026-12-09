@@ -14,6 +14,7 @@
 import { normaliseerErfenis, kopieVoorNormalisatie } from "./erfenis.js";
 import { leesvolgordeLayouts } from "../layout/leesvolgorde.js";
 import { valideerAardEnFacetten, valideerLayoutStijl } from "./layoutStijl.js";
+import { valideerSubtypes } from "./subtype.js";
 import { vulSuperprofielAan } from "./superprofiel.js";
 import { lidConnectoren } from "./containerVoor.js";
 import { valideerShapeType, registreerShapeType } from "./shapeType.js";
@@ -131,6 +132,8 @@ export function valideerDiagramType(dtRauw) {
       fouten.push(`DiagramType "${dt.id}": hierarchie verwijst naar onbekend ElementType "${hierId}"`);
     } else if (!doelwit.isConnector) {
       fouten.push(`DiagramType "${dt.id}": hierarchie "${hierId}" is geen connector-type`);
+    } else if (typeof hier === "object" && hier?.subtype && !(doelwit.subtypes || []).some((st) => st?.id === hier.subtype)) {
+      fouten.push(`DiagramType "${dt.id}": hierarchie verwijst naar onbekend elementsubtype "${hier.subtype}" van "${hierId}"`);
     }
   }
   // containerVoor (één id of een lijst, 20-10): elk id bestaat en is een connector-type
@@ -144,6 +147,7 @@ export function valideerDiagramType(dtRauw) {
   }
   // Betekenis (aard, facetten) en weergave (layoutStijlen): types/layoutStijl.js.
   fouten.push(...valideerAardEnFacetten(dt));
+  fouten.push(...valideerSubtypes(dt));
   // Vormen als gegevens (M3, 2026-11-04): types/shapeType.js.
   const shapeIds = new Set();
   for (const st of dt.shapeTypes || []) {

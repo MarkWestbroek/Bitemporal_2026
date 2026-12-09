@@ -56,7 +56,9 @@ export const profielOntwerpKern = {
   // element-verwijzing; TOGAF → ArchiMate).
   // 1.3.0 (06-12): ConnectorType.naarZichzelf (zelfrelatie) en ShapeType.leestDelen (delen in het geheel).
   // 1.4.0 (07-12): ConnectorType.ouderAanDoel (deel → geheel, puur-uml zoals EA).
-  versie: "1.4.0",
+  // 1.5.0 (09-12): ElementSubtype (ElementType.subtypes): een verbijzondering op een eigenschap,
+  // geen eigen type (de ruit van de UML-associatie).
+  versie: "1.5.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

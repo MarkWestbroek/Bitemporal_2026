@@ -716,3 +716,40 @@ test("AI-3 (08-11): sequence — zelf-berichten en herhaalde berichten tussen he
   assert.deepEqual(p2.connectoren.map((c) => c.data?.naam ?? c.naam), ["vraag", "nog een vraag", "denk na"]);
   assert.deepEqual(p2.problemen, []);
 });
+
+// ── Elementsubtype (M3 ElementSubtype, 09-12): de ruit van de UML-associatie ────────────────────
+test("elementsubtype: de taal noemt het bij de relatie, en een plan mag het als type noemen", async () => {
+  const { registreerPuurUml } = await import("../../diagramprofielen/puur-uml/index.js");
+  const { getDiagramType } = await import("../../diagramcore/types/typeRegistry.js");
+  registreerPuurUml();
+  const uml = profielSamenvatting(getDiagramType("puur-uml"), "puurUml05");
+  assert.ok(!uml.connectoren.some((c) => ["aggregatie", "compositie"].includes(c.id)), "geen eigen relatietypen meer");
+  const assoc = uml.connectoren.find((c) => c.id === "associatie");
+  assert.deepEqual(assoc.subtypen.map((s) => [s.id, s.zet, s.deelNaarGeheel, s.naarOuder]), [
+    ["aggregatie", { aggregatie: "gedeeld" }, true, true],
+    ["compositie", { aggregatie: "samengesteld" }, true, true],
+  ]);
+  assert.ok(assoc.eigenschappen.includes("aggregatie"));
+  // Een lijn naar een associatieklasse plannen kan de assistent (nog) niet: zijn regels noemen
+  // alleen knooptypen, en een plan maakt geen relatie naar een relatie.
+  assert.ok(!assoc.regels.some((r) => r.bron.includes("associatie")));
+
+  const r = controleerPlan({
+    uitleg: "x",
+    diagrammen: [{ sleutel: "d1", taal: "puurUml05", naam: "Model" }],
+    elementen: [
+      { sleutel: "auto", type: "klasse", naam: "Auto", diagram: "d1" },
+      { sleutel: "wiel", type: "klasse", naam: "Wiel", diagram: "d1" },
+    ],
+    connectoren: [
+      { type: "compositie", bron: "wiel", doel: "auto", eigenschappen: { bronKardinaliteit: "4" } },
+      { type: "associatie", bron: "wiel", doel: "auto", naam: "reserve", eigenschappen: { aggregatie: "gedeeld" } },
+      { type: "samenstelling", bron: "wiel", doel: "auto" },
+    ],
+  }, [uml], []);
+  assert.deepEqual(r.connectoren.map((c) => [c.type, c.data]), [
+    ["associatie", { bronKardinaliteit: "4", aggregatie: "samengesteld" }],
+    ["associatie", { aggregatie: "gedeeld" }],
+  ]);
+  assert.match(r.problemen.join(" | "), /Relatietype "samenstelling" bestaat niet/);
+});

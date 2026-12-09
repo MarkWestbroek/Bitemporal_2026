@@ -24,10 +24,26 @@
  * knikken in omgekeerde volgorde, vaste zijden (sourceHandle ↔ targetHandle), labelverschuivingen
  * per zijde en de boomstijl (ouder aan het doel).
  *
+ * **De ruit als eigenschap (3.0.0, 09-12-2026; besluit Mark 08-12).** Aggregatie en compositie zijn
+ * geen eigen elementtypen meer: het is de associatie met de eigenschap `aggregatie` (gedeeld of
+ * samengesteld), zoals UML (`Property.aggregation`), als elementsubtype in het M3. Omzetten is
+ * daarmee een eigenschap wijzigen, geen typewisseling. De migratie zet een oud type om naar
+ * `associatie` met die eigenschap, ná het omdraaien van de oude richting; het oude type-id is het
+ * kenmerk, dus ze is vanzelf idempotent. Het merkteken `geheelAanDoel` vervalt daarbij: een
+ * associatie met een ruit heeft het geheel altijd aan het doel. Niet via `hernoemdeTypen`: dat
+ * draait vóór de migratie en zou wegnemen of het een aggregatie of een compositie was.
+ *
  * Zuiver: geen stores, geen React.
  */
 
+/** De elementtypen van vóór 3.0.0; sindsdien is het `associatie` met de eigenschap `aggregatie`. */
 export const GEHEEL_DEEL_TYPEN = Object.freeze(["aggregatie", "compositie"]);
+
+/** Oud elementtype (en id van het elementsubtype) → de waarde van de eigenschap `aggregatie`. */
+export const AGGREGATIE_WAARDE = Object.freeze({ aggregatie: "gedeeld", compositie: "samengesteld" });
+
+/** Is dit een associatie met een ruit (3.0.0)? @param {any} el */
+export const heeftRuit = (el) => el?.elementType === "associatie" && Object.values(AGGREGATIE_WAARDE).includes(el?.data?.aggregatie);
 
 /** @param {any} el */
 export const isGeheelDeel = (el) => !!el && GEHEEL_DEEL_TYPEN.includes(el.elementType) && !!el.source && !!el.target;
@@ -88,18 +104,30 @@ export function draaiOm(el) {
 }
 
 /**
- * De migratie (hook migreerModel): alle aggregaties en composities zonder merkteken omdraaien,
- * en hun lijnen op elk diagram spiegelen. Geeft null als er niets te doen is.
+ * Een aggregatie of compositie van vóór 3.0.0 (al in de nieuwe richting) als associatie met de
+ * eigenschap `aggregatie`. Het merkteken vervalt.
+ * @param {any} el
+ */
+export function naarAssociatie(el) {
+  const { geheelAanDoel: _merk, ...rest } = el;
+  return { ...rest, elementType: "associatie", data: { ...(el.data || {}), aggregatie: AGGREGATIE_WAARDE[el.elementType] } };
+}
+
+/**
+ * De migratie (hook migreerModel): alle aggregaties en composities zonder merkteken omdraaien
+ * en hun lijnen op elk diagram spiegelen (2.0.0), en daarna elk oud type omzetten naar een
+ * associatie met de eigenschap `aggregatie` (3.0.0). Geeft null als er niets te doen is.
  * @param {{elements?: Record<string, any>, diagrams?: Record<string, any>}} state
  * @returns {{elements: Record<string, any>, diagrams?: Record<string, any>}|null}
  */
 export function migreerGeheelDeel(state) {
   const elements = state?.elements || {};
-  const oud = Object.values(elements).filter(isOudeRichting);
-  if (!oud.length) return null;
+  const oudType = Object.values(elements).filter(isGeheelDeel);
+  if (!oudType.length) return null;
+  const oud = oudType.filter(isOudeRichting);
   const ids = new Set(oud.map((e) => e.id));
   const nieuweElementen = { ...elements };
-  for (const el of oud) nieuweElementen[el.id] = draaiOm(el);
+  for (const el of oudType) nieuweElementen[el.id] = naarAssociatie(isOudeRichting(el) ? draaiOm(el) : el);
   /** @type {Record<string, any>|undefined} */
   let diagrams;
   for (const [did, d] of Object.entries(state?.diagrams || {})) {
@@ -114,12 +142,59 @@ export function migreerGeheelDeel(state) {
 }
 
 /**
- * De hook nieuwElement: een aggregatie/compositie die via een handeling binnenkomt (toevoegen,
- * type wisselen) is in de nieuwe richting gemaakt en krijgt het merkteken.
+ * De hook nieuwElement: een aggregatie/compositie die nog met het oude type via een handeling
+ * binnenkomt (een lezer, plakken, een plan) is in de nieuwe richting gemaakt en wordt meteen een
+ * associatie met de eigenschap.
  * @param {any} el
  */
 export function nieuwGeheelDeel(el) {
-  return isOudeRichting(el) ? { ...el, geheelAanDoel: true } : el;
+  return isGeheelDeel(el) ? naarAssociatie(el) : el;
+}
+
+/**
+ * Bovengrens van een kardinaliteit ("0..1" → 1, "*" → Infinity), of null als ze er niet is.
+ * @param {any} tekst
+ */
+function bovengrens(tekst) {
+  const t = String(tekst ?? "").trim();
+  if (!t) return null;
+  const laatste = t.split("..").pop().trim();
+  if (laatste === "*" || laatste.toLowerCase() === "n") return Infinity;
+  const n = Number(laatste);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * De hook valideer van de associatie (waarschuwingen, een import mag het overtreden):
+ *  - een compositie met meer dan één geheel per deel (UML 2.5.1 §9.9.17, multiplicity_of_composite:
+ *    de kardinaliteit aan de kant van het geheel is hooguit 1);
+ *  - een associatie die zichzelf als uiteinde heeft, direct of via een keten van associaties
+ *    (UML 2.5.1 §11.8.2, cannot_be_defined).
+ * @param {any} el @param {{elements?: Record<string, any>}} [context]
+ * @returns {{niveau: string, tekst: string}[]}
+ */
+export function valideerAssociatie(el, { elements = {} } = {}) {
+  const uit = [];
+  if (el?.data?.aggregatie === AGGREGATIE_WAARDE.compositie) {
+    const max = bovengrens(el.data.doelKardinaliteit);
+    if (max !== null && max > 1) uit.push({ niveau: "waarschuwing", tekst: `Compositie: een deel hoort bij hooguit één geheel, maar de kardinaliteit bij het geheel (doel) is ${el.data.doelKardinaliteit}.` });
+  }
+  const isConn = (id) => !!(elements[id]?.source && elements[id]?.target);
+  const bereikt = (id, gezien = new Set()) => {
+    if (id === el?.id) return true;
+    if (gezien.has(id) || !isConn(id)) return false;
+    gezien.add(id);
+    return bereikt(elements[id].source, gezien) || bereikt(elements[id].target, gezien);
+  };
+  if (el?.source && el?.target && (bereikt(el.source) || bereikt(el.target))) {
+    uit.push({ niveau: "waarschuwing", tekst: "Deze associatie heeft zichzelf als uiteinde (direct of via een andere associatie). Dat mag niet in UML." });
+  }
+  return uit;
+}
+
+/** Tel wat de migratie zou omzetten naar een associatie (droge run). @param {{elements?: Record<string, any>}} state */
+export function telOudType(state) {
+  return Object.values(state?.elements || {}).filter(isGeheelDeel).length;
 }
 
 /** Tel wat de migratie zou omdraaien (droge run, per profielinhoud). @param {{elements?: Record<string, any>}} state */

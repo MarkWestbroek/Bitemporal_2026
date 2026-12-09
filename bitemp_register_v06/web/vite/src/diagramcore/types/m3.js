@@ -173,7 +173,33 @@ export const M3_KLASSEN = [
       e("edgePresentatie", "EdgePresentatie"),
       deel("properties", "PropertyType"),
       deel("compartments", "CompartmentType", "0..9"),
+      deel("subtypes", "ElementSubtype"),
       e("hooks", "Hook", "*"),
+    ],
+  },
+  {
+    // Elementsubtype (besluit Mark 08-12-2026): een verbijzondering van een elementtype die geen
+    // eigen type is. Eén eigenschap van het element kiest met haar waarde het elementsubtype; het
+    // noemt alleen wat afwijkt van zijn type. Zie types/subtype.js.
+    naam: "ElementSubtype",
+    pakket: "Definitie",
+    soort: "klasse",
+    typedef: true,
+    eigenschappen: [
+      e("id", "string", "1"),
+      e("property", "string", "1", { uitleg: "De key van de eigenschap (PropertyType) van het type waarop gekozen wordt. Alle elementsubtypen van één type noemen dezelfde." }),
+      e("value", "string", "1", { uitleg: "De waarde van die eigenschap die dit elementsubtype kiest. Geen waarde is het type zelf." }),
+      e("inPalet", "boolean", "0..1", { uitleg: "Een eigen knop in de taakbalk. Standaard niet: je maakt het type en kiest daarna de waarde." }),
+      e("label", "string"),
+      e("kort", "string"),
+      e("icoon", "string"),
+      e("omschrijving", "string"),
+      e("stereotype", "string"),
+      e("kleur", "string"),
+      e("taakbalkGroep", "string"),
+      e("edgePresentatie", "EdgePresentatie"),
+      e("aard", "Aard"),
+      e("ouderAanDoel", "boolean"),
     ],
   },
   {
@@ -316,8 +342,8 @@ export const M3_KLASSEN = [
     pakket: "Definitie",
     soort: "datatype",
     typedef: false,
-    uitleg: "Eén connectortype dat de ouder-kindrelatie in de elementenboom vormt (DiagramType.hierarchie); `omgekeerd` als de pijl naar de ouder wijst. Een kale id is een stap zonder omkering.",
-    eigenschappen: [e("type", "ElementType", "1"), e("omgekeerd", "boolean")],
+    uitleg: "Eén connectortype dat de ouder-kindrelatie in de elementenboom vormt (DiagramType.hierarchie); `omgekeerd` als de pijl naar de ouder wijst. Een kale id is een stap zonder omkering. `subtype` beperkt de stap tot één elementsubtype van dat type (puur-uml: de associatie met een dichte ruit); de voorwaarde op de eigenschap leidt de motor daar bij registratie uit af en hoort niet bij de definitie.",
+    eigenschappen: [e("type", "ElementType", "1"), e("omgekeerd", "boolean"), e("subtype", "string", "0..1", { uitleg: "Het id van een ElementSubtype van `type`." })],
   },
   {
     naam: "Facet",
