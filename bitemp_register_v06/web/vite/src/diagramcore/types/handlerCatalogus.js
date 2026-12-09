@@ -79,7 +79,7 @@ registreerHandlerInfo("hook", "naVerbinden", {
 registreerHandlerInfo("hook", "naPlaatsen", {
   naam: "Na plaatsen",
   beschrijving:
-    "Wordt aangeroepen zodra een nieuw element op het canvas is gezet (taakbalk, of een sleep naar een lege plek): (element, {s: store-state, diagramId, positie}) — positie = de linkerbovenhoek op het diagram. Het elementtype mag het afmaken: delen erbij zetten (de pootjes van een onderdeel in een schakeling), het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één undo-stap met het plaatsen. Niet bij plakken, laden of een plan.",
+    "Wordt aangeroepen zodra een nieuw element op het canvas is gezet (taakbalk, of een sleep naar een lege plek): (element, {s: store-state, diagramId, positie, klik}) — positie = de linkerbovenhoek op het diagram; klik = de plek waar geklikt is bij DiagramType.plaatsen 'klik' (het midden van het standaardvak), anders null. Het elementtype mag het afmaken: delen erbij zetten (de pootjes van een onderdeel in een schakeling), het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één undo-stap met het plaatsen. Niet bij plakken, laden of een plan.",
 });
 registreerHandlerInfo("hook", "naVerbindenMetLijn", {
   naam: "Na verbinden met een lijn",

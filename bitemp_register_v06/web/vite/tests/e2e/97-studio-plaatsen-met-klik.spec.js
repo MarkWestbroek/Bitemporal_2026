@@ -17,12 +17,19 @@ test("plaatsen met een klik: het element komt op de aangeklikte plek; Escape bre
     dt.plaatsen = "klik";
     window.__plaatsLog = [];
     const klasse = dt.elementTypes.find((t) => t.id === "klasse");
-    klasse.hooks = { ...(klasse.hooks || {}), naPlaatsen: (el, { positie }) => window.__plaatsLog.push(positie) };
+    klasse.hooks = { ...(klasse.hooks || {}), naPlaatsen: (el, { positie, klik }) => window.__plaatsLog.push({ positie, klik }) };
   }, PUUR_UML);
   await zetModel(page, { profielId: P, diagramId: "d_p", diagramNaam: "Plaatsen", elementen: [] });
   const knop = page.locator(".dc-taakbalk-knop", { hasText: /^\s*KL\s*$/ }).first();
   const aantal = () => inStore(page, P, "return store.getState().diagrams.d_p.nodes.length;");
   const canvas = page.locator(".dc-canvas");
+
+  // Ook de knop in de hint van een leeg diagram kiest het gereedschap en plaatst niet direct.
+  await page.locator(".studio-hint__knop", { hasText: "+ Klasse" }).first().click();
+  await expect(canvas).toHaveClass(/dc-plaatsmodus/);
+  expect(await aantal()).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(canvas).not.toHaveClass(/dc-plaatsmodus/);
 
   // De knop plaatst nog niets: hij kiest het gereedschap.
   await knop.click();
@@ -49,7 +56,10 @@ test("plaatsen met een klik: het element komt op de aangeklikte plek; Escape bre
   const log = await page.evaluate(() => window.__plaatsLog);
   expect(log).toHaveLength(1);
   const pos = await inStore(page, P, "return store.getState().diagrams.d_p.nodes[0].position;");
-  expect(log[0]).toEqual(pos);
+  expect(log[0].positie).toEqual(pos);
+  // En de klik zelf: het midden van het standaardvak (180 × 100), los van het raster.
+  expect(Math.abs(log[0].klik.x - (pos.x + 90))).toBeLessThanOrEqual(16);
+  expect(Math.abs(log[0].klik.y - (pos.y + 50))).toBeLessThanOrEqual(16);
 
   // Een volgende klik op het canvas plaatst niets meer.
   await page.mouse.click(klik.x + 300, klik.y);

@@ -10,6 +10,7 @@
  * De id volgt uit waar de code staat, bij de registratie van het profiel:
  *
  *   <profiel>:<elementtype>.hooks.<soort>     een hook op een elementtype
+ *   <profiel>:<elementtype>.acties.<actie>    wat een handeling van een elementtype doet (`doe`)
  *   <profiel>:hooks.<soort>                   een hook op het profiel (migreerModel, …)
  *   <profiel>:referenceResolvers.<type>       een reference-resolver
  *   <profiel>:layouts.<layout>                een eigen layout (een object met code)
@@ -56,6 +57,7 @@ export function meldCodeAan(dt) {
   for (const [soort, fn] of Object.entries(dt.hooks || {})) registreerCode(`${dt.id}:hooks.${soort}`, fn);
   for (const et of dt.elementTypes || []) {
     for (const [soort, fn] of Object.entries(et?.hooks || {})) registreerCode(`${dt.id}:${et.id}.hooks.${soort}`, fn);
+    for (const actie of et?.acties || []) if (actie?.id && typeof actie.doe === "function") registreerCode(`${dt.id}:${et.id}.acties.${actie.id}`, actie.doe);
   }
   for (const [type, resolver] of Object.entries(dt.referenceResolvers || {})) registreerCode(`${dt.id}:referenceResolvers.${type}`, resolver);
   for (const layout of dt.layouts || []) if (isEigenLayout(layout) && layout.id) registreerCode(`${dt.id}:layouts.${layout.id}`, layout);

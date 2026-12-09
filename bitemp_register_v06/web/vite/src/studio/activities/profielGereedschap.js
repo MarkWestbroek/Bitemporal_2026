@@ -83,7 +83,7 @@ function code(ref, wie) {
  *
  * - hooks (op een elementtype en op het profiel): een id uit HOOK_CATALOGUS, of een code-id
  *   (`diagramcore/types/codeRegister.js`, code op id: PROF-1);
- * - referenceResolvers en eigen layouts: een code-id.
+ * - referenceResolvers, eigen layouts en `doe` van een handeling (ElementType.acties): een code-id.
  * Een functie of object dat er al staat, blijft staan.
  *
  * @param {Object} kern - JSON-descriptor (elementTypes[].hooks: Record<string,string>)
@@ -91,10 +91,15 @@ function code(ref, wie) {
  */
 export function vertaalHooks(kern) {
   const elementTypes = (kern.elementTypes || []).map((et) => {
-    if (!et?.hooks) return et;
-    const hooks = {};
-    for (const [soort, ref] of Object.entries(et.hooks)) hooks[soort] = hookCode(soort, ref, `ElementType "${et.id}"`);
-    return { ...et, hooks };
+    if (!et?.hooks && !et?.acties) return et;
+    const uit = { ...et };
+    if (et.hooks) {
+      uit.hooks = {};
+      for (const [soort, ref] of Object.entries(et.hooks)) uit.hooks[soort] = hookCode(soort, ref, `ElementType "${et.id}"`);
+    }
+    // Handelingen: `doe` is een code-id (codeRegister.js) of al de functie zelf.
+    if (Array.isArray(et.acties)) uit.acties = et.acties.map((a) => ({ ...a, doe: code(a.doe, `ElementType "${et.id}", handeling ${a.id}`) }));
+    return uit;
   });
   const uit = { ...kern, elementTypes };
   if (kern.hooks) {

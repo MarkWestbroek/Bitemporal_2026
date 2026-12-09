@@ -8,6 +8,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Projectboom: Alles openen en Alles sluiten** (09-12, Mark). Rechtsklik op een map: de map met al zijn submappen
+  gaat in één keer open of dicht. e2e `99-studio-boom-alles-openen-sluiten.spec.js`.
 - **Motor: twee hooks voor het tekenen van schakelingen** (09-12, Mark, via M2-ELECTRONICA). `naPlaatsen` op het
   elementtype: een nieuw element op het canvas (taakbalk, of een sleep naar een lege plek) afmaken, bijvoorbeeld met
   zijn delen, in één undo-stap met het plaatsen. `naVerbindenMetLijn` op het diagramtype: een verbindsleep die op een
@@ -39,6 +41,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
     `97-studio-plaatsen-met-klik`, `98-studio-lijn-tekenen-hoeken`.
 
 ### Opgelost
+- **Motor: nawerk op het tekenen van schakelingen** (09-12, uit de test van M2-ELECTRONICA). Handelingen van een
+  elementtype (`acties`) reizen mee in het Profiel-ontwerp en het sidecar-project: `doe` is code op id
+  (`<profiel>:<elementtype>.acties.<actie>`), zoals de hooks. `naPlaatsen` krijgt bij plaatsen met een klik ook
+  `klik`, de plek van de klik zelf. De knoppen in de hint van een leeg diagram kiezen bij plaatsen met een klik
+  het gereedschap, in plaats van direct te plaatsen.
+- **BPMN-import: lijnen kwamen scheef op een gateway of event** (09-12, Mark). Een gateway of event uit een
+  BPMN-bestand kwam met zijn linkerbovenhoek op de hoek van het bronvak (BPMNDI: 50 en 36), terwijl de Studio de
+  figuur kleiner tekent (34 en 30). De knikpunten uit het bestand richtten daardoor naast het midden. De lezer zet
+  de figuur nu midden in het bronvak en de schrijver legt het BPMNDI-vak er weer omheen, zodat een rondreis niets
+  verschuift. Een al geïmporteerd diagram verandert niet: importeer het opnieuw, of schuif de gateways recht.
 - **Ctrl+Delete sloeg de opruiming van het profiel over** (09-12, Mark via M2-ELECTRONICA). De sneltoets
   "Verwijderen uit model" riep `hooks.naVerwijderen` niet aan (de knop in de inspector wel): de pootjes van een
   weerstand bleven als wezen staan. Nu dezelfde weg, de hele selectie in één undo-stap.

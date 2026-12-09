@@ -132,7 +132,8 @@ test("zonder pools: lanes, een notitie en een boundary event in één proces; ee
   assert.match(xml, /<bpmn:boundaryEvent id="te-laat" name="Te laat" attachedToRef="behandelen">\s*<bpmn:outgoing>flow-2<\/bpmn:outgoing>/);
   assert.doesNotMatch(xml, /cancelActivity/, "onderbrekend is de standaard");
   assert.match(xml, /<bpmn:text>Let op &lt;dit&gt;<\/bpmn:text>/);
-  assert.match(xml, /<bpmndi:BPMNShape id="te-laat_di" bpmnElement="te-laat"><dc:Bounds x="210" y="122" width="36" height="36" \/>/);
+  // Gastheer op 140,60 plus 70,62; het BPMNDI-vak (36) ligt met zijn midden op de figuur (26): 5 terug.
+  assert.match(xml, /<bpmndi:BPMNShape id="te-laat_di" bpmnElement="te-laat"><dc:Bounds x="205" y="117" width="36" height="36" \/>/);
   assert.deepEqual(diagnostics.map((d) => d.sourceId).sort(), ["los", "mf"]);
 });
 

@@ -55,3 +55,19 @@ test("vertaalHooks: een code-id wordt de code; de catalogus gaat voor; onbekend 
   assert.throws(() => vertaalHooks({ id: "k", elementTypes: [], layouts: ["bestaat:niet"] }), /onbekende code-id "bestaat:niet"/);
   assert.throws(() => vertaalHooks({ id: "k", elementTypes: [{ id: "q", hooks: { edgeLabels: "bestaat:niet" } }] }), /onbekende edgeLabels-hook "bestaat:niet"/);
 });
+
+test("handelingen (ElementType.acties): `doe` reist op id mee en komt als dezelfde code terug", async () => {
+  const { naarData, uitData } = await import("../../studio/activities/ontwerptaal.js");
+  const draai = () => {};
+  const et = { id: "onderdeel", label: "Onderdeel", acties: [{ id: "draai", label: "Kwartslag draaien", toets: "R", doe: draai }] };
+  meldCodeAan({ id: "proef-acties", elementTypes: [et] });
+  assert.equal(codeIdVan(draai), "proef-acties:onderdeel.acties.draai");
+  // Naar het ontwerp: gegevens plus de code-id; een handeling zonder aangemelde code vervalt.
+  const data = naarData("elementDef", { ...et, acties: [...et.acties, { id: "los", label: "Los", doe: () => {} }] });
+  assert.deepEqual(data["m3:acties"], [{ id: "draai", label: "Kwartslag draaien", toets: "R", doe: "proef-acties:onderdeel.acties.draai" }]);
+  // En terug: vertaalHooks zet de id om in de code; een onbekende id is een fout.
+  const terug = vertaalHooks({ id: "proef-acties", elementTypes: [{ id: "onderdeel", ...uitData("elementDef", data) }] });
+  assert.equal(terug.elementTypes[0].acties[0].doe, draai);
+  assert.equal(terug.elementTypes[0].acties[0].toets, "R");
+  assert.throws(() => vertaalHooks({ id: "x", elementTypes: [{ id: "a", acties: [{ id: "weg", label: "Weg", doe: "bestaat:niet" }] }] }), /onbekende code-id/);
+});
