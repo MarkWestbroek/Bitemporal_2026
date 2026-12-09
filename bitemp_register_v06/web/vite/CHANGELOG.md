@@ -11,6 +11,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Elementsubtype** (09-12, M2 en M3-MOF; besluiten Mark 08-12): een elementtype kan verbijzonderingen hebben die
   geen eigen type zijn; één eigenschap kiest. Een elementsubtype kan een eigen knop in de taakbalk hebben.
   Profiel-ontwerp 1.5.0.
+- **Import uit Bizzdesign Enterprise Studio: UML** (08-12, Mark): een modelpakket (`.xma`, of `.xmam`
+  met de metamodellen) is te lezen in het UML-profiel via *Importeer … Bizzdesign*. Klassen, attributen,
+  enumeraties, packages en relaties komen over, met de diagrammen zoals ze getekend waren (posities,
+  maten, knikpunten, aanhechtpunten, kleuren, notities). Een associatieklasse wordt één associatie met
+  attributen, getekend als box aan een stippellijn. Een heel pakket omzetten naar een project met de mappen van
+  Bizzdesign kan met `scripts/importeer-xma.mjs`. ArchiMate en BPMN uit hetzelfde pakket volgen;
+  terugschrijven naar Bizzdesign kan nog niet. Zie `docs/BIZZDESIGN.md`.
 
 ### Gewijzigd
 - **UML: de associatie is een soort klasse, en de ruit is een eigenschap** (puur-uml 3.0.0). Een associatie kan
@@ -21,6 +28,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   associatie(klasse) vastzitten (Mark 09-12). Interface, enumeratie en datatype hebben het vinkje *abstract*. **Bestaande
   modellen worden bij het laden omgezet**; wie een oudere Studio open heeft staan, ziet een omgezette lijn tot het
   verversen zonder ruit.
+
+### Opgelost
+- **Ruit bij een knik op de rand** (08-12): in de SVG-tekenaar (render, exports) verdween de ruit van
+  een compositie of aggregatie als het eerste knikpunt precies op de rand van het element lag (een
+  aanhechtpunt uit een import). De richting komt nu van het eerste punt dat niet samenvalt
+  (`tekenaar/lijnen.js`). Het canvas had dit niet.
 
 ## [studio/v0.59.0] — 2026-12-08
 ### Toegevoegd

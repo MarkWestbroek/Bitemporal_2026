@@ -208,8 +208,11 @@ function ruitPolygon(d, open, kleur, vulling, aanEinde = false) {
   const pts = aanEinde ? [...alle].reverse() : alle;
   if (pts.length < 2) return null;
   const p0 = pts[0];
-  const naar = pts[1];
-  const l = Math.hypot(naar.x - p0.x, naar.y - p0.y) || 1;
+  // Het eerste punt dat niet op p0 ligt: een knik precies op de rand (een aanhechtpunt uit een
+  // import) valt samen met het uiteinde, en uit een stuk van lengte nul volgt geen richting.
+  const naar = pts.slice(1).find((q) => Math.hypot(q.x - p0.x, q.y - p0.y) > 0.5);
+  if (!naar) return null;
+  const l = Math.hypot(naar.x - p0.x, naar.y - p0.y);
   const u = { x: (naar.x - p0.x) / l, y: (naar.y - p0.y) / l };
   const n = { x: -u.y * (RUIT_BREEDTE / 2), y: u.x * (RUIT_BREEDTE / 2) };
   const pm = { x: p0.x + u.x * (RUIT_LENGTE / 2), y: p0.y + u.y * (RUIT_LENGTE / 2) };

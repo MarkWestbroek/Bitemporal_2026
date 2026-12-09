@@ -27,6 +27,7 @@ stand van het moment waarop ze geschreven zijn.
 | [IDE](IDE.md), [IDE_IMPORT_EXPORT](IDE_IMPORT_EXPORT.md), [ide-diagram-positie-sync](ide-diagram-positie-sync.md) | modelbestanden, import en export |
 | [TRANSFORMATIES](TRANSFORMATIES.md) | afbeeldingen tussen modeltalen |
 | [PROFIELEN-EA-AANVULLING](PROFIELEN-EA-AANVULLING.md), [PROFIELEDITOR-GAP](PROFIELEDITOR-GAP.md) | modeltalen en de profiel-editor |
+| [BIZZDESIGN](BIZZDESIGN.md) | import uit (en later export naar) Bizzdesign Enterprise Studio: het `.xma`-formaat, wat overkomt, het vervolg |
 | [STUDIO-05-diagramcore-plan](STUDIO-05-diagramcore-plan.md), [STUDIO-05-gedragsdiagrammen](STUDIO-05-gedragsdiagrammen.md), [STUDIO-05-mim-verkenning](STUDIO-05-mim-verkenning.md), [STUDIO-05-verslag](STUDIO-05-verslag.md), [STUDIO-05-vormgeving-handover](STUDIO-05-vormgeving-handover.md), [STUDIO-05-iconen-ronde2-antwoord](STUDIO-05-iconen-ronde2-antwoord.md) | de opbouw van de diagrammotor (reeks STUDIO-05) |
 | [FORMULIERDEFINITIES](FORMULIERDEFINITIES.md), [PUBLICATIE_TEMPLATES](PUBLICATIE_TEMPLATES.md) | formulieren, lijsten en weergaven |
 | [inhoud-editor-handleiding](inhoud-editor-handleiding.md), [inhoud-editor-technisch](inhoud-editor-technisch.md) | registerinhoud bewerken |

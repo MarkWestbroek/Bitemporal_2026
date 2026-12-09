@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Verzonnen voorbeeld in het formaat van Bizzdesign Enterprise Studio (.xmam), voor de tests
+     van xmaLezer.js en xmaNaarPuurUml.js. Geen gegevens uit een echt modelpakket. -->
+<MM_Document version="2.0" format="XML" includeMetaModels="true" xmlns:builtins="http://www.bizzdesign.com/metamodels/builtins" xmlns:Base="http://www.bizzdesign.com/metamodels/Base" xmlns:MM_ModelPackage="http://www.bizzdesign.com/metamodels/MM_ModelPackage" xmlns:BPMN="http://www.bizzdesign.com/metamodels/BPMN" xmlns:MM_Diagram="http://www.bizzdesign.com/metamodels/MM_Diagram" xmlns:UML="http://www.bizzdesign.com/metamodels/UML">
+<MM_StorageUnit>
+<builtins:MM_MetaModel id="0" nm="UML">
+<builtins:MM_Types name="types" id="1">
+<builtins:MM_ClassType id="2" nm="UML_Class" hint="a &gt; b en een > los">
+<Base:MM_ResourceAnnotation id="3" nm="icon"><bytes name="data" mimeType="image/png" size="12"><data encoding="base64">iVBORw0KGgoAAAANSUhEUg==</data></bytes></Base:MM_ResourceAnnotation>
+</builtins:MM_ClassType>
+</builtins:MM_Types>
+</builtins:MM_MetaModel>
+<MM_ModelPackage:MM_ModelPackage id="100">
+<nm>Bibliotheek &amp; Co</nm>
+<MM_ModelPackage:MM_Folders name="folders" id="101">
+<MM_ModelPackage:MM_Folder id="102">
+<nm>Architectuur</nm>
+<MM_ModelPackage:MM_Folders name="folders" id="103" />
+<MM_ModelPackage:MM_Models name="models" id="104">
+<UML:UMLMM_Model id="200">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Gegevensmodel</MM_Value>
+</MM_ProfileValues>
+<MM_ModelPackage:MM_Modules name="modules" id="201">
+<MM_ModelPackage:MM_Module id="210" nm="GraphicalModule" metaModel="MM_Diagram">
+<MM_Diagram:MM_Diagram name="root" id="211">
+<MM_Diagram:MM_Node name="mm_canvas" id="600" mm_graphicType="5" mm_concept="Canvas" mm_semanticObject="400">
+<MM_Diagram:MM_Graphics name="mm_graphics" id="601">
+<MM_Diagram:MM_Node id="610" mm_graphicType="5" mm_concept="UML_Package" mm_semanticObject="510">
+<MM_Diagram:MM_Graphics name="mm_graphics" id="611">
+<MM_Diagram:MM_Node id="612" mm_graphicType="5" mm_concept="UML_Class" mm_semanticObject="511">
+<MM_Diagram:MM_Graphics name="mm_graphics" id="613">
+<MM_Diagram:MM_Node id="614" mm_graphicType="3" mm_concept="UML_Attribute" mm_semanticObject="512">
+<MM_Rect name="mm_rect" x="100" y="70" w="200" h="60" />
+</MM_Diagram:MM_Node>
+</MM_Diagram:MM_Graphics>
+<MM_Diagram:MM_Colors name="mm_fillColors" id="615">
+<MM_Diagram:MM_Color id="616" mm_r="255" mm_g="128" mm_b="0" />
+</MM_Diagram:MM_Colors>
+<MM_Rect name="mm_rect" x="40" y="100" w="400" h="180" />
+</MM_Diagram:MM_Node>
+</MM_Diagram:MM_Graphics>
+<MM_Rect name="mm_rect" x="100" y="200" w="600" h="400" />
+</MM_Diagram:MM_Node>
+<MM_Diagram:MM_Node id="620" mm_graphicType="5" mm_concept="UML_Class" mm_semanticObject="520">
+<MM_Rect name="mm_rect" x="1000" y="300" w="400" h="180" />
+</MM_Diagram:MM_Node>
+<MM_Diagram:MM_Node id="625" mm_graphicType="5" mm_concept="UML_Class" mm_semanticObject="525">
+<MM_Rect name="mm_rect" x="1000" y="800" w="400" h="180" />
+</MM_Diagram:MM_Node>
+<MM_Diagram:MM_Node id="626" mm_graphicType="5" mm_concept="UML_Enumeration" mm_semanticObject="526">
+<MM_Rect name="mm_rect" x="1600" y="300" w="400" h="180" />
+</MM_Diagram:MM_Node>
+<MM_Diagram:MM_DirectedRel id="630" mm_from="612" mm_to="620" mm_fromx="200" mm_fromy="90" mm_tox="200" mm_toy="90" mm_graphicType="7" mm_concept="UML_Association" mm_semanticObject="530">
+<MM_Diagram:MM_MultiLine name="mm_line" id="631">
+<MM_Diagram:MM_Point id="632" mm_x="800" mm_y="390" />
+<MM_Diagram:MM_Point id="633" mm_x="800" mm_y="200" />
+</MM_Diagram:MM_MultiLine>
+</MM_Diagram:MM_DirectedRel>
+<MM_Diagram:MM_DirectedRel id="635" mm_from="625" mm_to="620" mm_graphicType="7" mm_concept="UML_Generalization" mm_semanticObject="535" />
+<MM_Diagram:MM_DirectedRel id="656" mm_from="655" mm_to="650" mm_tox="200" mm_toy="0" mm_fromLineSegment="0" mm_fromLineSegmentPercentage="0.5" mm_graphicType="7" mm_concept="UML_AssociationClass" mm_semanticObject="547" />
+<MM_Diagram:MM_DirectedRel id="655" mm_from="625" mm_to="612" mm_fromx="0" mm_fromy="90" mm_tox="200" mm_toy="180" mm_graphicType="7" mm_concept="UML_Association" mm_semanticObject="546" />
+<MM_Diagram:MM_Node id="650" mm_graphicType="5" mm_concept="UML_Class" mm_semanticObject="545">
+<MM_Rect name="mm_rect" x="200" y="800" w="400" h="180" />
+</MM_Diagram:MM_Node>
+<MM_Diagram:MM_Node id="640" mm_graphicType="5" mm_concept="ViewGraphic" mm_symbolName="dogear" mm_semanticObject="540">
+<MM_Diagram:MM_Colors name="mm_fillColors" id="641">
+<MM_Diagram:MM_Color id="642" mm_r="255" mm_g="255" mm_b="200" />
+</MM_Diagram:MM_Colors>
+<MM_Rect name="mm_rect" x="100" y="20" w="560" h="120" />
+</MM_Diagram:MM_Node>
+</MM_Diagram:MM_Graphics>
+<MM_Rect name="mm_rect" x="0" y="0" w="2147483647" h="2147483647" />
+</MM_Diagram:MM_Node>
+</MM_Diagram:MM_Diagram>
+<Any name="tag"><Objectref value="400" /></Any>
+</MM_ModelPackage:MM_Module>
+<MM_ModelPackage:MM_Module id="220" nm="SemanticModule" metaModel="UML">
+<UML:UMLComponent name="root" id="221">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Empty model</MM_Value>
+</MM_ProfileValues>
+<UML:AbstractSchemes name="schemes" id="222">
+<UML:UML_ElementsScheme id="300">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Model</MM_Value>
+</MM_ProfileValues>
+<UML:UML_PackageableElements name="packageableElement" id="301">
+<UML:UML_Package id="310">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Collectie</MM_Value>
+</MM_ProfileValues>
+<UML:UML_Packages name="nestedPackage" id="311" />
+<UML:UML_PackageableElements name="packagedElement" id="312">
+<UML:UML_Class id="320">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Boek</MM_Value>
+<MM_Value name="doc" type="rtf" xml:lang="en">{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fscript Arial;}}
+\viewkind4\uc1\pard\f0\fs20 Een uitgave met \'e9\'e9n titel.\par
+Tweede regel.\par
+}</MM_Value>
+</MM_ProfileValues>
+<UML:UML_Operations name="ownedOperation" id="321">
+<UML:UML_Operation id="322">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">leen uit</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Operation>
+</UML:UML_Operations>
+<UML:UML_Attributes name="ownedAttribute" id="323">
+<UML:UML_Attribute id="324">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">titel</MM_Value>
+<MM_Value name="visibility" type="UML_VisibilityKind">private</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Attribute>
+<UML:UML_Attribute id="325">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">genre</MM_Value>
+<MM_Value name="ttype" type="UML_Type">350</MM_Value>
+<MM_Value name="isDerived" type="boolean">true</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Attribute>
+</UML:UML_Attributes>
+</UML:UML_Class>
+</UML:UML_PackageableElements>
+</UML:UML_Package>
+<UML:UML_Class id="330">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Exemplaar</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Class>
+<UML:UML_Class id="335">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Luisterboek</MM_Value>
+<MM_Value name="isAbstract" type="boolean">true</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Class>
+<UML:UML_Class id="340">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Uitlening</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Class>
+<UML:UML_Class id="345">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Bewerking</MM_Value>
+</MM_ProfileValues>
+<UML:UML_Attributes name="ownedAttribute" id="346">
+<UML:UML_Attribute id="347">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">voorlezer</MM_Value>
+</MM_ProfileValues>
+</UML:UML_Attribute>
+</UML:UML_Attributes>
+</UML:UML_Class>
+<UML:UML_Enumeration id="350">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Genre</MM_Value>
+</MM_ProfileValues>
+<UML:UML_EnumerationLiterals name="ownedLiteral" id="351">
+<UML:UML_EnumerationLiteral id="352">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">roman</MM_Value>
+</MM_ProfileValues>
+</UML:UML_EnumerationLiteral>
+</UML:UML_EnumerationLiterals>
+</UML:UML_Enumeration>
+<UML:UML_AssociationJunction id="355">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Association junction</MM_Value>
+</MM_ProfileValues>
+</UML:UML_AssociationJunction>
+</UML:UML_PackageableElements>
+<UML:Relations name="relations" id="360">
+<UML:UML_Association id="361" from="320" to="330">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">heeft</MM_Value>
+<MM_Struct name="fromProperty" type="UML_Property">
+<MM_Value name="aggregation" type="UML_AggregationKind">composite</MM_Value>
+<MM_Value name="lower" type="string">1</MM_Value>
+<MM_Value name="upper" type="string">1</MM_Value>
+<MM_Value name="isNavigable" type="boolean">true</MM_Value>
+<MM_Value name="isUnique" type="boolean">true</MM_Value>
+<MM_Value name="nm" type="string" />
+</MM_Struct>
+<MM_Struct name="toProperty" type="UML_Property">
+<MM_Value name="aggregation" type="UML_AggregationKind">none</MM_Value>
+<MM_Value name="lower" type="string">0</MM_Value>
+<MM_Value name="upper" type="string">*</MM_Value>
+<MM_Value name="isNavigable" type="boolean">true</MM_Value>
+<MM_Value name="isOrdered" type="boolean">true</MM_Value>
+<MM_Value name="nm" type="string">exemplaren</MM_Value>
+</MM_Struct>
+</MM_ProfileValues>
+</UML:UML_Association>
+<UML:UML_Generalization id="362" from="335" to="330" />
+<UML:UML_Association id="363" from="335" to="320">
+<MM_ProfileValues>
+<MM_Struct name="fromProperty" type="UML_Property">
+<MM_Value name="aggregation" type="UML_AggregationKind">none</MM_Value>
+<MM_Value name="lower" type="string">0</MM_Value>
+<MM_Value name="upper" type="string">*</MM_Value>
+<MM_Value name="isNavigable" type="boolean">false</MM_Value>
+</MM_Struct>
+<MM_Struct name="toProperty" type="UML_Property">
+<MM_Value name="aggregation" type="UML_AggregationKind">none</MM_Value>
+<MM_Value name="lower" type="string">1</MM_Value>
+<MM_Value name="upper" type="string">1</MM_Value>
+<MM_Value name="isNavigable" type="boolean">true</MM_Value>
+</MM_Struct>
+</MM_ProfileValues>
+</UML:UML_Association>
+<UML:UML_AssociationClass id="364" from="361" to="340" />
+<UML:UML_ElementImport id="365" from="310" to="350" />
+<UML:UML_Dependency id="366" from="340" to="999" />
+<UML:UML_AssociationClass id="367" from="363" to="345" />
+</UML:Relations>
+</UML:UML_ElementsScheme>
+</UML:AbstractSchemes>
+<UML:AbstractViews name="views" id="223" />
+<UML:AbstractFolders name="folders" id="224">
+<UML:AbstractFolder id="225">
+<nm>Views</nm>
+<UML:AbstractSchemes name="schemes" id="226" />
+<UML:AbstractViews name="views" id="227">
+<UML:UML_ClassDiagram id="400">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Overzicht collectie</MM_Value>
+</MM_ProfileValues>
+<UML:ViewGraphics name="viewGraphics" id="401">
+<UML:ViewGraphic id="540">
+<MM_ProfileValues>
+<MM_Value name="formattednm" type="string" xml:lang="en">Let op:
+verzonnen</MM_Value>
+<MM_Value name="nm" type="string" xml:lang="en">Let op: verzonnen</MM_Value>
+</MM_ProfileValues>
+</UML:ViewGraphic>
+</UML:ViewGraphics>
+<UML:RefObjects name="refObjects" id="402">
+<UML:UML_PackageRef id="510" to="310">
+<UML:MM_RefObjects name="childRefObjects" id="403">
+<UML:UML_ClassRef id="511" to="320">
+<UML:MM_RefObjects name="childRefObjects" id="404">
+<UML:UML_AttributeRef id="512" to="324" />
+</UML:MM_RefObjects>
+</UML:UML_ClassRef>
+</UML:MM_RefObjects>
+</UML:UML_PackageRef>
+<UML:UML_ClassRef id="520" to="330" />
+<UML:UML_ClassRef id="525" to="335" />
+<UML:UML_EnumerationRef id="526" to="350" />
+<UML:UML_AssociationRef id="530" to="361" />
+<UML:UML_GeneralizationRef id="535" to="362" />
+<UML:UML_ClassRef id="545" to="345" />
+<UML:UML_AssociationRef id="546" to="363" />
+<UML:UML_AssociationClassRef id="547" to="367" />
+</UML:RefObjects>
+</UML:UML_ClassDiagram>
+<UML:UML_UseCaseDiagram id="410">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Lenen</MM_Value>
+</MM_ProfileValues>
+</UML:UML_UseCaseDiagram>
+</UML:AbstractViews>
+<UML:AbstractFolders name="folders" id="228" />
+</UML:AbstractFolder>
+</UML:AbstractFolders>
+</UML:UMLComponent>
+</MM_ModelPackage:MM_Module>
+</MM_ModelPackage:MM_Modules>
+</UML:UMLMM_Model>
+</MM_ModelPackage:MM_Models>
+</MM_ModelPackage:MM_Folder>
+</MM_ModelPackage:MM_Folders>
+<MM_ModelPackage:MM_Models name="models" id="105">
+<BPMN:BPMNMM_Model id="700">
+<MM_ProfileValues>
+<MM_Value name="nm" type="string" xml:lang="en">Uitleenproces</MM_Value>
+</MM_ProfileValues>
+<MM_ModelPackage:MM_Modules name="modules" id="701">
+<MM_ModelPackage:MM_Module id="702" nm="SemanticModule" metaModel="BPMN">
+<BPMN:BPMN_Task id="703" />
+</MM_ModelPackage:MM_Module>
+</MM_ModelPackage:MM_Modules>
+</BPMN:BPMNMM_Model>
+</MM_ModelPackage:MM_Models>
+<MM_ModelPackage:MM_Users name="users" id="106">
+<MM_ModelPackage:MM_User id="107">
+<nm>iemand@example.org</nm>
+</MM_ModelPackage:MM_User>
+</MM_ModelPackage:MM_Users>
+</MM_ModelPackage:MM_ModelPackage>
+</MM_StorageUnit>
+</MM_Document>

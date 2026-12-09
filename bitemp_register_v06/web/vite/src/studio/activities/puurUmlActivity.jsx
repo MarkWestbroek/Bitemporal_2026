@@ -9,6 +9,8 @@ import { registreerPuurUml, puurUmlDiagramType, maakElement, operatiesVan } from
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
 import { schrijfXmi } from "../../diagramprofielen/ea/schrijfXmi.js";
 import { importeerEaAlsPuurUml } from "../../diagramprofielen/ea/importQea.js";
+import { importeerXmaAlsPuurUml } from "../../diagramprofielen/bizzdesign/importXma.js";
+import { isXmaBestand } from "../../diagramprofielen/bizzdesign/xmaLezer.js";
 
 registreerPuurUml();
 
@@ -45,12 +47,14 @@ export default maakDiagramActiviteit({
     /**
      * Sparx EA → puur-uml, één pakket met deelpakketten: een repository (.qea = SQLite) of EA's
      * XMI 1.1-export (.xml/.xmi, sinds 07-12; xmi11NaarQea.js).
+     * Bizzdesign Enterprise Studio → puur-uml, één UML-model uit een modelpakket (.xma/.xmam,
+     * sinds 08-12; docs/BIZZDESIGN.md).
      */
     importBestand: {
-      label: "Importeer Sparx EA (.qea of XMI 1.1) — alleen dit profiel, zonder projectboom…",
-      accept: ".qea,.qeax,.xml,.xmi",
+      label: "Importeer Sparx EA (.qea of XMI 1.1) of Bizzdesign (.xma/.xmam) — alleen dit profiel, zonder projectboom…",
+      accept: ".qea,.qeax,.xml,.xmi,.xma,.xmam",
       binair: true,
-      verwerk: (bytes, bestandsnaam) => importeerEaAlsPuurUml(bytes, bestandsnaam),
+      verwerk: (bytes, bestandsnaam) => (isXmaBestand(bytes, bestandsnaam) ? importeerXmaAlsPuurUml(bytes, bestandsnaam) : importeerEaAlsPuurUml(bytes, bestandsnaam)),
     },
   },
 });
