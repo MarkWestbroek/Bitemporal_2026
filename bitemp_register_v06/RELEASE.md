@@ -8,6 +8,40 @@
 
 ---
 
+## studio 0.61.0 / render 0.6.9 (2026-12-09)
+
+Mark 09-12: "draai de volledige e2e-suite en release dan (en push uiteraard)". Frontend en render;
+de api blijft 0.42.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee** voor de
+images; wie de MCP-server (`tools/omnium-mcp`) lokaal draait, herstart hem om het bijgewerkte
+`profielen.json` te laden.
+
+- **Motor: tekenen van schakelingen** (op verzoek van M2-ELECTRONICA; alles opt-in per profiel,
+  M3-profiel 1.7.0): hooks `naPlaatsen`, `naVerbindenMetLijn` en `naVerplaatsen`; handelingen van een
+  elementtype (`acties`, met toets); plaatsen met een klik; een lijn tekenen met hoeken; een
+  randelement dat vastzit; `raster`, `rasterVast` en `knopLabel`; `lijnVast` (het profiel legt de
+  lijn zelf); `vanDiagram: "nietMetLijnen"`.
+- **Profiel Schakeling 1.4.0** (M2-ELECTRONICA; preview): tekenen in de Studio (plaatsen, bedraden,
+  draaien, label), draden liggen recht en om onderdelen heen, ook na verplaatsen; een stip op elke
+  aftakking.
+- **Formulierprofiel: taakformulieren** (1.1.0) en **import van form.io** (`.form.json`) als
+  taakformulier (AI-INRICHTEN), zie `docs/FORMULIERDEFINITIES.md` §2.7 en §2.8.
+- **Projectboom**: rechtsklik op een map, *Alles openen* en *Alles sluiten*.
+- **BPMN-import**: gateways en events komen midden in hun bronvak; lijnen lopen er recht op af.
+- **Opgelost**: een nieuw element komt midden op de klik of de losplek; het naamlabel van een
+  randelement staat buiten zijn gastheer (canvas en render); het vinkje in het lijnmenu volgt de
+  getoonde lijnvorm; Ctrl+Delete roept de opruiming van het profiel aan; Delete op een gastheer
+  neemt zijn randelementen mee van het diagram.
+- **Puur-uml**: een associatieklasse toont zonder «associatie» op het vak.
+- render 0.6.9: de code van studio 0.61.0 (tekenaar: buitenlabel van een randelement; profielversies).
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.61.0` en `bitemp-render-svc:0.6.9`.
+- pf en devloop (Fundament): niet in deze release.
+
 ## studio 0.60.0 / render 0.6.8 (2026-12-09)
 
 Mark 09-12: "ja, groep Elektronica, C&M en uitbrengen". Frontend en render; de api blijft 0.42.0.
