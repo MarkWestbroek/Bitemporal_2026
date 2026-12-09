@@ -9,7 +9,7 @@
 //   node scripts/importeer-xma.mjs --xma <pad> --uit <werkbestand.json> [--model "<naam>"]
 //        werkbestand ("studio-project" v3) schrijven; open het in de Studio via Project → Openen
 //   node scripts/importeer-xma.mjs --xma <pad> --api <basis> --token-env <NAAM> --naam "<projectnaam>"
-//        [--schrijvers mark,…] [--lezers …] [--vervang]
+//        [--schrijvers mark,…] [--lezers …] [--vervang [--ook-gewijzigd]]
 //        als NIEUW project op een Omnium-server zetten. Bestaat de naam al, dan gebeurt er niets,
 //        tenzij je --vervang geeft: dan wordt de inhoud van dat project vervangen door een verse
 //        import (alleen als er sinds het aanmaken niets in gewijzigd is; de toegang blijft).
@@ -92,10 +92,14 @@ async function naarServer() {
   if (bestaand && !args.vervang) fout(`"${naam}" bestaat al op ${basis} (id ${bestaand.id}); niets gedaan.`);
   if (bestaand) {
     // Vervangen gooit weg wat er in de Studio aan gedaan is: alleen als het project nog is zoals
-    // een import het achterliet (geen operaties in het log).
-    if (bestaand.laatste_volgnummer > 0) fout(`"${naam}" is in de Studio gewijzigd (${bestaand.laatste_volgnummer} operaties); niet vervangen.`);
+    // een import het achterliet
+    // (geen operaties in het log na de snapshot). Met --ook-gewijzigd vervallen die operaties
+    // uitdrukkelijk: de nieuwe inhoud geldt dan tot en met het laatste volgnummer, zodat de
+    // Studio ze niet opnieuw afspeelt.
+    const staart = (bestaand.laatste_volgnummer || 0) - (bestaand.tot_volgnummer || 0);
+    if (staart > 0 && !args["ook-gewijzigd"]) fout(`"${naam}" is in de Studio gewijzigd (${staart} operaties); niet vervangen. Met --ook-gewijzigd vervallen ze.`);
     werkbestand.project = { id: bestaand.id, naam };
-    const meta = await roep("PUT", `/api/studio/projecten/${bestaand.id}`, { inhoud: werkbestand, versie: bestaand.versie });
+    const meta = await roep("PUT", `/api/studio/projecten/${bestaand.id}`, { inhoud: werkbestand, versie: bestaand.versie, tot_volgnummer: bestaand.laatste_volgnummer || 0 });
     console.error(`vervangen op ${basis}: ${naam} (id ${bestaand.id}, versie ${meta?.versie})`);
     return;
   }
