@@ -18,6 +18,7 @@
  *                        verschoof (linker-/bovenrand getrokken)
  *   onVerbind?         — ({connectorType, source, target, sourceHandle, targetHandle}) => void
  *   onVerwijder?       — (elementIds: string[], losseConnectorIds: string[]) => void
+ *   onVoorVerwijder?   — (elementIds, losseConnectorIds) => string[]: de ids die blijven staan
  *                        (Delete op selectie; de lijnen van die nodes zitten er niet in,
  *                        alleen lijnen die zelf geselecteerd waren — één undo-stap)
  *   onViewport?        — ({x,y,zoom}) => void                (na pannen/zoomen)
@@ -58,6 +59,7 @@ import {
   useStore as useRFStore,
   useStoreApi,
   getNodesBounds,
+  ViewportPortal,
 } from "@xyflow/react";
 import { createPortal } from "react-dom";
 import { exporteerViewport } from "../export/exporteerCanvas.js";
@@ -79,7 +81,7 @@ import { bepaalNesting, nakomelingenVan, containerVanElementen } from "./nesting
 import { bepaalOpnames, verrijkElement } from "./opname.js";
 
 import { ELEMENT_REF_MIME } from "./externDrop.js";
-import { rasterVan } from "./raster.js";
+import { rasterVan, opRasterpunt } from "./raster.js";
 
 /** Intern core-ElementType voor de synthetische anker-nodes (ASOC-patroon). */
 const ANKER_ELEMENT_TYPE = {
@@ -173,6 +175,7 @@ function CanvasBinnenkant({
   onNodeSize,
   onVerbind,
   onVerwijder,
+  onVoorVerwijder,
   onVerwijderConnectoren,
   onNormaliseer,
   onViewport,
@@ -185,6 +188,7 @@ function CanvasBinnenkant({
   onRandAanhechting,
   onNodeDoubleClick,
   opRaster = false,
+  onPlaatsKlik,
   onHernoem,
   onSchuifVeld,
   onNodeMaten,
@@ -458,6 +462,10 @@ function CanvasBinnenkant({
           // een kader-selectie. Het kader pak je bij naam of rand (zie
           // ElementNode en diagramcore.css .dc-achtergrond-node).
           ...(elementType.achtergrond ? { className: "dc-achtergrond-node" } : {}),
+          // Een vast randelement (M3 `randElement.vast`, 09-12: het pootje van een onderdeel) is
+          // niet te verslepen en is zelf het handvat: slepen begint een verbinding, zonder Shift
+          // en zonder de bolletjes eromheen (diagramcore.css .dc-rand-vast).
+          ...(elementType.randElement?.vast ? { draggable: false, className: "dc-rand-vast" } : {}),
           data: {
             element: verrijk(element, elementType),
             elementType,
@@ -1343,6 +1351,25 @@ function CanvasBinnenkant({
   // onConnect krijgt geen event, maar een profiel wil de hoogte weten (een
   // sequence-bericht zet daar zijn punten; hook naVerbinden, 15-10).
   const verbindStartRef = useRef(null);
+  // Een lijn tekenen met een klik per hoek (M3 `DiagramType.lijnTekenen: "hoeken"`, 09-12): na
+  // een klik op een aansluitpunt volgt de lijn de muis; elke klik op een lege plek legt een hoek
+  // vast, een klik op een element of een lijn eindigt daar, een dubbelklik op een lege plek biedt
+  // een nieuw element aan, Escape breekt af. `{ nodeId, handleId, handleType, start, knikken, muis }`.
+  const [tekenLijn, setTekenLijn] = useState(null);
+  const tekenRef = useRef(null);
+  tekenRef.current = tekenLijn;
+  // De hoeken van de lijn die net is afgemaakt, voor handleConnect / het magic-menu.
+  const tekenKnikkenRef = useRef(null);
+  useEffect(() => {
+    if (!tekenLijn) return undefined;
+    const esc = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setTekenLijn(null);
+    };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [!!tekenLijn]);
   const laatsteMuisRef = useRef(null);
   const elementVanNode = useCallback(
     (nodeId) => {
@@ -1413,6 +1440,8 @@ function CanvasBinnenkant({
         ? [vindConnectorType(diagramType, bron, doel, verbindingsType, elements)].filter(Boolean)
         : vindConnectorTypes(diagramType, bron, doel, elements);
       if (!passend.length) return;
+      // Getekend met een klik per hoek (tekenLijn): de hoeken gaan mee als knikken.
+      const knikken = tekenKnikkenRef.current;
       const leg = (connectorType) =>
         onVerbind({
           connectorType,
@@ -1420,6 +1449,7 @@ function CanvasBinnenkant({
           target: doelId,
           sourceHandle: handleVoorOpslag(bronId, verbinding.sourceHandle),
           targetHandle: handleVoorOpslag(doelId, verbinding.targetHandle, "target"),
+          ...(knikken?.length ? { knikken } : {}),
           van: verbindStartRef.current,
           naar: laatsteMuisRef.current ? screenToFlowPosition(laatsteMuisRef.current) : null,
         });
@@ -1515,6 +1545,7 @@ function CanvasBinnenkant({
         if (!vast.element) return;
         const opties = [];
         const positie = screenToFlowPosition({ x: punt.clientX, y: punt.clientY });
+        const knikken = tekenKnikkenRef.current;
         // Het nieuwe element komt in de container onder de losplek te liggen
         // (en wordt daar lid van) — dat bepaalt mede wat er mag (afbakening).
         const containerId = containerOpPunt(positie);
@@ -1563,6 +1594,7 @@ function CanvasBinnenkant({
                   bronHandle: handleVoorOpslag(vast.id, toestand.fromHandle?.id || null, andersom ? "target" : "source"),
                   omgekeerd: andersom,
                   containerId,
+                  ...(knikken?.length ? { knikken: andersom ? [...knikken].reverse() : knikken } : {}),
                 }),
             })),
           ],
@@ -2001,6 +2033,66 @@ function CanvasBinnenkant({
     [getNodes, screenToFlowPosition, edges, elements, diagram, onNodePosities, onNodeMaten, rfStoreApi, absVan, containerOpPunt]
   );
 
+  const tekentHoeken = bewerkbaar && diagramType?.lijnTekenen === "hoeken";
+  const opTekenRaster = (p) => (opRaster ? opRasterpunt(p, rasterVan(diagramType)) : { x: Math.round(p.x), y: Math.round(p.y) });
+  /** Een klik terwijl er een lijn getekend wordt: hoek erbij, of de lijn afmaken. */
+  const verwerkTekenKlik = (e) => {
+    const t = tekenRef.current;
+    if (!t || e.button !== 0) return;
+    if (e.target?.closest?.(".react-flow__panel, .react-flow__controls, .react-flow__minimap")) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const punt = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    const andersom = t.handleType === "target";
+    const bronHandle = isVlakHandle(t.handleId) ? null : t.handleId || null;
+    const doelNodeId = e.target?.closest?.(".react-flow__node")?.getAttribute("data-id") || null;
+    const klaar = (knikken) => {
+      tekenKnikkenRef.current = knikken;
+      setTekenLijn(null);
+    };
+    try {
+      if (doelNodeId && doelNodeId !== t.nodeId && !doelNodeId.startsWith(ANKER_PREFIX)) {
+        // Op een element: de verbinding, met de hoeken als knikken (van bron naar doel).
+        klaar(andersom ? [...t.knikken].reverse() : t.knikken);
+        const verbinding = andersom
+          ? { source: doelNodeId, target: t.nodeId, sourceHandle: null, targetHandle: bronHandle }
+          : { source: t.nodeId, target: doelNodeId, sourceHandle: bronHandle, targetHandle: null };
+        if (isValidConnection(verbinding)) {
+          handleConnect(verbinding);
+          // Meer typen mogelijk: het keuzemenu op de klikplek, zoals bij een sleep.
+          if (wachtendeKeuzeRef.current) handleConnectEnd(e.nativeEvent, { isValid: true });
+        } else {
+          // Mag niet: dezelfde uitleg als bij een sleep die op dit element eindigt.
+          handleConnectEnd(e.nativeEvent, { isValid: false, fromNode: { id: t.nodeId }, fromHandle: { id: t.handleId, type: t.handleType }, toNode: { id: doelNodeId } });
+        }
+        return;
+      }
+      const lijnId = doelNodeId ? null : e.target?.closest?.(".react-flow__edge")?.getAttribute("data-id");
+      const connectorId = lijnId ? edges.find((ed) => ed.id === lijnId)?.data?.connectorId : null;
+      if (connectorId && onVerbindMetLijn) {
+        // Op een lijn: het profiel sluit aan op wat die lijn is (naVerbindenMetLijn).
+        const bron = elementVanNode(t.nodeId);
+        klaar(null);
+        if (bron.element) onVerbindMetLijn({ bronId: bron.id, connectorId, punt, knikken: t.knikken });
+        return;
+      }
+      if (doelNodeId) return; // het eigen element: niets
+      if (e.detail >= 2) {
+        // Dubbelklik op een lege plek: daar eindigt de lijn, met het aanbod van een nieuw element.
+        // De eerste klik van de dubbelklik legde op dezelfde plek al een hoek; die vervalt.
+        const knikken = t.knikken.filter((k, i) => i < t.knikken.length - 1 || Math.hypot(k.x - punt.x, k.y - punt.y) > 12);
+        klaar(knikken);
+        handleConnectEnd(e.nativeEvent, { isValid: false, fromNode: { id: t.nodeId }, fromHandle: { id: t.handleId, type: t.handleType }, toNode: null });
+        return;
+      }
+      // Een lege plek: een hoek erbij.
+      setTekenLijn({ ...t, knikken: [...t.knikken, opTekenRaster(punt)], muis: punt });
+    } finally {
+      // De hoeken gelden alleen voor wat deze klik in gang zet (de menu-keuzes hebben ze al vast).
+      tekenKnikkenRef.current = null;
+    }
+  };
+
   return (
     <TekenContext.Provider value={tekenWaarde}>
     <InlineNaamContext.Provider value={inlineNaamWaarde}>
@@ -2010,10 +2102,40 @@ function CanvasBinnenkant({
       // — "Verbindingsmodus: …", 15-10) / dc-verbindt (lijn in sleep): dan
       // vangt de vlak-handle van elke node muis-input — zie diagramcore.css.
       // Zo trek je een sequence-bericht van lijn naar lijn op de hoogte van de muis.
-      className={"dc-canvas" + ((shiftVast || verbindingsType) && bewerkbaar ? " dc-verbindmodus" : "") + (verbindt ? " dc-verbindt" : "")}
+      className={"dc-canvas" + ((shiftVast || verbindingsType) && bewerkbaar ? " dc-verbindmodus" : "") + (verbindt || tekenLijn ? " dc-verbindt" : "") + (tekenLijn ? " dc-tekent" : "") + (onPlaatsKlik && bewerkbaar ? " dc-plaatsmodus" : "")}
+      // Plaatsen als gebaar (DiagramType.plaatsen "klik"): met een gereedschap gekozen bepaalt de
+      // eerstvolgende klik op het canvas de plek van het nieuwe element. In de capture-fase, zodat
+      // de klik niets selecteert; de knoppen van React Flow (zoom) blijven gewoon werken.
+      onClickCapture={onPlaatsKlik && bewerkbaar ? (e) => {
+        if (e.button !== 0 || e.target?.closest?.(".react-flow__panel, .react-flow__controls, .react-flow__minimap")) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onPlaatsKlik(screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+      } : tekenLijn ? verwerkTekenKlik : undefined}
+      // Rechtsklik tijdens het tekenen van een lijn breekt af (zoals Escape).
+      onContextMenuCapture={tekenLijn ? (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setTekenLijn(null);
+      } : undefined}
+      // Klik (zonder slepen) op een aansluitpunt: het begin van een lijn met een klik per hoek.
+      // React Flow onthoudt zelf ook een beginpunt voor "klik-verbinden"; dat wissen we, de
+      // afhandeling is hier (verwerkTekenKlik).
+      onClickConnectStart={tekentHoeken ? (ev, { nodeId, handleId, handleType }) => {
+        if (!nodeId || nodeId.startsWith(ANKER_PREFIX)) return;
+        const n = getNodes().find((k) => k.id === nodeId);
+        if (!n) return;
+        const p = absVan(n);
+        const start = { x: p.x + (n.measured?.width ?? 0) / 2, y: p.y + (n.measured?.height ?? 0) / 2 };
+        const muis = ev?.clientX != null ? screenToFlowPosition({ x: ev.clientX, y: ev.clientY }) : start;
+        verbindStartRef.current = muis;
+        setTekenLijn({ nodeId, handleId: handleId || null, handleType: handleType || "source", start, knikken: [], muis });
+        setTimeout(() => rfStoreApi.setState({ connectionClickStartHandle: null }), 0);
+      } : undefined}
       onKeyDown={handleKeyDown}
       onPointerMoveCapture={(e) => {
         laatsteMuisRef.current = { x: e.clientX, y: e.clientY };
+        if (tekenRef.current) setTekenLijn((t) => (t ? { ...t, muis: screenToFlowPosition({ x: e.clientX, y: e.clientY }) } : t));
       }}
       onPointerDownCapture={(e) => {
         klikStartRef.current = {
@@ -2076,6 +2198,19 @@ function CanvasBinnenkant({
       onReconnect={handleReconnect}
       onReconnectEnd={handleReconnectEnd}
       isValidConnection={isValidConnection}
+      // Vóór Delete: de activiteit mag voorkomens weigeren (ElementType.vanDiagram); die blijven
+      // staan, met hun lijnen.
+      onBeforeDelete={onVoorVerwijder ? async ({ nodes: wegNodes = [], edges: wegEdges = [] }) => {
+        const nodeIds = new Set(wegNodes.map((n) => n.id));
+        if (!nodeIds.size) return true;
+        const los = wegEdges.filter((e) => !nodeIds.has(e.source) && !nodeIds.has(e.target)).map((e) => e.data?.connectorId).filter(Boolean);
+        const blijft = new Set(onVoorVerwijder([...nodeIds], los) || []);
+        if (!blijft.size) return true;
+        return {
+          nodes: wegNodes.filter((n) => !blijft.has(n.id)),
+          edges: wegEdges.filter((e) => !blijft.has(e.source) && !blijft.has(e.target)),
+        };
+      } : undefined}
       onDelete={handleDelete}
       onEdgeDoubleClick={handleEdgeDoubleClick}
       onNodeDoubleClick={handleNodeDoubleClick}
@@ -2117,6 +2252,17 @@ function CanvasBinnenkant({
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={rasterVan(diagramType)} size={1} />
+      {tekenLijn && (
+        <ViewportPortal>
+          {/* De lijn in wording: van het beginpunt via de gelegde hoeken naar de muis. */}
+          <svg className="dc-tekenlijn" style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1, overflow: "visible", pointerEvents: "none" }}>
+            <polyline points={[tekenLijn.start, ...tekenLijn.knikken, tekenLijn.muis].map((p) => `${p.x},${p.y}`).join(" ")} />
+            {tekenLijn.knikken.map((k, i) => (
+              <circle key={i} cx={k.x} cy={k.y} r={3} />
+            ))}
+          </svg>
+        </ViewportPortal>
+      )}
       <Controls showInteractive={false} />
       {contextMenu && createPortal(
         <div

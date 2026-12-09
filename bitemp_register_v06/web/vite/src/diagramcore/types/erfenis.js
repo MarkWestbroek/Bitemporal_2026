@@ -17,6 +17,7 @@
  * - `compartments` (op id) en `properties` (op key): ouder eerst, kind
  *   overschrijft dezelfde id/key en voegt de rest toe;
  * - `hooks` en `edgePresentatie`: per sleutel, kind wint;
+ * - `acties` (op id): ouder eerst, kind overschrijft dezelfde id en voegt de rest toe;
  * - `bron`/`doel`/`verbindingsregels`: geërfd als het kind er geen heeft;
  * - `isConnector` erft mee als het kind er niets over zegt, en mág omslaan:
  *   in Marks Metamodel v2026 erft {Relatie} (een connector) van
@@ -205,6 +206,13 @@ function erfVan(kind, ouder) {
     if (k === "compartments" || k === "properties") continue;
     if (k === "hooks" || k === "edgePresentatie") {
       kind[k] = { ...(v || {}), ...(kind[k] || {}) };
+      continue;
+    }
+    // Handelingen (M3 ElementActie, 09-12): per id samenvoegen, het kind wint; die van de ouder eerst.
+    if (k === "acties") {
+      const eigen = Array.isArray(kind[k]) ? kind[k] : [];
+      const eigenIds = new Set(eigen.map((x) => x?.id));
+      kind[k] = [...(Array.isArray(v) ? v : []).filter((x) => !eigenIds.has(x?.id)), ...eigen];
       continue;
     }
     // Elementsubtypen (M3 ElementSubtype, 09-12): per id samenvoegen, het kind wint.

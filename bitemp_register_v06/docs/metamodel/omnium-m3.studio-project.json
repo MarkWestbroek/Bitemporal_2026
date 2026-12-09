@@ -45,6 +45,9 @@
       "el::puurUml05::m__Verwijderen": "map__Omnium_M3",
       "el::puurUml05::m__LayoutDimensie": "map__Omnium_M3",
       "el::puurUml05::m__Klem": "map__Omnium_M3",
+      "el::puurUml05::m__VanDiagram": "map__Omnium_M3",
+      "el::puurUml05::m__LijnTekenen": "map__Omnium_M3",
+      "el::puurUml05::m__Plaatsen": "map__Omnium_M3",
       "el::puurUml05::m__TypeWeergave": "map__Omnium_M3",
       "el::puurUml05::pkg__Stijl": "map__Omnium_M3",
       "puurUml05::dg__Stijl": "el::puurUml05::pkg__Stijl",
@@ -72,6 +75,7 @@
       "puurUml05::dg__Implementatie": "el::puurUml05::pkg__Implementatie",
       "el::puurUml05::m__ShapeRenderer": "map__Omnium_M3",
       "el::puurUml05::m__ReferenceResolver": "map__Omnium_M3",
+      "el::puurUml05::m__ElementActie": "map__Omnium_M3",
       "el::puurUml05::m__LayoutStrategie": "map__Omnium_M3",
       "el::puurUml05::m__Hook": "map__Omnium_M3",
       "el::puurUml05::m__PropertyTypeEditor": "map__Omnium_M3",
@@ -128,6 +132,9 @@
       "el::puurUml05::m__Verwijderen",
       "el::puurUml05::m__LayoutDimensie",
       "el::puurUml05::m__Klem",
+      "el::puurUml05::m__VanDiagram",
+      "el::puurUml05::m__LijnTekenen",
+      "el::puurUml05::m__Plaatsen",
       "el::puurUml05::m__TypeWeergave",
       "el::puurUml05::pkg__Stijl",
       "puurUml05::dg__Stijl",
@@ -155,6 +162,7 @@
       "puurUml05::dg__Implementatie",
       "el::puurUml05::m__ShapeRenderer",
       "el::puurUml05::m__ReferenceResolver",
+      "el::puurUml05::m__ElementActie",
       "el::puurUml05::m__LayoutStrategie",
       "el::puurUml05::m__Hook",
       "el::puurUml05::m__PropertyTypeEditor",
@@ -336,6 +344,24 @@
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1",
                     "beschrijving": "elementen mogen meermaals in één diagram voorkomen (default false)"
+                  }
+                },
+                {
+                  "naam": "plaatsen",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Plaatsen",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "hoe een knop van de balk Maken plaatst: \"vrij\" (standaard) zet het element meteen op een vrije plek in beeld; \"klik\" kiest het gereedschap, en het element komt waar je daarna op het canvas klikt (Escape breekt af). `naPlaatsen` krijgt de gekozen plek"
+                  }
+                },
+                {
+                  "naam": "lijnTekenen",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "LijnTekenen",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "\"hoeken\": na een klik (zonder slepen) op een aansluitpunt volgt de lijn de muis; elke klik op een lege plek legt een hoek vast, een klik op een element of een lijn eindigt daar, een dubbelklik op een lege plek biedt een nieuw element aan, Escape breekt af. De hoeken worden de knikken van de lijn op het diagram en gaan mee naar `naVerbinden` / `naVerbindenMetLijn`. Slepen blijft werken. Standaard …"
                   }
                 },
                 {
@@ -684,6 +710,15 @@
                     "typeLabel": "facet-naam → string",
                     "kardinaliteit": "*",
                     "beschrijving": "indeling van het type op de facetten van het DiagramType, bv. `{laag: \"business\", aspect: \"actief\"}` (ArchiMate). Betekenis; de volgorde van de waarden staat op `DiagramType.facetten`, de keuze \"rijen per laag\" in de LayoutStijl."
+                  }
+                },
+                {
+                  "naam": "vanDiagram",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "VanDiagram",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "mag Delete dit voorkomen van het diagram halen? \"nietMetLijnen\": niet zolang er zichtbare lijnen aan hangen die niet zelf meegaan (de stip van een net: zonder de stip zijn de draden niet meer te vinden); de gebruiker krijgt een melding. Standaard \"vrij\""
                   }
                 },
                 {
@@ -1362,6 +1397,15 @@
                     "typeLabel": "Klem",
                     "kardinaliteit": "0..1",
                     "beschrijving": "vast op de omtrek (standaard) of op de verticale as van de gastheer (sequence-punt op de levenslijn)"
+                  }
+                },
+                {
+                  "naam": "vast",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "het randelement zit vast (het pootje van een onderdeel): niet te verslepen, slepen vanaf het element begint altijd een verbinding (zonder Shift, het hele element is het handvat) en de bolletjes eromheen vervallen"
                   }
                 }
               ]
@@ -2837,6 +2881,66 @@
           ],
           "data": {}
         },
+        "m__ElementActie": {
+          "id": "m__ElementActie",
+          "naam": "ElementActie",
+          "elementType": "klasse",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "id",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "label",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "de menuregel"
+                  }
+                },
+                {
+                  "naam": "toets",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "sneltoets in de schrijfwijze van de Studio (\"R\", \"Shift+R\"); geldt op het canvas als de selectie zo'n element bevat, en werkt dan op de hele selectie. De instelbare sneltoetsen van de Studio winnen"
+                  }
+                },
+                {
+                  "naam": "icoon",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                }
+              ]
+            },
+            {
+              "compartmentType": "operaties",
+              "velden": [
+                {
+                  "naam": "doe(el, ctx: {s, diagramId, nodeId})",
+                  "fieldType": "operatie",
+                  "data": {
+                    "typeLabel": "any",
+                    "beschrijving": "voert de handeling uit op één element; `s` is de store, `nodeId` het voorkomen op het diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap"
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "ElementActie — een handeling die een elementtype op zijn geselecteerde elementen aanbiedt (zie `ElementType.acties`): in het rechtsklikmenu van zo'n element, eventueel met een toets. Bv. een kwartslag draaien of spiegelen van een onderdeel in een schakeling."
+          }
+        },
         "m__LayoutStrategie": {
           "id": "m__LayoutStrategie",
           "naam": "LayoutStrategie",
@@ -3445,6 +3549,81 @@
             "beschrijving": "Waar een rand-element vastklikt."
           }
         },
+        "m__VanDiagram": {
+          "id": "m__VanDiagram",
+          "naam": "VanDiagram",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "vrij",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "nietMetLijnen",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Of Delete een voorkomen van het diagram mag halen terwijl er lijnen aan hangen."
+          }
+        },
+        "m__LijnTekenen": {
+          "id": "m__LijnTekenen",
+          "naam": "LijnTekenen",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "direct",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "hoeken",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Een lijn in één gebaar, of met een klik per hoek."
+          }
+        },
+        "m__Plaatsen": {
+          "id": "m__Plaatsen",
+          "naam": "Plaatsen",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "vrij",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "klik",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Hoe een knop van de balk Maken plaatst: meteen op een vrije plek, of waar je daarna klikt."
+          }
+        },
         "m__TypeWeergave": {
           "id": "m__TypeWeergave",
           "naam": "TypeWeergave",
@@ -3761,7 +3940,7 @@
                   "naam": "naVerbinden",
                   "fieldType": "literal",
                   "data": {
-                    "beschrijving": "Na verbinden (op ElementType). Wordt aangeroepen zodra een verbinding op het canvas is getrokken: (connector, {s: store-state, diagramId, van, naar}) — van/naar = muispositie (flow-coördinaten) bij begin en eind van de sleep. Het profiel mag de verbinding afmaken — bv. een sequence-bericht van levenslijn naar levenslijn krijgt zijn punten op die hoogte."
+                    "beschrijving": "Na verbinden (op ElementType). Wordt aangeroepen zodra een verbinding op het canvas is getrokken: (connector, {s: store-state, diagramId, van, naar, knikken}) — van/naar = muispositie (flow-coördinaten) bij begin en eind van de sleep; knikken = de hoeken van een lijn die met een klik per hoek is getekend (DiagramType.lijnTekenen 'hoeken'), anders leeg. Het profiel mag de verbinding afmaken — bv. een sequence-bericht van levenslijn naar levenslijn krijgt zijn punten op die hoogte."
                   }
                 },
                 {
@@ -3775,7 +3954,7 @@
                   "naam": "naVerbindenMetLijn",
                   "fieldType": "literal",
                   "data": {
-                    "beschrijving": "Na verbinden met een lijn (op DiagramType). Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten. Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn."
+                    "beschrijving": "Na verbinden met een lijn (op DiagramType). Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt, knikken}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten, knikken = de hoeken van een lijn die met een klik per hoek is getekend (anders leeg). Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn."
                   }
                 },
                 {
@@ -4395,6 +4574,21 @@
             "beschrijving": "(connectortype) elementtype-ids van afbakeningen die deze verbinding **moet** kruisen: bron en doel in verschillende afbakeningen (BPMN: message flow tussen pools)"
           }
         },
+        "as__ElementType__acties": {
+          "id": "as__ElementType__acties",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "m__ElementActie",
+          "target": "m__ElementType",
+          "compartimenten": [],
+          "data": {
+            "bronRolNaam": "acties",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
+            "beschrijving": "handelingen op de selectie (rechtsklikmenu en toets); erven mee via `erft`, per id (het kind wint)"
+          }
+        },
         "as__ElementType__properties": {
           "id": "as__ElementType__properties",
           "naam": "",
@@ -4817,6 +5011,33 @@
           "compartimenten": [],
           "data": {}
         },
+        "bv__Definitie__VanDiagram": {
+          "id": "bv__Definitie__VanDiagram",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Definitie",
+          "target": "m__VanDiagram",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Definitie__LijnTekenen": {
+          "id": "bv__Definitie__LijnTekenen",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Definitie",
+          "target": "m__LijnTekenen",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Definitie__Plaatsen": {
+          "id": "bv__Definitie__Plaatsen",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Definitie",
+          "target": "m__Plaatsen",
+          "compartimenten": [],
+          "data": {}
+        },
         "bv__Definitie__TypeWeergave": {
           "id": "bv__Definitie__TypeWeergave",
           "naam": "",
@@ -5105,6 +5326,15 @@
           "compartimenten": [],
           "data": {}
         },
+        "bv__Implementatie__ElementActie": {
+          "id": "bv__Implementatie__ElementActie",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Implementatie",
+          "target": "m__ElementActie",
+          "compartimenten": [],
+          "data": {}
+        },
         "bv__Implementatie__LayoutStrategie": {
           "id": "bv__Implementatie__LayoutStrategie",
           "naam": "",
@@ -5255,7 +5485,7 @@
               },
               "size": {
                 "width": 287,
-                "height": 290
+                "height": 322
               }
             },
             {
@@ -5266,7 +5496,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 775
+                "height": 791
               }
             },
             {
@@ -5376,7 +5606,7 @@
               },
               "size": {
                 "width": 181,
-                "height": 84
+                "height": 100
               }
             },
             {
@@ -5556,6 +5786,39 @@
               }
             },
             {
+              "elementId": "m__VanDiagram",
+              "position": {
+                "x": 40,
+                "y": 3312
+              },
+              "size": {
+                "width": 180,
+                "height": 84
+              }
+            },
+            {
+              "elementId": "m__LijnTekenen",
+              "position": {
+                "x": 40,
+                "y": 3436
+              },
+              "size": {
+                "width": 180,
+                "height": 84
+              }
+            },
+            {
+              "elementId": "m__Plaatsen",
+              "position": {
+                "x": 40,
+                "y": 3188
+              },
+              "size": {
+                "width": 180,
+                "height": 84
+              }
+            },
+            {
               "elementId": "m__TypeWeergave",
               "position": {
                 "x": 952,
@@ -5655,6 +5918,18 @@
               "position": {
                 "x": 1687,
                 "y": 424
+              },
+              "size": {
+                "width": 180,
+                "height": 56
+              },
+              "gedaante": "kop"
+            },
+            {
+              "elementId": "m__ElementActie",
+              "position": {
+                "x": 40,
+                "y": 3092
               },
               "size": {
                 "width": 180,
@@ -5970,6 +6245,7 @@
             "as__ElementType__containerVoor",
             "as__ElementType__afbakeningVoor",
             "as__ElementType__overbrugt",
+            "as__ElementType__acties",
             "as__ElementType__properties",
             "as__ElementType__compartments",
             "as__ElementType__subtypes",
@@ -6006,6 +6282,17 @@
               "size": {
                 "width": 377,
                 "height": 56
+              }
+            },
+            {
+              "elementId": "m__ElementActie",
+              "position": {
+                "x": 40,
+                "y": 1556
+              },
+              "size": {
+                "width": 228,
+                "height": 130
               }
             },
             {

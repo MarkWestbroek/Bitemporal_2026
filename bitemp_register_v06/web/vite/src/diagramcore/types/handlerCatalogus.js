@@ -74,7 +74,7 @@ registreerHandlerInfo("hook", "edgeLabels", {
 registreerHandlerInfo("hook", "naVerbinden", {
   naam: "Na verbinden",
   beschrijving:
-    "Wordt aangeroepen zodra een verbinding op het canvas is getrokken: (connector, {s: store-state, diagramId, van, naar}) — van/naar = muispositie (flow-coördinaten) bij begin en eind van de sleep. Het profiel mag de verbinding afmaken — bv. een sequence-bericht van levenslijn naar levenslijn krijgt zijn punten op die hoogte.",
+    "Wordt aangeroepen zodra een verbinding op het canvas is getrokken: (connector, {s: store-state, diagramId, van, naar, knikken}) — van/naar = muispositie (flow-coördinaten) bij begin en eind van de sleep; knikken = de hoeken van een lijn die met een klik per hoek is getekend (DiagramType.lijnTekenen 'hoeken'), anders leeg. Het profiel mag de verbinding afmaken — bv. een sequence-bericht van levenslijn naar levenslijn krijgt zijn punten op die hoogte.",
 });
 registreerHandlerInfo("hook", "naPlaatsen", {
   naam: "Na plaatsen",
@@ -85,7 +85,7 @@ registreerHandlerInfo("hook", "naVerbindenMetLijn", {
   naam: "Na verbinden met een lijn",
   plek: "DiagramType",
   beschrijving:
-    "Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten. Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn.",
+    "Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt, knikken}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten, knikken = de hoeken van een lijn die met een klik per hoek is getekend (anders leeg). Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn.",
 });
 registreerHandlerInfo("hook", "magVerbinden", {
   naam: "Mag verbinden",

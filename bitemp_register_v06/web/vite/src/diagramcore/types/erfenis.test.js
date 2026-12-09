@@ -222,3 +222,23 @@ test("een bewaarde profiel-kern blijft rauw als je op een kopie registreert", ()
   assert.deepEqual(getDiagramType("mini-canoniek").elementTypes.find((e) => e.id === "relatie").bron.elementTypes, ["entiteit", "gegevenselement"]);
   _resetVoorTests();
 });
+
+test("acties erven per id: die van de ouder eerst, het kind wint op dezelfde id", () => {
+  const doeOuder = () => "ouder";
+  const doeKind = () => "kind";
+  const dt = {
+    id: "mini-acties",
+    label: "Mini acties",
+    elementTypes: [
+      { id: "onderdeel", label: "Onderdeel", isAbstract: true, shape: "class-box", acties: [{ id: "draai", label: "Kwartslag", toets: "R", doe: doeOuder }, { id: "spiegel", label: "Spiegelen", doe: doeOuder }] },
+      { id: "weerstand", label: "Weerstand", erft: "onderdeel" },
+      { id: "chip", label: "Chip", erft: "onderdeel", acties: [{ id: "spiegel", label: "Omklappen", doe: doeKind }, { id: "nummer", label: "Hernummer", doe: doeKind }] },
+    ],
+  };
+  assert.deepEqual(normaliseerErfenis(dt), []);
+  const van = (id) => dt.elementTypes.find((t) => t.id === id).acties;
+  assert.deepEqual(van("weerstand").map((a) => a.id), ["draai", "spiegel"]);
+  assert.equal(van("weerstand")[0].doe, doeOuder, "de functie gaat ongeschonden mee");
+  assert.deepEqual(van("chip").map((a) => [a.id, a.label]), [["draai", "Kwartslag"], ["spiegel", "Omklappen"], ["nummer", "Hernummer"]]);
+  assert.equal(van("chip")[1].doe, doeKind);
+});

@@ -114,7 +114,7 @@ import ElementInspector from "../../diagramcore/inspector/ElementInspector.jsx";
 import RelatiesPaneel from "../../diagramcore/inspector/RelatiesPaneel.jsx";
 import GebruikPaneel from "../../diagramcore/inspector/GebruikPaneel.jsx";
 import { gebruikteIds } from "../../diagramcore/model/gebruik.js";
-import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relaties.js";
+import { relatiesVan, verborgenRelatiesVan, zichtbareLijnenVan } from "../../diagramcore/model/relaties.js";
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { knopTekst } from "./taakbalkTekst.js";
@@ -126,7 +126,7 @@ import { registreerIconenVocabulaire } from "../../diagramcore/shapes/iconenVoca
 import { hernoemElement } from "../../diagramcore/model/hernoemen.js";
 import { weergaveNaam } from "../../diagramcore/model/weergaveNaam.js";
 import { splitsVeldSleutel } from "../../diagramcore/canvas/inlineNaam.js";
-import { actieVoorEvent, bindingVoor, toonBinding } from "../sneltoetsen.js";
+import { actieVoorEvent, bindingVoor, bindingVanEvent, toonBinding } from "../sneltoetsen.js";
 import { schuifVeld } from "../../diagramcore/model/velden.js";
 import { vindShapeSet } from "../../diagramcore/model/shapeSet.js";
 import LegeCanvas from "./LegeCanvas.jsx";
@@ -367,10 +367,14 @@ export function maakDiagramActiviteit(opties) {
    * Eén undo-stap voor een actie plus wat het profiel er met een hook aan
    * toevoegt (naVerbinden, naVerwijderen): de eerste mutatie wordt bijgehouden,
    * de rest gebeurt met de historie gepauzeerd — Ctrl+Z zet dan alles terug.
+   * Binnen `inEenUndoStap` staat de historie al op pauze: dan niets pauzeren of hervatten, anders
+   * zou de rest van die ene stap weer los in de historie komen.
    */
   function metHookInEenStap(eerste, hook) {
-    eerste();
     const temporal = useStore.temporal?.getState?.();
+    const liep = temporal?.isTracking !== false;
+    eerste();
+    if (!liep) return hook();
     temporal?.pause?.();
     try {
       hook();
@@ -405,6 +409,34 @@ export function maakDiagramActiviteit(opties) {
       () => useStore.getState().deleteElement(elementId),
       () => et?.hooks?.naVerwijderen?.(el, { s: useStore.getState() })
     );
+  }
+
+  /**
+   * Handelingen van een elementtype (M3 `ElementType.acties`, 09-12: draaien en spiegelen van een
+   * onderdeel). `handelingenVan` geeft de handelingen van het type van één element; `doeHandeling`
+   * voert er één uit op de voorkomens (`[{ nodeId, elementId }]`) waarvan het type die handeling
+   * kent, samen in één undo-stap.
+   */
+  function handelingenVan(elementId) {
+    const el = useStore.getState().elements[elementId];
+    const et = el && descriptor.elementTypes.find((t) => t.id === el.elementType);
+    return (et?.acties || []).filter((a) => a?.id && typeof a.doe === "function");
+  }
+  function doeHandeling(actieId, voorkomens) {
+    const diagramId = useStore.getState().actiefDiagramId;
+    if (!diagramId) return false;
+    const werk = voorkomens
+      .map((v) => ({ ...v, actie: handelingenVan(v.elementId).find((a) => a.id === actieId) }))
+      .filter((v) => v.actie);
+    if (!werk.length) return false;
+    inEenUndoStap(useStore, () => {
+      for (const { nodeId, elementId, actie } of werk) {
+        const s = useStore.getState();
+        // Een eerdere handeling in dezelfde stap kan het element hebben weggehaald.
+        if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId });
+      }
+    });
+    return true;
   }
 
   function haalConnectorVanDiagram(diagramId, connectorId) {
@@ -976,7 +1008,9 @@ export function maakDiagramActiviteit(opties) {
     }, []);
 
     /** Nieuw element plaatsen op het actieve diagram (cascade rond het zwaartepunt). */
-    const plaatsNieuwElement = useCallback(async (elementTypeId, beginData = null) => {
+    // `opPunt` (flow-coördinaten): het midden van het nieuwe element, gekozen met een klik op het
+    // canvas (M3 `DiagramType.plaatsen: "klik"`, 09-12). Zonder punt: een vrije plek in beeld.
+    const plaatsNieuwElement = useCallback(async (elementTypeId, beginData = null, opPunt = null) => {
       const el = maakElement(elementTypeId);
       if (!el) return;
       // Beginwaarden van een elementsubtype (de knop van een elementsubtype in de taakbalk).
@@ -1015,7 +1049,10 @@ export function maakDiagramActiviteit(opties) {
       // sequence-levenslijn) staan in een rij: naast de rechterste soortgenoot,
       // op dezelfde hoogte — niet in de cascade (Mark, 15-10).
       const et = descriptor.elementTypes.find((t) => t.id === elementTypeId);
-      if (et?.layoutDimensie === "x") {
+      const maat = et?.standaardMaat || { width: 180, height: 100 };
+      if (opPunt) {
+        positie = { x: opPunt.x - maat.width / 2, y: opPunt.y - maat.height / 2 };
+      } else if (et?.layoutDimensie === "x") {
         const soortgenoten = (s.diagrams[dId]?.nodes || []).filter((n) => s.elements[n.elementId]?.elementType === et.id && n.position);
         if (soortgenoten.length) {
           const rechts = soortgenoten.reduce((a, n) => (n.position.x > a.position.x ? n : a));
@@ -1034,13 +1071,13 @@ export function maakDiagramActiviteit(opties) {
       // daar meteen lid van — anders ligt het er wél in maar hoort het er
       // niet bij, en weigert de afbakening onbegrijpelijk een sequence flow.
       // Een container zelf (nieuwe lane) alleen in een ándere container.
-      const containerId = layoutApiRef.current?.containerOp?.({ x: positie.x + 90, y: positie.y + 50 });
+      const containerId = layoutApiRef.current?.containerOp?.(opPunt || { x: positie.x + 90, y: positie.y + 50 });
       if (containerId) hangOmNaarContainer(useStore, el.id, containerId);
       setSelectieId(el.id);
     }, []);
 
     /** Nieuwe connector (edge-drag op de canvas, regels al gecheckt). */
-    const verbind = useCallback(({ connectorType, source, target, sourceHandle, targetHandle, van = null, naar = null }) => {
+    const verbind = useCallback(({ connectorType, source, target, sourceHandle, targetHandle, van = null, naar = null, knikken = null }) => {
       // Een koppeling tussen twee talen (koppellijnen.js) is geen element van deze taal: ze komt in
       // de koppelingen-store, dezelfde als die van de matrix. Was ze hier verborgen, dan weer tonen.
       if (isKoppelType(connectorType?.id)) {
@@ -1081,7 +1118,11 @@ export function maakDiagramActiviteit(opties) {
       // undo-stap met het leggen zelf (Ctrl+Z liet anders losse punten achter).
       metHookInEenStap(
         () => s.addElement(conn),
-        () => connectorType.hooks?.naVerbinden?.(conn, { s: useStore.getState(), diagramId: s.actiefDiagramId, van, naar })
+        () => {
+          // Getekend met een klik per hoek: de hoeken zijn de knikken van de lijn op dit diagram.
+          if (knikken?.length && s.actiefDiagramId) useStore.getState().zetLijn(s.actiefDiagramId, conn.id, { knikken });
+          connectorType.hooks?.naVerbinden?.(conn, { s: useStore.getState(), diagramId: s.actiefDiagramId, van, naar, knikken: knikken || [] });
+        }
       );
     }, []);
 
@@ -2483,6 +2524,19 @@ export function maakDiagramActiviteit(opties) {
                   shortcut: "Ctrl+C",
                   onClick: () => kopieerElementen(teKopieren),
                 },
+                // Handelingen van het elementtype (M3 `acties`): op het aangeklikte element, of op
+                // de hele selectie als het daarin zit.
+                ...handelingenVan(voorkomenRef?.elementId || nodeId).map((a) => ({
+                  id: `handeling-${a.id}`,
+                  label: a.label || a.id,
+                  icoon: a.icoon || undefined,
+                  shortcut: a.toets ? toonBinding(a.toets) : undefined,
+                  onClick: () => {
+                    const sel = layoutApiRef.current?.selectieIds?.() || [];
+                    const eigen = { nodeId: voorkomenRef ? voorkomenRef.nodeId || voorkomenRef.elementId : nodeId, elementId: voorkomenRef?.elementId || nodeId };
+                    doeHandeling(a.id, sel.some((x) => x.elementId === eigen.elementId) ? sel : [eigen]);
+                  },
+                })),
                 // Compartimenten per voorkomen: override op de diagramvlag (gedaante "kop"/"vol").
                 ...(voorkomenRef && (elementTypesById[s.elements[voorkomenRef.elementId]?.elementType]?.compartments?.length || 0) > 0
                   ? [
@@ -3366,7 +3420,16 @@ export function maakDiagramActiviteit(opties) {
           // Instelbare sneltoetsen (Studio-instellingen → Sneltoetsen,
           // EA-achtige standaarden): uitlijnen, maat, verwijderen, zoeken.
           const actie = actieVoorEvent(e);
-          if (!actie || actie.startsWith("help:")) return; // help: doet MeldenHost
+          if (!actie) {
+            // Geen sneltoets van de Studio: dan de toets van een handeling van het elementtype
+            // (M3 `acties[].toets`, bv. R = kwartslag), op de hele selectie. Alleen op het canvas.
+            const toets = bindingVanEvent(e);
+            const sel = (!inBoom && toets && layoutApiRef.current?.selectieIds?.()) || [];
+            const gevonden = sel.flatMap((x) => handelingenVan(x.elementId)).find((a) => a.toets && String(a.toets).toLowerCase() === toets.toLowerCase());
+            if (gevonden && doeHandeling(gevonden.id, sel)) e.preventDefault();
+            return;
+          }
+          if (actie.startsWith("help:")) return; // help: doet MeldenHost
           const api = layoutApiRef.current;
           e.preventDefault();
           if (actie.startsWith("uitlijnen:")) api?.lijnUit(actie.slice("uitlijnen:".length));
@@ -3413,8 +3476,12 @@ export function maakDiagramActiviteit(opties) {
               const kruis = useKruisStore.getState();
               for (const k of koppelingen) kruis.verwijderLink(linkIdVan(k.elementId));
               if (!sel.length) return;
-              const s = useStore.getState();
-              for (const { elementId } of sel) s.deleteElement(elementId);
+              // Dezelfde weg als de knop in de inspector: met de opruiming van het profiel
+              // (hooks.naVerwijderen, bv. de pootjes van een onderdeel), de hele selectie in één
+              // undo-stap. Wat een hook al weghaalde slaat verwijderUitModel over.
+              inEenUndoStap(useStore, () => {
+                for (const { elementId } of sel) verwijderUitModel(elementId);
+              });
               // Ook de plek in de projectboom weg, zoals het boommenu (Mark, 10-10).
               menuBus.emit("studio:uit-model-verwijderd", { profielId: id, elementIds: sel.map((x) => x.elementId) });
             });
@@ -3427,6 +3494,16 @@ export function maakDiagramActiviteit(opties) {
 
     // Op raster (melding #7, Hugo): voorkeur per gebruiker, schakelaar in Uitlijnen.
     const opRaster = useStudioStore((s) => s.opRaster);
+    // Plaatsen als gebaar (M3 `DiagramType.plaatsen: "klik"`, 09-12): een knop van de balk Maken
+    // kiest het gereedschap, de volgende klik op het canvas bepaalt de plek. Escape of nog een
+    // klik op de knop breekt af. `{ sleutel, typeId, begin }` of null.
+    const [plaatsGereedschap, setPlaatsGereedschap] = useState(null);
+    useEffect(() => {
+      if (!plaatsGereedschap) return undefined;
+      const esc = (e) => e.key === "Escape" && setPlaatsGereedschap(null);
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [plaatsGereedschap]);
     // Taakbalken uit de DiagramType-descriptor (§4.6): acties afgeleid.
     const taakbalken = (descriptor.taakbalken || []).map((balk) => {
       let acties = [];
@@ -3457,9 +3534,13 @@ export function maakDiagramActiviteit(opties) {
             id: et._sleutel,
             label: et.kort,
             icoon: knopInhoud(et, et.kort),
-            titel: `Nieuw: ${et.label}`,
+            titel: descriptor.plaatsen === "klik" ? `Nieuw: ${et.label} — klik daarna op de plek in het diagram (Esc breekt af)` : `Nieuw: ${et.label}`,
             uitleg: et.omschrijving || null,
-            onClick: () => plaatsNieuwElement(et.id, et._begin),
+            actief: plaatsGereedschap?.sleutel === et._sleutel,
+            onClick: () =>
+              descriptor.plaatsen === "klik"
+                ? setPlaatsGereedschap((nu) => (nu?.sleutel === et._sleutel ? null : { sleutel: et._sleutel, typeId: et.id, begin: et._begin }))
+                : plaatsNieuwElement(et.id, et._begin),
           }));
         acties = metGroepScheidingen(acties, (i) => types[i].taakbalkGroep);
       } else if (balk.acties === "connectorTypes") {
@@ -3535,6 +3616,11 @@ export function maakDiagramActiviteit(opties) {
               <Suspense fallback={<div style={{ padding: 16, color: "#64748b" }}>Canvas laden…</div>}>
                 <DiagramCanvas
                   opRaster={opRaster}
+                  onPlaatsKlik={plaatsGereedschap ? (punt) => {
+                    const g = plaatsGereedschap;
+                    setPlaatsGereedschap(null);
+                    plaatsNieuwElement(g.typeId, g.begin, punt);
+                  } : undefined}
                   diagramType={canvasModel.descriptor}
                   elements={canvasModel.elements}
                   diagram={diagram}
@@ -3586,6 +3672,28 @@ export function maakDiagramActiviteit(opties) {
                   // haalt hem uit het model (gemeld 2026-10-13: "Delete lijkt hem
                   // uit het model te halen").
                   // Eén Delete = één undo-stap, ook bij meer nodes en losse lijnen samen (Mark 07-11).
+                  // M3 `vanDiagram: "nietMetLijnen"` (09-12: de stip van een net): zo'n voorkomen
+                  // blijft staan zolang er lijnen aan hangen die niet zelf meegaan; anders zijn
+                  // die lijnen op dit diagram niet meer te vinden. Een melding, geen stil
+                  // weghalen. Het canvas vraagt het vóór Delete en laat de geweigerde staan.
+                  onVoorVerwijder={(ids, losseConnectoren = []) => {
+                    const s = useStore.getState();
+                    const d = s.diagrams[diagram.id];
+                    const elVan = (did) => s.elements[did] || s.elements[(d?.nodes || []).find((n) => n.nodeId === did)?.elementId] || null;
+                    const weg = new Set([...ids.map((did) => (did.startsWith(ANKER_PREFIX) ? did.slice(ANKER_PREFIX.length) : elVan(did)?.id || did)), ...losseConnectoren]);
+                    const blijft = ids.filter((did) => {
+                      const el = elVan(did);
+                      return !!el && elementTypesById[el.elementType]?.vanDiagram === "nietMetLijnen" && zichtbareLijnenVan(d, s.elements, el.id, weg).length > 0;
+                    });
+                    if (blijft.length) {
+                      const namen = blijft.map((did) => `"${elVan(did)?.naam || elementTypesById[elVan(did)?.elementType]?.label || did}"`);
+                      toonMelding({
+                        titel: "Niet van het diagram gehaald",
+                        tekst: `${namen.join(", ")} ${blijft.length === 1 ? "blijft" : "blijven"} staan: er hangen lijnen aan. Haal eerst die lijnen weg, of verwijder het element uit het model.`,
+                      });
+                    }
+                    return blijft;
+                  }}
                   onVerwijder={(ids, losseConnectoren = []) =>
                     inEenUndoStap(useStore, () => {
                       const s = useStore.getState();
@@ -3599,6 +3707,13 @@ export function maakDiagramActiviteit(opties) {
                           haalConnectorVanDiagram(diagram.id, did);
                         } else {
                           s.removeElementFromDiagram(diagram.id, did);
+                          // De randelementen van deze gastheer (data.randVan: de pootjes van een
+                          // onderdeel, een BPMN-grensgebeurtenis) gaan mee van het diagram; het
+                          // model verandert niet (09-12).
+                          const hier = useStore.getState();
+                          for (const n of hier.diagrams[diagram.id]?.nodes || []) {
+                            if (hier.elements[n.elementId]?.data?.randVan === (el?.id || did)) hier.removeElementFromDiagram(diagram.id, n.nodeId || n.elementId);
+                          }
                         }
                       });
                       losseConnectoren.forEach((cid) => haalConnectorVanDiagram(diagram.id, cid));
@@ -3626,7 +3741,7 @@ export function maakDiagramActiviteit(opties) {
                   }}
                   // Magic link op het lege vlak (§31.8): nieuw element,
                   // gecentreerd op de losplek, plus de verbinding — samen.
-                  onMaakEnVerbind={({ elementTypeId, positie, connectorType, bronId, bronHandle, omgekeerd, containerId }) => {
+                  onMaakEnVerbind={({ elementTypeId, positie, connectorType, bronId, bronHandle, omgekeerd, containerId, knikken = null }) => {
                     const nieuw = maakElement(elementTypeId);
                     const st = useStore.getState();
                     if (!nieuw || !st.actiefDiagramId) return;
@@ -3646,6 +3761,7 @@ export function maakDiagramActiviteit(opties) {
                       target: omgekeerd ? bronId : nieuw.id,
                       sourceHandle: omgekeerd ? null : bronHandle,
                       targetHandle: omgekeerd ? bronHandle : null,
+                      knikken,
                     });
                     selecteerVoorkomen(nieuw.id, null);
                   }}
@@ -3655,11 +3771,11 @@ export function maakDiagramActiviteit(opties) {
                   // hook false, dan is er niets gebeurd.
                   onVerbindMetLijn={
                     descriptor.hooks?.naVerbindenMetLijn
-                      ? ({ bronId, connectorId, punt }) => {
+                      ? ({ bronId, connectorId, punt, knikken = [] }) => {
                           const s = useStore.getState();
                           if (!s.actiefDiagramId) return;
                           inEenUndoStap(useStore, () =>
-                            descriptor.hooks.naVerbindenMetLijn({ bronId, connectorId, punt }, { s: useStore.getState(), diagramId: s.actiefDiagramId })
+                            descriptor.hooks.naVerbindenMetLijn({ bronId, connectorId, punt, knikken }, { s: useStore.getState(), diagramId: s.actiefDiagramId })
                           );
                         }
                       : undefined

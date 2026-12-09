@@ -492,6 +492,40 @@
 .dc-canvas.dc-verbindmodus .react-flow__node {
   cursor: crosshair;
 }
+/* Een lijn in wording (DiagramType.lijnTekenen "hoeken"): beginpunt, gelegde hoeken, muis. */
+.dc-canvas .dc-tekenlijn polyline {
+  fill: none;
+  stroke: #6366f1;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.dc-canvas .dc-tekenlijn circle {
+  fill: #6366f1;
+}
+.dc-canvas.dc-tekent,
+.dc-canvas.dc-tekent .react-flow__pane,
+.dc-canvas.dc-tekent .react-flow__node {
+  cursor: crosshair;
+}
+/* Plaatsen als gebaar: een gereedschap van de balk Maken is gekozen, de volgende klik plaatst. */
+.dc-canvas.dc-plaatsmodus,
+.dc-canvas.dc-plaatsmodus .react-flow__pane,
+.dc-canvas.dc-plaatsmodus .react-flow__node {
+  cursor: copy;
+}
+/* Een vast randelement (randElement.vast: het pootje van een onderdeel) is altijd in de
+   verbind-modus: het hele element is grijpplek, de bolletjes eromheen vervallen. Ze blijven
+   wel in de DOM, want React Flow meet er de aanhechtpunten van de lijnen aan. */
+.dc-canvas .react-flow__node.dc-rand-vast .react-flow__handle.dc-handle-vlak {
+  pointer-events: all !important;
+}
+.dc-canvas .react-flow__node.dc-rand-vast .react-flow__handle:not(.dc-handle-vlak) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.dc-canvas .react-flow__node.dc-rand-vast {
+  cursor: crosshair;
+}
 
 /* Inline-naamveld (F2 / dubbelklik op een node, zie ElementNode.jsx). Een
    overlay in het referentiekader van de node-wrapper; de plaats volgt waar
