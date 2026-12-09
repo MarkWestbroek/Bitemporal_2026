@@ -309,6 +309,28 @@ def _already_exported_ids(out_dir: Path) -> set[str]:
     return ids
 
 
+# Sleutels die niet in een export horen (de repo is publiek): API-sleutels van AI-diensten,
+# Omnium API-tokens (omt_…) en toegangscodes van de AI-proxy (om-…, 16 tekens). Een chat toont er
+# soms een per ongeluk, bv. in de uitvoer van een commando. De herkenning gaat op de vaste
+# voorvoegsels; wachtwoorden en hostnamen blijven handwerk (zie CLAUDE.md).
+_GEHEIMEN = [
+    (re.compile(r"sk-ant-[A-Za-z0-9_\-]{16,}"), "sk-ant-[GEREDIGEERD]"),
+    (re.compile(r"\bsk-[A-Za-z0-9]{24,}"), "sk-[GEREDIGEERD]"),
+    (re.compile(r"\bomt_[A-Za-z0-9_\-]{16,}"), "omt_[GEREDIGEERD]"),
+    (re.compile(r"\bom-[A-Za-z0-9_\-]{16}(?![A-Za-z0-9_\-])"), "om-[GEREDIGEERD]"),
+    (re.compile(r"\b(?:ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{20,}"), "[GITHUB-TOKEN GEREDIGEERD]"),
+]
+
+
+def redigeer(tekst: str) -> tuple[str, int]:
+    """Vervangt herkende sleutels; geeft de tekst en het aantal vervangingen terug."""
+    totaal = 0
+    for patroon, vervanging in _GEHEIMEN:
+        tekst, n = patroon.subn(vervanging, tekst)
+        totaal += n
+    return tekst, totaal
+
+
 def _schrijf(pad: Path, tekst: str) -> None:
     # Path.write_text(newline=…) bestaat pas vanaf Python 3.10; macOS levert 3.9.
     with io.open(pad, "w", encoding="utf-8", newline="\n") as f:
@@ -383,7 +405,10 @@ def main() -> None:
         markdown = render_session(pad, session_id)
         stem = _output_stem(pad, session_id, args.title)
         dst = out_dir / f"{stem}.md"
+        markdown, geredigeerd = redigeer(markdown)
         _schrijf(dst, markdown)
+        if geredigeerd:
+            print(f"  geredigeerd: {geredigeerd} sleutel(s) vervangen door [GEREDIGEERD]")
         try:
             shown = dst.relative_to(repo_root)
         except ValueError:
