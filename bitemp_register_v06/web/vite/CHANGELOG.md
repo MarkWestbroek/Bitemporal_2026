@@ -7,6 +7,10 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Schakeling: alle draden van een diagram opnieuw leggen** (09-12, Mark). *Schakeling → Draden opnieuw leggen
+  (heel diagram)* legt elke draad opnieuw vanaf een schone lei: korte netten eerst, aarde en voeding als laatste. Zelf
+  getekende hoeken vervallen; één stap voor ongedaan maken. Profiel 1.4.1.
 
 ## [studio/v0.61.0] — 2026-12-09
 ### Toegevoegd

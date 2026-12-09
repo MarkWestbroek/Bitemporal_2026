@@ -211,6 +211,21 @@ test("tekenen: weerstanden plaatsen, een draad trekken en op die draad aftakken"
   await expect(page.locator(".dc-contextmenu")).toBeVisible();
   for (const tekst of ["Lijnvorm", "Boomstijl", "uiteinde vastzetten", "Knikpunten wissen"]) await expect(page.locator(".dc-contextmenu", { hasText: tekst })).toHaveCount(0);
   await page.keyboard.press("Escape");
+
+  // Draden opnieuw leggen voor het hele diagram (menu Schakeling): een draad met een
+  // verdwaalde hoek ligt daarna weer zoals de router hem legt, in één stap.
+  await winkel(`
+    const s = store.getState();
+    s.zetLijn("d_t", "${draadId}", { knikken: [{ x: 333, y: 77 }] });`);
+  const knikken = () => winkel(`return JSON.stringify(store.getState().diagrams.d_t.lijnen?.["${draadId}"]?.knikken || []);`);
+  expect(await knikken()).toContain("333");
+  const stappen2 = await winkel("return store.temporal.getState().pastStates.length;");
+  await page.locator(".studio-menubar").getByText("Schakeling", { exact: true }).click();
+  await page.getByText("Draden opnieuw leggen (heel diagram)", { exact: true }).click();
+  await expect.poll(knikken).not.toContain("333");
+  await expect.poll(haaks).toBe(true);
+  expect(await netlijst()).toEqual(["R1:2 R2:1 R3:1"]);
+  expect(await winkel("return store.temporal.getState().pastStates.length;")).toBe(stappen2 + 1);
 });
 
 // De gebaren van na de eerste proef (09-12, zeven motorpunten van OMNIUM-UI): een pootje zit vast

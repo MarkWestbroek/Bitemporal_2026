@@ -9,6 +9,7 @@ import { registreerSchakeling, schakelingDiagramType, maakElement } from "../../
 import { leesKicad } from "../../diagramprofielen/schakeling/kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naarCoreModel.js";
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
+import { legAlleDraden, pasToe } from "../../diagramprofielen/schakeling/bedraad.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
@@ -54,6 +55,19 @@ export default maakDiagramActiviteit({
   taakbalkSleutel: "studio05-taakbalken-schakeling",
   menuPrefix: "sch05",
   menuLabel: "Schakeling",
+  // Alle draden van het open diagram opnieuw leggen (router.js): korte netten eerst. Eén stap
+  // voor ongedaan maken. Zelf getekende hoeken vervallen.
+  hoofdmenuExtra: [
+    {
+      id: "leg-alle-draden",
+      label: "Draden opnieuw leggen (heel diagram)",
+      run: (useStore) => {
+        const s = useStore.getState();
+        const gedaan = pasToe(s, legAlleDraden(s, s.actiefDiagramId));
+        if (!gedaan) toonMelding({ titel: "Draden opnieuw leggen", tekst: "De draden lagen al goed; er is niets veranderd." });
+      },
+    },
+  ],
   kleur: "#15803d",
   standaardVerborgen: true, // preview-profiel; via Modelleren + instellingen bereikbaar
   previewTekst: "Elektronische schakeling — onderdelen met pootjes, netten en draden; subschakelingen met doorklik; import uit KiCad.",

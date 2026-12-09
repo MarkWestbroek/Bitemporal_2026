@@ -112,9 +112,11 @@ Na Marks proef (09-12, vier exports van de map "El test"):
   pootje van de draad hoorde (in de export bij C1) wordt genegeerd en rechtgezet. De oorzaak is
   niet gevonden; vermoedelijk het omhangen van een draadeind.
 
-Niet gebouwd: de volgorde "korte netten eerst" (een net ziet de andere zoals ze nu liggen),
-"Draden opnieuw leggen" voor het hele diagram (vraagt een handeling op het diagram, motor), en
-leggen tijdens het slepen.
+**1.4.1:** *Schakeling → Draden opnieuw leggen (heel diagram)* (`legAlleDraden`): vanaf een
+schone lei, korte netten eerst, aarde en voeding als laatste. Het staat in het menu van het
+profiel (`hoofdmenuExtra` van de activiteit), dus zonder motorwijziging.
+
+Niet gebouwd: leggen tijdens het slepen, en dezelfde handeling voor de assistent en de MCP.
 
 ### Open punten voor stap 3
 
