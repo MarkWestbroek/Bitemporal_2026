@@ -19,6 +19,7 @@
  */
 import { NET_MAAT, AARDE_MAAT, VOEDING_MAAT, POOTJE_MAAT } from "./vormen.js";
 import { routeTussen, puntOpRoute, knikNaarPunt } from "./route.js";
+import { maakVeld, routeOpVeld, legBoom } from "./router.js";
 
 const NETSOORTEN = new Set(["net", "aarde", "voeding"]);
 const isNet = (el) => !!el && NETSOORTEN.has(el.elementType);
@@ -292,6 +293,52 @@ function richtingVan(d, elements, pootjeId) {
   return kanten.reduce((beste, k) => (k[0] < beste[0] ? k : beste))[1];
 }
 
+/** Het midden van een voorkomen van een net. */
+function middenVanNet(vk, soort) {
+  const m = maatVan(soort);
+  return { x: (vk.position?.x || 0) + (vk.size?.width ?? m.w) / 2, y: (vk.position?.y || 0) + (vk.size?.height ?? m.h) / 2 };
+}
+
+/** De punten van een draad zoals hij nu ligt: pootje, knikken, het punt van zijn net. Null als hij niet op het diagram staat. */
+function puntenVanDraad(d, elements, e) {
+  const pen = middenVan(d, elements, e.source);
+  const net = elements[e.target];
+  if (!pen || !isNet(net)) return null;
+  const voorkomens = d.nodes.filter((n) => n.elementId === net.id);
+  const vk = voorkomens.find((n) => idVan(n) === d.connectorVoorkomens?.[e.id]?.doelNodeId) || voorkomens[0];
+  if (!vk) return null;
+  return [pen, ...(d.lijnen?.[e.id]?.knikken || []), middenVanNet(vk, net.elementType)];
+}
+
+/** De elementen die een draad niet mag doorkruisen: alles met pootjes (onderdelen). */
+function onderdelenOp(d, elements) {
+  const metPootjes = new Set(Object.values(elements).filter(isPootje).map((e) => e.data?.randVan));
+  return d.nodes.filter((n) => metPootjes.has(n.elementId) && n.size?.width);
+}
+
+/**
+ * Het veld voor de router: de onderdelen en de symbolen (aarde, voeding) als obstakels, en de
+ * draden van andere netten zoals ze nu liggen. Van een symbool is alleen de helft dicht waar
+ * het getekend is; het aansluitpunt (het midden) blijft van boven of van onder bereikbaar.
+ */
+function veldVoor(d, elements, netId, punten) {
+  const obstakels = onderdelenOp(d, elements).map((n) => ({ x: n.position?.x || 0, y: n.position?.y || 0, w: n.size.width, h: n.size.height }));
+  for (const n of d.nodes) {
+    const soort = elements[n.elementId]?.elementType;
+    if (soort !== "aarde" && soort !== "voeding") continue;
+    const m = middenVanNet(n, soort);
+    const [w, h] = [n.size?.width ?? AARDE_MAAT.w, (n.size?.height ?? AARDE_MAAT.h) / 2];
+    obstakels.push({ x: m.x - w / 2, y: soort === "aarde" ? m.y : m.y - h, w, h });
+  }
+  const draden = [];
+  for (const e of Object.values(elements)) {
+    if (e?.elementType !== "draad" || e.target === netId) continue;
+    const p = puntenVanDraad(d, elements, e);
+    if (p) draden.push(p);
+  }
+  return maakVeld({ obstakels, draden, punten });
+}
+
 /**
  * Leg de draden van één voorkomen van een net (alleen weergave; plan "Draden leggen").
  *
@@ -304,10 +351,10 @@ function richtingVan(d, elements, pootjeId) {
  * @param {any} d - het diagram (de stand waarop gerekend wordt)
  * @param {Record<string, any>} elements
  * @param {string} [nodeId] - het voorkomen; zonder: het eerste
- * @param {{puntVast?: boolean}} [opties]
+ * @param {{puntVast?: boolean, puntVrij?: boolean}} [opties] - `puntVrij`: het punt van een net met drie of meer draden mag verhuizen
  * @returns {any|null} het diagram met de nieuwe ligging, of null als er niets verandert
  */
-function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {}) {
+function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, puntVrij = false } = {}) {
   const voorkomens = d.nodes.filter((n) => n.elementId === net.id);
   const vk = voorkomens.find((n) => idVan(n) === nodeId) || voorkomens[0];
   if (!vk) return null;
@@ -316,12 +363,16 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {
     .filter((x) => x.pen);
   if (!draden.length) return null;
   const m = maatVan(net.elementType);
-  let punt = { x: (vk.position?.x || 0) + m.w / 2, y: (vk.position?.y || 0) + m.h / 2 };
+  // Het punt ligt op het raster (het midden van het voorkomen, niet zijn hoek): alleen dan komen
+  // de draden er recht op uit.
+  let punt = { x: opRaster((vk.position?.x || 0) + m.w / 2), y: opRaster((vk.position?.y || 0) + m.h / 2) };
   /** @type {Record<string, {x: number, y: number}[]>} */
   const knikken = {};
+  const veld = veldVoor(d, elements, net.id, [punt, ...draden.map((x) => x.pen)]);
+  const pennen = draden.map((x) => ({ punt: x.pen, richting: x.richting }));
   if (net.elementType === "net" && draden.length === 2 && !puntVast) {
     const [a, b] = draden;
-    const route = routeTussen(a.pen, a.richting, b.pen, b.richting);
+    const route = routeOpVeld(veld, pennen[0], pennen[1]) || routeTussen(a.pen, a.richting, b.pen, b.richting);
     const op = puntOpRoute(route);
     // Twee pootjes op één lijn: het punt blijft waar het was als het al op die lijn ligt.
     const opLijn = route.length === 2 && ((Math.abs(a.pen.x - b.pen.x) < 0.5 && Math.abs(punt.x - a.pen.x) < 0.5 && (punt.y - a.pen.y) * (punt.y - b.pen.y) < 0) || (Math.abs(a.pen.y - b.pen.y) < 0.5 && Math.abs(punt.y - a.pen.y) < 0.5 && (punt.x - a.pen.x) * (punt.x - b.pen.x) < 0));
@@ -329,10 +380,28 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {
     knikken[a.e.id] = opLijn ? [] : op.knikkenA;
     knikken[b.e.id] = opLijn ? [] : op.knikkenB;
   } else {
-    for (const x of draden) knikken[x.e.id] = knikNaarPunt(x.pen, x.richting, punt);
+    // Een boom: het punt ligt vast (een symbool, een label, een stip die er al lag), of komt bij
+    // "Draden opnieuw leggen" op de eerste aftakking (`puntVrij`).
+    const symbool = net.elementType === "aarde" ? { x: 0, y: -1 } : net.elementType === "voeding" ? { x: 0, y: 1 } : null;
+    const magVrij = !puntVast && net.elementType === "net" && voorkomens.length === 1 && draden.length >= 3;
+    let boom = legBoom(veld, pennen, puntVrij && magVrij ? null : { punt, richting: symbool }, { ster: puntVast });
+    // Het punt is geen aftakking (meer): het zou als een los eind aan het net hangen. Dan verhuist
+    // het naar de eerste aftakking, tenzij de gebruiker het zelf heeft neergezet.
+    if (magVrij && (!boom || boom.takken < 3)) boom = legBoom(veld, pennen, null) || boom;
+    if (boom) punt = boom.punt;
+    draden.forEach((x, i) => (knikken[x.e.id] = boom ? boom.knikken[i] : knikNaarPunt(x.pen, x.richting, punt)));
   }
   const lijnen = { ...(d.lijnen || {}) };
   let anders = false;
+  // Een vastgelegd voorkomen van de bron dat niet meer bij het pootje van de draad hoort (de
+  // draad is omgehangen) wordt rechtgezet.
+  let paren = d.connectorVoorkomens;
+  for (const { e } of draden) {
+    const paar = paren?.[e.id];
+    const bron = paar && d.nodes.find((n) => idVan(n) === paar.bronNodeId);
+    const goed = d.nodes.find((n) => n.elementId === e.source);
+    if (paar && goed && bron?.elementId !== e.source) (paren = { ...paren, [e.id]: { ...paar, bronNodeId: idVan(goed) } }), (anders = true);
+  }
   for (const [id, nieuw] of Object.entries(knikken)) {
     const { knikken: oud = [], ...rest } = lijnen[id] || {};
     if (JSON.stringify(oud) !== JSON.stringify(nieuw)) anders = true;
@@ -343,7 +412,7 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {
   const node = netNode(net.id, net.elementType, punt, vk.nodeId || null);
   const verschoven = Math.abs(node.position.x - (vk.position?.x || 0)) > 0.5 || Math.abs(node.position.y - (vk.position?.y || 0)) > 0.5;
   if (!anders && !verschoven) return null;
-  return { ...d, nodes: verschoven ? d.nodes.map((n) => (n === vk ? { ...n, position: node.position } : n)) : d.nodes, lijnen };
+  return { ...d, nodes: verschoven ? d.nodes.map((n) => (n === vk ? { ...n, position: node.position } : n)) : d.nodes, lijnen, ...(paren ? { connectorVoorkomens: paren } : {}) };
 }
 
 /**
@@ -357,11 +426,21 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {
  * @param {string[]} elementIds
  * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} stand
  * @param {string|null} diagramId
- * @param {{nodeId?: string, versleept?: boolean}} [opties] - `nodeId`: alleen dit voorkomen van het net
+ * @param {{nodeId?: string, versleept?: boolean, puntVrij?: boolean}} [opties] - `nodeId`: alleen dit voorkomen van het net;
+ *   `puntVrij`: het punt van een net met drie of meer draden mag naar de eerste aftakking
  */
-export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeId = "", versleept = false } = {}) {
-  const begin = diagramId ? diagrams[diagramId] : null;
-  if (!begin) return null;
+export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeId = "", versleept = false, puntVrij = false } = {}) {
+  const oorspronkelijk = diagramId ? diagrams[diagramId] : null;
+  if (!oorspronkelijk) return null;
+  let begin = oorspronkelijk;
+  // Een onderdeel dat naast het raster staat (van vóór het vaste raster, of uit een import die
+  // ernaast viel) schuift erop: anders liggen zijn pootjes scheef ten opzichte van de draden.
+  const metPootjes = new Set(Object.values(elements).filter(isPootje).map((e) => e.data?.randVan));
+  const scheef = begin.nodes.filter((n) => metPootjes.has(n.elementId) && (opRaster(n.position?.x || 0) !== (n.position?.x || 0) || opRaster(n.position?.y || 0) !== (n.position?.y || 0)));
+  if (scheef.length) {
+    begin = { ...begin, nodes: begin.nodes.map((n) => (scheef.includes(n) ? { ...n, position: { x: opRaster(n.position?.x || 0), y: opRaster(n.position?.y || 0) } } : n)) };
+    elementIds = [...new Set([...elementIds, ...scheef.map((n) => n.elementId)])];
+  }
   /** @type {Map<string, {net: any, nodeId: string, puntVast: boolean}>} */
   const werk = new Map();
   const voegToe = (net, vkId, puntVast) => {
@@ -384,9 +463,25 @@ export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeI
       if (vk) voegToe(elements[e.target], idVan(vk), false);
     }
   }
+  // Een draad van een ander net die nu dwars door een van deze onderdelen loopt (het onderdeel is
+  // erop gezet) gaat ook opnieuw: hij moet eromheen.
+  const vlakken = begin.nodes
+    .filter((n) => elementIds.includes(n.elementId) && n.size?.width && !isPootje(elements[n.elementId]) && elements[n.elementId]?.elementType !== "net")
+    .map((n) => ({ x0: n.position?.x || 0, y0: n.position?.y || 0, x1: (n.position?.x || 0) + n.size.width, y1: (n.position?.y || 0) + n.size.height }));
+  if (vlakken.length) {
+    for (const e of Object.values(elements)) {
+      if (e?.elementType !== "draad" || !isNet(elements[e.target])) continue;
+      const punten = puntenVanDraad(begin, elements, e);
+      const raakt = punten?.some((p, i) => i > 0 && vlakken.some((v) => Math.max(p.x, punten[i - 1].x) > v.x0 && Math.min(p.x, punten[i - 1].x) < v.x1 && Math.max(p.y, punten[i - 1].y) > v.y0 && Math.min(p.y, punten[i - 1].y) < v.y1));
+      if (!raakt) continue;
+      const voorkomens = begin.nodes.filter((n) => n.elementId === e.target);
+      const vk = voorkomens.find((n) => idVan(n) === begin.connectorVoorkomens?.[e.id]?.doelNodeId) || (voorkomens.length === 1 ? voorkomens[0] : null);
+      if (vk) voegToe(elements[e.target], idVan(vk), false);
+    }
+  }
   let d = begin;
-  for (const { net, nodeId: vkId, puntVast } of werk.values()) d = legNetOpDiagram(net, d, elements, vkId, { puntVast }) || d;
-  return d === begin ? null : { zet: {}, wis: [], diagrammen: { [d.id]: d } };
+  for (const { net, nodeId: vkId, puntVast } of werk.values()) d = legNetOpDiagram(net, d, elements, vkId, { puntVast, puntVrij }) || d;
+  return d === oorspronkelijk ? null : { zet: {}, wis: [], diagrammen: { [d.id]: d } };
 }
 
 /**
@@ -405,7 +500,7 @@ export function metLeggen(wijziging, { elements, diagrams }, diagramId, elementI
 
 /** Draden opnieuw leggen (handeling op een net of een onderdeel). Zie `legDraden`. */
 export function legDradenOpnieuw(element, stand, diagramId, nodeId = "") {
-  return element ? legDraden([element.id], stand, diagramId, { nodeId }) : null;
+  return element ? legDraden([element.id], stand, diagramId, { nodeId, puntVrij: true }) : null;
 }
 
 /** De volgende vrije naam voor een net dat een label krijgt: N1, N2, … */

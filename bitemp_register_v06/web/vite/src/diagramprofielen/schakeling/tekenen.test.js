@@ -13,7 +13,8 @@ import { onderdeelMetDelen, volgendeReferentie, standaardSymbool, draaiOnderdeel
 import { verbindAansluiting, sluitAanOpLijn, voegNettenSamen, netVan, pasToe, legDradenOpnieuw, legDraden, labelErbij, volgendeNetnaam } from "./bedraad.js";
 import { netlijstVan, controleerPootje } from "./controle.js";
 import { routeTussen, puntOpRoute, knikNaarPunt } from "./route.js";
-import { dradenOpVoorkomen } from "./vormen.js";
+import { dradenOpVoorkomen, splitsingen } from "./vormen.js";
+import { maakVeld, routeOpVeld, legBoom } from "./router.js";
 
 const dt = kopieVoorNormalisatie(schakelingDiagramType);
 assert.deepEqual(normaliseerErfenis(dt), []);
@@ -161,21 +162,29 @@ test("loslaten op een draad: het punt schuift naar de aftakking en wordt een sti
   assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:1"]);
   const d = st().diagrams[D];
   const node = d.nodes.find((n) => n.elementId === net.id);
-  assert.deepEqual([node.position.x + 4, node.position.y + 4], [280, 110], "het punt ligt op de losplek, op het raster");
-  assert.equal(dradenOpVoorkomen({ element: net, diagram: d, elementen: st().elements, node, maat: { w: 8, h: 8 } }).length, 3, "drie draden: een stip");
+  // Het punt ligt op de draad, waar de nieuwe draad er werkelijk op uitkomt: R3 pootje 1 wijst
+  // naar links en komt dus links van de losplek omhoog (het punt verhuist naar de aftakking).
+  assert.deepEqual([node.position.x + 4, node.position.y + 4], [230, 110], "het punt ligt op de aftakking, op het raster");
+  const drie = dradenOpVoorkomen({ element: net, diagram: d, elementen: st().elements, node, maat: { w: 8, h: 8 } });
+  assert.equal(drie.length, 3, "drie draden");
+  assert.deepEqual(splitsingen(drie), { stippen: [], opPunt: true }, "één stip, op het punt zelf");
   // Hetzelfde pootje nog eens op die draad: er is niets te doen, en er verandert niets.
   const voor = JSON.stringify(st().elements);
   assert.equal(hook({ bronId: pootje(r3, 1), connectorId: lijn, punt: { x: 200, y: 108 } }, { s: st(), diagramId: D }), false);
   assert.equal(JSON.stringify(st().elements), voor);
-  // Een vierde draad op een punt dat al een stip is: de draad loopt met één hoek naar de stip,
-  // en verlaat het pootje in zijn eigen richting (route.js).
+  // Een vierde draad op een punt dat al een stip is: de draad verlaat het pootje in zijn eigen
+  // richting (naar links, van R4 af) en loopt om het onderdeel heen naar het net (router.js).
   const r4 = plaats("weerstand", 250, 400);
   assert.equal(hook({ bronId: pootje(r4, 1), connectorId: lijn, punt: { x: 201, y: 109 } }, { s: st(), diagramId: D }), true);
   const nieuw = Object.values(st().elements).find((e) => e.elementType === "draad" && e.source === pootje(r4, 1));
   const stip = st().diagrams[D].nodes.find((n) => n.elementId === net.id).position;
-  const [knik] = st().diagrams[D].lijnen[nieuw.id].knikken;
-  assert.equal(st().diagrams[D].lijnen[nieuw.id].knikken.length, 1);
-  assert.equal(knik.y, stip.y + 4, "de hoek ligt op de hoogte van de stip: het pootje links gaat eerst opzij");
+  const d4 = st().diagrams[D];
+  const [knik] = d4.lijnen[nieuw.id].knikken;
+  const p4 = d4.nodes.find((n) => n.elementId === pootje(r4, 1));
+  const g4 = d4.nodes.find((n) => n.elementId === r4);
+  assert.equal(knik.y, p4.position.y + g4.position.y + 3, "het pootje links gaat eerst opzij");
+  assert.ok(knik.x < p4.position.x + g4.position.x, "naar links, van het onderdeel af");
+  assert.ok(stip, "het punt van het net ligt er nog");
   // Een lijn die geen draad is, of een onbekende bron: niets.
   assert.equal(sluitAanOpLijn({ bronId: "weg", connectorId: lijn, punt: { x: 0, y: 0 } }, st(), D), null);
   assert.equal(netVan(st().elements, pootje(r4, 1)), net.id);
@@ -431,4 +440,94 @@ test("na verplaatsen: de draden van het onderdeel leggen zich opnieuw; een versl
   // Niets verplaatst dat draden heeft: niets te doen.
   const r3 = plaats("weerstand", 100, 400);
   assert.equal(hook([{ nodeId: r3, elementId: r3 }], { s: st(), diagramId: D }), false);
+});
+
+// ── Stap 3: om onderdelen heen (router.js) ──────────────────────────────────────────────────
+
+test("router: om een onderdeel heen, haaks over een andere draad, en een net als boom", () => {
+  const [links, rechts] = [{ x: -1, y: 0 }, { x: 1, y: 0 }];
+  const blok = { x: 200, y: 0, w: 100, h: 100 };
+  // Recht zou door het blok gaan: de draad loopt eromheen en raakt het nergens.
+  const veld = maakVeld({ obstakels: [blok], punten: [{ x: 100, y: 50 }, { x: 400, y: 50 }] });
+  const om = routeOpVeld(veld, { punt: { x: 100, y: 50 }, richting: rechts }, { punt: { x: 400, y: 50 }, richting: links });
+  assert.equal(om.length, 6, "vier hoeken: uit, omhoog of omlaag, erlangs, terug");
+  for (let i = 1; i < om.length; i++) {
+    assert.ok(om[i].x === om[i - 1].x || om[i].y === om[i - 1].y, "haaks");
+    const binnen = Math.max(om[i].x, om[i - 1].x) >= blok.x && Math.min(om[i].x, om[i - 1].x) <= blok.x + blok.w && Math.max(om[i].y, om[i - 1].y) >= blok.y && Math.min(om[i].y, om[i - 1].y) <= blok.y + blok.h;
+    assert.equal(binnen, false, "niet door of langs de rand van het blok");
+  }
+  // Zonder obstakel: recht.
+  const leeg = maakVeld({ punten: [{ x: 100, y: 50 }, { x: 400, y: 50 }] });
+  assert.deepEqual(routeOpVeld(leeg, { punt: { x: 100, y: 50 }, richting: rechts }, { punt: { x: 400, y: 50 }, richting: links }), [{ x: 100, y: 50 }, { x: 400, y: 50 }]);
+  // Een draad van een ander net ligt dwars: kruisen mag (recht eroverheen), eroverheen lopen niet.
+  const dwars = maakVeld({ draden: [[{ x: 250, y: -100 }, { x: 250, y: 200 }]], punten: [{ x: 100, y: 50 }, { x: 400, y: 50 }] });
+  assert.deepEqual(routeOpVeld(dwars, { punt: { x: 100, y: 50 }, richting: rechts }, { punt: { x: 400, y: 50 }, richting: links }).length, 2);
+  const erover = maakVeld({ draden: [[{ x: 150, y: 50 }, { x: 350, y: 50 }]], punten: [{ x: 100, y: 50 }, { x: 400, y: 50 }] });
+  const langs = routeOpVeld(erover, { punt: { x: 100, y: 50 }, richting: rechts }, { punt: { x: 400, y: 50 }, richting: links });
+  assert.ok(langs.length > 2 && langs.some((p) => p.y !== 50), "niet over de andere draad heen");
+  // Een net met drie pootjes: de derde takt af op de draad tussen de eerste twee; daar ligt het punt.
+  const drie = [{ punt: { x: 100, y: 50 }, richting: rechts }, { punt: { x: 400, y: 50 }, richting: links }, { punt: { x: 250, y: 200 }, richting: { x: 0, y: -1 } }];
+  const boom = legBoom(maakVeld({ punten: drie.map((p) => p.punt) }), drie, null);
+  assert.deepEqual(boom.punt, { x: 250, y: 50 });
+  assert.deepEqual(boom.knikken, [[], [], []], "drie rechte draden naar de aftakking");
+  // Ligt het punt vast, dan lopen de draden daarheen.
+  const vast = legBoom(maakVeld({ punten: [...drie.map((p) => p.punt), { x: 200, y: 50 }] }), drie, { punt: { x: 200, y: 50 } });
+  assert.deepEqual(vast.punt, { x: 200, y: 50 });
+  assert.deepEqual(vast.knikken[0], []);
+});
+
+test("een draad gaat om een onderdeel heen, ook naar een aardesymbool aan de andere kant", () => {
+  const { st, plaats, trek, pootje } = tafel();
+  const u1 = plaats("ic", 200, 200);
+  const gnd = plaats("aarde", 420, 260);
+  const pootjes = Object.values(st().elements).filter((e) => e.elementType === "pootje" && e.data.randVan === u1);
+  const d0 = st().diagrams[D];
+  const host = d0.nodes.find((n) => n.elementId === u1);
+  // Een pootje aan de linkerkant van de chip: de aarde staat rechts, de chip zit ertussen.
+  const linker = pootjes.find((p) => d0.nodes.find((n) => n.elementId === p.id).position.x < 10);
+  trek(linker.id, gnd);
+  const d = st().diagrams[D];
+  const draad = Object.values(st().elements).find((e) => e.elementType === "draad" && e.source === linker.id);
+  const pn = d.nodes.find((n) => n.elementId === linker.id);
+  const gn = d.nodes.find((n) => n.elementId === gnd);
+  const punten = [{ x: pn.position.x + host.position.x + 3, y: pn.position.y + host.position.y + 3 }, ...(d.lijnen?.[draad.id]?.knikken || []), { x: gn.position.x + 10, y: gn.position.y + 12 }];
+  assert.ok(punten.length >= 4, "een omweg");
+  assert.ok(punten[1].x < punten[0].x, "de draad verlaat het pootje naar links");
+  for (let i = 1; i < punten.length; i++) {
+    const [a, b] = [punten[i - 1], punten[i]];
+    assert.ok(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5, "haaks");
+    const door = Math.max(a.x, b.x) > host.position.x && Math.min(a.x, b.x) < host.position.x + host.size.width && Math.max(a.y, b.y) > host.position.y && Math.min(a.y, b.y) < host.position.y + host.size.height;
+    assert.equal(door, false, "niet door de chip");
+  }
+  // De draad komt van boven op het aardesymbool uit.
+  assert.equal(punten[punten.length - 2].x, punten[punten.length - 1].x);
+  assert.ok(punten[punten.length - 2].y < punten[punten.length - 1].y);
+  void pootje;
+});
+
+test("naast het raster: een onderdeel en het punt van een net schuiven erop; een versleepte stip wordt de aftakking", () => {
+  const { st, plaats, trek, pootje, store } = tafel();
+  const [r1, r2, r3] = [plaats("weerstand", 100, 100), plaats("weerstand", 400, 100), plaats("weerstand", 250, 300)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  const net = Object.values(st().elements).find((e) => e.elementType === "net");
+  trek(pootje(r3, 1), net.id);
+  // R2 staat naast het raster (van vóór het vaste raster), en de gebruiker versleept de stip:
+  // het canvas zet de hóék van het voorkomen op het raster, het midden ligt er dan 4 px naast.
+  const d0 = st().diagrams[D];
+  store.getState().patchDiagrammen({ zet: { [D]: { ...d0, nodes: d0.nodes.map((n) => (n.elementId === r2 ? { ...n, position: { x: 396.5, y: 102 } } : n.elementId === net.id ? { ...n, position: { x: 300, y: 200 } } : n)) } } });
+  assert.equal(dt.hooks.naVerplaatsen([{ nodeId: net.id, elementId: net.id }], { s: st(), diagramId: D }), true);
+  const d = st().diagrams[D];
+  const plek = (id) => d.nodes.find((n) => n.elementId === id).position;
+  assert.deepEqual(plek(r2), { x: 400, y: 100 }, "het onderdeel staat op het raster");
+  assert.deepEqual(plek(net.id), { x: 296, y: 196 }, "het midden van de stip ligt op het raster");
+  const node = d.nodes.find((n) => n.elementId === net.id);
+  const draden = dradenOpVoorkomen({ element: net, diagram: d, elementen: st().elements, node, maat: { w: 8, h: 8 } });
+  // Alle draden komen recht op de stip uit, en de stip is de aftakking (geen los eind).
+  for (const x of draden) for (let i = 1; i < x.punten.length; i++) assert.ok(x.punten[i].x === x.punten[i - 1].x || x.punten[i].y === x.punten[i - 1].y, "haaks");
+  assert.equal(splitsingen(draden).opPunt, true);
+  // Een vastgelegd voorkomen van de bron dat achterloopt (de draad is omgehangen) wordt rechtgezet.
+  const draad = Object.values(st().elements).find((e) => e.elementType === "draad" && e.source === pootje(r1, 2));
+  store.getState().patchDiagrammen({ zet: { [D]: { ...d, connectorVoorkomens: { ...(d.connectorVoorkomens || {}), [draad.id]: { bronNodeId: pootje(r1, 1), doelNodeId: net.id } } } } });
+  assert.ok(pasToe(st(), legDraden([net.id], st(), D)));
+  assert.equal(st().diagrams[D].connectorVoorkomens[draad.id].bronNodeId, pootje(r1, 2));
 });

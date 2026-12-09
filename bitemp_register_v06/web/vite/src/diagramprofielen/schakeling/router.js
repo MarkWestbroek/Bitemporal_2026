@@ -1,0 +1,335 @@
+// @ts-check
+/**
+ * router — draden om onderdelen heen leggen (alleen weergave, pure meetkunde; plan "Draden
+ * leggen", stap 3). Het diagram wordt een veld van cellen van 10 px (het raster van de symbolen).
+ * Een draad zoekt daarin de goedkoopste haakse weg:
+ *
+ *  - een **onderdeel** (en een aarde- of voedingssymbool) is dicht: een draad gaat eromheen;
+ *  - een draad van een **ander net** mag je haaks kruisen (kruisen = geen verbinding), maar je
+ *    loopt er niet overheen, je buigt er niet op af en je komt niet op zijn hoeken of zijn stip;
+ *  - een hoek kost meer dan een stukje omlopen, vlak langs een onderdeel lopen kost iets.
+ *
+ * Een net met drie of meer aansluitingen wordt een **boom** (`legBoom`): elk volgend pootje zoekt
+ * de kortste weg naar wat er van het net al ligt. Elke draad loopt in het model van zijn pootje
+ * naar het ene punt van het net; op het schema volgt hij daarvoor de boom, zodat draden van
+ * hetzelfde net over elkaar liggen (één draad voor het oog).
+ */
+
+const R = 10;
+const DX = [1, 0, -1, 0];
+const DY = [0, 1, 0, -1];
+const HOEK = 4; // een hoek
+const KRUIS = 6; // een draad van een ander net kruisen
+const LANGS = 2; // een cel vlak naast een onderdeel
+const NAAST = 3; // een cel pal naast een draad van een ander net die dezelfde kant op loopt
+const ELDERS = 2; // op de boom uitkomen naast het punt van het net (een aftakking zonder stip)
+const STER = 30; // idem, als de gebruiker het punt zelf heeft neergezet: de draden komen daar samen
+const VIERSPRONG = 3; // uitkomen waar al drie takken samenkomen: mag (er staat een stip), liever niet
+
+/** @typedef {{x: number, y: number}} Punt */
+/** @typedef {{x: number, y: number}|null} Richting */
+/** @typedef {{punt: Punt, richting?: Richting}} Aansluitpunt */
+/** @typedef {ReturnType<typeof maakVeld>} Veld */
+
+const richtingNr = (r) => (!r ? -1 : r.x > 0 ? 0 : r.x < 0 ? 2 : r.y > 0 ? 1 : r.y < 0 ? 3 : -1);
+const haaks = (a, b) => Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5;
+
+/**
+ * Het veld waarin draden gelegd worden.
+ * @param {{obstakels?: {x: number, y: number, w: number, h: number}[], draden?: Punt[][], punten?: Punt[], rand?: number}} invoer
+ *   `obstakels`: de vlakken van onderdelen en symbolen; `draden`: de draden van andere netten
+ *   (van pootje tot en met het punt van hun net); `punten`: wat verder binnen het veld moet
+ *   vallen (de pootjes en het punt van het eigen net); `rand`: vrije cellen rondom.
+ */
+export function maakVeld({ obstakels = [], draden = [], punten = [], rand = 8 }) {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  const neem = (x, y) => {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  };
+  for (const o of obstakels) (neem(o.x, o.y), neem(o.x + o.w, o.y + o.h));
+  for (const p of [...punten, ...draden.flat()]) neem(p.x, p.y);
+  if (x0 === Infinity) [x0, y0, x1, y1] = [0, 0, 0, 0];
+  const ox = Math.floor(x0 / R) - rand;
+  const oy = Math.floor(y0 / R) - rand;
+  const B = Math.ceil(x1 / R) + rand - ox + 1;
+  const H = Math.ceil(y1 / R) + rand - oy + 1;
+  const dicht = new Uint8Array(B * H);
+  const langs = new Uint8Array(B * H);
+  const bezet = new Uint8Array(B * H); // 1 = draad ligt horizontaal, 2 = verticaal, 4 = hoek, eind of stip
+  const nr = (p) => (Math.round(p.y / R) - oy) * B + (Math.round(p.x / R) - ox);
+  for (const o of obstakels) {
+    const [a, b, c, e] = [Math.ceil(o.x / R - 1e-6) - ox, Math.floor((o.x + o.w) / R + 1e-6) - ox, Math.ceil(o.y / R - 1e-6) - oy, Math.floor((o.y + o.h) / R + 1e-6) - oy];
+    for (let y = c - 1; y <= e + 1; y++) {
+      for (let x = a - 1; x <= b + 1; x++) {
+        if (x < 0 || y < 0 || x >= B || y >= H) continue;
+        if (x >= a && x <= b && y >= c && y <= e) dicht[y * B + x] = 1;
+        else langs[y * B + x] = 1;
+      }
+    }
+  }
+  for (const draad of draden) {
+    for (let i = 0; i + 1 < draad.length; i++) {
+      const [p, q] = [draad[i], draad[i + 1]];
+      if (!haaks(p, q)) continue; // een scheve draad (handwerk, of een pootje naast het raster) telt niet mee
+      const [a, b] = [nr(p), nr(q)];
+      const stap = Math.abs(p.y - q.y) < 0.5 ? 1 : B;
+      for (let c = Math.min(a, b) + stap; c < Math.max(a, b); c += stap) bezet[c] |= stap === 1 ? 1 : 2;
+      bezet[a] |= 4;
+      bezet[b] |= 4;
+    }
+  }
+  return { B, H, ox, oy, dicht, langs, bezet, nr, punt: (/** @type {number} */ c) => ({ x: ((c % B) + ox) * R, y: (Math.floor(c / B) + oy) * R }) };
+}
+
+/** Een kleine binaire hoop op (kosten, waarde). */
+function hoop() {
+  /** @type {number[]} */ const k = [];
+  /** @type {number[]} */ const v = [];
+  return {
+    get leeg() {
+      return !k.length;
+    },
+    erin(kosten, waarde) {
+      let i = k.length;
+      k.push(kosten);
+      v.push(waarde);
+      while (i > 0) {
+        const o = (i - 1) >> 1;
+        if (k[o] <= k[i]) break;
+        [k[o], k[i], v[o], v[i]] = [k[i], k[o], v[i], v[o]];
+        i = o;
+      }
+    },
+    eruit() {
+      const uit = v[0];
+      const [lk, lv] = [/** @type {number} */ (k.pop()), /** @type {number} */ (v.pop())];
+      if (k.length) {
+        k[0] = lk;
+        v[0] = lv;
+        let i = 0;
+        for (;;) {
+          const [l, r] = [2 * i + 1, 2 * i + 2];
+          let m = i;
+          if (l < k.length && k[l] < k[m]) m = l;
+          if (r < k.length && k[r] < k[m]) m = r;
+          if (m === i) break;
+          [k[m], k[i], v[m], v[i]] = [k[i], k[m], v[i], v[m]];
+          i = m;
+        }
+      }
+      return uit;
+    },
+  };
+}
+
+/**
+ * De goedkoopste weg van een cel naar een van de doelen (A* op cel × richting).
+ * @param {Veld} veld
+ * @param {number} start - de cel waar de draad begint (mag dicht zijn: een pootje)
+ * @param {number} uit - de richting waarin de draad vertrekt (0–3), of -1 voor elke kant
+ * @param {Map<number, {kosten: number, in: number}>} doelen - per doelcel wat uitkomen daar extra
+ *   kost, en de richting waarin de draad moet aankomen (-1: elke)
+ * @returns {number[]|null} de cellen van start tot en met het doel
+ */
+function zoek(veld, start, uit, doelen) {
+  const { B, H, dicht, langs, bezet } = veld;
+  if (!doelen.size) return null;
+  let [dx0, dy0, dx1, dy1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const c of doelen.keys()) {
+    dx0 = Math.min(dx0, c % B);
+    dx1 = Math.max(dx1, c % B);
+    dy0 = Math.min(dy0, Math.floor(c / B));
+    dy1 = Math.max(dy1, Math.floor(c / B));
+  }
+  const schat = (c) => Math.max(0, dx0 - (c % B), (c % B) - dx1) + Math.max(0, dy0 - Math.floor(c / B), Math.floor(c / B) - dy1);
+  const g = new Float32Array(B * H * 4).fill(Infinity);
+  const van = new Int32Array(B * H * 4).fill(-1);
+  const open = hoop();
+  const stap = (cel, r, nr, kosten, vorige) => {
+    const x = (cel % B) + DX[nr];
+    const y = Math.floor(cel / B) + DY[nr];
+    if (x < 0 || y < 0 || x >= B || y >= H) return;
+    const n = y * B + x;
+    const doel = doelen.get(n);
+    let k = kosten + 1 + (r >= 0 && r !== nr ? HOEK : 0);
+    if (doel) {
+      if (doel.in >= 0 && doel.in !== nr) return;
+      k += doel.kosten;
+    } else {
+      if (dicht[n] || bezet[n] & 4 || bezet[n] & (nr % 2 ? 2 : 1)) return;
+      k += (bezet[n] ? KRUIS : 0) + langs[n] * LANGS;
+      // Twee netten pal naast elkaar lezen als één dikke draad: houd een cel afstand.
+      const [zij, as] = nr % 2 ? [1, 2] : [B, 1];
+      if ((x > 0 && y > 0 && bezet[n - zij] & as) || (x < B - 1 && y < H - 1 && bezet[n + zij] & as)) k += NAAST;
+    }
+    const s = n * 4 + nr;
+    if (k >= g[s]) return;
+    g[s] = k;
+    van[s] = vorige;
+    open.erin(k + schat(n), s);
+  };
+  for (let nr = 0; nr < 4; nr++) if (uit < 0 || uit === nr) stap(start, -1, nr, 0, -1);
+  const klaar = new Uint8Array(B * H * 4);
+  while (!open.leeg) {
+    const s = open.eruit();
+    if (klaar[s]) continue;
+    klaar[s] = 1;
+    const [cel, r] = [s >> 2, s & 3];
+    if (doelen.has(cel)) {
+      const pad = [cel];
+      for (let t = van[s]; t >= 0; t = van[t]) pad.push(t >> 2);
+      pad.push(start);
+      return pad.reverse();
+    }
+    for (let nr = 0; nr < 4; nr++) {
+      if (nr === (r + 2) % 4) continue; // niet omkeren
+      if (bezet[cel] && nr !== r) continue; // op een andere draad buig je niet af
+      stap(cel, r, nr, g[s], s);
+    }
+  }
+  return null;
+}
+
+/** Van cellen naar de punten van de draad: alleen begin, hoeken en eind. */
+function hoekpunten(veld, cellen) {
+  const uit = [];
+  for (let i = 0; i < cellen.length; i++) {
+    if (i > 0 && i + 1 < cellen.length && cellen[i] - cellen[i - 1] === cellen[i + 1] - cellen[i]) continue;
+    uit.push(veld.punt(cellen[i]));
+  }
+  return uit;
+}
+
+/**
+ * Wat een draad langs deze punten kost (dezelfde regels als `zoek`), of Infinity als hij zo niet
+ * mag liggen. Begin en eind (de pootjes) tellen niet mee.
+ */
+function kostenVan(veld, punten) {
+  const { B, dicht, langs, bezet } = veld;
+  let k = (punten.length - 2) * HOEK;
+  for (let i = 0; i + 1 < punten.length; i++) {
+    const [a, b] = [veld.nr(punten[i]), veld.nr(punten[i + 1])];
+    if (a === b) continue;
+    const liggend = Math.floor(a / B) === Math.floor(b / B);
+    if (!liggend && a % B !== b % B) return Infinity;
+    const stap = (liggend ? 1 : B) * (b > a ? 1 : -1);
+    for (let c = a; ; c += stap) {
+      const eind = (c === a && i === 0) || (c === b && i === punten.length - 2);
+      const hoek = !eind && (c === a || c === b);
+      if (!eind) {
+        if (dicht[c] || bezet[c] & 4 || bezet[c] & (liggend ? 1 : 2) || (hoek && bezet[c])) return Infinity;
+        if (c !== a) {
+          const [zij, as] = liggend ? [B, 1] : [1, 2];
+          k += 1 + (bezet[c] ? KRUIS : 0) + langs[c] * LANGS + ((bezet[c - zij] || 0) & as || (bezet[c + zij] || 0) & as ? NAAST : 0);
+        }
+      } else if (c !== a) k += 1;
+      if (c === b) break;
+    }
+  }
+  return k;
+}
+
+/**
+ * Een Z (twee hoeken) met het middenstuk waar de zoeker het toevallig legde: schuif het naar het
+ * midden tussen de twee pootjes als dat niets extra kost. Zo ligt de draad symmetrisch.
+ */
+function centreer(veld, punten) {
+  if (punten.length !== 4) return punten;
+  const [a, p, q, b] = punten;
+  const staand = Math.abs(p.x - q.x) < 0.5;
+  const m = Math.round((staand ? a.x + b.x : a.y + b.y) / 2 / R) * R;
+  const anders = staand ? [a, { x: m, y: a.y }, { x: m, y: b.y }, b] : [a, { x: a.x, y: m }, { x: b.x, y: m }, b];
+  if (!haaks(a, anders[1]) || !haaks(anders[2], b)) return punten;
+  // Alleen als het middenstuk tussen de pootjes blijft (anders keert de draad om bij een pootje).
+  const tussen = staand ? (m - a.x) * (b.x - m) > 0 : (m - a.y) * (b.y - m) > 0;
+  return tussen && kostenVan(veld, anders) <= kostenVan(veld, punten) ? anders : punten;
+}
+
+/**
+ * De draad tussen twee pootjes, om onderdelen heen.
+ * @param {Veld} veld @param {Aansluitpunt} a @param {Aansluitpunt} b
+ * @returns {Punt[]|null} van `a.punt` tot en met `b.punt`, of null als er geen weg is
+ */
+export function routeOpVeld(veld, a, b) {
+  const rb = richtingNr(b.richting);
+  const pad = zoek(veld, veld.nr(a.punt), richtingNr(a.richting), new Map([[veld.nr(b.punt), { kosten: 0, in: rb < 0 ? -1 : (rb + 2) % 4 }]]));
+  if (!pad) return null;
+  const punten = hoekpunten(veld, pad);
+  return centreer(veld, [a.punt, ...punten.slice(1, -1), b.punt]);
+}
+
+/**
+ * Een net als boom.
+ * @param {Veld} veld
+ * @param {Aansluitpunt[]} pennen - de pootjes van het net (op dit voorkomen)
+ * @param {Aansluitpunt|null} vast - het punt van het net als dat vastligt (een stip die de
+ *   gebruiker neerzette, een label, of een symbool: dan met de richting waarin de draad het
+ *   symbool verlaat); null: het punt komt op de eerste aftakking
+ * @param {{ster?: boolean}} [opties] - `ster`: de draden komen zo veel mogelijk in het punt zelf
+ *   samen (de gebruiker heeft het daar neergezet), in plaats van eerder op de boom af te takken
+ * @returns {{punt: Punt, knikken: Punt[][], takken: number}|null} het punt, per pootje de hoeken
+ *   van zijn draad (van pootje naar punt) en het aantal takken dat in het punt samenkomt; null
+ *   als een pootje het net niet kan bereiken
+ */
+export function legBoom(veld, pennen, vast, { ster = false } = {}) {
+  if (!pennen.length) return null;
+  const { B } = veld;
+  const afstand = (a, b) => Math.abs((a % B) - (b % B)) + Math.abs(Math.floor(a / B) - Math.floor(b / B));
+  const pen = pennen.map((p) => ({ cel: veld.nr(p.punt), uit: richtingNr(p.richting) }));
+  /** @type {Map<number, Set<number>>} */
+  const boom = new Map();
+  const leg = (pad) => {
+    for (let i = 0; i < pad.length; i++) {
+      if (!boom.has(pad[i])) boom.set(pad[i], new Set());
+      if (i > 0) (boom.get(pad[i])?.add(pad[i - 1]), boom.get(pad[i - 1])?.add(pad[i]));
+    }
+  };
+  let puntCel = -1;
+  let rest = pen.map((_, i) => i);
+  if (vast) {
+    puntCel = veld.nr(vast.punt);
+    boom.set(puntCel, new Set());
+  } else {
+    if (pen.length < 2) return null;
+    // Begin met de twee pootjes die het dichtst bij elkaar liggen.
+    let [a, b, kort] = [0, 1, Infinity];
+    for (let i = 0; i < pen.length; i++) for (let j = i + 1; j < pen.length; j++) if (afstand(pen[i].cel, pen[j].cel) < kort) [a, b, kort] = [i, j, afstand(pen[i].cel, pen[j].cel)];
+    const pad = zoek(veld, pen[a].cel, pen[a].uit, new Map([[pen[b].cel, { kosten: 0, in: pen[b].uit < 0 ? -1 : (pen[b].uit + 2) % 4 }]]));
+    if (!pad) return null;
+    leg(pad);
+    rest = rest.filter((i) => i !== a && i !== b);
+  }
+  const symboolIn = vast && richtingNr(vast.richting) >= 0 ? (richtingNr(vast.richting) + 2) % 4 : -1;
+  while (rest.length) {
+    // Het pootje dat het dichtst bij de boom ligt komt eerst.
+    let [beste, kort] = [rest[0], Infinity];
+    for (const i of rest) for (const c of boom.keys()) if (afstand(pen[i].cel, c) < kort) [beste, kort] = [i, afstand(pen[i].cel, c)];
+    rest = rest.filter((i) => i !== beste);
+    if (boom.has(pen[beste].cel)) continue; // ligt al op de boom
+    /** @type {Map<number, {kosten: number, in: number}>} */
+    const doelen = new Map();
+    for (const [c, buren] of boom) {
+      if (c === puntCel) doelen.set(c, { kosten: 0, in: symboolIn });
+      else if (!veld.dicht[c]) doelen.set(c, { kosten: (buren.size >= 3 ? VIERSPRONG + (ster ? STER : 0) : puntCel < 0 && buren.size === 2 ? 0 : ster ? STER : ELDERS), in: -1 });
+    }
+    const pad = zoek(veld, pen[beste].cel, pen[beste].uit, doelen);
+    if (!pad) return null;
+    if (puntCel < 0) puntCel = pad[pad.length - 1]; // de eerste aftakking wordt het punt van het net
+    leg(pad);
+  }
+  if (puntCel < 0) return null;
+  // Per pootje de weg over de boom naar het punt.
+  const vanPunt = new Map([[puntCel, -1]]);
+  const rij = [puntCel];
+  for (let i = 0; i < rij.length; i++) for (const n of boom.get(rij[i]) || []) if (!vanPunt.has(n)) (vanPunt.set(n, rij[i]), rij.push(n));
+  const knikken = pen.map((p) => {
+    if (!vanPunt.has(p.cel)) return [];
+    const pad = [];
+    for (let c = p.cel; c >= 0; c = /** @type {number} */ (vanPunt.get(c))) pad.push(c);
+    return hoekpunten(veld, pad).slice(1, -1);
+  });
+  return { punt: vast ? vast.punt : veld.punt(puntCel), knikken, takken: boom.get(puntCel)?.size || 0 };
+}

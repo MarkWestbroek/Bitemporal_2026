@@ -187,7 +187,8 @@ const idVan = (n) => n?.nodeId ?? n?.elementId;
  * de draad mee als het net hier maar één keer staat. Kent de vorm zijn eigen voorkomen niet
  * (`ctx.node` ontbreekt), dan is de uitkomst `null`: onbekend.
  *
- * @returns {{draad: Object, kant: string|null}[]|null}
+ * @returns {{draad: Object, kant: string|null, punten: {x: number, y: number}[]}[]|null} `punten`: de draad
+ *   zoals hij ligt, van het pootje via zijn knikken tot het punt van het net
  */
 export function dradenOpVoorkomen(ctx) {
   const { element, diagram, elementen, node } = ctx;
@@ -211,16 +212,73 @@ export function dradenOpVoorkomen(ctx) {
   for (const d of dradenNaar(elementen, element.id)) {
     const paar = diagram.connectorVoorkomens?.[d.id];
     if (paar ? paar.doelNodeId !== idVan(ik) : voorkomens.length > 1) continue;
-    const bron = (paar && opDiagram.get(paar.bronNodeId)) || eerste.get(d.source);
+    // Het vastgelegde voorkomen van de bron telt alleen als het nog het pootje van deze draad is
+    // (na het omhangen van een draad kan het achterlopen).
+    const vast = paar && opDiagram.get(paar.bronNodeId);
+    const bron = (vast?.elementId === d.source ? vast : null) || eerste.get(d.source);
     if (!bron) continue; // het pootje staat niet op dit diagram
     const knikken = diagram.lijnen?.[d.id]?.knikken;
     const doel = Array.isArray(knikken) && knikken.length ? knikken[knikken.length - 1] : midden(bron, POOTJE_MAAT / 2);
     const dx = doel.x - hier.x;
     const dy = doel.y - hier.y;
     const kant = Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 ? null : Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "links" : "rechts") : dy < 0 ? "boven" : "onder";
-    uit.push({ draad: d, kant });
+    uit.push({ draad: d, kant, punten: [midden(bron, POOTJE_MAAT / 2), ...(Array.isArray(knikken) ? knikken : []), { x: (ik.position?.x || 0) + ctx.maat.w / 2, y: (ik.position?.y || 0) + ctx.maat.h / 2 }] });
   }
   return uit;
+}
+
+/**
+ * Waar de draden van dit voorkomen uit elkaar gaan: de splitsingen van het net. De draden van
+ * één net liggen als een boom over elkaar (router.js); waar drie of meer takken samenkomen hoort
+ * een stip.
+ *
+ * @returns {{stippen: {x: number, y: number}[], opPunt: boolean}|null} de splitsingen naast het
+ *   punt van het net (in diagramcoördinaten), en of het punt zelf een splitsing is. Null als dat
+ *   niet te zeggen is: een draad ligt scheef (handwerk, import) of de vorm kent zijn draden niet.
+ */
+export function splitsingen(draden) {
+  if (!draden?.length) return null;
+  const bij = (a, b) => Math.abs(a - b) < 0.5;
+  const stukken = [];
+  const hoeken = [];
+  let hier = null;
+  for (const { punten } of draden) {
+    if (!punten || punten.length < 2) return null;
+    hier = punten[punten.length - 1];
+    for (let i = 0; i + 1 < punten.length; i++) {
+      const [a, b] = [punten[i], punten[i + 1]];
+      if (!bij(a.x, b.x) && !bij(a.y, b.y)) return null;
+      stukken.push([a, b]);
+    }
+    hoeken.push(...punten);
+  }
+  // Een splitsing ligt altijd op een hoek of een eind van een van de draden: tel daar de kanten
+  // waar een draad vandaan komt.
+  const kanten = (p) => {
+    const naar = new Set();
+    for (const [a, b] of stukken) {
+      const op = bij(a.x, b.x) ? bij(p.x, a.x) && p.y >= Math.min(a.y, b.y) - 0.5 && p.y <= Math.max(a.y, b.y) + 0.5 : bij(p.y, a.y) && p.x >= Math.min(a.x, b.x) - 0.5 && p.x <= Math.max(a.x, b.x) + 0.5;
+      if (!op) continue;
+      for (const e of [a, b]) if (!bij(e.x, p.x) || !bij(e.y, p.y)) naar.add(`${Math.sign(Math.round(e.x - p.x))},${Math.sign(Math.round(e.y - p.y))}`);
+    }
+    return naar.size;
+  };
+  const stippen = [];
+  for (const p of hoeken) {
+    if ((bij(p.x, hier.x) && bij(p.y, hier.y)) || stippen.some((q) => bij(q.x, p.x) && bij(q.y, p.y))) continue;
+    if (kanten(p) >= 3) stippen.push({ x: p.x, y: p.y });
+  }
+  return { stippen, opPunt: kanten(hier) >= 3 };
+}
+
+/** De stippen op de splitsingen naast het punt zelf, getekend vanuit het voorkomen van het net. */
+function stippenBuiten(ctx, draden) {
+  const s = splitsingen(draden);
+  if (!s?.stippen.length) return [];
+  // De oorsprong van dit voorkomen: het punt van het net is het midden (het eind van elke draad).
+  const hier = draden[0].punten[draden[0].punten.length - 1];
+  const pos = { x: hier.x - ctx.maat.w / 2, y: hier.y - ctx.maat.h / 2 };
+  return s.stippen.map((p) => vorm("circle", { class: "dc-sch-stip", cx: n1(p.x - pos.x), cy: n1(p.y - pos.y), r: 3.6, fill: DRAADKLEUR, stroke: "none" }));
 }
 
 /** De korte lijnstukjes van het midden naar de rand, waar een draad aankomt. */
@@ -252,8 +310,11 @@ const net = {
     const { w, h } = ctx.maat;
     const draden = dradenOpVoorkomen(ctx);
     // Onbekend (de vorm kent zijn voorkomen niet): een kleine stip, zodat het punt te zien is.
-    const graad = draden ? draden.length : 3;
-    const kinderen = [stompjes(draden, w, h)];
+    // Een stip waar drie of meer takken samenkomen. Liggen de draden als een boom, dan telt de
+    // ligging (het punt kan midden op een draad liggen, de aftakking ernaast); anders het aantal.
+    const split = splitsingen(draden);
+    const graad = draden ? (split ? (split.opPunt ? 3 : Math.min(draden.length, 2)) : draden.length) : 3;
+    const kinderen = [stompjes(draden, w, h), ...stippenBuiten(ctx, draden)];
     if (graad >= 3) kinderen.push(vorm("circle", { class: "dc-sch-stip", cx: n1(w / 2), cy: n1(h / 2), r: draden ? 3.6 : 2.4, fill: DRAADKLEUR, stroke: "none" }));
     // Een net waar in het hele model nog geen twee draden aan hangen: een open rondje, zodat
     // het punt te zien en te pakken is. Een label aan het eind van één draad is geen los eind.
@@ -284,6 +345,7 @@ const aarde = {
       "g",
       {},
       stompjes(dradenOpVoorkomen(ctx), w, h),
+      ...stippenBuiten(ctx, dradenOpVoorkomen(ctx)),
       vorm("path", { d: `M ${n1(m)} ${n1(c)} V ${n1(c + 4)} M ${n1(m - 9)} ${n1(c + 4)} H ${n1(m + 9)} M ${n1(m - 6)} ${n1(c + 7.5)} H ${n1(m + 6)} M ${n1(m - 3)} ${n1(c + 11)} H ${n1(m + 3)}`, fill: "none", stroke: DRAADKLEUR, "stroke-width": 1.6, "stroke-linecap": "round" }),
       // De gewone aarde spreekt voor zich; een andere (AGND, GNDA) krijgt haar naam.
       naam && !/^GND$/i.test(naam) ? tekst(naam, m, h + 6, { anker: "middle", grootte: 9, kleur: DRAADKLEUR }) : null
@@ -304,6 +366,7 @@ const voeding = {
       "g",
       {},
       stompjes(dradenOpVoorkomen(ctx), w, h),
+      ...stippenBuiten(ctx, dradenOpVoorkomen(ctx)),
       vorm("path", { d: `M ${n1(m)} ${n1(c)} V ${n1(c - 8)} M ${n1(m - 8)} ${n1(c - 8)} H ${n1(m + 8)}`, fill: "none", stroke: DRAADKLEUR, "stroke-width": 1.6, "stroke-linecap": "round" }),
       tekst(ctx.element?.naam, m, c - 15, { anker: "middle", grootte: 9, kleur: DRAADKLEUR })
     );

@@ -76,6 +76,46 @@ op het hele diagram voor alles.
 **Omvang**: een diagram van 2000 × 1500 px is 30.000 cellen; een verbinding kost milliseconden,
 honderd draden blijven onder een tiende seconde.
 
+### Stand 09-12: stap 3 is gebouwd (profiel 1.4.0)
+
+`router.js` doet wat hierboven staat, met deze uitwerking:
+
+- **Kosten**: een cel 1, een hoek 4, een draad van een ander net kruisen 6, een cel vlak naast
+  een onderdeel 2. Over een draad van een ander net heen lopen, erop afbuigen of op zijn hoek of
+  stip uitkomen mag niet.
+- **Conventie**: kruisen is geen verbinding, een stip wel; geen bruggetjes. Een viersprong
+  binnen één net mag, met een stip (uitkomen waar al drie takken liggen kost 3).
+- **De boom staat in de draden zelf**: elke draad loopt van zijn pootje over de boom naar het
+  ene punt van het net; gedeelde stukken liggen over elkaar. Geen motorwijziging nodig.
+- **Stippen** tekent het net zelf, ook naast zijn eigen punt (`splitsingen` in `vormen.js`): het
+  telt op elke hoek en elk eind van zijn draden uit hoeveel kanten er een draad komt. Dat werkt
+  ook voor een geïmporteerd KiCad-schema. De vraag aan OMNIUM-UI (punt 5, stip) vervalt.
+- **Het punt van het net** ligt vast bij verbinden en verplaatsen; "Draden opnieuw leggen" mag
+  het naar de eerste aftakking verhuizen. Een symbool (aarde van boven, voeding van onder) en
+  een label liggen altijd vast.
+- **Handwerk** (besluit Mark 09-12): zoals het was. Zelf getekende hoeken blijven tot je een
+  van de onderdelen verplaatst.
+- **Een onderdeel op een draad zetten**: de draden van andere netten die er nu doorheen lopen
+  gaan ook opnieuw.
+
+Na Marks proef (09-12, vier exports van de map "El test"):
+
+- **Op het raster.** Een netpunt dat je versleept valt met zijn hóék op het raster, zijn midden
+  lag er dan 4 px naast: de stip stond naast de draad. Het profiel zet nu het midden op het
+  raster. Een onderdeel dat nog naast het raster staat schuift erop zodra er draden gelegd worden.
+- **Een versleepte stip is de aftakking**: de draden komen in de stip samen (kosten 30 om elders
+  af te takken). Is het punt van een net geen aftakking meer, dan verhuist het naar de eerste.
+- **Twee netten pal naast elkaar** lazen als één draad: een cel naast een evenwijdige draad van
+  een ander net kost 3.
+- **Viersprong**: mag (er staat een stip), kost 3.
+- Een vastgelegd voorkomen van de bron (`connectorVoorkomens.bronNodeId`) dat niet meer bij het
+  pootje van de draad hoorde (in de export bij C1) wordt genegeerd en rechtgezet. De oorzaak is
+  niet gevonden; vermoedelijk het omhangen van een draadeind.
+
+Niet gebouwd: de volgorde "korte netten eerst" (een net ziet de andere zoals ze nu liggen),
+"Draden opnieuw leggen" voor het hele diagram (vraagt een handeling op het diagram, motor), en
+leggen tijdens het slepen.
+
 ### Open punten voor stap 3
 
 - **Waar staat de boom?** In het model loopt een draad van pootje naar net; er is één punt per

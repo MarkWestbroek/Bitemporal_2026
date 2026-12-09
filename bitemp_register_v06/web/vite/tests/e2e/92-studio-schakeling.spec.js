@@ -38,8 +38,10 @@ test("de transistorversterker staat als schema op het canvas, met stippen op de 
   await expect(t1).toContainText("T1");
   await expect(t1).toContainText("BC547");
   // Drie splitsingen: basis (vier draden), collector en emitter (elk drie). De aansluitingen van
-  // IN en UIT (twee draden) hebben geen stip; voeding en aarde hebben hun eigen symbool.
-  await expect(page.locator(".dc-sch-stip")).toHaveCount(3);
+  // IN en UIT (twee draden) hebben geen stip; voeding en aarde hebben hun eigen symbool. De
+  // vierde stip ligt op de aardlijn, waar R4 aftakt naast het symbool (een splitsing uit de
+  // ligging van de draden, profiel 1.4.0).
+  await expect(page.locator(".dc-sch-stip")).toHaveCount(4);
   await expect(page.locator(".dc-sch-los")).toHaveCount(0);
   // Elke draad is een lijn op het canvas.
   const draden = await page.evaluate(() => Object.values(window.__e2eModules["/viz/react/src/diagramprofielen/schakeling/voorbeelden/schakelingen.js"].VOORBEELDEN.find((x) => x.id === "transistorversterker").elements).filter((e) => e.elementType === "draad").length);
