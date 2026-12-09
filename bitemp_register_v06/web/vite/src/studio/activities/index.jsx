@@ -125,7 +125,7 @@ registreerActiviteiten([
   simulatieActivity, // "Simulatie" — een BPMN-proces met beslistabellen doorlopen met cm-objecten (preview)
   umlActivity,
   diagramActivity, // "Canoniek model" — canoniek-uml op de generieke motor (preview)
-  puurUmlActivity, // "UML" — tweede profiel (preview)
+  puurUmlActivity, // "Klassediagram" (groep UML) — tweede profiel (preview)
   oasActivity, // "OAS" — derde profiel, OAS 3.0/3.1 (preview)
   graphqlActivity, // "GraphQL" — schema-profiel (M2): typesysteem, SDL in en uit (preview)
   shaclActivity, // "SHACL" — linked data (M2): shapes, Turtle in, met lint (preview)

@@ -637,7 +637,7 @@ te wijzigen.
 > **Profielsets (2026-12-03, plan `docs/plans/2026-12-02 Profielsets …`, stap 1 en 2):** de
 > gebruiker kiest in *Studio-instellingen → Talen* welke talen de Studio aanbiedt: per set
 > (Gegevens, Processen en regels, Koppelvlakken, Toegang, Architectuur, Inrichten, UML uitgebreid,
-> Ontwerper) of per taal. Het is een voorkeur, geen beperking. De regels staan in
+> Elektronica, Ontwerper) of per taal. Het is een voorkeur, geen beperking. De regels staan in
 > `studio/profielsets.js` (zuiver, met tests): zonder keuze alles; een taal staat aan als een van
 > haar sets aan staat of als ze los is aangezet; een taal met inhoud in het open project blijft
 > altijd zichtbaar (`profielInGebruik`). De keuze staat in localStorage per gebruikersnaam

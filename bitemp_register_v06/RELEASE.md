@@ -8,6 +8,38 @@
 
 ---
 
+## studio 0.60.0 / render 0.6.8 (2026-12-09)
+
+Mark 09-12: "ja, groep Elektronica, C&M en uitbrengen". Frontend en render; de api blijft 0.42.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee** voor de
+images; wie de MCP-server (`tools/omnium-mcp`) lokaal draait, herstart hem om het bijgewerkte
+`profielen.json` te laden.
+
+- **M3: elementsubtype** (M2 en M3-MOF): `ElementType.subtypes`; een elementsubtype kan een eigen
+  knop in de taakbalk hebben. Profiel-ontwerp 1.5.0. ADR-0015 t/m 0017.
+- **Puur-uml 3.0.0** (major): de associatie erft van klasse (associatieklasse); aggregatie en
+  compositie zijn de eigenschap `aggregatie` van de associatie. Bestaande modellen worden bij het
+  laden omgezet (`hooks.migreerModel`, ook in de tekenaar). Wie een oudere Studio open heeft, ziet
+  een omgezette lijn tot het verversen zonder ruit.
+- **Profiel Schakeling 1.0.0** (M2-ELECTRONICA; preview): elektronisch schema als model, import uit
+  KiCad, subschakelingen met doorklik, netlijst-export. Eigen groep en profielset *Elektronica*.
+- **Import van UML uit Bizzdesign** (`.xma`/`.xmam`), zie `docs/BIZZDESIGN.md`.
+- **De assistent werkt weer met Claude-modellen**, via de Omnium-server en met een eigen sleutel:
+  de antwoordvorm volgt het model, het schema wordt omgezet en bij een weigering valt de Studio
+  terug (`shared/ai/vraagAi.js`). De AI-proxy zelf is niet gewijzigd.
+- **Het UML-klassediagram heet Klassediagram** (was "UML" in de groep UML).
+- **Ruit bij een knik op de rand** verdwijnt niet meer in de render en de exports.
+- `scripts/export-claude-chats.py` vervangt sleutels en tokens in een export door een plaatshouder.
+- render 0.6.8: de code van studio 0.60.0 (tekenaar: connector als vak, migratie puur-uml, ruit;
+  35 profielen).
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.60.0` en `bitemp-render-svc:0.6.8`.
+- pf en devloop (Fundament): niet in deze release.
+
 ## api 0.42.0 / devloop 0.45.0 / studio 0.59.0 / render 0.6.7 (2026-12-08)
 
 Mark 08-12: "C&M en uitbrengen", "pf mag wel mee", "fundament mag mee". OMNIUM-UI brengt uit; de

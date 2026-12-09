@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.59.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.60.0`**
+  (2026-12-09: M3-elementsubtype, puur-uml 3.0.0 (associatie als soort klasse, de ruit als eigenschap), profiel Schakeling, import van UML uit Bizzdesign, de assistent werkt weer met Claude-modellen; samen met render 0.6.8, api blijft 0.42.0), na `studio/v0.59.0`
   (2026-12-08: lijnvorm *Hoekig, afgerond* (EA Orthogonal - Rounded), een lang veldtype schuift niet meer over de naam, modelkeuze bij AI via de Omnium-server; samen met render 0.6.7, api 0.42.0 en devloop 0.45.0), na `studio/v0.58.0`
   (2026-12-07: lijnen zoals in EA met Orthogonal Square, labels boven containers, klein oortje, EA XMI 1.1 en rondreis met EA, geheel en deel in UML zoals EA (puurUml05 2.0.0); samen met render 0.6.6), na `studio/v0.57.2`
   (2026-12-05: puur UML toont geen lijn van een package naar een lid dat erbinnen ligt (puurUml05 1.1.1); samen

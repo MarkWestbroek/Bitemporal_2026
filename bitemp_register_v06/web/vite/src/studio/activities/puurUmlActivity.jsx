@@ -16,14 +16,14 @@ registreerPuurUml();
 
 export default maakDiagramActiviteit({
   id: "puurUml05",
-  label: "UML",
+  label: "Klassediagram",
   icon: <IconUML05 />,
   descriptor: puurUmlDiagramType,
   maakElement,
   persistKey: "studio05-puur-uml",
   taakbalkSleutel: "studio05-taakbalken-puur-uml",
   menuPrefix: "u05",
-  menuLabel: "UML",
+  menuLabel: "Klassediagram",
   kleur: "#60a5fa",
   standaardVerborgen: true, // gedekt door de Modelleren-host
   previewTekst: "Puur UML-klassediagram — tweede profiel (fase 5-lakmoesproef), lege sandbox.",
