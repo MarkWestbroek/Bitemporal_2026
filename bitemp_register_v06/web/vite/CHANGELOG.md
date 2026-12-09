@@ -19,6 +19,34 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   taakbalk Verbinding, in plaats van korte naam plus label ("Draad" bij het type Aansluiting). Zonder de
   eigenschappen verandert er niets. Zie `diagramcore/canvas/raster.js` en `studio/activities/taakbalkTekst.js`;
   e2e `94-studio-raster-knoplabel.spec.js`.
+- **Motor: tekenen van schakelingen na de eerste proef** (09-12, Mark, instructie van M2-ELECTRONICA, zeven
+  punten). M3-profiel 1.6.0.
+  - `randElement.vast`: een randelement dat vastzit (het pootje van een onderdeel) is niet te verslepen; slepen
+    vanaf het element begint een verbinding, zonder Shift en zonder de bolletjes eromheen.
+  - `ElementType.acties`: handelingen van een elementtype op de selectie, als regel in het rechtsklikmenu en met
+    een toets (bv. R = kwartslag). Eén undo-stap voor de hele selectie; erven mee per id. De instelbare
+    sneltoetsen van de Studio winnen.
+  - `DiagramType.plaatsen: "klik"`: een knop van de balk Maken kiest het gereedschap, het element komt waar je
+    daarna op het canvas klikt (Escape breekt af). `naPlaatsen` krijgt die plek.
+  - `ElementType.vanDiagram: "nietMetLijnen"`: Delete laat zo'n voorkomen staan zolang er zichtbare lijnen aan
+    hangen die niet zelf meegaan, met een melding (de stip van een net: zonder stip waren de draden onvindbaar).
+  - `DiagramType.lijnTekenen: "hoeken"`: een klik (zonder slepen) op een aansluitpunt begint een lijn die de
+    muis volgt; elke klik op een lege plek legt een hoek vast, een klik op een element of op een lijn eindigt
+    daar, een dubbelklik op een lege plek biedt een nieuw element aan, Escape of rechtsklik breekt af. De hoeken
+    worden de knikken van de lijn op het diagram en gaan mee naar `naVerbinden` en `naVerbindenMetLijn`
+    (`knikken`). Slepen blijft werken.
+  - e2e `95-studio-randelement-vast-verwijderen`, `96-studio-handelingen-elementtype`,
+    `97-studio-plaatsen-met-klik`, `98-studio-lijn-tekenen-hoeken`.
+
+### Opgelost
+- **Ctrl+Delete sloeg de opruiming van het profiel over** (09-12, Mark via M2-ELECTRONICA). De sneltoets
+  "Verwijderen uit model" riep `hooks.naVerwijderen` niet aan (de knop in de inspector wel): de pootjes van een
+  weerstand bleven als wezen staan. Nu dezelfde weg, de hele selectie in één undo-stap.
+- **Delete op een gastheer liet zijn randelementen op het diagram staan** (09-12). De voorkomens met
+  `data.randVan` gaan mee van het diagram (ook een BPMN-grensgebeurtenis); het model verandert niet.
+- **Render: de versie van het M3-profiel liep achter** (09-12, gemeld door M2-ELECTRONICA). `raster` en
+  `knopLabel` veranderden de structuur zonder versieverhoging, waardoor de render-test faalde; nu 1.6.0 met
+  `profielVersies.vast.json` bijgewerkt.
 
 ### Gewijzigd
 - **Puur-uml: associatieklasse zonder «associatie» op het vak** (09-12, Mark). Associatie is het elementtype, geen

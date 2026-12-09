@@ -860,7 +860,8 @@ export function createDiagramStore({ persistKey, nieuwElement = null } = {}) {
  */
 export function inEenUndoStap(useStore, fn) {
   const temporal = useStore.temporal;
-  if (!temporal) return fn();
+  // Genest (de historie staat al op pauze): de buitenste aanroep legt de stap vast.
+  if (!temporal || temporal.getState().isTracking === false) return fn();
   const s = useStore.getState();
   const voor = { elements: s.elements, diagrams: s.diagrams };
   temporal.getState().pause();

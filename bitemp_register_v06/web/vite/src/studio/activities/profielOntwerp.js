@@ -58,7 +58,9 @@ export const profielOntwerpKern = {
   // 1.4.0 (07-12): ConnectorType.ouderAanDoel (deel → geheel, puur-uml zoals EA).
   // 1.5.0 (09-12): ElementSubtype (ElementType.subtypes): een verbijzondering op een eigenschap,
   // geen eigen type (de ruit van de UML-associatie).
-  versie: "1.5.0",
+  // 1.6.0 (09-12): tekenen van schakelingen. DiagramType.raster, .plaatsen en
+  // .lijnTekenen, ElementType.acties (ElementActie) en .vanDiagram, RandElement.vast.
+  versie: "1.6.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

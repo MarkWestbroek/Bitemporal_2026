@@ -1705,6 +1705,26 @@ fase 2 een **bewerkbare sandbox**:
   het type Aansluiting van het profiel Schakeling). De maat van **Op raster**
   en van het puntenraster is 16 px, of de `raster` van het diagramtype
   (Schakeling: 10) — `diagramcore/canvas/raster.js`.
+- **Tekenen van schakelingen (09-12).** Vijf M3-eigenschappen waarmee een profiel het
+  tekenen stuurt, zonder motorwerk per profiel:
+  - `randElement.vast` — een randelement dat vastzit (pootje): niet te verslepen,
+    slepen vanaf het element begint altijd een verbinding, de bolletjes vervallen;
+  - `ElementType.acties` — handelingen op de selectie (`{ id, label, toets?, doe }`):
+    een regel in het rechtsklikmenu en een toets op het canvas, één undo-stap voor
+    de hele selectie; de instelbare sneltoetsen van de Studio winnen;
+  - `DiagramType.plaatsen: "klik"` — een knop van **Maken** kiest het gereedschap,
+    de volgende klik op het canvas bepaalt de plek (Esc breekt af);
+  - `ElementType.vanDiagram: "nietMetLijnen"` — Delete laat het voorkomen staan
+    zolang er lijnen aan hangen, met een melding;
+  - `DiagramType.lijnTekenen: "hoeken"` — klik op een aansluitpunt begint een lijn,
+    elke klik op een lege plek is een hoek, een klik op een element of lijn eindigt,
+    dubbelklik op leeg biedt een nieuw element aan, Esc of rechtsklik breekt af. De
+    hoeken worden de knikken van de lijn en gaan als `knikken` mee naar de hooks
+    `naVerbinden` en `naVerbindenMetLijn`. Slepen blijft werken.
+
+  Verder: **Ctrl+Delete** (uit het model) volgt `hooks.naVerwijderen`, en **Delete**
+  op een gastheer neemt zijn randelementen mee van het diagram. De instructie staat in
+  `docs/plans/2026-12-09 Schakeling — instructie OMNIUM-UI, tekenen na de eerste proef.md`.
 - **Magic link (2026-09-18).** Sleep een lijn van A naar B **zonder** vooraf
   een type te kiezen: past er precies één connectortype, dan ligt de lijn er
   direct; passen er meerdere, dan opent op de losplek een keuzemenu

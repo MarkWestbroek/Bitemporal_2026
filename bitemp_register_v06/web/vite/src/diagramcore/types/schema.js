@@ -177,6 +177,26 @@
  * @property {string[]} ouderTypes          - element-typen waaraan het mag hechten
  * @property {"rand"|"as"} [klem]           - vast op de omtrek (standaard) of op de verticale as
  *   van de gastheer (sequence-punt op de levenslijn)
+ * @property {boolean} [vast]               - het randelement zit vast (het pootje van een
+ *   onderdeel): niet te verslepen, slepen vanaf het element begint altijd een verbinding (zonder
+ *   Shift, het hele element is het handvat) en de bolletjes eromheen vervallen
+ */
+
+/**
+ * ElementActie — een handeling die een elementtype op zijn geselecteerde elementen aanbiedt
+ * (zie `ElementType.acties`): in het rechtsklikmenu van zo'n element, eventueel met een toets.
+ * Bv. een kwartslag draaien of spiegelen van een onderdeel in een schakeling.
+ *
+ * @typedef {Object} ElementActie
+ * @property {string} id
+ * @property {string} label                 - de menuregel
+ * @property {string} [toets]               - sneltoets in de schrijfwijze van de Studio ("R",
+ *   "Shift+R"); geldt op het canvas als de selectie zo'n element bevat, en werkt dan op de hele
+ *   selectie. De instelbare sneltoetsen van de Studio winnen
+ * @property {string} [icoon]
+ * @property {(el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void} doe
+ *   - voert de handeling uit op één element; `s` is de store, `nodeId` het voorkomen op het
+ *   diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap
  */
 
 /**
@@ -379,6 +399,12 @@
  * @property {string[]} [overbrugt]         - (connectortype) elementtype-ids
  *   van afbakeningen die deze verbinding **moet** kruisen: bron en doel in
  *   verschillende afbakeningen (BPMN: message flow tussen pools)
+ * @property {"vrij"|"nietMetLijnen"} [vanDiagram] - mag Delete dit voorkomen van het diagram
+ *   halen? "nietMetLijnen": niet zolang er zichtbare lijnen aan hangen die niet zelf meegaan (de
+ *   stip van een net: zonder de stip zijn de draden niet meer te vinden); de gebruiker krijgt een
+ *   melding. Standaard "vrij"
+ * @property {ElementActie[]} [acties]     - handelingen op de selectie (rechtsklikmenu en toets);
+ *   erven mee via `erft`, per id (het kind wint)
  * @property {RandElement} [randElement] - rand-aanhechting
  *   (gedragsdiagram-primitief §3.1): dit element woont óp de rand van een
  *   gastheer-element (BPMN boundary-event, state entry/exit-point, activity
@@ -757,6 +783,15 @@
  *   profiel; een diagram kiest er één met `diagram.layoutStijl` (id), anders geldt de
  *   eerste. Zonder stijlen een generieke standaard (types/layoutStijl.js stijlVoor).
  * @property {boolean} [meerdereVoorkomens] - elementen mogen meermaals in één diagram voorkomen (default false)
+ * @property {"vrij"|"klik"} [plaatsen]     - hoe een knop van de balk Maken plaatst: "vrij"
+ *   (standaard) zet het element meteen op een vrije plek in beeld; "klik" kiest het gereedschap,
+ *   en het element komt waar je daarna op het canvas klikt (Escape breekt af). `naPlaatsen`
+ *   krijgt de gekozen plek
+ * @property {"direct"|"hoeken"} [lijnTekenen] - "hoeken": na een klik (zonder slepen) op een
+ *   aansluitpunt volgt de lijn de muis; elke klik op een lege plek legt een hoek vast, een klik
+ *   op een element of een lijn eindigt daar, een dubbelklik op een lege plek biedt een nieuw
+ *   element aan, Escape breekt af. De hoeken worden de knikken van de lijn op het diagram en gaan
+ *   mee naar `naVerbinden` / `naVerbindenMetLijn`. Slepen blijft werken. Standaard "direct"
  * @property {number} [raster]              - de rastermaat in px voor "Op raster" (slepen, plaatsen,
  *   alles op het raster) en het puntenraster op de achtergrond; standaard 16. Bv. 10 als de vormen
  *   van het profiel op tientallen rekenen. Zie diagramcore/canvas/raster.js

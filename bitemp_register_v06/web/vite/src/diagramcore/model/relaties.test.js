@@ -39,3 +39,19 @@ test("verborgenRelatiesVan: alleen verborgen verbindingen die het element raken"
   assert.deepEqual(verborgenRelatiesVan(diagram, elements, "act"), []);
   assert.deepEqual(verborgenRelatiesVan({}, elements, "u1"), []);
 });
+
+test("zichtbareLijnenVan: lijnen aan een element die op het diagram te zien zijn", async () => {
+  const { zichtbareLijnenVan } = await import("./relaties.js");
+  const elements = {
+    net: { id: "net" }, p1: { id: "p1" }, p2: { id: "p2" }, p3: { id: "p3" },
+    d1: { id: "d1", source: "p1", target: "net" },
+    d2: { id: "d2", source: "net", target: "p2" },
+    d3: { id: "d3", source: "p3", target: "net" },
+    los: { id: "los", source: "p1", target: "p2" },
+  };
+  const diagram = { nodes: [{ elementId: "net" }, { elementId: "p1" }, { elementId: "p2" }], verborgenConnectoren: [] };
+  assert.deepEqual(zichtbareLijnenVan(diagram, elements, "net"), ["d1", "d2"], "p3 staat niet op het diagram");
+  assert.deepEqual(zichtbareLijnenVan({ ...diagram, verborgenConnectoren: ["d1"] }, elements, "net"), ["d2"]);
+  assert.deepEqual(zichtbareLijnenVan(diagram, elements, "net", new Set(["p1", "d2"])), [], "wat meegaat telt niet");
+  assert.deepEqual(zichtbareLijnenVan(diagram, elements, "p1"), ["d1", "los"]);
+});
