@@ -142,6 +142,11 @@ modeller toetst ze tegen de feiten en rekent er de opstelling mee uit. Zie het p
   lees het antwoord in met `--aanwijzingen`, of laat de repo modeller zelf vragen met `--ai`.
 - `--ai` krijgt de **naam** van een omgevingsvariabele met de sleutel of toegangscode; de waarde komt
   nergens in een bestand. De dienst is standaard de AI-proxy van app.omnium-ide.nl
-  (`REPO_MODELLER_AI_URL` en `REPO_MODELLER_AI_MODEL` om een andere te kiezen).
+  (`REPO_MODELLER_AI_URL` om een andere te kiezen). `REPO_MODELLER_AI_MODEL` kiest het model, bv.
+  `claude-sonnet-5-5`: de proxy biedt aan wat de toegangscode mag (`GET /ai/v1/models`). Weigert een dienst
+  een parameter (Claude kent `response_format: json_object` niet), dan vraagt de repo modeller het nog eens zonder.
 - Wat is overgenomen en wat is afgekeurd staat in `opstelling.aanwijzingen.json` en in het rapport.
-- Voorbeeld: `voorbeelden/open-organisatie-opstelling-aanwijzingen-claude.json`.
+- Voorbeelden: `voorbeelden/open-organisatie-opstelling-aanwijzingen-claude.json` (met de hand) en de antwoorden van
+  `claude-sonnet-5-5`, `claude-opus-5-5` en DeepSeek via de proxy, in dezelfde map.
+- Een relatie tussen twee packages krijgt een eigen route om de blokken heen; tussen kolommen, naast een blad en
+  tussen packages is ruimte voor de labels op de lijn (`bouwers/opstelling.mjs`).

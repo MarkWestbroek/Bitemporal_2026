@@ -5,7 +5,7 @@
 // Alles vast: de feiten komen van lezers/python.mjs en de herkenners. Omschrijvingen en een
 // indeling op een hoger niveau zijn werk voor de AI-stappen.
 import { bronTekst } from "../lib/feiten.mjs";
-import { niveausVan, rijenUitNiveaus, schudOp, schuifOmhoog, zetBladeren, zetLosse, zetTussenklassen, rechteLijnen, routesOmBlokken, lusKnikken } from "./opstelling.mjs";
+import { niveausVan, rijenUitNiveaus, schudOp, schuifOmhoog, zetBladeren, zetLosse, zetTussenklassen, rechteLijnen, routesOmBlokken, routeTussenPackages, lusKnikken } from "./opstelling.mjs";
 
 const AM = "archimate05", UML = "puurUml05", OAS = "oas05";
 const s = (id) => id.replace(/[^A-Za-z0-9]/g, "_");
@@ -238,6 +238,16 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     if (p !== q) paren.set([p, q].sort().join("|"), (paren.get([p, q].sort().join("|")) || 0) + 1);
   }
   const alleRanden = [...paren].map(([paar, n]) => [...paar.split("|"), n]);
+  // De ruimte die de labels van een relatie op een horizontale lijn vragen: twee rolnamen met hun
+  // kardinaliteit en de naam uit de AI-stap. Een geschatte breedte per teken; de tekenaar zet ze naast elkaar.
+  const labelB = (t) => (t ? t.length * 6.5 + 18 : 0);
+  const labelRuimte = new Map();
+  for (const k of klassen) for (const v of k.velden.filter((f) => f.relatie && ids.has(f.relatie.doel) && !f.relatie.via)) {
+    const p = kort(k.id), q = kort(v.relatie.doel), r = v.relatie, paar = [p, q].sort().join("|");
+    const nodig = labelB(`${v.naam} 0..1`) + labelB(r.terug && r.terug !== "+" ? `${r.terug} *` : "*") + labelB(awRelatie.get(`${p}|${v.naam}`)?.naam) + 30;
+    if (p !== q) labelRuimte.set(paar, Math.max(labelRuimte.get(paar) || 0, nodig));
+  }
+  const ruimteVoor = (p, q) => labelRuimte.get([p, q].sort().join("|")) || 0;
   const graad = new Map();
   for (const k of klassen) for (const v of k.velden.filter((f) => f.relatie && ids.has(f.relatie.doel) && !f.relatie.via)) for (const id of new Set([kort(k.id), kort(v.relatie.doel)])) graad.set(id, (graad.get(id) || 0) + 1);
   // Tussenklasse: een koppelklasse van een veel-op-veel-veld, of een klasse met precies twee verplichte verwijzingen naar twee andere klassen.
@@ -251,6 +261,9 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
   // Met aanwijzingen komen er twee diagrammen: het raster (naamD) en de opstelling op betekenis (naamAI).
   // Zo blijft een opstelling die iemand op het eerste diagram met de hand maakte staan (naar-server --behoud).
   const naamAI = `${repo.naam} — logisch gegevensmodel (opstelling AI-stap G)`, matenAI = [];
+  // Is er een opstelling op betekenis? Alleen als een plek of rang een klasse uit de repo noemt.
+  const kortIds = new Set(klassen.map((k) => kort(k.id)));
+  const opBetekenis = (aw.plek || []).some((p) => kortIds.has(p.klasse)) || (aw.rang || []).some((r) => kortIds.has(r.boven) && kortIds.has(r.onder));
   let x = 40, xR = 40;
   for (const [app, lijst] of Map.groupBy(klassen, (k) => k.app || "(buiten de apps)")) {
     const appNaam = app.split(".").pop();
@@ -265,7 +278,10 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     let breed, hoogPkg;
     // Met aanwijzingen van de AI-stap: boven en onder op betekenis, daarna opschudden (bouwers/opstelling.mjs).
     const klasseItems = items.filter((it) => it.soort === "klasse");
-    const niveau = aanwijzingen ? niveausVan(klasseItems.map((it) => ({ id: kort(it.k.id), doelen: it.k.velden.filter((v) => v.relatie).map((v) => kort(v.relatie.doel || "")) })), aw, tussenklassen) : null;
+    // Raakt geen aanwijzing dit package (of staat alles er "terzijde"), dan staan zijn klassen op één rij:
+    // elk package krijgt een plek in het tweede diagram, anders houdt het die van het raster en komt het
+    // volgende package eroverheen.
+    const niveau = aanwijzingen ? niveausVan(klasseItems.map((it) => ({ id: kort(it.k.id), doelen: it.k.velden.filter((v) => v.relatie).map((v) => kort(v.relatie.doel || "")) })), aw, tussenklassen) || (opBetekenis ? new Map(klasseItems.map((it) => [kort(it.k.id), 0])) : null) : null;
     if (niveau) {
       const idVan = (it) => (it.soort === "klasse" ? kort(it.k.id) : `enum:${kort(it.k.id)}`), itemVan = new Map(items.map((it) => [idVan(it), it]));
       const onderste = Math.max(...niveau.values());
@@ -286,12 +302,13 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
       // Volgorde van het opschudden: rijen, omhoog, tussenklassen recht tussen hun kanten, en als laatste
       // de bladeren in de ruimte die over is.
       const uit = !rijen.length ? leeg : zetBladeren(zetTussenklassen(schuifOmhoog(schudOp(rijen, {
-        maat, TX: 2 * T, TY: Math.round(1.3 * T),
+        // Getekend wordt met ruimte tussen de kolommen voor de labels van de langste relatie in dit package (met een grens).
+        maat, TX: 2 * T, TXruim: Math.max(2 * T, Math.min(340, Math.max(0, ...alleRanden.filter(([p, q]) => hier.has(p) && hier.has(q)).map(([p, q]) => ruimteVoor(p, q))))), TY: Math.round(1.3 * T),
         randen: alleRanden.filter(([p, q]) => hier.has(p) && hier.has(q)),
         buiten: alleRanden.flatMap(([p, q]) => (hier.has(p) !== hier.has(q) ? [[hier.has(p) ? p : q, appVolgorde.indexOf(appVanKlasse.get(hier.has(p) ? q : p)) < appVolgorde.indexOf(app) ? "links" : "rechts"]] : [])),
         // Een klasse, haar tussenklasse en de andere kant vormen een eenheid: liefst op één lijn.
         opLijn,
-      })), opLijn, metLus), bladeren, maat);
+      })), opLijn, metLus), bladeren, maat, { tussenVan: (blad, eigenaar) => Math.max(170, Math.min(420, ruimteVoor(blad, eigenaar))) });
       // Een lijn die door een klasse zou lopen krijgt een route door een gang tussen de rijen.
       const routes = rijen.length ? routesOmBlokken(uit.plek, uit.randen, uit.gangen, uit.zuilen) : new Map();
       if (rijen.length) rechteLijnen(uit.plek, uit.randen, routes, uit.zuilen);
@@ -358,7 +375,16 @@ export async function bouwGegevensmodel(project, feiten, map, aanwijzingen = nul
     posities.push({ diagram: d, element: s(`pkg:${app}`), x: xR, y: 40 });
     maten.push({ naam: appNaam, type: "package", x: xR, y: 40, w: breedR, h: hoogR });
     xR += breedR + 60;
-    if (niveau) { matenAI.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg }); x += breed + 60; }
+    if (niveau) { matenAI.push({ naam: appNaam, type: "package", x, y: 40, w: breed, h: hoogPkg }); // Tussen twee packages is ruimte voor de labels van een relatie die ertussen loopt (de blokken staan RAND van de rand).
+      const naarBuiten = Math.max(0, ...alleRanden.filter(([p, q]) => (appVanKlasse.get(p) === app) !== (appVanKlasse.get(q) === app)).map(([p, q]) => ruimteVoor(p, q)));
+      x += breed + Math.max(60, Math.min(340, naarBuiten) - 2 * RAND); }
+  }
+  // Een relatie tussen twee packages: zonder route tekent het canvas haar van midden naar midden, dwars door
+  // wat ertussen staat. Hier krijgt ze een route: recht als de twee blokken een vrije hoogte delen, anders
+  // de kortste haakse weg om de blokken heen.
+  for (const [p, q] of alleRanden) {
+    const route = routeTussenPackages(blokVan, p, q, appVanKlasse.get(p) === appVanKlasse.get(q) ? null : matenAI.filter((m) => m.type === "package"));
+    if (route) lijnWensen.push({ paar: `${p}|${q}`, knikken: route.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) })) });
   }
   // Koppelklasse → de klasse die haar als `through` noemt (de eigenaar van de koppeling).
   const doorTussenklasse = new Set(klassen.flatMap((k) => k.velden.filter((v) => v.relatie?.via).map((v) => `${k.id}|${v.naam}`)));

@@ -577,6 +577,22 @@ de rest van de aanwijzing blijft; een rang die de plek tegenspreekt wordt afgeke
 geeft dat 14 afkeuringen (11 rolnamen, de rang FunctieType boven Functie), bij die van Claude geen. De opstelling
 vangt een blad boven zijn eigenaar nog steeds zelf op, maar het staat nu ook in het rapport.
 
+**Met Claude via de AI-proxy (09-12).** Sinds api 0.42.0 biedt de proxy meer modellen aan; `REPO_MODELLER_AI_MODEL=claude-sonnet-5-5`
+(of `claude-opus-5-5`) met `--ai OMNIUM_AI_CODE` werkt. Claude kent `response_format: json_object` niet: de aanroep laat een
+geweigerde parameter weg en vraagt nog eens. Op open-organisatie geven beide modellen in beide richtingen een werkwoord als
+relatienaam, en Sonnet zes keer een rang (DeepSeek één). De antwoorden staan als voorbeeld in `tools/repo-modeller/voorbeelden/`.
+Ze brachten drie gebreken in de opstelling aan het licht, die zijn hersteld:
+
+- **Een package zonder bruikbare aanwijzing** (alles "terzijde", of niet genoemd) kreeg geen plek in het tweede diagram; het
+  hield die van het raster en het volgende package kwam eroverheen. Nu staan zijn klassen op één rij.
+- **Een relatie tussen twee packages** had geen route; het canvas tekende haar dwars door blokken. `routeTussenPackages` geeft
+  een rechte lijn als de twee blokken een vrije hoogte delen, anders de kortste haakse weg om alle blokken heen.
+- **Labels over elkaar** op korte liggende lijnen: de ruimte tussen kolommen (`TXruim`), tussen een blad en zijn eigenaar en
+  tussen twee packages volgt nu de geschatte breedte van de labels (rolnamen, kardinaliteit, naam), tot een grens van 340.
+  Gezocht wordt met de oude afstand, zodat de gekozen opstelling niet afhangt van hoe lang de labels zijn.
+
+Nog open: de drie labels bij een relatie naar zichzelf staan over elkaar (de lus is klein; de plaats van labels is aan het canvas).
+
 **Omhoog schuiven** (`schuifOmhoog`, Mark 07-12: "er is toch genoeg ruimte?"). Na het opschudden stond
 elk niveau op een eigen volle rij. Nu schuift elk blok omhoog tot het net onder zijn buren staat: lager
 dan de rij erboven, een stuk onder de bovenkant van elke buur uit een hogere rij, en onder wat in

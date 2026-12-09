@@ -175,6 +175,25 @@ test("aanroep: JSON uit het antwoord, ook met een codeblok eromheen; de sleutel 
   assert.equal(gezien.verzoek.headers.Authorization, "Bearer proefcode");
 });
 
+test("aanroep: weigert de dienst een parameter (Claude: response_format), dan gaat de vraag nog eens zonder", async () => {
+  process.env.REPO_MODELLER_TEST_CODE = "proefcode";
+  const lijven = [];
+  const haal = async (url, verzoek) => {
+    const lijf = JSON.parse(verzoek.body); lijven.push(lijf);
+    if (lijf.response_format) return { ok: false, status: 400, text: async () => '{"error":{"message":"response_format.type: Input should be json_schema"}}' };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ model: "proef", choices: [{ message: { content: '{"rang": []}' } }] }) };
+  };
+  const uit = await vraagJson({ systeem: "s", gebruiker: "g" }, { sleutelEnv: "REPO_MODELLER_TEST_CODE", url: "http://proef.invalid/x", haal });
+  assert.deepEqual(uit.json, { rang: [] });
+  assert.equal(lijven.length, 2);
+  assert.equal("response_format" in lijven[1], false);
+  assert.equal(lijven[1].temperature, 0, "wat niet geweigerd is blijft staan");
+  // Een andere 400 wordt niet herhaald.
+  const fout = async () => ({ ok: false, status: 400, text: async () => '{"error":"model onbekend"}' });
+  await assert.rejects(() => vraagJson({ systeem: "s", gebruiker: "g" }, { sleutelEnv: "REPO_MODELLER_TEST_CODE", url: "http://proef.invalid/x", haal: fout }), /400/);
+  delete process.env.REPO_MODELLER_TEST_CODE;
+});
+
 test("routesOmBlokken: een lijn door een blok gaat door de gang eronder; het blok dat niet reikt wordt verlengd", async () => {
   const { routesOmBlokken, lusKnikken } = await import("../bouwers/opstelling.mjs");
   // a links, b in het midden, c rechts, op één rij: de lijn a–c loopt door b.
@@ -257,4 +276,35 @@ test("zetTussenklassen en bladeren: de tussenklasse staat recht tussen haar kant
   const pad = routes.get("F|B");
   assert.equal(pad[0].y, pad[1].y, "de lijn naar het blad is recht");
   assert.equal(routes.get("F|TK")[0].y, tk.y + tk.h / 2);
+});
+
+test("schudOp: TXruim tekent ruimer tussen de kolommen, met dezelfde opstelling als zonder", () => {
+  const maat = () => ({ w: 250, h: 100 });
+  const rijen = [["a", "b"], ["c", "d"]], randen = [["a", "c"], ["b", "d"], ["a", "b"]];
+  const smal = schudOp(rijen, { maat, randen, TX: 200 }), ruim = schudOp(rijen, { maat, randen, TX: 200, TXruim: 320 });
+  const volgorde = (uit) => [...uit.plek].sort(([, p], [, q]) => p.y - q.y || p.x - q.x).map(([id]) => id).join("");
+  assert.equal(volgorde(ruim), volgorde(smal));
+  assert.equal(ruim.straf, smal.straf);
+  assert.equal(ruim.plek.get("b").x - ruim.plek.get("a").x, smal.plek.get("b").x - smal.plek.get("a").x + 120);
+});
+
+test("routeTussenPackages: recht op een gedeelde hoogte, anders om de blokken heen; binnen één package geen route", async () => {
+  const { routeTussenPackages } = await import("../bouwers/opstelling.mjs");
+  const pk = [{ x: 0, y: 0, w: 400, h: 400 }, { x: 600, y: 0, w: 1200, h: 1500 }];
+  // u en m delen een hoogte en er staat niets tussen: twee punten, 20 van de rand.
+  const naast = new Map([["u", { x: 100, y: 100, w: 250, h: 150 }], ["m", { x: 700, y: 60, w: 250, h: 400 }]]);
+  assert.deepEqual(routeTussenPackages(naast, "u", "m", pk), [{ x: 370, y: 175 }, { x: 680, y: 175 }]);
+  assert.deepEqual(routeTussenPackages(naast, "m", "u", pk), [{ x: 680, y: 175 }, { x: 370, y: 175 }]);
+  assert.equal(routeTussenPackages(naast, "u", "m", null), null);
+  // m staat rechtsonder, met t en f ertussen: de weg gaat eroverheen en van boven het blok in, door geen enkel blok.
+  const blokken = new Map([["u", { x: 100, y: 100, w: 250, h: 150 }], ["m", { x: 1300, y: 900, w: 250, h: 300 }], ["t", { x: 700, y: 300, w: 250, h: 250 }], ["f", { x: 700, y: 800, w: 300, h: 600 }]]);
+  const pad = routeTussenPackages(blokken, "u", "m", pk);
+  assert.deepEqual(pad, [{ x: 370, y: 175 }, { x: 1425, y: 175 }, { x: 1425, y: 880 }]);
+  for (let i = 1; i < pad.length; i++) for (const [id, s] of blokken) {
+    const x0 = Math.min(pad[i - 1].x, pad[i].x), x1 = Math.max(pad[i - 1].x, pad[i].x), y0 = Math.min(pad[i - 1].y, pad[i].y), y1 = Math.max(pad[i - 1].y, pad[i].y);
+    assert.ok(!(x0 < s.x + s.w && x1 > s.x && y0 < s.y + s.h && y1 > s.y), `het stuk ${i} loopt door ${id}`);
+  }
+  // Ingesloten: geen weg, dan tekent het canvas zelf.
+  const dicht = new Map([["u", { x: 100, y: 100, w: 100, h: 100 }], ["m", { x: 1000, y: 100, w: 100, h: 100 }], ["l", { x: 60, y: 40, w: 20, h: 220 }], ["r", { x: 220, y: 40, w: 20, h: 220 }], ["b", { x: 60, y: 40, w: 180, h: 20 }], ["o", { x: 60, y: 240, w: 180, h: 20 }]]);
+  assert.equal(routeTussenPackages(dicht, "u", "m", pk), null);
 });

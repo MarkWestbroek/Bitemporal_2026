@@ -186,12 +186,12 @@ function* verdelingen(n, k, gekozen = [], bezet = new Set()) {
  * `zuilen`: Map id → kant; die blokken staan niet in een rij maar als hoge kolom links of rechts, van
  * de bovenste tot de onderste rij waar ze een buur hebben.
  */
-function schudRijen(rijenIn, { maat, randen, buiten, TX, TY, zuilen, opLijn = [] }) {
+function schudRijen(rijenIn, { maat, randen, buiten, TX, TY, zuilen, opLijn = [], TXruim = TX }) {
   const rijen = rijenIn.map((rij) => rij.filter((id) => !zuilen.has(id))).filter((rij) => rij.length);
   if (!rijen.length) return null;
   const langste = Math.max(...rijen.map((r) => r.length));
   const vakken = Math.min(7, langste + (langste < 6 ? 1 : 0));
-  const kolom = Math.max(...rijen.flat().map((id) => maat(id).w)) + TX;
+  let kolom = Math.max(...rijen.flat().map((id) => maat(id).w)) + TX;
   const top = [], onder = [];
   let y = 0;
   for (const rij of rijen) { top.push(y); const h = Math.max(...rij.map((id) => maat(id).h)); onder.push(y + h); y += h + TY; }
@@ -205,7 +205,7 @@ function schudRijen(rijenIn, { maat, randen, buiten, TX, TY, zuilen, opLijn = []
     const r0 = Math.min(...buurRijen), r1 = Math.max(...buurRijen), m = maat(id);
     zuilMaat.set(id, { y: top[r0], w: m.w, h: Math.max(m.h, onder[r1] - top[r0]) });
   }
-  const linksBreed = Math.max(0, ...[...zuilen].filter(([, k]) => k === "links").map(([id]) => zuilMaat.get(id).w + TX));
+  let linksBreed = Math.max(0, ...[...zuilen].filter(([, k]) => k === "links").map(([id]) => zuilMaat.get(id).w + TX));
   const plekVan = (vak) => {
     const plek = new Map();
     rijen.forEach((rij, i) => rij.forEach((id, j) => { const m = maat(id); plek.set(id, { x: linksBreed + vak[i][j] * kolom + (kolom - TX - m.w) / 2, y: top[i], w: m.w, h: m.h }); }));
@@ -238,6 +238,10 @@ function schudRijen(rijenIn, { maat, randen, buiten, TX, TY, zuilen, opLijn = []
     }
     if (!verbeterd) break;
   }
+  // Het zoeken is klaar; getekend wordt met TXruim tussen de kolommen (ruimte voor de labels op de lijnen).
+  // Zo hangt de gekozen opstelling niet af van hoe lang de labels zijn.
+  kolom += TXruim - TX;
+  if (linksBreed) linksBreed += TXruim - TX;
   // Lege kolommen links eraf.
   const eerste = Math.min(...vak.flat());
   const plek = plekVan(vak.map((r) => r.map((v) => v - eerste)));
@@ -267,11 +271,11 @@ function zuilStraf(rijen, randen, zuilen) {
  * geprobeerd een spil (een klasse met drie of meer relaties) als hoge kolom aan de zijkant te zetten
  * (truc uit Marks handwerk: uitrekken geeft de lijnen ruimte); hooguit één links en één rechts.
  * @param {string[][]} rijen   id's per rij, boven naar onder
- * @param {{maat: (id: string) => {w: number, h: number}, randen?: Array<[string,string,number?]>, buiten?: Array<[string,string]>, TX?: number, TY?: number, zuilenProberen?: boolean}} opties
+ * @param {{maat: (id: string) => {w: number, h: number}, randen?: Array<[string,string,number?]>, buiten?: Array<[string,string]>, TX?: number, TY?: number, zuilenProberen?: boolean, TXruim?: number}} opties  TXruim: de ruimte tussen de kolommen in de tekening, als die groter moet zijn dan TX waarmee gezocht wordt
  * @returns {{plek: Map<string, {x:number,y:number,w:number,h:number}>, breed: number, hoog: number, straf: number, zuilen: Map<string,string>}}
  */
-export function schudOp(rijen, { maat, randen = [], buiten = [], TX = 200, TY = 130, zuilenProberen = true, opLijn = [] }) {
-  const basis = { maat, randen, buiten, TX, TY, opLijn };
+export function schudOp(rijen, { maat, randen = [], buiten = [], TX = 200, TY = 130, zuilenProberen = true, opLijn = [], TXruim = TX }) {
+  const basis = { maat, randen, buiten, TX, TY, opLijn, TXruim };
   let beste = schudRijen(rijen, { ...basis, zuilen: new Map() });
   if (!zuilenProberen || beste.straf < 40) return beste;
   const graad = new Map();
@@ -416,17 +420,18 @@ export function lusKnikken(rect, nr = 0) {
  * Bladeren aan de kant (Mark, 07-12: "FunctieType is een type, een blad aan de boom; die kan naar de
  * kant"). Een blad is een klasse met één relatie, naar een klasse die hoger staat. Het doet niet mee
  * in de rijen; het komt rechtsonder naast zijn eigenaar, of op de eerste vrije plek daarna
- * (linksonder, eronder). `bladeren`: [{ id, eigenaar }]. Past `uit.plek`, `uit.breed` en `uit.hoog` aan.
+ * (linksonder, eronder). `bladeren`: [{ id, eigenaar }]; `tussenVan(blad, eigenaar)` geeft de afstand tot
+ * de eigenaar als de labels op de lijn meer ruimte vragen dan TUSSEN. Past `uit.plek`, `uit.breed` en `uit.hoog` aan.
  */
-export function zetBladeren(uit, bladeren, maat, { TUSSEN = 170, ZAK = 400 } = {}) {
+export function zetBladeren(uit, bladeren, maat, { TUSSEN = 170, ZAK = 400, tussenVan = null } = {}) {
   const { plek } = uit;
   for (const { id, eigenaar } of bladeren) {
     const e = plek.get(eigenaar);
     if (!e) continue;
-    const m = maat(id);
+    const m = maat(id), tussen = tussenVan ? tussenVan(id, eigenaar) : TUSSEN; // ruimte voor de labels op de lijn
     const plekken = [
-      { x: e.x + e.w + TUSSEN, y: e.y + e.h - m.h },
-      { x: e.x - TUSSEN - m.w, y: e.y + e.h - m.h },
+      { x: e.x + e.w + tussen, y: e.y + e.h - m.h },
+      { x: e.x - tussen - m.w, y: e.y + e.h - m.h },
       { x: e.x + (e.w - m.w) / 2, y: e.y + e.h + 110 },
     ];
     const vrij = (p) => p.x >= 0 && ![...plek.values()].some((s) => raakt({ ...p, w: m.w, h: m.h }, s, 40));
@@ -515,4 +520,67 @@ export function rechteLijnen(plek, randen, routes, zuilen = new Map()) {
     routes.set(`${a}|${b}`, a === l ? pad : [...pad].reverse());
   }
   return routes;
+}
+
+/**
+ * De route van een relatie tussen twee packages. `blokken`: Map id → {x,y,w,h} van alle klassen in
+ * diagramcoördinaten; `packages`: null als a en b in hetzelfde package staan (dan geen route).
+ * Recht als de twee blokken een hoogte delen waar niets tussen staat. Anders de kortste haakse weg met
+ * zo min mogelijk knikken, over de gangen langs de blokken (30 naast elk blok), om alle blokken heen.
+ * De uiteinden liggen 20 van de rand af (het canvas leidt het uiteinde af uit de eerste knik).
+ * Geeft null als er geen vrije weg is; dan tekent het canvas zelf.
+ * @returns {Array<{x:number,y:number}>|null} punten van a naar b
+ */
+export function routeTussenPackages(blokken, a, b, packages, { LOS = 20, GANG = 30, KNIK = 150 } = {}) {
+  if (!packages || !blokken.has(a) || !blokken.has(b)) return null;
+  const ra = blokken.get(a), rb = blokken.get(b), rechthoeken = [...blokken.values()];
+  const [rl, rr] = ra.x <= rb.x ? [ra, rb] : [rb, ra];
+  const vrij = (rect, behalve = []) => !rechthoeken.some((s) => !behalve.includes(s) && raakt(rect, s, 10));
+  // Recht: een hoogte binnen beide blokken.
+  if (rl.x + rl.w + 2 * LOS < rr.x) for (const y of [rl, rr].flatMap((s) => [s.y + s.h / 2, s.y + 30, s.y + s.h - 30, s.y + s.h / 4, s.y + (3 * s.h) / 4])) {
+    if (y < rl.y + 16 || y > rl.y + rl.h - 16 || y < rr.y + 16 || y > rr.y + rr.h - 16) continue;
+    if (!vrij({ x: rl.x + rl.w + 4, y: y - 1, w: rr.x - rl.x - rl.w - 8, h: 2 }, [rl, rr])) continue;
+    const pad = [{ x: rl.x + rl.w + LOS, y }, { x: rr.x - LOS, y }];
+    return rl === ra ? pad : pad.reverse();
+  }
+  // De gangen: naast, boven en onder elk blok, en door het midden van de twee blokken zelf.
+  const uniek = (l) => [...new Set(l.map((v) => Math.round(v)))].sort((p, q) => p - q);
+  const xs = uniek([...rechthoeken.flatMap((s) => [s.x - GANG, s.x + s.w + GANG]), ra.x + ra.w / 2, rb.x + rb.w / 2]);
+  const ys = uniek([...rechthoeken.flatMap((s) => [s.y - GANG, s.y + s.h + GANG]), ra.y + ra.h / 2, rb.y + rb.h / 2]);
+  // De vier uitgangen van een blok: het punt op 20 van de rand, het punt in de gang, en de richting (0 → 1 ↓ 2 ← 3 ↑).
+  const uitgangen = (s) => { const cx = Math.round(s.x + s.w / 2), cy = Math.round(s.y + s.h / 2); return [
+    { rand: { x: s.x + s.w + LOS, y: cy }, x: Math.round(s.x + s.w + GANG), y: cy, d: 0 }, { rand: { x: cx, y: s.y + s.h + LOS }, x: cx, y: Math.round(s.y + s.h + GANG), d: 1 },
+    { rand: { x: s.x - LOS, y: cy }, x: Math.round(s.x - GANG), y: cy, d: 2 }, { rand: { x: cx, y: s.y - LOS }, x: cx, y: Math.round(s.y - GANG), d: 3 },
+  ].filter((u) => vrij({ x: u.x - 1, y: u.y - 1, w: 2, h: 2 })); };
+  const stap = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const sleutel = (xi, yi, d) => (xi * ys.length + yi) * 4 + d;
+  const kost = new Map(), vorig = new Map(), open = new Map();
+  for (const u of uitgangen(ra)) { const k = sleutel(xs.indexOf(u.x), ys.indexOf(u.y), u.d); kost.set(k, 0); open.set(k, { xi: xs.indexOf(u.x), yi: ys.indexOf(u.y), d: u.d, begin: u }); }
+  const doelen = new Map(uitgangen(rb).map((u) => [`${xs.indexOf(u.x)},${ys.indexOf(u.y)}`, u]));
+  let beste = null;
+  while (open.size) {
+    let k = null; for (const c of open.keys()) if (k === null || kost.get(c) < kost.get(k)) k = c;
+    const nu = open.get(k), c = kost.get(k); open.delete(k);
+    if (beste && c >= beste.kost) break;
+    const doel = doelen.get(`${nu.xi},${nu.yi}`);
+    if (doel) { const tot = c + (nu.d === (doel.d + 2) % 4 ? 0 : KNIK); if (!beste || tot < beste.kost) beste = { kost: tot, k, doel }; }
+    for (let d = 0; d < 4; d++) {
+      if (d === (nu.d + 2) % 4) continue;
+      const xi = nu.xi + stap[d][0], yi = nu.yi + stap[d][1];
+      if (xi < 0 || yi < 0 || xi >= xs.length || yi >= ys.length) continue;
+      const x0 = Math.min(xs[nu.xi], xs[xi]), y0 = Math.min(ys[nu.yi], ys[yi]);
+      if (!vrij({ x: x0 - 1, y: y0 - 1, w: Math.abs(xs[xi] - xs[nu.xi]) + 2, h: Math.abs(ys[yi] - ys[nu.yi]) + 2 })) continue;
+      const n = sleutel(xi, yi, d), nk = c + Math.abs(xs[xi] - xs[nu.xi]) + Math.abs(ys[yi] - ys[nu.yi]) + (d === nu.d ? 0 : KNIK);
+      if (kost.has(n) && kost.get(n) <= nk) continue;
+      kost.set(n, nk); vorig.set(n, k); open.set(n, { xi, yi, d, begin: nu.begin });
+    }
+  }
+  if (!beste) return null;
+  const punten = [];
+  let begin = null;
+  for (let k = beste.k; k !== undefined; k = vorig.get(k)) { const yi = Math.floor(k / 4) % ys.length, xi = Math.floor(Math.floor(k / 4) / ys.length); punten.unshift({ x: xs[xi], y: ys[yi] }); begin = k; }
+  const eerste = uitgangen(ra).find((u) => u.x === punten[0].x && u.y === punten[0].y && sleutel(xs.indexOf(u.x), ys.indexOf(u.y), u.d) === begin);
+  const alle = [eerste.rand, ...punten, beste.doel.rand];
+  // Punten midden op een recht stuk vallen weg.
+  return alle.filter((p, n) => n === 0 || n === alle.length - 1 || !((alle[n - 1].x === p.x && p.x === alle[n + 1].x) || (alle[n - 1].y === p.y && p.y === alle[n + 1].y)));
 }
