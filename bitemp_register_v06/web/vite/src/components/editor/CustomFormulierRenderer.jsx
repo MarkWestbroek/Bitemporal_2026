@@ -14,6 +14,15 @@ import { useSchema } from "../../context/SchemaContext";
 import Uitleg, { UitlegContext } from "./Uitleg";
 import useUitleggen from "../../hooks/useUitleggen";
 import { layoutGebruiktUitleg, STANDAARD_TAAL } from "../../shared/uitleg";
+import { waardeSleutel, berekenAfleiding, vulPlaatshouders } from "../../shared/formulierBron.js";
+import { markdownNaarHtml } from "../../publicatie/markdown.js";
+
+/** Stijl van een tekstblok per soort (taakformulier, FORMULIERDEFINITIES.md §2.7). */
+const TEKST_STIJL = {
+  "": { marginBottom: "0.75rem" },
+  instructie: { marginBottom: "0.75rem", padding: "0.5rem 0.75rem", borderLeft: "4px solid var(--cg-accent, #6366f1)", background: "var(--cg-vlak, rgba(99,102,241,0.08))" },
+  waarschuwing: { marginBottom: "0.75rem", padding: "0.5rem 0.75rem", borderLeft: "4px solid var(--cg-waarschuwing, #d97706)", background: "rgba(217,119,6,0.10)" },
+};
 
 // Opties per referentielijst, één keer per pagina opgehaald (voor matchRefId).
 const refOptieCache = new Map();
@@ -83,6 +92,15 @@ function Legende({ element, id, vorm, label, children }) {
  *  - onChange:  (veldnaam, nieuweWaarde) => void
  *  - errors:    optioneel { veldnaam: foutmelding } voor validatie
  *  - readOnly:  forceer read-only voor alle velden
+ *
+ * Taakformulier (09-12, §2.7):
+ *  - { type: "tekst", tekst, soort }  → tekstblok (markdown; {{adres}} vult een waarde in)
+ *  - { type: "knop", label, actie }   → knop; roept `onActie(actie, element)` aan (zonder: geen werking)
+ *  - veld.bron + bronPad              → een veld zonder velddefinitie uit het model is een tekstveld;
+ *                                       zijn waarde staat in `values` onder zijn adres ("dossier:/a/b")
+ *  - veld.verborgen                   → niet getoond
+ *  - veld.leesUit                     → beginwaarde van dat adres, zolang het veld zelf leeg is
+ *  - veld.afleiding                   → berekend en alleen-lezen (`gebruiker` voor de huidige gebruiker)
  */
 export default function CustomFormulierRenderer({
   layout,
@@ -94,6 +112,8 @@ export default function CustomFormulierRenderer({
   typeMeta = null,
   diepte = 0,
   toonValidatie,
+  onActie = null,
+  gebruiker = null,
 }) {
   const { baseUrl = "" } = useSchema() || {};
   // De uitleglijst alleen ophalen als de layout ernaar verwijst (één keer per pagina, gedeeld).
@@ -215,14 +235,43 @@ export default function CustomFormulierRenderer({
         );
       }
 
+      case "tekst": {
+        const html = markdownNaarHtml(vulPlaatshouders(element.tekst, (adres) => sVal?.[adres] ?? values?.[adres]));
+        return (
+          <div key={index} className={`cg-formulier-tekst${element.soort ? ` cg-formulier-tekst--${element.soort}` : ""}`}
+            role={element.soort === "waarschuwing" ? "note" : undefined}
+            style={TEKST_STIJL[element.soort] || TEKST_STIJL[""]} dangerouslySetInnerHTML={{ __html: html }} />
+        );
+      }
+
+      case "knop":
+        return (
+          <div key={index} style={{ marginBottom: "0.75rem" }}>
+            <button type="button" className={`utrecht-button ${!element.actie || element.actie === "indienen" ? "utrecht-button--primary-action" : "utrecht-button--secondary-action"}`}
+              data-actie={element.actie || "indienen"} disabled={readOnly}
+              onClick={() => onActie?.(element.actie || "indienen", element)}>
+              {element.label || "Verstuur"}
+            </button>
+          </div>
+        );
+
       case "veld": {
+        // Verborgen (taakformulier): het veld draagt een waarde mee, er is niets te tonen.
+        if (element.verborgen) return null;
         // Vaste waarde: geen invoer. De waarde wordt bij opvoeren (nieuw-modus) of als
         // lijstfilter toegepast — zie nieuwFormulierMapping.
         if (element.vasteWaarde !== undefined && element.vasteWaarde !== null && element.vasteWaarde !== "") return null;
         // Def-lookup op het volle pad (padContext + relatieve naam); waarde en
         // onChange op de relatieve/scope-naam.
         const lookupNaam = padContext ? `${padContext}.${element.veld}` : element.veld;
-        const veldDef = veldenByNaam[lookupNaam] || veldenByNaam[element.veld];
+        // Een veld met een bron (dossier, proces) bewaart zijn waarde onder zijn adres. Bindt het
+        // (nog) niet aan het model, dan is er geen velddefinitie: het is dan een tekstveld.
+        const sleutel = element.bron ? waardeSleutel(element) : element.veld;
+        const veldDef = (element.veld && (veldenByNaam[lookupNaam] || veldenByNaam[element.veld]))
+          || (element.bron ? { naam: element.label || element.key || element.bronPad || sleutel, type: "string" } : null);
+        const afgeleid = element.afleiding
+          ? berekenAfleiding(element.afleiding, { waarde: (adres) => sVal?.[adres] ?? values?.[adres], gebruiker })
+          : undefined;
         if (!veldDef) {
           return (
             <div key={index} style={{ color: "var(--cg-fout, red)", marginBottom: "0.75rem" }}>
@@ -240,14 +289,14 @@ export default function CustomFormulierRenderer({
           <div key={index} style={element.breedte ? {} : undefined}>
             <SchemaFormField
               veld={veldMetOverride}
-              value={sVal?.[element.veld] ?? ""}
+              value={element.afleiding ? afgeleid ?? "" : sVal?.[sleutel] ?? (element.leesUit ? sVal?.[element.leesUit] ?? values?.[element.leesUit] : undefined) ?? ""}
               onChange={(val) => {
-                sOnChange(element.veld, val);
+                sOnChange(sleutel, val);
                 // Eén invoer, twee doelen (bv. startdatum → Initiatief.aanvang.datum).
                 if (element.kopieerNaar) onChange(element.kopieerNaar, val);
               }}
               error={errors[lookupNaam]}
-              readOnly={readOnly || element.readonly}
+              readOnly={readOnly || element.readonly || !!element.afleiding}
               widgetOverride={bepaalWidgetOverride(typeMeta, lookupNaam, element.widget)}
               vorm={element.vorm}
               vormConfig={element.vormConfig}

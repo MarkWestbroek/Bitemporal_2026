@@ -186,9 +186,21 @@ export const useFormulierEditorStore = create((set, get) => ({
     const { root, selectieId } = get();
     // Een stap staat altijd direct onder de wortel (10-11).
     const parentId = type === "stap" ? root._id : bepaalDoelContainer(root, selectieId);
-    const extra = type === "groep" ? { label: "Nieuwe groep" } : type === "stap" ? { label: "Nieuwe stap" } : type === "invoegen" ? { formulier: "" } : {};
+    const extra = type === "groep" ? { label: "Nieuwe groep" } : type === "stap" ? { label: "Nieuwe stap" } : type === "invoegen" ? { formulier: "" }
+      : type === "tekst" ? { tekst: "Nieuwe tekst" } : type === "knop" ? { label: "Verstuur" } : {};
     const el = nieuwElement(type, extra);
     get()._push(voegToe(root, parentId, el));
+    set({ selectieId: el._id });
+  },
+
+  /**
+   * Voeg een veld toe dat (nog) niet aan het model bindt (taakformulier, 09-12): een pad in het
+   * dossier of een procesvariabele. Het pad en de sleutel vult de gebruiker in de inspector in.
+   */
+  voegBronVeldToe(bron = "dossier") {
+    const { root, selectieId } = get();
+    const el = nieuwElement("veld", { bron, bronPad: bron === "dossier" ? "/nieuw" : "nieuw", label: "Nieuw veld" });
+    get()._push(voegToe(root, bepaalDoelContainer(root, selectieId), el));
     set({ selectieId: el._id });
   },
 

@@ -74,7 +74,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   het formulier van een behandelaar dragen: `soort: taak` op het formulier; op een veld `bron` (dossier of proces)
   met `bronPad`, `leesUit`, `verborgen` en `afleiding` (een vaste set, geen code); nieuwe elementtypen `tekst`
   (tekstblok) en `knop`. Het veldpad is met een bron niet meer verplicht; een dossierveld zonder binding aan het
-  model geeft een waarschuwing. Renderer en formuliereditor volgen. Zie `docs/FORMULIERDEFINITIES.md` §2.7.
+  model geeft een waarschuwing. De renderer toont tekstblok, knop en velden met een bron (waarde onder het adres,
+  afleiding berekend en alleen-lezen); de formuliereditor heeft de knoppen *+ Tekst*, *+ Knop* en
+  *+ Veld (dossier/proces)* en de eigenschappen in de inspector. Zie `docs/FORMULIERDEFINITIES.md` §2.7; e2e
+  `101-studio-taakformulier.spec.js`.
 
 ### Gewijzigd
 - **Puur-uml: associatieklasse zonder «associatie» op het vak** (09-12, Mark). Associatie is het elementtype, geen

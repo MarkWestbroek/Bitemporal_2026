@@ -80,6 +80,7 @@ export default function FormulierCanvas() {
   const veldInfo = useFormulierEditorStore((s) => s.veldInfo);
   const meta = useFormulierEditorStore((s) => s.meta);
   const voegContainerToe = useFormulierEditorStore((s) => s.voegContainerToe);
+  const voegBronVeldToe = useFormulierEditorStore((s) => s.voegBronVeldToe);
   const undo = useFormulierEditorStore((s) => s.undo);
   const redo = useFormulierEditorStore((s) => s.redo);
   const meldingen = useFormulierEditorStore((s) => s.meldingen);
@@ -104,6 +105,9 @@ export default function FormulierCanvas() {
           <button type="button" style={werkBtn} onClick={() => voegContainerToe("lijst")}>+ Lijst</button>
           <button type="button" style={werkBtn} onClick={() => voegContainerToe("conditioneel")}>+ Conditioneel</button>
           <button type="button" style={werkBtn} onClick={() => voegContainerToe("invoegen")} title="Een ander formulier (sjabloon) op deze plek">+ Invoegen</button>
+          <button type="button" style={werkBtn} onClick={() => voegContainerToe("tekst")} title="Een tekstblok: werkinstructie, waarschuwing of samenvatting">+ Tekst</button>
+          <button type="button" style={werkBtn} onClick={() => voegContainerToe("knop")} title="Een knop met een eigen label">+ Knop</button>
+          <button type="button" style={werkBtn} onClick={() => voegBronVeldToe("dossier")} title="Een veld dat (nog) niet aan het model bindt: een pad in het dossier of een procesvariabele">+ Veld (dossier/proces)</button>
           <span style={{ flex: 1 }} />
           <button type="button" style={werkBtn} onClick={undo} title="Ongedaan maken">↶</button>
           <button type="button" style={werkBtn} onClick={redo} title="Opnieuw">↷</button>
@@ -155,6 +159,7 @@ export default function FormulierCanvas() {
               velden={previewVelden}
               values={previewWaarden}
               onChange={(veld, waarde) => setPreviewWaarden((p) => ({ ...p, [veld]: waarde }))}
+              gebruiker={{ naam: "(huidige gebruiker)" }}
             />
           </div>
         )}
