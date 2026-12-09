@@ -734,3 +734,36 @@ test("oortje kiest de rustigste hoek; met eigen zijden of knikken niet (Mark 07-
   const vast = { ...diagram, lijnen: { lus: { sourceHandle: "source-bottom" } } };
   assert.equal(lusEdge(elements, vast).data.presentatie.lusHoek, undefined);
 });
+
+// ── Een lijn eindigt op een vak, nooit op een lijn (M3, 09-12) ──────────────────────────────────
+test("een connector waar een lijn aan vastzit toont als vak, en die lijn hecht aan dat vak", async () => {
+  const { materialiseerConnectoren: mat, effectieveConnectorGedaante: gedaante, uiteindeConnectoren: uiteinden } = await import("./materialiseerConnectoren.js");
+  const typen = {
+    vak: { id: "vak", shape: "class-box" },
+    lijn: { id: "lijn", isConnector: true, shape: "class-box", edgePresentatie: { lijn: "solid" } },
+  };
+  const el = (id) => ({ id, naam: id, elementType: "vak", compartimenten: [], data: {} });
+  const conn = (id, source, target) => ({ id, naam: "", elementType: "lijn", source, target, compartimenten: [], data: {} });
+  // "deel" hangt aan de lijn "ab" (leeg, dus anders een kale lijn); "z" staat vóór "ab" in de
+  // volgorde van het object, zodat de volgorde van verwerken ertoe doet.
+  const elements = { a: el("a"), b: el("b"), deel: el("deel"), z: conn("z", "deel", "ab"), ab: conn("ab", "a", "b"), los: conn("los", "a", "deel") };
+  const diagram = { id: "d", nodes: [{ elementId: "a", position: { x: 0, y: 0 } }, { elementId: "b", position: { x: 400, y: 0 } }, { elementId: "deel", position: { x: 200, y: 300 } }], edges: [] };
+
+  assert.deepEqual([...uiteinden(elements, diagram)], ["ab"]);
+  assert.equal(gedaante(elements.ab, diagram), "lijn", "zonder de regel: leeg, dus een lijn");
+  assert.equal(gedaante(elements.ab, diagram, uiteinden(elements, diagram)), "box");
+  assert.equal(gedaante(elements.ab, { ...diagram, gedaanteOverrides: { ab: "lijn" } }, uiteinden(elements, diagram)), "box", "wint ook van de keuze 'lijn'");
+  assert.equal(gedaante(elements.los, diagram, uiteinden(elements, diagram)), "lijn");
+
+  const { edges, extraNodes } = mat(elements, diagram, typen);
+  assert.ok(extraNodes.some((n) => n.soort === "box" && n.id === "ab"), "het vak van ab is er");
+  const z = edges.find((e) => e.id === "conn:z");
+  assert.ok(z, "de lijn naar het vak wordt getekend");
+  assert.deepEqual([z.source, z.target], ["deel", "ab"]);
+
+  // Staat het andere uiteinde niet op het diagram, dan hoeft het vak er niet om te komen.
+  const zonder = { ...diagram, nodes: diagram.nodes.filter((n) => n.elementId !== "deel") };
+  assert.deepEqual([...uiteinden(elements, zonder)], []);
+  // Een verborgen lijn telt niet.
+  assert.deepEqual([...uiteinden(elements, { ...diagram, verborgenConnectoren: ["z"] })], []);
+});

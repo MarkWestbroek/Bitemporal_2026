@@ -201,6 +201,41 @@
  */
 
 /**
+ * ElementSubtype — het **elementsubtype** (besluit Mark 08-12-2026; types/subtype.js). Een
+ * verbijzondering van een ElementType die geen eigen type is: het element houdt zijn
+ * `elementType`, en één eigenschap van het element kiest met haar waarde het elementsubtype.
+ * Omzetten is dus een eigenschap wijzigen, geen typewisseling. Zo doet UML het met de ruit van een
+ * associatie (`Property.aggregation`, UML 2.5.1 §9.9.1), en zo werken `entiteitSubtype` en
+ * `relatieSubtype` in het canonieke profiel (daar nog met hooks).
+ *
+ * Het noemt alleen wat afwijkt van zijn type; de kern legt het over het type heen
+ * (`effectiefType`). Volgorde bij een lijn: type → elementsubtype → hook `edgePresentatie`.
+ *
+ * Regels (types/subtype.js `valideerSubtypes`): alle elementsubtypen van één type kiezen op
+ * dezelfde `property`; elke `value` en elk `id` komt één keer voor; de `property` bestaat op het
+ * type en `value` is een van haar keuzes; geen waarde is het type zelf.
+ *
+ * @typedef {Object} ElementSubtype
+ * @property {string} id                    - uniek binnen het type ("compositie"). Voor de
+ *   erfenis (per id), de taakbalk, de assistent en de MCP, en als deel van de soortsleutel
+ *   ("associatie#compositie")
+ * @property {string} property              - key van de eigenschap (PropertyType) waarop gekozen wordt
+ * @property {string} value                 - de waarde die dit elementsubtype kiest
+ * @property {boolean} [inPalet]            - eigen knop in de taakbalk; standaard **false** (anders
+ *   dan bij een ElementType): zonder eigen knop maak je het type en kies je daarna de waarde
+ * @property {string} [label]
+ * @property {string} [kort]
+ * @property {string} [icoon]
+ * @property {string} [omschrijving]
+ * @property {string} [stereotype]
+ * @property {string} [kleur]
+ * @property {string} [taakbalkGroep]
+ * @property {EdgePresentatie} [edgePresentatie] - per sleutel over die van het type gelegd
+ * @property {string} [aard]
+ * @property {boolean} [ouderAanDoel]
+ */
+
+/**
  * ElementType — de betekenis-definitie van een soort element.
  * De vorm komt uit het ShapeType (Stijl-domein), gekoppeld via `shape`; een ShapeRenderer
  * (Implementatie-domein) realiseert dat ShapeType.
@@ -291,15 +326,29 @@
  *   Verbinding-balk (bv. de ArchiMate-laag); op elke groepsgrens komt een
  *   scheidingsteken. Zonder groepen geen scheidingen — zie
  *   diagramcore/taskbar/scheidingen.js
- * @property {boolean} [isConnector]
+ * @property {boolean} [isConnector]        - het type is een verbinding met een bron en een doel.
+ *   Een connectortype is in dit M3 een gewoon ElementType met deze vlag, geen eigen metaklasse.
+ *   Een relatie kan daardoor op twee manieren "een ding" zijn (09-12-2026):
+ *   - **connector als vak** (binair, met gegevens): het type is een connector, met velden toont
+ *     het als vak (associatieklasse in puur-uml, relatieklasse in CM). Zo'n type mag van een
+ *     knooptype erven en zet dan zelf `isConnector: true` (types/erfenis.js);
+ *   - **knoop als verbinding** (meer dan twee uiteinden): het type is een knoop, en de uiteinden
+ *     hangen eraan met binaire connectoren (junction in ArchiMate, een net in een schema).
+ *   Voor beide geldt: een lijn eindigt op een vak of een punt, nooit op een lijn. Een connector
+ *   die uiteinde van een andere connector is, toont dus altijd als vak. En een connector mag niet
+ *   zichzelf als uiteinde hebben; een keten van connectoren vormt geen kring (UML 2.5.1 §11.8.2,
+ *   regel cannot_be_defined).
  * @property {boolean} [naarZichzelf] - connector: mag de relatie van een element naar hetzelfde
  *   element lopen? Standaard ja (binnen de verbindingsregels), behalve bij aard "specialisatie".
  *   Geldt voor het canvas én voor een plan van de assistent of de MCP (types/naarZichzelf.js).
  * @property {boolean} [ouderAanDoel] - connector: wijst de relatie van kind of deel naar ouder of
  *   geheel (de ouder is het doel)? Overschrijft wat de aard zegt (specialisatie en realisatie:
  *   ja; de rest: nee). Puur-uml zet het op aggregatie en compositie: het deel is de bron, zoals in
- *   EA (07-12-2026). Gebruikt door de boom, de boomstijl en de leesvolgorde
+ *   EA (07-12-2026); sinds 3.0.0 staat het daar op de elementsubtypen van de associatie. Gebruikt door de boom, de boomstijl en de leesvolgorde
  *   (types/layoutStijl.js wijstNaarOuder).
+ * @property {ElementSubtype[]} [subtypes] - **elementsubtypen** (09-12-2026): verbijzonderingen van
+ *   dit type die geen eigen type zijn. Zie ElementSubtype en types/subtype.js. Erft mee; een kind
+ *   overschrijft per id, en dan het hele elementsubtype (de velden worden niet samengevoegd).
  * @property {string} [aard] - **betekenis** van het type (M3, 2026-10-18; zie
  *   types/layoutStijl.js): wat het ís, niet hoe het getekend wordt. Connector:
  *   "stroom" | "specialisatie" | "realisatie" | "bericht" | "associatie" |
@@ -666,11 +715,12 @@
  *   afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en
  *   hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie
  *   handlerCatalogus.js.
- * @property {string|Array<string|{type: string, omgekeerd?: boolean}>} [hierarchie] - de
+ * @property {string|Array<string|{type: string, omgekeerd?: boolean, subtype?: string}>} [hierarchie] - de
  *   connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, "bevat-relatie").
  *   Eén id (`"ref"`) of een lijst in volgorde van stapeling (`["bevat", "compositie"]`): de
  *   boom nest een element onder de bron van zo'n connector. `{type, omgekeerd: true}` als de
- *   pijl náár de ouder wijst (DMN: requirements naar de beslissing). Elk id moet een
+ *   pijl náár de ouder wijst (DMN: requirements naar de beslissing). `{type, subtype}` beperkt
+ *   de regel tot één elementsubtype (puur-uml: de associatie met een dichte ruit). Elk id moet een
  *   connectortype van dit profiel zijn (`valideerDiagramType`); een abstract type staat voor
  *   zijn concrete afstammelingen (`types/erfenis.js` breidt uit). De profiel-ontwerper leest
  *   en schrijft hem (studio/activities/profielOntwerp.js). Relaties die geen connector-element

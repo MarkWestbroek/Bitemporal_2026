@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 import { registreerPuurUml, puurUmlDiagramType, maakElement, PUUR_UML_ID } from "./index.js";
 import { getDiagramType } from "../../diagramcore/types/typeRegistry.js";
+import { effectiefType } from "../../diagramcore/types/subtype.js";
 
 test("puur-uml: descriptor registreert zonder validatiefouten", () => {
   registreerPuurUml();
@@ -21,12 +22,17 @@ test("puur-uml: connectoren hebben UML-verbindingsregels", () => {
   assert.ok(et.realisatie.doel.elementTypes.includes("interface"));
   assert.ok(!et.realisatie.doel.elementTypes.includes("klasse"), "realisatie eindigt op een interface");
   assert.equal(et.generalisatie.edgePresentatie.markerEnd, "driehoek");
-  // Sinds 2.0.0 zoals EA: de ruit aan het doel (het geheel); de boom en de boomstijl weten dat.
-  assert.equal(et.compositie.edgePresentatie.markerEnd, "ruit");
-  assert.equal(et.aggregatie.edgePresentatie.markerEnd, "ruit-open");
-  assert.equal(et.compositie.ouderAanDoel, true);
+  // Sinds 3.0.0 zijn aggregatie en compositie geen typen meer maar elementsubtypen van de
+  // associatie; de ruit staat aan het doel (het geheel, 2.0.0), de boom en de boomstijl weten dat.
+  assert.equal(et.compositie, undefined);
+  assert.equal(et.aggregatie, undefined);
+  const metRuit = (waarde) => effectiefType(et.associatie, { data: { aggregatie: waarde } });
+  assert.equal(metRuit("samengesteld").edgePresentatie.markerEnd, "ruit");
+  assert.equal(metRuit("gedeeld").edgePresentatie.markerEnd, "ruit-open");
+  assert.equal(metRuit("samengesteld").ouderAanDoel, true);
+  assert.equal(metRuit("").edgePresentatie.markerEnd, undefined);
   // Navigeerbaar aan het geheel: de ruit blijft, geen pijl eroverheen.
-  assert.deepEqual(et.compositie.hooks.edgePresentatie({ data: { doelNavigeerbaar: "ja", bronNavigeerbaar: "ja" } }), { markerStart: "pijl-open" });
+  assert.deepEqual(et.associatie.hooks.edgePresentatie({ data: { aggregatie: "samengesteld", doelNavigeerbaar: "ja", bronNavigeerbaar: "ja" } }), { markerStart: "pijl-open" });
   assert.equal(et.realisatie.edgePresentatie.lijn, "dash-6-3");
   // Richting: de edgePresentatie-hook zet de pijl alleen bij directioneel.
   assert.deepEqual(et.associatie.hooks.edgePresentatie({ data: {} }), {});

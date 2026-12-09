@@ -35,12 +35,18 @@ Deze bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op 
 | [0012](0012-eerste-versie-1-0-0.md) | De eerste uitgebrachte versie is 1.0.0; het projectnummer staat los van de profielversies | Aanvaard | 2026-11-23 |
 | [0013](0013-studio-opslag-gewone-tabellen.md) | De opslag van de Studio blijft voorlopig in gewone tabellen, niet in het register | Aanvaard | 2026-11-23 |
 | [0014](0014-weergave-en-sidecar-als-eigen-project.md) | Het weergave- en sidecar-project open je altijd als eigen project | Aanvaard | 2026-11-22 |
+| [0015](0015-associatie-is-een-soort-klasse.md) | Een associatie is een soort klasse, met een bron en een doel; geen meervoudige overerving | Aanvaard | 2026-12-08 |
+| [0016](0016-elementsubtype.md) | Het elementsubtype: een verbijzondering op een eigenschap, geen eigen type | Aanvaard | 2026-12-08 |
+| [0017](0017-relatie-als-ding.md) | Een relatie als ding: een lijn eindigt op een vak of een punt, nooit op een lijn | Aanvaard | 2026-12-08 |
 
 **Profiel Besluiten (ADR)** (03-12, Mark): het formaat wordt **MADR**, en er is een eigen profiel
 (`adr05`, zie `docs/STUDIO.md`): een besluit is een kaart met nummer, status en datum, en met
 betrokkenen, beslisfactoren en gevolgen als regels in een compartiment. De veertien hieronder staan nog in de vorm van Nygard (Context →
 Besluit → Gevolgen); dat past zonder verlies in MADR, alleen de overwogen opties ontbreken. Op app
 staan ze sinds 06-12 als besluit (zie boven).
+
+ADR-0015 tot en met 0017 (08-12, de associatie en het elementsubtype) hebben daarom ook het kopje
+*Overwogen opties*. Ze staan nog **niet op app**.
 
 ## Nieuwe ADR
 

@@ -19,6 +19,7 @@
       "puurUml05::dg__Definitie": "el::puurUml05::pkg__Definitie",
       "el::puurUml05::m__DiagramType": "map__Omnium_M3",
       "el::puurUml05::m__ElementType": "map__Omnium_M3",
+      "el::puurUml05::m__ElementSubtype": "map__Omnium_M3",
       "el::puurUml05::m__CompartmentType": "map__Omnium_M3",
       "el::puurUml05::m__FieldType": "map__Omnium_M3",
       "el::puurUml05::m__PropertyType": "map__Omnium_M3",
@@ -101,6 +102,7 @@
       "puurUml05::dg__Definitie",
       "el::puurUml05::m__DiagramType",
       "el::puurUml05::m__ElementType",
+      "el::puurUml05::m__ElementSubtype",
       "el::puurUml05::m__CompartmentType",
       "el::puurUml05::m__FieldType",
       "el::puurUml05::m__PropertyType",
@@ -181,7 +183,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "2.0.0"
+    "puurUml05": "3.0.0"
   },
   "profielen": {
     "puurUml05": {
@@ -270,7 +272,7 @@
                   "data": {
                     "typeLabel": "HierarchieStap",
                     "kardinaliteit": "*",
-                    "beschrijving": "de connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, \"bevat-relatie\"). Eén id (`\"ref\"`) of een lijst in volgorde van stapeling (`[\"bevat\", \"compositie\"]`): de boom nest een element onder de bron van zo'n connector. `{type, omgekeerd: true}` als de pijl náár de ouder wijst (DMN: requirements naar de beslissing). Elk id moet een connectortype van dit profiel zijn …"
+                    "beschrijving": "de connectortypen die de ouder-kindrelatie in de elementenboom vormen (P02, \"bevat-relatie\"). Eén id (`\"ref\"`) of een lijst in volgorde van stapeling (`[\"bevat\", \"compositie\"]`): de boom nest een element onder de bron van zo'n connector. `{type, omgekeerd: true}` als de pijl náár de ouder wijst (DMN: requirements naar de beslissing). `{type, subtype}` beperkt de regel tot één elementsubtype …"
                   }
                 },
                 {
@@ -626,7 +628,8 @@
                   "fieldType": "attribuut",
                   "data": {
                     "typeLabel": "boolean",
-                    "kardinaliteit": "0..1"
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "het type is een verbinding met een bron en een doel. Een connectortype is in dit M3 een gewoon ElementType met deze vlag, geen eigen metaklasse. Een relatie kan daardoor op twee manieren \"een ding\" zijn (09-12-2026): - **connector als vak** (binair, met gegevens): het type is een connector, met velden toont het als vak (associatieklasse in puur-uml, relatieklasse in CM). Zo'n type mag van een …"
                   }
                 },
                 {
@@ -644,7 +647,7 @@
                   "data": {
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1",
-                    "beschrijving": "connector: wijst de relatie van kind of deel naar ouder of geheel (de ouder is het doel)? Overschrijft wat de aard zegt (specialisatie en realisatie: ja; de rest: nee). Puur-uml zet het op aggregatie en compositie: het deel is de bron, zoals in EA (07-12-2026). Gebruikt door de boom, de boomstijl en de leesvolgorde (types/layoutStijl.js wijstNaarOuder)."
+                    "beschrijving": "connector: wijst de relatie van kind of deel naar ouder of geheel (de ouder is het doel)? Overschrijft wat de aard zegt (specialisatie en realisatie: ja; de rest: nee). Puur-uml zet het op aggregatie en compositie: het deel is de bron, zoals in EA (07-12-2026); sinds 3.0.0 staat het daar op de elementsubtypen van de associatie. Gebruikt door de boom, de boomstijl en de leesvolgorde …"
                   }
                 },
                 {
@@ -773,6 +776,139 @@
           ],
           "data": {
             "beschrijving": "ElementType — de betekenis-definitie van een soort element. De vorm komt uit het ShapeType (Stijl-domein), gekoppeld via `shape`; een ShapeRenderer (Implementatie-domein) realiseert dat ShapeType. DiagramType.shapeSets (P07): optionele alternatieve gedaanten voor één profiel — [{id, label, shapes: {elementTypeId: shapeId}}]. De gekozen set overschrijft per elementtype de shape (menu \"Shape-set\"); …"
+          }
+        },
+        "m__ElementSubtype": {
+          "id": "m__ElementSubtype",
+          "naam": "ElementSubtype",
+          "elementType": "klasse",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "id",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "uniek binnen het type (\"compositie\"). Voor de erfenis (per id), de taakbalk, de assistent en de MCP, en als deel van de soortsleutel (\"associatie#compositie\")"
+                  }
+                },
+                {
+                  "naam": "property",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "De key van de eigenschap (PropertyType) van het type waarop gekozen wordt. Alle elementsubtypen van één type noemen dezelfde."
+                  }
+                },
+                {
+                  "naam": "value",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "De waarde van die eigenschap die dit elementsubtype kiest. Geen waarde is het type zelf."
+                  }
+                },
+                {
+                  "naam": "inPalet",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Een eigen knop in de taakbalk. Standaard niet: je maakt het type en kiest daarna de waarde."
+                  }
+                },
+                {
+                  "naam": "label",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "kort",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "icoon",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "omschrijving",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "stereotype",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "kleur",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "taakbalkGroep",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "edgePresentatie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "EdgePresentatie",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "per sleutel over die van het type gelegd"
+                  }
+                },
+                {
+                  "naam": "aard",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Aard",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "ouderAanDoel",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1"
+                  }
+                }
+              ]
+            },
+            {
+              "compartmentType": "operaties",
+              "velden": []
+            }
+          ],
+          "data": {
+            "beschrijving": "ElementSubtype — het **elementsubtype** (besluit Mark 08-12-2026; types/subtype.js). Een verbijzondering van een ElementType die geen eigen type is: het element houdt zijn `elementType`, en één eigenschap van het element kiest met haar waarde het elementsubtype. Omzetten is dus een eigenschap wijzigen, geen typewisseling. Zo doet UML het met de ruit van een associatie (`Property.aggregation`, UML …"
           }
         },
         "m__ConnectorEindpunt": {
@@ -1407,12 +1543,21 @@
                     "typeLabel": "boolean",
                     "kardinaliteit": "0..1"
                   }
+                },
+                {
+                  "naam": "subtype",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Het id van een ElementSubtype van `type`."
+                  }
                 }
               ]
             }
           ],
           "data": {
-            "beschrijving": "Eén connectortype dat de ouder-kindrelatie in de elementenboom vormt (DiagramType.hierarchie); `omgekeerd` als de pijl naar de ouder wijst. Een kale id is een stap zonder omkering."
+            "beschrijving": "Eén connectortype dat de ouder-kindrelatie in de elementenboom vormt (DiagramType.hierarchie); `omgekeerd` als de pijl naar de ouder wijst. Een kale id is een stap zonder omkering. `subtype` beperkt de stap tot één elementsubtype van dat type (puur-uml: de associatie met een dichte ruit); de voorwaarde op de eigenschap leidt de motor daar bij registratie uit af en hoort niet bij de definitie."
           }
         },
         "m__Facet": {
@@ -3993,7 +4138,7 @@
         "as__DiagramType__shapeTypes": {
           "id": "as__DiagramType__shapeTypes",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__ShapeType",
           "target": "m__DiagramType",
           "compartimenten": [],
@@ -4001,14 +4146,14 @@
             "bronRolNaam": "shapeTypes",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "de eigen vormen van dit profiel als gegevens (M3, 2026-11-04); `registreerDiagramType` registreert ze. Zie types/shapeType.js."
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__DiagramType__shapeSets": {
           "id": "as__DiagramType__shapeSets",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__ShapeSet",
           "target": "m__DiagramType",
           "compartimenten": [],
@@ -4016,9 +4161,9 @@
             "bronRolNaam": "shapeSets",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "alternatieve gedaanten (P07, menu \"Shape-set\"); zie ShapeSet en model/shapeSet.js"
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__DiagramType__hooks": {
           "id": "as__DiagramType__hooks",
@@ -4037,21 +4182,21 @@
         "as__DiagramType__elementTypes": {
           "id": "as__DiagramType__elementTypes",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__ElementType",
           "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "elementTypes",
             "bronKardinaliteit": "1..*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__DiagramType__fieldTypes": {
           "id": "as__DiagramType__fieldTypes",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__FieldType",
           "target": "m__DiagramType",
           "compartimenten": [],
@@ -4059,14 +4204,14 @@
             "bronRolNaam": "fieldTypes",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "de veldtypen waar CompartmentTypes naar verwijzen"
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__DiagramType__referenceTypes": {
           "id": "as__DiagramType__referenceTypes",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__ReferenceType",
           "target": "m__DiagramType",
           "compartimenten": [],
@@ -4074,9 +4219,9 @@
             "bronRolNaam": "referenceTypes",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "declaratieve soorten verwijzings-kandidaten (§4.5b)"
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__DiagramType__referenceResolvers": {
           "id": "as__DiagramType__referenceResolvers",
@@ -4095,35 +4240,35 @@
         "as__DiagramType__taakbalken": {
           "id": "as__DiagramType__taakbalken",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__TaskbarType",
           "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "taakbalken",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__DiagramType__layouts": {
           "id": "as__DiagramType__layouts",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__LayoutStrategie",
           "target": "m__DiagramType",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "layouts",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__DiagramType__layoutStijlen": {
           "id": "as__DiagramType__layoutStijlen",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__LayoutStijl",
           "target": "m__DiagramType",
           "compartimenten": [],
@@ -4131,9 +4276,9 @@
             "bronRolNaam": "layoutStijlen",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "weergave: de layoutstijlen van dit profiel; een diagram kiest er één met `diagram.layoutStijl` (id), anders geldt de eerste. Zonder stijlen een generieke standaard (types/layoutStijl.js stijlVoor)."
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__DiagramType__serialisatie": {
           "id": "as__DiagramType__serialisatie",
@@ -4221,7 +4366,7 @@
         "as__ElementType__properties": {
           "id": "as__ElementType__properties",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__PropertyType",
           "target": "m__ElementType",
           "compartimenten": [],
@@ -4229,14 +4374,14 @@
             "bronRolNaam": "properties",
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "element-brede eigenschappen voor de inspector (bv. tekst, expressie, kleur) — PropertyTypes van het ElementType"
-          },
-          "geheelAanDoel": true
+          }
         },
         "as__ElementType__compartments": {
           "id": "as__ElementType__compartments",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__CompartmentType",
           "target": "m__ElementType",
           "compartimenten": [],
@@ -4244,9 +4389,24 @@
             "bronRolNaam": "compartments",
             "bronKardinaliteit": "0..9",
             "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
             "beschrijving": "max 9, {ordered}"
-          },
-          "geheelAanDoel": true
+          }
+        },
+        "as__ElementType__subtypes": {
+          "id": "as__ElementType__subtypes",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "m__ElementSubtype",
+          "target": "m__ElementType",
+          "compartimenten": [],
+          "data": {
+            "bronRolNaam": "subtypes",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
+            "beschrijving": "**elementsubtypen** (09-12-2026): verbijzonderingen van dit type die geen eigen type zijn. Zie ElementSubtype en types/subtype.js. Erft mee; een kind overschrijft per id, en dan het hele elementsubtype (de velden worden niet samengevoegd)."
+          }
         },
         "as__ElementType__hooks": {
           "id": "as__ElementType__hooks",
@@ -4279,16 +4439,16 @@
         "as__FieldType__properties": {
           "id": "as__FieldType__properties",
           "naam": "",
-          "elementType": "compositie",
+          "elementType": "associatie",
           "source": "m__PropertyType",
           "target": "m__FieldType",
           "compartimenten": [],
           "data": {
             "bronRolNaam": "properties",
             "bronKardinaliteit": "*",
-            "bronNavigeerbaar": "ja"
-          },
-          "geheelAanDoel": true
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld"
+          }
         },
         "as__PropertyType__referenceTypes": {
           "id": "as__PropertyType__referenceTypes",
@@ -4388,6 +4548,15 @@
           "elementType": "bevat",
           "source": "pkg__Definitie",
           "target": "m__ElementType",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Definitie__ElementSubtype": {
+          "id": "bv__Definitie__ElementSubtype",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Definitie",
+          "target": "m__ElementSubtype",
           "compartimenten": [],
           "data": {}
         },
@@ -5069,6 +5238,17 @@
               }
             },
             {
+              "elementId": "m__ElementSubtype",
+              "position": {
+                "x": 40,
+                "y": 2789
+              },
+              "size": {
+                "width": 222,
+                "height": 263
+              }
+            },
+            {
               "elementId": "m__CompartmentType",
               "position": {
                 "x": 515,
@@ -5219,7 +5399,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 84
+                "height": 100
               }
             },
             {
@@ -5760,6 +5940,7 @@
             "as__ElementType__overbrugt",
             "as__ElementType__properties",
             "as__ElementType__compartments",
+            "as__ElementType__subtypes",
             "as__ElementType__hooks",
             "as__CompartmentType__fieldType",
             "as__FieldType__properties",
@@ -6137,6 +6318,7 @@
             "as__ElementType__overbrugt",
             "as__ElementType__properties",
             "as__ElementType__compartments",
+            "as__ElementType__subtypes",
             "as__CompartmentType__fieldType",
             "as__FieldType__properties",
             "as__PropertyType__referenceTypes",

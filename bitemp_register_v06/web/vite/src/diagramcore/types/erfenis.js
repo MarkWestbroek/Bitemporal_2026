@@ -38,6 +38,7 @@
  * is idempotent (`dt._erfenisGenormaliseerd`).
  */
 import { lidConnectoren } from "./containerVoor.js";
+import { voegSubtypesSamen } from "./subtype.js";
 
 /** Sleutels die een kind nooit van zijn ouder overneemt. */
 const NIET_ERVEN = new Set(["id", "label", "kort", "omschrijving", "erft", "isAbstract"]);
@@ -151,7 +152,18 @@ export function normaliseerErfenis(dt) {
     const uit = [];
     for (const h of [].concat(bron)) {
       if (typeof h === "string") uit.push(...expandeer([h]));
-      else if (h && typeof h === "object" && h.type) for (const c of expandeer([h.type])) uit.push({ ...h, type: c });
+      else if (h && typeof h === "object" && h.type) {
+        for (const c of expandeer([h.type])) {
+          // Een regel op een elementsubtype (09-12): de voorwaarde op de eigenschap erbij, zodat
+          // de boom haar zonder elementtype kan toetsen (types/subtype.js pastHierarchieRegel).
+          const st = h.subtype ? (perId.get(c)?.subtypes || []).find((s) => s.id === h.subtype) : null;
+          const stap = { ...h, type: c };
+          // Afgeleid, geen deel van de definitie: niet opsombaar, zodat het niet in een geschreven
+          // profiel (sidecar-project, Profiel-ontwerp) of in een vergelijking belandt.
+          if (st) Object.defineProperty(stap, "waar", { value: { [st.property]: st.value }, enumerable: false });
+          uit.push(stap);
+        }
+      }
       else uit.push(h);
     }
     dt.hierarchie = typeof bron === "string" && uit.length === 1 && typeof uit[0] === "string" ? uit[0] : uit;
@@ -193,6 +205,11 @@ function erfVan(kind, ouder) {
     if (k === "compartments" || k === "properties") continue;
     if (k === "hooks" || k === "edgePresentatie") {
       kind[k] = { ...(v || {}), ...(kind[k] || {}) };
+      continue;
+    }
+    // Elementsubtypen (M3 ElementSubtype, 09-12): per id samenvoegen, het kind wint.
+    if (k === "subtypes") {
+      kind[k] = voegSubtypesSamen(/** @type {any[]} */ (kloon(v)), kind[k]);
       continue;
     }
     if (k === "bron" || k === "doel") {

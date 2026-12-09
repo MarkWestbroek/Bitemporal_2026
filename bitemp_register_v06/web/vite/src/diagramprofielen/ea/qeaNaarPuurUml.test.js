@@ -75,23 +75,24 @@ test("generalisaties: ElementType → ElementType (zelf) en ConnectorType → El
   assert.equal(gens.length, 6);
 });
 
-test("aggregatie: zoals EA deel = bron, geheel = doel (puur-uml 2.0.0); kardinaliteit volgt de kant", () => {
+test("aggregatie: zoals EA deel = bron, geheel = doel; een associatie met de eigenschap aggregatie (puur-uml 3.0.0)", () => {
   // EA: Compartment (Start, deel, SourceCard 0..9) → Element (End, geheel).
   const comp = opNaam("Compartment");
   const element = opNaam("Element");
-  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.source === comp.id);
+  const agg = els.find((e) => e.elementType === "associatie" && e.data.aggregatie && e.source === comp.id);
   assert.ok(agg, "aggregatie Compartment —◇ Element");
   assert.equal(agg.target, element.id, "doel = geheel (Element)");
   assert.equal(agg.data.bronKardinaliteit, "0..9", "0..9 staat aan de deel-kant (bron)");
-  assert.equal(agg.geheelAanDoel, true, "merkteken: de migratie laat hem staan");
-  // SubType Strong → compositie, Weak → aggregatie; beide soorten komen voor.
-  assert.ok(els.some((e) => e.elementType === "compositie"));
-  assert.ok(els.some((e) => e.elementType === "aggregatie"));
+  assert.equal(agg.geheelAanDoel, undefined, "geen merkteken meer: de ruit zit altijd aan het doel");
+  // De oude typen komen niet meer voor; SubType Strong → samengesteld, Weak → gedeeld.
+  assert.ok(!els.some((e) => ["aggregatie", "compositie"].includes(e.elementType)));
+  assert.ok(els.some((e) => e.data?.aggregatie === "samengesteld"));
+  assert.ok(els.some((e) => e.data?.aggregatie === "gedeeld"));
 });
 
 test("associatie: rolnamen en kardinaliteit reizen mee op data", () => {
   const regel = opNaam("Verbindingsregel");
-  const assocs = els.filter((e) => e.elementType === "associatie" && e.source === regel.id);
+  const assocs = els.filter((e) => e.elementType === "associatie" && !e.data.aggregatie && e.source === regel.id);
   const rollen = assocs.map((a) => a.data.doelRolNaam).sort();
   assert.deepEqual(rollen, ["sourceType", "targetType"]);
   assert.ok(assocs.every((a) => a.data.doelKardinaliteit === "1" && a.data.directioneel === true));
@@ -178,7 +179,7 @@ test("TREE=OS: aanhechtpunten haaks op de rand erbij, stukken haaks (Element —
   // EA: Element (398,-507)-(548,-587) → Path 408:-350;85:-350 → ProjectFolder (40,-253)-(130,-323).
   const element = opNaam("Element");
   const map = opNaam("ProjectFolder");
-  const agg = els.find((e) => ["aggregatie", "compositie"].includes(e.elementType) && e.source === element.id && e.target === map.id);
+  const agg = els.find((e) => e.elementType === "associatie" && e.data.aggregatie && e.source === element.id && e.target === map.id);
   assert.ok(agg, "Element —◆ ProjectFolder");
   // Bron is het deel (Element), zoals in EA: EA's Path van Element naar ProjectFolder blijft in
   // zijn volgorde, mét de haakse aanhechtpunten erbij.

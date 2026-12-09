@@ -71,7 +71,7 @@ import { herrouteerNaVerplaatsing } from "./haakseLijn.js";
 import { InlineNaamContext, isVlakHandle } from "./inlineNaam.js";
 import ConnectorEdge from "./ConnectorEdge.jsx";
 import { weigeringTekst } from "./afbakening.js";
-import { materialiseerConnectoren, vindConnectorType, vindConnectorTypes, geweigerdDoorAfbakening, ANKER_PREFIX, effectieveConnectorGedaante, normaliseerHandle, geimporteerdeEdges } from "./materialiseerConnectoren.js";
+import { materialiseerConnectoren, vindConnectorType, vindConnectorTypes, geweigerdDoorAfbakening, ANKER_PREFIX, effectieveConnectorGedaante, uiteindeConnectoren, normaliseerHandle, geimporteerdeEdges } from "./materialiseerConnectoren.js";
 import { voorkomenId, voorkomensPerElement } from "../model/voorkomens.js";
 import { bepaalNesting, nakomelingenVan, containerVanElementen } from "./nesting.js";
 import { bepaalOpnames, verrijkElement } from "./opname.js";
@@ -370,6 +370,8 @@ function CanvasBinnenkant({
     // parent-relatief renderen als zijn gastheer hier ook staat.
     const voorkomens = voorkomensPerElement(diagram?.nodes || []);
     const opDiagram = new Set(voorkomens.keys());
+    // Connectoren waar een andere lijn aan vastzit: die tonen als vak.
+    const uiteinden = uiteindeConnectoren(elements, diagram);
     const flowNodes = (diagram?.nodes || [])
       .map((ref) => {
         const element = elements[ref.elementId];
@@ -379,7 +381,7 @@ function CanvasBinnenkant({
         // Een connector in de lijn-gedaante heeft geen box-node: zijn
         // lidmaatschap bewaart alleen posities voor als hij weer een box
         // wordt. De gedaante is per diagram overschrijfbaar (ASOC-principe).
-        if (elementType.isConnector && effectieveConnectorGedaante(element, diagram) !== "box") {
+        if (elementType.isConnector && effectieveConnectorGedaante(element, diagram, uiteinden) !== "box") {
           return null;
         }
         // Opgenomen in zijn geheel (opname): geen eigen node; het lidmaatschap

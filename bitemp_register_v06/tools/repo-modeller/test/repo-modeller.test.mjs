@@ -109,12 +109,14 @@ test("project uit de code: apps, mechanismen, gegevensmodel met zelfverwijzing e
   assert.deepEqual(dj.project.weggelaten, []);
   const uml = Object.values(p.profielen.puurUml05.elements);
   assert.deepEqual(uml.filter((e) => e.elementType === "klasse").map((e) => e.naam).sort(), ["Artikel", "Groep"]);
-  const rel = uml.filter((e) => e.elementType === "associatie").map((e) => [e.source === e.target, e.data.doelRolNaam, e.data.doelKardinaliteit, e.data.bronRolNaam]);
+  const rel = uml.filter((e) => e.elementType === "associatie" && !e.data.aggregatie).map((e) => [e.source === e.target, e.data.doelRolNaam, e.data.doelKardinaliteit, e.data.bronRolNaam]);
   assert.deepEqual(rel.sort(), [[true, "ouder", "0..1", "kinderen"]]);
   // Artikel.groep is de enige CASCADE-verwijzing van Artikel: compositie, met Groep als geheel en de herkomst erbij.
-  const comp = uml.filter((e) => e.elementType === "compositie");
-  // Zoals EA (puur-uml 2.0.0): het deel (Artikel) is de bron, het geheel (Groep) het doel, met het merkteken.
-  assert.deepEqual(comp.map((e) => [e.data.doelRolNaam, e.data.doelKardinaliteit, e.data.bronRolNaam, e.geheelAanDoel]), [["groep", "1", "artikelen", true]]);
+  // Sinds puur-uml 3.0.0 is de compositie een associatie met de eigenschap aggregatie; de bouwer
+  // noemt haar nog "compositie" en de plantoets zet dat om.
+  const comp = uml.filter((e) => e.elementType === "associatie" && e.data.aggregatie === "samengesteld");
+  // Zoals EA: het deel (Artikel) is de bron, het geheel (Groep) het doel.
+  assert.deepEqual(comp.map((e) => [e.data.doelRolNaam, e.data.doelKardinaliteit, e.data.bronRolNaam]), [["groep", "1", "artikelen"]]);
   assert.deepEqual(comp.map((e) => [p.profielen.puurUml05.elements[e.source].naam, p.profielen.puurUml05.elements[e.target].naam]), [["Artikel", "Groep"]]);
   for (const deel of ["CASCADE", "models.py:", "Compositie afgeleid"]) assert.ok(comp[0].data.beschrijving.includes(deel), deel);
   assert.ok(uml.filter((e) => e.elementType === "associatie").every((e) => /Bron: /.test(e.data.beschrijving)), "elke relatie draagt haar bron");

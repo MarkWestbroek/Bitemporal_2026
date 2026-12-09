@@ -26,6 +26,8 @@
  *
  * Puur: geen DOM, geen stores.
  */
+
+import { soortenVan } from "./subtype.js";
 /**
  * Terugval voor connectoren zonder `aard`: deze ids lezen "ouder/abstract eerst"
  * (zoals aard specialisatie/realisatie). Hier en niet in de renderer: het is
@@ -105,6 +107,12 @@ export function valideerAardEnFacetten(dt) {
       if (!lijst.includes(et.aard)) {
         fouten.push(`DiagramType "${dt.id}", ElementType "${et.id}": onbekende aard "${et.aard}" (${et.isConnector ? "connector" : "element"}: ${lijst.join(", ")})`);
       }
+    }
+    // De aard van een elementsubtype (M3 ElementSubtype, 09-12) is een aard van hetzelfde soort.
+    for (const st of Array.isArray(et?.subtypes) ? et.subtypes : []) {
+      if (st?.aard === undefined) continue;
+      const lijst = et.isConnector ? AARD_CONNECTOR : AARD_ELEMENT;
+      if (!lijst.includes(st.aard)) fouten.push(`DiagramType "${dt.id}", ElementType "${et.id}", elementsubtype "${st.id}": onbekende aard "${st.aard}" (${lijst.join(", ")})`);
     }
     for (const [naam, waarde] of Object.entries(et?.facetten || {})) {
       if (!facetDef[naam]) fouten.push(`DiagramType "${dt.id}", ElementType "${et.id}": facet "${naam}" staat niet in DiagramType.facetten`);
@@ -198,13 +206,19 @@ export function regelsVoorStijl(dt, stijl = stijlVoor(dt)) {
     if (et.isAbstract) continue;
     const o = opties(et);
     if (et.isConnector) {
-      let v = et.aard ? STANDAARD_VOLGORDE[et.aard] || "mee" : wijstNaarOuder(et) ? "omgekeerd" : "mee";
-      if (stijl?.alleenStroom && et.aard !== "stroom") v = "negeer";
-      if (o.volgorde) v = o.volgorde;
-      if (v === "negeer") uit.negeer.push(et.id);
-      else {
-        uit.stroom.push(et.id);
-        if (v === "omgekeerd") uit.omgekeerd.push(et.id);
+      // Het type zelf en elk elementsubtype (M3 ElementSubtype, 09-12), elk onder zijn eigen
+      // sleutel ("associatie", "associatie#compositie"): de ruit bepaalt de leesrichting.
+      for (const { sleutel, type } of soortenVan(et)) {
+        let v = type.aard ? STANDAARD_VOLGORDE[type.aard] || "mee" : wijstNaarOuder(type) ? "omgekeerd" : "mee";
+        // Expliciet deel → geheel wint van de aard (insluiting leest anders bron → doel).
+        if (type.ouderAanDoel === true) v = "omgekeerd";
+        if (stijl?.alleenStroom && type.aard !== "stroom") v = "negeer";
+        if (o.volgorde) v = o.volgorde;
+        if (v === "negeer") uit.negeer.push(sleutel);
+        else {
+          uit.stroom.push(sleutel);
+          if (v === "omgekeerd") uit.omgekeerd.push(sleutel);
+        }
       }
       continue;
     }

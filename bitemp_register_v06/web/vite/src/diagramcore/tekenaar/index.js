@@ -26,7 +26,7 @@ import { maakPalet } from "../../diagramsvg/thema.js";
 import { breekAf } from "../../diagramsvg/tekstmaat.js";
 import { fnv1a } from "../../diagramsvg/svg.js";
 import { schetsDiagramSvg } from "../../transformatie/sjabloon/schets.js";
-import { materialiseerConnectoren, effectieveConnectorGedaante, geimporteerdeEdges } from "../canvas/materialiseerConnectoren.js";
+import { materialiseerConnectoren, effectieveConnectorGedaante, uiteindeConnectoren, geimporteerdeEdges } from "../canvas/materialiseerConnectoren.js";
 import { bepaalOpnames, verrijkElement } from "../canvas/opname.js";
 import { voorkomenId } from "../model/voorkomens.js";
 import { lidConnectoren } from "../types/containerVoor.js";
@@ -129,11 +129,12 @@ export function tekenDiagram({ diagram, elements, descriptor, idPrefix = null, t
   };
 
   const boxen = new Map();
+  const uiteinden = uiteindeConnectoren(elements, diagram);
   for (const ref of diagram?.nodes || []) {
     const element = elements?.[ref.elementId];
     if (!element) continue;
     const et = typen[element.elementType];
-    if (et?.isConnector && effectieveConnectorGedaante(element, diagram) !== "box") continue;
+    if (et?.isConnector && effectieveConnectorGedaante(element, diagram, uiteinden) !== "box") continue;
     if (opnames.ingebedVoorkomens.has(voorkomenId(ref))) continue;
     // Een aangehecht rand-element staat relatief aan zijn gastheer.
     let positie = { x: ref.position?.x || 0, y: ref.position?.y || 0 };

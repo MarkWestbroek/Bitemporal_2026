@@ -19,6 +19,7 @@
  */
 import { eersteLidConnector } from "../../diagramcore/types/containerVoor.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
+import { metSubtype } from "../../diagramcore/types/subtype.js";
 import { magNaarZichzelf } from "../../diagramcore/types/naarZichzelf.js";
 import { LIJNSTIJLEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 
@@ -28,7 +29,7 @@ import { LIJNSTIJLEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvor
  * @property {string} naam
  * @property {string} diagramTypeId
  * @property {{id: string, label: string, omschrijving?: string, container?: string, leden?: string[], vast?: boolean, uitwerking?: boolean, eigenschappen?: string[]}[]} elementen
- * @property {{id: string, label: string, omschrijving?: string, regels: {bron: string[], doel: string[]}[], eigenschappen?: string[], naarOuder?: boolean, deelNaarGeheel?: boolean}[]} connectoren
+ * @property {{id: string, label: string, omschrijving?: string, regels: {bron: string[], doel: string[]}[], eigenschappen?: string[], naarOuder?: boolean, deelNaarGeheel?: boolean, subtypen?: {id: string, label: string, zet: Record<string, any>, deelNaarGeheel?: boolean}[]}[]} connectoren
  *   `naarOuder`: de verbinding wijst van kind naar ouder (generalisatie); voor de boomstijl.
  *   `deelNaarGeheel`: expliciet deel → geheel (puur-uml-compositie); nieuw krijgt `geheelAanDoel`.
  * @property {string[]} [aanwijzingen]
@@ -90,6 +91,20 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
       // Expliciet deel → geheel (M3 ouderAanDoel; puur-uml-aggregatie/-compositie sinds 2.0.0, zoals
       // EA): het deel is de bron. Een nieuwe relatie krijgt het merkteken geheelAanDoel (wijziging.js).
       ...(et.ouderAanDoel === true ? { deelNaarGeheel: true } : {}),
+      // Elementsubtypen (M3 ElementSubtype, 09-12): geen eigen type maar een waarde van een
+      // eigenschap, met wat er dan anders is (bv. de ruit: het deel is de bron).
+      ...(Array.isArray(et.subtypes) && et.subtypes.length
+        ? {
+            subtypen: et.subtypes.map((st) => ({
+              id: st.id,
+              label: st.label || st.id,
+              zet: { [st.property]: st.value },
+              ...(st.omschrijving ? { omschrijving: st.omschrijving } : {}),
+              ...(wijstNaarOuder(metSubtype(et, st)) ? { naarOuder: true } : {}),
+              ...(st.ouderAanDoel === true ? { deelNaarGeheel: true } : {}),
+            })),
+          }
+        : {}),
       ...(magNaarZichzelf(et) ? {} : { nietNaarZichzelf: true }),
     }))
     .filter((c) => c.regels.length);
@@ -372,7 +387,10 @@ function taalTekst(s) {
       const paren = s.paren?.[c.id];
       const regel = paren ? paren.map(([b, d]) => `${b} → ${d}`).join("; ") : c.regels.map((r) => `${r.bron.join("|")} → ${r.doel.join("|")}`).join("; ");
       const richting = c.deelNaarGeheel ? " (bron = het deel, doel = het geheel)" : "";
-      return `- ${c.id}: ${c.label} — ${regel}${richting}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}`;
+      // Elementsubtypen: hetzelfde relatietype met één eigenschap gezet; ook bij hun naam te noemen.
+      const subtypen = (c.subtypen || []).map((st) => `
+  - ${st.id}: ${st.label} — dezelfde relatie met ${Object.entries(st.zet).map(([k, v]) => `${k} = "${v}"`).join(", ")}${st.deelNaarGeheel ? " (bron = het deel, doel = het geheel)" : ""}; mag als type "${st.id}"`).join("");
+      return `- ${c.id}: ${c.label} — ${regel}${richting}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}${subtypen}`;
     }),
   ];
   if (s.layouts?.length) regels.push(`Layouts (actie in \`opstelling\`): ${s.layouts.map((l) => `${l.id} (${l.label})`).join(", ")}`);
@@ -722,7 +740,17 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     if (!bron || !doel) { problemen.push(`${c?.type || "Relatie"} tussen onbekende elementen (${c?.bron} → ${c?.doel}) overgeslagen.`); continue; }
     if (bron.profielId !== doel.profielId) { problemen.push(`${c.type} tussen twee talen (${bron.naam} → ${doel.naam}) kan niet; gebruik een verband.`); continue; }
     const s = taalVan.get(bron.profielId);
-    const ct = s?.connectoren.find((x) => x.id === c.type);
+    let ct = s?.connectoren.find((x) => x.id === c.type);
+    // Een elementsubtype bij zijn eigen naam genoemd ("compositie" in puur-uml, M3 ElementSubtype
+    // 09-12): het is het type met de eigenschap gezet. Zo blijven de bekende woorden bruikbaar.
+    let subtypeZet = null;
+    if (!ct) {
+      const metSubtype = (s?.connectoren || []).filter((x) => (x.subtypen || []).some((st) => st.id === c?.type));
+      if (metSubtype.length === 1) {
+        ct = metSubtype[0];
+        subtypeZet = ct.subtypen.find((st) => st.id === c.type).zet;
+      }
+    }
     if (!ct) { problemen.push(`Relatietype "${c?.type}" bestaat niet in ${s?.naam || bron.profielId}; overgeslagen.`); continue; }
     // Naar zichzelf: zoals op het canvas, tenzij het connectortype het uitsluit (06-12; tot dan
     // viel elke zelfrelatie weg, behalve in een taal met `zelfVerbindingen`).
@@ -758,7 +786,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       bron: bron.nieuw ? { nieuw: bron.nieuw } : { id: bron.id },
       doel: doel.nieuw ? { nieuw: doel.nieuw } : { id: doel.id },
       naam: tekst(c.naam),
-      data: filterEigenschappen(c.eigenschappen, ct.eigenschappen),
+      data: { ...filterEigenschappen(c.eigenschappen, ct.eigenschappen), ...(subtypeZet || {}) },
       ...(dia && dia.profielId === s.id ? { diagram: dia.sleutel } : {}),
     });
   }

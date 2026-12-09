@@ -125,7 +125,10 @@ export function maakProject(id, naam) {
       const naamVan = (id) => proj.profielen[profiel].elements[id]?.naam;
       const zet = {};
       for (const t of lijst) {
-        const e = alle.find((x) => x.elementType === t.type && naamVan(x.source) === t.bron && naamVan(x.target) === t.doel && !zet[x.id]);
+        // Puur-uml 3.0.0: aggregatie en compositie zijn een associatie met de eigenschap `aggregatie`.
+        const ruit = { aggregatie: "gedeeld", compositie: "samengesteld" };
+        const zelfdeSoort = (x) => (ruit[t.type] ? x.elementType === "associatie" && x.data?.aggregatie === ruit[t.type] : x.elementType === t.type && !(t.type === "associatie" && x.data?.aggregatie));
+        const e = alle.find((x) => zelfdeSoort(x) && naamVan(x.source) === t.bron && naamVan(x.target) === t.doel && !zet[x.id]);
         if (e) zet[e.id] = { ...e, ...(t.naam ? { naam: t.naam } : {}), data: { ...e.data, beschrijving: t.tekst } };
       }
       if (Object.keys(zet).length) await this.voegOpsToe([{ store: `model:${profiel}`, op: "patchElementen", args: [{ zet, wis: [] }] }]);

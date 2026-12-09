@@ -67,10 +67,11 @@ export function boomLijn(kant, ouderAanDoel = false) {
  * @param {Record<string, any>} elements
  * @param {string} ouderId
  * @param {(elementType: string) => boolean} isConnector
- * @param {(elementType: string) => boolean} wijstNaarOuder
+ * @param {(elementType: string, element?: any) => boolean} wijstNaarOuder - krijgt ook het element: een
+ *   elementsubtype kan de richting bepalen (de ruit van een UML-associatie)
  */
 export function boomKinderen(elements, ouderId, isConnector, wijstNaarOuder) {
   return Object.values(elements || {}).filter(
-    (c) => c?.source && c?.target && c.source !== c.target && isConnector(c.elementType) && (wijstNaarOuder(c.elementType) ? c.target === ouderId : c.source === ouderId)
+    (c) => c?.source && c?.target && c.source !== c.target && isConnector(c.elementType) && (wijstNaarOuder(c.elementType, c) ? c.target === ouderId : c.source === ouderId)
   );
 }
