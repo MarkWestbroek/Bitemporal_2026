@@ -1,0 +1,184 @@
+{
+ "plek": [
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "plek": "boven",
+   "reden": "Groot en groeperend: een organisatorische eenheid bevat functies en heeft sub-eenheden (hoofd_organisatorische_eenheid)."
+  },
+  {
+   "klasse": "organisatie.Vestiging",
+   "plek": "boven",
+   "reden": "Een locatie waaraan organisatorische eenheden en teams gekoppeld zijn; bevattend."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "plek": "midden",
+   "reden": "Groepeert functies, maar is kleiner dan een organisatorische eenheid of vestiging."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "plek": "midden",
+   "reden": "Een functie valt binnen teams en organisatorische eenheden en wordt vervuld door een medewerker."
+  },
+  {
+   "klasse": "organisatie.Medewerker",
+   "plek": "onder",
+   "reden": "Klein en individueel: een persoon."
+  },
+  {
+   "klasse": "organisatie.FunctieType",
+   "plek": "onder",
+   "reden": "Een typering van een functie, staat onder wat het typeert."
+  },
+  {
+   "klasse": "identiteit.Group",
+   "plek": "boven",
+   "reden": "Groepeert gebruikersaccounts; een verzameling staat boven haar leden."
+  },
+  {
+   "klasse": "identiteit.User",
+   "plek": "onder",
+   "reden": "Klein en individueel: een gebruikersaccount, lid van groepen."
+  },
+  {
+   "klasse": "accounts.User",
+   "plek": "onder",
+   "reden": "Klein en individueel: een gebruikersaccount."
+  },
+  {
+   "klasse": "organisatie.AttribuutMappingConfig",
+   "plek": "terzijde",
+   "reden": "Technisch: configuratie van de koppeling van attributen aan medewerkers."
+  }
+ ],
+ "rang": [
+  {
+   "boven": "organisatie.Team",
+   "onder": "organisatie.Functie",
+   "reden": "Een team groepeert functies (via FunctieTeam); beide staan in het midden."
+  },
+  {
+   "boven": "organisatie.Functie",
+   "onder": "organisatie.FunctieType",
+   "reden": "Het type staat onder de functie die het typeert."
+  }
+ ],
+ "nadruk": [
+  {
+   "klasse": "organisatie.Functie",
+   "reden": "Spil van het domein: verbonden met teams, organisatorische eenheden, medewerker, type en vervanger."
+  },
+  {
+   "klasse": "organisatie.Medewerker",
+   "reden": "Veel relaties: functies, contactpersoon van teams en eenheden, gekoppelde users."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "reden": "Hoofdstructuur van de organisatie, met boom van sub-eenheden, vestigingen en functies."
+  }
+ ],
+ "relaties": [
+  {
+   "klasse": "identiteit.User",
+   "veld": "groups",
+   "naam": "is lid van",
+   "naamTerug": "heeft als lid",
+   "soort": "associatie",
+   "reden": "Lidmaatschap van een account in groepen; het account bestaat los van de groep."
+  },
+  {
+   "klasse": "identiteit.User",
+   "veld": "medewerker",
+   "naam": "hoort bij",
+   "naamTerug": "heeft als account",
+   "soort": "associatie",
+   "reden": "Optionele koppeling; bij verwijderen van de medewerker wordt het veld leeggemaakt (SET_NULL).",
+   "citaat": "De gekoppelde medewerker (optioneel, wordt automatisch gekoppeld)."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "functie_type",
+   "naam": "is van type",
+   "naamTerug": "typeert",
+   "soort": "associatie",
+   "reden": "Verwijzing naar een type is een typering, geen onderdeel.",
+   "citaat": "Het type functie dat hieraan gekoppeld is."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "medewerker",
+   "naam": "wordt vervuld door",
+   "naamTerug": "vervult",
+   "soort": "associatie",
+   "reden": "Een medewerker vervult een functie; de functie is geen onderdeel van de persoon.",
+   "citaat": "De medewerker die aan deze functie gekoppeld is."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "vervanger",
+   "naam": "wordt vervangen door",
+   "naamTerug": "vervangt",
+   "soort": "associatie",
+   "reden": "Verband tussen gelijke functies, geen boom.",
+   "citaat": "Verwijzing naar de functie die deze functie vervangt bij afwezigheid."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "teams",
+   "naam": "hoort bij",
+   "naamTerug": "omvat",
+   "soort": "associatie",
+   "reden": "Veel-op-veel via koppelklasse FunctieTeam, met geldigheid."
+  },
+  {
+   "klasse": "organisatie.Functie",
+   "veld": "organisatorische_eenheid",
+   "naam": "valt onder",
+   "naamTerug": "omvat",
+   "soort": "associatie",
+   "reden": "Veel-op-veel via koppelklasse OrganisatorischeEenheidFunctie, met geldigheid."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "contactpersoon",
+   "naam": "heeft als contactpersoon",
+   "naamTerug": "is contactpersoon van",
+   "soort": "associatie",
+   "reden": "Optionele verwijzing; bij verwijderen wordt het veld leeggemaakt (SET_NULL)."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "vestigingen",
+   "naam": "is gevestigd in",
+   "naamTerug": "huisvest",
+   "soort": "associatie",
+   "reden": "Veel-op-veel tussen zelfstandige klassen."
+  },
+  {
+   "klasse": "organisatie.OrganisatorischeEenheid",
+   "veld": "hoofd_organisatorische_eenheid",
+   "naam": "valt onder",
+   "naamTerug": "omvat",
+   "soort": "associatie",
+   "reden": "Boom van eenheden; bij verwijderen wordt dat geblokkeerd (PROTECT), dus geen compositie.",
+   "citaat": "Optionele bovenliggende organisatorische eenheid."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "contactpersoon",
+   "naam": "heeft als contactpersoon",
+   "naamTerug": "is contactpersoon van",
+   "soort": "associatie",
+   "reden": "Optionele verwijzing; bij verwijderen wordt het veld leeggemaakt (SET_NULL)."
+  },
+  {
+   "klasse": "organisatie.Team",
+   "veld": "vestigingen",
+   "naam": "is gevestigd in",
+   "naamTerug": "huisvest",
+   "soort": "associatie",
+   "reden": "Veel-op-veel tussen zelfstandige klassen."
+  }
+ ],
+ "bron": "claude-opus-5-5"
+}
