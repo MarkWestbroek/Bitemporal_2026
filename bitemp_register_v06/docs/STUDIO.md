@@ -1254,6 +1254,11 @@ UML-activiteit (zelfde IDE), zoals gewenst.
 > gedrag, nu een aparte keuze in het contextmenu. Wat niet in de map geplaatst was (bv.
 > naamloze notities) blijft in het model. Ctrl+Z werkt per profiel.
 >
+> **Alles openen en Alles sluiten (2026-12-09).** Rechtsklik op een map: de map met al haar
+> submappen gaat in één keer open of dicht (`zetMapMetSubmappenOpen` in de modelleren-store).
+> Elke map krijgt daarbij een eigen stand; de standaard per diepte geldt alleen voor mappen die
+> nog nooit open of dicht zijn gezet.
+>
 > **Metamodel v2026 in het profiel (2026-10-09).** Het canonieke profiel heeft een
 > abstracte wortel `representatie` (niet instantieerbaar, geen knop) met wat
 > entiteit, gegevenselement en relatie delen: beschrijving, meervoud, tijdlijn
@@ -1711,9 +1716,12 @@ fase 2 een **bewerkbare sandbox**:
     slepen vanaf het element begint altijd een verbinding, de bolletjes vervallen;
   - `ElementType.acties` — handelingen op de selectie (`{ id, label, toets?, doe }`):
     een regel in het rechtsklikmenu en een toets op het canvas, één undo-stap voor
-    de hele selectie; de instelbare sneltoetsen van de Studio winnen;
+    de hele selectie; de instelbare sneltoetsen van de Studio winnen. `doe` is code
+    op id (`<profiel>:<elementtype>.acties.<actie>`, `codeRegister.js`), zodat de
+    handelingen meereizen in het Profiel-ontwerp en het sidecar-project;
   - `DiagramType.plaatsen: "klik"` — een knop van **Maken** kiest het gereedschap,
-    de volgende klik op het canvas bepaalt de plek (Esc breekt af);
+    de volgende klik op het canvas bepaalt de plek (Esc breekt af); ook de knoppen
+    in de hint van een leeg diagram doen dat. `naPlaatsen` krijgt de klik als `klik`;
   - `ElementType.vanDiagram: "nietMetLijnen"` — Delete laat het voorkomen staan
     zolang er lijnen aan hangen, met een melding;
   - `DiagramType.lijnTekenen: "hoeken"` — klik op een aansluitpunt begint een lijn,

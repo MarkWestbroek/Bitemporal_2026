@@ -226,6 +226,19 @@ function tagVan(el) {
 }
 const maatSoort = (t) => (EVENT_TAG[t] ? "event" : GATEWAY_TAG[t] ? "gateway" : "taak");
 
+/**
+ * De maat waarop de Studio een event of gateway tekent (de vormen bpmn-event en bpmn-gateway in
+ * diagramprofielen/bpmn/vormen.js; vormen.test.js bewaakt dat ze gelijk blijven). BPMNDI rekent
+ * met 36 en 50. Lezer en schrijver leggen de twee vakken met hun midden op elkaar, zodat de
+ * waypoints uit een bestand midden op de figuur uitkomen en een rondreis niets verschuift.
+ */
+export const EIGEN_MAAT = Object.freeze({ event: Object.freeze({ w: 30, h: 30 }), rand: Object.freeze({ w: 26, h: 26 }), gateway: Object.freeze({ w: 34, h: 34 }) });
+/** @param {string} typeId - elementtype van het BPMN-profiel @returns {{w: number, h: number} | null} */
+export function eigenMaatVanType(typeId) {
+  if (typeId === "boundary-event") return EIGEN_MAAT.rand;
+  return EIGEN_MAAT[maatSoort(typeId)] || null;
+}
+
 /** Snijpunt van de lijn middelpunt → p met de rand van de rechthoek (vorm). */
 export function randpunt(v, p) {
   const cx = v.x + v.width / 2;
@@ -349,8 +362,10 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       const maat = n.size || STANDAARD_MAAT[rand ? "event" : maatSoort(el.elementType)];
       // Een boundary event staat in het model relatief aan zijn gastheer; BPMNDI wil de plek op het vlak.
       const gastheer = rand ? plek.get(el.data?.randVan) : null;
-      const x = n.position.x + (gastheer?.x || 0);
-      const y = n.position.y + (gastheer?.y || 0);
+      // Zonder eigen maat is het BPMNDI-vak groter dan de getekende figuur: leg de middens gelijk.
+      const eigen = n.size ? null : eigenMaatVanType(el.elementType);
+      const x = n.position.x + (gastheer?.x || 0) - (eigen ? Math.round((maat.width - eigen.w) / 2) : 0);
+      const y = n.position.y + (gastheer?.y || 0) - (eigen ? Math.round((maat.height - eigen.h) / 2) : 0);
       opDiagram.set(el.id, { el, tag, vorm: { x, y, width: maat.width, height: maat.height }, scope, vlak });
     }
   };

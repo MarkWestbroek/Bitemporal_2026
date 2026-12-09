@@ -60,7 +60,8 @@ export const profielOntwerpKern = {
   // geen eigen type (de ruit van de UML-associatie).
   // 1.6.0 (09-12): tekenen van schakelingen. DiagramType.raster, .plaatsen en
   // .lijnTekenen, ElementType.acties (ElementActie) en .vanDiagram, RandElement.vast.
-  versie: "1.6.0",
+  // 1.6.1 (09-12): `doe` van een handeling reist als code-id mee (ElementType.acties).
+  versie: "1.6.1",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

@@ -109,8 +109,13 @@ test("import: model met pools/lanes als containers, soorten, boundary op de rand
   assert.ok(sub.nodes.some((n) => n.elementId === perNaam("Inpakken").id));
   assert.ok(!hoofd.nodes.some((n) => n.elementId === perNaam("Inpakken").id));
   const bNode = hoofd.nodes.find((n) => n.elementId === boundary.id);
-  assert.deepEqual(bNode.position, { x: 62, y: 62 });
+  // Het bronvak is 36 breed, de figuur 26: het event staat midden in het bronvak (62 + 5).
+  assert.deepEqual(bNode.position, { x: 67, y: 67 });
   assert.equal(bNode.size, undefined);
+  // Een gateway (bronvak 50 op 250,350; figuur 34) en een event (36 op 160,357; figuur 30) staan
+  // met hun midden op het midden van het bronvak: daar richten de waypoints uit het bestand op.
+  assert.deepEqual(hoofd.nodes.find((n) => n.elementId === perNaam("Op voorraad?").id).position, { x: 258, y: 358 });
+  assert.deepEqual(hoofd.nodes.find((n) => n.elementId === perNaam("Bestelling ontvangen").id).position, { x: 163, y: 360 });
   assert.deepEqual(hoofd.nodes.find((n) => n.elementId === perNaam("Webwinkel").id).size, { width: 700, height: 300 });
   // Containers vóór hun leden in de node-lijst.
   const idx = (naam) => hoofd.nodes.findIndex((n) => n.elementId === perNaam(naam).id);

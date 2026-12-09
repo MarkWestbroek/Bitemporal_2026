@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { BPMN_SHAPETYPES } from "./vormen.js";
 import { DATA_TYPE_VELD, DATA_ROL_VELD, DATA_TOESTAND_VELD, naamMetToestand, dataAssociatiePresentatie } from "./dataVelden.js";
 import { tekenbareVorm } from "../../diagramcore/types/shapeType.js";
+import { eigenMaatVanType } from "../../transformatie/bpmnXmlSchrijver.js";
 import { bouwVoorkomen, tekenVoorkomen, basisVanPalet } from "../../diagramcore/tekenaar/voorkomen.js";
 import { maakPalet } from "../../diagramsvg/thema.js";
 
@@ -36,6 +37,16 @@ test("events: ring per type (dun, dubbel, dik), icoon per soort, gestippeld als 
   assert.equal(boundary.omtrek.kinderen[1].attrs["stroke-dasharray"], "3 2.4");
   const ea = teken("bpmn-event", el("tussen-event"), { id: "tussen-event", shape: "bpmn-event" }, { ref: { size: { width: 45, height: 45 } } });
   assert.deepEqual([ea.box.w, ea.box.h], [45, 45], "EA-import vult de bewaarde maat");
+});
+
+test("de BPMN-lezer en -schrijver rekenen met de getekende maat van events en gateways", () => {
+  const maat = (shapeId, type) => {
+    const { box } = teken(shapeId, el(type), { id: type, shape: shapeId, resizebaar: false });
+    return { w: box.w, h: box.h };
+  };
+  for (const type of ["start-event", "tussen-event", "eind-event", "boundary-event"]) assert.deepEqual(eigenMaatVanType(type), maat("bpmn-event", type), type);
+  for (const type of ["exclusief", "parallel", "inclusief", "complex", "event-gateway"]) assert.deepEqual(eigenMaatVanType(type), maat("bpmn-gateway", type), type);
+  assert.equal(eigenMaatVanType("taak"), null);
 });
 
 test("gateways: ruit met het symbool van het type", () => {

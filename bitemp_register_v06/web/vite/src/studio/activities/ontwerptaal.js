@@ -123,6 +123,13 @@ const BEDIENING = {
 const CODE_OP_ID = {
   "DiagramType.hooks": (waarde) => alsMap(waarde, (fn, soort) => hookIdVan(soort, fn)),
   "ElementType.hooks": (waarde) => alsMap(waarde, (fn, soort) => hookIdVan(soort, fn)),
+  // Een handeling is gegevens (id, label, toets, icoon) plus code (`doe`); zonder code-id vervalt ze.
+  "ElementType.acties": (waarde) => {
+    const acties = (Array.isArray(waarde) ? waarde : [])
+      .map((a) => ({ ...zonderCode(a), doe: typeof a?.doe === "string" ? a.doe : codeIdVan(a?.doe) }))
+      .filter((a) => a.id && a.doe);
+    return acties.length ? acties : undefined;
+  },
   "DiagramType.referenceResolvers": (waarde) => alsMap(waarde, (r) => (typeof r === "string" ? r : codeIdVan(r))),
   // Alleen eigen layouts; afgeleide (uit de layoutstijlen) maakt de registratie opnieuw.
   "DiagramType.layouts": (waarde) => {

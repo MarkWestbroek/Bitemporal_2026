@@ -40,8 +40,10 @@ const slug = (tekst) =>
  * @param {{elements?: Record<string, any>, diagrams?: Record<string, any>}} [opties.bestaand]
  * @param {string} [opties.bestandsnaam]
  * @param {(type: string, element: any) => {breedte: number, hoogte: number}} [opties.celMaat] - voor de automatische opstelling
+ * @param {(elementType: any) => {w: number, h: number} | null} [opties.vasteMaat] - de getekende maat van een type
+ *   dat niet te schalen is; het voorkomen komt dan midden in het vak uit de bron
  */
-export function planNaarCoreModel(graaf, plan, { prefix, diagramTypeId, elementTypes = [], bestaand = {}, bestandsnaam = "", celMaat = null }) {
+export function planNaarCoreModel(graaf, plan, { prefix, diagramTypeId, elementTypes = [], bestaand = {}, bestandsnaam = "", celMaat = null, vasteMaat = null }) {
   const bestaandeElementen = bestaand.elements || {};
   const typeVan = new Map(elementTypes.map((et) => [et.id, et]));
   const elements = {};
@@ -132,11 +134,17 @@ export function planNaarCoreModel(graaf, plan, { prefix, diagramTypeId, elementT
       const et = typeVan.get(typeVanId(id));
       if (!vorm) continue;
       let position = { x: vorm.x, y: vorm.y };
+      // Een type met een vaste maat (gateway, event) neemt de maat uit de bron niet over. Zet het
+      // dan midden in het bronvak: de lijnen uit de bron (knikpunten) richten op dat midden. Met
+      // de linkerbovenhoek van de bron kwamen ze scheef op de kleinere figuur (Mark, 09-12).
+      const vast = et?.resizebaar === false && vorm.width && vorm.height ? vasteMaat?.(et) : null;
+      const schuif = vast?.w && vast?.h ? { x: Math.round((vorm.width - vast.w) / 2), y: Math.round((vorm.height - vast.h) / 2) } : { x: 0, y: 0 };
+      position = { x: vorm.x + schuif.x, y: vorm.y + schuif.y };
       const randVan = elements[id].data.randVan;
       if (randVan) {
         const gastheerBron = [...idVan.entries()].find(([, v]) => v === randVan)?.[0];
         const gv = vormen?.[gastheerBron];
-        if (gv) position = { x: vorm.x - gv.x, y: vorm.y - gv.y };
+        if (gv) position = { x: vorm.x + schuif.x - gv.x, y: vorm.y + schuif.y - gv.y };
       }
       const node = { elementId: id, position };
       if (et?.resizebaar !== false && vorm.width && vorm.height) node.size = { width: vorm.width, height: vorm.height };

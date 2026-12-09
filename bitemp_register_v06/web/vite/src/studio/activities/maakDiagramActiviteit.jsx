@@ -389,13 +389,15 @@ export function maakDiagramActiviteit(opties) {
    * het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één
    * undo-stap met het plaatsen. Zonder hook is het alleen `addElementToDiagram`.
    */
-  function zetOpDiagramMetHook(diagramId, el, positie) {
+  function zetOpDiagramMetHook(diagramId, el, positie, klik = null) {
     const et = descriptor.elementTypes.find((t) => t.id === el.elementType);
     metHookInEenStap(
       () => useStore.getState().addElementToDiagram(diagramId, el.id, positie),
       () => {
         const s = useStore.getState();
-        et?.hooks?.naPlaatsen?.(s.elements[el.id] || el, { s, diagramId, positie });
+        // `klik`: de plek waar geklikt is (DiagramType.plaatsen "klik"), anders null. `positie` is de
+        // hoek van het standaardvak; een type met een eigen maat rekent vanaf de klik.
+        et?.hooks?.naPlaatsen?.(s.elements[el.id] || el, { s, diagramId, positie, klik });
       }
     );
   }
@@ -1064,7 +1066,7 @@ export function maakDiagramActiviteit(opties) {
       // Op raster (melding #7, Hugo): ook een nieuw element valt op het raster.
       if (useStudioStore.getState().opRaster) positie = opRasterpunt(positie, rasterVan(descriptor));
       s.addElement(el);
-      zetOpDiagramMetHook(dId, el, positie);
+      zetOpDiagramMetHook(dId, el, positie, opPunt);
       // De projectboom zet het nieuwe element in de map van dit diagram (boomregel
       // BOOM-1 in modellerenActivity: reageert op de nieuwe knoop in de store).
       // Belandt het nieuwe element in een container (lane/pool), dan wordt het
@@ -3961,7 +3963,8 @@ export function maakDiagramActiviteit(opties) {
                 <LegeCanvas
                   descriptor={descriptor}
                   diagramTerm={diagramTerm}
-                  plaatsNieuwElement={plaatsNieuwElement}
+                  // Bij plaatsen met een klik kiest ook de knop in de hint het gereedschap (09-12).
+                  plaatsNieuwElement={descriptor.plaatsen === "klik" ? (typeId) => setPlaatsGereedschap({ sleutel: typeId, typeId, begin: null }) : plaatsNieuwElement}
                   startActies={startActies}
                   useStore={useStore}
                 />

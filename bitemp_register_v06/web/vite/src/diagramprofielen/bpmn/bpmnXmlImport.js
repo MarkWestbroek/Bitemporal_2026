@@ -13,6 +13,7 @@
  */
 import { registreerTransformatie } from "../../studio/activities/transformatieRegistry.js";
 import { leesBpmn, lijktOpBpmn } from "../../transformatie/bpmnXml.js";
+import { eigenMaatVanType } from "../../transformatie/bpmnXmlSchrijver.js";
 import { pasRegelsToe } from "../../transformatie/regels.js";
 import { planNaarCoreModel } from "../../transformatie/planNaarCoreModel.js";
 import { BPMN_XML_NAAR_BPMN } from "./bpmnXmlRegels.js";
@@ -71,7 +72,7 @@ export function bpmnXmlNaarModel(tekst, { DOMParser, bestaand = {}, elementTypes
   const diagnostics = graaf.waarschuwingen.map((w) => ({ severity: "warning", code: "BPMN-ONDERSTEUNING", message: `${w.melding}${w.tekst ? `: ${w.tekst}` : ""}`, sourceId: null, path: null }));
   const plan = pasRegelsToe(graaf, regelset);
   diagnostics.push(...plan.diagnostics);
-  const resultaat = planNaarCoreModel(graaf, plan, { prefix: "bp", diagramTypeId: DIAGRAMTYPE_ID, elementTypes, bestaand, bestandsnaam, celMaat });
+  const resultaat = planNaarCoreModel(graaf, plan, { prefix: "bp", diagramTypeId: DIAGRAMTYPE_ID, elementTypes, bestaand, bestandsnaam, celMaat, vasteMaat: (et) => eigenMaatVanType(et.id) });
   diagnostics.push(...resultaat.diagnostics);
   // CEL is de expressietaal in het model: JUEL-condities uit de XML worden CEL; wat geen CEL
   // wordt blijft JUEL (de export laat het ongemoeid door) met een melding.

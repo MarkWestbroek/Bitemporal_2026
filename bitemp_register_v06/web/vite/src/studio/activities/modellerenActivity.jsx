@@ -788,6 +788,21 @@ export const useModellerenStore = create((set, get) => ({
       return { mapOpen };
     }),
 
+  /**
+   * Zet een map met al zijn submappen open of dicht ("Alles openen" / "Alles sluiten" in het
+   * rechtsklikmenu van een map, Mark 09-12). Elke map krijgt een eigen stand, zodat de
+   * standaard per diepte (standaardMapOpen) er niet meer doorheen komt.
+   */
+  zetMapMetSubmappenOpen: (id, open) =>
+    set((s) => {
+      if (!s.mappen[id]) return {};
+      const mapOpen = { ...s.mapOpen };
+      for (const mapId of nazatenVan(s.mappen, id)) mapOpen[mapId] = open;
+      const next = { ...s, mapOpen };
+      schrijfOpslag(next);
+      return { mapOpen };
+    }),
+
   /** Hang een map om (ouderId null = naar de wortel). Weigert cycli. */
   verplaatsMap: (id, ouderId) =>
     set((s) => {
@@ -2507,6 +2522,10 @@ function Map_({ map, diepte }) {
       // Branch van deze map (10-11): een afgeleid project met deze map als context.
       { label: "Branch maken…", onClick: () => maakBranchVanMap(map) },
       { label: "Eigenschappen", onClick: () => selecteerMap(map.id) },
+      { sep: true },
+      // Deze map met al zijn submappen in één keer open of dicht (Mark, 09-12).
+      { label: "Alles openen", onClick: () => useModellerenStore.getState().zetMapMetSubmappenOpen(map.id, true) },
+      { label: "Alles sluiten", onClick: () => useModellerenStore.getState().zetMapMetSubmappenOpen(map.id, false) },
       { sep: true },
       {
         label: "Transformeren",
