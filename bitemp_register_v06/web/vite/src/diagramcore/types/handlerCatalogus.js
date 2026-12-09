@@ -81,6 +81,12 @@ registreerHandlerInfo("hook", "naPlaatsen", {
   beschrijving:
     "Wordt aangeroepen zodra een nieuw element op het canvas is gezet (taakbalk, of een sleep naar een lege plek): (element, {s: store-state, diagramId, positie, klik}) — positie = de linkerbovenhoek op het diagram; klik = het punt waar het element om gelegd is: de klik bij DiagramType.plaatsen 'klik' of de losplek van een verbindsleep (dubbelklik bij lijnTekenen 'hoeken'); null bij plaatsen midden in beeld. Het elementtype mag het afmaken: delen erbij zetten (de pootjes van een onderdeel in een schakeling), het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één undo-stap met het plaatsen. Niet bij plakken, laden of een plan.",
 });
+registreerHandlerInfo("hook", "naVerplaatsen", {
+  naam: "Na verplaatsen",
+  plek: "DiagramType",
+  beschrijving:
+    "Wordt aangeroepen nadat knopen op het canvas zijn verplaatst (slepen, pijltjes, uitlijnen, alles op raster): (voorkomens, {s: store-state, diagramId}) — voorkomens = [{nodeId, elementId}] van de knopen die een nieuwe plek kregen. Het profiel mag de weergave bijwerken, bv. de draden van de geraakte netten in een schakeling opnieuw leggen. In één undo-stap met het verplaatsen. Niet bij een plan, een layout of laden.",
+});
 registreerHandlerInfo("hook", "naVerbindenMetLijn", {
   naam: "Na verbinden met een lijn",
   plek: "DiagramType",
