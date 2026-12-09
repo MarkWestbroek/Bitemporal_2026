@@ -119,6 +119,18 @@ export const SYMBOLEN = {
     vormen: [cirkel(-1, 0, 0.2, "rand"), cirkel(1, 0, 0.2, "rand"), lijn([-1, 0], [0.9, -0.9])],
     pennen: [["1", "1", -3, 0, 1, 0, 2], ["2", "2", 3, 0, -1, 0, 2]],
   },
+  kristal: {
+    type: "kristal",
+    uitwisselbaar: true,
+    vormen: [doos(-0.4, -1, 0.4, 1), lijn([-0.9, -0.8], [-0.9, 0.8]), lijn([0.9, -0.8], [0.9, 0.8])],
+    pennen: [["1", "1", -3, 0, 1, 0, 2.1], ["2", "2", 3, 0, -1, 0, 2.1]],
+  },
+  zekering: {
+    type: "zekering",
+    uitwisselbaar: true,
+    vormen: [doos(-1.5, -0.5, 1.5, 0.5), lijn([-1.5, 0], [1.5, 0])],
+    pennen: [["1", "1", -3, 0, 1, 0, 1.5], ["2", "2", 3, 0, -1, 0, 1.5]],
+  },
   /** Aansluitpunt: waar het schema naar buiten gaat (ingang, uitgang). */
   aansluiting: {
     type: "stekker",
@@ -178,24 +190,32 @@ export const SYMBOLEN = {
 
 /**
  * Een IC als doos met pootjes links en rechts (en eventueel boven en onder), elk
- * `[naam, nummer]`; `null` laat een plek open. De namen staan in de doos.
+ * `[naam, nummer]`; `null` laat een plek open. De namen staan in de doos, de pootjes op de rand.
  * @param {string} type - elementtype (ic, opamp, …)
- * @param {{links?: any[], rechts?: any[], boven?: any[], onder?: any[], breedte?: number}} p
+ * @param {{links?: any[], rechts?: any[], boven?: any[], onder?: any[], breedte?: number, nok?: boolean}} p
+ *   `nok`: teken de nok van een DIP-behuizing op de bovenrand
  */
-export function icSymbool(type, { links = [], rechts = [], boven = [], onder = [], breedte = 0 }) {
+export function icSymbool(type, { links = [], rechts = [], boven = [], onder = [], breedte = 0, nok = false }) {
   const rijen = Math.max(links.length, rechts.length, 1);
   const kolommen = Math.max(boven.length, onder.length);
   const h = rijen * 2;
   const w = Math.max(breedte, 6, kolommen * 2 + 2);
   const x0 = -w / 2;
   const y0 = -h / 2;
+  // De pootjes staan óp de rand van de doos (besluit Mark 09-12): een pootje is ook de poort
+  // naar binnen, zoals bij een subschakeling. Geen streepje dus; de draad komt tot aan de doos.
+  // De doos loopt daarvoor door tot waar het streepje eindigde: de aansluitpunten blijven waar
+  // ze waren.
+  const [zij, kop] = [links.length || rechts.length ? 2 : 0, boven.length || onder.length ? 2 : 0];
   const pennen = [];
-  links.forEach((p, i) => p && pennen.push([p[0], p[1], x0 - 2, y0 + 1 + i * 2, 1, 0, 2]));
-  rechts.forEach((p, i) => p && pennen.push([p[0], p[1], x0 + w + 2, y0 + 1 + i * 2, -1, 0, 2]));
+  links.forEach((p, i) => p && pennen.push([p[0], p[1], x0 - 2, y0 + 1 + i * 2, 1, 0, 0]));
+  rechts.forEach((p, i) => p && pennen.push([p[0], p[1], x0 + w + 2, y0 + 1 + i * 2, -1, 0, 0]));
   const kolomX = (lijst, i) => -(lijst.length - 1) + i * 2;
-  boven.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(boven, i), y0 - 2, 0, 1, 2]));
-  onder.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(onder, i), y0 + h + 2, 0, -1, 2]));
-  return { type, toonNamen: true, toonNummers: true, vormen: [doos(x0, y0, x0 + w, y0 + h)], pennen };
+  boven.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(boven, i), y0 - 2, 0, 1, 0]));
+  onder.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(onder, i), y0 + h + 2, 0, -1, 0]));
+  // De nok van een DIP-behuizing: een halve cirkel midden op de bovenrand, pootje 1 linksboven.
+  const vormen = [doos(x0 - zij, y0 - kop, x0 + w + zij, y0 + h + kop), ...(nok && !boven.length ? [boog([-0.6, y0], [0, y0 + 0.6], [0.6, y0])] : [])];
+  return { type, toonNamen: true, toonNummers: true, vormen, pennen };
 }
 
 /**

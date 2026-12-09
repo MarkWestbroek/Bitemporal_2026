@@ -16,12 +16,11 @@
  * eigen knikpunten. Zonder knikpunten loopt de draad recht, of met één haakse knik: eerst in
  * de richting van het pootje, dan naar het net.
  */
-import { tekenSymbool } from "../kicad/naarCoreModel.js";
+import { tekenOnderdeel, MM } from "../plaats.js";
 import { SYMBOLEN } from "./symbolen.js";
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
 import { SCHAKELING_ID } from "../descriptor.js";
 
-const MM = 1.27; // één rastereenheid in mm (de maat van de tekenfunctie van de KiCad-lezer)
 const PX = 10;
 
 /** Eén voorkomen van een net op `op`, met wat eraan hangt. */
@@ -34,16 +33,6 @@ export const aardeBij = (op, ...aan) => ({ naam: "GND", soort: "aarde", voorkome
 export const voeding = (naam, ...aan) => ({ naam, soort: "voeding", voorkomens: aan.map((a) => ({ op: null, aan: [a] })) });
 /** Voeding op een eigen plek, met meer pootjes eraan. */
 export const voedingBij = (naam, op, ...aan) => ({ naam, soort: "voeding", voorkomens: [{ op, aan }] });
-
-/** Draai (met de klok mee, in kwartslagen) en spiegel (links-rechts, vóór het draaien). */
-function afbeelding(rot = 0, spiegel = false) {
-  const slagen = ((Math.round(rot / 90) % 4) + 4) % 4;
-  return ([x, y]) => {
-    let p = [spiegel ? -x : x, y];
-    for (let i = 0; i < slagen; i++) p = [-p[1], p[0]];
-    return p;
-  };
-}
 
 /**
  * @param {Object} spec
@@ -93,56 +82,7 @@ export function bouwSchakeling(spec) {
       }
       continue;
     }
-    const beeld = afbeelding(opties.rot, opties.spiegel);
-    const naarBlad = (p) => {
-      const [dx, dy] = beeld(p);
-      return [(x + dx) * MM, (y + dy) * MM];
-    };
-    const pennen = symbool.pennen.map(([naam, nummer, px, py, dx, dy, lengte]) => {
-      const [bx, by] = naarBlad([px, py]);
-      return { naam, nummer, x: bx, y: by, richting: beeld([dx, dy]), lengte: lengte * MM, verborgen: false, soort: "passive", nietAangesloten: (opties.nc || []).includes(nummer) || (opties.nc || []).includes(naam) };
-    });
-    const vormen = symbool.vormen.map((v) => {
-      if (v.soort === "lijn") return { ...v, punten: v.punten.map(naarBlad) };
-      if (v.soort === "rechthoek") return { ...v, a: naarBlad(v.a), b: naarBlad(v.b) };
-      if (v.soort === "cirkel") return { ...v, m: naarBlad(v.m), r: v.r * MM };
-      return { ...v, a: naarBlad(v.a), m: naarBlad(v.m), b: naarBlad(v.b) };
-    });
-
-    // Naam en waarde aan een kant waar geen pootje uitkomt.
-    const xs = [];
-    const ys = [];
-    for (const v of vormen) {
-      const pts = v.soort === "lijn" ? v.punten : v.soort === "rechthoek" ? [v.a, v.b] : v.soort === "cirkel" ? [[v.m[0] - v.r, v.m[1] - v.r], [v.m[0] + v.r, v.m[1] + v.r]] : [v.a, v.m, v.b];
-      for (const p of pts) xs.push(p[0]), ys.push(p[1]);
-    }
-    const bezet = new Set(pennen.map((p) => (Math.abs(p.richting[0]) > 0.5 ? (p.richting[0] > 0 ? "links" : "rechts") : p.richting[1] > 0 ? "boven" : "onder")));
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const mx = (x0 + x1) / 2;
-    const my = (y0 + y1) / 2;
-    const kant = opties.label || (!bezet.has("boven") && !bezet.has("onder") ? "boven-onder" : !bezet.has("rechts") ? "rechts" : !bezet.has("links") ? "links" : !bezet.has("boven") ? "boven" : "onder");
-    const veld = (rol) => {
-      const tweede = rol === "waarde";
-      // Op de hoek linksboven en linksonder: voor een IC of buis met pootjes aan alle kanten.
-      if (kant === "hoek") return { x: x0, y: tweede ? y1 + 1.0 : y0 - 1.0, links: true };
-      if (kant === "boven-onder") return { x: mx, y: tweede ? y1 + 1.1 : y0 - 1.1 };
-      if (kant === "rechts") return { x: x1 + 0.6, y: my + (tweede ? 0.9 : -0.9), links: true };
-      if (kant === "links") return { x: x0 - 0.6, y: my + (tweede ? 0.9 : -0.9), rechts: true };
-      if (kant === "boven") return { x: mx, y: y0 - (tweede ? 1.1 : 2.8) };
-      return { x: mx, y: y1 + (tweede ? 2.8 : 1.1) };
-    };
-    const t = tekenSymbool({
-      x: x * MM,
-      y: y * MM,
-      vormen,
-      pennen,
-      velden: { Reference: { ...veld("naam"), hoek: 0 }, Value: { ...veld("waarde"), hoek: 0 } },
-      pinNamenOffset: 0.4,
-      pinNamenVerborgen: !symbool.toonNamen,
-      pinNummersVerborgen: !symbool.toonNummers,
-      gespiegeldX: false,
-      staand: false,
-    });
+    const { t, pennen } = tekenOnderdeel(symbool, x, y, opties);
 
     const id = `${pre}:${ref}`;
     if (elements[id]) throw new Error(`${spec.id}: onderdeel ${ref} staat er twee keer`);

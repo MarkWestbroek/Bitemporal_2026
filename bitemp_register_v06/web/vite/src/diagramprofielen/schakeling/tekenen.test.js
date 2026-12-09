@@ -1,0 +1,341 @@
+// tekenen.test.js — wat een gebaar op het canvas met het model doet: een onderdeel plaatsen
+// (symbool, pootjes, de volgende vrije naam), een draad trekken (een net met aansluitingen),
+// loslaten op een draad (aansluiten op dat net) en netten samenvoegen.
+// Run: node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/tekenen.test.js
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { createDiagramStore } from "../../diagramcore/model/createDiagramStore.js";
+import { normaliseerErfenis, kopieVoorNormalisatie } from "../../diagramcore/types/erfenis.js";
+import { schakelingDiagramType } from "./descriptor.js";
+import { onderdeelMetDelen, volgendeReferentie, standaardSymbool, draaiOnderdeel } from "./plaats.js";
+import { verbindAansluiting, sluitAanOpLijn, voegNettenSamen, netVan, pasToe, legDradenOpnieuw, labelErbij, volgendeNetnaam } from "./bedraad.js";
+import { netlijstVan, controleerPootje } from "./controle.js";
+import { dradenOpVoorkomen } from "./vormen.js";
+
+const dt = kopieVoorNormalisatie(schakelingDiagramType);
+assert.deepEqual(normaliseerErfenis(dt), []);
+const type = (id) => dt.elementTypes.find((t) => t.id === id);
+const D = "d1";
+
+/** Een store met een leeg diagram; `plaats` doet wat de taakbalk doet (element, voorkomen, hook). */
+function tafel() {
+  const store = createDiagramStore();
+  store.getState().addDiagram({ id: D, naam: "Proef", diagramType: "schakeling" });
+  let n = 0;
+  const plaats = (elementType, x, y, extra = {}) => {
+    const el = { id: `e${++n}`, naam: "", elementType, compartimenten: [], data: {}, ...extra };
+    store.getState().addElement(el);
+    store.getState().addElementToDiagram(D, el.id, { x, y }, { meerdereVoorkomens: true });
+    type(elementType).hooks?.naPlaatsen?.(store.getState().elements[el.id], { s: store.getState(), diagramId: D, positie: { x, y }, klik: null });
+    return el.id;
+  };
+  /** Trek een lijn zoals het canvas: de aansluiting toevoegen, dan de hook. */
+  const trek = (source, target) => {
+    const conn = { id: `c${++n}`, naam: "", elementType: "draad", source, target, compartimenten: [], data: {} };
+    store.getState().addElement(conn);
+    type("draad").hooks.naVerbinden(conn, { s: store.getState(), diagramId: D });
+    return conn.id;
+  };
+  const st = () => store.getState();
+  const pootje = (deel, nummer) => `${deel}_p${nummer}`;
+  const netlijst = () => netlijstVan(st().elements).map((x) => x.leden.join(" ")).sort();
+  return { store, st, plaats, trek, pootje, netlijst };
+}
+
+test("een onderdeel plaatsen: symbool, pootjes op de rand en de volgende vrije naam", () => {
+  const { st, plaats, pootje } = tafel();
+  const r1 = plaats("weerstand", 103, 207);
+  const r2 = plaats("weerstand", 300, 200);
+  const t1 = plaats("transistor", 500, 200);
+  assert.deepEqual([st().elements[r1].naam, st().elements[r2].naam, st().elements[t1].naam], ["R1", "R2", "T1"]);
+  assert.ok(st().elements[r1].data.symbool.paden.length, "het symbool is getekend");
+  // Twee pootjes, gelijkwaardig, op het onderdeel (randVan) en relatief geplaatst.
+  const p = [st().elements[pootje(r1, 1)], st().elements[pootje(r1, 2)]];
+  assert.deepEqual(p.map((x) => [x.elementType, x.data.randVan, x.data.uitwisselbaar]), [["pootje", r1, "a"], ["pootje", r1, "a"]]);
+  const nodes = st().diagrams[D].nodes;
+  const host = nodes.find((n) => n.elementId === r1);
+  const links = nodes.find((n) => n.elementId === pootje(r1, 1));
+  // Het aansluitpunt (midden van het pootje) ligt op het raster van 10 px, links op de rand.
+  assert.deepEqual([(host.position.x + links.position.x + 3) % 10, (host.position.y + links.position.y + 3) % 10], [0, 0]);
+  assert.equal(links.position.x, -3);
+  // Het vak ligt zelf ook op het raster (hoek en maat): de Studio sleept de hoek naar het raster
+  // (DiagramType.raster = 10), en dan blijven de pootjes van elk symbool op één lijn te leggen.
+  assert.deepEqual(host.size, { width: 60, height: 20 });
+  assert.equal(schakelingDiagramType.raster, 10);
+  for (const id of [r1, r2, t1]) {
+    const n = nodes.find((x) => x.elementId === id);
+    assert.deepEqual([n.position.x % 10, n.position.y % 10, n.size.width % 10, n.size.height % 10], [0, 0, 0, 0], id);
+    for (const pn of nodes.filter((x) => st().elements[x.elementId].data?.randVan === id)) assert.deepEqual([(pn.position.x + 3) % 10, (pn.position.y + 3) % 10], [0, 0]);
+  }
+  assert.equal(nodes.filter((n) => st().elements[n.elementId].data?.randVan === t1).length, 3, "een transistor heeft er drie");
+  // Geen symbool voor wat geen onderdeel met vaste pootjes is.
+  assert.equal(standaardSymbool("subschakeling"), null);
+  assert.equal(onderdeelMetDelen({ id: "x", elementType: "subschakeling" }, { x: 0, y: 0 }, {}), null);
+  // Een onderdeel dat zijn symbool al heeft (import) krijgt er geen tweede set pootjes bij.
+  assert.equal(onderdeelMetDelen(st().elements[r1], { x: 0, y: 0 }, st().elements), null);
+});
+
+test("de volgende vrije naam: het hoogste nummer plus één, per soort", () => {
+  const els = { a: { id: "a", naam: "R1" }, b: { id: "b", naam: "R7" }, c: { id: "c", naam: "U2A", data: { referentie: "U2" } }, d: { id: "d", naam: "C3" }, e: { id: "e", naam: "R99", source: "x" } };
+  assert.equal(volgendeReferentie("weerstand", els), "R8");
+  assert.equal(volgendeReferentie("condensator", els), "C4");
+  assert.equal(volgendeReferentie("opamp", els), "U3");
+  assert.equal(volgendeReferentie("transistor", els), "T1");
+  assert.equal(volgendeReferentie("weerstand", els, "b"), "R2", "het element zelf telt niet mee");
+});
+
+test("een draad van pootje naar pootje wordt een net met twee aansluitingen", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const r1 = plaats("weerstand", 100, 100);
+  const r2 = plaats("weerstand", 300, 100);
+  const c = trek(pootje(r1, 2), pootje(r2, 1));
+  const netten = Object.values(st().elements).filter((e) => e.elementType === "net");
+  assert.equal(netten.length, 1);
+  assert.equal(st().elements[c].target, netten[0].id, "de getekende lijn is nu een aansluiting op het net");
+  assert.deepEqual(netlijst(), ["R1:2 R2:1"]);
+  // Het net staat op het diagram, tussen de twee pootjes op dezelfde hoogte, zonder stip (twee draden).
+  const d = st().diagrams[D];
+  const node = d.nodes.find((n) => n.elementId === netten[0].id);
+  assert.ok(node);
+  assert.equal(dradenOpVoorkomen({ element: netten[0], diagram: d, elementen: st().elements, node, maat: { w: 8, h: 8 } }).length, 2);
+  for (const e of Object.values(st().elements)) if (e.elementType === "pootje") assert.deepEqual(controleerPootje(e, { elements: st().elements }).filter((m) => /eindigt op dit pootje/.test(m.tekst)), []);
+});
+
+test("verder tekenen: aansluiten op een bestaand net, en dubbel tekenen doet niets", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2, r3] = [plaats("weerstand", 100, 100), plaats("weerstand", 300, 100), plaats("weerstand", 200, 300)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  // Een derde pootje naar een pootje dat al aan het net hangt: het sluit aan op dát net.
+  trek(pootje(r3, 1), pootje(r1, 2));
+  assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:1"]);
+  assert.equal(Object.values(st().elements).filter((e) => e.elementType === "net").length, 1);
+  // Andersom getrokken (van het pootje dat al hangt naar een los pootje) werkt hetzelfde.
+  const r4 = plaats("weerstand", 400, 300);
+  trek(pootje(r1, 2), pootje(r4, 1));
+  assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:1 R4:1"]);
+  // Nog een keer dezelfde draad: geen tweede aansluiting.
+  const voor = Object.keys(st().elements).length;
+  trek(pootje(r3, 1), pootje(r2, 1));
+  assert.equal(Object.keys(st().elements).length, voor);
+  // Van een net naar een pootje getrokken: omgedraaid tot pootje → net.
+  const net = Object.values(st().elements).find((e) => e.elementType === "net").id;
+  const c = trek(net, pootje(r4, 2));
+  assert.deepEqual([st().elements[c].source, st().elements[c].target], [pootje(r4, 2), net]);
+});
+
+test("twee netten verbinden voegt ze samen; aarde wint, twee namen gaan niet samen", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2, r3, r4] = [plaats("weerstand", 100, 100), plaats("weerstand", 300, 100), plaats("weerstand", 100, 300), plaats("weerstand", 300, 300)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  trek(pootje(r3, 2), pootje(r4, 1));
+  assert.equal(netlijst().length, 2);
+  trek(pootje(r1, 2), pootje(r3, 2));
+  assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:2 R4:1"]);
+  assert.equal(Object.values(st().elements).filter((e) => e.elementType === "net").length, 1);
+  // Beide punten staan nog op het diagram, nu als twee voorkomens van het ene net.
+  const net = Object.values(st().elements).find((e) => e.elementType === "net");
+  const d = st().diagrams[D];
+  assert.equal(d.nodes.filter((n) => n.elementId === net.id).length, 2);
+  for (const paar of Object.values(d.connectorVoorkomens)) assert.ok(d.nodes.some((n) => (n.nodeId ?? n.elementId) === paar.doelNodeId));
+
+  // Aarde wint van een gewoon net: het net wordt aarde.
+  const gnd = plaats("aarde", 500, 300, { naam: "GND" });
+  trek(pootje(r4, 1), gnd);
+  assert.equal(Object.values(st().elements).filter((e) => e.elementType === "net").length, 0);
+  assert.deepEqual(netlijstVan(st().elements).map((n) => [n.naam, n.soort]), [["GND", "aarde"]]);
+  // Aarde en +5V gaan niet samen: er verandert niets aan de netten.
+  const v = plaats("voeding", 500, 100, { naam: "+5V" });
+  assert.equal(voegNettenSamen(st().elements, st().diagrams, gnd, v), null);
+});
+
+test("loslaten op een draad: het punt schuift naar de aftakking en wordt een stip", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2, r3] = [plaats("weerstand", 100, 100), plaats("weerstand", 400, 100), plaats("weerstand", 250, 300)];
+  const lijn = trek(pootje(r1, 2), pootje(r2, 1));
+  const net = Object.values(st().elements).find((e) => e.elementType === "net");
+  const hook = dt.hooks.naVerbindenMetLijn;
+  assert.equal(hook({ bronId: pootje(r3, 1), connectorId: lijn, punt: { x: 283, y: 108 } }, { s: st(), diagramId: D }), true);
+  assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:1"]);
+  const d = st().diagrams[D];
+  const node = d.nodes.find((n) => n.elementId === net.id);
+  assert.deepEqual([node.position.x + 4, node.position.y + 4], [280, 110], "het punt ligt op de losplek, op het raster");
+  assert.equal(dradenOpVoorkomen({ element: net, diagram: d, elementen: st().elements, node, maat: { w: 8, h: 8 } }).length, 3, "drie draden: een stip");
+  // Hetzelfde pootje nog eens op die draad: er is niets te doen, en er verandert niets.
+  const voor = JSON.stringify(st().elements);
+  assert.equal(hook({ bronId: pootje(r3, 1), connectorId: lijn, punt: { x: 200, y: 108 } }, { s: st(), diagramId: D }), false);
+  assert.equal(JSON.stringify(st().elements), voor);
+  // Een vierde draad op een punt dat al een stip is: de draad loopt via de losplek naar de stip.
+  const r4 = plaats("weerstand", 250, 400);
+  assert.equal(hook({ bronId: pootje(r4, 1), connectorId: lijn, punt: { x: 201, y: 109 } }, { s: st(), diagramId: D }), true);
+  const nieuw = Object.values(st().elements).find((e) => e.elementType === "draad" && e.source === pootje(r4, 1));
+  assert.deepEqual(st().diagrams[D].lijnen[nieuw.id].knikken, [{ x: 200, y: 110 }]);
+  // Een lijn die geen draad is, of een onbekende bron: niets.
+  assert.equal(sluitAanOpLijn({ bronId: "weg", connectorId: lijn, punt: { x: 0, y: 0 } }, st(), D), null);
+  assert.equal(netVan(st().elements, pootje(r4, 1)), net.id);
+  assert.equal(pasToe(st(), null), false);
+});
+
+test("uit een plan: een aansluiting die op een pootje eindigt meldt de controle", () => {
+  const { st, plaats, pootje } = tafel();
+  const [r1, r2] = [plaats("weerstand", 100, 100), plaats("weerstand", 300, 100)];
+  st().addElement({ id: "fout", naam: "", elementType: "draad", source: pootje(r1, 2), target: pootje(r2, 1), compartimenten: [], data: {} });
+  assert.match(controleerPootje(st().elements[pootje(r2, 1)], { elements: st().elements })[0].tekst, /eindigt op dit pootje/);
+  // De hook op het canvas maakt er alsnog een net van.
+  pasToe(st(), verbindAansluiting(st().elements.fout, st(), D));
+  assert.deepEqual(controleerPootje(st().elements[pootje(r2, 1)], { elements: st().elements }), []);
+});
+
+test("aansluiten op een net dat niet (meer) op het diagram staat zet het er weer op", () => {
+  // Marks El test (09-12): het punt van een net was van het diagram gehaald; elke nieuwe draad
+  // naar een pootje van dat net kwam wel in het model, maar bleef onzichtbaar.
+  const { st, plaats, trek, pootje } = tafel();
+  const r1 = plaats("weerstand", 100, 200);
+  const r2 = plaats("weerstand", 300, 300);
+  const r3 = plaats("weerstand", 500, 400);
+  trek(pootje(r1, 2), pootje(r2, 1));
+  const net = netVan(st().elements, pootje(r1, 2));
+  const d = st().diagrams[D];
+  st().patchDiagrammen({ zet: { [D]: { ...d, nodes: d.nodes.filter((n) => n.elementId !== net) } } });
+  trek(pootje(r3, 1), pootje(r2, 1));
+  assert.equal(netVan(st().elements, pootje(r3, 1)), net, "het derde pootje hangt aan hetzelfde net");
+  assert.equal(st().diagrams[D].nodes.filter((n) => n.elementId === net).length, 1, "het net staat weer op het diagram");
+});
+
+test("een onderdeel uit het model: zijn pootjes gaan mee, en een naamloos net waar niets meer aan hangt", () => {
+  const { st, plaats, trek, pootje } = tafel();
+  const r1 = plaats("weerstand", 100, 200);
+  const r2 = plaats("weerstand", 300, 300);
+  const r3 = plaats("weerstand", 500, 400);
+  trek(pootje(r1, 2), pootje(r2, 1));
+  trek(pootje(r3, 1), pootje(r2, 1));
+  const net = netVan(st().elements, pootje(r1, 2));
+  const weg = (id) => {
+    const el = st().elements[id];
+    st().deleteElement(id);
+    type(el.elementType).hooks.naVerwijderen(el, { s: st() });
+  };
+  weg(r1);
+  assert.equal(st().elements[pootje(r1, 1)], undefined, "de pootjes van R1 zijn weg");
+  assert.ok(st().elements[net], "het net houdt R2 en R3");
+  assert.equal(st().diagrams[D].nodes.some((n) => n.elementId === pootje(r1, 2)), false, "ook van het diagram");
+  weg(r2);
+  weg(r3);
+  assert.deepEqual(Object.keys(st().elements), [], "niets blijft achter");
+});
+
+test("draaien en spiegelen: het symbool en de pootjes draaien om het midden, de netlijst blijft", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const r1 = plaats("weerstand", 100, 200);
+  const t1 = plaats("transistor", 300, 200);
+  trek(pootje(r1, 2), pootje(t1, 1));
+  const voorLijst = netlijst();
+  const node = (id) => st().diagrams[D].nodes.find((n) => n.elementId === id);
+  const midden = (id) => ({ x: node(id).position.x + node(id).size.width / 2, y: node(id).position.y + node(id).size.height / 2 });
+  const abs = (deel, nr) => ({ x: node(deel).position.x + node(pootje(deel, nr)).position.x + 3, y: node(deel).position.y + node(pootje(deel, nr)).position.y + 3 });
+  const actie = (id) => type("weerstand").acties.find((a) => a.id === id);
+  const [m0, a0, b0] = [midden(r1), abs(r1, 1), abs(r1, 2)];
+  assert.equal(a0.y, b0.y, "een weerstand ligt eerst plat");
+
+  // Kwartslag rechts: hij staat, de pootjes boven elkaar, het midden op zijn plek, alles op het raster.
+  assert.equal(actie("draai-rechts").doe(st().elements[r1], { s: st(), diagramId: D }), true);
+  assert.deepEqual(st().elements[r1].data.stand, { rot: 90, spiegel: false });
+  assert.deepEqual(node(r1).size, { width: 20, height: 60 });
+  assert.deepEqual(midden(r1), m0);
+  assert.equal(abs(r1, 1).x, abs(r1, 2).x);
+  assert.deepEqual([abs(r1, 1).x % 10, abs(r1, 1).y % 10], [0, 0]);
+  // Vier kwartslagen is rond; links maakt rechts ongedaan.
+  for (let i = 0; i < 3; i++) actie("draai-rechts").doe(st().elements[r1], { s: st(), diagramId: D });
+  assert.deepEqual([abs(r1, 1), abs(r1, 2), st().elements[r1].data.stand.rot], [a0, b0, 0]);
+  actie("draai-links").doe(st().elements[r1], { s: st(), diagramId: D });
+  assert.equal(st().elements[r1].data.stand.rot, 270);
+  actie("draai-rechts").doe(st().elements[r1], { s: st(), diagramId: D });
+
+  // Spiegelen verwisselt links en rechts.
+  actie("spiegel").doe(st().elements[r1], { s: st(), diagramId: D });
+  assert.deepEqual([abs(r1, 1), abs(r1, 2)], [b0, a0]);
+  // De schakeling is dezelfde gebleven.
+  assert.deepEqual(netlijst(), voorLijst);
+
+  // Een onderdeel zonder stand (uit KiCad of een voorbeeld) blijft zoals het is.
+  const { stand: _weg, ...zonder } = st().elements[t1].data;
+  assert.equal(draaiOnderdeel({ ...st().elements[t1], data: zonder }, { kwartslag: 1 }, st(), D), null);
+});
+
+test("een draad met een klik per hoek: het punt van het net ligt op de laatste hoek, de rest zijn knikken", () => {
+  const { st, plaats, pootje, store } = tafel();
+  const r1 = plaats("weerstand", 100, 200);
+  const r2 = plaats("weerstand", 400, 400);
+  const conn = { id: "c_h", naam: "", elementType: "draad", source: pootje(r1, 2), target: pootje(r2, 1), compartimenten: [], data: {} };
+  store.getState().addElement(conn);
+  const hoeken = [{ x: 200, y: 210 }, { x: 200, y: 300 }, { x: 300, y: 300 }];
+  type("draad").hooks.naVerbinden(conn, { s: st(), diagramId: D, knikken: hoeken });
+  const net = netVan(st().elements, pootje(r1, 2));
+  const punt = st().diagrams[D].nodes.find((n) => n.elementId === net);
+  assert.deepEqual({ x: punt.position.x + 4, y: punt.position.y + 4 }, hoeken[2]);
+  assert.deepEqual(st().diagrams[D].lijnen.c_h.knikken, hoeken.slice(0, 2));
+});
+
+test("draden opnieuw leggen: de knikken gaan weg en het punt ligt weer op de hoek; het model blijft", () => {
+  const { st, plaats, pootje, store, netlijst } = tafel();
+  const r1 = plaats("weerstand", 100, 200);
+  const r2 = plaats("weerstand", 400, 400);
+  const conn = { id: "c_h", naam: "", elementType: "draad", source: pootje(r1, 2), target: pootje(r2, 1), compartimenten: [], data: {} };
+  store.getState().addElement(conn);
+  type("draad").hooks.naVerbinden(conn, { s: st(), diagramId: D, knikken: [{ x: 200, y: 210 }, { x: 200, y: 300 }, { x: 300, y: 300 }] });
+  const net = st().elements[netVan(st().elements, pootje(r1, 2))];
+  const voor = JSON.stringify(st().elements);
+  const lijst = netlijst();
+  // De handeling staat op het net, en aarde en voeding erven haar.
+  for (const id of ["net", "aarde", "voeding", "weerstand"]) assert.ok(type(id).acties.some((a) => a.id === "leg-opnieuw"), id);
+  type("net").acties.find((a) => a.id === "leg-opnieuw").doe(net, { s: st(), diagramId: D, nodeId: net.id });
+  const d = st().diagrams[D];
+  assert.equal(d.lijnen?.c_h, undefined, "geen knikken meer");
+  const punt = d.nodes.find((n) => n.elementId === net.id);
+  const midden = (id) => {
+    const n = d.nodes.find((k) => k.elementId === id);
+    const g = d.nodes.find((k) => k.elementId === st().elements[id].data.randVan);
+    return { x: n.position.x + g.position.x + 3, y: n.position.y + g.position.y + 3 };
+  };
+  // De hoek van een haakse draad: de x van het tweede pootje, de y van het eerste.
+  assert.deepEqual({ x: punt.position.x + 4, y: punt.position.y + 4 }, { x: midden(pootje(r2, 1)).x, y: midden(pootje(r1, 2)).y });
+  assert.equal(JSON.stringify(st().elements), voor, "alleen weergave");
+  assert.deepEqual(netlijst(), lijst);
+  // Nog een keer: er is niets te doen.
+  assert.equal(legDradenOpnieuw(net, st(), D, net.id), null);
+  // Op het onderdeel: de knikken van de draden aan zijn pootjes gaan weg.
+  store.getState().patchDiagrammen({ zet: { [D]: { ...st().diagrams[D], lijnen: { c_h: { knikken: [{ x: 1, y: 2 }] } } } } });
+  assert.ok(pasToe(st(), legDradenOpnieuw(st().elements[r1], st(), D)));
+  assert.equal(st().diagrams[D].lijnen?.c_h, undefined);
+});
+
+test("label erbij: hetzelfde net staat er nog een keer, met een naam; de draden blijven waar ze lagen", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2] = [plaats("weerstand", 100, 100), plaats("weerstand", 400, 100)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  const net = () => Object.values(st().elements).find((e) => e.elementType === "net");
+  const lijst = netlijst();
+  assert.equal(volgendeNetnaam(st().elements), "N1");
+  assert.ok(pasToe(st(), labelErbij(net(), st(), D, net().id, "vk2")));
+  assert.equal(net().naam, "N1", "een naamloos net krijgt een naam: anders zie je niet dat het hetzelfde net is");
+  const d = st().diagrams[D];
+  const voorkomens = d.nodes.filter((n) => n.elementId === net().id);
+  assert.equal(voorkomens.length, 2);
+  assert.deepEqual([voorkomens[1].position.x % 10, voorkomens[1].position.y % 10], [6, 6], "het midden op het raster");
+  // De twee draden zitten vast aan het eerste voorkomen: daar blijft het punt met twee draden.
+  const eerste = voorkomens[0];
+  assert.equal(dradenOpVoorkomen({ element: net(), diagram: d, elementen: st().elements, node: eerste, maat: { w: 8, h: 8 } }).length, 2);
+  assert.equal(dradenOpVoorkomen({ element: net(), diagram: d, elementen: st().elements, node: voorkomens[1], maat: { w: 8, h: 8 } }).length, 0);
+  assert.deepEqual(netlijst(), lijst, "dezelfde schakeling");
+  // Een derde label: de naam blijft, de plek is een andere.
+  assert.ok(pasToe(st(), labelErbij(net(), st(), D, net().id, "vk3")));
+  assert.equal(net().naam, "N1");
+  const drie = st().diagrams[D].nodes.filter((n) => n.elementId === net().id);
+  assert.equal(new Set(drie.map((n) => `${n.position.x},${n.position.y}`)).size, 3);
+  // Een draad naar het tweede label sluit een derde pootje aan op hetzelfde net.
+  const r3 = plaats("weerstand", 250, 300);
+  trek(pootje(r3, 1), net().id);
+  assert.deepEqual(netlijst(), ["R1:2 R2:1 R3:1"]);
+  assert.equal(volgendeNetnaam(st().elements), "N2");
+});

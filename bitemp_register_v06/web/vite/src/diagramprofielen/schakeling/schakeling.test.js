@@ -41,8 +41,14 @@ test("descriptor is geldig; de subtypen erven vorm, eigenschappen en bereik", ()
   // Het pootje mag op elk soort onderdeel, ook op een subschakeling.
   for (const id of ["onderdeel", "weerstand", "opamp", "subschakeling"]) assert.ok(type("pootje").randElement.ouderTypes.includes(id), id);
   // Een draad loopt van pootje naar net; aarde en voeding zijn netten.
-  assert.deepEqual(type("draad").bron.elementTypes, ["pootje"]);
-  for (const id of ["net", "aarde", "voeding"]) assert.ok(type("draad").doel.elementTypes.includes(id), id);
+  // Tekenen mag ook naar een pootje en vanaf een net; naVerbinden zet dat om (bedraad.js).
+  const regels = type("draad").verbindingsregels;
+  assert.deepEqual(regels[0].bron.elementTypes, ["pootje"]);
+  for (const id of ["net", "aarde", "voeding", "pootje"]) assert.ok(regels[0].doel.elementTypes.includes(id), id);
+  for (const id of ["net", "aarde", "voeding"]) assert.ok(regels[1].bron.elementTypes.includes(id), id);
+  assert.deepEqual(regels[1].doel.elementTypes, ["pootje"]);
+  // Elk soort onderdeel erft de hook die het zijn pootjes geeft; een subschakeling doet er niets mee.
+  for (const id of ["onderdeel", "weerstand", "opamp"]) assert.equal(typeof type(id).hooks?.naPlaatsen, "function", id);
   assert.equal(magNaarZichzelf(type("draad")), false);
   // Een net staat zo vaak op een diagram als nodig; aarde en voeding erven dat.
   for (const id of ["net", "aarde", "voeding"]) assert.equal(type(id).meerdereVoorkomens, true, id);
@@ -236,4 +242,18 @@ test("controle: een net verbindt minstens twee pootjes; een pootje hangt aan Ã©Ã
   const aan = lijst.find((e) => e.elementType === "pootje" && e.data.randVan === ic1.id && e.data.nummer === "1");
   const dubbel = { ...els, extra: { id: "extra", elementType: "draad", source: aan.id, target: lijst.find((e) => e.naam === "UIT").id } };
   assert.match(controleerPootje(aan, { elements: dubbel })[0].tekst, /2 netten/);
+});
+
+test("de waarde van een passief onderdeel heeft eigen velden per soort, naast die van elk onderdeel", async () => {
+  const { schakelingDiagramType } = await import("./descriptor.js");
+  const { normaliseerErfenis, kopieVoorNormalisatie } = await import("../../diagramcore/types/erfenis.js");
+  const kopie = kopieVoorNormalisatie(schakelingDiagramType);
+  normaliseerErfenis(kopie);
+  const velden = (id) => kopie.elementTypes.find((t) => t.id === id).properties.map((p) => p.key);
+  for (const id of ["weerstand", "condensator", "spoel", "potmeter"]) {
+    assert.ok(velden(id).includes("waarde") && velden(id).includes("tolerantie"), id);
+  }
+  assert.ok(velden("weerstand").includes("reeks") && velden("weerstand").includes("vermogen"));
+  assert.ok(velden("condensator").includes("maxSpanning"));
+  assert.equal(velden("transistor").includes("tolerantie"), false);
 });

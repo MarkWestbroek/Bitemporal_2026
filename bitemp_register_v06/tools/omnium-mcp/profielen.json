@@ -10886,7 +10886,10 @@
       "m3:leesvolgorde",
       "m3:superprofiel",
       "m3:hernoemdeTypen",
-      "m3:meerdereVoorkomens"
+      "m3:meerdereVoorkomens",
+      "m3:plaatsen",
+      "m3:lijnTekenen",
+      "m3:raster"
      ],
      "leden": [
       "elementDef",
@@ -10925,6 +10928,7 @@
       "m3:sleeptInhoudMee",
       "m3:meerdereVoorkomens",
       "m3:kort",
+      "m3:knopLabel",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",
@@ -10933,6 +10937,8 @@
       "m3:containerVoor",
       "m3:afbakeningVoor",
       "m3:overbrugt",
+      "m3:vanDiagram",
+      "m3:acties",
       "m3:randElement",
       "m3:gedragsVerwijzing",
       "m3:uitwerking",
@@ -11097,6 +11103,7 @@
       "m3:sleeptInhoudMee",
       "m3:meerdereVoorkomens",
       "m3:kort",
+      "m3:knopLabel",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",
@@ -11105,6 +11112,8 @@
       "m3:containerVoor",
       "m3:afbakeningVoor",
       "m3:overbrugt",
+      "m3:vanDiagram",
+      "m3:acties",
       "m3:randElement",
       "m3:gedragsVerwijzing",
       "m3:uitwerking",
@@ -11668,7 +11677,11 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "reeks",
+      "vermogen",
+      "temperatuurcoefficient"
      ]
     },
     {
@@ -11682,7 +11695,10 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "verloop",
+      "vermogen"
      ]
     },
     {
@@ -11696,7 +11712,11 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "reeks",
+      "maxSpanning",
+      "dielektricum"
      ]
     },
     {
@@ -11710,7 +11730,10 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "maxStroom",
+      "serieweerstand"
      ]
     },
     {
@@ -11973,7 +11996,18 @@
        "doel": [
         "net",
         "aarde",
+        "voeding",
+        "pootje"
+       ]
+      },
+      {
+       "bron": [
+        "net",
+        "aarde",
         "voeding"
+       ],
+       "doel": [
+        "pootje"
        ]
       }
      ],
@@ -12039,7 +12073,7 @@
     }
    ],
    "aanwijzingen": [
-    "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net. Nooit een aansluiting van pootje naar pootje of van net naar net.",
+    "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net (bron = het pootje, doel = het net). Nooit een aansluiting van pootje naar pootje of van net naar net.",
     "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
     "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
     "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
