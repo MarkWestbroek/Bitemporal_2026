@@ -274,12 +274,28 @@ export const elementTypes = [
     },
   },
   notitielijn(["onderdeel", "pootje", "net"]),
+  {
+    // Het bestand waar een geïmporteerd blad uit komt (KiCad), ongewijzigd bewaard. Geen deel van
+    // de schakeling en niet te tekenen: de export naar KiCad schrijft hierin wat veranderd is.
+    id: "bronbestand",
+    label: "Bronbestand",
+    omschrijving: "Het bestand waaruit een blad is geïmporteerd, bewaard voor de export terug naar KiCad.",
+    icoon: "sch-net",
+    shape: "sch-net",
+    inPalet: false,
+    properties: [
+      { key: "formaat", label: "formaat", datatype: "string" },
+      { key: "hoofdbestand", label: "hoofdbestand", datatype: "string" },
+    ],
+  },
 ];
 
 /** @type {import("../../diagramcore/types/schema.js").DiagramType} */
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.5.0 (09-12): rondreis met KiCad, eerste stap. Een geïmporteerd blad bewaart zijn bestand
+  // (elementtype `bronbestand`) en gaat terug als .kicad_sch met wat hier veranderd is.
   // 1.4.1 (09-12): alle draden van een diagram opnieuw leggen (menu Schakeling, `legAlleDraden`).
   // 1.4.0 (09-12): draden gaan om onderdelen heen (router.js), een net met drie of meer draden
   // ligt als een boom, en op elke aftakking staat een stip.
@@ -288,7 +304,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.4.1",
+  versie: "1.5.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

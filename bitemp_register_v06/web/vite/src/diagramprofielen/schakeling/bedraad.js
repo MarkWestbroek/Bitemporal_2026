@@ -365,7 +365,11 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, punt
   const m = maatVan(net.elementType);
   // Het punt ligt op het raster (het midden van het voorkomen, niet zijn hoek): alleen dan komen
   // de draden er recht op uit.
-  let punt = { x: opRaster((vk.position?.x || 0) + m.w / 2), y: opRaster((vk.position?.y || 0) + m.h / 2) };
+  // Dat geldt voor een voorkomen dat het canvas heeft neergezet (zijn hoek ligt op het raster).
+  // Een geïmporteerd punt (een label of symbool uit KiCad) blijft precies waar het stond.
+  const hoekOpRaster = opRaster(vk.position?.x || 0) === (vk.position?.x || 0) && opRaster(vk.position?.y || 0) === (vk.position?.y || 0);
+  const midden = { x: (vk.position?.x || 0) + m.w / 2, y: (vk.position?.y || 0) + m.h / 2 };
+  let punt = hoekOpRaster ? { x: opRaster(midden.x), y: opRaster(midden.y) } : midden;
   /** @type {Record<string, {x: number, y: number}[]>} */
   const knikken = {};
   const veld = veldVoor(d, elements, net.id, [punt, ...draden.map((x) => x.pen)]);
@@ -436,7 +440,8 @@ export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeI
   // Een onderdeel dat naast het raster staat (van vóór het vaste raster, of uit een import die
   // ernaast viel) schuift erop: anders liggen zijn pootjes scheef ten opzichte van de draden.
   const metPootjes = new Set(Object.values(elements).filter(isPootje).map((e) => e.data?.randVan));
-  const scheef = begin.nodes.filter((n) => metPootjes.has(n.elementId) && (opRaster(n.position?.x || 0) !== (n.position?.x || 0) || opRaster(n.position?.y || 0) !== (n.position?.y || 0)));
+  // Niet voor een geïmporteerd onderdeel (`data.bibliotheek`): dat staat waar het in KiCad stond.
+  const scheef = begin.nodes.filter((n) => metPootjes.has(n.elementId) && !elements[n.elementId]?.data?.bibliotheek && (opRaster(n.position?.x || 0) !== (n.position?.x || 0) || opRaster(n.position?.y || 0) !== (n.position?.y || 0)));
   if (scheef.length) {
     begin = { ...begin, nodes: begin.nodes.map((n) => (scheef.includes(n) ? { ...n, position: { x: opRaster(n.position?.x || 0), y: opRaster(n.position?.y || 0) } } : n)) };
     elementIds = [...new Set([...elementIds, ...scheef.map((n) => n.elementId)])];

@@ -12,12 +12,16 @@
  *  - Elk pootje krijgt één draad naar zijn net, met het voorkomen in `connectorVoorkomens` en de
  *    route uit KiCad als knikpunten in `diagram.lijnen`.
  *
+ *  - Per blad een `bronbestand`: de tekst van het KiCad-bestand, voor de weg terug.
+ *
  * Schaal: 1,27 mm (het raster van KiCad) = 10 px.
  */
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
 import { SCHAKELING_ID } from "../descriptor.js";
 
-const S = 10 / 1.27;
+/** px per mm. */
+export const SCHAAL = 10 / 1.27;
+const S = SCHAAL;
 const px = (mm) => Math.round(mm * S * 10) / 10;
 const n1 = (v) => Math.round(v * 10) / 10;
 const sleutel = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
@@ -503,6 +507,15 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
       // KiCad zet tekst met de linkeronderhoek op het punt.
       nodes.push({ elementId: id, position: { x: px(tk.x), y: n1(px(tk.y) - hoog) }, size: { width: Math.round(breed), height: hoog } });
     });
+
+    // Het bestand waar dit blad uit komt, ongewijzigd: de export schrijft daarin alleen wat in
+    // Omnium veranderd is, zodat alles wat wij niet lezen (bussen, tekstvelden, het titelblok)
+    // de rondreis overleeft. Zie naarKicad.js.
+    const inhoud = schema.bronnen?.[blad.bestand];
+    if (inhoud) {
+      const bid = `${pre}:bron:${blad.nr}`;
+      elements[bid] = { id: bid, naam: blad.bestand, elementType: "bronbestand", compartimenten: [], data: { formaat: "kicad_sch", diagramId, prefix: pre, bladNr: blad.nr, hoofdbestand: schema.bestandsnaam, inhoud } };
+    }
 
     diagrams[diagramId] = {
       id: diagramId,

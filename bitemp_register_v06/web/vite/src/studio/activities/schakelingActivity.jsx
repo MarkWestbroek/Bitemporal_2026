@@ -1,7 +1,7 @@
 /**
  * schakelingActivity — "Schakeling": een elektronisch schema als model. Onderdelen met pootjes,
  * netten als knoop en draden van pootje naar net (de netlijst als graaf); een subschakeling
- * opent zijn binnenkant. Importeert een KiCad-schema. Descriptor + fabriek, verder niets — zie
+ * opent zijn binnenkant. Importeert een KiCad-schema en schrijft een geïmporteerd blad terug. Descriptor + fabriek, verder niets — zie
  * diagramprofielen/schakeling/.
  */
 import { IconSchakeling05 } from "../icons";
@@ -9,6 +9,7 @@ import { registreerSchakeling, schakelingDiagramType, maakElement } from "../../
 import { leesKicad } from "../../diagramprofielen/schakeling/kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naarCoreModel.js";
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
+import { exporteerKicad } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
 import { legAlleDraden, pasToe } from "../../diagramprofielen/schakeling/bedraad.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { getProfieltype } from "../profieltypeRegistry";
@@ -43,6 +44,29 @@ async function importeerKicad(tekst, bestandsnaam) {
   return null;
 }
 
+/**
+ * Het open diagram terugschrijven als KiCad-schema (de rondreis, kicad/naarKicad.js): het bestand
+ * zoals het binnenkwam, met wat hier veranderd is. Wat niet mee kan staat in de melding.
+ */
+function exporteerNaarKicad(useStore) {
+  const s = useStore.getState();
+  let uit;
+  try {
+    uit = exporteerKicad(s, s.actiefDiagramId);
+  } catch (e) {
+    toonMelding({ titel: "Exporteren naar KiCad", tekst: String(e?.message || e) });
+    return;
+  }
+  const blob = new Blob([uit.tekst], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = uit.bestandsnaam;
+  a.click();
+  URL.revokeObjectURL(url);
+  if (uit.diagnostiek.length) toonMelding({ titel: "Geëxporteerd naar KiCad, met opmerkingen", tekst: uit.diagnostiek.map((d) => d.tekst).join(" ") });
+}
+
 registreerSchakeling();
 
 export default maakDiagramActiviteit({
@@ -58,6 +82,7 @@ export default maakDiagramActiviteit({
   // Alle draden van het open diagram opnieuw leggen (router.js): korte netten eerst. Eén stap
   // voor ongedaan maken. Zelf getekende hoeken vervallen.
   hoofdmenuExtra: [
+    { id: "export-kicad", label: "Exporteer blad naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
     {
       id: "leg-alle-draden",
       label: "Draden opnieuw leggen (heel diagram)",
