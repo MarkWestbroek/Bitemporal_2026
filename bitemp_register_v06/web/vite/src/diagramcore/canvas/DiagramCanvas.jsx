@@ -22,7 +22,8 @@
  *                        (Delete op selectie; de lijnen van die nodes zitten er niet in,
  *                        alleen lijnen die zelf geselecteerd waren — één undo-stap)
  *   onViewport?        — ({x,y,zoom}) => void                (na pannen/zoomen)
- *   onHangConnectorOm? — (connectorId, {source, target, sourceHandle, targetHandle}) => void
+ *   onHangConnectorOm? — (connectorId, {source, target, sourceHandle, targetHandle, bronNodeId, doelNodeId}) => void
+ *                         (de node-id's: het voorkomen waarop het uiteinde nu zit)
  *                        — uiteinde van een lijn elders aangehecht (§31.5)
  *   onMaakEnVerbind? — ({elementTypeId, positie, connectorType, bronId, bronHandle, omgekeerd}) => void
  *                        — magic link op het lege vlak: nieuw element + verbinding (§31.8)
@@ -1657,6 +1658,8 @@ function CanvasBinnenkant({
         target: doelId,
         sourceHandle: handleVoorOpslag(bronId, verbinding.sourceHandle),
         targetHandle: handleVoorOpslag(doelId, verbinding.targetHandle),
+        bronNodeId: verbinding.source,
+        doelNodeId: verbinding.target,
       });
     },
     [bewerkbaar, onHangConnectorOm, elementVanNode, handleVoorOpslag]
