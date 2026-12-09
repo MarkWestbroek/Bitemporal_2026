@@ -14,6 +14,7 @@ import {
   valideer,
   kinderen,
   isContainer,
+  elementLabel,
 } from "./layoutModel.js";
 
 test("parse + serialize is lossless en stript interne id's", () => {
@@ -127,4 +128,53 @@ test("valideer (10-11): stap alleen onder de wortel en alles-of-niets, invoegen 
   assert.ok(teksten.some((t) => /^fout: Invoegen zonder formulier-code/.test(t)));
   assert.ok(teksten.some((t) => /^fout: A\.b\.c is verplicht in het model/.test(t)));
   assert.ok(teksten.some((t) => /Sleutel k komt 2×/.test(t)));
+});
+
+test("valideer (09-12, taakformulier): bron en pad, binding als waarschuwing, afleiding, tekst en knop", () => {
+  const { root } = parseLayout({
+    type: "formulier",
+    soort: "taak",
+    elementen: [
+      { type: "veld", bron: "proces", bronPad: "behandelaar", verborgen: true, afleiding: { soort: "huidigeGebruiker" } },
+      { type: "veld", bron: "dossier", bronPad: "/advies/antwoord", key: "antwoord" },
+      { type: "veld", bron: "dossier", bronPad: "/advies/datum", veld: "Zaak.advies.datum", elementId: "Zaak_Advies" },
+      { type: "tekst", tekst: "Advies van {{dossier:/advies/auteur}}." },
+      { type: "knop", label: "Advies geven" },
+    ],
+  });
+  const m = valideer(root, new Set(["Zaak.advies.datum"]));
+  assert.deepEqual(m.map((x) => [x.niveau, x.tekst]), [
+    ["waarschuwing", "dossier:/advies/antwoord is niet gebonden aan een gegevenselement in het model."],
+  ]);
+
+  const fout = parseLayout({
+    type: "formulier",
+    soort: "vreemd",
+    elementen: [
+      { type: "veld", bron: "elders", bronPad: "x" },
+      { type: "veld", bron: "dossier" },
+      { type: "veld", key: "los" },
+      { type: "veld", bron: "proces", bronPad: "d", afleiding: { soort: "javascript" } },
+      { type: "tekst", tekst: "{{ data.a + data.b }}" },
+      { type: "tekst" },
+      { type: "knop" },
+    ],
+  }).root;
+  const teksten = valideer(fout).map((x) => `${x.niveau}: ${x.tekst}`);
+  assert.equal(teksten.length, 8, teksten.join("\n"));
+  assert.ok(teksten.some((t) => /^fout: Onbekende soort formulier "vreemd"/.test(t)));
+  assert.ok(teksten.some((t) => /^fout: .*onbekende bron "elders"/.test(t)));
+  assert.ok(teksten.some((t) => /^fout: .*bron dossier zonder pad/.test(t)));
+  assert.ok(teksten.some((t) => t === "fout: Veld zonder pad."));
+  assert.ok(teksten.some((t) => /^fout: .*onbekende afleiding "javascript"/.test(t)));
+  assert.ok(teksten.some((t) => /is geen adres/.test(t)));
+  assert.ok(teksten.some((t) => t === "waarschuwing: Tekstblok zonder tekst."));
+  assert.ok(teksten.some((t) => t === "waarschuwing: Knop zonder label."));
+});
+
+test("elementLabel: een veld met een bron heet naar zijn adres; tekst en knop", () => {
+  assert.equal(elementLabel({ type: "veld", bron: "proces", bronPad: "behandelaar" }), "proces:behandelaar");
+  assert.equal(elementLabel({ type: "veld", veld: "A.b.c", label: "C" }), "C (A.b.c)");
+  assert.equal(elementLabel({ type: "tekst", tekst: "Let op\nmeer" }), "Tekst · Let op");
+  assert.equal(elementLabel({ type: "knop", label: "Advies geven" }), "Knop · Advies geven");
 });

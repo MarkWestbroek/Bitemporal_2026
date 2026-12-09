@@ -76,6 +76,8 @@ editor-model `web/vite/src/formuliereditor/layoutModel.js`, profiel `web/vite/sr
 | `lijst` | zie §2.3 | herhaalbare sectie voor een **meervoudig** GE of een relatie |
 | `stap` | `key`, `label`, `beschrijving`, `elementen[]` | een pagina (sinds 10-11, §2.6). Alleen direct onder `formulier`; heeft het formulier stappen, dan bestaat het helemaal uit stappen. |
 | `invoegen` | `formulier` (code) | de elementen van een ander formulier op deze plek, opgelost bij het lezen (sinds 10-11, §2.6) |
+| `tekst` | `tekst`, `soort`, `key` | een tekstblok: werkinstructie, waarschuwing, samenvatting (sinds 09-12, §2.7) |
+| `knop` | `label`, `actie`, `key` | een knop met een eigen label (sinds 09-12, §2.7) |
 
 ### 2.2 Veld
 
@@ -255,7 +257,81 @@ compartiment-regels van hun container (geen eigen element), met een `volgorde`-i
 verplaatsen is dus het bijwerken van één of twee containers.
 
 **Waarden van buiten het formulier** (BSN uit DigiD, moment van indienen, referentie van Open
-Formulieren) horen niet in de FD: dat zijn instellingen van het doel (OF), in de e-dienst.
+Formulieren) horen niet in de FD van een dienst: dat zijn instellingen van het doel (OF), in de
+e-dienst. Voor een taakformulier ligt dat anders, zie §2.7: daar wijzen condities en teksten naar
+procesvariabelen, dus die staan als (verborgen) veld in het formulier.
+
+### 2.7 Taakformulieren (sinds 09-12)
+
+Een **taakformulier** is het formulier van een behandelaar bij een taak in een proces (zoals de
+form.io-formulieren van GZAC). Het is dezelfde FormulierDefinitie, met een paar uitbreidingen;
+allemaal optioneel, een bestaand formulier verandert niet. Besluit Mark 09-12: het profiel wordt
+uitgebreid, er komt geen apart form.io-profiel. Aanleiding: een meting door AI-INRICHTEN van 118
+taakformulieren (1835 componenten); wat daar al paste (invoervelden, kolommen, groepen, lijsten,
+bestand, tonen-als, verplicht) blijft zoals het was.
+
+**Stand:** het profiel, de adapter (round-trip) en de toets op de layout kennen dit. De renderer en
+de formuliereditor nog niet (een `tekst` of `knop` wordt daar overgeslagen); een lezer form.io →
+profiel volgt (TRANSFORMATIES).
+
+**Soort.** `soort: "taak"` op de wortel (`{ "type": "formulier", "soort": "taak", … }`); leeg is het
+gewone formulier voor de invuller. De keten naar het e-dienstformulier (`fdNaarStappen`) slaat een
+taakformulier over met de melding `FD-TAAK`.
+
+**Bron van een veld.** Een veld bindt bij voorkeur aan een gegevenselement in het model (veldpad +
+`elementId`). Kan dat (nog) niet, dan volstaat een bron met een pad (Mark 09-12: "als het te binden
+is aan het model, is dat natuurlijk beter; als dat niet kan, is alleen een sleutel goed en kan het
+later eventueel gemapt worden").
+
+| Eigenschap | Betekenis |
+|---|---|
+| `bron` | leeg = het model. `dossier` = een pad in het dossier (het JSON-document van de zaak). `proces` = een procesvariabele. |
+| `bronPad` | het pad in het dossier (`/adviesvraag/antwoord`) of de naam van de procesvariabele (`huidigeGebruiker`). Verplicht bij een bron. |
+| `veld`, `elementId` | met een bron **niet verplicht**. Een dossierveld zonder binding geeft een **waarschuwing** ("niet gebonden aan een gegevenselement"), geen fout: zo blijft zichtbaar wat nog gebonden moet worden. Is het dossierschema als model ingelezen, dan komen `veld` en `elementId` erbij; `bron`, `bronPad` en `key` blijven gelijk. Een procesvariabele bindt nooit. |
+| `leesUit` | een **adres** waar het veld zijn beginwaarde leest, als dat een andere plek is dan waar het schrijft. |
+| `verborgen` | het veld draagt een waarde mee en wordt niet getoond (meestal een procesvariabele waar een conditie naar wijst). Anders dan `vasteWaarde`: de waarde komt van buiten. |
+| `afleiding` | de waarde wordt berekend; zie hieronder. |
+
+Een **adres** is de verwijzing als één tekst: `dossier:/adviesvraag/antwoord`,
+`proces:huidigeGebruiker`, of een kaal veldpad (`Zaak.advies.antwoord`).
+
+**Afleiding: een vaste set, geen code.** JavaScript uit een bronformulier komt het model niet in.
+
+| `soort` | Verder | Betekenis |
+|---|---|---|
+| `samenvoegen` | `delen: [adres, …]`, `scheiding` | de waarden achter elkaar (voornaam + achternaam) |
+| `huidigeGebruiker` | `eigenschap` | wie het formulier invult |
+| `datumPlus` | `dagen`, `vanaf` (adres; standaard vandaag) | een datum plus een aantal dagen |
+
+Wat een bronformulier meer doet (eigen validatie in code, een veld onder voorwaarde verplicht of
+uitgeschakeld), vertaalt een lezer niet: dat gaat ongewijzigd mee in `overig`, zoals elke onbekende
+eigenschap (§2.6). Een patroon of een proef (BSN) hoort in het datatype (§2.4) en volgt zodra het
+veld aan het model bindt.
+
+**Tekstblok** (`tekst`): `tekst` is eenvoudige markdown (zoals de uitleg, §2.5); `soort` is leeg,
+`instructie` of `waarschuwing`. `{{adres}}` vult een waarde in: alleen een adres, geen expressie
+(de toets waarschuwt bij iets anders). In het profiel is dit het elementtype `tekst`; de `notitie`
+hoort bij het diagram en komt niet in de layout.
+
+**Knop** (`knop`): `label` en `actie` (`indienen` is de standaard, `opslaan`, of een eigen sleutel
+die het proces kent).
+
+**Voorbeeld:**
+
+```json
+{ "type": "formulier", "soort": "taak", "elementen": [
+  { "type": "tekst", "soort": "instructie", "tekst": "Beoordeel het advies van {{dossier:/advies/auteur}}." },
+  { "type": "veld", "bron": "proces", "bronPad": "behandelaar", "verborgen": true,
+    "afleiding": { "soort": "huidigeGebruiker" } },
+  { "type": "veld", "bron": "dossier", "bronPad": "/advies/antwoord", "key": "antwoord",
+    "label": "Antwoord", "verplicht": true, "leesUit": "dossier:/adviesvraag/concept" },
+  { "type": "knop", "label": "Advies geven", "actie": "indienen" }
+] }
+```
+
+**Code:** `shared/formulierBron.js` (bron, adres, afleiding, plaatshouders; puur, getest),
+`diagramprofielen/formulier/` (profiel en adapter), `formuliereditor/layoutModel.js` (`valideer`),
+`transformatie/fdFormulier.js` (`FD-TAAK`, `FD-BRON`, `FD-VERBORGEN`).
 
 ## 3. Widgets
 

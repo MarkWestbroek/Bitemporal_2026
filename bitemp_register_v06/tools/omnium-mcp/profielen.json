@@ -9031,6 +9031,7 @@
      "eigenschappen": [
       "code",
       "doeltype",
+      "soort",
       "status",
       "isStandaard",
       "definitieVersie"
@@ -9134,6 +9135,25 @@
      ]
     },
     {
+     "id": "tekst",
+     "label": "Tekst",
+     "eigenschappen": [
+      "tekst",
+      "soort",
+      "key",
+      "overig"
+     ]
+    },
+    {
+     "id": "knop",
+     "label": "Knop",
+     "eigenschappen": [
+      "actie",
+      "key",
+      "overig"
+     ]
+    },
+    {
      "id": "constraint",
      "label": "Constraint",
      "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
@@ -9168,7 +9188,9 @@
         "rij",
         "lijst",
         "conditioneel",
-        "invoegen"
+        "invoegen",
+        "tekst",
+        "knop"
        ]
       }
      ],
@@ -9193,6 +9215,8 @@
         "lijst",
         "conditioneel",
         "invoegen",
+        "tekst",
+        "knop",
         "constraint",
         "diagramverwijzing"
        ]
@@ -9222,6 +9246,12 @@
     },
     {
      "id": "invoegen"
+    },
+    {
+     "id": "tekst"
+    },
+    {
+     "id": "knop"
     },
     {
      "id": "notitie",
@@ -10886,7 +10916,10 @@
       "m3:leesvolgorde",
       "m3:superprofiel",
       "m3:hernoemdeTypen",
-      "m3:meerdereVoorkomens"
+      "m3:meerdereVoorkomens",
+      "m3:plaatsen",
+      "m3:lijnTekenen",
+      "m3:raster"
      ],
      "leden": [
       "elementDef",
@@ -10925,6 +10958,7 @@
       "m3:sleeptInhoudMee",
       "m3:meerdereVoorkomens",
       "m3:kort",
+      "m3:knopLabel",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",
@@ -10933,6 +10967,8 @@
       "m3:containerVoor",
       "m3:afbakeningVoor",
       "m3:overbrugt",
+      "m3:vanDiagram",
+      "m3:acties",
       "m3:randElement",
       "m3:gedragsVerwijzing",
       "m3:uitwerking",
@@ -11097,6 +11133,7 @@
       "m3:sleeptInhoudMee",
       "m3:meerdereVoorkomens",
       "m3:kort",
+      "m3:knopLabel",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",
@@ -11105,6 +11142,8 @@
       "m3:containerVoor",
       "m3:afbakeningVoor",
       "m3:overbrugt",
+      "m3:vanDiagram",
+      "m3:acties",
       "m3:randElement",
       "m3:gedragsVerwijzing",
       "m3:uitwerking",

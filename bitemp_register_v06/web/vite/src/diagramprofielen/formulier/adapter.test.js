@@ -176,3 +176,46 @@ test("round-trip: stap, invoegen, key/verplicht/elementId, getypte conditie, cod
   assert.equal(terug.meta.code, "gpk-aanvragen");
   assert.strictEqual(terug.layout.elementen[0].elementen[1].conditie.waarde, true, "vinkje blijft boolean");
 });
+
+// ── Taakformulieren (09-12) ──────────────────────────────────────────────
+const taak = {
+  type: "formulier",
+  soort: "taak",
+  elementen: [
+    { type: "tekst", tekst: "## Beoordeel het advies\nAdvies van {{dossier:/advies/auteur}}.", soort: "instructie", key: "uitleg" },
+    { type: "veld", bron: "proces", bronPad: "behandelaar", key: "behandelaar", verborgen: true, afleiding: { soort: "huidigeGebruiker" } },
+    { type: "groep", label: "Advies", elementen: [
+      { type: "veld", bron: "dossier", bronPad: "/advies/antwoord", key: "antwoord", label: "Antwoord", verplicht: true, leesUit: "dossier:/adviesvraag/concept" },
+      // Later gebonden: het veldpad en het elementId komen erbij, de sleutel blijft.
+      { type: "veld", veld: "Zaak.advies.datum", elementId: "Zaak_Advies", bron: "dossier", bronPad: "/advies/datum", key: "datum", afleiding: { soort: "datumPlus", dagen: 3 } },
+    ] },
+    { type: "knop", label: "Advies geven", actie: "indienen", key: "geef" },
+    { type: "knop", label: "Terug naar aanvrager", actie: "terugsturen", component: "eigen" },
+  ],
+};
+
+test("taakformulier: round-trip van soort, bron, leesUit, verborgen, afleiding, tekst en knop", () => {
+  const m = layoutNaarFormulierModel(taak, { naam: "Advies beoordelen", code: "advies-beoordelen" });
+  const els = Object.values(m.elements);
+  const wortel = els.find((e) => e.elementType === "formulier");
+  assert.equal(wortel.data.soort, "taak");
+  assert.equal(els.filter((e) => e.elementType === "knop").length, 2);
+  const tekst = els.find((e) => e.elementType === "tekst");
+  assert.equal(tekst.naam, "Beoordeel het advies", "de eerste regel is de titel van het vak");
+  const verborgen = wortel.compartimenten[0].velden[0];
+  assert.equal(verborgen.naam, "behandelaar", "zonder label of veldpad heet het veld naar zijn pad");
+  assert.equal(typeof verborgen.data.afleiding, "string", "node-data zijn strings");
+  assert.deepEqual(formulierModelNaarLayout(m).layout, taak);
+});
+
+test("taakformulier: het profiel kent de nieuwe typen en eigenschappen", async () => {
+  const { formulierDiagramType } = await import("./index.js");
+  const typen = formulierDiagramType.elementTypes.map((t) => t.id);
+  assert.ok(typen.includes("tekst") && typen.includes("knop"));
+  const bevat = formulierDiagramType.elementTypes.find((t) => t.id === "bevat");
+  assert.ok(bevat.doel.elementTypes.includes("tekst") && bevat.doel.elementTypes.includes("knop"));
+  assert.ok(!bevat.bron.elementTypes.includes("tekst"), "een tekstblok is een blad");
+  const veld = formulierDiagramType.fieldTypes[0].properties;
+  for (const k of ["bron", "bronPad", "leesUit", "verborgen", "afleiding"]) assert.ok(veld.some((p) => p.key === k), k);
+  assert.ok(!veld.find((p) => p.key === "veld").verplicht, "het veldpad is niet meer hard verplicht");
+});

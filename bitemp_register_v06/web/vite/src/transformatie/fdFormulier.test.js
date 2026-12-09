@@ -106,3 +106,19 @@ test("via het formulier-profiel (zoals in het project): FD → model → FD → 
   assert.deepEqual(terug.diagnostics, []);
   assert.deepEqual(terug.stappen, zonderToelichting(formulier.stappen));
 });
+
+test("taakformulier (09-12): de keten naar het e-dienstformulier slaat het over, met een melding", () => {
+  const r = fdNaarStappen({ type: "formulier", soort: "taak", elementen: [{ type: "veld", bron: "proces", bronPad: "x" }] }, { core, meta: { naam: "Advies beoordelen" } });
+  assert.deepEqual(r.stappen, []);
+  assert.deepEqual(r.diagnostics.map((d) => d.code), ["FD-TAAK"]);
+});
+
+test("gewoon formulier met een veld zonder binding of een tekstblok: overgeslagen, niet stuk", () => {
+  const r = fdNaarStappen({ type: "formulier", elementen: [
+    { type: "tekst", tekst: "Let op" },
+    { type: "veld", bron: "dossier", bronPad: "/a/b", key: "ab" },
+    { type: "knop", label: "Verstuur" },
+  ] }, { core, meta: { code: "f" } });
+  assert.deepEqual(r.stappen[0].velden, []);
+  assert.deepEqual(r.diagnostics.map((d) => d.code).sort(), ["FD-BRON", "FD-ELEMENT", "FD-ELEMENT"]);
+});

@@ -19,6 +19,8 @@
  * blijft (instellingen van het doel, Open Formulieren): naam, inloggen, registratie.
  */
 
+import { isTaakformulier, adresVanVeld } from "../shared/formulierBron.js";
+
 /** Vorm in de FD ↔ component in de e-dienst (alleen waar de e-dienst een vorm noemt). */
 const VORM_NAAR_COMPONENT = { bestand: "file", "text-area": "textarea", "radio-group": "radio", combobox: "select" };
 const COMPONENT_NAAR_VORM = Object.fromEntries(Object.entries(VORM_NAAR_COMPONENT).map(([v, c]) => [c, v]));
@@ -67,6 +69,11 @@ export function fdNaarStappen(layout, { core, meta = {} }) {
   const meld = (severity, code, message, sourceId = null) => diagnostics.push({ severity, code, message, sourceId, path: null });
   const idx = modelIndex(core);
   if (layout?.type !== "formulier") throw new Error("FD: de wortel is geen formulier");
+  // Een taakformulier (behandelaar) is geen formulier van een dienst: geen stappen, wel een melding.
+  if (isTaakformulier(layout)) {
+    meld("error", "FD-TAAK", `"${meta.naam || meta.code || "Formulier"}" is een taakformulier; een dienst vraagt een formulier voor de invuller`);
+    return { stappen: [], diagnostics };
+  }
   const wortel = kinderen(layout);
   if (wortel.some((k) => k?.type === "invoegen") ) throw new Error("FD: los `invoegen` eerst op (losInvoegingenOp)");
   const stappenEl = wortel.filter((k) => k?.type === "stap");
@@ -80,6 +87,9 @@ export function fdNaarStappen(layout, { core, meta = {} }) {
   const loop = (el, stapIndex, toonAls, lijst) => {
     if (!el) return;
     if (el.type === "veld") {
+      // Een veld dat niet aan het model bindt (dossier, proces) kan de dienst niet registreren.
+      if (el.bron && !el.veld) return meld("warning", "FD-BRON", `Vraag ${el.key || adresVanVeld(el)} bindt niet aan het model (${el.bron}); overgeslagen`);
+      if (el.verborgen) return meld("warning", "FD-VERBORGEN", `Verborgen veld ${el.key || el.veld} kent het e-dienstformulier niet; overgeslagen`, el.veld);
       if (lijst && el.vasteWaarde !== undefined) return; // vaste rij-waarde: die zet de registratie (e-dienst)
       if (el.vasteWaarde !== undefined) return meld("warning", "FD-VAST", `Vaste waarde op ${el.veld} hoort in de registratie van de e-dienst; overgeslagen`, el.veld);
       const veldnaam = laatste(el.veld);

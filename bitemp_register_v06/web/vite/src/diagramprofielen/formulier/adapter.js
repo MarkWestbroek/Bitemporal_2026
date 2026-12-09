@@ -13,7 +13,7 @@
 import { FORMULIER_ID } from "./index.js";
 import { korteConditie } from "../../shared/formulierConditie.js";
 
-const CONTAINER_TYPES = new Set(["formulier", "stap", "groep", "rij", "lijst", "conditioneel", "invoegen"]);
+const CONTAINER_TYPES = new Set(["formulier", "stap", "groep", "rij", "lijst", "conditioneel", "invoegen", "tekst", "knop"]);
 
 /**
  * Per layout-type de eigenschappen die het profiel zelf kent. De rest (bv. `uitleg`,
@@ -21,15 +21,31 @@ const CONTAINER_TYPES = new Set(["formulier", "stap", "groep", "rij", "lijst", "
  * terugweg ongeschonden weer uit (10-11). Sleutels met `_` (interne id's van de editor) niet.
  */
 const BEKEND = {
-  veld: ["type", "veld", "key", "label", "beschrijving", "verplicht", "elementId", "breedte", "widget", "vorm", "vormConfig", "readonly", "vasteWaarde", "kopieerNaar", "nieuwFormulier"],
-  formulier: ["type", "elementen"],
+  veld: ["type", "veld", "key", "label", "beschrijving", "verplicht", "elementId", "breedte", "widget", "vorm", "vormConfig", "readonly", "vasteWaarde", "kopieerNaar", "nieuwFormulier", "bron", "bronPad", "leesUit", "verborgen", "afleiding"],
+  formulier: ["type", "soort", "elementen"],
   stap: ["type", "key", "label", "beschrijving", "elementen"],
   groep: ["type", "label", "context", "vorm", "vormConfig", "elementen"],
   rij: ["type", "richting", "elementen"],
   lijst: ["type", "bron", "label", "widget", "vorm", "vormConfig", "min", "max", "elementen"],
   conditioneel: ["type", "conditie", "als", "dan"],
   invoegen: ["type", "formulier"],
+  tekst: ["type", "tekst", "soort", "key"],
+  knop: ["type", "label", "actie", "key"],
 };
+
+/** Een object (bv. de afleiding) als JSON-tekst in de data; een tekst blijft zoals hij is. */
+const alsJson = (w) => (typeof w === "string" ? w : JSON.stringify(w));
+/** En terug: ongeldige JSON niet weggooien. */
+function uitJson(w) {
+  try { return JSON.parse(w); } catch { return w; }
+}
+
+/** De eerste regel van een tekstblok, kort, voor de titel van het vak. */
+function korteTekst(tekst) {
+  const regel = String(tekst || "").split("\n").find((r) => r.trim()) || "";
+  const kaal = regel.replace(/^[#>*\-\s]+/, "").trim();
+  return kaal.length > 40 ? `${kaal.slice(0, 39)}…` : kaal;
+}
 
 function overigData(el) {
   const bekend = new Set(BEKEND[el.type] || ["type"]);
@@ -78,6 +94,8 @@ function containerNaam(el, meta) {
     case "rij": return el.richting === "kolom" ? "Kolom" : "Rij";
     case "lijst": return el.label || el.bron || "Lijst";
     case "invoegen": return el.formulier ? `invoegen: ${el.formulier}` : "Invoegen";
+    case "tekst": return korteTekst(el.tekst) || "Tekst";
+    case "knop": return el.label || "Knop";
     case "conditioneel": {
       const c = el.conditie;
       // Korte kop (10-11): "als eerdereKaart = ja", niet het hele veldpad. De conditie zelf staat in de data.
@@ -115,10 +133,13 @@ function containerData(el, meta) {
       return {
         ...(meta?.code ? { code: meta.code } : {}),
         ...(meta?.doeltype ? { doeltype: meta.doeltype } : {}),
+        ...(el.soort ? { soort: el.soort } : {}),
         ...(meta?.status ? { status: meta.status } : {}),
         ...(meta?.isStandaard ? { isStandaard: true } : {}),
         ...(meta?.definitieVersie ? { definitieVersie: meta.definitieVersie } : {}),
       };
+    case "tekst": return { tekst: el.tekst || "", ...(el.soort ? { soort: el.soort } : {}), ...(el.key ? { key: el.key } : {}) };
+    case "knop": return { ...(el.actie ? { actie: el.actie } : {}), ...(el.key ? { key: el.key } : {}) };
     case "stap": return { ...(el.key ? { key: el.key } : {}), ...(el.beschrijving ? { beschrijving: el.beschrijving } : {}) };
     case "groep": return { ...(el.context ? { context: el.context } : {}), ...vormData(el) };
     case "invoegen": return { formulier: el.formulier || "" };
@@ -136,10 +157,10 @@ function containerData(el, meta) {
 /** Layout-veld → compartiment-veld (fieldType "veld"). */
 function naarCompVeld(el, volgorde) {
   return {
-    naam: el.label || el.veld || "veld",
+    naam: el.label || el.veld || el.bronPad || "veld",
     fieldType: "veld",
     data: {
-      veld: el.veld || "",
+      ...(el.veld || !el.bron ? { veld: el.veld || "" } : {}),
       ...(el.key ? { key: el.key } : {}),
       ...(el.label ? { label: el.label } : {}),
       ...(el.beschrijving ? { beschrijving: el.beschrijving } : {}),
@@ -148,7 +169,12 @@ function naarCompVeld(el, volgorde) {
       ...(el.breedte ? { breedte: el.breedte } : {}),
       ...(el.widget ? { widget: el.widget } : {}),
       ...vormData(el),
+      ...(el.bron ? { bron: el.bron } : {}),
+      ...(el.bronPad ? { bronPad: el.bronPad } : {}),
+      ...(el.leesUit ? { leesUit: el.leesUit } : {}),
       ...(el.readonly ? { readonly: true } : {}),
+      ...(el.verborgen ? { verborgen: true } : {}),
+      ...(el.afleiding != null && el.afleiding !== "" ? { afleiding: alsJson(el.afleiding) } : {}),
       ...(el.vasteWaarde != null && el.vasteWaarde !== "" ? { vasteWaarde: String(el.vasteWaarde) } : {}),
       ...(el.kopieerNaar ? { kopieerNaar: el.kopieerNaar } : {}),
       ...(el.nieuwFormulier ? { nieuwFormulier: String(el.nieuwFormulier) } : {}),
@@ -270,7 +296,8 @@ export function formulierModelNaarLayout(coreState) {
       volgorde: volgordeVan(v.data?.volgorde, 1e6 + i),
       el: {
         type: "veld",
-        veld: v.data?.veld || "",
+        // Een veld met een bron mag zonder veldpad (taakformulier); anders blijft `veld` er altijd.
+        ...(v.data?.veld || !v.data?.bron ? { veld: v.data?.veld || "" } : {}),
         ...(v.data?.key ? { key: v.data.key } : {}),
         ...(v.data?.label ? { label: v.data.label } : {}),
         ...(v.data?.beschrijving ? { beschrijving: v.data.beschrijving } : {}),
@@ -279,7 +306,12 @@ export function formulierModelNaarLayout(coreState) {
         ...(v.data?.breedte ? { breedte: v.data.breedte } : {}),
         ...(v.data?.widget ? { widget: v.data.widget } : {}),
         ...vormUitData(v.data),
+        ...(v.data?.bron ? { bron: v.data.bron } : {}),
+        ...(v.data?.bronPad ? { bronPad: v.data.bronPad } : {}),
+        ...(v.data?.leesUit ? { leesUit: v.data.leesUit } : {}),
         ...(v.data?.readonly ? { readonly: true } : {}),
+        ...(v.data?.verborgen ? { verborgen: true } : {}),
+        ...(v.data?.afleiding != null && v.data.afleiding !== "" ? { afleiding: uitJson(v.data.afleiding) } : {}),
         ...(v.data?.vasteWaarde != null && v.data.vasteWaarde !== "" ? { vasteWaarde: v.data.vasteWaarde } : {}),
         ...(v.data?.kopieerNaar ? { kopieerNaar: v.data.kopieerNaar } : {}),
         ...(v.data?.nieuwFormulier ? { nieuwFormulier: v.data.nieuwFormulier } : {}),
@@ -301,7 +333,7 @@ export function formulierModelNaarLayout(coreState) {
   function layoutElementVan(el, d, kinderen) {
     switch (el.elementType) {
       case "formulier":
-        return { type: "formulier", elementen: kinderen };
+        return { type: "formulier", ...(d.soort ? { soort: d.soort } : {}), elementen: kinderen };
       case "stap":
         return {
           type: "stap",
@@ -312,6 +344,15 @@ export function formulierModelNaarLayout(coreState) {
         };
       case "invoegen":
         return { type: "invoegen", formulier: d.formulier || "" };
+      case "tekst":
+        return { type: "tekst", tekst: d.tekst || "", ...(d.soort ? { soort: d.soort } : {}), ...(d.key ? { key: d.key } : {}) };
+      case "knop":
+        return {
+          type: "knop",
+          ...(el.naam && el.naam !== "Knop" ? { label: el.naam } : {}),
+          ...(d.actie ? { actie: d.actie } : {}),
+          ...(d.key ? { key: d.key } : {}),
+        };
       case "groep":
         return {
           type: "groep",

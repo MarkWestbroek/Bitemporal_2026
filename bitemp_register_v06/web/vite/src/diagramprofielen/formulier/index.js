@@ -26,9 +26,20 @@
  *     (shared/formulierInvoegen.js);
  *   - `code` op het formulier; een conditiewaarde met een type (`conditieWaardeType`).
  * Wat het profiel niet kent, gaat via `overig` (JSON) ongeschonden mee in de round-trip.
+ *
+ * Taakformulieren (09-12, akkoord Mark; FORMULIERDEFINITIES.md §2.7): het formulier van een
+ * behandelaar in een proces. Allemaal optioneel; een bestaand formulier verandert niet.
+ *   - `soort` op het formulier: leeg of `taak`;
+ *   - veld: `bron` (leeg = het model, `dossier`, `proces`) met `bronPad`; het veldpad is dan niet
+ *     verplicht (binden aan het model blijft het doel: een dossierveld zonder binding waarschuwt);
+ *     `leesUit` (een adres, als het veld elders leest dan het schrijft), `verborgen`, en
+ *     `afleiding` (een vaste set, geen code; shared/formulierBron.js);
+ *   - `tekst`: een tekstblok (werkinstructie, waarschuwing), markdown met `{{adres}}`;
+ *   - `knop`: een knop met een eigen label en een actie.
  */
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { VORMEN } from "../../vormen/vormen.js";
+import { BRONNEN, AFLEIDINGEN } from "../../shared/formulierBron.js";
 
 export const FORMULIER_ID = "formulier";
 
@@ -54,7 +65,13 @@ const fieldTypes = [
     id: "veld",
     viewer: "naam-type",
     properties: [
-      { key: "veld", label: "veldpad", datatype: "string", verplicht: true },
+      // Niet meer hard verplicht (09-12): een veld met een bron (dossier, proces) mag zonder
+      // veldpad. De toets staat in formuliereditor/layoutModel.js (valideer).
+      { key: "veld", label: "veldpad (ENT.rol.veld; verplicht zonder bron)", datatype: "string" },
+      { key: "bron", label: "bron (leeg = het model)", datatype: "keuze",
+        opties: [{ waarde: "", label: "het model" }, ...BRONNEN.map((b) => ({ waarde: b, label: b }))] },
+      { key: "bronPad", label: "pad in het dossier, of naam van de procesvariabele", datatype: "string" },
+      { key: "leesUit", label: "lees uit (adres; leeg = waar het veld schrijft)", datatype: "string", placeholder: "dossier:/pad of proces:naam" },
       { key: "key", label: "sleutel (stabiel; standaard de veldnaam)", datatype: "string" },
       { key: "label", label: "label", datatype: "string" },
       { key: "beschrijving", label: "beschrijving (helptekst)", datatype: "tekst" },
@@ -64,6 +81,8 @@ const fieldTypes = [
       ...VORM_VELDEN,
       { key: "widget", label: "widget (verouderd; gebruik vorm)", datatype: "string" },
       { key: "readonly", label: "alleen-lezen", datatype: "boolean" },
+      { key: "verborgen", label: "verborgen (draagt een waarde mee, niet getoond)", datatype: "boolean" },
+      { key: "afleiding", label: `afleiding (JSON; soort: ${Object.keys(AFLEIDINGEN).join(", ")})`, datatype: "tekst", placeholder: '{ "soort": "datumPlus", "dagen": 3 }' },
       { key: "vasteWaarde", label: "vaste waarde (niet getoond; in een lijst óók filter)", datatype: "string" },
       { key: "kopieerNaar", label: "kopieer naar (vol pad)", datatype: "string" },
       { key: "nieuwFormulier", label: "nieuw-formulier (FD-id, relatie naar ENT)", datatype: "string" },
@@ -74,8 +93,8 @@ const fieldTypes = [
 
 /** Containertypes die kinderen (containers) mogen bevatten via `bevat`. */
 const CONTAINERS = ["formulier", "stap", "groep", "rij", "lijst", "conditioneel"];
-/** Wat een `bevat` mag aanwijzen: de containers (behalve de wortel) en `invoegen` (een blad). */
-const BEVATBAAR = [...CONTAINERS.filter((t) => t !== "formulier"), "invoegen"];
+/** Wat een `bevat` mag aanwijzen: de containers (behalve de wortel) en de bladen. */
+const BEVATBAAR = [...CONTAINERS.filter((t) => t !== "formulier"), "invoegen", "tekst", "knop"];
 
 /** @type {import("../../diagramcore/types/schema.js").ElementType[]} */
 const elementTypes = [
@@ -88,6 +107,8 @@ const elementTypes = [
     properties: [
       { key: "code", label: "code (leesbare sleutel)", datatype: "string" },
       { key: "doeltype", label: "doeltype (ENT)", datatype: "string" },
+      { key: "soort", label: "soort", datatype: "keuze",
+        opties: [{ waarde: "", label: "formulier (invuller)" }, { waarde: "taak", label: "taakformulier (behandelaar)" }] },
       { key: "status", label: "status", datatype: "string" },
       { key: "isStandaard", label: "standaard", datatype: "boolean" },
       { key: "definitieVersie", label: "definitie-versie", datatype: "string" },
@@ -177,6 +198,39 @@ const elementTypes = [
     ],
   },
   {
+    // Een tekstblok in het formulier (09-12): werkinstructie, waarschuwing, samenvatting. Markdown;
+    // `{{adres}}` vult een waarde in (alleen een adres, geen expressie). Niet de notitie hieronder:
+    // die hoort bij het diagram, dit bij het formulier.
+    id: "tekst",
+    label: "Tekst",
+    kort: "TXT",
+    shape: "class-box",
+    kleur: "#fef9c3",
+    properties: [
+      { key: "tekst", label: "tekst (markdown, {{adres}} vult in)", datatype: "tekst" },
+      { key: "soort", label: "soort", datatype: "keuze",
+        opties: [{ waarde: "", label: "gewoon" }, { waarde: "instructie", label: "instructie" }, { waarde: "waarschuwing", label: "waarschuwing" }] },
+      { key: "key", label: "sleutel (stabiel)", datatype: "string" },
+      OVERIG_VELD,
+      KLEUR_VELD,
+    ],
+  },
+  {
+    // Een knop met een eigen label (09-12). `actie`: indienen (standaard), opslaan, of een eigen
+    // sleutel die het proces kent.
+    id: "knop",
+    label: "Knop",
+    kort: "KNP",
+    shape: "class-box",
+    kleur: "#dcfce7",
+    properties: [
+      { key: "actie", label: "actie (indienen, opslaan, of een eigen sleutel)", datatype: "string", placeholder: "indienen" },
+      { key: "key", label: "sleutel (stabiel)", datatype: "string" },
+      OVERIG_VELD,
+      KLEUR_VELD,
+    ],
+  },
+  {
     id: "notitie",
     label: "Notitie",
     kort: "NOT",
@@ -202,6 +256,8 @@ const elementTypes = [
 export const formulierDiagramType = {
   id: FORMULIER_ID,
   label: "Formulier",
+  // 1.1.0 (09-12): taakformulieren: soort, bron/bronPad/leesUit/verborgen/afleiding, tekst en knop.
+  versie: "1.1.0",
   style: "uml-klassiek",
   fieldTypes,
   elementTypes,
