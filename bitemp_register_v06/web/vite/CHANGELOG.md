@@ -41,6 +41,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
     `97-studio-plaatsen-met-klik`, `98-studio-lijn-tekenen-hoeken`.
 
 ### Opgelost
+- **Naamlabel van een randelement viel in de naam van zijn gastheer** (09-12, Mark, gemeld door AI-INRICHTEN).
+  Het buitenlabel stond altijd onder de vorm; bij een boundary event op de bovenrand van een taak ligt daar de taak
+  zelf. Het label van een randelement staat nu aan de buitenkant van de gastheer: boven bij de bovenrand, links of
+  rechts bij de zijranden, onder bij de onderrand. Op het canvas en in de tekenaar (SVG, render-API). Zie
+  `diagramcore/model/buitenlabel.js`; e2e `100-studio-buitenlabel-randelement.spec.js`.
+- **Nieuw element kwam naast de klik of de losplek terecht** (09-12, Mark, uit de test van M2-ELECTRONICA). De
+  motor legde een nieuw element om het punt met een vast vak (180 × 100 of 160 × 70); een kleine figuur (gateway,
+  aardesymbool) kwam daardoor ver ernaast. Nu rekent hij met de ondergrens van de vorm
+  (`diagramcore/canvas/plaatsMaat.js`), bij plaatsen met een klik, midden in beeld en bij een nieuw element aan het
+  eind van een lijn. `naPlaatsen` krijgt `klik` nu ook bij dat laatste (de losplek).
 - **Motor: nawerk op het tekenen van schakelingen** (09-12, uit de test van M2-ELECTRONICA). Handelingen van een
   elementtype (`acties`) reizen mee in het Profiel-ontwerp en het sidecar-project: `doe` is code op id
   (`<profiel>:<elementtype>.acties.<actie>`), zoals de hooks. `naPlaatsen` krijgt bij plaatsen met een klik ook

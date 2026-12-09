@@ -1507,6 +1507,10 @@ fase 2 een **bewerkbare sandbox**:
     label mee als deel van de vorm: een lijn aan de onderkant stopt onder het label
     (`onderLabel`); links, rechts en boven blijft de lijn op de vorm. Het canvas meet het label in
     de pagina, de tekenaar kent de hoogte zelf (`labelOnder`).
+    Een **randelement** (BPMN boundary event, pin) draagt zijn label aan de buitenkant van zijn
+    gastheer: boven bij de bovenrand, links of rechts bij de zijranden, onder bij de onderrand
+    (`diagramcore/model/buitenlabel.js`, canvas en tekenaar; 09-12). Onder de timer op de
+    bovenrand van een taak ligt de taak zelf, en het label viel in de taaknaam.
   - *Hoekig mét knikken* is EA's **Orthogonal - Square** (`diagramcore/canvas/haakseLijn.js`,
     gedeeld door canvas en tekenaar; plan `docs/plans/2026-12-06 Orthogonal Square …`):
     - De uiteinden worden niet bewaard maar uit de eerste/laatste knik afgeleid (`haakseRoute`):
@@ -1721,7 +1725,10 @@ fase 2 een **bewerkbare sandbox**:
     handelingen meereizen in het Profiel-ontwerp en het sidecar-project;
   - `DiagramType.plaatsen: "klik"` — een knop van **Maken** kiest het gereedschap,
     de volgende klik op het canvas bepaalt de plek (Esc breekt af); ook de knoppen
-    in de hint van een leeg diagram doen dat. `naPlaatsen` krijgt de klik als `klik`;
+    in de hint van een leeg diagram doen dat. `naPlaatsen` krijgt de klik als `klik`
+    (ook de losplek van een nieuw element aan het eind van een lijn). Het nieuwe
+    element komt met zijn midden op dat punt, gerekend met de ondergrens van zijn
+    vorm (`diagramcore/canvas/plaatsMaat.js`);
   - `ElementType.vanDiagram: "nietMetLijnen"` — Delete laat het voorkomen staan
     zolang er lijnen aan hangen, met een melding;
   - `DiagramType.lijnTekenen: "hoeken"` — klik op een aansluitpunt begint een lijn,

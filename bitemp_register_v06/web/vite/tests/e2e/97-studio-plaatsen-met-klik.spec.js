@@ -57,9 +57,10 @@ test("plaatsen met een klik: het element komt op de aangeklikte plek; Escape bre
   expect(log).toHaveLength(1);
   const pos = await inStore(page, P, "return store.getState().diagrams.d_p.nodes[0].position;");
   expect(log[0].positie).toEqual(pos);
-  // En de klik zelf: het midden van het standaardvak (180 × 100), los van het raster.
+  // En de klik zelf: het midden van het vak waarmee de motor plaatst, de ondergrens van de vorm
+  // (klasse: 180 × 56; plaatsMaat.js). De positie kan nog op het raster gezet zijn.
   expect(Math.abs(log[0].klik.x - (pos.x + 90))).toBeLessThanOrEqual(16);
-  expect(Math.abs(log[0].klik.y - (pos.y + 50))).toBeLessThanOrEqual(16);
+  expect(Math.abs(log[0].klik.y - (pos.y + 28))).toBeLessThanOrEqual(16);
 
   // Een volgende klik op het canvas plaatst niets meer.
   await page.mouse.click(klik.x + 300, klik.y);
