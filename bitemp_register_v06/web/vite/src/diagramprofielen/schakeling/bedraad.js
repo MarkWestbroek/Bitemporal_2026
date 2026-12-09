@@ -498,6 +498,41 @@ export function metLeggen(wijziging, { elements, diagrams }, diagramId, elementI
   return gelegd ? samen(wijziging, gelegd) : wijziging;
 }
 
+/**
+ * Alle draden van een diagram opnieuw leggen, vanaf een schone lei: de oude ligging (ook zelf
+ * getekende hoeken) vervalt. Korte netten eerst, aarde en voeding als laatste; zo krijgen de
+ * korte verbindingen de rechte weg en lopen de lange eromheen.
+ */
+export function legAlleDraden({ elements, diagrams }, diagramId) {
+  const d0 = diagramId ? diagrams[diagramId] : null;
+  if (!d0) return null;
+  const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter(isNet);
+  if (!netten.length) return null;
+  // De schone lei: geen knikken meer op de draden van dit diagram.
+  const lijnen = { ...(d0.lijnen || {}) };
+  for (const e of Object.values(elements)) {
+    if (e?.elementType !== "draad" || !lijnen[e.id]) continue;
+    const { knikken: _weg, ...rest } = lijnen[e.id];
+    if (Object.keys(rest).length) lijnen[e.id] = rest;
+    else delete lijnen[e.id];
+  }
+  const schoon = { ...d0, lijnen };
+  // De omvang van een net: de halve omtrek van het vlak om zijn pootjes.
+  const omvang = (net) => {
+    const p = Object.values(elements).filter((e) => e?.elementType === "draad" && e.target === net.id).map((e) => middenVan(schoon, elements, e.source)).filter(Boolean);
+    if (!p.length) return 0;
+    return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)) + Math.max(...p.map((q) => q.y)) - Math.min(...p.map((q) => q.y));
+  };
+  const volgorde = netten.map((net) => ({ net, rang: net.elementType === "net" ? 0 : 1, omvang: omvang(net) })).sort((a, b) => a.rang - b.rang || a.omvang - b.omvang);
+  let stand = { elements, diagrams: { ...diagrams, [d0.id]: schoon } };
+  for (const { net } of volgorde) {
+    const w = legDraden([net.id], stand, diagramId, { puntVrij: true });
+    if (w) stand = { elements, diagrams: { ...stand.diagrams, ...w.diagrammen } };
+  }
+  const uit = stand.diagrams[d0.id];
+  return JSON.stringify(uit) === JSON.stringify(d0) ? null : { zet: {}, wis: [], diagrammen: { [d0.id]: uit } };
+}
+
 /** Draden opnieuw leggen (handeling op een net of een onderdeel). Zie `legDraden`. */
 export function legDradenOpnieuw(element, stand, diagramId, nodeId = "") {
   return element ? legDraden([element.id], stand, diagramId, { nodeId, puntVrij: true }) : null;

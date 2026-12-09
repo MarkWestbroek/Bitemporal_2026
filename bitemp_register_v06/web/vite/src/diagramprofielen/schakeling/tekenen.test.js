@@ -10,7 +10,7 @@ import { createDiagramStore } from "../../diagramcore/model/createDiagramStore.j
 import { normaliseerErfenis, kopieVoorNormalisatie } from "../../diagramcore/types/erfenis.js";
 import { schakelingDiagramType } from "./descriptor.js";
 import { onderdeelMetDelen, volgendeReferentie, standaardSymbool, draaiOnderdeel } from "./plaats.js";
-import { verbindAansluiting, sluitAanOpLijn, voegNettenSamen, netVan, pasToe, legDradenOpnieuw, legDraden, labelErbij, volgendeNetnaam } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, voegNettenSamen, netVan, pasToe, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, volgendeNetnaam } from "./bedraad.js";
 import { netlijstVan, controleerPootje } from "./controle.js";
 import { routeTussen, puntOpRoute, knikNaarPunt } from "./route.js";
 import { dradenOpVoorkomen, splitsingen } from "./vormen.js";
@@ -530,4 +530,41 @@ test("naast het raster: een onderdeel en het punt van een net schuiven erop; een
   store.getState().patchDiagrammen({ zet: { [D]: { ...d, connectorVoorkomens: { ...(d.connectorVoorkomens || {}), [draad.id]: { bronNodeId: pootje(r1, 1), doelNodeId: net.id } } } } });
   assert.ok(pasToe(st(), legDraden([net.id], st(), D)));
   assert.equal(st().diagrams[D].connectorVoorkomens[draad.id].bronNodeId, pootje(r1, 2));
+});
+
+test("alle draden van een diagram opnieuw leggen: haaks, om de onderdelen heen, en daarna is er niets meer te doen", () => {
+  const { st, plaats, trek, pootje, store, netlijst } = tafel();
+  const u1 = plaats("ic", 200, 260);
+  const [c1, r1, r2] = [plaats("condensator", 210, 130), plaats("weerstand", 430, 300), plaats("weerstand", 60, 420)];
+  const [v, gnd] = [plaats("voeding", 400, 40, { naam: "+5V" }), plaats("aarde", 520, 330)];
+  trek(pootje(u1, 1), pootje(c1, 1));
+  trek(pootje(c1, 2), pootje(u1, 8));
+  trek(pootje(r1, 1), pootje(u1, 8));
+  trek(pootje(r1, 2), pootje(u1, 5));
+  trek(pootje(u1, 4), gnd);
+  trek(pootje(r2, 1), gnd);
+  trek(pootje(r2, 2), v);
+  // Gooi de ligging door elkaar: handwerk dwars door de chip.
+  const d0 = st().diagrams[D];
+  const draden = Object.values(st().elements).filter((e) => e.elementType === "draad");
+  store.getState().patchDiagrammen({ zet: { [D]: { ...d0, lijnen: Object.fromEntries(draden.map((e) => [e.id, { knikken: [{ x: 250, y: 300 }] }])) } } });
+  const lijst = netlijst();
+  assert.ok(pasToe(st(), legAlleDraden(st(), D)));
+  assert.deepEqual(netlijst(), lijst, "alleen weergave");
+  const d = st().diagrams[D];
+  const vlakken = d.nodes.filter((n) => n.size?.width > 10).map((n) => ({ x0: n.position.x, y0: n.position.y, x1: n.position.x + n.size.width, y1: n.position.y + n.size.height }));
+  for (const n of d.nodes) {
+    const net = st().elements[n.elementId];
+    if (!["net", "aarde", "voeding"].includes(net.elementType)) continue;
+    const maat = net.elementType === "net" ? { w: 8, h: 8 } : { w: 20, h: 24 };
+    for (const x of dradenOpVoorkomen({ element: net, diagram: d, elementen: st().elements, node: n, maat })) {
+      for (let i = 1; i < x.punten.length; i++) {
+        const [a, b] = [x.punten[i - 1], x.punten[i]];
+        assert.ok(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5, "haaks");
+        assert.equal(vlakken.some((k) => Math.max(a.x, b.x) > k.x0 && Math.min(a.x, b.x) < k.x1 && Math.max(a.y, b.y) > k.y0 && Math.min(a.y, b.y) < k.y1), false, "niet door een onderdeel");
+      }
+    }
+  }
+  assert.equal(legAlleDraden(st(), D), null, "nog een keer: er verandert niets");
+  assert.equal(legAlleDraden(st(), "bestaat-niet"), null);
 });
