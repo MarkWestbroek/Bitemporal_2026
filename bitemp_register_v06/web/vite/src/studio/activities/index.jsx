@@ -48,6 +48,7 @@ import simulatiemodelActivity from "./simulatiemodelActivity";
 import requirementsActivity from "./requirementsActivity";
 import adrActivity from "./adrActivity";
 import togafActivity from "./togafActivity";
+import schakelingActivity from "./schakelingActivity";
 import businessActivity from "./businessActivity";
 import xsdActivity from "./xsdActivity";
 import wsdlActivity from "./wsdlActivity";
@@ -137,6 +138,7 @@ registreerActiviteiten([
   archimateActivity, // "ArchiMate" — vier lagen, elf relaties (preview)
   archimate4Activity, // "ArchiMate 4" — 42 concepten, 3.2-typen als specialisatie, multipliciteit (preview)
   togafActivity, // "TOGAF" — Enterprise Metamodel; overeenkomst met ArchiMate als kruisverband (preview)
+  schakelingActivity, // "Schakeling" — elektronisch schema: onderdelen, pootjes, netten; import uit KiCad (preview)
   sequenceActivity, // "Sequence" — levenslijnen op het rand-primitief (preview)
   m3ProfielActivity, // "Profiel (M3)" — een profiel (M2) als model in het M3, voor het sidecar-project (PROF-1)
   transformatieProfielActivity, // "Transformatie" — het profiel (M2) waarin je een regelset schrijft (TRANS-1)

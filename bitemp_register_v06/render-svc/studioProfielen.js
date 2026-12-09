@@ -38,6 +38,7 @@ import { registreerCedar, CEDAR_ID } from "../web/vite/src/diagramprofielen/ceda
 import { registreerSequence, SEQUENCE_ID } from "../web/vite/src/diagramprofielen/sequence/index.js";
 import { registreerStateMachine, STATEMACHINE_ID } from "../web/vite/src/diagramprofielen/statemachine/index.js";
 import { registreerSysml, SYSML_ID } from "../web/vite/src/diagramprofielen/sysml/index.js";
+import { registreerSchakeling, SCHAKELING_ID } from "../web/vite/src/diagramprofielen/schakeling/index.js";
 import { registreerTogaf, TOGAF_ID } from "../web/vite/src/diagramprofielen/togaf/index.js";
 import { registreerToegangsregelProfiel, TOEGANGSREGEL_ID } from "../web/vite/src/diagramprofielen/toegangsregel/index.js";
 import { registreerTransformatieProfiel, TRANSFORMATIE_PROFIEL_ID } from "../web/vite/src/diagramprofielen/transformatie/index.js";
@@ -80,6 +81,7 @@ const PROFIELEN = [
   ["requirements05", registreerRequirements, requirementsDiagramType.id],
   ["adr05", registreerAdr, ADR_ID],
   ["sequence05", registreerSequence, SEQUENCE_ID],
+  ["schakeling05", registreerSchakeling, SCHAKELING_ID],
   ["shacl05", registreerShacl, SHACL_ID],
   ["cedar05", registreerCedar, CEDAR_ID],
   ["simulatiemodel05", registreerSimulatie, SIMULATIE_ID],

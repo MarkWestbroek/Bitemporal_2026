@@ -466,6 +466,15 @@ export const IconTogaf05 = (p) => (
   </svg>
 );
 
+/** Schakeling: weerstand tussen twee draden, met een stip en een aftakking naar aarde. */
+export const IconSchakeling05 = (p) => (
+  <svg {...base} {...p}>
+    <path d="M2 8h4M14 8h8M18 8v6M14.5 14h7M16 17h4M17.2 20h1.6" />
+    <rect x="6" y="5.5" width="8" height="5" rx="0.5" />
+    <circle cx="18" cy="8" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 /** Business (Eriksson-Penker): de proces-pijl. */
 export const IconBusiness05 = (p) => (
   <svg {...base} {...p}>

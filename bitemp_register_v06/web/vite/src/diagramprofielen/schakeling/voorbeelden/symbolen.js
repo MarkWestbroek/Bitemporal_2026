@@ -1,0 +1,214 @@
+// @ts-check
+/**
+ * voorbeelden/symbolen — een kleine bibliotheek van schemasymbolen voor schakelingen die we zelf
+ * tekenen (geen import). Eén stijl: de strakke Europese (weerstand als rechthoekje). Een tweede
+ * stijl (Amerikaans met zigzag, of met de hand getekend) is later een tweede bibliotheek.
+ *
+ * Maat: rastereenheden (1 = 10 px = 1,27 mm), y omlaag, oorsprong in het midden van het symbool.
+ * Elk symbool: het elementtype, de tekening (dezelfde primitieven als de KiCad-lezer geeft:
+ * lijn, rechthoek, cirkel, boog) en de pootjes: `[naam, nummer, x, y, dx, dy, lengte]` met
+ * (x, y) het aansluitpunt en (dx, dy) de richting naar het symbool toe.
+ */
+
+const lijn = (...punten) => ({ soort: "lijn", punten, vul: "geen" });
+const vlak = (vul, ...punten) => ({ soort: "lijn", punten, vul });
+const doos = (x0, y0, x1, y1, vul = "vlak") => ({ soort: "rechthoek", a: [x0, y0], b: [x1, y1], vul });
+const cirkel = (x, y, r, vul = "geen") => ({ soort: "cirkel", m: [x, y], r, vul });
+const boog = (a, m, b) => ({ soort: "boog", a, m, b, vul: "geen" });
+
+/** Een onderbroken lijn (rooster van een buis) van x0 naar x1 op hoogte y, in `n` streepjes. */
+function streepjes(x0, x1, y, n = 3) {
+  const stap = (x1 - x0) / (2 * n - 1);
+  return Array.from({ length: n }, (_, i) => lijn([x0 + 2 * i * stap, y], [x0 + (2 * i + 1) * stap, y]));
+}
+
+/** Een wikkeling: `n` boogjes van (x, y0) omlaag, bol naar `kant` (−1 links, 1 rechts). */
+function wikkeling(x, y0, n, kant) {
+  return Array.from({ length: n }, (_, i) => boog([x, y0 + i], [x + 0.5 * kant, y0 + i + 0.5], [x, y0 + i + 1]));
+}
+
+const PLUSJE = (x, y) => [lijn([x - 0.3, y], [x + 0.3, y]), lijn([x, y - 0.3], [x, y + 0.3])];
+
+/** Bipolaire transistor; `pnp` keert de pijl om. */
+function transistor(pnp) {
+  return {
+    type: "transistor",
+    vormen: [
+      cirkel(0.4, 0, 1.7, "vlak"),
+      lijn([-0.5, -1], [-0.5, 1]),
+      lijn([-0.5, -0.4], [1, -1.4]),
+      lijn([-0.5, 0.4], [1, 1.4]),
+      // De pijl op de emitter: van de basis af (npn) of ernaartoe (pnp).
+      pnp ? vlak("rand", [-0.5, 0.4], [0.15, 0.45], [-0.15, 1.0]) : vlak("rand", [1, 1.4], [0.35, 1.35], [0.65, 0.8]),
+    ],
+    pennen: [
+      ["B", "1", -3, 0, 1, 0, 2.5],
+      ["C", "2", 1, -3, 0, 1, 1.6],
+      ["E", "3", 1, 3, 0, -1, 1.6],
+    ],
+  };
+}
+
+/** De symbolen, op naam. */
+export const SYMBOLEN = {
+  weerstand: {
+    type: "weerstand",
+    uitwisselbaar: true,
+    vormen: [doos(-1.5, -0.6, 1.5, 0.6)],
+    pennen: [["1", "1", -3, 0, 1, 0, 1.5], ["2", "2", 3, 0, -1, 0, 1.5]],
+  },
+  potmeter: {
+    type: "potmeter",
+    vormen: [doos(-1.5, -0.6, 1.5, 0.6), vlak("rand", [0, -0.6], [-0.4, -1.3], [0.4, -1.3])],
+    pennen: [["1", "1", -3, 0, 1, 0, 1.5], ["2", "2", 3, 0, -1, 0, 1.5], ["loper", "3", 0, -3, 0, 1, 1.7]],
+  },
+  condensator: {
+    type: "condensator",
+    uitwisselbaar: true,
+    vormen: [lijn([-0.3, -1], [-0.3, 1]), lijn([0.3, -1], [0.3, 1])],
+    pennen: [["1", "1", -2, 0, 1, 0, 1.7], ["2", "2", 2, 0, -1, 0, 1.7]],
+  },
+  elco: {
+    type: "condensator",
+    vormen: [doos(-0.5, -1, -0.2, 1, "geen"), doos(0.2, -1, 0.5, 1, "rand"), ...PLUSJE(-1.1, -0.8)],
+    pennen: [["+", "1", -2, 0, 1, 0, 1.5], ["-", "2", 2, 0, -1, 0, 1.5]],
+  },
+  spoel: {
+    type: "spoel",
+    uitwisselbaar: true,
+    vormen: [0, 1, 2, 3].map((i) => boog([-2 + i, 0], [-1.5 + i, -0.5], [-1 + i, 0])),
+    pennen: [["1", "1", -3, 0, 1, 0, 1], ["2", "2", 3, 0, -1, 0, 1]],
+  },
+  diode: {
+    type: "diode",
+    vormen: [vlak("rand", [-0.8, -0.8], [-0.8, 0.8], [0.8, 0]), lijn([0.8, -0.8], [0.8, 0.8])],
+    pennen: [["A", "1", -2, 0, 1, 0, 1.2], ["K", "2", 2, 0, -1, 0, 1.2]],
+  },
+  zener: {
+    type: "diode",
+    vormen: [vlak("rand", [-0.8, -0.8], [-0.8, 0.8], [0.8, 0]), lijn([1.2, -0.8], [0.8, -0.8], [0.8, 0.8], [0.4, 0.8])],
+    pennen: [["A", "1", -2, 0, 1, 0, 1.2], ["K", "2", 2, 0, -1, 0, 1.2]],
+  },
+  led: {
+    type: "led",
+    vormen: [
+      vlak("rand", [-0.8, -0.8], [-0.8, 0.8], [0.8, 0]),
+      lijn([0.8, -0.8], [0.8, 0.8]),
+      lijn([0, -1.1], [0.7, -1.8]),
+      lijn([0.3, -1.8], [0.7, -1.8], [0.7, -1.4]),
+      lijn([0.8, -1.1], [1.5, -1.8]),
+      lijn([1.1, -1.8], [1.5, -1.8], [1.5, -1.4]),
+    ],
+    pennen: [["A", "1", -2, 0, 1, 0, 1.2], ["K", "2", 2, 0, -1, 0, 1.2]],
+  },
+  npn: transistor(false),
+  pnp: transistor(true),
+  opamp: {
+    type: "opamp",
+    vormen: [vlak("vlak", [-2, -3], [-2, 3], [3, 0]), lijn([-1.6, -2], [-0.8, -2]), lijn([-1.6, 2], [-0.8, 2]), lijn([-1.2, 1.6], [-1.2, 2.4])],
+    pennen: [["−", "2", -4, -2, 1, 0, 2], ["+", "3", -4, 2, 1, 0, 2], ["uit", "1", 5, 0, -1, 0, 2]],
+  },
+  regelaar: {
+    type: "regelaar",
+    toonNamen: true,
+    vormen: [doos(-3, -2, 3, 2)],
+    pennen: [["IN", "1", -5, 0, 1, 0, 2], ["UIT", "3", 5, 0, -1, 0, 2], ["GND", "2", 0, 4, 0, -1, 2]],
+  },
+  schakelaar: {
+    type: "schakelaar",
+    vormen: [cirkel(-1, 0, 0.2, "rand"), cirkel(1, 0, 0.2, "rand"), lijn([-1, 0], [0.9, -0.9])],
+    pennen: [["1", "1", -3, 0, 1, 0, 2], ["2", "2", 3, 0, -1, 0, 2]],
+  },
+  /** Aansluitpunt: waar het schema naar buiten gaat (ingang, uitgang). */
+  aansluiting: {
+    type: "stekker",
+    vormen: [cirkel(0, 0, 0.45, "vlak")],
+    pennen: [["1", "1", 2, 0, -1, 0, 1.55]],
+  },
+  batterij: {
+    type: "onderdeel",
+    vormen: [lijn([-1.2, -0.3], [1.2, -0.3]), doos(-0.6, 0.2, 0.6, 0.45, "rand"), ...PLUSJE(-1.2, -1.1)],
+    pennen: [["+", "1", 0, -2, 0, 1, 1.7], ["-", "2", 0, 2, 0, -1, 1.55]],
+  },
+  luidspreker: {
+    type: "onderdeel",
+    vormen: [doos(-0.6, -1, 0.2, 1), vlak("vlak", [0.2, -1], [1.6, -2.2], [1.6, 2.2], [0.2, 1])],
+    pennen: [["+", "1", -2, -1, 1, 0, 1.4], ["-", "2", -2, 1, 1, 0, 1.4]],
+  },
+  /** Transformator: primair links (P1, P2), secundair rechts (S1, S2). */
+  trafo: {
+    type: "trafo",
+    vormen: [...wikkeling(-1, -2, 4, 1), ...wikkeling(1, -2, 4, -1), lijn([-0.15, -2.1], [-0.15, 2.1]), lijn([0.15, -2.1], [0.15, 2.1])],
+    pennen: [["P1", "1", -3, -2, 1, 0, 2], ["P2", "2", -3, 2, 1, 0, 2], ["S1", "3", 3, -2, -1, 0, 2], ["S2", "4", 3, 2, -1, 0, 2]],
+  },
+  /** Transformator met middenaftakking op de secundaire (voor een dubbele gelijkrichter). */
+  trafoMidden: {
+    type: "trafo",
+    vormen: [...wikkeling(-1, -2, 4, 1), ...wikkeling(1, -2, 4, -1), lijn([-0.15, -2.1], [-0.15, 2.1]), lijn([0.15, -2.1], [0.15, 2.1])],
+    pennen: [["P1", "1", -3, -2, 1, 0, 2], ["P2", "2", -3, 2, 1, 0, 2], ["S1", "3", 3, -2, -1, 0, 2], ["M", "4", 3, 0, -1, 0, 2], ["S2", "5", 3, 2, -1, 0, 2]],
+  },
+  /** Triode (een helft van een ECC83): anode boven, rooster links, kathode onder. */
+  triode: {
+    type: "buis",
+    vormen: [cirkel(0, 0, 2.6, "vlak"), lijn([-1.2, -1.2], [1.2, -1.2]), ...streepjes(-1.6, 1.6, 0), lijn([-1, 1.5], [-1, 1.2], [1, 1.2], [1, 1.5])],
+    pennen: [["A", "1", 0, -4, 0, 1, 2.8], ["G", "2", -4, 0, 1, 0, 2.4], ["K", "3", 0, 4, 0, -1, 2.8]],
+  },
+  /** Pentode (EL34): stuurrooster links, schermrooster rechts; het keerrooster zit binnen aan de kathode. */
+  pentode: {
+    type: "buis",
+    vormen: [
+      cirkel(0, 0, 3.1, "vlak"),
+      lijn([-1.3, -1.9], [1.3, -1.9]),
+      ...streepjes(-1.6, 1.6, -1),
+      ...streepjes(-1.8, 1.8, 0),
+      ...streepjes(-1.8, 1.8, 1),
+      lijn([-1, 2.3], [-1, 2], [1, 2], [1, 2.3]),
+      // Keerrooster (g3) binnen in de buis aan de kathode.
+      lijn([1.6, -1], [2.1, -1], [2.1, 2], [1, 2]),
+    ],
+    pennen: [["A", "3", 0, -5, 0, 1, 3.1], ["G1", "5", -5, 1, 1, 0, 3.2], ["G2", "4", 5, 0, -1, 0, 3.2], ["K", "8", 0, 5, 0, -1, 3]],
+  },
+  /** Dubbele gelijkrichtbuis (GZ34): twee anoden boven, de kathode onder. */
+  gelijkrichtbuis: {
+    type: "buis",
+    vormen: [cirkel(0, 0, 3.1, "vlak"), lijn([-2, -1.2], [-0.4, -1.2]), lijn([0.4, -1.2], [2, -1.2]), lijn([-1.4, 1.5], [-1.4, 1.2], [1.4, 1.2], [1.4, 1.5])],
+    pennen: [["A1", "4", -1, -5, 0, 1, 3.8], ["A2", "6", 1, -5, 0, 1, 3.8], ["K", "8", 0, 5, 0, -1, 3.8]],
+  },
+};
+
+/**
+ * Een IC als doos met pootjes links en rechts (en eventueel boven en onder), elk
+ * `[naam, nummer]`; `null` laat een plek open. De namen staan in de doos.
+ * @param {string} type - elementtype (ic, opamp, …)
+ * @param {{links?: any[], rechts?: any[], boven?: any[], onder?: any[], breedte?: number}} p
+ */
+export function icSymbool(type, { links = [], rechts = [], boven = [], onder = [], breedte = 0 }) {
+  const rijen = Math.max(links.length, rechts.length, 1);
+  const kolommen = Math.max(boven.length, onder.length);
+  const h = rijen * 2;
+  const w = Math.max(breedte, 6, kolommen * 2 + 2);
+  const x0 = -w / 2;
+  const y0 = -h / 2;
+  const pennen = [];
+  links.forEach((p, i) => p && pennen.push([p[0], p[1], x0 - 2, y0 + 1 + i * 2, 1, 0, 2]));
+  rechts.forEach((p, i) => p && pennen.push([p[0], p[1], x0 + w + 2, y0 + 1 + i * 2, -1, 0, 2]));
+  const kolomX = (lijst, i) => -(lijst.length - 1) + i * 2;
+  boven.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(boven, i), y0 - 2, 0, 1, 2]));
+  onder.forEach((p, i) => p && pennen.push([p[0], p[1], kolomX(onder, i), y0 + h + 2, 0, -1, 2]));
+  return { type, toonNamen: true, toonNummers: true, vormen: [doos(x0, y0, x0 + w, y0 + h)], pennen };
+}
+
+/**
+ * Een subschakeling als blok: `poorten` per kant, elk een naam. De binnenkant is een eigen
+ * diagram (zie `poorten` in bouw.js).
+ * @param {{links?: string[], rechts?: string[], boven?: string[], onder?: string[], breedte?: number, hoogte?: number}} p
+ */
+export function blokSymbool({ links = [], rechts = [], boven = [], onder = [], breedte = 14, hoogte = 8 }) {
+  const pennen = [];
+  const plek = (lijst, i, lengte) => (lengte / (lijst.length + 1)) * (i + 1) - lengte / 2;
+  links.forEach((n, i) => pennen.push([n, n, -breedte / 2, Math.round(plek(links, i, hoogte)), 1, 0]));
+  rechts.forEach((n, i) => pennen.push([n, n, breedte / 2, Math.round(plek(rechts, i, hoogte)), -1, 0]));
+  boven.forEach((n, i) => pennen.push([n, n, Math.round(plek(boven, i, breedte)), -hoogte / 2, 0, 1]));
+  onder.forEach((n, i) => pennen.push([n, n, Math.round(plek(onder, i, breedte)), hoogte / 2, 0, -1]));
+  return { type: "subschakeling", blok: [breedte, hoogte], vormen: [], pennen };
+}

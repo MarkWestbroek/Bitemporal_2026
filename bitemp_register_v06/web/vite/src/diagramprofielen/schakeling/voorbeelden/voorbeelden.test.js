@@ -1,0 +1,152 @@
+// voorbeelden.test.js — de zelf getekende voorbeeldschakelingen: elk is een geldig model van het
+// profiel (geen losse pootjes, geen net met één draad), tekent zonder fouten, en heeft de
+// netlijst die bij de schakeling hoort.
+// Run: node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/voorbeelden/voorbeelden.test.js
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { normaliseerErfenis, kopieVoorNormalisatie } from "../../../diagramcore/types/erfenis.js";
+import { tekenDiagram, naarSvg } from "../../../diagramcore/tekenaar/index.js";
+import { schakelingDiagramType } from "../descriptor.js";
+import { controleerNet, controleerPootje, netlijstVan } from "../controle.js";
+import { VOORBEELDEN, RUBRIEKEN, voorbeeldModel } from "./schakelingen.js";
+import { bouwSchakeling, net, aarde, voeding } from "./bouw.js";
+import { SYMBOLEN, icSymbool } from "./symbolen.js";
+
+const dt = kopieVoorNormalisatie(schakelingDiagramType);
+assert.deepEqual(normaliseerErfenis(dt), []);
+const typen = new Map(dt.elementTypes.map((t) => [t.id, t]));
+const leden = (v, naamOfLid) => {
+  const netten = netlijstVan(v.elements);
+  return (netten.find((n) => n.naam === naamOfLid) || netten.find((n) => n.leden.includes(naamOfLid)))?.leden;
+};
+const vb = (id) => VOORBEELDEN.find((v) => v.id === id);
+
+test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een eigen nummer", () => {
+  for (const [naam, s] of Object.entries({ ...SYMBOLEN, ic: icSymbool("ic", { links: [["A", "1"]], rechts: [["B", "2"]] }) })) {
+    assert.ok(typen.has(s.type), `${naam}: type ${s.type}`);
+    const nummers = s.pennen.map((p) => p[1]);
+    assert.equal(new Set(nummers).size, nummers.length, naam);
+    assert.ok(s.pennen.length >= 1, naam);
+  }
+});
+
+test("vijftien voorbeelden in zeven rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 15);
+  assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
+  for (const v of VOORBEELDEN) {
+    const ctx = { elements: v.elements };
+    for (const e of Object.values(v.elements)) {
+      const et = typen.get(e.elementType);
+      assert.ok(et, `${v.id}: onbekend type ${e.elementType}`);
+      if (e.elementType === "pootje") assert.deepEqual(controleerPootje(e, ctx), [], `${v.id}: ${e.id}`);
+      if (["net", "aarde", "voeding"].includes(e.elementType)) assert.deepEqual(controleerNet(e, ctx), [], `${v.id}: ${e.id}`);
+      // Een draad loopt van een pootje naar een net.
+      if (e.elementType === "draad") {
+        assert.equal(v.elements[e.source]?.elementType, "pootje", e.id);
+        assert.ok(et.doel.elementTypes.includes(v.elements[e.target]?.elementType), e.id);
+      }
+    }
+    for (const d of [v.diagram, ...(v.binnen || [])]) {
+      const ids = new Set(d.nodes.map((n) => n.nodeId ?? n.elementId));
+      for (const n of d.nodes) assert.ok(v.elements[n.elementId], `${d.id}: ${n.elementId}`);
+      for (const [draad, paar] of Object.entries(d.connectorVoorkomens)) assert.ok(v.elements[draad] && ids.has(paar.bronNodeId) && ids.has(paar.doelNodeId), `${d.id}: ${draad}`);
+    }
+  }
+});
+
+test("elk voorbeeld tekent zonder fouten, met de namen en waarden in beeld", () => {
+  for (const v of VOORBEELDEN) {
+    let svg = "";
+    for (const d of [v.diagram, ...(v.binnen || [])]) {
+      const uit = tekenDiagram({ diagram: d, elements: v.elements, descriptor: dt, thema: "light", controleer: true });
+      assert.deepEqual(uit.fouten || [], [], d.id);
+      svg += naarSvg(uit.boom);
+    }
+    for (const e of Object.values(v.elements)) {
+      if (e.data?.symbool && e.naam) assert.ok(svg.includes(`>${e.naam}<`), `${v.id}: naam ${e.naam}`);
+    }
+  }
+});
+
+test("de netlijsten kloppen met de schakeling", () => {
+  // Spanningsdeler: het middelpunt verbindt beide weerstanden en de uitgang.
+  assert.deepEqual(leden(vb("spanningsdeler"), "R1:2"), ["R1:2", "R2:1", "UIT:1"]);
+  assert.deepEqual(leden(vb("spanningsdeler"), "GND"), ["R2:2"].sort());
+  // Transistorversterker: de basis hangt aan de deler en de ingangscondensator.
+  assert.deepEqual(leden(vb("transistorversterker"), "T1:1"), ["C1:2", "R1:2", "R2:1", "T1:1"]);
+  assert.deepEqual(leden(vb("transistorversterker"), "GND"), ["C3:2", "R2:2", "R4:2"]);
+  // Multivibrator: kruislings gekoppeld — de collector van de een via een condensator naar de basis van de ander.
+  assert.deepEqual(leden(vb("multivibrator"), "T2:1"), ["C1:2", "R2:2", "T2:1"]);
+  assert.deepEqual(leden(vb("multivibrator"), "T1:1"), ["C2:2", "R3:2", "T1:1"]);
+  assert.deepEqual(leden(vb("multivibrator"), "T1:2"), ["C1:1", "R1:2", "T1:2"]);
+  // Inverterende versterker: het virtuele aardpunt.
+  assert.deepEqual(leden(vb("opamp-inverterend"), "U1:2"), ["R1:2", "R2:1", "U1:2"]);
+  // Cascode: de kathode van de bovenste triode aan de anode van de onderste.
+  assert.deepEqual(leden(vb("cascode"), "V1b:3"), ["V1a:1", "V1b:3"]);
+  // EL34: anode naar de uitgangstrafo, schermrooster via R3 naar de hoogspanning.
+  assert.deepEqual(leden(vb("eindtrap-el34"), "V1:3"), ["TR1:2", "V1:3"]);
+  assert.deepEqual(leden(vb("eindtrap-el34"), "B+"), ["R3:2", "TR1:1"]);
+  // Buizenvoeding: beide anoden aan de trafo, de middenaftakking aan aarde.
+  assert.deepEqual(leden(vb("buizenvoeding"), "GND"), ["C1:2", "C2:2", "TR1:4"]);
+  assert.deepEqual(leden(vb("buizenvoeding"), "B+"), ["B+:1", "C2:1", "R1:2"]);
+  // 555: drempel en trigger aan elkaar, aan de condensator.
+  assert.deepEqual(leden(vb("ne555-astabiel"), "U1:2"), ["C1:1", "R2:2", "U1:2", "U1:6"]);
+  assert.deepEqual(leden(vb("ne555-astabiel"), "+9V"), ["R1:1", "U1:4", "U1:8"]);
+});
+
+test("gelijkwaardige pootjes: weerstand en gewone condensator wel, elco, diode en transistor niet", () => {
+  const v = vb("transistorversterker");
+  const groep = (ref) => Object.values(v.elements).filter((e) => e.elementType === "pootje" && e.data.randVan === `vb:transistorversterker:${ref}`).map((e) => e.data.uitwisselbaar);
+  assert.deepEqual(groep("R1"), ["a", "a"]);
+  assert.deepEqual(groep("C1"), ["a", "a"]);
+  assert.deepEqual(groep("C3"), [undefined, undefined]);
+  assert.deepEqual(groep("T1"), [undefined, undefined, undefined]);
+});
+
+test("de bouwer: draaien en spiegelen verplaatst de pootjes; fouten in de beschrijving worden gemeld", () => {
+  const pootje = (rot, spiegel) => {
+    const s = bouwSchakeling({ id: "t", naam: "t", onderdelen: [["T1", "npn", "", 10, 10, { rot, spiegel }], ["R1", "weerstand", "", 30, 30]], netten: [] });
+    const host = s.diagram.nodes.find((n) => n.elementId === "vb:t:T1");
+    const basis = s.diagram.nodes.find((n) => n.elementId === "vb:t:T1.1");
+    return [Math.round(host.position.x + basis.position.x + 3), Math.round(host.position.y + basis.position.y + 3)];
+  };
+  assert.deepEqual(pootje(0, false), [70, 100], "basis links");
+  assert.deepEqual(pootje(0, true), [130, 100], "gespiegeld: basis rechts");
+  assert.deepEqual(pootje(90, false), [100, 70], "kwartslag: basis boven");
+  assert.deepEqual(pootje(180, false), [130, 100]);
+  const basis = { id: "t", naam: "t", onderdelen: [["R1", "weerstand", "1k", 10, 10], ["R2", "weerstand", "1k", 20, 10]] };
+  assert.throws(() => bouwSchakeling({ ...basis, netten: [net("", [15, 10], "R1.2", "R9.1")] }), /onbekend pootje R9.1/);
+  assert.throws(() => bouwSchakeling({ ...basis, netten: [aarde("R1.1"), voeding("+5V", "R1.1")] }), /hangt al aan een net/);
+  assert.throws(() => bouwSchakeling({ ...basis, onderdelen: [["R1", "zoemer", "", 0, 0]], netten: [] }), /onbekend symbool/);
+});
+
+test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden buiten en binnen", () => {
+  const v = vb("buizenversterker");
+  assert.equal(v.binnen.length, 3);
+  const blokken = Object.values(v.elements).filter((e) => e.elementType === "subschakeling");
+  assert.deepEqual(blokken.map((b) => b.naam), ["Voorversterker", "Eindtrap", "Voeding"]);
+  // Elk blok wijst naar zijn binnendiagram.
+  for (const b of blokken) assert.ok(v.binnen.some((d) => d.id === b.data.gedragDiagramId), b.naam);
+  // De poort UIT van de voorversterker staat buiten op het blok en binnen los op het diagram.
+  const uit = "vb:buizenversterker:Voorversterker.UIT";
+  assert.ok(v.diagram.nodes.some((n) => n.elementId === uit));
+  assert.ok(v.binnen[0].nodes.some((n) => n.elementId === uit));
+  assert.ok(v.elements[`${uit}:d`] && v.elements[`${uit}:in`], "een draad buiten en een draad binnen");
+  // De netlijst loopt door de blokken heen: de koppelcondensator van de voorversterker hangt aan
+  // die van de eindtrap, en alle trappen hangen aan dezelfde B+ en dezelfde aarde.
+  assert.deepEqual(leden(v, "C3:2"), ["C11:1", "C3:2"]);
+  assert.deepEqual(leden(v, "B+"), ["C22:1", "R13:2", "R1:1", "R21:2", "TR11:1"].sort());
+  assert.deepEqual(leden(v, "GND"), ["C12:2", "C21:2", "C22:2", "C2:2", "R11:2", "R12:2", "R2:2", "R3:2", "TR21:4"].sort());
+  assert.equal(Object.values(v.elements).filter((e) => e.elementType === "aarde").length, 1, "één aarde voor het hele toestel");
+});
+
+test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
+  const m = voorbeeldModel();
+  assert.equal(Object.keys(m.diagrams).length, 18);
+  assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 18);
+  // Geen botsende id's tussen de voorbeelden.
+  assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
+});
