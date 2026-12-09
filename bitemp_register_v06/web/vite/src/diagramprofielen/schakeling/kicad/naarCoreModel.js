@@ -347,7 +347,10 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
   const netId = new Map();
   const gebruikt = new Set();
   for (const net of schema.netten) {
-    let id = `${pre}:net:${net.naam ? net.naam.replace(/\s+/g, "_") : `n${net.nr + 1}`}`;
+    // Een net zonder naam heet naar zijn eerste pootje: dat blijft hetzelfde als er elders in het
+    // schema iets verandert (bij opnieuw importeren is het id de identiteit, zie bijwerken.js).
+    const eerste = net.leden.map((l) => `${l.ref}.${l.pen}`).sort()[0];
+    let id = `${pre}:net:${net.naam ? net.naam.replace(/\s+/g, "_") : `~${eerste}`}`;
     while (gebruikt.has(id)) id += "'";
     gebruikt.add(id);
     netId.set(net, id);
@@ -510,7 +513,7 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
     diagramTypeId: SCHAKELING_ID,
     elements,
     diagrams,
-    meta: { bronFormaat: "kicad_sch", bron: schema.bestandsnaam, diagnostics },
+    meta: { bronFormaat: "kicad_sch", bron: schema.bestandsnaam, prefix: pre, diagnostics },
     diagnostics,
     stats: { bladen: schema.bladen.length, onderdelen: schema.aantalOnderdelen, pootjes: tel("pootje"), netten: schema.netten.length, draden: tel("draad") },
   };

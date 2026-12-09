@@ -142,7 +142,13 @@ via de MCP een schema bijwerkt.
   naar rechts, voeding boven, aarde onder, draden haaks). Zonder opstelling is een schema uit een
   plan een hoop door elkaar.
 
-### F. KiCad als tekentafel (klein, kan direct)
+### F. KiCad als tekentafel (gebouwd 09-12)
+
+> **Stand:** gebouwd in `diagramprofielen/schakeling/kicad/bijwerken.js`, met de algemene
+> samenvoeging van de EA-lezer (`ea/vergelijkImport.js`). De Studio herkent een schema dat al in
+> het model staat en vraagt: bijwerken (en weghalen wat verdween), bijwerken zonder weghalen, of
+> als kopie ernaast. Nog niet: het script `importeer-kicad.mjs` rechtstreeks naar een
+> serverproject laten bijwerken (zoals `importeer-qea`), nodig voor schema's met meer bladen.
 
 *Wat je doet:* je tekent of wijzigt in KiCad en importeert opnieuw; het project wordt bijgewerkt
 in plaats van verdubbeld.
@@ -158,6 +164,20 @@ Een symbool wordt een element in een bibliotheekproject (het symbool is het type
 de instantie); eigen symbolen teken je dan in de Studio, en een tweede tekenstijl (Amerikaans, of
 met de hand getekend) is een tweede bibliotheek. Dit raakt de centrale projecten en het
 weergaveproject en is een eigen plan waard.
+
+## 3a. Besluiten van Mark (09-12)
+
+- Begonnen met F (gebouwd). Daarna A en B: OMNIUM-UI bouwt de aanvullingen op de motor, met de
+  instructie in `2026-12-09 Schakeling — instructie OMNIUM-UI, plaatsen met delen en loslaten op
+  een lijn.md`. Bij het uitwerken bleek B voor pootje → pootje en pootje → net al zonder motorwerk
+  te kunnen (de hook `naVerbinden`, zoals bij een sequence-bericht); de motor hoeft alleen het
+  plaatsen met delen en het loslaten op een lijn te leren.
+- De vaste pootjes van een onderdeel komen als code in het profiel (sneller); als gegevens in
+  het M3 kan later.
+- De relatie heet **aansluiting** (het id blijft `draad`); **draad** is het woord voor wat je
+  tekent: een net met zijn aansluitingen. Profiel 1.1.0.
+- Een plaatje aan de assistent geven (voor stap E) bestaat nog niet; OMNIUM-UI heeft Mark
+  geantwoord, er is geen besluit om het te bouwen.
 
 ## 4. Volgorde en omvang
 

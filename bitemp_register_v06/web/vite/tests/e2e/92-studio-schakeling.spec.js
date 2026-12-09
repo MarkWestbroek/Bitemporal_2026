@@ -54,3 +54,34 @@ test("een buizenschakeling: de cascode met de ECC84", async ({ page }) => {
   await expect(page.locator('.react-flow__node[data-id="vb:cascode:V1b"]')).toContainText("½ ECC84");
   await page.screenshot({ path: test.info().outputPath("schakeling-cascode.png") });
 });
+
+// KiCad als tekentafel (09-12): hetzelfde schema opnieuw importeren werkt het model bij in
+// plaats van het te verdubbelen. Het bestand is het eigen voorbeeld van de tests.
+test("een KiCad-schema opnieuw importeren werkt het model bij", async ({ page }) => {
+  const { VOORBEELD_HOOFD } = await import("../../src/diagramprofielen/schakeling/kicad/voorbeeld.js");
+  const importeer = async (tekst) => {
+    const kiezer = page.waitForEvent("filechooser");
+    await page.evaluate((pad) => window.__e2eModules[pad].menuBus.emit("sch05:import-bestand"), MENUBUS);
+    await (await kiezer).setFiles({ name: "voorbeeld.kicad_sch", mimeType: "text/plain", buffer: Buffer.from(tekst, "utf8") });
+  };
+  const r4 = () =>
+    page.evaluate((pad) => Object.values(window.__e2eModules[pad].getProfieltype("schakeling05").useStore.getState().elements).filter((e) => e.naam === "R4").map((e) => e.data.waarde), REGISTER);
+
+  await openStudio(page);
+  // Het import-menu luistert pas als een diagram van het profiel open is.
+  await toon(page, "led");
+  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 20_000 });
+
+  // Eerste keer: het schema staat er nog niet in, dus de gewone vraag (toevoegen of vervangen).
+  await importeer(VOORBEELD_HOOFD);
+  await page.locator(".studio-dialoog").getByRole("button", { name: "Importeer" }).click();
+  await expect.poll(r4).toEqual(["10k"]);
+
+  // Tweede keer, met een andere waarde: de Studio herkent het schema en werkt bij.
+  await importeer(VOORBEELD_HOOFD.replace('"10k"', '"22k"'));
+  const dialoog = page.locator(".studio-dialoog");
+  await expect(dialoog).toContainText("staat al in het model");
+  await dialoog.getByRole("button", { name: "Importeer" }).click();
+  await expect.poll(r4).toEqual(["22k"]);
+  await expect(page.locator(".studio-dialoog")).toContainText("bijgewerkt");
+});
