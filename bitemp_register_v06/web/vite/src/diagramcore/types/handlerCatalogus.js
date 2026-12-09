@@ -76,6 +76,17 @@ registreerHandlerInfo("hook", "naVerbinden", {
   beschrijving:
     "Wordt aangeroepen zodra een verbinding op het canvas is getrokken: (connector, {s: store-state, diagramId, van, naar}) — van/naar = muispositie (flow-coördinaten) bij begin en eind van de sleep. Het profiel mag de verbinding afmaken — bv. een sequence-bericht van levenslijn naar levenslijn krijgt zijn punten op die hoogte.",
 });
+registreerHandlerInfo("hook", "naPlaatsen", {
+  naam: "Na plaatsen",
+  beschrijving:
+    "Wordt aangeroepen zodra een nieuw element op het canvas is gezet (taakbalk, of een sleep naar een lege plek): (element, {s: store-state, diagramId, positie}) — positie = de linkerbovenhoek op het diagram. Het elementtype mag het afmaken: delen erbij zetten (de pootjes van een onderdeel in een schakeling), het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één undo-stap met het plaatsen. Niet bij plakken, laden of een plan.",
+});
+registreerHandlerInfo("hook", "naVerbindenMetLijn", {
+  naam: "Na verbinden met een lijn",
+  plek: "DiagramType",
+  beschrijving:
+    "Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten. Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn.",
+});
 registreerHandlerInfo("hook", "magVerbinden", {
   naam: "Mag verbinden",
   beschrijving:

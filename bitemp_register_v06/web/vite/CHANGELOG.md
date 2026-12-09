@@ -7,6 +7,12 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Motor: twee hooks voor het tekenen van schakelingen** (09-12, Mark, via M2-ELECTRONICA). `naPlaatsen` op het
+  elementtype: een nieuw element op het canvas (taakbalk, of een sleep naar een lege plek) afmaken, bijvoorbeeld met
+  zijn delen, in één undo-stap met het plaatsen. `naVerbindenMetLijn` op het diagramtype: een verbindsleep die op een
+  lijn eindigt; het profiel sluit aan op wat die lijn voorstelt. Zonder de hooks verandert er niets. Zie
+  `diagramcore/types/handlerCatalogus.js`; e2e `93-studio-motor-hooks-plaatsen-lijn.spec.js`.
 
 ## [studio/v0.60.0] — 2026-12-09
 ### Toegevoegd
