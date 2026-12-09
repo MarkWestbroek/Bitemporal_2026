@@ -219,3 +219,25 @@ test("taakformulier: het profiel kent de nieuwe typen en eigenschappen", async (
   for (const k of ["bron", "bronPad", "leesUit", "verborgen", "afleiding"]) assert.ok(veld.some((p) => p.key === k), k);
   assert.ok(!veld.find((p) => p.key === "veld").verplicht, "het veldpad is niet meer hard verplicht");
 });
+
+test("twee formulieren in het model: het formulier van het actieve diagram gaat terug", () => {
+  const leeg = layoutNaarFormulierModel({ type: "formulier", elementen: [] }, { naam: "Formulier" });
+  const taak = layoutNaarFormulierModel({ type: "formulier", soort: "taak", elementen: [{ type: "knop", label: "Verstuur", actie: "indienen" }] }, { naam: "advies-geven" });
+  // Het tweede model naast het eerste, met eigen id's (zoals de import "toevoegen" doet).
+  const her = (id) => `imp_${id}`;
+  const elements = { ...leeg.elements };
+  for (const e of Object.values(taak.elements)) {
+    elements[her(e.id)] = { ...e, id: her(e.id), ...(e.source ? { source: her(e.source), target: her(e.target) } : {}) };
+  }
+  const [dLeeg] = Object.values(leeg.diagrams);
+  const [dTaak] = Object.values(taak.diagrams);
+  const diagrams = {
+    [dLeeg.id]: dLeeg,
+    imp_d: { ...dTaak, id: "imp_d", nodes: dTaak.nodes.map((n) => ({ ...n, id: her(n.id), elementId: her(n.elementId) })) },
+  };
+  assert.equal(formulierModelNaarLayout({ elements, diagrams, actiefDiagramId: "imp_d" }).meta.naam, "advies-geven");
+  assert.equal(formulierModelNaarLayout({ elements, diagrams, actiefDiagramId: "imp_d" }).layout.elementen.length, 1);
+  assert.equal(formulierModelNaarLayout({ elements, diagrams, actiefDiagramId: dLeeg.id }).meta.naam, "Formulier");
+  // Zonder actief diagram: het eerste, zoals voorheen.
+  assert.equal(formulierModelNaarLayout({ elements }).meta.naam, "Formulier");
+});
