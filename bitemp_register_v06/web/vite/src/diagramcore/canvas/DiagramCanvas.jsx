@@ -25,6 +25,8 @@
  *                        — uiteinde van een lijn elders aangehecht (§31.5)
  *   onMaakEnVerbind? — ({elementTypeId, positie, connectorType, bronId, bronHandle, omgekeerd}) => void
  *                        — magic link op het lege vlak: nieuw element + verbinding (§31.8)
+ *   onVerbindMetLijn? — ({bronId, connectorId, punt}) => void — een verbindsleep losgelaten op een
+ *                        lijn; alleen gezet als het profiel hooks.naVerbindenMetLijn heeft (09-12)
  *   onRandAanhechting? — (elementId, ouderId|null, {x,y}) => void — rand-element
  *                        aangehecht (positie relatief) of losgemaakt (absoluut)
  *   onNodeDoubleClick? — (element) => boolean|void — gedragsverwijzing openen (alleen
@@ -177,6 +179,7 @@ function CanvasBinnenkant({
   onKnikken,
   onHangConnectorOm,
   onMaakEnVerbind,
+  onVerbindMetLijn,
   onContainerDrop,
   onRandAanhechting,
   onNodeDoubleClick,
@@ -1481,6 +1484,18 @@ function CanvasBinnenkant({
           return;
         }
       }
+      // Losgelaten op een **lijn** (09-12, M3-hook naVerbindenMetLijn): alleen als het profiel
+      // er iets mee doet. Er ontstaat geen lijn naar een lijn; het profiel sluit de bron aan op
+      // wat die lijn is (schakeling: het net van de draad). `punt` = de losplek in flow-coördinaten.
+      if (onVerbindMetLijn && !doelNodeId && !toestand.fromNode.id.startsWith(ANKER_PREFIX)) {
+        const lijnId = onder?.closest?.(".react-flow__edge")?.getAttribute("data-id");
+        const connectorId = lijnId ? edges.find((e) => e.id === lijnId)?.data?.connectorId : null;
+        const bron = elementVanNode(toestand.fromNode.id);
+        if (connectorId && bron.element) {
+          onVerbindMetLijn({ bronId: bron.id, connectorId, punt: screenToFlowPosition({ x: punt.clientX, y: punt.clientY }) });
+          return;
+        }
+      }
       // Losgelaten op het **lege vlak** (§31.8): bied de elementtypen aan die
       // vanaf deze bron bereikbaar zijn; kiezen maakt het element op de
       // losplek én legt de verbinding.
@@ -1587,7 +1602,7 @@ function CanvasBinnenkant({
         ],
       });
     },
-    [bewerkbaar, omschrijf, elementVanNode, diagramType, verbindingsType, lookups, onVerbind, onMaakEnVerbind, screenToFlowPosition, elements, containerOpPunt, handleVoorOpslag, handleConnect]
+    [bewerkbaar, omschrijf, elementVanNode, diagramType, verbindingsType, lookups, onVerbind, onMaakEnVerbind, onVerbindMetLijn, edges, screenToFlowPosition, elements, containerOpPunt, handleVoorOpslag, handleConnect]
   );
 
   // ── Uiteinden lostrekken en elders aanhechten (§31.5) ─────────────────────

@@ -3747,6 +3747,20 @@
                   }
                 },
                 {
+                  "naam": "naPlaatsen",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Na plaatsen (op ElementType). Wordt aangeroepen zodra een nieuw element op het canvas is gezet (taakbalk, of een sleep naar een lege plek): (element, {s: store-state, diagramId, positie}) — positie = de linkerbovenhoek op het diagram. Het elementtype mag het afmaken: delen erbij zetten (de pootjes van een onderdeel in een schakeling), het element bijwerken (de volgende vrije naam) en de maat van het voorkomen zetten. In één undo-stap met het plaatsen. Niet bij plakken, laden of een plan."
+                  }
+                },
+                {
+                  "naam": "naVerbindenMetLijn",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Na verbinden met een lijn (op DiagramType). Wordt aangeroepen als een verbindsleep eindigt op een lijn in plaats van op een element: ({bronId, connectorId, punt}, {s: store-state, diagramId}) — punt = de losplek in flow-coördinaten. Het profiel sluit de bron aan op wat die lijn voorstelt (schakeling: het net van de draad, met een voorkomen op de losplek); er ontstaat geen lijn naar een lijn. Eén undo-stap. Zonder deze hook gebeurt er niets bij loslaten op een lijn."
+                  }
+                },
+                {
                   "naam": "magVerbinden",
                   "fieldType": "literal",
                   "data": {
@@ -4176,7 +4190,7 @@
             "doelRolNaam": "hooks",
             "doelKardinaliteit": "*",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en hierarchieParen (extra ouder→kind-paren voor de boom). Functies; NIET serialiseren. Zie handlerCatalogus.js."
+            "beschrijving": "Implementatie-domein, profielbreed: migreerModel (een bewaarde staat bijwerken naar de huidige profielvorm), nieuwElement (een element afmaken dat via een handeling binnenkomt, niet bij laden; puur-uml geheelDeel.js) en hierarchieParen (extra ouder→kind-paren voor de boom), naVerbindenMetLijn (({bronId, connectorId, punt}, {s, diagramId}): een verbindsleep die op een lijn eindigt; 09-12). …"
           }
         },
         "as__DiagramType__elementTypes": {
@@ -6149,7 +6163,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 324
+                "height": 356
               }
             },
             {
