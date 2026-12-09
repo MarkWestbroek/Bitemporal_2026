@@ -15,6 +15,7 @@ import {
   maakElement,
 } from "../../diagramprofielen/formulier/index.js";
 import { layoutNaarFormulierModel, formulierModelNaarLayout } from "../../diagramprofielen/formulier/adapter.js";
+import { importeerFormio } from "../../diagramprofielen/formulier/importFormio.js";
 import { serializeLayout } from "../../formuliereditor/layoutModel.js";
 import { bouwVeldInfoUitLayout } from "../../formuliereditor/schemaResolve.js";
 import { useFormulierEditorStore } from "../../formuliereditor/useFormulierEditorStore.js";
@@ -86,6 +87,13 @@ export default maakDiagramActiviteit({
       return [];
     },
     zetTerugLabel: "Zet terug naar formulier-editor…",
+    // Een taakformulier in form.io (GZAC/Valtimo) → taakformulier in dit profiel (sinds 09-12;
+    // FORMULIERDEFINITIES.md §2.8). Wat de layout niet kent, reist mee in `overig`.
+    importBestand: {
+      label: "Importeer form.io-formulier (.form.json)…",
+      accept: ".json",
+      verwerk: (tekst, bestandsnaam) => importeerFormio(tekst, bestandsnaam),
+    },
     zetTerugBevestiging:
       "Dit vervangt het formulier in de Formulieren-activiteit door dit diagram.\n" +
       "Controleer het daar (preview) en sla het daar op naar het register. Doorgaan?",
