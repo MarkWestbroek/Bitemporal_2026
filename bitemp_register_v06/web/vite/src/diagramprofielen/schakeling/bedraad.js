@@ -9,6 +9,7 @@
  *    sluit het andere daarop aan; hangen ze aan verschillende netten, dan worden die één net.
  *  - `sluitAanOpLijn`: een sleep is losgelaten op een draad (hook `naVerbindenMetLijn`): het
  *    pootje komt aan het net van die draad, met de aftakking op de losplek.
+ *  - `legDraden`: de draden van een net recht leggen (weergave; de meetkunde staat in route.js).
  *  - `legDradenOpnieuw`, `labelErbij`: handelingen in het rechtsklikmenu (motor: `acties`).
  *  - `voegNettenSamen`: twee netten worden één. Aarde en voeding winnen van een gewoon net, een
  *    naam wint van geen naam; twee verschillende namen gaan niet samen.
@@ -17,6 +18,7 @@
  * (`{zet, wis, diagrammen}`), of `null` als er niets te doen is. `pasToe` voert haar door.
  */
 import { NET_MAAT, AARDE_MAAT, VOEDING_MAAT, POOTJE_MAAT } from "./vormen.js";
+import { routeTussen, puntOpRoute, knikNaarPunt } from "./route.js";
 
 const NETSOORTEN = new Set(["net", "aarde", "voeding"]);
 const isNet = (el) => !!el && NETSOORTEN.has(el.elementType);
@@ -275,49 +277,135 @@ function dradenOp(elements, d, netId, vk) {
   return Object.values(elements).filter((e) => e?.elementType === "draad" && e.target === netId && (d.connectorVoorkomens?.[e.id] ? d.connectorVoorkomens[e.id].doelNodeId === idVan(vk) : voorkomens.length === 1));
 }
 
+/** De kant waar een pootje uit zijn onderdeel steekt (eenheidsvector), of null als dat niet te zeggen is. */
+function richtingVan(d, elements, pootjeId) {
+  const node = (d?.nodes || []).find((n) => n.elementId === pootjeId);
+  const gastheer = (d?.nodes || []).find((n) => n.elementId === elements[pootjeId]?.data?.randVan);
+  if (!node || !gastheer?.size) return null;
+  const c = { x: (node.position?.x || 0) + (node.size?.width ?? POOTJE_MAAT) / 2, y: (node.position?.y || 0) + (node.size?.height ?? POOTJE_MAAT) / 2 };
+  const kanten = [
+    [c.x, { x: -1, y: 0 }],
+    [gastheer.size.width - c.x, { x: 1, y: 0 }],
+    [c.y, { x: 0, y: -1 }],
+    [gastheer.size.height - c.y, { x: 0, y: 1 }],
+  ];
+  return kanten.reduce((beste, k) => (k[0] < beste[0] ? k : beste))[1];
+}
+
 /**
- * Draden opnieuw leggen (handeling, alleen weergave): de knikken van de draden gaan weg, zodat ze
- * zich opnieuw haaks leggen. Het model blijft wat het was.
+ * Leg de draden van één voorkomen van een net (alleen weergave; plan "Draden leggen").
  *
- *  - op een **net**: de draden die op dit voorkomen uitkomen. Een gewoon net met precies twee
- *    draden krijgt zijn punt weer op de hoek tussen de twee pootjes;
- *  - op een **onderdeel**: de draden van al zijn pootjes.
+ *  - Een gewoon net met precies twee draden is op het schema één draad van pootje naar pootje:
+ *    recht, een L of een Z. Het punt van het net schuift mee naar die draad (de hoek van de L).
+ *  - Anders ligt het punt vast (een stip, een symbool, een label, of `puntVast`: de gebruiker
+ *    heeft het zelf versleept): elke draad loopt er recht of met één hoek naartoe.
  *
- * @param {{id: string, elementType: string}} element - het net of het onderdeel
- * @param {string} [nodeId] - het voorkomen van het net waarop de handeling is gekozen
+ * @param {{id: string, elementType: string}} net
+ * @param {any} d - het diagram (de stand waarop gerekend wordt)
+ * @param {Record<string, any>} elements
+ * @param {string} [nodeId] - het voorkomen; zonder: het eerste
+ * @param {{puntVast?: boolean}} [opties]
+ * @returns {any|null} het diagram met de nieuwe ligging, of null als er niets verandert
  */
-export function legDradenOpnieuw(element, { elements, diagrams }, diagramId, nodeId = "") {
-  const d = diagramId ? diagrams[diagramId] : null;
-  if (!element || !d) return null;
-  const lijnen = { ...(d.lijnen || {}) };
-  let nodes = d.nodes;
-  let gewijzigd = false;
-  const zonderKnikken = (id) => {
-    if (!lijnen[id]) return;
-    const { knikken, ...rest } = lijnen[id];
-    if (Object.keys(rest).length) lijnen[id] = rest;
-    else delete lijnen[id];
-    if (knikken?.length || !Object.keys(rest).length) gewijzigd = true;
-  };
-  if (isNet(element)) {
-    const voorkomens = d.nodes.filter((n) => n.elementId === element.id);
-    const vk = voorkomens.find((n) => idVan(n) === nodeId) || voorkomens[0];
-    if (!vk) return null;
-    const hier = dradenOp(elements, d, element.id, vk);
-    hier.forEach((e) => zonderKnikken(e.id));
-    if (element.elementType === "net" && hier.length === 2) {
-      const [pa, pb] = hier.map((e) => middenVan(d, elements, e.source));
-      if (pa && pb) {
-        const node = netNode(element.id, "net", hoekpunt(pa, pb), vk.nodeId || null);
-        if (node.position.x !== vk.position?.x || node.position.y !== vk.position?.y) gewijzigd = true;
-        nodes = d.nodes.map((n) => (n === vk ? { ...n, ...node } : n));
-      }
-    }
+function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false } = {}) {
+  const voorkomens = d.nodes.filter((n) => n.elementId === net.id);
+  const vk = voorkomens.find((n) => idVan(n) === nodeId) || voorkomens[0];
+  if (!vk) return null;
+  const draden = dradenOp(elements, d, net.id, vk)
+    .map((e) => ({ e, pen: middenVan(d, elements, e.source), richting: richtingVan(d, elements, e.source) }))
+    .filter((x) => x.pen);
+  if (!draden.length) return null;
+  const m = maatVan(net.elementType);
+  let punt = { x: (vk.position?.x || 0) + m.w / 2, y: (vk.position?.y || 0) + m.h / 2 };
+  /** @type {Record<string, {x: number, y: number}[]>} */
+  const knikken = {};
+  if (net.elementType === "net" && draden.length === 2 && !puntVast) {
+    const [a, b] = draden;
+    const route = routeTussen(a.pen, a.richting, b.pen, b.richting);
+    const op = puntOpRoute(route);
+    // Twee pootjes op één lijn: het punt blijft waar het was als het al op die lijn ligt.
+    const opLijn = route.length === 2 && ((Math.abs(a.pen.x - b.pen.x) < 0.5 && Math.abs(punt.x - a.pen.x) < 0.5 && (punt.y - a.pen.y) * (punt.y - b.pen.y) < 0) || (Math.abs(a.pen.y - b.pen.y) < 0.5 && Math.abs(punt.y - a.pen.y) < 0.5 && (punt.x - a.pen.x) * (punt.x - b.pen.x) < 0));
+    if (!opLijn) punt = op.punt;
+    knikken[a.e.id] = opLijn ? [] : op.knikkenA;
+    knikken[b.e.id] = opLijn ? [] : op.knikkenB;
   } else {
-    const pootjes = new Set(Object.values(elements).filter((e) => e?.data?.randVan === element.id).map((e) => e.id));
-    for (const e of Object.values(elements)) if (e?.elementType === "draad" && pootjes.has(e.source)) zonderKnikken(e.id);
+    for (const x of draden) knikken[x.e.id] = knikNaarPunt(x.pen, x.richting, punt);
   }
-  return gewijzigd ? { zet: {}, wis: [], diagrammen: { [d.id]: { ...d, nodes, lijnen } } } : null;
+  const lijnen = { ...(d.lijnen || {}) };
+  let anders = false;
+  for (const [id, nieuw] of Object.entries(knikken)) {
+    const { knikken: oud = [], ...rest } = lijnen[id] || {};
+    if (JSON.stringify(oud) !== JSON.stringify(nieuw)) anders = true;
+    if (nieuw.length) lijnen[id] = { ...rest, knikken: nieuw };
+    else if (Object.keys(rest).length) lijnen[id] = rest;
+    else delete lijnen[id];
+  }
+  const node = netNode(net.id, net.elementType, punt, vk.nodeId || null);
+  const verschoven = Math.abs(node.position.x - (vk.position?.x || 0)) > 0.5 || Math.abs(node.position.y - (vk.position?.y || 0)) > 0.5;
+  if (!anders && !verschoven) return null;
+  return { ...d, nodes: verschoven ? d.nodes.map((n) => (n === vk ? { ...n, position: node.position } : n)) : d.nodes, lijnen };
+}
+
+/**
+ * Leg de draden opnieuw van alles wat aan de gegeven elementen hangt (alleen weergave, het model
+ * blijft). Voor de handeling "Draden opnieuw leggen", na draaien, en na verplaatsen op het canvas.
+ *
+ *  - een **onderdeel** (of een pootje): de netten waar zijn pootjes op uitkomen;
+ *  - een **net**: dat net. Is het punt zelf versleept (`versleept`), dan blijft het liggen waar
+ *    de gebruiker het neerzette en lopen de draden ernaartoe.
+ *
+ * @param {string[]} elementIds
+ * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} stand
+ * @param {string|null} diagramId
+ * @param {{nodeId?: string, versleept?: boolean}} [opties] - `nodeId`: alleen dit voorkomen van het net
+ */
+export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeId = "", versleept = false } = {}) {
+  const begin = diagramId ? diagrams[diagramId] : null;
+  if (!begin) return null;
+  /** @type {Map<string, {net: any, nodeId: string, puntVast: boolean}>} */
+  const werk = new Map();
+  const voegToe = (net, vkId, puntVast) => {
+    const sleutel = `${net.id}|${vkId}`;
+    const al = werk.get(sleutel);
+    werk.set(sleutel, { net, nodeId: vkId, puntVast: puntVast || !!al?.puntVast });
+  };
+  for (const id of elementIds) {
+    const el = elements[id];
+    if (!el) continue;
+    if (isNet(el)) {
+      for (const n of begin.nodes) if (n.elementId === el.id && (!nodeId || idVan(n) === nodeId)) voegToe(el, idVan(n), versleept);
+      continue;
+    }
+    const pootjes = new Set(isPootje(el) ? [el.id] : Object.values(elements).filter((e) => e?.data?.randVan === el.id).map((e) => e.id));
+    for (const e of Object.values(elements)) {
+      if (e?.elementType !== "draad" || !pootjes.has(e.source) || !isNet(elements[e.target])) continue;
+      const voorkomens = begin.nodes.filter((n) => n.elementId === e.target);
+      const vk = voorkomens.find((n) => idVan(n) === begin.connectorVoorkomens?.[e.id]?.doelNodeId) || (voorkomens.length === 1 ? voorkomens[0] : null);
+      if (vk) voegToe(elements[e.target], idVan(vk), false);
+    }
+  }
+  let d = begin;
+  for (const { net, nodeId: vkId, puntVast } of werk.values()) d = legNetOpDiagram(net, d, elements, vkId, { puntVast }) || d;
+  return d === begin ? null : { zet: {}, wis: [], diagrammen: { [d.id]: d } };
+}
+
+/**
+ * Een wijziging, en daarna de draden van `elementIds` opnieuw gelegd op de stand die dan
+ * ontstaat: samen één wijziging (één stap voor de gebruiker).
+ * @param {null|{zet?: Record<string, any>, wis?: string[], diagrammen?: Record<string, any>}} wijziging
+ */
+export function metLeggen(wijziging, { elements, diagrams }, diagramId, elementIds, opties = {}) {
+  const els = { ...elements, ...(wijziging?.zet || {}) };
+  for (const id of wijziging?.wis || []) delete els[id];
+  // Een weggehaalde aansluiting telt niet meer mee; een pootje dat verviel evenmin.
+  const gelegd = legDraden(elementIds.filter((id) => els[id]), { elements: els, diagrams: { ...diagrams, ...(wijziging?.diagrammen || {}) } }, diagramId, opties);
+  if (!wijziging) return gelegd;
+  return gelegd ? samen(wijziging, gelegd) : wijziging;
+}
+
+/** Draden opnieuw leggen (handeling op een net of een onderdeel). Zie `legDraden`. */
+export function legDradenOpnieuw(element, stand, diagramId, nodeId = "") {
+  return element ? legDraden([element.id], stand, diagramId, { nodeId }) : null;
 }
 
 /** De volgende vrije naam voor een net dat een label krijgt: N1, N2, … */

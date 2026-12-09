@@ -10919,7 +10919,8 @@
       "m3:meerdereVoorkomens",
       "m3:plaatsen",
       "m3:lijnTekenen",
-      "m3:raster"
+      "m3:raster",
+      "m3:rasterVast"
      ],
      "leden": [
       "elementDef",
@@ -10959,6 +10960,7 @@
       "m3:meerdereVoorkomens",
       "m3:kort",
       "m3:knopLabel",
+      "m3:lijnVast",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",
@@ -11134,6 +11136,7 @@
       "m3:meerdereVoorkomens",
       "m3:kort",
       "m3:knopLabel",
+      "m3:lijnVast",
       "m3:taakbalkGroep",
       "m3:naarZichzelf",
       "m3:ouderAanDoel",

@@ -81,9 +81,16 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
-- **Draden opnieuw leggen** (rechtsklikmenu van een net of een onderdeel): de knikken gaan weg
-  en de draden leggen zich opnieuw; een net met twee draden krijgt zijn punt weer op de hoek.
-  Alleen weergave, het model blijft.
+- **Draden liggen recht** (`route.js`, `legDraden`): het profiel legt de draden zelf, per
+  voorkomen van een net; de uitkomst staat als knikken op de draad en als plek van het netpunt
+  (weergave). Een net met twee draden is één draad van pootje naar pootje (recht, L, Z, U of een
+  omweg) en het punt ligt onzichtbaar op die draad. Bij drie of meer ligt het punt vast en loopt
+  elke draad er recht of met één hoek naartoe. Gebeurt bij een draad trekken, aftakken, draaien,
+  na verplaatsen (hook `naVerplaatsen`, sinds 1.3.0; versleep je het punt van een net zelf, dan
+  blijft het liggen) en met **Draden opnieuw leggen** (rechtsklikmenu van een net of een
+  onderdeel). Zelf getekende hoeken blijven tot je een van de onderdelen verplaatst. Het raster
+  staat vast aan (`rasterVast`) en een draad heeft geen lijnvorm-menu (`lijnVast`). Nog niet om
+  andere onderdelen heen: zie `docs/plans/2026-12-09 Schakeling — draden leggen (plan).md`.
 - **Weghalen**: Ctrl+Delete op een onderdeel neemt zijn pootjes mee en een naamloos net waar
   niets meer aan hangt (hook `naVerwijderen`). Een net met draden eraan blijft bij Delete op het
   diagram staan (`vanDiagram: "nietMetLijnen"`).
