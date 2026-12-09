@@ -117,6 +117,7 @@ import { gebruikteIds } from "../../diagramcore/model/gebruik.js";
 import { relatiesVan, verborgenRelatiesVan } from "../../diagramcore/model/relaties.js";
 import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramcore/model/gerelateerd.js";
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
+import { knopTekst } from "./taakbalkTekst.js";
 import { effectiefType, soortenVan, splitsSleutel, beginwaarden, hierarchieRegels, hierarchieRegelVoor } from "../../diagramcore/types/subtype.js";
 import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
@@ -3449,13 +3450,7 @@ export function maakDiagramActiviteit(opties) {
         const types = descriptor.elementTypes
           .filter((et) => et.isConnector && !et.isAbstract)
           .flatMap((et) => soortenVan(et).filter(({ subtype }) => !subtype || subtype.inPalet === true).map(({ sleutel, type, subtype }) => ({ ...type, _sleutel: sleutel, _subtypeId: subtype?.id || null })));
-        // "Compositie Compositie" (ArchiMate: kort is afgeleid van het label)
-        // is ruis — als het label al met de korte naam begint, volstaat het
-        // label; het kort-glyph (◆, ▷, |<) blijft wél als voorvoegsel nuttig.
-        const knopTekst = (et) =>
-          et.label.toLowerCase().startsWith(et.kort.toLowerCase().replace(/\.$/, ""))
-            ? et.label
-            : `${et.kort} ${et.label}`;
+        // De knoptekst (label, met de korte naam ervoor als die iets toevoegt): taakbalkTekst.js.
         acties = types
           .map((et) => ({
             id: et._sleutel,
