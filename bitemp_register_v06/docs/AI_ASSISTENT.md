@@ -281,6 +281,34 @@ Sindsdien is het één regel van het **connectortype** (M3 `ElementType.naarZich
 De samenvatting voor de MCP draagt dit als `nietNaarZichzelf` op de relatie. Een element kan ook
 niet in zichzelf liggen (`in`); dat wordt gemeld en het element komt los te staan.
 
+## Handelingen van een taal (10-12)
+
+M2-ELECTRONICA vroeg hoe de assistent en de MCP een handeling van een profiel kunnen uitvoeren
+("draden opnieuw leggen", een kwartslag draaien); ze konden alleen wat de kern zelf kent.
+Sindsdien:
+- **Een taal noemt haar handelingen** in de profielsamenvatting (`handelingen`: id, label,
+  omschrijving, `diagram: true` en/of de elementtypen), uit M3 `DiagramType.acties` en
+  `ElementType.acties` (`handelingenOverzicht`). De prompt en `modeltalen` van de MCP tonen ze.
+- **Het plan kent `handelingen`**: `[{ diagram, actie, elementen? }]`. Zonder elementen is het de
+  handeling van het diagramtype; met elementen die van hun elementtype. `controleerPlan` weigert
+  een onbekende handeling, een elementhandeling zonder elementen, en een element van een type dat
+  de handeling niet kent.
+- **De code van het profiel draait op een tijdelijke store** (`voerHandelingUit` in
+  `diagramcore/types/handelingen.js`), na al het andere op het diagram. Het verschil met de stand
+  ervoor is deel van de wijziging: het voorstel zegt per handeling wat ze verandert (of dat ze
+  niets verandert) vóórdat de gebruiker toepast. Een handeling op elementen draait op **elk
+  voorkomen** van het element op dat diagram; een element dat er niet op staat, wordt gemeld.
+- **De MCP** laadt de descriptor van de taal in Node (`descriptorVoor`: `index.js`, anders
+  `descriptor.js`). Laadt die niet, dan staat de handeling onder *NIET GEDAAN*.
+- Een handeling mag daarom **alleen de store** gebruiken. Wat een dialoog of het canvas nodig
+  heeft, hoort niet in `acties`.
+
+**Verplaatsen volgt de hook van het profiel.** Verplaatst een plan knopen op een bestaand
+diagram (`posities` of een opstelling) en heeft het profiel de hook `naVerplaatsen`, dan loopt
+die daarna op dezelfde tijdelijke store, met de verplaatste voorkomens
+(`voerNaVerplaatsenUit`). Een onderdeel van een schakeling dat de assistent verplaatst, krijgt zo
+zijn draden opnieuw gelegd, net als na slepen op het canvas.
+
 ## Nog niet
 
 - **Claude via de proxy.** Die komt met de Go-SDK, niet via een OpenAI-compatibele omweg.

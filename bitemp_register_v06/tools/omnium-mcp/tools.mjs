@@ -146,6 +146,11 @@ ${codeStandTekst()}`);
       for (const e of p.elementen) r.push(`- ${e.id}: ${e.label}${e.omschrijving ? ` — ${e.omschrijving}` : ""}${e.container ? ` (container; leden via \`in\`: ${(e.leden || []).join(", ")})` : ""}${e.uitwerking ? " (kan een uitwerking dragen: diagrammen eronder via map)" : ""}${e.eigenschappen ? ` [eigenschappen: ${e.eigenschappen.join(", ")}]` : ""}`);
       r.push("Relaties (bron → doel):");
       for (const c of p.connectoren) r.push(`- ${c.id}: ${c.label} — ${(p.paren?.[c.id] || c.regels.map((x) => [x.bron.join("|"), x.doel.join("|")])).map(([b, d]) => `${b} → ${d}`).join("; ")}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}`);
+      // Handelingen van de taal (M3 `acties`): in model_wijzigen als `handelingen`.
+      if (p.handelingen?.length) {
+        r.push("Handelingen (in model_wijzigen: handelingen):");
+        for (const h of p.handelingen) r.push(`- ${h.id}: ${h.label} — ${[h.diagram ? "op het hele diagram" : null, h.typen?.length ? `op elementen van type ${h.typen.join(", ")}` : null].filter(Boolean).join("; of ")}${h.omschrijving ? ` (${h.omschrijving})` : ""}`);
+      }
       if (p.aanwijzingen?.length) r.push("Aanwijzingen:", ...p.aanwijzingen.map((a) => `- ${a}`));
       return tekst(r.join("\n"));
     },
@@ -183,6 +188,7 @@ ${codeStandTekst()}`);
       "opstelling: [{diagram, actie: naast-elkaar|boven-elkaar|verdeel-horizontaal|verdeel-verticaal|links|rechts|boven|onder|automatisch, of een layout van de taal (modeltalen; bv. canoniek: gelaagd, gelaagd-lr, hierarchisch), elementen?}], " +
       "posities: [{diagram, element, x, y} | {diagram, element, naast: <element>, kant: rechts|links|onder|boven, afstand?}] (verplaatsen; x/y = linkerbovenhoek, zoals project_bekijken met map ze toont na @), " +
       "lijnen: [{diagram, relatie: <relatie-id> | ouder: <element>, vorm?: krom|hoekig|afgerond|recht|boom, boom?: boven|onder|links|rechts, bron?: boven|onder|links|rechts|auto, doel?: …}] (lijnvorm, boomstijl met de ouder aan die kant — bij overerving is het doel de ouder, dat gaat vanzelf goed — en vaste uiteinden; `ouder` = al zijn kinderen; alleen op een bestaand diagram), " +
+      "handelingen: [{diagram, actie: <handeling-id van de taal, zie modeltalen>, elementen?: [<element>]}] (een handeling van de taal uitvoeren, bv. draden opnieuw leggen in een schakeling of een onderdeel een kwartslag draaien; zonder elementen = op het hele diagram; het voorstel zegt wat ze verandert), " +
       "nietGedaan: [<zin>] (wat je van de opdracht niet kunt; komt apart in het antwoord). " +
       "verwijderen: [<id van een bestaand element of relatie>] (weg uit het model en van alle diagrammen)}. " +
       "Kan NIET: diagrammen of mappen weghalen, kleuren of lettertypen, knikpunten of een eigen route van een lijn, maten van elementen kiezen. Meld dat aan de gebruiker in plaats van het te proberen; een onderdeel dat niet kan staat onder 'Weggelaten' of 'NIET GEDAAN' in het antwoord. " +

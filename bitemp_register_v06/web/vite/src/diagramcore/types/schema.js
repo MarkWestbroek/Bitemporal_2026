@@ -15,11 +15,27 @@
  * frontend-code, gekoppeld op `id`. Eén ActionType kan zowel in een menu als
  * op een taakbalk verschijnen (plan §4.6).
  *
+ * Sinds 10-12 ook de **handeling van een diagramtype** (`DiagramType.acties`): een handeling op
+ * een heel diagram, bv. alle draden van een schakeling opnieuw leggen. Daar staat de code als
+ * `doe` bij de definitie in de descriptor; in het Profiel-ontwerp en het sidecar-project reist ze
+ * als code-id `<profiel>:acties.<actie>` (codeRegister.js). De Studio toont zo'n handeling in het
+ * rechtsklikmenu van het lege canvas en in het menu van het profiel; de assistent en de MCP
+ * kunnen haar aanroepen (plan-veld `handelingen`).
+ *
  * @typedef {Object} ActionType
  * @property {string} id
  * @property {string} label
  * @property {string} [icoon]      - icoon-id in de shape-/icoonregistry
- * @property {string} [shortcut]   - alleen label; afvangen is een shell-taak
+ * @property {string} [shortcut]   - in een taakbalk alleen label (afvangen is een shell-taak);
+ *   bij een handeling van een diagramtype vangt het canvas de toets af (schrijfwijze van de
+ *   Studio, "Shift+L"). De instelbare sneltoetsen van de Studio en de toetsen van
+ *   elementhandelingen op de selectie winnen
+ * @property {string} [omschrijving] - wat de handeling doet, in één zin; voor de assistent en de
+ *   talenlijst van de MCP
+ * @property {(ctx: {s: Object, diagramId: string}) => void} [doe] - de ActionHook van een
+ *   handeling van een diagramtype: `s` is de store, `diagramId` het diagram. Eén undo-stap. De
+ *   code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP
+ *   draaien haar zonder browser (`diagramcore/types/handelingen.js`)
  */
 
 /**
@@ -194,9 +210,13 @@
  *   "Shift+R"); geldt op het canvas als de selectie zo'n element bevat, en werkt dan op de hele
  *   selectie. De instelbare sneltoetsen van de Studio winnen
  * @property {string} [icoon]
+ * @property {string} [omschrijving]        - wat de handeling doet, in één zin; voor de assistent
+ *   en de talenlijst van de MCP
  * @property {(el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void} doe
  *   - voert de handeling uit op één element; `s` is de store, `nodeId` het voorkomen op het
- *   diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap
+ *   diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap. Alleen
+ *   de store gebruiken (geen canvas, DOM of dialoog): de assistent en de MCP roepen `doe` aan
+ *   zonder browser, per voorkomen van het element op het diagram
  */
 
 /**
@@ -772,6 +792,8 @@
  * @property {ReferenceType[]} [referenceTypes] - declaratieve soorten verwijzings-kandidaten (§4.5b)
  * @property {Record<string, ReferenceResolver>} [referenceResolvers] - Implementatie:
  *   resolver per ReferenceType-id (kandidaten uit model/runtime)
+ * @property {ActionType[]} [acties]        - handelingen op een heel diagram (elk met `doe`),
+ *   zie ActionType; naast `ElementType.acties` voor handelingen op elementen
  * @property {TaskbarType[]} [taakbalken]
  * @property {LayoutStrategie[]} [layouts]
  * @property {Leesvolgorde|false} [leesvolgorde] - zie Leesvolgorde; geldt als `layouts` leeg is

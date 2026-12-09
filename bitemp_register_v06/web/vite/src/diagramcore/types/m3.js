@@ -103,6 +103,8 @@ export const M3_KLASSEN = [
       deel("fieldTypes", "FieldType"),
       deel("referenceTypes", "ReferenceType"),
       e("referenceResolvers", "ReferenceResolver", "*", { sleutel: "ReferenceType-id" }),
+      // Handelingen op een heel diagram; de code (ActionHook, `doe`) reist als code-id mee.
+      deel("acties", "ActionType"),
       deel("taakbalken", "TaskbarType"),
       deel("layouts", "LayoutStrategie"),
       e("leesvolgorde", "Leesvolgorde"),
@@ -284,7 +286,7 @@ export const M3_KLASSEN = [
     pakket: "Definitie",
     soort: "klasse",
     typedef: true,
-    eigenschappen: [e("id", "string", "1"), e("label", "string", "1"), e("icoon", "string"), e("shortcut", "string")],
+    eigenschappen: [e("id", "string", "1"), e("label", "string", "1"), e("icoon", "string"), e("shortcut", "string"), e("omschrijving", "string"), e("doe", "ActionHook", "0..1")],
   },
   {
     naam: "TaskbarType",
@@ -614,6 +616,7 @@ export const M3_KLASSEN = [
       e("label", "string", "1"),
       e("toets", "string"),
       e("icoon", "string"),
+      e("omschrijving", "string"),
       op("doe", "el, ctx: {s, diagramId, nodeId}", "any"),
     ],
   },
@@ -675,8 +678,8 @@ export const M3_KLASSEN = [
     pakket: "Implementatie",
     soort: "klasse",
     typedef: false,
-    uitleg: "De uitvoering van een ActionType (frontend-code), gekoppeld op het id van de actie.",
-    eigenschappen: [e("actie", "ActionType", "1")],
+    uitleg: "De uitvoering van een ActionType (frontend-code), gekoppeld op het id van de actie. Bij een handeling van een diagramtype hangt ze als `doe` aan de ActionType (alleen op de store; in het Profiel-ontwerp en het sidecar-project reist ze als code-id mee).",
+    eigenschappen: [e("actie", "ActionType", "1"), op("doe", "ctx: {s, diagramId}", "any")],
   },
   {
     naam: "Serialisatie",

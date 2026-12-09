@@ -230,3 +230,77 @@ test("AI-3 (08-11): de server zegt welke code hij draait, en waarschuwt als de r
   }
   assert.match(codeStandTekst({ gestart: null, sinds: new Date(), huidig: null, verouderd: false }), /onbekend/);
 });
+
+test("model_wijzigen: een handeling van de taal (10-12) — de code van het profiel draait hier, het verschil gaat als operaties mee", async () => {
+  const { profielen, zetProfielen, zetDescriptor } = await import("./model.mjs");
+  const origineel = profielen();
+  // Proefprofiel: use case met één handeling op het diagram en één op een actor.
+  zetProfielen(origineel.map((p) => (p.id !== "usecase05" ? p : { ...p, handelingen: [
+    { id: "schuif", label: "Alles opschuiven", omschrijving: "Schuift alles 10 naar rechts.", diagram: true },
+    { id: "merk", label: "Merken", typen: ["actor"] },
+  ] })));
+  zetDescriptor("usecase", {
+    id: "usecase",
+    acties: [{ id: "schuif", label: "Alles opschuiven", doe: ({ s, diagramId }) => {
+      const d = s.diagrams[diagramId];
+      s.patchDiagrammen({ zet: { [diagramId]: { ...d, nodes: d.nodes.map((n) => ({ ...n, position: { x: n.position.x + 10, y: n.position.y } })) } } });
+    } }],
+    elementTypes: [{ id: "actor", acties: [{ id: "merk", label: "Merken", doe: (el, { s }) => s.updateElement(el.id, { data: { gemerkt: true } }) }] }, { id: "usecase" }],
+  });
+  try {
+    const talen = await voerUit(nepProjectApi(), "modeltalen", { taal: "usecase05" });
+    assert.match(talen.content[0].text, /Handelingen \(in model_wijzigen: handelingen\):\n- schuif: Alles opschuiven — op het hele diagram \(Schuift alles 10 naar rechts\.\)\n- merk: Merken — op elementen van type actor/);
+
+    const plan = { uitleg: "doe", diagrammen: [], elementen: [], connectoren: [], handelingen: [
+      { diagram: "d_uc", actie: "schuif" },
+      { diagram: "d_uc", actie: "merk", elementen: ["e_gebr", "e_test"] },
+      { diagram: "d_uc", actie: "bestaat-niet" },
+    ] };
+    const api = nepProjectApi();
+    const voorstel = await voerUit(api, "model_wijzigen", { project: "Zandbak", map: "Test", plan });
+    const t = voorstel.content[0].text;
+    assert.match(t, /2 handelingen uitgevoerd/);
+    assert.match(t, /~ handeling Alles opschuiven \(heel diagram\) — het diagram gewijzigd/);
+    assert.match(t, /~ handeling Merken: gebruiker — 1 element\(en\) gewijzigd/);
+    assert.match(t, /test is een usecase; handeling "Merken" kent dat type niet/);
+    assert.match(t, /Handeling "bestaat-niet" bestaat niet voor deze taal \(wel: schuif, merk\)/);
+    assert.equal(api.log.filter(([m]) => m === "POST").length, 0);
+
+    await voerUit(api, "model_wijzigen", { project: "Zandbak", map: "Test", plan, toepassen: true });
+    const [, , body] = api.log.find(([m]) => m === "POST");
+    const dia = body.ops.find((o) => o.op === "patchDiagrammen").args[0].zet.d_uc;
+    assert.deepEqual(dia.nodes.map((n) => n.position.x), [50, 310]);
+    assert.equal(body.ops.find((o) => o.op === "patchElementen").args[0].zet.e_gebr.data.gemerkt, true);
+  } finally {
+    zetProfielen(origineel);
+    zetDescriptor("usecase", undefined);
+  }
+});
+
+test("handelingen draaien zonder canvas: elke `doe` van Schakeling op de voorbeelden, met alleen een store", async () => {
+  const { descriptorVoor, profielen } = await import("./model.mjs");
+  const d = await descriptorVoor("schakeling");
+  assert.ok(d, "de descriptor van Schakeling laadt in Node");
+  const { handelingenOverzicht, voerHandelingUit } = await import("../../web/vite/src/diagramcore/types/handelingen.js");
+  const { voorbeeldModel } = await import("../../web/vite/src/diagramprofielen/schakeling/voorbeelden/schakelingen.js");
+  const { elements, diagrams } = voorbeeldModel();
+  const overzicht = handelingenOverzicht(d);
+  assert.ok(overzicht.some((h) => h.id === "draai-rechts" && h.typen.includes("weerstand")));
+  // profielen.json loopt gelijk met de code (anders: node scripts/profielen-voor-mcp.mjs in web/vite).
+  assert.deepEqual(profielen().find((p) => p.id === "schakeling05").handelingen, overzicht);
+  const diagramId = Object.keys(diagrams)[0];
+  // De hook naVerplaatsen (na `posities` of een opstelling) draait net zo zonder canvas.
+  const { voerNaVerplaatsenUit } = await import("../../web/vite/src/diagramcore/types/handelingen.js");
+  const knoop = diagrams[diagramId].nodes.find((n) => overzicht[0].typen.includes(elements[n.elementId]?.elementType));
+  const verschoven = { ...diagrams, [diagramId]: { ...diagrams[diagramId], nodes: diagrams[diagramId].nodes.map((n) => (n === knoop ? { ...n, position: { x: n.position.x + 40, y: n.position.y + 20 } } : n)) } };
+  const naVerplaatsen = voerNaVerplaatsenUit(d, { elements, diagrams: verschoven, diagramId, voorkomens: [{ nodeId: knoop.nodeId || knoop.elementId, elementId: knoop.elementId }] });
+  assert.equal(naVerplaatsen.fout, undefined, `naVerplaatsen: ${naVerplaatsen.fout}`);
+  assert.equal(naVerplaatsen.uitgevoerd, 1);
+  for (const h of overzicht) {
+    const elementIds = h.diagram ? [] : diagrams[diagramId].nodes.map((n) => n.elementId).filter((id) => h.typen.includes(elements[id]?.elementType)).slice(0, 2);
+    if (!h.diagram && !elementIds.length) continue;
+    const na = voerHandelingUit(d, h.id, { elements, diagrams, diagramId, elementIds });
+    assert.equal(na.fout, undefined, `${h.id}: ${na.fout}`);
+    assert.ok(na.uitgevoerd >= 1, `${h.id} is uitgevoerd`);
+  }
+});

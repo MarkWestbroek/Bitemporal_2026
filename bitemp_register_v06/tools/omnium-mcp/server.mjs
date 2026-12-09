@@ -26,7 +26,7 @@ const server = new Server(
       "controleren; pas daarna toe (toepassen: true). Verwijs naar bestaande elementen met hun id. " +
       "Wat de modeltools kunnen: elementen, relaties, diagrammen en mappen maken; elementen en diagrammen hernoemen; velden toevoegen en wijzigen (verplicht, type, naam); " +
       "in een container zetten; uitlijnen, opstellen (ook met de layouts van een taal) en verplaatsen; lijnvorm, " +
-      "boomstijl en vaste uiteinden van relaties; verbanden " +
+      "boomstijl en vaste uiteinden van relaties; handelingen van een taal uitvoeren (modeltalen noemt ze; bv. draden opnieuw leggen); verbanden " +
       "tussen talen; elementen en relaties weghalen. Wat ze NIET kunnen: diagrammen of mappen weghalen, kleuren, " +
       "knikpunten of eigen lijnroutes, en elementmaten. Beweer nooit dat iets gedaan is wat in het antwoord onder 'Weggelaten' of " +
       "'NIET GEDAAN' staat.",

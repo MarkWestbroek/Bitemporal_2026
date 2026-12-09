@@ -1723,6 +1723,18 @@ fase 2 een **bewerkbare sandbox**:
     de hele selectie; de instelbare sneltoetsen van de Studio winnen. `doe` is code
     op id (`<profiel>:<elementtype>.acties.<actie>`, `codeRegister.js`), zodat de
     handelingen meereizen in het Profiel-ontwerp en het sidecar-project;
+  - `DiagramType.acties` (10-12, M3-profiel 1.8.0) — handelingen op een **heel diagram**
+    (`ActionType` met `doe({ s, diagramId })`, bv. alle draden opnieuw leggen): een regel in
+    het rechtsklikmenu van het lege canvas (onder *Diagram*) en in het menu van het profiel,
+    met `shortcut` een toets op het canvas; één undo-stap, en "Er is niets veranderd" als de
+    handeling niets doet. Code op id `<profiel>:acties.<actie>`. Dit is geen nieuwe klasse:
+    het M3 had `ActionType` (definitie) en `ActionHook` (code) al (advies M3-MOF).
+    `ActionType` en `ElementActie` hebben sinds 10-12 een `omschrijving` (één zin, voor de
+    assistent en de MCP). **Een `doe` gebruikt alleen de store**, geen canvas, DOM of
+    dialoog: de assistent en de MCP draaien dezelfde code zonder browser op een tijdelijke
+    store en sturen het verschil als wijziging (`diagramcore/types/handelingen.js`:
+    `voerHandelingUit`, `standVerschil`). Een test in `tools/omnium-mcp/tools.test.mjs`
+    draait elke `doe` van Schakeling zo;
   - `DiagramType.plaatsen: "klik"` — een knop van **Maken** kiest het gereedschap,
     de volgende klik op het canvas bepaalt de plek (Esc breekt af); ook de knoppen
     in de hint van een leeg diagram doen dat. `naPlaatsen` krijgt de klik als `klik`

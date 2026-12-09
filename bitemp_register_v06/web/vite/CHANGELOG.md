@@ -8,6 +8,21 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Handelingen van een taal: ook op het diagram, en aanroepbaar door de assistent en de MCP** (10-12, Mark; vraag
+  van M2-ELECTRONICA, vorm in overleg met M3-MOF). M3-profiel 1.8.0.
+  - `DiagramType.acties`: handelingen op een heel diagram (`ActionType` met `doe({ s, diagramId })`, code op id
+    `<profiel>:acties.<actie>`). In het rechtsklikmenu van het lege canvas, in het menu van het profiel en met
+    `shortcut` als toets; één undo-stap. Verandert de handeling niets, dan zegt de Studio dat.
+  - `omschrijving` op `ActionType` en `ElementActie`: één zin voor de assistent en de MCP.
+  - De assistent en de MCP kennen `handelingen: [{ diagram, actie, elementen? }]` in het plan: zonder elementen de
+    handeling van het diagramtype, met elementen die van hun elementtype (`ElementType.acties`, bv. een kwartslag).
+    De code van het profiel draait op een tijdelijke store (`diagramcore/types/handelingen.js`); het voorstel zegt
+    wat ze verandert voordat je toepast. `modeltalen` (MCP) en de prompt noemen de handelingen per taal.
+  - Verplaatst de assistent of de MCP knopen op een bestaand diagram (`posities`, een opstelling), dan loopt de hook
+    `naVerplaatsen` van het profiel erachteraan, zoals na slepen: een verplaatst onderdeel krijgt zijn draden opnieuw.
+  - Een `doe` gebruikt alleen de store, geen canvas of dialoog; een test draait elke `doe` van Schakeling zo.
+  Zonder de eigenschappen verandert er niets. Zie `docs/AI_ASSISTENT.md` (Handelingen van een taal); e2e
+  `104-studio-handelingen-diagramtype.spec.js`.
 - **Schakeling: terug naar KiCad, eerste stap van de rondreis** (09-12, Mark). *Schakeling → Exporteer blad naar KiCad
   (.kicad_sch)…* schrijft een geïmporteerd blad terug: het bestand zoals het binnenkwam, met wat in Omnium veranderd is
   (een verplaatst of weggehaald onderdeel, een andere waarde of naam, bedrading die anders ligt). Alles wat de lezer

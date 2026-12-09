@@ -51,6 +51,12 @@ Het plan:
 
 **Grenzen (18-10).** De server-instructies en de beschrijving van `model_wijzigen` zeggen wat
 níet kan: diagrammen of mappen weghalen, kleuren, knikpunten of eigen lijnroutes, elementmaten.
+**Handelingen (10-12)**: `handelingen` voert een handeling van de taal uit (M3 `acties` op het
+diagramtype of op een elementtype; `modeltalen` noemt ze onder *Handelingen*), zonder `elementen`
+op het hele diagram. De code van het profiel draait hier op een tijdelijke store
+(`diagramcore/types/handelingen.js`); het voorstel zegt wat ze verandert. Dat vraagt dat de
+profielmodule in Node laadt (`index.js`, anders `descriptor.js`); lukt dat niet, dan staat de
+handeling onder *NIET GEDAAN*.
 **Lijnen (07-11)** kunnen wél: `lijnen` met een relatie of een `ouder` (al zijn kinderen) zet de
 lijnvorm (krom, hoekig, recht, boom), de boomstijl (ouder boven/onder/links/rechts; bij overerving
 is het doel de ouder, via `naarOuder` in `profielen.json`) en vaste uiteinden — dezelfde lijndata

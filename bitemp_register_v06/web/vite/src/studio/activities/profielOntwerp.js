@@ -63,7 +63,9 @@ export const profielOntwerpKern = {
   // 1.6.1 (09-12): `doe` van een handeling reist als code-id mee (ElementType.acties).
   // 1.7.0 (09-12): draden recht leggen. DiagramType.rasterVast en de hook naVerplaatsen,
   // ElementType.lijnVast (het profiel legt de lijn; geen lijnvorm in het menu).
-  versie: "1.7.0",
+  // 1.8.0 (10-12): handelingen op het diagramtype (DiagramType.acties: ActionType met `doe` als
+  // code-id) en `omschrijving` op ActionType en ElementActie, voor de assistent en de MCP.
+  versie: "1.8.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],
