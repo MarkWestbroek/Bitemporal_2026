@@ -270,9 +270,22 @@ uitgebreid, er komt geen apart form.io-profiel. Aanleiding: een meting door AI-I
 taakformulieren (1835 componenten); wat daar al paste (invoervelden, kolommen, groepen, lijsten,
 bestand, tonen-als, verplicht) blijft zoals het was.
 
-**Stand:** het profiel, de adapter (round-trip) en de toets op de layout kennen dit. De renderer en
-de formuliereditor nog niet (een `tekst` of `knop` wordt daar overgeslagen); een lezer form.io →
-profiel volgt (TRANSFORMATIES).
+**Stand:** het profiel, de adapter (round-trip), de toets op de layout, de renderer en de
+formuliereditor kennen dit. Een lezer form.io → profiel volgt (TRANSFORMATIES). Omnium voert zelf
+geen taak uit: de renderer toont het formulier, het proces draait elders (GZAC).
+
+**Renderer** (`CustomFormulierRenderer`):
+- een veld met een bron bewaart zijn waarde in `values` onder zijn **adres** (`dossier:/advies/antwoord`);
+  een conditie of een `{{…}}` wijst er met datzelfde adres naar;
+- bindt het veld niet aan het model, dan is er geen velddefinitie en is het een tekstveld; bindt het
+  wel, dan gelden vorm en validatie van het datatype;
+- `verborgen` toont niets; `leesUit` geeft de beginwaarde zolang het veld zelf leeg is; een
+  `afleiding` wordt berekend en is alleen-lezen (prop `gebruiker` voor de huidige gebruiker);
+- een `knop` roept de prop `onActie(actie, element)` aan; zonder die prop doet hij niets.
+
+**Formuliereditor:** knoppen *+ Tekst*, *+ Knop* en *+ Veld (dossier/proces)*; de inspector heeft
+bij de definitie de *Soort*, en bij een veld *Bron*, het pad, *Lees uit*, *Verborgen* en de
+*Afleiding* (JSON, getoetst tijdens het typen). E2e: `101-studio-taakformulier.spec.js`.
 
 **Soort.** `soort: "taak"` op de wortel (`{ "type": "formulier", "soort": "taak", … }`); leeg is het
 gewone formulier voor de invuller. De keten naar het e-dienstformulier (`fdNaarStappen`) slaat een

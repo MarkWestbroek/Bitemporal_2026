@@ -10,6 +10,74 @@ import { INVOERSOORT, invoersoortVanVeld } from "../vormen/vormen";
 import { isGeldigeCode } from "../shared/definitieSleutel";
 import { useSchema } from "../context/SchemaContext";
 import { haalUitleggen } from "../hooks/useUitleggen";
+import { BRONNEN, AFLEIDINGEN, SOORT_TAAK, valideerAfleiding, isGebonden } from "../shared/formulierBron.js";
+
+/**
+ * De afleiding van een veld als JSON (taakformulier, §2.7). De tekst is lokaal zolang hij geen
+ * geldige JSON is; pas een geldige afleiding gaat de layout in.
+ */
+function AfleidingEditor({ el, update }) {
+  const [tekst, setTekst] = React.useState(() => (el.afleiding ? JSON.stringify(el.afleiding) : ""));
+  React.useEffect(() => { setTekst(el.afleiding ? JSON.stringify(el.afleiding) : ""); }, [el._id]); // eslint-disable-line react-hooks/exhaustive-deps
+  let fouten = [];
+  if (tekst.trim()) {
+    try { fouten = valideerAfleiding(JSON.parse(tekst)); } catch { fouten = ["geen geldige JSON"]; }
+  }
+  return (
+    <Regel label={`Afleiding (JSON; soort: ${Object.keys(AFLEIDINGEN).join(", ")})`}>
+      <textarea
+        style={{ ...veldStijl, fontFamily: "monospace", minHeight: 44, borderColor: fouten.length ? "#dc2626" : undefined }}
+        value={tekst}
+        placeholder='{ "soort": "datumPlus", "dagen": 3 }'
+        onChange={(e) => {
+          const t = e.target.value;
+          setTekst(t);
+          if (!t.trim()) return update(el._id, { afleiding: undefined });
+          try {
+            const a = JSON.parse(t);
+            if (valideerAfleiding(a).length === 0) update(el._id, { afleiding: a });
+          } catch { /* nog niet geldig: de layout blijft zoals hij was */ }
+        }}
+      />
+      {fouten.map((f) => <div key={f} style={{ color: "#dc2626", fontSize: 11 }}>{f}</div>)}
+    </Regel>
+  );
+}
+
+/** Bron, pad, lees-uit, verborgen en afleiding van een veld (taakformulier, §2.7). */
+function BronEditor({ el, update }) {
+  return (
+    <>
+      <Regel label="Bron (leeg = het model)">
+        <select style={veldStijl} value={el.bron || ""} onChange={(e) => update(el._id, { bron: e.target.value || undefined })}>
+          <option value="">het model</option>
+          {BRONNEN.map((b) => <option key={b} value={b}>{b}</option>)}
+        </select>
+      </Regel>
+      {el.bron && (
+        <Regel label={el.bron === "proces" ? "Naam van de procesvariabele" : "Pad in het dossier"}>
+          <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.bronPad || ""} onChange={(e) => update(el._id, { bronPad: e.target.value })} placeholder={el.bron === "proces" ? "bv. behandelaar" : "bv. /advies/antwoord"} />
+          {el.bron === "dossier" && !isGebonden(el) && (
+            <div style={{ color: "#b45309", fontSize: 11 }}>Nog niet gebonden aan een gegevenselement in het model.</div>
+          )}
+        </Regel>
+      )}
+      {el.bron && (
+        <Regel label="Sleutel (stabiel)">
+          <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.key || ""} onChange={(e) => update(el._id, { key: e.target.value || undefined })} />
+        </Regel>
+      )}
+      <Regel label="Lees uit (adres; leeg = waar het veld schrijft)">
+        <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.leesUit || ""} onChange={(e) => update(el._id, { leesUit: e.target.value || undefined })} placeholder="dossier:/pad of proces:naam" />
+      </Regel>
+      <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, fontSize: 12.5, cursor: "pointer" }}>
+        <input type="checkbox" checked={!!el.verborgen} onChange={(e) => update(el._id, { verborgen: e.target.checked || undefined })} />
+        Verborgen (draagt een waarde mee, niet getoond)
+      </label>
+      <AfleidingEditor el={el} update={update} />
+    </>
+  );
+}
 
 const veldStijl = {
   width: "100%", boxSizing: "border-box", padding: "4px 6px", fontSize: 13,
@@ -66,6 +134,12 @@ export default function FormulierInspector() {
         <Regel label="Beschrijving">
           <textarea style={{ ...veldStijl, minHeight: 54 }} value={meta.beschrijving} onChange={(e) => setMeta({ beschrijving: e.target.value })} />
         </Regel>
+        <Regel label="Soort">
+          <select style={veldStijl} value={root?.soort || ""} onChange={(e) => update(root._id, { soort: e.target.value || undefined })}>
+            <option value="">formulier (invuller)</option>
+            <option value={SOORT_TAAK}>taakformulier (behandelaar)</option>
+          </select>
+        </Regel>
         <Regel label="Definitie-versie">
           <input style={veldStijl} value={meta.definitieVersie} onChange={(e) => setMeta({ definitieVersie: e.target.value })} />
         </Regel>
@@ -106,6 +180,39 @@ export default function FormulierInspector() {
           </Regel>
           <Regel label="Beschrijving">
             <input style={veldStijl} value={el.beschrijving || ""} onChange={(e) => update(el._id, { beschrijving: e.target.value || undefined })} />
+          </Regel>
+        </>
+      )}
+
+      {el.type === "tekst" && (
+        <>
+          <Regel label="Tekst (markdown; {{adres}} vult een waarde in)">
+            <textarea style={{ ...veldStijl, minHeight: 110 }} value={el.tekst || ""} onChange={(e) => update(el._id, { tekst: e.target.value })} placeholder="bv. Beoordeel het advies van {{dossier:/advies/auteur}}." />
+          </Regel>
+          <Regel label="Soort">
+            <select style={veldStijl} value={el.soort || ""} onChange={(e) => update(el._id, { soort: e.target.value || undefined })}>
+              <option value="">gewoon</option>
+              <option value="instructie">instructie</option>
+              <option value="waarschuwing">waarschuwing</option>
+            </select>
+          </Regel>
+          <Regel label="Sleutel (stabiel)">
+            <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.key || ""} onChange={(e) => update(el._id, { key: e.target.value || undefined })} />
+          </Regel>
+        </>
+      )}
+
+      {el.type === "knop" && (
+        <>
+          <Regel label="Label">
+            <input style={veldStijl} value={el.label || ""} onChange={(e) => update(el._id, { label: e.target.value })} placeholder="bv. Advies geven" />
+          </Regel>
+          <Regel label="Actie (indienen, opslaan, of een eigen sleutel)">
+            <input style={{ ...veldStijl, fontFamily: "monospace" }} list="knop-acties" value={el.actie || ""} onChange={(e) => update(el._id, { actie: e.target.value || undefined })} placeholder="indienen" />
+            <datalist id="knop-acties"><option value="indienen" /><option value="opslaan" /></datalist>
+          </Regel>
+          <Regel label="Sleutel (stabiel)">
+            <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.key || ""} onChange={(e) => update(el._id, { key: e.target.value || undefined })} />
           </Regel>
         </>
       )}
@@ -204,6 +311,7 @@ export default function FormulierInspector() {
               <datalist id="vaste-waarde-opties">{veldInfo[el.veld].enum.map((w) => <option key={w} value={w} />)}</datalist>
             )}
           </Regel>
+          <BronEditor el={el} update={update} />
           <Regel label="Kopieer naar (vol pad; één invoer, twee doelen)">
             <input style={{ ...veldStijl, fontFamily: "monospace" }} value={el.kopieerNaar || ""} onChange={(e) => update(el._id, { kopieerNaar: e.target.value || undefined })} placeholder="bv. Initiatief.aanvang.datum" />
           </Regel>

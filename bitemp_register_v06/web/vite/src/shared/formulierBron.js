@@ -116,3 +116,51 @@ export function plaatshouders(tekst) {
 
 /** Een plaatshouder is een adres: een pad zonder spaties, haakjes of operatoren. */
 export const isAdresPlaatshouder = (p) => /^(?:(?:dossier|proces):)?[\w./-]+$/.test(String(p));
+
+/**
+ * Bereken een afleiding. `waarde(adres)` geeft de waarde op een adres; `gebruiker` is wie invult
+ * (een object, of een naam); `vandaag` is een datum "JJJJ-MM-DD". Wat niet te berekenen valt
+ * (onbekende soort, geen gebruiker, geen geldige datum) geeft undefined: de aanroeper toont dan niets.
+ * @param {any} afleiding
+ * @param {{waarde?: (adres: string) => any, gebruiker?: any, vandaag?: string}} [context]
+ */
+export function berekenAfleiding(afleiding, { waarde = () => undefined, gebruiker, vandaag } = {}) {
+  if (!afleiding || valideerAfleiding(afleiding).length) return undefined;
+  switch (afleiding.soort) {
+    case "samenvoegen":
+      return afleiding.delen.map((d) => waarde(d)).filter((w) => w != null && w !== "").join(afleiding.scheiding ?? " ");
+    case "huidigeGebruiker": {
+      if (gebruiker == null) return undefined;
+      if (typeof gebruiker !== "object") return String(gebruiker);
+      const w = gebruiker[afleiding.eigenschap || "naam"];
+      return w == null ? undefined : String(w);
+    }
+    case "datumPlus": {
+      const basis = afleiding.vanaf ? waarde(afleiding.vanaf) : vandaag ?? new Date().toISOString().slice(0, 10);
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(basis ?? ""));
+      if (!m) return undefined;
+      // In UTC rekenen: een dag erbij is dan altijd een dag, ook rond de zomertijd.
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + afleiding.dagen));
+      return d.toISOString().slice(0, 10);
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Vul de `{{adres}}` van een tekstblok in. Iets anders dan een adres tussen de accolades blijft
+ * staan zoals het er staat (geen expressies); een adres zonder waarde wordt leeg.
+ * @param {unknown} tekst
+ * @param {(adres: string) => any} waarde
+ */
+export function vulPlaatshouders(tekst, waarde) {
+  return String(tekst ?? "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (heel, p) => {
+    if (!isAdresPlaatshouder(p)) return heel;
+    const w = waarde(p);
+    return w == null ? "" : String(w);
+  });
+}
+
+/** De sleutel waaronder een veld zijn waarde bewaart in het formulier: zijn adres. */
+export const waardeSleutel = adresVanVeld;
