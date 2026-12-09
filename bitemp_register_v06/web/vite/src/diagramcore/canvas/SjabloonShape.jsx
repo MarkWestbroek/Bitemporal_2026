@@ -43,7 +43,8 @@ import "../tekenaar/basisVormen.js"; // registreert de basis-ShapeTypes en de bi
  * Wat het canvas aan diagramkennis meegeeft aan een renderer met `leestDiagram`: de elementen
  * van het model (ook de connectoren — berichten zijn geen nodes). DiagramCanvas zet hem.
  * Voor `leestDelen` ook de typen (welke relatie verbergt haar lijn bij nesting).
- * @type {import("react").Context<{elements: Record<string, Object>, diagramId: string|null, elementTypesById?: Record<string, Object>}|null>}
+ * Sinds 09-12 ook `connectorVoorkomens` en `lijnen` van het diagram (welk voorkomen een lijn kiest).
+ * @type {import("react").Context<{elements: Record<string, Object>, diagramId: string|null, elementTypesById?: Record<string, Object>, connectorVoorkomens?: Object, lijnen?: Object}|null>}
  */
 export const TekenContext = createContext(null);
 
@@ -116,14 +117,21 @@ function SjabloonVerwijzing(props) {
 /** Het levende diagram uit de React Flow-store, in de vorm van het model (elementId, position, size). */
 function SjabloonMetDiagram({ teken, ...props }) {
   const nodes = useStore((s) => s.nodes);
+  // Het eigen voorkomen (`ctx.node`, 09-12): een element dat vaker op het diagram staat (een net
+  // in een schakeling) tekent per voorkomen anders, bv. een stip waar drie draden samenkomen.
+  const nodeId = useNodeId();
   const diagram = useMemo(
     () => ({
       id: teken.diagramId,
       nodes: nodes.filter((n) => n.data?.element).map((n) => ({ elementId: n.data.element.id, nodeId: n.id, position: n.position, ...(n.data.size ? { size: n.data.size } : {}) })),
+      // Welk voorkomen een lijn kiest en hoe hij loopt, zoals in het model (alleen-lezen).
+      ...(teken.connectorVoorkomens ? { connectorVoorkomens: teken.connectorVoorkomens } : {}),
+      ...(teken.lijnen ? { lijnen: teken.lijnen } : {}),
     }),
-    [nodes, teken.diagramId]
+    [nodes, teken.diagramId, teken.connectorVoorkomens, teken.lijnen]
   );
-  return <SjabloonKern {...props} diagram={diagram} elements={teken.elements} />;
+  const node = useMemo(() => (nodeId ? { nodeId, elementId: props.element?.id } : null), [nodeId, props.element?.id]);
+  return <SjabloonKern {...props} diagram={diagram} elements={teken.elements} node={node} />;
 }
 
 /**
@@ -154,7 +162,7 @@ function SjabloonMetDelen({ teken, ...props }) {
   return <SjabloonKern {...props} delenBinnen={delenBinnen} />;
 }
 
-function SjabloonKern({ element, elementType, selected, fieldTypesById, compartmentTypesById, vormInfo, maat, diagram = null, elements = null, verwijzing = null, delenBinnen = false, titel = undefined, children }) {
+function SjabloonKern({ element, elementType, selected, fieldTypesById, compartmentTypesById, vormInfo, maat, diagram = null, elements = null, node = null, verwijzing = null, delenBinnen = false, titel = undefined, children }) {
   // Uniek per node-instantie (clip-id); twee canvassen in één document delen anders id's.
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const getekend = useMemo(() => {
@@ -164,6 +172,8 @@ function SjabloonKern({ element, elementType, selected, fieldTypesById, compartm
       shapeType: vormInfo.shapeType,
       renderer: vormInfo.renderer,
       maat: maat && maat.w > 0 && maat.h > 0 ? maat : null,
+      // Alleen `leestDiagram` krijgt zijn voorkomen mee (zonder maat: die komt uit `maat`).
+      ref: node,
       diagram,
       elements,
       verwijzing,
@@ -178,7 +188,7 @@ function SjabloonKern({ element, elementType, selected, fieldTypesById, compartm
     // naast of onder de vorm zetten).
     const knip = { x0: Math.min(0, vak?.x ?? 0), y0: Math.min(0, vak?.y ?? 0), x1: Math.max(box.w, vak ? vak.x + vak.w : 0), y1: Math.max(box.h, vak ? vak.y + vak.h : 0) };
     return { w: box.w, h: box.h, omtrek, inhoud, ornament, knip, ondergrens: box.ondergrens };
-  }, [element, elementType, vormInfo, maat, diagram, elements, verwijzing, fieldTypesById, compartmentTypesById, uid]);
+  }, [element, elementType, vormInfo, maat, diagram, elements, node, verwijzing, fieldTypesById, compartmentTypesById, uid]);
   const { w, h, knip } = getekend;
   // De resizer leest het minimum van deze root (ShapeResizer): een dynamische ondergrens van de
   // renderer telt mee, anders krimpt het resize-kader wel en de vorm niet.

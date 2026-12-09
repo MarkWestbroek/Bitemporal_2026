@@ -11308,6 +11308,583 @@
    ]
   },
   {
+   "id": "schakeling05",
+   "naam": "Schakeling",
+   "diagramTypeId": "schakeling",
+   "elementen": [
+    {
+     "id": "onderdeel",
+     "label": "Onderdeel",
+     "omschrijving": "Een onderdeel van de schakeling (IC, module of iets zonder eigen soort). Zijn pootjes zitten op de rand.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "weerstand",
+     "label": "Weerstand",
+     "omschrijving": "Weerstand of weerstandsnetwerk. De twee pootjes zijn gelijkwaardig.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "potmeter",
+     "label": "Potmeter",
+     "omschrijving": "Regelbare weerstand: twee einden en een loper.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "condensator",
+     "label": "Condensator",
+     "omschrijving": "Condensator; bij een elco hebben de pootjes een eigen betekenis (+ en −).",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "spoel",
+     "label": "Spoel",
+     "omschrijving": "Spoel, smoorspoel of ferrietkraal.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "diode",
+     "label": "Diode",
+     "omschrijving": "Diode (ook zener en Schottky): anode en kathode.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "led",
+     "label": "Led",
+     "omschrijving": "Lichtgevende diode.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "transistor",
+     "label": "Transistor",
+     "omschrijving": "Transistor (bipolair of FET).",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "buis",
+     "label": "Buis",
+     "omschrijving": "Elektronenbuis: triode, pentode of gelijkrichter. Anode, rooster(s) en kathode; de gloeidraad meestal apart.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "trafo",
+     "label": "Transformator",
+     "omschrijving": "Transformator: primaire en secundaire wikkeling(en).",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "opamp",
+     "label": "Opamp",
+     "omschrijving": "Operationele versterker: twee ingangen (+ en −) en een uitgang; de voeding vaak als eigen eenheid.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "regelaar",
+     "label": "Spanningsregelaar",
+     "omschrijving": "Spanningsregelaar of referentie: in, uit en aarde (of instelpootje).",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "ic",
+     "label": "IC",
+     "omschrijving": "Geïntegreerde schakeling: logica, converter, microcontroller.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "schakelaar",
+     "label": "Schakelaar",
+     "omschrijving": "Schakelaar, drukknop of jumper.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "kristal",
+     "label": "Kristal",
+     "omschrijving": "Kristal of resonator.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "zekering",
+     "label": "Zekering",
+     "omschrijving": "Zekering of polyfuse.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "relais",
+     "label": "Relais",
+     "omschrijving": "Relais: spoel en contacten.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "stekker",
+     "label": "Stekker",
+     "omschrijving": "Stekker, bus, kroonsteen of meetpunt: waar de schakeling naar buiten gaat.",
+     "vast": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen"
+     ]
+    },
+    {
+     "id": "subschakeling",
+     "label": "Subschakeling",
+     "omschrijving": "Een deel van de schakeling op een eigen diagram (ook: de binnenkant van een IC). Dubbelklik opent het; zet daar dezelfde pootjes neer en verbind ze naar binnen.",
+     "uitwerking": true,
+     "eigenschappen": [
+      "waarde",
+      "referentie",
+      "bibliotheek",
+      "footprint",
+      "datasheet",
+      "nietPlaatsen",
+      "gedragDiagramId"
+     ]
+    },
+    {
+     "id": "pootje",
+     "label": "Pootje",
+     "omschrijving": "Aansluiting van een onderdeel: sleep hem op de rand van het onderdeel en trek er een draad naar een net van.",
+     "vast": true,
+     "eigenschappen": [
+      "nummer",
+      "soort",
+      "uitwisselbaar",
+      "nietAangesloten"
+     ]
+    },
+    {
+     "id": "net",
+     "label": "Net",
+     "omschrijving": "De verbinding: alles wat met een draad aan dit net hangt, is elektrisch één punt. Een net met een naam mag vaker op het diagram staan.",
+     "vast": true
+    },
+    {
+     "id": "aarde",
+     "label": "Aarde",
+     "omschrijving": "Het net dat als nul geldt. Staat op veel plekken; elk symbool is hetzelfde net.",
+     "vast": true
+    },
+    {
+     "id": "voeding",
+     "label": "Voeding",
+     "omschrijving": "Een voedingsnet (+5V, +12V, −12V). Staat op veel plekken; elk symbool met die naam is hetzelfde net.",
+     "vast": true
+    },
+    {
+     "id": "boundary",
+     "label": "Kader",
+     "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "draad",
+     "label": "Draad",
+     "omschrijving": "Hangt een pootje aan een net. Een draad loopt altijd van een pootje naar een net, nooit van draad naar draad.",
+     "regels": [
+      {
+       "bron": [
+        "pootje"
+       ],
+       "doel": [
+        "net",
+        "aarde",
+        "voeding"
+       ]
+      }
+     ],
+     "nietNaarZichzelf": true
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "onderdeel",
+        "weerstand",
+        "potmeter",
+        "condensator",
+        "spoel",
+        "diode",
+        "led",
+        "transistor",
+        "buis",
+        "trafo",
+        "opamp",
+        "regelaar",
+        "ic",
+        "schakelaar",
+        "kristal",
+        "zekering",
+        "relais",
+        "stekker",
+        "subschakeling",
+        "pootje",
+        "net",
+        "aarde",
+        "voeding",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "aanwijzingen": [
+    "Het model is een netlijst: onderdelen met pootjes, netten, en draden van pootje naar net. Nooit een draad van pootje naar pootje of van net naar net.",
+    "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
+    "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie draden.",
+    "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede draad aan het net binnen.",
+    "Aarde en voeding zijn netten van het type aarde en voeding; gebruik er één per naam (GND, +5V) voor de hele schakeling.",
+    "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde."
+   ],
+   "layoutTypen": [
+    {
+     "id": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "weerstand",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "potmeter",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "condensator",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "spoel",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "diode",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "led",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "transistor",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "buis",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "trafo",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "opamp",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "regelaar",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "ic",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "schakelaar",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "kristal",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "zekering",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "relais",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "stekker",
+     "erft": "onderdeel",
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "subschakeling",
+     "erft": "onderdeel",
+     "minBreedte": 80,
+     "minHoogte": 40
+    },
+    {
+     "id": "pootje",
+     "randElement": true,
+     "minBreedte": 6,
+     "minHoogte": 6
+    },
+    {
+     "id": "net",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "aarde",
+     "erft": "net",
+     "minBreedte": 20,
+     "minHoogte": 24
+    },
+    {
+     "id": "voeding",
+     "erft": "net",
+     "minBreedte": 20,
+     "minHoogte": 24
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "draad",
+     "isConnector": true,
+     "aard": "associatie"
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
    "id": "sequence05",
    "naam": "Sequence",
    "diagramTypeId": "sequence",
