@@ -46,7 +46,9 @@ Besluit → Gevolgen); dat past zonder verlies in MADR, alleen de overwogen opti
 staan ze sinds 06-12 als besluit (zie boven).
 
 ADR-0015 tot en met 0017 (08-12, de associatie en het elementsubtype) hebben daarom ook het kopje
-*Overwogen opties*. Ze staan nog **niet op app**.
+*Overwogen opties*. Op app staan ze sinds 09-12 in dezelfde map, op het diagram *Besluiten associatie
+en elementsubtype (08-12)*: elk besluit met zijn overwogen opties als **optie** aan de lijnen
+*overweegt* en *kiest*.
 
 ## Nieuwe ADR
 
