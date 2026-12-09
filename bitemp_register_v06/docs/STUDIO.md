@@ -1847,6 +1847,10 @@ fase 2 een **bewerkbare sandbox**:
   Mag het niet, dan springt de lijn terug en zegt een menu waarom. Alleen op
   de directe (kale) gedaante; knikpunten vervallen, de handle wordt de zijde
   waar je loslaat. Eén `updateElement` = één undo-stap.
+  Sinds 10-12 volgt ook het voorkomenpaar van de lijn (`diagram.connectorVoorkomens`) het
+  voorkomen waarop je loslaat, in dezelfde undo-stap: als het diagram voor die lijn al een paar
+  had, of als bron of doel er vaker dan één keer op staat (`paarNaOmhangen` in
+  `diagramcore/model/voorkomens.js`). Eerder bleef het oude paar staan.
 - **Magic link op het lege vlak (2026-09-18, §31.8).** Laat je de lijn los op
   het lege vlak — of op het vlak van een container, want binnen een pool ís
   dat het lege vlak — dan opent *"Nieuw na …"* met de elementtypen die vanaf

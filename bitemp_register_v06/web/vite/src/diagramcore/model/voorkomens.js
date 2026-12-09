@@ -62,3 +62,33 @@ export function nieuwVoorkomenId(elementId) {
 export function staatMeerdereVoorkomensToe(diagramType, elementType) {
   return elementType?.meerdereVoorkomens ?? diagramType?.meerdereVoorkomens ?? false;
 }
+/**
+ * Het voorkomenpaar van een lijn na het omhangen van een uiteinde (10-12). `connectorVoorkomens`
+ * legt vast welk voorkomen van bron en doel de lijn op dit diagram kiest; na omhangen hoort daar
+ * het voorkomen te staan waarop de gebruiker losliet. Een paar wordt geschreven als het diagram er
+ * voor deze lijn al een had, of als bron of doel hier vaker dan één keer staat; anders is het
+ * kortste paar eenduidig en blijft het diagram zoals het was. Wijst een node-id niet naar een
+ * voorkomen van het element, dan vervalt een bestaand paar (liever geen paar dan een verouderd).
+ * @param {any} diagram
+ * @param {string} connectorId
+ * @param {{source: string, target: string, bronNodeId?: string|null, doelNodeId?: string|null}} uiteinden
+ * @returns {Record<string, {bronNodeId: string, doelNodeId: string}>|null} het nieuwe
+ *   `connectorVoorkomens`, of null als er niets verandert
+ */
+export function paarNaOmhangen(diagram, connectorId, { source, target, bronNodeId, doelNodeId }) {
+  if (!diagram || !connectorId) return null;
+  const paren = diagram.connectorVoorkomens || {};
+  const had = paren[connectorId];
+  const van = (elementId) => (diagram.nodes || []).filter((n) => n?.elementId === elementId);
+  const bronnen = van(source);
+  const doelen = van(target);
+  const klopt = (lijst, nodeId) => !!nodeId && lijst.some((n) => voorkomenId(n) === nodeId);
+  if (!klopt(bronnen, bronNodeId) || !klopt(doelen, doelNodeId)) {
+    if (!had) return null;
+    const { [connectorId]: _weg, ...rest } = paren;
+    return rest;
+  }
+  if (!had && bronnen.length < 2 && doelen.length < 2) return null;
+  if (had && had.bronNodeId === bronNodeId && had.doelNodeId === doelNodeId) return null;
+  return { ...paren, [connectorId]: { bronNodeId, doelNodeId } };
+}

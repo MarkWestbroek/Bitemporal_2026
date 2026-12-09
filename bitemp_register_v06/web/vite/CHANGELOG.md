@@ -7,6 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Opgelost
+- **Omhangen van een lijn liet het oude voorkomenpaar staan** (10-12, Mark, gemeld door M2-ELECTRONICA). Na het
+  slepen van een uiteinde naar een ander element wees `diagram.connectorVoorkomens` nog naar het vorige voorkomen;
+  het canvas toonde de lijn goed (het kortste paar), maar wie het paar las kreeg het verkeerde voorkomen. Het paar
+  volgt nu het voorkomen waarop is losgelaten, in dezelfde undo-stap. `onHangConnectorOm` krijgt daarvoor
+  `bronNodeId` en `doelNodeId` mee. Bestaande diagrammen met een verouderd paar veranderen niet vanzelf. Zie
+  `paarNaOmhangen` in `diagramcore/model/voorkomens.js`; e2e `103-studio-omhangen-voorkomenpaar.spec.js`.
 
 ## [studio/v0.61.0] — 2026-12-09
 ### Toegevoegd

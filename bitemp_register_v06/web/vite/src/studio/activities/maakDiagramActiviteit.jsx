@@ -93,7 +93,7 @@ import { lidConnectoren } from "../../diagramcore/types/containerVoor.js";
 import { hangOmNaarContainer as hangOmNaarContainerKern, hangOmOnder as hangOmOnderKern } from "../../diagramcore/model/omhangen.js";
 import { useExportInstellingen } from "../exportInstellingen.js";
 import useUIStore from "../../store/useUIStore";
-import { staatMeerdereVoorkomensToe, vindVoorkomen } from "../../diagramcore/model/voorkomens.js";
+import { paarNaOmhangen, staatMeerdereVoorkomensToe, vindVoorkomen } from "../../diagramcore/model/voorkomens.js";
 import { effectieveConnectorGedaante, uiteindeConnectoren } from "../../diagramcore/canvas/materialiseerConnectoren.js";
 import { bepaalOpnames } from "../../diagramcore/canvas/opname.js";
 import { metGroepScheidingen } from "../../diagramcore/taskbar/scheidingen.js";
@@ -3815,14 +3815,21 @@ export function maakDiagramActiviteit(opties) {
                       : undefined
                   }
                   // Uiteinde van een lijn elders aangehecht (§31.5): zelfde
-                  // connector, nieuw paar; knikpunten vervallen.
-                  onHangConnectorOm={(connectorId, { source, target, sourceHandle, targetHandle }) => {
+                  // connector, nieuw paar; knikpunten vervallen. Het voorkomenpaar van de
+                  // lijn (`connectorVoorkomens`) volgt het voorkomen waarop is losgelaten,
+                  // in dezelfde undo-stap (10-12; zie paarNaOmhangen).
+                  onHangConnectorOm={(connectorId, { source, target, sourceHandle, targetHandle, bronNodeId, doelNodeId }) => {
                     const s = useStore.getState();
-                    s.zetLijnen(
-                      s.actiefDiagramId,
-                      { [connectorId]: { sourceHandle, targetHandle, knikken: [] } },
-                      { [connectorId]: { source, target, data: { sourceHandle: null, targetHandle: null, knikken: null } } }
-                    );
+                    const dId = s.actiefDiagramId;
+                    const paren = paarNaOmhangen(s.diagrams[dId], connectorId, { source, target, bronNodeId, doelNodeId });
+                    inEenUndoStap(useStore, () => {
+                      s.zetLijnen(
+                        dId,
+                        { [connectorId]: { sourceHandle, targetHandle, knikken: [] } },
+                        { [connectorId]: { source, target, data: { sourceHandle: null, targetHandle: null, knikken: null } } }
+                      );
+                      if (paren) useStore.getState().zetDiagram(dId, { connectorVoorkomens: paren });
+                    });
                   }}
                   onContainerDrop={(elementId, containerId) =>
                     hangOmNaarContainer(useStore, elementId, containerId)
