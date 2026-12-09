@@ -102,7 +102,23 @@ tekst (`POST /api/ai/lees-url`, `handlers/ai_lees_url.go`).
 **Het antwoord is JSON:**
 - Claude krijgt het schema via structured outputs (`output_config.format`, `json_schema`,
   effort `medium`).
-- DeepSeek, Alibaba en de proxy krijgen `response_format: json_object`.
+  Structured outputs stellen eisen aan het schema; wat niet past geeft een 400 op het hele
+  verzoek. `naarStrikt` (in `vraagAi.js`) schrijft het eigen schema daarom om, en `uitStrikt` zet
+  het antwoord terug, zodat de aanroeper zijn eigen vorm houdt: een object met vrije sleutels
+  (`eigenschappen`) wordt een lijst van `{ sleutel, waarde }`, en een optionele tekst of lijst
+  wordt verplicht met "leeg = niet van toepassing" (de dienst staat hooguit 24 optionele
+  eigenschappen toe; het plan-schema van de assistent heeft er 38, na omzetting 9). Weigert de
+  dienst het schema toch, dan gaat de vraag zonder schema, en dat schema gaat bij dat model de
+  rest van de sessie meteen zonder. Gemeten op 08-12-2026 met `claude-haiku-5-5`: het plan-schema
+  van de assistent is ook na omzetting te groot (*The compiled grammar is too large*); het past
+  pas als de laatste optionele eigenschappen of een heel onderdeel (lijnen, posities) wegvallen.
+  De assistent krijgt van Claude dus JSON op grond van de prompt; het kleine schema voor velden
+  bij één element past wel.
+- DeepSeek en Alibaba krijgen `response_format: json_object`.
+- De proxy krijgt de vorm die bij het model past (`vraagAi.js`, `eersteVorm`): een Claude-model
+  `json_schema` met `strict: true` (de OpenAI-laag van Anthropic weigert `json_object` met een
+  400), elk ander model `json_object`. Weigert de dienst de vorm, dan probeert de Studio de
+  andere vorm en als laatste geen `response_format`; de prompt vraagt zelf al om JSON.
 
   Daarna controleert `naarVoorstellen` streng: alleen de gevraagde velden, waarden uit de
   keuzelijst, de juiste soort, en een datum als `JJJJ-MM-DD`.

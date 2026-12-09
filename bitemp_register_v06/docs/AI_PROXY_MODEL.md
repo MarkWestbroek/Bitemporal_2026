@@ -77,10 +77,12 @@ sleutel en de modelnaam. Een Alibaba-sleutel werkt alleen in zijn eigen regio.
 
 ## Beperkingen van Claude via het compatibele endpoint
 
-- **Geen gegarandeerde JSON.** De invulhulp stuurt `response_format: json_object`, maar dat
-  endpoint volgt dat niet strikt. De prompt vraagt om JSON, en `leesJson` haalt JSON ook uit
-  tekst eromheen. Meestal gaat het goed, maar niet gegarandeerd.
-- **Geen `effort`, geen fallback bij een weigering, geen structured outputs.** Die zitten alleen
+- **JSON alleen via `json_schema`.** Dat endpoint accepteert alleen `response_format:
+  json_schema` met `strict: true`; `json_object` geeft een 400 (*Input should be 'json_schema'*,
+  gezien op app 08-12-2026). De Studio stuurt daarom bij een Claude-model het schema mee en
+  probeert bij een weigering de andere vorm (zie [AI_ASSISTENT.md](AI_ASSISTENT.md)). Voor het
+  schema gelden de beperkingen van structured outputs.
+- **Geen `effort` en geen fallback bij een weigering.** Die zitten alleen
   in de eigen Messages API.
 - **Beter:** met een **eigen Claude-sleutel** in het paneel gaat alles via de officiële SDK, met
   al die functies.
