@@ -221,7 +221,8 @@ function ConnectorEdge({
   const labelOnder = (nodeId) => {
     if (!domVlak || !nodeId || source === target) return 0;
     const el = domVlak.querySelector?.(`.react-flow__node[data-id="${CSS.escape(nodeId)}"] .dc-buitenlabel`);
-    const h = el instanceof HTMLElement ? el.offsetHeight : 0;
+    // Alleen een label ónder de vorm telt; dat van een randelement kan boven of opzij staan.
+    const h = el instanceof HTMLElement && !/\bis-(boven|links|rechts)\b/.test(el.className) ? el.offsetHeight : 0;
     return h ? h + 3 : 0; // + margin-top van .dc-buitenlabel
   };
   // Oortje bij een hoek (materialiseerConnectoren kiest de rustigste; Mark 07-12): klein, op hooguit

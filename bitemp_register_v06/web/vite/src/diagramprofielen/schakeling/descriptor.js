@@ -21,6 +21,25 @@
 import { NOTITIE, BOUNDARY, notitielijn } from "../uml2Basis.js";
 import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
+import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, labelErbij, pasToe } from "./bedraad.js";
+
+/**
+ * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
+ * pootjes en de volgende vrije naam (R7). Zie plaats.js.
+ */
+function plaatsOnderdeel(el, { s, diagramId, positie, klik }) {
+  const d = s.diagrams?.[diagramId];
+  const eerst = onderdeelMetDelen(el, positie, s.elements);
+  if (!eerst || !d) return;
+  // Met een klik gekozen (plaatsen: "klik", of het eind van een draad): het midden van het symbool
+  // komt op de klik. Anders is `positie` de hoek, zoals de motor hem koos.
+  const uit = klik ? onderdeelMetDelen(el, { x: klik.x - eerst.maat.width / 2, y: klik.y - eerst.maat.height / 2 }, s.elements) : eerst;
+  const nodes = d.nodes
+    .map((n) => (n.elementId === el.id ? { ...n, position: uit.positie, size: uit.maat } : n))
+    .concat(uit.pootjes.map((p) => ({ elementId: p.element.id, position: p.positie, size: p.maat })));
+  pasToe(s, { zet: { [el.id]: uit.element, ...Object.fromEntries(uit.pootjes.map((p) => [p.element.id, p.element])) }, diagrammen: { [d.id]: { ...d, nodes } } });
+}
 
 export const SCHAKELING_ID = "schakeling";
 
@@ -36,6 +55,27 @@ const ONDERDEEL_EIGENSCHAPPEN = [
   { key: "nietPlaatsen", label: "niet plaatsen", datatype: "boolean" },
 ];
 
+/**
+ * De waarde van een passief onderdeel is meer dan een getal (Mark 09-12): bij 10k hoort een
+ * tolerantie en een reeks, en wat het onderdeel verdraagt. Eigen velden naast `waarde`, per soort;
+ * tekst waar een eenheid bij hoort ("0,25 W", "50 V"), een keuze waar de norm de waarden geeft.
+ */
+const keuze = (key, label, waarden) => ({ key, label, datatype: "keuze", opties: waarden.map((w) => ({ waarde: w, label: w })) });
+const TOLERANTIE = keuze("tolerantie", "tolerantie", ["0,1 %", "0,5 %", "1 %", "2 %", "5 %", "10 %", "20 %"]);
+/** De E-reeksen (IEC 60063): het aantal waarden per decade. */
+const REEKS = keuze("reeks", "reeks", ["E6", "E12", "E24", "E48", "E96", "E192"]);
+const WAARDEVELDEN = {
+  weerstand: [TOLERANTIE, REEKS, { key: "vermogen", label: "vermogen", datatype: "string" }, { key: "temperatuurcoefficient", label: "temperatuurcoëfficiënt", datatype: "string" }],
+  potmeter: [TOLERANTIE, keuze("verloop", "verloop", ["lineair", "logaritmisch", "omgekeerd logaritmisch"]), { key: "vermogen", label: "vermogen", datatype: "string" }],
+  condensator: [
+    TOLERANTIE,
+    REEKS,
+    { key: "maxSpanning", label: "maximale spanning", datatype: "string" },
+    keuze("dielektricum", "diëlektricum", ["keramisch C0G/NP0", "keramisch X7R", "film", "elektrolytisch", "tantaal", "mica", "papier in olie"]),
+  ],
+  spoel: [TOLERANTIE, { key: "maxStroom", label: "maximale stroom", datatype: "string" }, { key: "serieweerstand", label: "serieweerstand", datatype: "string" }],
+};
+
 /** Een subtype van onderdeel: zelfde bouw, eigen icoon en standaardsymbool. */
 const soort = (id, label, kort, omschrijving) => ({
   id,
@@ -44,6 +84,7 @@ const soort = (id, label, kort, omschrijving) => ({
   kort,
   omschrijving,
   icoon: `sch-${id}`,
+  ...(WAARDEVELDEN[id] ? { properties: WAARDEVELDEN[id] } : {}),
 });
 
 /** @type {import("../../diagramcore/types/schema.js").ElementType[]} */
@@ -61,6 +102,22 @@ export const elementTypes = [
     minHoogte: 6,
     handleStijl: "onzichtbaar",
     properties: ONDERDEEL_EIGENSCHAPPEN,
+    // Draaien en spiegelen (stap C): een handeling op de selectie, in het rechtsklikmenu en met een
+    // toets (motor: ElementType.acties). Werkt op een onderdeel dat in de Studio is geplaatst.
+    acties: [
+      { id: "draai-rechts", label: "Kwartslag rechts", toets: "R", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { kwartslag: 1 }, s, diagramId)) },
+      { id: "draai-links", label: "Kwartslag links", toets: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { kwartslag: -1 }, s, diagramId)) },
+      { id: "spiegel", label: "Spiegelen", toets: "X", doe: (el, { s, diagramId }) => pasToe(s, draaiOnderdeel(el, { spiegel: true }, s, diagramId)) },
+      // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
+    ],
+    hooks: {
+      naPlaatsen: plaatsOnderdeel,
+      /** Een onderdeel neemt zijn pootjes mee, en een naamloos net waar daarna niets meer aan hangt. */
+      naVerwijderen: (el, { s }) => {
+        for (const id of meeMetOnderdeel(el, s.elements)) s.deleteElement(id);
+      },
+    },
   },
   soort("weerstand", "Weerstand", "R", "Weerstand of weerstandsnetwerk. De twee pootjes zijn gelijkwaardig."),
   soort("potmeter", "Potmeter", "RV", "Regelbare weerstand: twee einden en een loper."),
@@ -109,7 +166,9 @@ export const elementTypes = [
     resizebaar: false,
     minBreedte: 6,
     minHoogte: 6,
-    randElement: { ouderTypes: ["onderdeel"] },
+    // Vast: een pootje versleep je niet (het hoort op zijn plek aan het symbool); slepen vanaf een
+    // pootje begint altijd een draad.
+    randElement: { ouderTypes: ["onderdeel"], vast: true },
     properties: [
       { key: "nummer", label: "nummer", datatype: "string" },
       { key: "soort", label: "soort", datatype: "keuze", opties: POOTJE_SOORTEN.map((s) => ({ waarde: s, label: s })) },
@@ -132,7 +191,17 @@ export const elementTypes = [
     minBreedte: 8,
     minHoogte: 8,
     meerdereVoorkomens: true,
+    // Het punt van een net blijft op het diagram zolang er draden aan hangen: anders liggen die
+    // draden er nog wel, maar zie je ze niet (Marks El test, 09-12).
+    vanDiagram: "nietMetLijnen",
     properties: [],
+    // Handelingen op een net (rechtsklikmenu): een label erbij (hetzelfde net nog een keer op het
+    // diagram, het benoemde aansluitpunt van KiCad) en de draden opnieuw leggen. Aarde en voeding
+    // erven ze: daar is het label een tweede symbool.
+    acties: [
+      { id: "label", label: "Label erbij (zelfde net)", toets: "L", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId, nodeId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId, nodeId)) },
+    ],
     hooks: { valideer: controleerNet },
   },
   {
@@ -169,15 +238,26 @@ export const elementTypes = [
     aard: "associatie",
     label: "Aansluiting",
     kort: "Draad",
+    // De knop heet naar wat je tekent; het type naar wat het in het model is (motor: knopLabel).
+    knopLabel: "Draad",
     omschrijving: "Sluit een pootje aan op een net. Een aansluiting loopt altijd van een pootje naar een net; wat je als draad tekent is een net met zijn aansluitingen.",
     icoon: "sch-draad",
     shape: "edge",
     isConnector: true,
     naarZichzelf: false,
-    bron: { elementTypes: ["pootje"] },
-    doel: { elementTypes: ["net"] },
+    // In het model loopt een aansluiting van pootje naar net. Tekenen mag ook van pootje naar
+    // pootje en van net naar pootje: `naVerbinden` maakt er dan een net met aansluitingen van
+    // (bedraad.js). Een aansluiting die toch op een pootje eindigt (uit een plan) meldt de controle.
+    verbindingsregels: [
+      { bron: { elementTypes: ["pootje"] }, doel: { elementTypes: ["net", "pootje"] } },
+      { bron: { elementTypes: ["net"] }, doel: { elementTypes: ["pootje"] } },
+    ],
     edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: DRAADKLEUR },
     properties: [],
+    hooks: {
+      /** Je tekent een draad; het model krijgt een net met aansluitingen. */
+      naVerbinden: (conn, { s, diagramId, knikken, van, naar }) => pasToe(s, verbindAansluiting(conn, s, diagramId, knikken || [], s.elements[conn.source]?.elementType === "pootje" ? naar : van)),
+    },
   },
   notitielijn(["onderdeel", "pootje", "net"]),
 ];
@@ -186,11 +266,20 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
+  // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.1.0",
+  versie: "1.2.0",
+  // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
+  // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
+  raster: 10,
+  // Een onderdeel zet je neer waar je klikt, niet op een vrije plek (waar het onder de draden kan vallen).
+  plaatsen: "klik",
+  // Een draad teken je met een klik per hoek (slepen kan ook): de tekenaar bepaalt de loop.
+  lijnTekenen: "hoeken",
   assistent: {
     aanwijzingen: [
-      "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net. Nooit een aansluiting van pootje naar pootje of van net naar net.",
+      "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net (bron = het pootje, doel = het net). Nooit een aansluiting van pootje naar pootje of van net naar net.",
       "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
       "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
       "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
@@ -207,4 +296,8 @@ export const schakelingDiagramType = {
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },
   ],
   layouts: [],
+  hooks: {
+    /** Een sleep losgelaten op een draad: aansluiten op het net van die draad. Geeft false als er niets te doen is. */
+    naVerbindenMetLijn: (gebaar, { s, diagramId }) => pasToe(s, sluitAanOpLijn(gebaar, s, diagramId)),
+  },
 };

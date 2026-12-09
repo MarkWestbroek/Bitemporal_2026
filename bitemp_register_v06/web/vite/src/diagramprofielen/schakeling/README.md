@@ -46,6 +46,52 @@ voegt ze samen tot één elektrisch net. Dubbelklik op het blok opent de binnenk
   schema die zet. Dat wijkt af van "inhoud is van de motor"; de motor kent alleen in en onder de
   vorm, en daar lopen hier de draden.
 
+## Tekenen in de Studio (`plaats.js`, `bedraad.js`)
+
+Je tekent een schema; het model krijgt de netlijst. Elk gebaar is weergave of een
+modelwijziging (plan *Schakelingen tekenen en wijzigen*, §2a). Sinds profiel 1.2.0:
+
+- **Een onderdeel plaatsen** (taakbalk, of slepen naar een lege plek): het komt met zijn
+  symbool, zijn pootjes op de rand en de volgende vrije naam (R7). Hook `naPlaatsen` op het
+  onderdeel; de symbolen komen uit `voorbeelden/symbolen.js`, het standaardsymbool per soort
+  staat in `plaats.js` (transistor = npn, buis = triode, IC = acht pootjes).
+- **Een draad trekken** van pootje naar pootje: er ontstaat een net met twee aansluitingen (hook
+  `naVerbinden`). Hangt een van beide al aan een net, dan sluit het andere daarop aan. Van een
+  net naar een pootje trekken mag ook; de aansluiting wordt omgedraaid.
+- **Loslaten op een draad**: het pootje komt aan het net van die draad (hook
+  `naVerbindenMetLijn`). Had het punt van het net daar nog geen stip, dan schuift het naar de
+  losplek en wordt het de stip; anders loopt de nieuwe draad via de losplek naar de stip.
+- **Twee netten verbinden** voegt ze samen: aarde en voeding winnen van een gewoon net, een naam
+  wint van geen naam. Twee netten met een eigen naam gaan niet samen.
+
+Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
+
+- **Plaatsen met een klik** (`plaatsen: "klik"`): de knop kiest het gereedschap, de klik de plek;
+  het midden van het symbool komt op de klik (`klik` in de context van `naPlaatsen`).
+- **Een pootje zit vast** (`randElement.vast`): slepen eraan trekt een draad, zonder Shift.
+- **Een draad met een klik per hoek** (`lijnTekenen: "hoeken"`): klik op een pootje, klik per
+  hoek, klik op een pootje, een net of een draad. Bij een nieuw net ligt het punt op de laatste
+  hoek; de hoeken daarvoor zijn knikken van de eerste draad. Dubbelklik op een lege plek biedt
+  een nieuw net, aarde of voeding aan. Een klik op het punt van een net selecteert het; een
+  draad begin je dus bij een pootje.
+- **Draaien en spiegelen** (`acties` op het onderdeel): R, Shift+R en X, of het rechtsklikmenu.
+  Alleen voor een onderdeel dat in de Studio is geplaatst (het heeft `data.stand`).
+- **Label erbij** (`acties` op het net, toets L of het rechtsklikmenu): hetzelfde net staat nog
+  een keer op het diagram, naast het gekozen punt. Zo verbind je twee plekken zonder draad
+  ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
+  voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
+  (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **Draden opnieuw leggen** (rechtsklikmenu van een net of een onderdeel): de knikken gaan weg
+  en de draden leggen zich opnieuw; een net met twee draden krijgt zijn punt weer op de hoek.
+  Alleen weergave, het model blijft.
+- **Weghalen**: Ctrl+Delete op een onderdeel neemt zijn pootjes mee en een naamloos net waar
+  niets meer aan hangt (hook `naVerwijderen`). Een net met draden eraan blijft bij Delete op het
+  diagram staan (`vanDiagram: "nietMetLijnen"`).
+
+De regels van de aansluiting staan tekenen van pootje naar pootje toe; in het model loopt ze
+altijd van pootje naar net. Een aansluiting die toch op een pootje eindigt (uit een plan van de
+assistent of de MCP, waar de hooks niet lopen) meldt de controle.
+
 ## KiCad-lezer (`kicad/`)
 
 `sexpr.js` → `leesKicad.js` (netlijst met tekening, zonder Omnium-kennis) → `naarCoreModel.js`
@@ -98,14 +144,19 @@ node --import ./test/register-aliases.mjs scripts/teken-voorbeeld-schakelingen.m
 - **Een stip op elke splitsing.** Eén aaneengesloten stuk bedrading is één voorkomen van het net.
   Heeft het meer splitsingen, dan krijgt alleen de drukste een stip en lopen de draden over
   elkaar naar dat punt (te zien in het 555-voorbeeld). Vraagt een gedeelde stam in de router.
-- **Met de hand tekenen** gaat per stuk: een onderdeel plaatsen en er pootjes op slepen. Een
-  onderdeel met zijn pootjes in één keer, en draaien of spiegelen op het canvas, is er niet.
+- **Draaien en spiegelen** op het canvas, en een ander symbool kiezen (pnp, elco, pentode) bij
+  het plaatsen: een nieuw onderdeel staat altijd in de standaardstand.
+- **Plaatsen uit een plan** (assistent, MCP) en bij plakken geeft nog geen pootjes: de hook
+  loopt alleen op het canvas.
+- **Het raster**: de Studio zet een versleept element op 16 px, de symbolen rekenen met 10 px.
+  Pootjes van twee onderdelen liggen daardoor na verslepen niet vanzelf op één lijn.
 - **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie). Nu
   draagt elk onderdeel zijn eigen tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar KiCad of SPICE.
 
 ## Tests
 
-`schakeling.test.js` (descriptor, lezer, kernmodel, vormen, controle),
+`schakeling.test.js` (descriptor, lezer, kernmodel, vormen, controle), `tekenen.test.js`
+(plaatsen, bedraden, samenvoegen), `kicad/bijwerken.test.js`,
 `voorbeelden/voorbeelden.test.js` (elk voorbeeld geldig, tekenbaar, met de juiste netlijst) en
 `tests/e2e/92-studio-schakeling.spec.js` (op het canvas).

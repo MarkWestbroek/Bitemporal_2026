@@ -309,6 +309,32 @@
   user-select: none;
 }
 
+/* Randelement op de boven-, linker- of rechterrand van zijn gastheer: het label staat aan de
+   buitenkant van de gastheer (model/buitenlabel.js), anders valt het in diens naam. */
+.dc-buitenlabel.is-boven {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: 3px;
+}
+.dc-buitenlabel.is-links,
+.dc-buitenlabel.is-rechts {
+  top: 50%;
+  transform: translateY(-50%);
+  margin-top: 0;
+}
+.dc-buitenlabel.is-links {
+  left: auto;
+  right: 100%;
+  margin-right: 4px;
+  text-align: right;
+}
+.dc-buitenlabel.is-rechts {
+  left: 100%;
+  margin-left: 4px;
+  text-align: left;
+}
+
 /* Diagram-breed uit te zetten (menu Beeld → Buitenlabels). Eén schakelaar op
    het canvasvlak, dus hij geldt voor élk profiel — zelfde patroon als
    `data-dc-typering`. */

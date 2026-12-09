@@ -11707,7 +11707,11 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "reeks",
+      "vermogen",
+      "temperatuurcoefficient"
      ]
     },
     {
@@ -11721,7 +11725,10 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "verloop",
+      "vermogen"
      ]
     },
     {
@@ -11735,7 +11742,11 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "reeks",
+      "maxSpanning",
+      "dielektricum"
      ]
     },
     {
@@ -11749,7 +11760,10 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "tolerantie",
+      "maxStroom",
+      "serieweerstand"
      ]
     },
     {
@@ -12012,7 +12026,18 @@
        "doel": [
         "net",
         "aarde",
+        "voeding",
+        "pootje"
+       ]
+      },
+      {
+       "bron": [
+        "net",
+        "aarde",
         "voeding"
+       ],
+       "doel": [
+        "pootje"
        ]
       }
      ],
@@ -12078,7 +12103,7 @@
     }
    ],
    "aanwijzingen": [
-    "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net. Nooit een aansluiting van pootje naar pootje of van net naar net.",
+    "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net (bron = het pootje, doel = het net). Nooit een aansluiting van pootje naar pootje of van net naar net.",
     "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
     "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
     "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",

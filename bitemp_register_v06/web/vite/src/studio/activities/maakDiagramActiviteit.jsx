@@ -119,6 +119,7 @@ import { gerelateerdeElementen, vrijePosities, kruisGraaf } from "../../diagramc
 import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { knopTekst } from "./taakbalkTekst.js";
 import { rasterVan, opRasterpunt } from "../../diagramcore/canvas/raster.js";
+import { plaatsMaat, hoekRondPunt } from "../../diagramcore/canvas/plaatsMaat.js";
 import { effectiefType, soortenVan, splitsSleutel, beginwaarden, hierarchieRegels, hierarchieRegelVoor } from "../../diagramcore/types/subtype.js";
 import { boomLijn, boomKinderen, stijlLijn, stijlVan } from "../../diagramcore/model/lijnvorm.js";
 import { TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
@@ -1044,16 +1045,17 @@ export function maakDiagramActiviteit(opties) {
       // opeenvolgende elementen elkaar niet exact bedekken).
       const midden = layoutApiRef.current?.viewportMidden?.();
       const cascade = (_plaatsTeller % 4) * 28;
+      const et = descriptor.elementTypes.find((t) => t.id === elementTypeId);
+      // De maat van een nieuw element van dit type: zijn midden komt op het punt (plaatsMaat.js).
+      const maat = plaatsMaat(et, { width: 180, height: 100 });
       let positie = midden
-        ? { x: midden.x - 90 + cascade, y: midden.y - 50 + cascade }
+        ? { x: midden.x - maat.width / 2 + cascade, y: midden.y - maat.height / 2 + cascade }
         : { x: 120 + cascade, y: 120 + cascade };
       // Elementen die alleen opzij bewegen (layoutDimensie "x", bv. een
       // sequence-levenslijn) staan in een rij: naast de rechterste soortgenoot,
       // op dezelfde hoogte — niet in de cascade (Mark, 15-10).
-      const et = descriptor.elementTypes.find((t) => t.id === elementTypeId);
-      const maat = et?.standaardMaat || { width: 180, height: 100 };
       if (opPunt) {
-        positie = { x: opPunt.x - maat.width / 2, y: opPunt.y - maat.height / 2 };
+        positie = hoekRondPunt(opPunt, maat);
       } else if (et?.layoutDimensie === "x") {
         const soortgenoten = (s.diagrams[dId]?.nodes || []).filter((n) => s.elements[n.elementId]?.elementType === et.id && n.position);
         if (soortgenoten.length) {
@@ -1073,7 +1075,7 @@ export function maakDiagramActiviteit(opties) {
       // daar meteen lid van — anders ligt het er wél in maar hoort het er
       // niet bij, en weigert de afbakening onbegrijpelijk een sequence flow.
       // Een container zelf (nieuwe lane) alleen in een ándere container.
-      const containerId = layoutApiRef.current?.containerOp?.(opPunt || { x: positie.x + 90, y: positie.y + 50 });
+      const containerId = layoutApiRef.current?.containerOp?.(opPunt || { x: positie.x + maat.width / 2, y: positie.y + maat.height / 2 });
       if (containerId) hangOmNaarContainer(useStore, el.id, containerId);
       setSelectieId(el.id);
     }, []);
@@ -3747,14 +3749,13 @@ export function maakDiagramActiviteit(opties) {
                     const nieuw = maakElement(elementTypeId);
                     const st = useStore.getState();
                     if (!nieuw || !st.actiefDiagramId) return;
-                    const maat = elementTypesById[elementTypeId]?.standaardMaat || { width: 160, height: 70 };
+                    // Het midden van het nieuwe element komt op de losplek (plaatsMaat.js); de hook
+                    // naPlaatsen krijgt die plek als `klik`, voor een type dat zijn eigen maat zet.
+                    const hoek = hoekRondPunt(positie, plaatsMaat(elementTypesById[elementTypeId], { width: 160, height: 70 }));
                     st.addElement(nieuw);
                     const maatRaster = rasterVan(descriptor);
                     const raster = (v) => (useStudioStore.getState().opRaster ? Math.round(v / maatRaster) * maatRaster : v);
-                    zetOpDiagramMetHook(st.actiefDiagramId, nieuw, {
-                      x: raster(positie.x - maat.width / 2),
-                      y: raster(positie.y - maat.height / 2),
-                    });
+                    zetOpDiagramMetHook(st.actiefDiagramId, nieuw, { x: raster(hoek.x), y: raster(hoek.y) }, positie);
                     // Losgelaten in een container (lane/pool): meteen lid.
                     if (containerId) hangOmNaarContainer(useStore, nieuw.id, containerId);
                     verbind({

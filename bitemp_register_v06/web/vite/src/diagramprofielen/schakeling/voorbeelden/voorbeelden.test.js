@@ -45,7 +45,7 @@ test("vijftien voorbeelden in zeven rubrieken; elk een geldig model zonder waars
       // Een draad loopt van een pootje naar een net.
       if (e.elementType === "draad") {
         assert.equal(v.elements[e.source]?.elementType, "pootje", e.id);
-        assert.ok(et.doel.elementTypes.includes(v.elements[e.target]?.elementType), e.id);
+        assert.ok(["net", "aarde", "voeding"].includes(v.elements[e.target]?.elementType), e.id);
       }
     }
     for (const d of [v.diagram, ...(v.binnen || [])]) {
