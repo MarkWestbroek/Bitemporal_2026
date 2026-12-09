@@ -30,6 +30,7 @@ export const PROFIELSETS = [
   { id: "architectuur", naam: "Architectuur", uitleg: "samenhang, eisen en techniek", talen: ["archimate05", "archimate4", "requirements05", "adr05", "togaf05", "componentDeployment05", "business05"] },
   { id: "inrichten", naam: "Inrichten", uitleg: "e-diensten: formulieren, processen en simulatie", talen: ["formulierdiagram", "simulatiemodel05", "bpmnMotor05", "dmnDrd05"] },
   { id: "umlUitgebreid", naam: "UML uitgebreid", uitleg: "de minder gebruikte UML- en SysML-diagrammen", talen: ["communication05", "compositeStructure05", "sysml05"] },
+  { id: "elektronica", naam: "Elektronica", uitleg: "elektronische schema's", talen: ["schakeling05"] },
   { id: "ontwerper", naam: "Ontwerper", uitleg: "profielen, weergaven en transformaties ontwerpen", talen: ["m3Profiel05", "weergave05", "transformatie05"] },
 ];
 

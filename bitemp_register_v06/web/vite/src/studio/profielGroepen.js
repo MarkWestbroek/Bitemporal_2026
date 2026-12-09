@@ -38,6 +38,8 @@ export const PROFIEL_GROEPEN = [
   { id: "ui", naam: "UI", profielen: ["formulier"] },
   { id: "ld", naam: "Linked data", profielen: ["shacl", "graaf-demo"] },
   { id: "sysml", naam: "SysML", profielen: ["sysml", "requirements"] },
+  // Besluit Mark 09-12: het profiel Schakeling (elektronisch schema) krijgt een eigen groep.
+  { id: "elektronica", naam: "Elektronica", profielen: ["schakeling"] },
   { id: "plumbing", naam: "Plumbing", profielen: ["toegangsregel", "transformatie", "simulatie", "weergave"] },
 ];
 
