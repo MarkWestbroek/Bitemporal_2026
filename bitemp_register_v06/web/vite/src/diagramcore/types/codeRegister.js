@@ -11,6 +11,7 @@
  *
  *   <profiel>:<elementtype>.hooks.<soort>     een hook op een elementtype
  *   <profiel>:<elementtype>.acties.<actie>    wat een handeling van een elementtype doet (`doe`)
+ *   <profiel>:acties.<actie>                  wat een handeling van het diagramtype doet (`doe`)
  *   <profiel>:hooks.<soort>                   een hook op het profiel (migreerModel, …)
  *   <profiel>:referenceResolvers.<type>       een reference-resolver
  *   <profiel>:layouts.<layout>                een eigen layout (een object met code)
@@ -55,6 +56,7 @@ export const isEigenLayout = (layout) => !!layout && typeof layout === "object" 
 export function meldCodeAan(dt) {
   if (!dt?.id) return;
   for (const [soort, fn] of Object.entries(dt.hooks || {})) registreerCode(`${dt.id}:hooks.${soort}`, fn);
+  for (const actie of Array.isArray(dt.acties) ? dt.acties : []) if (actie?.id && typeof actie.doe === "function") registreerCode(`${dt.id}:acties.${actie.id}`, actie.doe);
   for (const et of dt.elementTypes || []) {
     for (const [soort, fn] of Object.entries(et?.hooks || {})) registreerCode(`${dt.id}:${et.id}.hooks.${soort}`, fn);
     for (const actie of et?.acties || []) if (actie?.id && typeof actie.doe === "function") registreerCode(`${dt.id}:${et.id}.acties.${actie.id}`, actie.doe);

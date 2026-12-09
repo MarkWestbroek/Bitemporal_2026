@@ -83,7 +83,8 @@ function code(ref, wie) {
  *
  * - hooks (op een elementtype en op het profiel): een id uit HOOK_CATALOGUS, of een code-id
  *   (`diagramcore/types/codeRegister.js`, code op id: PROF-1);
- * - referenceResolvers, eigen layouts en `doe` van een handeling (ElementType.acties): een code-id.
+ * - referenceResolvers, eigen layouts en `doe` van een handeling (ElementType.acties en
+ *   DiagramType.acties): een code-id.
  * Een functie of object dat er al staat, blijft staan.
  *
  * @param {Object} kern - JSON-descriptor (elementTypes[].hooks: Record<string,string>)
@@ -106,6 +107,7 @@ export function vertaalHooks(kern) {
     uit.hooks = {};
     for (const [soort, ref] of Object.entries(kern.hooks)) uit.hooks[soort] = hookCode(soort, ref, `DiagramType "${kern.id}"`);
   }
+  if (Array.isArray(kern.acties)) uit.acties = kern.acties.map((a) => ({ ...a, doe: code(a.doe, `DiagramType "${kern.id}", handeling ${a.id}`) }));
   if (kern.referenceResolvers) {
     uit.referenceResolvers = Object.fromEntries(Object.entries(kern.referenceResolvers).map(([type, ref]) => [type, code(ref, `DiagramType "${kern.id}", resolver ${type}`)]));
   }

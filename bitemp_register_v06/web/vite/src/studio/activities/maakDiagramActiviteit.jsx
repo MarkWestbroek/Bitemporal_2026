@@ -93,6 +93,7 @@ import { lidConnectoren } from "../../diagramcore/types/containerVoor.js";
 import { hangOmNaarContainer as hangOmNaarContainerKern, hangOmOnder as hangOmOnderKern } from "../../diagramcore/model/omhangen.js";
 import { useExportInstellingen } from "../exportInstellingen.js";
 import useUIStore from "../../store/useUIStore";
+import { handelingenVanDiagram } from "../../diagramcore/types/handelingen.js";
 import { paarNaOmhangen, staatMeerdereVoorkomensToe, vindVoorkomen } from "../../diagramcore/model/voorkomens.js";
 import { effectieveConnectorGedaante, uiteindeConnectoren } from "../../diagramcore/canvas/materialiseerConnectoren.js";
 import { bepaalOpnames } from "../../diagramcore/canvas/opname.js";
@@ -458,6 +459,23 @@ export function maakDiagramActiviteit(opties) {
         if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId });
       }
     });
+    return true;
+  }
+
+  /**
+   * Handelingen van het diagramtype (M3 `DiagramType.acties`, 10-12: bv. alle draden van een
+   * schakeling opnieuw leggen): op het open diagram, in één undo-stap. Verandert de handeling
+   * niets, dan zegt de Studio dat.
+   */
+  const diagramHandelingen = () => handelingenVanDiagram(descriptor);
+  function doeDiagramHandeling(actieId) {
+    const actie = diagramHandelingen().find((a) => a.id === actieId);
+    const voor = useStore.getState();
+    const diagramId = voor.actiefDiagramId;
+    if (!actie || !diagramId) return false;
+    inEenUndoStap(useStore, () => actie.doe({ s: useStore.getState(), diagramId }));
+    const na = useStore.getState();
+    if (na.elements === voor.elements && na.diagrams === voor.diagrams) toonMelding({ titel: actie.label || actie.id, tekst: "Er is niets veranderd." });
     return true;
   }
 
@@ -3065,6 +3083,14 @@ export function maakDiagramActiviteit(opties) {
                     },
                   ]
                 : []),
+              // Handelingen van het diagramtype (M3 `DiagramType.acties`): op het hele diagram.
+              ...diagramHandelingen().map((a) => ({
+                id: `diagramhandeling-${a.id}`,
+                label: a.label || a.id,
+                icoon: a.icoon || undefined,
+                shortcut: a.shortcut ? toonBinding(a.shortcut) : undefined,
+                onClick: () => doeDiagramHandeling(a.id),
+              })),
               { sep: true },
             ]
           : []);
@@ -3460,7 +3486,10 @@ export function maakDiagramActiviteit(opties) {
             const toets = bindingVanEvent(e);
             const sel = (!inBoom && toets && layoutApiRef.current?.selectieIds?.()) || [];
             const gevonden = sel.flatMap((x) => handelingenVan(x.elementId)).find((a) => a.toets && String(a.toets).toLowerCase() === toets.toLowerCase());
-            if (gevonden && doeHandeling(gevonden.id, sel)) e.preventDefault();
+            if (gevonden && doeHandeling(gevonden.id, sel)) { e.preventDefault(); return; }
+            // Daarna de toets van een handeling van het diagramtype (`DiagramType.acties[].shortcut`).
+            const opDiagram = !inBoom && toets ? diagramHandelingen().find((a) => a.shortcut && String(a.shortcut).toLowerCase() === toets.toLowerCase()) : null;
+            if (opDiagram && doeDiagramHandeling(opDiagram.id)) e.preventDefault();
             return;
           }
           if (actie.startsWith("help:")) return; // help: doet MeldenHost
@@ -4429,7 +4458,14 @@ export function maakDiagramActiviteit(opties) {
           label: actie.label,
           onClick: () => actie.run(useStore),
         })),
-        ...(hoofdmenuExtra.length ? [{ type: "separator" }] : []),
+        // Handelingen van het diagramtype (M3 `DiagramType.acties`), op het open diagram.
+        ...diagramHandelingen().map((actie) => ({
+          id: `${menuPrefix}-handeling-${actie.id}`,
+          label: actie.label || actie.id,
+          ...(actie.shortcut ? { shortcut: toonBinding(actie.shortcut) } : {}),
+          onClick: () => doeDiagramHandeling(actie.id),
+        })),
+        ...(hoofdmenuExtra.length || diagramHandelingen().length ? [{ type: "separator" }] : []),
         { id: `${menuPrefix}-nieuw-diagram`, label: `Nieuw ${diagramTerm}…`, onClick: () => menuBus.emit(ev("nieuw-diagram")) },
         ...(koppeling?.herlaadUitModel
           ? [{ id: `${menuPrefix}-herlaad`, label: koppeling.herlaadLabel || "Herlaad uit UML-model…", onClick: () => menuBus.emit(ev("herlaad")) }]

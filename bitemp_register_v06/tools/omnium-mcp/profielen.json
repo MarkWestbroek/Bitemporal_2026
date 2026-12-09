@@ -10911,6 +10911,7 @@
       "m3:randAanhechting",
       "m3:referenceTypes",
       "m3:referenceResolvers",
+      "m3:acties",
       "m3:taakbalken",
       "m3:layouts",
       "m3:leesvolgorde",
@@ -12113,6 +12114,120 @@
     {
      "id": "leesvolgorde-rl",
      "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "handelingen": [
+    {
+     "id": "draai-rechts",
+     "label": "Kwartslag rechts",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
+     "id": "draai-links",
+     "label": "Kwartslag links",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
+     "id": "spiegel",
+     "label": "Spiegelen",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
+     "id": "leg-opnieuw",
+     "label": "Draden opnieuw leggen",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling",
+      "net",
+      "aarde",
+      "voeding"
+     ]
+    },
+    {
+     "id": "label",
+     "label": "Label erbij (zelfde net)",
+     "typen": [
+      "net",
+      "aarde",
+      "voeding"
+     ]
     }
    ],
    "aanwijzingen": [

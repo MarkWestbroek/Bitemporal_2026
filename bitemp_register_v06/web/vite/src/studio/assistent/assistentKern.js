@@ -22,6 +22,7 @@ import { wijstNaarOuder } from "../../diagramcore/types/layoutStijl.js";
 import { metSubtype } from "../../diagramcore/types/subtype.js";
 import { magNaarZichzelf } from "../../diagramcore/types/naarZichzelf.js";
 import { LIJNSTIJLEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
+import { handelingenOverzicht } from "../../diagramcore/types/handelingen.js";
 
 /**
  * @typedef {Object} Samenvatting
@@ -112,6 +113,9 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
   // Layouts van het profiel (bv. de zes richtingen van het canonieke model, 18-10): extra
   // opstel-acties voor een heel diagram of een selectie.
   const layouts = (descriptor?.layouts || []).filter((l) => l?.id).map((l) => ({ id: l.id, label: l.label || l.id }));
+  // Handelingen van het profiel (M3 `acties` op het diagramtype en op elementtypen, 10-12): wat
+  // de taal zelf kan doen op een diagram of op elementen (draden opnieuw leggen, een kwartslag).
+  const handelingen = handelingenOverzicht(descriptor);
   return {
     id: profielId,
     naam: descriptor?.label || descriptor?.naam || profielId,
@@ -119,6 +123,7 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
     elementen,
     connectoren,
     ...(layouts.length ? { layouts } : {}),
+    ...(handelingen.length ? { handelingen } : {}),
     ...(a.aanwijzingen?.length ? { aanwijzingen: a.aanwijzingen } : {}),
     ...(a.paren ? { paren: a.paren } : {}),
     // AI-3 (08-11): dezelfde verbinding tussen hetzelfde paar mag vaker voorkomen (berichten in
@@ -350,6 +355,20 @@ const SCHEMA_PLAN = {
         },
       },
     },
+    handelingen: {
+      type: "array",
+      description: "een handeling van de taal uitvoeren: op een heel diagram, of op elementen",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["diagram", "actie"],
+        properties: {
+          diagram: { type: "string" },
+          actie: { type: "string", description: "id van een handeling die de taal noemt" },
+          elementen: { type: "array", items: { type: "string" }, description: "ids of sleutels; weglaten bij een handeling op het hele diagram" },
+        },
+      },
+    },
     nietGedaan: {
       type: "array",
       description: "delen van de opdracht die je niet kunt uitvoeren, in korte zinnen",
@@ -394,6 +413,15 @@ function taalTekst(s) {
     }),
   ];
   if (s.layouts?.length) regels.push(`Layouts (actie in \`opstelling\`): ${s.layouts.map((l) => `${l.id} (${l.label})`).join(", ")}`);
+  if (s.handelingen?.length) {
+    regels.push(
+      "Handelingen (in `handelingen`):",
+      ...s.handelingen.map((h) => {
+        const waar = [h.diagram ? "op het hele diagram (zonder elementen)" : null, h.typen?.length ? `op elementen van type ${h.typen.join(", ")}` : null].filter(Boolean).join("; of ");
+        return `- ${h.id}: ${h.label} — ${waar}${h.omschrijving ? ` (${h.omschrijving})` : ""}`;
+      })
+    );
+  }
   if (s.aanwijzingen?.length) regels.push("Aanwijzingen:", ...s.aanwijzingen.map((a) => `- ${a}`));
   return regels.join("\n");
 }
@@ -431,6 +459,7 @@ const PLAN_VORM =
   '"opstelling": [{"diagram": "<diagram-id of sleutel>", "actie": "naast-elkaar", "elementen": ["<id of sleutel>"]}], ' +
   '"posities": [{"diagram": "<diagram-id of sleutel>", "element": "<id of sleutel>", "x": 400, "y": 200}, {"diagram": "…", "element": "…", "naast": "<id of sleutel>", "kant": "rechts", "afstand": 60}], ' +
   '"lijnen": [{"diagram": "<diagram-id of sleutel>", "relatie": "<relatie-id>", "vorm": "hoekig"}, {"diagram": "…", "ouder": "<id of sleutel>", "boom": "boven"}], ' +
+  '"handelingen": [{"diagram": "<diagram-id of sleutel>", "actie": "<handeling-id van de taal>", "elementen": ["<id of sleutel, alleen bij een handeling op elementen>"]}], ' +
   '"verwijderen": ["<id van een bestaand element of een bestaande relatie>"], ' +
   '"nietGedaan": ["<deel van de opdracht dat je niet kunt>"]}';
 
@@ -463,6 +492,7 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Verplaatsen: `posities` met het diagram en het element, en óf `x`/`y` (linkerbovenhoek, in de coördinaten achter @ bij WAT ER AL IS), óf `naast` een ander element met `kant` (rechts, links, onder, boven) en eventueel `afstand` (standaard 60). Leden van een container schuiven mee.",
     "- Weghalen: `verwijderen` met ids van bestaande elementen of relaties — alleen als de opdracht dat vraagt. Een element verdwijnt met zijn relaties uit het model en van alle diagrammen; een relatie alleen zelf.",
     "- Lijnen (07-11): `lijnen` met het diagram en óf `relatie` (id van een bestaande relatie) óf `ouder` (een element: al zijn kinderen). `vorm`: krom, hoekig, afgerond (hoekig met ronde hoeken), recht of boom. `boom`: boomstijl met de ouder boven, onder, links of rechts van de kinderen (overerving gaat vanzelf goed: daar is het doel de ouder). `bron`/`doel`: een uiteinde vastzetten op boven, onder, links of rechts, of auto.",
+    "- Handelingen van de taal: `handelingen` met het diagram en de `actie` (het id uit de lijst Handelingen van die taal). Werkt de handeling op het hele diagram, laat `elementen` dan weg; werkt ze op elementen, noem die dan (ids of sleutels van elementen op dat diagram). Een handeling doet wat de taal ervoor heeft vastgelegd; verzin geen handelingen die de taal niet noemt.",
     "- Wat je niet kunt: diagrammen of mappen weghalen, kleuren of lettertypen zetten, knikpunten of een eigen route van een lijn tekenen, en maten van elementen kiezen. Zet zulke delen van de opdracht in `nietGedaan` (korte zinnen) en beweer in de uitleg nooit dat je iets doet wat niet in het plan staat.",
     "- Hangen modellen in verschillende talen samen (bv. een use case met een activiteitendiagram dat hem uitwerkt), leg dan een `verband` tussen twee elementen — geen diagrammen; bv. de eerste actie van het activiteitendiagram realiseert de use case (soort: " + VERBAND_SOORTEN.join(", ") + ").",
     "- Namen in de taal van de opdracht, zoals een analist ze zou schrijven. Maak niets wat niet uit de opdracht volgt. Geef relaties de richting die de taal voorschrijft.",
@@ -862,6 +892,31 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const afstand = Number.isFinite(Number(p.afstand)) ? Math.max(0, Math.min(800, Math.round(Number(p.afstand)))) : 60;
     posities.push({ diagram: dia.sleutel, profielId: dia.profielId, element, naast: n.nieuw ? { nieuw: n.nieuw } : { id: n.id }, kant, afstand });
   }
+  // 5b2. Handelingen van de taal (10-12): op het hele diagram, of op elementen van een type dat
+  // de handeling kent.
+  const handelingen = [];
+  for (const h of Array.isArray(antwoord?.handelingen) ? antwoord.handelingen : []) {
+    const dia = diagramOp(h?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
+    if (!dia) { problemen.push(`Handeling op onbekend diagram ${h?.diagram || "?"} overgeslagen.`); continue; }
+    const bekend = taalVan.get(dia.profielId)?.handelingen || [];
+    const def = bekend.find((x) => x.id === tekst(h?.actie));
+    if (!def) { problemen.push(`Handeling "${h?.actie}" bestaat niet voor deze taal${bekend.length ? ` (wel: ${bekend.map((x) => x.id).join(", ")})` : " (de taal heeft geen handelingen)"}.`); continue; }
+    const refs = Array.isArray(h.elementen) ? h.elementen : [];
+    if (!refs.length) {
+      if (!def.diagram) { problemen.push(`Handeling "${def.label}" werkt op elementen (${(def.typen || []).join(", ")}); noem de elementen.`); continue; }
+      handelingen.push({ diagram: dia.sleutel, profielId: dia.profielId, actie: def.id, label: def.label, ...(def.omschrijving ? { omschrijving: def.omschrijving } : {}), elementen: [] });
+      continue;
+    }
+    if (!def.typen?.length) { problemen.push(`Handeling "${def.label}" werkt op het hele diagram, niet op losse elementen; overgeslagen.`); continue; }
+    const els = [];
+    for (const ref of refs) {
+      const e = los(ref);
+      if (!e || e.profielId !== dia.profielId) { problemen.push(`${ref} staat niet op diagram "${dia.naam}"; handeling "${def.label}" daar niet uitgevoerd.`); continue; }
+      if (!def.typen.includes(e.type)) { problemen.push(`${e.naam || ref} is een ${e.type}; handeling "${def.label}" kent dat type niet.`); continue; }
+      els.push(e.nieuw ? { nieuw: e.nieuw } : { id: e.id });
+    }
+    if (els.length) handelingen.push({ diagram: dia.sleutel, profielId: dia.profielId, actie: def.id, label: def.label, ...(def.omschrijving ? { omschrijving: def.omschrijving } : {}), elementen: els });
+  }
   // 5c. Lijnen (07-11, Mark: "kan de MCP ook lijntypes wijzigen?"): vorm, boomstijl, uiteinden
   // van bestaande relaties; `ouder` = al zijn kinderen (diagramcore/model/lijnvorm.js).
   const relatieOp = new Map();
@@ -925,7 +980,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   });
 
   // Een nieuw diagram zonder iets erop is niets.
-  const gebruikt = new Set([...elementen.map((e) => e.diagram), ...opDiagram.map((o) => o.diagram), ...connectorenNa.map((c) => c.diagram).filter(Boolean), ...opstelling.map((o) => o.diagram), ...posities.map((p) => p.diagram)]);
+  const gebruikt = new Set([...elementen.map((e) => e.diagram), ...opDiagram.map((o) => o.diagram), ...connectorenNa.map((c) => c.diagram).filter(Boolean), ...opstelling.map((o) => o.diagram), ...posities.map((p) => p.diagram), ...handelingen.map((h) => h.diagram)]);
   const leeg = diagrammen.filter((d) => !d.bestaandId && !gebruikt.has(d.sleutel));
   for (const d of leeg) problemen.push(`Diagram "${d.naam}" blijft leeg; niet gemaakt.`);
 
@@ -941,6 +996,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     leden,
     opstelling,
     posities,
+    handelingen,
     lijnen,
     connectoren: connectorenNa,
     verbanden,

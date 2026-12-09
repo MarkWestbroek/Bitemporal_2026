@@ -31,14 +31,36 @@ async function kern() {
 // Layout-strategieën per diagramtype (descriptor.layouts met `run`), voor opstel-acties als
 // "hierarchisch". De profielmodule moet in gewone Node laden (canoniek-uml kan dat); lukt dat
 // niet, dan heeft dat profiel hier geen layouts en meldt de wijziging het.
+// De descriptor van een diagramtype met zijn code (layouts, handelingen). De profielmodule moet in
+// gewone Node laden: `index.js`, en als die JSX binnenhaalt (iconen) de kale `descriptor.js`.
+// Lukt geen van beide, dan null: layouts komen dan uit profielen.json, handelingen kunnen niet.
+const _descriptors = new Map();
+export async function descriptorVoor(diagramTypeId) {
+  if (!diagramTypeId) return null;
+  if (!_descriptors.has(diagramTypeId)) {
+    let d = null;
+    for (const bestand of ["index.js", "descriptor.js"]) {
+      try {
+        const m = await laad(`diagramprofielen/${diagramTypeId}/${bestand}`);
+        d = Object.values(m).find((x) => x && typeof x === "object" && x.id === diagramTypeId && Array.isArray(x.elementTypes)) || null;
+      } catch {
+        d = null;
+      }
+      if (d) break;
+    }
+    _descriptors.set(diagramTypeId, d);
+  }
+  return _descriptors.get(diagramTypeId);
+}
+export const zetDescriptor = (diagramTypeId, d) => { _descriptors.set(diagramTypeId, d); }; // tests
+
 const _layouts = new Map();
 export async function layoutsVoor(diagramTypeId) {
   if (!diagramTypeId) return [];
   if (!_layouts.has(diagramTypeId)) {
     let lijst = [];
     try {
-      const m = await laad(`diagramprofielen/${diagramTypeId}/index.js`);
-      const d = Object.values(m).find((x) => x && typeof x === "object" && x.id === diagramTypeId && Array.isArray(x.elementTypes));
+      const d = await descriptorVoor(diagramTypeId);
       lijst = d?.layouts || [];
       // Zonder eigen layouts: de algemene layout volgens de LayoutStijlen (zoals vulLayoutsAan in de Studio).
       if (!lijst.length && d) lijst = (await laad("diagramcore/layout/leesvolgorde.js")).leesvolgordeLayouts(d);
@@ -189,7 +211,11 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   const gecontroleerd = k.controleerPlan(plan, talen, bestaand);
   const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, profielen: Object.fromEntries(talen.map((t) => [t.id, proj.profielen[t.id] || { elements: {}, diagrams: {} }])) };
   const layoutLijsten = Object.fromEntries(await Promise.all(talen.map(async (t) => [t.id, await layoutsVoor(t.diagramTypeId)])));
-  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [] });
+  // De code van een taal (handelingen, M3 `acties`; de hook naVerplaatsen): alleen laden voor talen
+  // waarvoor het plan een handeling noemt of iets verplaatst.
+  const metHandeling = new Set([...(gecontroleerd.handelingen || []), ...(gecontroleerd.posities || []), ...(gecontroleerd.opstelling || [])].map((h) => h.profielId));
+  const descriptors = Object.fromEntries(await Promise.all(talen.filter((t) => metHandeling.has(t.id)).map(async (t) => [t.id, await descriptorVoor(t.diagramTypeId)])));
+  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null });
   let verstuurd = 0;
   if (toepassen) {
     const ops = k.naarOps(wijziging);
@@ -233,6 +259,12 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
   for (const v of plan.verwijderen || []) r.push(`- weg: ${v.soort === "relatie" ? `${v.type} ${v.id}` : `${v.naam || v.id} (${v.id})`}`);
   for (const o of plan.opstelling || []) r.push(`~ opstelling ${o.actie}${o.elementen.length ? `: ${o.elementen.map(naam).join(", ")}` : " (alles)"}`);
   for (const p of plan.posities || []) r.push(`~ verplaatst: ${naam(p.element)} ${p.naast ? `${p.kant} van ${naam(p.naast)} (afstand ${p.afstand})` : `naar ${p.x}, ${p.y}`}`);
+  // Handelingen van de taal: de code is op een proefstand gedraaid; het effect staat erbij.
+  for (const [i, h] of (plan.handelingen || []).entries()) {
+    const e = (wijziging.handelingEffect || []).find((x) => x.index === i);
+    const effect = !e ? "niet uitgevoerd, zie NIET GEDAAN" : e.nietsVeranderd ? "verandert niets" : [e.elementen && `${e.elementen} element(en) gewijzigd`, e.diagrammen && "het diagram gewijzigd", e.weg && `${e.weg} weggehaald`].filter(Boolean).join(", ");
+    r.push(`~ handeling ${h.label}${h.elementen.length ? `: ${h.elementen.map(naam).join(", ")}` : " (heel diagram)"} — ${effect}`);
+  }
   for (const l of plan.lijnen || []) {
     const wat = [l.vorm && `vorm ${l.vorm === "bezier" ? "krom" : l.vorm}`, l.boom && `boomstijl, ouder ${l.boom}`, l.bron && `bron ${l.bron}`, l.doel && `doel ${l.doel}`].filter(Boolean).join(", ");
     r.push(`~ lijnen: ${l.relatie ? `relatie ${l.relatie}` : `kinderen van ${naam(l.ouder)}`} — ${wat}`);

@@ -16,6 +16,8 @@ import { legUit } from "../../transformatie/kolommenLayout.js";
 import { berekenUitlijning } from "../../diagramcore/layout/uitlijnen.js";
 import { plaatsSequenceUitPlan } from "../../diagramprofielen/sequence/plaatsUitPlan.js";
 import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
+import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../diagramcore/types/handelingen.js";
+import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
   String(tekst || "")
@@ -116,8 +118,12 @@ const CONTAINER = { breedte: 320, hoogte: 200 };
  *   rekent daarmee, net als de werkbalk (melding #11: een actor is 64×~70, geen schatting).
  *   `layouts`: (profielId) → de layout-strategieën van dat profiel (descriptor.layouts, met `run`),
  *   voor opstel-acties als "hierarchisch" (18-10). Zonder: zo'n actie wordt overgeslagen en gemeld.
+ *   `descriptor`: (profielId) → de descriptor van dat profiel, met de code van zijn handelingen
+ *   (M3 `acties`, 10-12). De handeling draait hier op een tijdelijke store
+ *   (`diagramcore/types/handelingen.js`); wat ze verandert komt als gewone wijziging in het
+ *   voorstel. Zonder descriptor: de handeling wordt overgeslagen en gemeld.
  */
-export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [] }) {
+export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [], descriptor = () => null }) {
   const taal = new Map(samenvattingen.map((s) => [s.id, s]));
   const etVan = (profielId, type) => taal.get(profielId)?.elementen.find((e) => e.id === type);
   const profielen = {}; // profielId → {elements, diagrams}
@@ -590,6 +596,59 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     if (!openen.some((x) => x.profielId === d.profielId && x.diagramId === d.id)) openen.push({ profielId: d.profielId, diagramId: d.id });
   }
 
+  // ── 5d2. Na verplaatsen (10-12): heeft het profiel de hook `naVerplaatsen` (Schakeling legt
+  // daarin de draden opnieuw), dan loopt die hier over de knopen die de opstelling of `posities`
+  // op een bestaand diagram verplaatste, zoals op het canvas na slepen. ──
+  for (const [profielId, p] of Object.entries(profielen)) {
+    const desc = descriptor(profielId);
+    if (typeof desc?.hooks?.naVerplaatsen !== "function") continue;
+    for (const d of Object.values(p.diagrams)) {
+      const oud = huidig(profielId).diagrams?.[d.id];
+      if (!oud) continue; // een nieuw diagram: daar is geplaatst, niet verplaatst
+      const plekVoor = new Map((oud.nodes || []).map((n) => [voorkomenId(n), n.position]));
+      const voorkomens = (d.nodes || [])
+        .filter((n) => plekVoor.has(voorkomenId(n)) && (plekVoor.get(voorkomenId(n))?.x !== n.position?.x || plekVoor.get(voorkomenId(n))?.y !== n.position?.y))
+        .map((n) => ({ nodeId: voorkomenId(n), elementId: n.elementId }));
+      if (!voorkomens.length) continue;
+      const voor = { elements: { ...huidig(profielId).elements, ...p.elements }, diagrams: { ...huidig(profielId).diagrams, ...p.diagrams } };
+      const na = voerNaVerplaatsenUit(desc, { ...voor, diagramId: d.id, voorkomens });
+      if (na.fout) { nietUitgevoerd.push(`De lijnen op "${d.naam || d.id}" zijn na het verplaatsen niet bijgewerkt: ${na.fout}.`); continue; }
+      const v = standVerschil(voor, na);
+      Object.assign(p.elements, v.elements.zet);
+      Object.assign(p.diagrams, v.diagrams.zet);
+    }
+  }
+
+  // ── 5e. Handelingen van de taal (10-12): de code van het profiel op een tijdelijke store, na
+  // al het andere op het diagram (een handeling als "draden opnieuw leggen" ziet dan de nieuwe
+  // plekken). Het verschil met de stand ervoor wordt deel van deze wijziging. ──
+  const handelingWis = {}; // profielId → ids
+  const handelingEffect = [];
+  for (const [index, h] of (plan.handelingen || []).entries()) {
+    const d = diagramId.get(h.diagram);
+    if (!d) continue;
+    const wat = `Handeling "${h.label || h.actie}"`;
+    const desc = descriptor(d.profielId);
+    if (!desc) { nietUitgevoerd.push(`${wat} kan hier niet draaien (de code van de taal is niet geladen).`); continue; }
+    const weg = new Set(handelingWis[d.profielId] || []);
+    const voor = {
+      elements: Object.fromEntries(Object.entries({ ...huidig(d.profielId).elements, ...bij(d.profielId).elements }).filter(([id]) => !weg.has(id))),
+      diagrams: { ...huidig(d.profielId).diagrams, ...bij(d.profielId).diagrams },
+    };
+    const elementIds = h.elementen.map(ref).filter(Boolean);
+    if (h.elementen.length && !elementIds.length) continue;
+    const na = voerHandelingUit(desc, h.actie, { ...voor, diagramId: d.id, elementIds });
+    if (na.fout) { nietUitgevoerd.push(`${wat} is niet uitgevoerd: ${na.fout}.`); continue; }
+    for (const id of na.overgeslagen) nietUitgevoerd.push(`${wat}: ${elementVan(d.profielId, id)?.naam || id} staat niet op het diagram of kent de handeling niet; overgeslagen.`);
+    const v = standVerschil(voor, na);
+    Object.assign(bij(d.profielId).elements, v.elements.zet);
+    Object.assign(bij(d.profielId).diagrams, v.diagrams.zet);
+    for (const id of v.elements.wis) { delete bij(d.profielId).elements[id]; (handelingWis[d.profielId] ||= []).push(id); }
+    const nEl = Object.keys(v.elements.zet).length, nDi = Object.keys(v.diagrams.zet).length, nWeg = v.elements.wis.length;
+    handelingEffect.push({ index, actie: h.actie, label: h.label || h.actie, diagram: d.id, elementen: nEl, diagrammen: nDi, weg: nWeg, ...(nEl || nDi || nWeg ? {} : { nietsVeranderd: true }) });
+    if ((nEl || nDi || nWeg) && !openen.some((x) => x.profielId === d.profielId && x.diagramId === d.id)) openen.push({ profielId: d.profielId, diagramId: d.id });
+  }
+
   for (const [, d] of diagramId) {
     if (d.nieuw) plaatsing[`${d.profielId}::${d.id}`] = d.map ?? mapId;
     if (d.nieuw && !openen.some((o) => o.diagramId === d.id && o.profielId === d.profielId)) openen.push({ profielId: d.profielId, diagramId: d.id });
@@ -608,6 +667,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   // ── 7. Weghalen (AI-2 stap 2): een element met zijn connectoren uit het model en van alle
   // diagrammen (knopen en lijndata), en uit de boom; een relatie alleen zelf. ──
   const wis = {}; // profielId → ids
+  for (const [pid, ids] of Object.entries(handelingWis)) wis[pid] = [...ids];
   const plaatsingWis = [];
   for (const v of plan.verwijderen || []) {
     const alle = { ...huidig(v.profielId).elements, ...bij(v.profielId).elements };
@@ -647,6 +707,8 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   if (plan.verwijderen?.length) delen.push(`${plan.verwijderen.length} weggehaald`);
   if (verplaatst.size) delen.push(`${verplaatst.size} verplaatst`);
   if (nLijnen) delen.push(`${nLijnen} lijn${nLijnen === 1 ? "" : "en"} gewijzigd`);
+  const nHandelingen = handelingEffect.filter((h) => !h.nietsVeranderd).length;
+  if (nHandelingen) delen.push(`${nHandelingen} handeling${nHandelingen === 1 ? "" : "en"} uitgevoerd`);
 
   return {
     mappen,
@@ -659,6 +721,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     plaatsingWis,
     nietUitgevoerd,
     veldenEffect,
+    handelingEffect,
     samenvatting: delen.length ? delen.join(", ") : "geen wijzigingen",
   };
 }

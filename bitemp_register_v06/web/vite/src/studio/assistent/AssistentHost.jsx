@@ -117,6 +117,14 @@ function Voorstel({ voorstel, talen }) {
         <p><strong>Verplaatsen:</strong> {plan.posities.map((p) => (p.naast ? `${naam(p.element)} ${p.kant} van ${naam(p.naast)}` : `${naam(p.element)} naar ${p.x}, ${p.y}`)).join("; ")}</p>
       )}
       {plan.opstelling?.length > 0 && <p><strong>Opstelling:</strong> {plan.opstelling.map((o) => `${o.actie}${o.elementen.length ? `: ${o.elementen.map(naam).join(", ")}` : " (alles)"}`).join("; ")}</p>}
+      {plan.handelingen?.length > 0 && (
+        // Handelingen van de taal (10-12): de code is al op een proefstand gedraaid; het effect staat erbij.
+        <p data-testid="assistent-handelingen"><strong>Handelingen:</strong> {plan.handelingen.map((h, i) => {
+          const effect = (wijziging.handelingEffect || []).find((x) => x.index === i);
+          const wat = !effect ? " (niet uitgevoerd)" : effect.nietsVeranderd ? " (verandert niets)" : ` (${[effect.elementen && `${effect.elementen} element${effect.elementen === 1 ? "" : "en"}`, effect.diagrammen && "het diagram", effect.weg && `${effect.weg} weg`].filter(Boolean).join(", ")} gewijzigd)`;
+          return `${h.label}${h.elementen.length ? `: ${h.elementen.map(naam).join(", ")}` : " (heel diagram)"}${wat}`;
+        }).join("; ")}</p>
+      )}
       {plan.leden?.length > 0 && <p><strong>In een container:</strong> {plan.leden.map((l) => `${naam({ id: l.id })} in ${naam(l.in)}`).join(", ")}</p>}
       {plan.verwijderen?.length > 0 && (
         <p className="ast-weg"><strong>Weg:</strong> {plan.verwijderen.map((v) => (v.soort === "relatie" ? `${typeLabel(v.profielId, v.type)} ${v.id}` : v.naam || v.id)).join(", ")}</p>
@@ -149,7 +157,7 @@ function Voorstel({ voorstel, talen }) {
           <ul>{[...(plan.nietGedaan || []), ...(wijziging.nietUitgevoerd || [])].map((t, i) => <li key={i}>{t}</li>)}</ul>
         </div>
       )}
-      {!mapNaam.size && !plan.diagrammen.length && !plan.connectoren.length && !plan.hernoemd.length && !plan.diagramHernoemd?.length && !plan.verbanden.length && !plan.leden?.length && !plan.opstelling?.length && !plan.posities?.length && !plan.verwijzingen?.length && !plan.verwijderen?.length && !(wijziging.veldenEffect || []).some((v) => v.toegevoegd.length || v.gewijzigd.length) && (
+      {!mapNaam.size && !plan.diagrammen.length && !plan.connectoren.length && !plan.hernoemd.length && !plan.diagramHernoemd?.length && !plan.verbanden.length && !plan.leden?.length && !plan.opstelling?.length && !plan.posities?.length && !(wijziging.handelingEffect || []).some((h) => !h.nietsVeranderd) && !plan.verwijzingen?.length && !plan.verwijderen?.length && !(wijziging.veldenEffect || []).some((v) => v.toegevoegd.length || v.gewijzigd.length) && (
         // Eerlijk (melding #11): de uitleg kan iets beloven wat de assistent niet kan.
         <p className="ast-niets" data-testid="assistent-niets">Dit voorstel verandert niets. De assistent kan elementen, relaties, diagrammen en mappen maken, hernoemen, in een kader zetten, uitlijnen en verplaatsen, verbanden leggen en elementen of relaties weghalen, velden toevoegen en wijzigen (verplicht, type, naam) — geen diagrammen of mappen weghalen, en geen kleuren of lijnroutes.</p>
       )}
@@ -255,7 +263,7 @@ export default function AssistentHost() {
       const plan = controleerPlan(antwoord, talen, bestaand);
       const stand = { mappen: standAlle.mappen, plaatsing: standAlle.plaatsing, profielen: Object.fromEntries(ids.map((id) => [id, standAlle.profielen[id] || { elements: {}, diagrams: {} }])) };
       // Layouts (hierarchisch, gelaagd-lr, …) draaien met de strategieën van het profiel.
-      const wijziging = maakWijziging(plan, stand, { mapId: verzoek.mapId || null, samenvattingen: talen, gemeten: meetKnopen(), layouts: (pid) => getProfieltype(pid)?.descriptor?.layouts || [] });
+      const wijziging = maakWijziging(plan, stand, { mapId: verzoek.mapId || null, samenvattingen: talen, gemeten: meetKnopen(), layouts: (pid) => getProfieltype(pid)?.descriptor?.layouts || [], descriptor: (pid) => getProfieltype(pid)?.descriptor || null });
       setGesprek([...gesprek, { role: "user", content: vraagTekst }, { role: "assistant", content: antwoordTekst }]);
       setLog((l) => [...l, { wie: "jij", tekst }]);
       setVoorstel({ soort: "model", plan, wijziging, bestaand, talen });
