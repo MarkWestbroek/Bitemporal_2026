@@ -179,6 +179,86 @@ weergaveproject en is een eigen plan waard.
 - Een plaatje aan de assistent geven (voor stap E) bestaat nog niet; OMNIUM-UI heeft Mark
   geantwoord, er is geen besluit om het te bouwen.
 
+## 3b. Stand A en B (09-12)
+
+Gebouwd, op de hooks `naPlaatsen` en `naVerbindenMetLijn` van OMNIUM-UI (main 70856808) en de
+bestaande `naVerbinden`: plaatsen met symbool, pootjes en vrije naam; een draad van pootje naar
+pootje; aansluiten op een bestaand net; loslaten op een draad met een stip op de aftakking;
+netten samenvoegen. Profiel 1.2.0. Zie de README van het profiel, "Tekenen in de Studio".
+
+Bevindingen voor de motor (gemeld aan OMNIUM-UI):
+
+- Het contract van beide hooks volstaat; er ontbrak niets.
+- Het raster van de Studio (16 px) past niet op dat van de symbolen (10 px): een raster per
+  profiel zou pootjes na verslepen op één lijn houden.
+- `naPlaatsen` loopt niet bij plakken en niet bij een plan; voor stap E is daar de pure functie
+  `onderdeelMetDelen` (plaats.js) voor.
+- De knop in de taakbalk heet "Draad Aansluiting" (kort + label); bedoeld is "Draad".
+
+## 3c. Eerste keer tekenen: observaties van Mark (09-12)
+
+Mark heeft A en B lokaal geprobeerd. Wat hij zag, met de oorzaak en wie het oplost.
+
+| Observatie | Oorzaak | Waar |
+|---|---|---|
+| Draden kronkelen; een draad tussen twee pootjes op bijna dezelfde hoogte maakt een lus | Het canvas sleept op 16 px, de symbolen rekenen met 10 px: de pootjes liggen een paar pixels uit elkaar en de haakse lijn legt daar twee uitlopers omheen | Profiel: `raster: 10` op het diagramtype (gezet; werkt zodra het rasterwerk van OMNIUM-UI op main staat) |
+| Pootjes laten gemakkelijk los | Een pootje is een randelement dat je mag verslepen: de motor klemt het dan op de omtrek van het onderdeel, of maakt het los (verder dan 28 px) | Motor: een randelement dat vastzit (voorstel `randElement.vast`); slepen vanaf zo'n pootje begint dan altijd een draad, zonder Shift |
+| De vier bolletjes liggen ver om een pootje | De handvatten zijn gemaakt voor grote vakken | Motor: vervalt bij een vast pootje (het pootje zelf is het handvat) |
+| Een onderdeel valt op het canvas, soms onder de draden | De knop zet het element op een vrije plek | Motor: plaatsen als gebaar (knop kiezen, dan klikken waar het komt) |
+| Draaien ontbreekt | Stap C; het profiel heeft geen gebaar op een geselecteerd element | Motor: acties van een elementtype in het rechtsklikmenu en met een toets (R); profiel: de draaiing zelf |
+| Je hebt weinig invloed op de loop van een draad | De lijn legt zichzelf; een knik kan met Ctrl-klik | Motor: een draad tekenen met een klik per hoek. Profiel: "Draden opnieuw leggen" voor een net (weergave, het model blijft) |
+| De knop heet "Draad Aansluiting" | `kort` plus `label` | Profiel: `knopLabel: "Draad"` (gezet; zelfde rasterwerk van OMNIUM-UI) |
+| Een chip toont niet waar pootje 1 zit | Het standaardsymbool was een kale doos | Profiel: nok op de bovenrand (gebouwd) |
+| Draden trekken lukt niet meer op een ouder diagram | Het punt van een net was met Delete van het diagram gehaald (het net blijft in het model); nieuwe draden naar dat net hadden niets om naartoe te lopen | Profiel: aansluiten op een net dat niet op het diagram staat zet het erop (gebouwd). Motor: het punt van een net met aansluitingen hoort niet los van het diagram te kunnen |
+| Ctrl+Delete op een onderdeel laat de pootjes in het model achter | De store neemt alleen de relaties van een element mee, niet zijn randelementen; en de sneltoets roept `hooks.naVerwijderen` niet aan (de knop in de inspector wel) | Profiel: `naVerwijderen` op het onderdeel neemt de pootjes en een leeg naamloos net mee (gebouwd). Motor: de sneltoets via dezelfde weg als de inspector, en Delete (van het diagram) neemt de randelementen mee |
+
+Besloten en gebouwd na de proef (Mark 09-12):
+
+- **Het pootje op de rand van de doos** bij een chip (een subschakeling had het al zo): geen
+  streepje, de doos loopt door tot het aansluitpunt, het nummer staat buiten naast de draad. Een
+  KiCad-import blijft zoals KiCad het tekent.
+- **Het vak van een symbool ligt op het raster** (hoek en maat op tientallen): de motor sleept de
+  hoek naar het raster (`raster: 10`), en dan liggen de pootjes van elk symbool op één lijn.
+- **Velden voor de waarde**, per soort: tolerantie en reeks (E6–E192); weerstand ook vermogen en
+  temperatuurcoëfficiënt; condensator maximale spanning en diëlektricum; spoel maximale stroom en
+  serieweerstand; potmeter het verloop.
+- De zeven motorpunten staan in `2026-12-09 Schakeling — instructie OMNIUM-UI, tekenen na de eerste
+  proef.md` (verstuurd).
+
+De zeven motorpunten staan sinds 09-12 op main (32f27b4c) en zijn met Schakeling in de browser
+getest (e2e 92, test "vast pootje, draad met een klik per hoek, draaien en uit het model halen"):
+plaatsen met een klik, vast pootje, draad met hoeken (ook eindigend op een draad), draaien met R,
+Delete op een net met draden, Ctrl+Delete op een onderdeel. Wat daarbij opviel:
+
+- De motor geeft `naPlaatsen` de hoek van zijn eigen vak (180 × 100), niet de klik; het profiel
+  rekent het midden terug met die maat als constante. Gevraagd aan OMNIUM-UI: de klik meegeven.
+- `acties` reizen niet mee in het sidecar-project: twee render-tests falen zodra een profiel ze
+  gebruikt (profielrondreis en sidecar). Gemeld aan OMNIUM-UI.
+- De knoppen in de hint van een leeg diagram plaatsen nog direct, zonder klik.
+- Een klik op het punt van een net selecteert het en begint geen draad; slepen verplaatst het.
+- Na een dubbelklik op een lege plek komt het nieuwe net of aardesymbool naast de klik terecht.
+
+Gebouwd op `acties` (09-12): **Label erbij** (toets L of rechtsklik op een net: hetzelfde net nog
+een keer op het diagram, een naamloos net krijgt de naam N1) en **Draden opnieuw leggen**
+(rechtsklik op een net of een onderdeel: de knikken gaan weg). Een eigen knop "Label" in de balk
+Maken is er niet: de balk kent alleen elementtypen, en een label is geen nieuw element maar een
+tweede voorkomen van een bestaand net. Bekende zwakte: het punt van een net met twee draden komt
+bij opnieuw leggen op de hoek tussen de twee pootjes, en die kan achter een onderdeel liggen.
+
+Open ontwerpvragen (nog niet besloten):
+
+- **Een chip definiëren.** Een definitie (type 74HC00, TL072, ECC83) met pootjes die een nummer,
+  een naam, een soort signaal, een bereik en een beschrijving hebben; een onderdeel in een schakeling
+  verwijst ernaar en krijgt de pootjes daarvan. De binnenkant van zo'n definitie is weer een
+  schakeling. Dat is stap G (het symbool als eigen element), nu breder: definitie = symbool, pootjes
+  en eventueel binnenkant. In hetzelfde profiel; een bibliotheek is dan een project met definities.
+- **De waarde als samengesteld gegeven.** Waarde, tolerantie, reeks (E12, E24), maximale spanning
+  of vermogen, temperatuurcoëfficiënt: eigen velden naast `waarde`, per soort onderdeel.
+- **Het benoemde aansluitpunt.** Bestaat in het model: een net met een naam mag meer dan eens
+  voorkomen, op hetzelfde of een ander diagram (zo komen de labels van KiCad binnen). Het gebaar
+  ontbreekt nog: nu sleep je het net uit de boom; een knop "Label" die een bestaande naam aanbiedt
+  zou het gewone gebaar moeten zijn.
+
 ## 4. Volgorde en omvang
 
 Aanbevolen: **F** (los, klein), dan **A** en **B** samen (daarna kun je een schema met de muis

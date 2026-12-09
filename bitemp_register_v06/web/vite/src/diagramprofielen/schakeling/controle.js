@@ -41,6 +41,9 @@ export function controleerNet(element, { elements } = {}) {
 export function controleerPootje(element, { elements } = {}) {
   if (!element || !elements) return [];
   const n = draadTelling(elements).perPootje.get(element.id) || 0;
+  // Een aansluiting loopt van pootje naar net; op het canvas zet het profiel een lijn van pootje
+  // naar pootje daarin om, een plan van buiten niet.
+  if (draadTelling(elements).perNet.get(element.id)) return [{ niveau: "waarschuwing", tekst: "Een aansluiting eindigt op dit pootje in plaats van op een net: zet er een net tussen." }];
   // De poort van een subschakeling heeft twee kanten: een draad buiten en een draad binnen.
   if (elements[element.data?.randVan]?.elementType === "subschakeling") {
     return n > 2 ? [{ niveau: "waarschuwing", tekst: `Deze poort is op ${n} netten aangesloten; hooguit één buiten en één binnen.` }] : [];

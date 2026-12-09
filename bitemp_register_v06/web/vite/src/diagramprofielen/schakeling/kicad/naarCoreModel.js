@@ -127,9 +127,13 @@ export function tekenSymbool(sym) {
   if (!xs.length) neem([sym.x - 1.27, sym.y - 1.27]), neem([sym.x + 1.27, sym.y + 1.27]);
   const x0 = Math.min(...xs);
   const y0 = Math.min(...ys);
-  const positie = { x: px(x0), y: px(y0) };
-  const w = Math.max(POOTJE_MAAT, n1(px(Math.max(...xs)) - positie.x));
-  const h = Math.max(POOTJE_MAAT, n1(px(Math.max(...ys)) - positie.y));
+  // Het vak begint en eindigt op het raster van 10 px (de steek van KiCad, 1,27 mm). De Studio
+  // sleept de linkerbovenhoek naar het raster: zo blijven de pootjes van twee onderdelen na
+  // verslepen op één lijn liggen, wat hun symbool ook is.
+  const R = 10;
+  const positie = { x: Math.floor((px(x0) + 0.01) / R) * R, y: Math.floor((px(y0) + 0.01) / R) * R };
+  const w = Math.max(R, Math.ceil((px(Math.max(...xs)) - positie.x - 0.01) / R) * R);
+  const h = Math.max(R, Math.ceil((px(Math.max(...ys)) - positie.y - 0.01) / R) * R);
   const lok = (p) => [n1(px(p[0]) - positie.x), n1(px(p[1]) - positie.y)];
 
   /** @type {{d: string, vul: string}[]} */
@@ -185,7 +189,10 @@ export function tekenSymbool(sym) {
     } else if (toonNaam) {
       teksten.push({ x: n1(mid[0] + (liggend ? 0 : -5)), y: n1(mid[1] + (liggend ? -5 : 0)), anker: "middle", grootte: 8, ...(liggend ? {} : { staand: true }), rol: "pen", tekst: naam });
     }
-    if (!sym.pinNummersVerborgen && p.nummer && p.lengte > 0) {
+    if (!sym.pinNummersVerborgen && p.nummer && !(p.lengte > 0)) {
+      // Een pootje op de rand (geen streepje): het nummer buiten het symbool, naast de draad.
+      teksten.push({ x: n1(a[0] - dx * 7 + (liggend ? 0 : -4)), y: n1(a[1] - dy * 7 + (liggend ? -4 : 0)), anker: "middle", grootte: 7, ...(liggend ? {} : { staand: true }), rol: "nummer", tekst: p.nummer });
+    } else if (!sym.pinNummersVerborgen && p.nummer) {
       const onder = toonNaam && !(sym.pinNamenOffset > 0);
       teksten.push({ x: n1(mid[0] + (liggend ? 0 : onder ? 5 : -4)), y: n1(mid[1] + (liggend ? (onder ? 5 : -4) : 0)), anker: "middle", grootte: 7, ...(liggend ? {} : { staand: true }), rol: "nummer", tekst: p.nummer });
     }
