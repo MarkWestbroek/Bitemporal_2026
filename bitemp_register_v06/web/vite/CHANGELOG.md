@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.60.0] — 2026-12-09
 ### Toegevoegd
 - **Elementsubtype** (09-12, M2 en M3-MOF; besluiten Mark 08-12): een elementtype kan verbijzonderingen hebben die
   geen eigen type zijn; één eigenschap kiest. Een elementsubtype kan een eigen knop in de taakbalk hebben.
@@ -19,7 +21,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Bizzdesign kan met `scripts/importeer-xma.mjs`. ArchiMate en BPMN uit hetzelfde pakket volgen;
   terugschrijven naar Bizzdesign kan nog niet. Zie `docs/BIZZDESIGN.md`.
 
+- **Profiel Schakeling** (09-12, Mark, via M2-ELECTRONICA; preview): een elektronisch schema als model. Onderdelen
+  met pootjes op de rand, het net als knoop, draden van pootje naar net, subschakelingen met doorklik, import uit
+  KiCad (`.kicad_sch`) en een netlijst-export. Eigen groep en profielset *Elektronica*. Zie
+  `src/diagramprofielen/schakeling/README.md`.
+
 ### Gewijzigd
+- **Klassediagram in plaats van UML | UML** (09-12, Mark): het UML-klassediagram heet in menu's, tabs en de
+  talenlijst *Klassediagram*; de groep heet UML.
 - **UML: de associatie is een soort klasse, en de ruit is een eigenschap** (puur-uml 3.0.0). Een associatie kan
   attributen en operaties hebben (de associatieklasse) en mag zelf uiteinde van een lijn zijn; dan toont ze als vak.
   Aggregatie en compositie zijn geen eigen lijnsoorten meer maar de eigenschap *aggregatie* van de associatie: omzetten
@@ -30,6 +39,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   verversen zonder ruit.
 
 ### Opgelost
+- **De assistent werkt weer met Claude-modellen** (09-12, Mark), via de Omnium-server en met een eigen
+  Claude-sleutel. De OpenAI-laag van Anthropic kent alleen `json_schema` als antwoordvorm, en structured outputs
+  weigeren een vrij object (`additionalProperties`). De Studio kiest de vorm nu op het model, zet het schema om
+  (`naarStrikt`/`uitStrikt` in `shared/ai/vraagAi.js`) en valt bij een weigering terug: de andere vorm, daarna zonder
+  vorm. Het schema van een plan is voor Claude ook na omzetting te groot; daar komt de JSON dus op grond van de
+  prompt, niet afgedwongen. Een geweigerd schema wordt per model onthouden tot de pagina herlaadt. DeepSeek is
+  ongewijzigd. Zie `docs/AI_ASSISTENT.md`.
 - **Ruit bij een knik op de rand** (08-12): in de SVG-tekenaar (render, exports) verdween de ruit van
   een compositie of aggregatie als het eerste knikpunt precies op de rand van het element lag (een
   aanhechtpunt uit een import). De richting komt nu van het eerste punt dat niet samenvalt
