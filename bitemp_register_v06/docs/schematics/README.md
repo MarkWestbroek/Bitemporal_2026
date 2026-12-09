@@ -1,0 +1,25 @@
+# Schematics — voorbeeldproject van het profiel Schakeling
+
+Het project **Schematics** op app (`https://app.omnium-ide.nl`, id
+`b7c1f0e2-5d34-4a86-9f21-3e6a8c4d7b10`, eigenaar `claude`, iedereen leest, Mark schrijft) bevat de
+voorbeeldschakelingen van het profiel Schakeling: achttien diagrammen in zeven rubrieken, met een
+map per rubriek en daarin een map per schakeling. Neergezet op 09-12-2026, na studio 0.60.0.
+
+**De server is de bron.** Wijzig het project in de Studio; draai `bouw.mjs` niet meer over het
+werkbestand heen als er op app aan gewerkt is.
+
+- `bouw.mjs` — maakt `schematics.studio-project.json` uit de voorbeelden in
+  `web/vite/src/diagramprofielen/schakeling/voorbeelden/`. Elke schakeling krijgt een eigen map,
+  omdat in elke schakeling een R1 zit.
+- `naar-server.mjs` — zet het werkbestand als nieuw project op een server (`nieuw`), of haalt de
+  stand van de server op (`van-server`):
+
+  ```
+  node docs/schematics/bouw.mjs
+  node docs/schematics/naar-server.mjs https://app.omnium-ide.nl OMNIUM_TOKEN_CLAUDE nieuw
+  node docs/schematics/naar-server.mjs https://app.omnium-ide.nl OMNIUM_TOKEN_CLAUDE van-server
+  ```
+
+Een nieuw voorbeeld toevoegen aan het project op app gaat nog niet met `model_wijzigen` van de
+MCP: die kan geen symbooltekening, maten of knikpunten zetten. Bouw het in `voorbeelden/` en
+importeer het in de Studio, of zet een kopie van het hele project onder een andere naam neer.
