@@ -86,6 +86,30 @@ test("een KiCad-schema opnieuw importeren werkt het model bij", async ({ page })
   await dialoog.getByRole("button", { name: "Importeer" }).click();
   await expect.poll(r4).toEqual(["22k"]);
   await expect(page.locator(".studio-dialoog")).toContainText("bijgewerkt");
+  await page.locator(".studio-dialoog").getByRole("button").last().click();
+
+  // Terug naar KiCad (profiel 1.5.0): het geïmporteerde blad gaat terug als .kicad_sch, met de
+  // waarde zoals ze nu in het model staat.
+  const kiesExport = async () => {
+    await page.locator(".studio-menubar").getByText("Schakeling", { exact: true }).click();
+    await page.getByText("Exporteer blad naar KiCad (.kicad_sch)…", { exact: true }).click();
+  };
+  const bladId = await page.evaluate(({ REGISTER, MENUBUS }) => {
+    const m = window.__e2eModules;
+    const s = m[REGISTER].getProfieltype("schakeling05").useStore.getState();
+    const id = Object.keys(s.diagrams).find((k) => k.startsWith("kc:voorbeeld:blad:"));
+    m[MENUBUS].menuBus.emit("studio:open-diagram", { profielId: "schakeling05", diagramId: id });
+    return id;
+  }, { REGISTER, MENUBUS });
+  await expect.poll(() => page.evaluate((pad) => window.__e2eModules[pad].getProfieltype("schakeling05").useStore.getState().actiefDiagramId, REGISTER)).toBe(bladId);
+  const download = page.waitForEvent("download");
+  await kiesExport();
+  const bestand = await download;
+  expect(bestand.suggestedFilename()).toBe("voorbeeld.kicad_sch");
+  const fs = await import("node:fs");
+  const tekst = fs.readFileSync(await bestand.path(), "utf8");
+  expect(tekst.startsWith("(kicad_sch")).toBe(true);
+  expect(tekst).toContain('"22k"');
 });
 
 // Tekenen (09-12, op de motor-hooks naPlaatsen en naVerbindenMetLijn van OMNIUM-UI): een

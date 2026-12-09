@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: terug naar KiCad, eerste stap van de rondreis** (09-12, Mark). *Schakeling → Exporteer blad naar KiCad
+  (.kicad_sch)…* schrijft een geïmporteerd blad terug: het bestand zoals het binnenkwam, met wat in Omnium veranderd is
+  (een verplaatst of weggehaald onderdeel, een andere waarde of naam, bedrading die anders ligt). Alles wat de lezer
+  niet kent (bussen, tekstvelden, titelblok, de symbolen) blijft letterlijk staan; een ongewijzigd blad komt letterlijk
+  terug. De export leest zijn eigen uitkomst terug en meldt een afwijkende netlijst. Nog niet: onderdelen die hier zijn
+  toegevoegd, gedraaide onderdelen en hier getekende schema's. De import bewaart daarvoor per blad het bestand
+  (elementtype `bronbestand`); een schema van vóór deze versie importeer je één keer opnieuw. Profiel 1.5.0.
 - **Schakeling: alle draden van een diagram opnieuw leggen** (09-12, Mark). *Schakeling → Draden opnieuw leggen
   (heel diagram)* legt elke draad opnieuw vanaf een schone lei: korte netten eerst, aarde en voeding als laatste. Zelf
   getekende hoeken vervallen; één stap voor ongedaan maken. Profiel 1.4.1.

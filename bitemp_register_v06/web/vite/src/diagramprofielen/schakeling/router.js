@@ -193,6 +193,38 @@ function zoek(veld, start, uit, doelen) {
   return null;
 }
 
+/**
+ * Een pootje dat niet precies op de rand van zijn onderdeel ligt (een geïmporteerd symbool is
+ * ruimer dan zijn tekening): de cellen van het pootje recht naar buiten tot de laatste die nog
+ * dicht is. Daar begint (of eindigt) het zoeken.
+ * @returns {number[]} van het pootje tot en met die laatste cel (minstens het pootje zelf)
+ */
+function uitloop(veld, cel, uit) {
+  const pad = [cel];
+  if (uit < 0) return pad;
+  const { B, H, dicht } = veld;
+  for (let i = 0; i < 8; i++) {
+    const c = pad[pad.length - 1];
+    const [x, y] = [(c % B) + DX[uit], Math.floor(c / B) + DY[uit]];
+    if (x < 0 || y < 0 || x >= B || y >= H || !dicht[y * B + x]) break;
+    pad.push(y * B + x);
+  }
+  return pad;
+}
+
+/** `zoek` vanaf een pootje, met zijn uitloop ervoor. */
+function zoekVanaf(veld, cel, uit, doelen) {
+  const begin = uitloop(veld, cel, uit);
+  const pad = zoek(veld, begin[begin.length - 1], uit, doelen);
+  return pad ? [...begin.slice(0, -1), ...pad] : null;
+}
+
+/** Het doel "dit pootje": de cel waar de draad aankomt, en de cellen vandaar tot het pootje. */
+function doelPootje(veld, cel, uit) {
+  const eind = uitloop(veld, cel, uit);
+  return { cel: eind[eind.length - 1], in: uit < 0 ? -1 : (uit + 2) % 4, staart: eind.slice(0, -1).reverse() };
+}
+
 /** Van cellen naar de punten van de draad: alleen begin, hoeken en eind. */
 function hoekpunten(veld, cellen) {
   const uit = [];
@@ -254,11 +286,15 @@ function centreer(veld, punten) {
  * @returns {Punt[]|null} van `a.punt` tot en met `b.punt`, of null als er geen weg is
  */
 export function routeOpVeld(veld, a, b) {
-  const rb = richtingNr(b.richting);
-  const pad = zoek(veld, veld.nr(a.punt), richtingNr(a.richting), new Map([[veld.nr(b.punt), { kosten: 0, in: rb < 0 ? -1 : (rb + 2) % 4 }]]));
-  if (!pad) return null;
+  const doel = doelPootje(veld, veld.nr(b.punt), richtingNr(b.richting));
+  const heen = zoekVanaf(veld, veld.nr(a.punt), richtingNr(a.richting), new Map([[doel.cel, { kosten: 0, in: doel.in }]]));
+  if (!heen) return null;
+  const pad = [...heen, ...doel.staart];
   const punten = hoekpunten(veld, pad);
-  return centreer(veld, [a.punt, ...punten.slice(1, -1), b.punt]);
+  // Een pootje naast het raster (een import op een ander raster) krijgt een kort stukje naar zijn
+  // cel: de rest van de draad ligt dan op het raster, waar andere draden erop kunnen aansluiten.
+  const naast = (p, q) => Math.abs(p.x - q.x) > 0.05 || Math.abs(p.y - q.y) > 0.05;
+  return centreer(veld, [a.punt, ...(naast(a.punt, punten[0]) ? [punten[0]] : []), ...punten.slice(1, -1), ...(naast(b.punt, punten[punten.length - 1]) ? [punten[punten.length - 1]] : []), b.punt]);
 }
 
 /**
@@ -297,9 +333,10 @@ export function legBoom(veld, pennen, vast, { ster = false } = {}) {
     // Begin met de twee pootjes die het dichtst bij elkaar liggen.
     let [a, b, kort] = [0, 1, Infinity];
     for (let i = 0; i < pen.length; i++) for (let j = i + 1; j < pen.length; j++) if (afstand(pen[i].cel, pen[j].cel) < kort) [a, b, kort] = [i, j, afstand(pen[i].cel, pen[j].cel)];
-    const pad = zoek(veld, pen[a].cel, pen[a].uit, new Map([[pen[b].cel, { kosten: 0, in: pen[b].uit < 0 ? -1 : (pen[b].uit + 2) % 4 }]]));
-    if (!pad) return null;
-    leg(pad);
+    const doel = doelPootje(veld, pen[b].cel, pen[b].uit);
+    const heen = zoekVanaf(veld, pen[a].cel, pen[a].uit, new Map([[doel.cel, { kosten: 0, in: doel.in }]]));
+    if (!heen) return null;
+    leg([...heen, ...doel.staart]);
     rest = rest.filter((i) => i !== a && i !== b);
   }
   const symboolIn = vast && richtingNr(vast.richting) >= 0 ? (richtingNr(vast.richting) + 2) % 4 : -1;
@@ -315,7 +352,7 @@ export function legBoom(veld, pennen, vast, { ster = false } = {}) {
       if (c === puntCel) doelen.set(c, { kosten: 0, in: symboolIn });
       else if (!veld.dicht[c]) doelen.set(c, { kosten: (buren.size >= 3 ? VIERSPRONG + (ster ? STER : 0) : puntCel < 0 && buren.size === 2 ? 0 : ster ? STER : ELDERS), in: -1 });
     }
-    const pad = zoek(veld, pen[beste].cel, pen[beste].uit, doelen);
+    const pad = zoekVanaf(veld, pen[beste].cel, pen[beste].uit, doelen);
     if (!pad) return null;
     if (puntCel < 0) puntCel = pad[pad.length - 1]; // de eerste aftakking wordt het punt van het net
     leg(pad);
@@ -325,11 +362,18 @@ export function legBoom(veld, pennen, vast, { ster = false } = {}) {
   const vanPunt = new Map([[puntCel, -1]]);
   const rij = [puntCel];
   for (let i = 0; i < rij.length; i++) for (const n of boom.get(rij[i]) || []) if (!vanPunt.has(n)) (vanPunt.set(n, rij[i]), rij.push(n));
-  const knikken = pen.map((p) => {
+  const knikken = pen.map((p, i) => {
     if (!vanPunt.has(p.cel)) return [];
     const pad = [];
     for (let c = p.cel; c >= 0; c = /** @type {number} */ (vanPunt.get(c))) pad.push(c);
-    return hoekpunten(veld, pad).slice(1, -1);
+    const hoeken = hoekpunten(veld, pad);
+    // Een pootje naast het raster: eerst een kort stukje naar zijn cel (zie routeOpVeld).
+    const eigen = pennen[i].punt;
+    const naast = Math.abs(eigen.x - hoeken[0].x) > 0.05 || Math.abs(eigen.y - hoeken[0].y) > 0.05;
+    // Net zo bij een punt van het net dat naast het raster ligt (een label uit een import).
+    const eind = hoeken[hoeken.length - 1];
+    const puntNaast = !!vast && hoeken.length > 1 && (Math.abs(vast.punt.x - eind.x) > 0.05 || Math.abs(vast.punt.y - eind.y) > 0.05);
+    return [...(naast && hoeken.length > 1 ? [hoeken[0]] : []), ...hoeken.slice(1, -1), ...(puntNaast ? [eind] : [])];
   });
   return { punt: vast ? vast.punt : veld.punt(puntCel), knikken, takken: boom.get(puntCel)?.size || 0 };
 }

@@ -157,6 +157,37 @@ opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84
 node --import ./test/register-aliases.mjs scripts/teken-voorbeeld-schakelingen.mjs <map> [--donker]
 ```
 
+## Terug naar KiCad (rondreis, sinds 1.5.0)
+
+Besluit Mark 09-12: KiCad is de standaard om op aan te sluiten; een schema moet heen en weer
+kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.js`):
+
+- De import bewaart per blad het bestand, ongewijzigd, als element van het type `bronbestand`
+  (niet op een diagram, geen deel van de netlijst).
+- *Schakeling → Exporteer blad naar KiCad (.kicad_sch)…* begint bij dat bestand en schrijft er
+  alleen in wat veranderd is. Wat veranderd is blijkt uit een vergelijking: het bronbestand
+  opnieuw gelezen tegenover het model van nu. Een ongewijzigd blad komt letterlijk terug.
+- Bijgewerkt worden: een verplaatst onderdeel (het symbool en zijn tekstvelden schuiven mee),
+  een andere waarde of naam, een weggehaald onderdeel, een verplaatst of weggehaald aarde- of
+  voedingssymbool, en de bedrading (alle draden en knooppunten van het blad opnieuw, uit de
+  draden van het model; draden van één net die over elkaar liggen worden één lijnstuk).
+- KiCad verbindt alleen punten die precies samenvallen. Een draadeinde bij een pootje, label of
+  bladpen krijgt daarom de plek uit het bestand, niet de afgeronde plek uit het model.
+- Na het schrijven leest de export zijn uitkomst terug en vergelijkt de netlijst met het model;
+  een verschil staat als fout in de melding.
+- `kicad/sexprRuw.js` leest en schrijft S-expressies zonder verlies (een atoom en een tekst
+  tussen aanhalingstekens blijven verschillend).
+
+- Een schema hoeft niet op het raster van 1,27 mm te staan (een schema uit een script staat vaak
+  op hele of halve millimeters). Een geïmporteerd onderdeel, label of symbool blijft precies
+  waar het stond; de router legt op het raster van 10 px en geeft een pootje of punt ernaast een
+  kort stukje naar zijn cel. Een verplaatst voorkomen van een net neemt zijn label mee.
+
+Getoetst met KiCad 10 (`kicad-cli sch export netlist`, 09-12): bij het voorbeeld en bij zeven
+schema's van MusicBrain (gate8, dac8, vca8, matrix, busboard, het tienbladige vcf8kern) komt
+elk blad ongewijzigd letterlijk terug, en geeft de export na het verplaatsen van één onderdeel
+in KiCad dezelfde netlijst als het origineel (tot 298 netten).
+
 ## Wat er nog niet is
 
 - **Een stip op elke splitsing.** Eén aaneengesloten stuk bedrading is één voorkomen van het net.
@@ -170,7 +201,9 @@ node --import ./test/register-aliases.mjs scripts/teken-voorbeeld-schakelingen.m
   Pootjes van twee onderdelen liggen daardoor na verslepen niet vanzelf op één lijn.
 - **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie). Nu
   draagt elk onderdeel zijn eigen tekening.
-- Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar KiCad of SPICE.
+- Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
+- Naar KiCad: onderdelen die hier zijn toegevoegd, gedraaide onderdelen, en schema's die hier
+  getekend zijn (zie *Terug naar KiCad* hierboven).
 
 ## Tests
 

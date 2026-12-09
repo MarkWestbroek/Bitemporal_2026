@@ -12002,6 +12002,15 @@
      "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
     },
     {
+     "id": "bronbestand",
+     "label": "Bronbestand",
+     "omschrijving": "Het bestand waaruit een blad is geïmporteerd, bewaard voor de export terug naar KiCad.",
+     "eigenschappen": [
+      "formaat",
+      "hoofdbestand"
+     ]
+    },
+    {
      "id": "constraint",
      "label": "Constraint",
      "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
@@ -12080,6 +12089,7 @@
         "aarde",
         "voeding",
         "boundary",
+        "bronbestand",
         "constraint",
         "diagramverwijzing"
        ]
@@ -12269,6 +12279,9 @@
      "id": "notitielijn",
      "isConnector": true,
      "aard": "annotatie"
+    },
+    {
+     "id": "bronbestand"
     },
     {
      "id": "constraint",

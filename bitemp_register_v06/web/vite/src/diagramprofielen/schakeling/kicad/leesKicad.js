@@ -254,11 +254,15 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
   /** @type {any[]} */
   const bladen = [];
   const gelezen = new Map([[bestandsnaam, wortel]]);
+  /** De tekst van elk gelezen bestand, ongewijzigd: voor de weg terug naar KiCad (naarKicad.js). */
+  /** @type {Record<string, string>} */
+  const bronnen = { [bestandsnaam]: tekst };
 
   const leesBladInhoud = (naam) => {
     if (gelezen.has(naam)) return gelezen.get(naam);
     const inhoud = leesBlad(naam);
     const boom = inhoud ? leesSexpr(inhoud) : null;
+    if (inhoud) bronnen[naam] = inhoud;
     gelezen.set(naam, boom);
     return boom;
   };
@@ -450,5 +454,5 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
   }
 
   const aantalOnderdelen = bladen.reduce((n, b) => n + b.symbolen.filter((s) => !s.voeding && !s.vlag).length, 0);
-  return { titel: hoofd.titel, bestandsnaam, bladen, netten: nettenUit, diagnostiek, aantalOnderdelen };
+  return { titel: hoofd.titel, bestandsnaam, bladen, netten: nettenUit, diagnostiek, aantalOnderdelen, bronnen };
 }
