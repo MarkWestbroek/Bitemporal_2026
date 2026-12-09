@@ -22,6 +22,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   dossier of als procesvariabele, kolommen, groepen, teksten, knoppen, tonen-als en de afleidingen die het profiel kent
   (huidige gebruiker, samenvoegen, datum plus dagen). Wat het profiel niet kent (eigen JavaScript, keuzelijsten uit een
   API, logica onder voorwaarde) blijft ongewijzigd bewaard en staat in het verslag. Zie `docs/FORMULIERDEFINITIES.md` §2.8.
+  Staan er twee formulieren in het formulier-diagram (importeren met "toevoegen" zet het nieuwe naast het lege
+  startformulier), dan gaat met *Zet terug naar formulier-editor* het formulier van het open diagram terug; eerder
+  was dat altijd het eerste. e2e `102-studio-formio-import.spec.js`.
 - **Projectboom: Alles openen en Alles sluiten** (09-12, Mark). Rechtsklik op een map: de map met al zijn submappen
   gaat in één keer open of dicht. e2e `99-studio-boom-alles-openen-sluiten.spec.js`.
 - **Motor: twee hooks voor het tekenen van schakelingen** (09-12, Mark, via M2-ELECTRONICA). `naPlaatsen` op het

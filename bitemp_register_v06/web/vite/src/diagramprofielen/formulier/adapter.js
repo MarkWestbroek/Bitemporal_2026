@@ -272,7 +272,7 @@ function volgordeVan(waarde, fallback) {
  * Naam-conventie terug: de node-titel van groep/lijst wordt het `label`,
  * behalve als hij gelijk is aan de default ("Groep", de bron of "Lijst").
  *
- * @param {{elements?: Record<string, Object>}} coreState
+ * @param {{elements?: Record<string, Object>, diagrams?: Record<string, any>, actiefDiagramId?: string|null}} coreState
  * @returns {{ layout: Object|null, meta: Object }}
  */
 export function formulierModelNaarLayout(coreState) {
@@ -389,7 +389,11 @@ export function formulierModelNaarLayout(coreState) {
     }
   }
 
-  const root = Object.values(elements).find((e) => e.elementType === "formulier");
+  // Meer dan één formulier in het model (bv. een form.io-import "toevoegen" naast het lege
+  // startformulier): het formulier van het actieve diagram gaat voor, anders het eerste.
+  const formulieren = Object.values(elements).filter((e) => e.elementType === "formulier");
+  const opActief = new Set((coreState?.diagrams?.[coreState?.actiefDiagramId]?.nodes || []).map((n) => n.elementId));
+  const root = formulieren.find((e) => opActief.has(e.id)) || formulieren[0];
   const layout = root ? bouw(root, 0) : null;
   const rd = root?.data || {};
   const meta = root
