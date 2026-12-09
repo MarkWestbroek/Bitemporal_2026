@@ -89,8 +89,10 @@ overgeslagen) en gebruikt daarbij rond 200 MB geheugen.
   De laatste maakt een **nieuw, besloten** project op een Omnium-server (alleen de eigenaar van
   het token en wie je noemt). Bestaat de naam al, dan gebeurt er niets. Met `--vervang` wordt de
   inhoud van dat project vervangen door een verse import, maar alleen als er in de Studio nog
-  niets in gewijzigd is (geen operaties in het log); de toegang blijft. Samenvoegen met een
-  project waarin gewerkt is, is nog niet gebouwd.
+  niets in gewijzigd is (geen operaties in het log na de snapshot); de toegang blijft. Met
+  `--vervang --ook-gewijzigd` vervallen die wijzigingen uitdrukkelijk: de nieuwe inhoud geldt dan
+  tot en met de laatste operatie (`tot_volgnummer`), zodat de Studio ze niet opnieuw afspeelt.
+  Samenvoegen met een project waarin gewerkt is, is nog niet gebouwd.
 
 ## 3. Wat overkomt (UML → puur-uml)
 
