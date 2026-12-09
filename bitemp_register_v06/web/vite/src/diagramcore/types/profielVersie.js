@@ -205,6 +205,12 @@ export function profielStructuur(descriptor) {
       verbindingsregels: e.verbindingsregels ?? null,
       bron: e.bron ?? null,
       doel: e.doel ?? null,
+      // Elementsubtypen (09-12): alleen als ze er zijn, zodat de vingerafdruk van een profiel zonder
+      // gelijk blijft. Structuur is waarop gekozen wordt en wat de betekenis verandert; label, icoon
+      // en weergave niet.
+      ...(Array.isArray(e.subtypes) && e.subtypes.length
+        ? { subtypes: [...e.subtypes].sort(opId).map((st) => ({ id: st.id, property: st.property, value: st.value, aard: st.aard ?? null, ouderAanDoel: st.ouderAanDoel ?? null })) }
+        : {}),
     })),
   };
 }

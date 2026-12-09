@@ -13,6 +13,7 @@
  * diagram dat in een map wordt geplaatst, en het laden van een project. Niet bij operaties van
  * een ander (die sturen hun eigen plaatsing mee) en niet tijdens het laden van een snapshot.
  */
+import { hierarchieRegels, hierarchieRegelVoor } from "../diagramcore/types/subtype.js";
 
 /**
  * Welke elementen moeten waar geplaatst worden.
@@ -81,19 +82,20 @@ export function volgDiagram({ profielId, elements, diagrams, plaatsing, ouderVan
  * @returns {{kinderenVan: Map<string, string[]>, ouderVan: Map<string, string>, kringen: Array<[string, string]>}}
  */
 export function bouwHierarchie(elements, hierarchie, extraParen = []) {
-  const regels = [].concat(hierarchie || []).map((h) => (typeof h === "string" ? { type: h } : h)).filter((h) => h?.type);
+  const regels = hierarchieRegels(hierarchie);
   const kinderenVan = new Map();
   const ouderVan = new Map();
   const kringen = [];
   if (!regels.length) return { kinderenVan, ouderVan, kringen };
-  const regelPerType = new Map();
-  for (const h of regels) if (!regelPerType.has(h.type)) regelPerType.set(h.type, h);
 
   const gezien = new Set(); // "ouder\u0000kind"
   /** @type {Array<{ouder: string, kind: string, sleutel: string, extra: number}>} */
   const kandidaten = [];
   const voeg = (ouder, kind, sleutel, extra) => {
     if (ouder === kind || !elements[ouder] || !elements[kind]) return;
+    // Een verbinding als ouder (een associatieklasse als geheel van een compositie, 09-12): de
+    // boom toont verbindingen niet als knoop, dus het kind zou verdwijnen. Het blijft waar het stond.
+    if (elements[ouder].source && elements[ouder].target) return;
     const paar = ouder + "\u0000" + kind;
     if (gezien.has(paar)) return;
     gezien.add(paar);
@@ -102,7 +104,9 @@ export function bouwHierarchie(elements, hierarchie, extraParen = []) {
     kandidaten.push({ ouder, kind, sleutel, extra });
   };
   for (const el of Object.values(elements)) {
-    const regel = regelPerType.get(el?.elementType);
+    // De eerste regel die past; een regel mag een elementsubtype noemen (de compositie in
+    // puur-uml is een associatie met de ruit, M3 ElementSubtype 09-12).
+    const regel = el ? hierarchieRegelVoor(regels, el) : undefined;
     if (!regel || !el.source || !el.target) continue;
     if (regel.omgekeerd) voeg(el.target, el.source, el.id, -1);
     else voeg(el.source, el.target, el.id, -1);

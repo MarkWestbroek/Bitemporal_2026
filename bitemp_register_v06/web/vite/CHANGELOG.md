@@ -7,6 +7,20 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Elementsubtype** (09-12, M2 en M3-MOF; besluiten Mark 08-12): een elementtype kan verbijzonderingen hebben die
+  geen eigen type zijn; één eigenschap kiest. Een elementsubtype kan een eigen knop in de taakbalk hebben.
+  Profiel-ontwerp 1.5.0.
+
+### Gewijzigd
+- **UML: de associatie is een soort klasse, en de ruit is een eigenschap** (puur-uml 3.0.0). Een associatie kan
+  attributen en operaties hebben (de associatieklasse) en mag zelf uiteinde van een lijn zijn; dan toont ze als vak.
+  Aggregatie en compositie zijn geen eigen lijnsoorten meer maar de eigenschap *aggregatie* van de associatie: omzetten
+  is één keuze in het eigenschappenpaneel. De knoppen Aggregatie en Compositie in de taakbalk blijven. Een ruit mag nu
+  ook tussen interfaces en enumeraties. Een generalisatie, een dependency en een notitielijn mogen ook aan een
+  associatie(klasse) vastzitten (Mark 09-12). Interface, enumeratie en datatype hebben het vinkje *abstract*. **Bestaande
+  modellen worden bij het laden omgezet**; wie een oudere Studio open heeft staan, ziet een omgezette lijn tot het
+  verversen zonder ruit.
 
 ## [studio/v0.59.0] — 2026-12-08
 ### Toegevoegd

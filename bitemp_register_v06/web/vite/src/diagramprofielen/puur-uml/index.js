@@ -15,7 +15,7 @@
  */
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { AFGELEID, AFLEIDINGSREGEL, ATTRIBUUT_KERNSET, uiteinde, navigatiePresentatie, uiteindeLabels } from "../umlEigenschappen.js";
-import { migreerGeheelDeel, nieuwGeheelDeel } from "./geheelDeel.js";
+import { migreerGeheelDeel, nieuwGeheelDeel, AGGREGATIE_WAARDE, valideerAssociatie } from "./geheelDeel.js";
 
 export const PUUR_UML_ID = "puur-uml";
 
@@ -57,6 +57,20 @@ const fieldTypes = [
 
 const KLEUR_VELD = { key: "kleur", datatype: "colour" };
 const KLASSIFIERS = ["klasse", "interface", "enumeratie"];
+// De uiteinden van een associatie: de klassifiers, en een associatie(klasse) zelf.
+const MET_ASSOCIATIE = [...KLASSIFIERS, "associatie"];
+/** De ruit van een associatie (UML Property.aggregation): leeg = geen. */
+const AGGREGATIE = {
+  key: "aggregatie",
+  label: "aggregatie (ruit bij het doel)",
+  datatype: "keuze",
+  opties: [
+    { waarde: "", label: "geen" },
+    { waarde: AGGREGATIE_WAARDE.aggregatie, label: "gedeeld — aggregatie (open ruit)" },
+    { waarde: AGGREGATIE_WAARDE.compositie, label: "samengesteld — compositie (dichte ruit)" },
+  ],
+};
+const RUIT = { [AGGREGATIE_WAARDE.aggregatie]: "ruit-open", [AGGREGATIE_WAARDE.compositie]: "ruit" };
 // Generalisatie/dependency mogen ook tussen/naar «dataType»s (associatie
 // niet: een datatype heeft geen identiteit — daar is het attribuuttype voor).
 const MET_DATATYPE = [...KLASSIFIERS, "datatype"];
@@ -64,7 +78,19 @@ const MET_DATATYPE = [...KLASSIFIERS, "datatype"];
 /** @type {import("../../diagramcore/types/schema.js").ElementType[]} */
 const elementTypes = [
   {
+    // UML Classifier (abstract): wat klasse, interface, enumeratie en datatype delen. `abstract`
+    // zit in UML op Classifier (UML 2.5.1 §9.9.4, isAbstract). Alleen voor gedeelde eigenschappen:
+    // de verbindingsregels noemen de typen zelf (een datatype mag niet overal waar een klasse mag).
+    id: "classifier",
+    label: "Classifier",
+    omschrijving: "Abstract: wat klasse, interface, enumeratie en datatype delen (UML Classifier).",
+    isAbstract: true,
+    shape: "class-box",
+    properties: [KLEUR_VELD, { key: "abstract", label: "abstract", datatype: "boolean" }],
+  },
+  {
     id: "klasse",
+    erft: "classifier",
     label: "Klasse",
     // M3 aard (15-11): draagt gegevens; het type van een BPMN-data-object kan hiernaar wijzen.
     aard: "gegevens",
@@ -72,7 +98,6 @@ const elementTypes = [
     shape: "class-box",
     kleur: "#fef9c3",
     icoon: "klasse",
-    properties: [KLEUR_VELD, { key: "abstract", label: "abstract", datatype: "boolean" }],
     compartments: [
       { id: "attributen", label: null, fieldType: "attribuut" },
       { id: "operaties", label: null, fieldType: "operatie" },
@@ -80,6 +105,7 @@ const elementTypes = [
   },
   {
     id: "interface",
+    erft: "classifier",
     label: "Interface",
     kort: "IF",
     stereotype: "«interface»",
@@ -96,31 +122,30 @@ const elementTypes = [
       labelIngeklapt: "bolletje (lollipop)",
       labelUitgeklapt: "volledige interface",
     },
-    properties: [KLEUR_VELD],
     compartments: [{ id: "operaties", label: null, fieldType: "operatie" }],
   },
   {
     id: "enumeratie",
+    erft: "classifier",
     label: "Enumeratie",
     kort: "EN",
     stereotype: "«enumeration»",
     shape: "class-box",
     kleur: "#fef3c7",
     icoon: "enumeratie",
-    properties: [KLEUR_VELD],
     compartments: [{ id: "literals", label: null, fieldType: "literal" }],
   },
   {
     // UML «dataType»: waardetype zonder identiteit; mag zelf attributen
     // hebben (gestructureerd datatype, bv. Geldbedrag met bedrag + valuta).
     id: "datatype",
+    erft: "classifier",
     label: "Datatype",
     kort: "DT",
     stereotype: "«dataType»",
     shape: "class-box",
     kleur: "#dbeafe",
     icoon: "datatype",
-    properties: [KLEUR_VELD],
     compartments: [{ id: "attributen", label: null, fieldType: "attribuut" }],
   },
   {
@@ -173,64 +198,70 @@ const elementTypes = [
 
   // ── Connectoren ────────────────────────────────────────────────────────
   {
-    // Associatie met attributen wordt vanzelf een associatieklasse: de core
-    // materialiseert een connector mét velden als anker + box + drie edges.
+    // Een associatie is een soort klasse met een bron en een doel (besluit Mark 08-12; UML 2.5.1
+    // §11.8.2: een AssociationClass is "both an Association and a Class"). Ze erft de attributen,
+    // operaties en `abstract` van klasse en is zelf een connector. Met velden, of als er een lijn
+    // aan vastzit, tekent de core haar als vak (anker + vak + drie lijnen); anders als lijn.
     id: "associatie",
+    erft: "klasse",
     label: "Associatie",
+    omschrijving:
+      "Een associatie zonder attributen of operaties is onze oplossing voor de gewone associatie, en die met voor de associatieklasse. " +
+      "Aggregatie en compositie zijn geen eigen typen maar de eigenschap 'aggregatie' (UML: Property.aggregation); het geheel is het doel.",
     kort: "AS",
+    // Het vak van een associatieklasse draagt de naam van het elementtype (een UML-keyword, geen stereotype).
     stereotype: "«associatie»",
+    // De klasse geeft "gegevens" door; een connector heeft een aard voor verbindingen.
+    aard: "associatie",
     shape: "class-box",
     kleur: "#e0e7ff",
     icoon: "associatie",
     isConnector: true,
-    bron: { elementTypes: KLASSIFIERS },
-    doel: { elementTypes: KLASSIFIERS },
+    // Een associatie(klasse) mag zelf uiteinde zijn (ze is een klasse): uitdrukkelijk genoemd,
+    // want een connector komt niet vanzelf mee met een knooptype (types/erfenis.js).
+    bron: { elementTypes: MET_ASSOCIATIE },
+    doel: { elementTypes: MET_ASSOCIATIE },
     edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569" },
     // UML 2.5.1 §11.5: per uiteinde rolnaam, kardinaliteit, navigeerbaarheid
     // (pijl / ×; het oude `directioneel` leest als doel navigeerbaar) en
     // {ordered, nonunique, readOnly}; op de associatie zelf afgeleid (/).
-    properties: [KLEUR_VELD, ...uiteinde("bron"), ...uiteinde("doel"), AFGELEID, AFLEIDINGSREGEL],
-    compartments: [{ id: "attributen", label: null, fieldType: "attribuut" }],
+    properties: [...uiteinde("bron"), ...uiteinde("doel"), AGGREGATIE, AFGELEID, AFLEIDINGSREGEL],
+    // Elementsubtypen (M3 ElementSubtype, 09-12): de ruit. Zelfde type, de eigenschap kiest; het
+    // deel is de bron en het geheel het doel (2.0.0, zoals EA), de ruit dus aan het doel.
+    subtypes: [
+      {
+        id: "aggregatie",
+        property: "aggregatie",
+        value: "gedeeld",
+        inPalet: true,
+        label: "Aggregatie",
+        kort: "◇",
+        icoon: "aggregatie",
+        omschrijving: "Associatie met een open ruit bij het geheel (UML: aggregation = shared). Het deel is de bron, het geheel het doel.",
+        aard: "insluiting",
+        ouderAanDoel: true,
+        edgePresentatie: { markerEnd: "ruit-open" },
+      },
+      {
+        id: "compositie",
+        property: "aggregatie",
+        value: "samengesteld",
+        inPalet: true,
+        label: "Compositie",
+        kort: "◆",
+        icoon: "compositie",
+        omschrijving: "Associatie met een dichte ruit bij het geheel (UML: aggregation = composite): een deel hoort op één moment bij hooguit één geheel. Het deel is de bron, het geheel het doel.",
+        aard: "insluiting",
+        ouderAanDoel: true,
+        edgePresentatie: { markerEnd: "ruit" },
+      },
+    ],
     hooks: {
-      edgePresentatie: (conn) => navigatiePresentatie(conn),
+      // De ruit komt uit het elementsubtype; hier alleen de navigeerbaarheid, die de ruit laat staan.
+      edgePresentatie: (conn) => navigatiePresentatie(conn, RUIT[conn?.data?.aggregatie] ? { markerEnd: RUIT[conn.data.aggregatie] } : {}),
       // Geen naam-label hier: de core voegt de connector-naam (en de "/") al toe.
       edgeLabels: (conn) => uiteindeLabels(conn),
-    },
-  },
-  {
-    id: "aggregatie",
-    label: "Aggregatie",
-    kort: "◇",
-    shape: "edge",
-    icoon: "aggregatie",
-    isConnector: true,
-    bron: { elementTypes: ["klasse"] },
-    doel: { elementTypes: ["klasse"] },
-    // Sinds 2.0.0 (07-12, zoals EA): deel = bron, geheel = doel, de ruit aan het doel (geheelDeel.js).
-    ouderAanDoel: true,
-    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "ruit-open" },
-    // Aggregatie is een associatie: dezelfde uiteinden (doel = geheel, de ruit).
-    properties: [...uiteinde("bron"), ...uiteinde("doel")],
-    hooks: {
-      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerEnd: "ruit-open" }),
-      edgeLabels: (conn) => uiteindeLabels(conn),
-    },
-  },
-  {
-    id: "compositie",
-    label: "Compositie",
-    kort: "◆",
-    shape: "edge",
-    icoon: "compositie",
-    isConnector: true,
-    bron: { elementTypes: ["klasse"] },
-    doel: { elementTypes: ["klasse"] },
-    ouderAanDoel: true,
-    edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "ruit" },
-    properties: [...uiteinde("bron"), ...uiteinde("doel")],
-    hooks: {
-      edgePresentatie: (conn) => navigatiePresentatie(conn, { markerEnd: "ruit" }),
-      edgeLabels: (conn) => uiteindeLabels(conn),
+      valideer: valideerAssociatie,
     },
   },
   {
@@ -240,8 +271,10 @@ const elementTypes = [
     shape: "edge",
     icoon: "generalisatie",
     isConnector: true,
-    bron: { elementTypes: MET_DATATYPE },
-    doel: { elementTypes: MET_DATATYPE },
+    // Ook van en naar een associatie(klasse): ze is een klasse (UML 2.5.1 §11.8.1, een Association
+    // mag een andere specialiseren).
+    bron: { elementTypes: [...MET_DATATYPE, "associatie"] },
+    doel: { elementTypes: [...MET_DATATYPE, "associatie"] },
     // Niets is een soort van zichzelf (M3 naarZichzelf, 06-12): canvas en plan weigeren de lus.
     naarZichzelf: false,
     edgePresentatie: { lijn: "solid", vorm: "hoekig", kleur: "#475569", markerEnd: "driehoek" },
@@ -264,8 +297,8 @@ const elementTypes = [
     shape: "edge",
     icoon: "dependency",
     isConnector: true,
-    bron: { elementTypes: MET_DATATYPE },
-    doel: { elementTypes: MET_DATATYPE },
+    bron: { elementTypes: [...MET_DATATYPE, "associatie"] },
+    doel: { elementTypes: [...MET_DATATYPE, "associatie"] },
     edgePresentatie: {
       lijn: "dash-6-3",
       vorm: "hoekig",
@@ -285,7 +318,7 @@ const elementTypes = [
     icoon: "notitie",
     isConnector: true,
     bron: { elementTypes: ["notitie"] },
-    doel: { elementTypes: [...MET_DATATYPE, "package", "boundary"] },
+    doel: { elementTypes: [...MET_DATATYPE, "associatie", "package", "boundary"] },
     edgePresentatie: { lijn: "dash-4-4", vorm: "recht", kleur: "#94a3b8" },
   },
   {
@@ -344,7 +377,12 @@ export const puurUmlDiagramType = {
   // 2.0.0 (07-12): geheel en deel zoals EA — bij aggregatie en compositie is het deel de bron en
   // het geheel het doel, de ruit aan het doel; bestaande modellen draaien om bij het laden
   // (geheelDeel.js, plan "Geheel en deel — UML zoals EA"); major.
-  versie: "2.0.0",
+  // 3.0.0 (09-12): de associatie is een soort klasse (attributen, operaties, abstract) en mag
+  // zelf uiteinde zijn; aggregatie en compositie zijn geen eigen typen meer maar de eigenschap
+  // `aggregatie` van de associatie (elementsubtypen); een ruit mag ook tussen interfaces en
+  // enumeraties. Bestaande modellen worden omgezet bij het laden (geheelDeel.js). Major: twee
+  // elementtypen vervallen.
+  versie: "3.0.0",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
@@ -358,7 +396,7 @@ export const puurUmlDiagramType = {
   // Boomordening: eerst package-lidmaatschap ("plaatsing in"), daarna de
   // compositie — wie in een package hangt neemt zo zijn ◆-delen mee. De compositie
   // wijst sinds 2.0.0 van deel naar geheel: omgekeerd.
-  hierarchie: ["bevat", { type: "compositie", omgekeerd: true }],
+  hierarchie: ["bevat", { type: "associatie", subtype: "compositie", omgekeerd: true }],
   fieldTypes,
   elementTypes,
   referenceTypes,
@@ -369,7 +407,8 @@ export const puurUmlDiagramType = {
   ],
   layouts: [],
   hooks: {
-    // Geheel en deel zoals EA (2.0.0): oude aggregaties/composities omdraaien, nieuwe merken.
+    // Geheel en deel zoals EA (2.0.0): oude aggregaties/composities omdraaien. De ruit als
+    // eigenschap (3.0.0): de typen aggregatie en compositie omzetten naar een associatie.
     migreerModel: migreerGeheelDeel,
     nieuwElement: nieuwGeheelDeel,
   },

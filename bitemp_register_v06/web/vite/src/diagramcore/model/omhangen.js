@@ -111,7 +111,9 @@ export function hangOmNaarContainer(store, elementTypesById, elementId, containe
  * @returns {Map<string, boolean>}
  */
 function hierarchieTypen(hierarchie) {
-  return new Map([].concat(hierarchie || []).map((h) => (typeof h === "string" ? { type: h } : h)).filter((h) => h?.type).map((h) => [h.type, !!h.omgekeerd]));
+  // Een regel op een elementsubtype (puur-uml: de compositie als associatie met de ruit) doet hier
+  // niet mee: omhangen in de boom legt alleen lidmaatschap en insluitende connectortypen.
+  return new Map([].concat(hierarchie || []).map((h) => (typeof h === "string" ? { type: h } : h)).filter((h) => h?.type && !h.subtype).map((h) => [h.type, !!h.omgekeerd]));
 }
 
 /** De ouder in de boom van een boomrelatie: de bron, of het doel als de relatie omgekeerd is. */

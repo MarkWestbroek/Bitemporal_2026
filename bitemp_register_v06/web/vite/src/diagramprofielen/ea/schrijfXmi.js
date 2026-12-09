@@ -66,6 +66,13 @@ const MIM_STEREOTYPE = {
 };
 const ASSOCIATIE_TYPEN = new Set(["associatie", "aggregatie", "compositie", "relatiesoort", "gegevensgroep", "externeKoppeling"]);
 const GEHEEL_AAN_BRON = { aggregatie: "shared", compositie: "composite", gegevensgroep: "composite" };
+// Puur-uml 3.0.0 (09-12): de ruit is een eigenschap van de associatie (UML Property.aggregation),
+// het geheel altijd aan het doel.
+const RUIT_EIGENSCHAP = { gedeeld: "shared", samengesteld: "composite" };
+/** De ruit van een associatie met de eigenschap `aggregatie`, of undefined. @param {any} c */
+const ruitVan = (c) => (c?.elementType === "associatie" ? RUIT_EIGENSCHAP[c.data?.aggregatie] : undefined);
+/** De aggregatie van een lijn: uit het type (MIM, oudere modellen) of uit de eigenschap. @param {any} c */
+const aggregatieVan = (c) => GEHEEL_AAN_BRON[c?.elementType] || ruitVan(c);
 /** Omnium-lijnvorm → EA Style (lijnstijl). */
 const STIJL_VOOR_VORM = { recht: "Mode=3;", hoekig: "Mode=3;TREE=OS;", boom: "Mode=3;TREE=V;", bezier: "Mode=3;" };
 
@@ -158,9 +165,11 @@ function standaardXmi(vid, waarde) {
  * @param {Record<string, any>} diagrams
  */
 export function naarEaRichting(elements, diagrams) {
-  const geheelDeel = Object.values(elements).filter((c) => c?.source && c?.target && GEHEEL_AAN_BRON[c.elementType]);
-  const al = geheelDeel.filter((c) => c.geheelAanDoel === true);
-  const om = new Set(geheelDeel.filter((c) => c.geheelAanDoel !== true).map((c) => c.id));
+  const geheelDeel = Object.values(elements).filter((c) => c?.source && c?.target && aggregatieVan(c));
+  // Al in de richting van EA: het merkteken van 2.0.0, of een associatie met de ruit als eigenschap.
+  const staatAl = (c) => c.geheelAanDoel === true || !!ruitVan(c);
+  const al = geheelDeel.filter(staatAl);
+  const om = new Set(geheelDeel.filter((c) => !staatAl(c)).map((c) => c.id));
   if (!om.size && !al.length) return { elements, diagrams };
   if (!om.size) return { elements: { ...elements, ...Object.fromEntries(al.map((c) => [c.id, { ...c, _geheelAanDoel: true }])) }, diagrams };
   const wissel = (data) => {
@@ -299,7 +308,7 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
         const lu = g ? `<lowerValue xmi:type="uml:LiteralInteger" xmi:id="${eid}_lo" value="${g[0]}"/><upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="${eid}_hi" value="${g[1]}"/>` : "";
         return `${inspr}\t<memberEnd xmi:idref="${eid}"/>\n${inspr}\t<ownedEnd xmi:type="uml:Property" xmi:id="${eid}"${rol ? ` name="${esc(rol)}"` : ""} visibility="public" association="${id}" aggregation="${aggregatie}"${propertyVlaggen(d, kant)}><type xmi:idref="${xmiId(typeEl)}"/>${lu}</ownedEnd>`;
       };
-      const agg = GEHEEL_AAN_BRON[c.elementType] || "none";
+      const agg = aggregatieVan(c) || "none";
       // Het uiteinde van het geheel draagt de aggregatie. Na naarEaRichting is dat het doel
       // (`_geheelAanDoel`, zoals EA); een model dat al zo stond: de bron.
       const aggDoel = c._geheelAanDoel ? agg : "none";
@@ -428,7 +437,7 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
     .map((c) => {
       const d = c.data || {};
       const bron = elements[c.source], doel = elements[c.target];
-      const agg = GEHEEL_AAN_BRON[c.elementType] ? (c.elementType === "aggregatie" ? "shared" : "composite") : "none";
+      const agg = aggregatieVan(c) ? (c.elementType === "aggregatie" || ruitVan(c) === "shared" ? "shared" : "composite") : "none";
       const kant = (el, rol, kard, aggregatie) =>
         `\t\t\t\t\t<model type="${(UML_TYPE[el.elementType] || "uml:Note").replace("uml:", "")}" name="${esc(el.naam)}"/>\n\t\t\t\t\t<role${rol ? ` name="${esc(rol)}"` : ""} visibility="Public" targetScope="instance"/>\n\t\t\t\t\t<type${kard ? ` multiplicity="${esc(kard)}"` : ""} aggregation="${aggregatie}" containment="Unspecified"/>\n`;
       const stereotype = d.stereotypen?.[0] || (c.elementType === "externeKoppeling" ? "Externe koppeling" : c.elementType === "gegevensgroep" ? "Gegevensgroep" : "");
@@ -436,7 +445,7 @@ export function schrijfXmi(model, { naam = "Omnium", schaal = EA_SCHAAL, exporte
         `\t\t\t<connector xmi:idref="${eaId(c)}"${c.naam ? ` name="${esc(c.naam)}"` : ""}>\n` +
         `\t\t\t\t<source xmi:idref="${xmiId(bron)}">\n${kant(bron, d.bronRolNaam, d.bronKardinaliteit, c._geheelAanDoel ? "none" : agg)}\t\t\t\t</source>\n` +
         `\t\t\t\t<target xmi:idref="${xmiId(doel)}">\n${kant(doel, d.doelRolNaam, d.doelKardinaliteit ?? d.kardinaliteit, c._geheelAanDoel ? agg : "none")}\t\t\t\t</target>\n` +
-        `\t\t\t\t<properties ea_type="${EA_TYPE[c.elementType]}" direction="${d.unidirectioneel ? "Source -&gt; Destination" : "Unspecified"}"${stereotype ? ` stereotype="${esc(stereotype)}"` : ""}/>\n` +
+        `\t\t\t\t<properties ea_type="${ruitVan(c) ? "Aggregation" : EA_TYPE[c.elementType]}" direction="${d.unidirectioneel ? "Source -&gt; Destination" : "Unspecified"}"${stereotype ? ` stereotype="${esc(stereotype)}"` : ""}/>\n` +
         `\t\t\t\t<labels${d.bronKardinaliteit ? ` lb="${esc(d.bronKardinaliteit)}"` : ""}${c.naam ? ` mt="${esc(c.naam)}"` : ""}${d.doelKardinaliteit ?? d.kardinaliteit ? ` rb="${esc(d.doelKardinaliteit ?? d.kardinaliteit)}"` : ""}/>\n` +
         tags(c, eaId(c)) +
         `\t\t\t</connector>\n`
