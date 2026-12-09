@@ -209,8 +209,8 @@ const elementTypes = [
       "Een associatie zonder attributen of operaties is onze oplossing voor de gewone associatie, en die met voor de associatieklasse. " +
       "Aggregatie en compositie zijn geen eigen typen maar de eigenschap 'aggregatie' (UML: Property.aggregation); het geheel is het doel.",
     kort: "AS",
-    // Het vak van een associatieklasse draagt de naam van het elementtype (een UML-keyword, geen stereotype).
-    stereotype: "«associatie»",
+    // Geen «associatie» op het vak (Mark 09-12): dat is het elementtype, geen stereotype. Een
+    // associatieklasse toont in UML als een gewoon klassevak aan een stippellijn naar haar lijn.
     // De klasse geeft "gegevens" door; een connector heeft een aard voor verbindingen.
     aard: "associatie",
     shape: "class-box",

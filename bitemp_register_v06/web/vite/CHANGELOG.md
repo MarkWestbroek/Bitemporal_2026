@@ -14,6 +14,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   lijn eindigt; het profiel sluit aan op wat die lijn voorstelt. Zonder de hooks verandert er niets. Zie
   `diagramcore/types/handlerCatalogus.js`; e2e `93-studio-motor-hooks-plaatsen-lijn.spec.js`.
 
+### Gewijzigd
+- **Puur-uml: associatieklasse zonder «associatie» op het vak** (09-12, Mark). Associatie is het elementtype, geen
+  stereotype; een associatieklasse toont als een gewoon klassevak aan een stippellijn naar haar lijn.
+
 ## [studio/v0.60.0] — 2026-12-09
 ### Toegevoegd
 - **Elementsubtype** (09-12, M2 en M3-MOF; besluiten Mark 08-12): een elementtype kan verbijzonderingen hebben die

@@ -114,6 +114,9 @@ test("een associatieklasse als uiteinde: het vak verschijnt, ook leeg, en de com
   const vak = page.locator('.react-flow__node[data-id="inschrijving"]');
   await expect(vak).toBeVisible({ timeout: 20_000 });
   await expect(vak).toContainText("Inschrijving");
+  // Een gewoon klassevak: geen «associatie» erboven (het is het elementtype, geen stereotype).
+  await expect(vak).not.toContainText("«");
+  await page.screenshot({ path: test.info().outputPath("vak.png") });
   // De compositie loopt van Cijfer naar dat vak, met een ruit.
   const lijn = page.locator('.react-flow__edge[data-id="conn:deel"]');
   await expect(lijn).toBeAttached();

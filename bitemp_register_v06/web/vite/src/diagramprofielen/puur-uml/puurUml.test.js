@@ -43,6 +43,8 @@ test("puur-uml: connectoren hebben UML-verbindingsregels", () => {
 
 test("puur-uml: associatie kan een associatieklasse worden (attributen-compartiment)", () => {
   const associatie = puurUmlDiagramType.elementTypes.find((e) => e.id === "associatie");
+  // Het vak draagt geen «associatie»: dat is het elementtype, geen stereotype (Mark 09-12).
+  assert.equal(associatie.stereotype, undefined);
   assert.ok(
     associatie.compartments.some((c) => c.id === "attributen"),
     "associatie heeft een attributen-compartiment → ASOC-materialisatie"
