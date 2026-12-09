@@ -45,8 +45,9 @@ async function importeerKicad(tekst, bestandsnaam) {
 }
 
 /**
- * Het open diagram terugschrijven als KiCad-schema (de rondreis, kicad/naarKicad.js): het bestand
- * zoals het binnenkwam, met wat hier veranderd is. Wat niet mee kan staat in de melding.
+ * Het open diagram als KiCad-schema (de rondreis, kicad/naarKicad.js): een geïmporteerd blad is
+ * het bestand zoals het binnenkwam met wat hier veranderd of toegevoegd is; een hier getekend
+ * diagram wordt een nieuw schema. Wat niet mee kan staat in de melding.
  */
 function exporteerNaarKicad(useStore) {
   const s = useStore.getState();
@@ -82,7 +83,7 @@ export default maakDiagramActiviteit({
   // Alle draden van het open diagram opnieuw leggen (router.js): korte netten eerst. Eén stap
   // voor ongedaan maken. Zelf getekende hoeken vervallen.
   hoofdmenuExtra: [
-    { id: "export-kicad", label: "Exporteer blad naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
+    { id: "export-kicad", label: "Exporteer diagram naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
     {
       id: "leg-alle-draden",
       label: "Draden opnieuw leggen (heel diagram)",

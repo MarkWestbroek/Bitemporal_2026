@@ -294,6 +294,8 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.6.0 (10-12): naar KiCad gaat ook wat hier getekend is: onderdelen (eigen symbolen, in hun
+  // stand), aarde, voeding en labels, en een heel schema dat niet uit KiCad komt.
   // 1.5.0 (09-12): rondreis met KiCad, eerste stap. Een geïmporteerd blad bewaart zijn bestand
   // (elementtype `bronbestand`) en gaat terug als .kicad_sch met wat hier veranderd is.
   // 1.4.1 (09-12): alle draden van een diagram opnieuw leggen (menu Schakeling, `legAlleDraden`).
@@ -304,7 +306,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.5.0",
+  versie: "1.6.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

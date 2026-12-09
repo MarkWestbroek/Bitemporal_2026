@@ -164,7 +164,7 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
 
 - De import bewaart per blad het bestand, ongewijzigd, als element van het type `bronbestand`
   (niet op een diagram, geen deel van de netlijst).
-- *Schakeling → Exporteer blad naar KiCad (.kicad_sch)…* begint bij dat bestand en schrijft er
+- *Schakeling → Exporteer diagram naar KiCad (.kicad_sch)…* begint bij dat bestand en schrijft er
   alleen in wat veranderd is. Wat veranderd is blijkt uit een vergelijking: het bronbestand
   opnieuw gelezen tegenover het model van nu. Een ongewijzigd blad komt letterlijk terug.
 - Bijgewerkt worden: een verplaatst onderdeel (het symbool en zijn tekstvelden schuiven mee),
@@ -182,6 +182,23 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   op hele of halve millimeters). Een geïmporteerd onderdeel, label of symbool blijft precies
   waar het stond; de router legt op het raster van 10 px en geeft een pootje of punt ernaast een
   kort stukje naar zijn cel. Een verplaatst voorkomen van een net neemt zijn label mee.
+
+- **Wat hier getekend is gaat mee** (sinds 1.6.0, `kicad/kicadSymbolen.js`): een onderdeel met
+  ons eigen symbool in `lib_symbols` (`Omnium:weerstand`; onze symbolen staan al in de maat van
+  KiCad, alleen de y-as keert om), in de stand waarin het hier staat (de stand van KiCad wordt
+  gezocht door de twaalf mogelijkheden tegen de plekken van de pootjes te leggen); een aarde-
+  of voedingssymbool; een label op elk voorkomen van een net met een naam. Een diagram zonder
+  bronbestand wordt een nieuw schema op een leeg blad (papierformaat naar de omvang).
+- Een hier geplaatst onderdeel krijgt het verborgen veld `Omnium` met zijn element-id. De lezer
+  gebruikt dat id (en noemt de pootjes zoals het canvas), zodat het na een rondreis hetzelfde
+  element is. Aansluiten op de standaardbibliotheek van KiCad (`Device:R`) hoort bij de
+  bibliotheek van onderdeeldefinities; KiCad meldt tot dan dat het de bibliotheek `Omnium` niet
+  kent (een waarschuwing, het schema werkt).
+- Nog niet: een onderdeel zonder standaardsymbool (een chip met een eigen aantal pootjes, een
+  subschakeling) en een geïmporteerd onderdeel draaien.
+
+Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;
+gedraaid en gespiegeld) leest KiCad 10 met de juiste netlijst en de netnamen +5V en GND.
 
 Getoetst met KiCad 10 (`kicad-cli sch export netlist`, 09-12): bij het voorbeeld en bij zeven
 schema's van MusicBrain (gate8, dac8, vca8, matrix, busboard, het tienbladige vcf8kern) komt
@@ -202,8 +219,8 @@ in KiCad dezelfde netlijst als het origineel (tot 298 netten).
 - **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie). Nu
   draagt elk onderdeel zijn eigen tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
-- Naar KiCad: onderdelen die hier zijn toegevoegd, gedraaide onderdelen, en schema's die hier
-  getekend zijn (zie *Terug naar KiCad* hierboven).
+- Naar KiCad: een chip met een eigen aantal pootjes, een subschakeling en het draaien van een
+  geïmporteerd onderdeel (zie *Terug naar KiCad* hierboven).
 
 ## Tests
 

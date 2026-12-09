@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: naar KiCad gaat ook wat hier getekend is** (10-12, Mark). *Schakeling → Exporteer diagram naar KiCad
+  (.kicad_sch)…* schrijft nu ook de onderdelen die je in Omnium plaatst (met ons eigen symbool in het bestand, als
+  `Omnium:weerstand`, in de stand waarin het hier staat), aarde- en voedingssymbolen en een label op elk voorkomen
+  van een net met een naam. Een diagram dat niet uit KiCad komt wordt een nieuw schema op een leeg blad. Een hier
+  geplaatst onderdeel krijgt in KiCad het verborgen veld `Omnium` met zijn id en blijft bij opnieuw importeren
+  hetzelfde element. Nog niet: een chip met een eigen aantal pootjes, een subschakeling, en een geïmporteerd
+  onderdeel draaien. Profiel 1.6.0.
 - **Schakeling: terug naar KiCad, eerste stap van de rondreis** (09-12, Mark). *Schakeling → Exporteer blad naar KiCad
   (.kicad_sch)…* schrijft een geïmporteerd blad terug: het bestand zoals het binnenkwam, met wat in Omnium veranderd is
   (een verplaatst of weggehaald onderdeel, een andere waarde of naam, bedrading die anders ligt). Alles wat de lezer

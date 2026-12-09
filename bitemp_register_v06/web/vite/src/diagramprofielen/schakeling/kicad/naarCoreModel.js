@@ -48,8 +48,13 @@ const schoneNaam = (naam) => String(naam || "").replace(/~\{([^}]*)\}/g, (_, t) 
  * Het elementtype van een geplaatst symbool: eerst uit het bibliotheeksymbool en de waarde (een
  * opamp en een regelaar heten allebei U), dan uit de letters van de referentie (R1 → weerstand).
  */
+const EIGEN_TYPEN = new Set(["weerstand", "potmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "onderdeel", "schakelaar", "kristal", "zekering", "relais", "stekker"]);
+
 export function typeVan(sym) {
   const lib = String(sym.libId || "");
+  // Een onderdeel dat in Omnium is getekend en naar KiCad is geschreven (kicadSymbolen.js).
+  const eigen = /^Omnium:([a-z]+)$/.exec(lib)?.[1];
+  if (eigen && EIGEN_TYPEN.has(eigen)) return eigen;
   const waarde = String(sym.waarde || "");
   if (/Amplifier_Operational|Opamp/i.test(lib) || /^(TL0[678]\d|LM358|LM324|LM741|NE5532|NE5534|OPA\d|MCP60\d|LMV\d|AD8\d|OP07|RC4558|NJM\d|LF35\d|TLV\d|TLC27)/i.test(waarde)) return "opamp";
   if (/Regulator|Reference_Voltage/i.test(lib) || /^(78[LM]?\d\d|79[LM]?\d\d|LM78|LM79|AMS1117|LD1117|LM317|LM337|LM1117|MCP1700|AP2112|LP29|XC62|TPS7|REF\d|LM4040|TL431)/i.test(waarde)) return "regelaar";
@@ -385,7 +390,10 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
     // ── Onderdelen met hun pootjes ─────────────────────────────────────
     for (const sym of blad.symbolen) {
       if (sym.voeding || sym.vlag) continue;
-      const id = `${pre}:b${blad.nr}:${sym.uuid || `${sym.ref}-${sym.eenheid}`}`;
+      // Een onderdeel dat in Omnium is getekend draagt zijn id mee (veld `Omnium`): het blijft
+      // hetzelfde element, met de pootjes zoals het canvas ze noemt.
+      const eigenId = sym.velden.Omnium?.tekst || "";
+      const id = eigenId || `${pre}:b${blad.nr}:${sym.uuid || `${sym.ref}-${sym.eenheid}`}`;
       const t = tekenSymbool(sym);
       const meerEenheden = sym.aantalEenheden > 1;
       const veld = (n) => {
@@ -412,7 +420,7 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
       const symmetrisch = SYMMETRISCH.test(sym.libId) && sym.pennen.length === 2;
       const nummers = new Set();
       for (const pen of sym.pennen) {
-        let pid = `${id}:p${pen.nummer || "x"}`;
+        let pid = eigenId ? `${id}_p${pen.nummer || "x"}` : `${id}:p${pen.nummer || "x"}`;
         while (nummers.has(pid)) pid += "'";
         nummers.add(pid);
         pootjeVan.set(pen, pid);

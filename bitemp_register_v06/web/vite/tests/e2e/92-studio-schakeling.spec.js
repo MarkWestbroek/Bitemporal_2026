@@ -92,7 +92,7 @@ test("een KiCad-schema opnieuw importeren werkt het model bij", async ({ page })
   // waarde zoals ze nu in het model staat.
   const kiesExport = async () => {
     await page.locator(".studio-menubar").getByText("Schakeling", { exact: true }).click();
-    await page.getByText("Exporteer blad naar KiCad (.kicad_sch)…", { exact: true }).click();
+    await page.getByText("Exporteer diagram naar KiCad (.kicad_sch)…", { exact: true }).click();
   };
   const bladId = await page.evaluate(({ REGISTER, MENUBUS }) => {
     const m = window.__e2eModules;
