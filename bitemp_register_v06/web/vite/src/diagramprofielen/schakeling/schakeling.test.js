@@ -225,7 +225,7 @@ test("controle: een net verbindt minstens twee pootjes; een pootje hangt aan Ã©Ã
   const lijst = Object.values(els);
   const ctx = { elements: els };
   assert.deepEqual(controleerNet(lijst.find((e) => e.naam === "UIT"), ctx), []);
-  assert.match(controleerNet({ id: "los", elementType: "net" }, ctx)[0].tekst, /geen draad/);
+  assert.match(controleerNet({ id: "los", elementType: "net" }, ctx)[0].tekst, /niets op dit net aangesloten/);
   // IC1 pootje 2 hangt nergens aan; T2 pootje 2 is bewust niet aangesloten.
   const ic1 = lijst.find((e) => e.naam === "IC1");
   const los = lijst.find((e) => e.elementType === "pootje" && e.data.randVan === ic1.id && e.data.nummer === "2");

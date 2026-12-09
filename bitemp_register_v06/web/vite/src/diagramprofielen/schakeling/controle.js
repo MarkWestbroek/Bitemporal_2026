@@ -34,7 +34,7 @@ export function controleerNet(element, { elements } = {}) {
   if (!element || !elements) return [];
   const n = draadTelling(elements).perNet.get(element.id) || 0;
   if (n >= 2 || (n === 1 && element.elementType !== "net")) return [];
-  return [{ niveau: "waarschuwing", tekst: n === 0 ? "Er hangt geen draad aan dit net." : "Er hangt maar één pootje aan dit net: het verbindt niets." }];
+  return [{ niveau: "waarschuwing", tekst: n === 0 ? "Er is niets op dit net aangesloten." : "Er is maar één pootje op dit net aangesloten: het verbindt niets." }];
 }
 
 /** Een pootje hangt aan één net, of is gemerkt als niet aangesloten. */
@@ -43,10 +43,10 @@ export function controleerPootje(element, { elements } = {}) {
   const n = draadTelling(elements).perPootje.get(element.id) || 0;
   // De poort van een subschakeling heeft twee kanten: een draad buiten en een draad binnen.
   if (elements[element.data?.randVan]?.elementType === "subschakeling") {
-    return n > 2 ? [{ niveau: "waarschuwing", tekst: `Deze poort hangt aan ${n} netten; hooguit één buiten en één binnen.` }] : [];
+    return n > 2 ? [{ niveau: "waarschuwing", tekst: `Deze poort is op ${n} netten aangesloten; hooguit één buiten en één binnen.` }] : [];
   }
-  if (n > 1) return [{ niveau: "waarschuwing", tekst: `Dit pootje hangt aan ${n} netten; een pootje hoort aan één net (voeg de netten samen).` }];
-  if (n === 1 && element.data?.nietAangesloten) return [{ niveau: "waarschuwing", tekst: "Gemerkt als niet aangesloten, maar er hangt een draad aan." }];
+  if (n > 1) return [{ niveau: "waarschuwing", tekst: `Dit pootje is op ${n} netten aangesloten; een pootje hoort aan één net (voeg de netten samen).` }];
+  if (n === 1 && element.data?.nietAangesloten) return [{ niveau: "waarschuwing", tekst: "Gemerkt als niet aangesloten, maar het is wel op een net aangesloten." }];
   if (n === 0 && !element.data?.nietAangesloten && !element.data?.randVan) return [{ niveau: "waarschuwing", tekst: "Dit pootje zit niet op een onderdeel: sleep het op de rand van een onderdeel." }];
   if (n === 0 && !element.data?.nietAangesloten) return [{ niveau: "waarschuwing", tekst: "Niet aangesloten: trek een draad naar een net, of vink \"niet aangesloten\" aan." }];
   return [];

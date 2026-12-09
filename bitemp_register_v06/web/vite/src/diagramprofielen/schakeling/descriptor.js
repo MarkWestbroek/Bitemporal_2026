@@ -5,7 +5,7 @@
  * Het model is de netlijst, het diagram is de bedrading (M3-MOF, 08-12-2026). Een verbinding
  * die meer dan twee pootjes raakt is geen n-aire lijn maar een knoop:
  *
- *   onderdeel ──(rand)── pootje ──draad──▶ net ◀──draad── pootje ──(rand)── onderdeel
+ *   onderdeel ──(rand)── pootje ──aansluiting──▶ net ◀──aansluiting── pootje ──(rand)── onderdeel
  *
  *  - **onderdeel** (met subtypen weerstand, condensator, diode, transistor, stekker): draagt
  *    zijn symbool als gegevens (`data.symbool`, zie vormen.js);
@@ -13,8 +13,8 @@
  *    een weerstand; dat twee pootjes gelijkwaardig zijn staat in `uitwisselbaar` (Mark, 09-12);
  *  - **net** (met subtypen aarde en voeding): het punt waar draden samenkomen. Eén element, op
  *    een diagram zo vaak als nodig (`meerdereVoorkomens`): gelijke naam is hetzelfde net;
- *  - **draad**: de enige relatie, van pootje naar net. Vergelijk UML: net = Connector,
- *    draad = ConnectorEnd, pootje = Port.
+ *  - **aansluiting** (id `draad`): de enige relatie, van pootje naar net. Vergelijk UML:
+ *    net = Connector, aansluiting = ConnectorEnd, pootje = Port.
  *
  * Plan: docs/plans/2026-12-09 Elektronische schakeling als M2 — profiel en KiCad-lezer (plan).md
  */
@@ -102,7 +102,7 @@ export const elementTypes = [
     id: "pootje",
     label: "Pootje",
     kort: "Poot",
-    omschrijving: "Aansluiting van een onderdeel: sleep hem op de rand van het onderdeel en trek er een draad naar een net van.",
+    omschrijving: "Aansluiting van een onderdeel: sleep hem op de rand van het onderdeel en sluit hem aan op een net.",
     icoon: "sch-pootje",
     shape: "sch-pootje",
     naamLabel: "geen",
@@ -124,7 +124,7 @@ export const elementTypes = [
     id: "net",
     label: "Net",
     kort: "NET",
-    omschrijving: "De verbinding: alles wat met een draad aan dit net hangt, is elektrisch één punt. Een net met een naam mag vaker op het diagram staan.",
+    omschrijving: "De verbinding: alles wat op dit net is aangesloten, is elektrisch één punt. Een net met een naam mag vaker op het diagram staan.",
     icoon: "sch-net",
     shape: "sch-net",
     naamLabel: "geen",
@@ -162,11 +162,14 @@ export const elementTypes = [
 
   // ── Relaties ───────────────────────────────────────────────────────────
   {
+    // Het uiteinde van een net: "dit pootje is aangesloten op dit net" (UML: ConnectorEnd; de
+    // netlijst van KiCad noemt het een node). Het id blijft `draad` (opgeslagen projecten); de
+    // naam is sinds 1.1.0 Aansluiting, en Draad is het woord voor wat je tekent (Mark, 09-12).
     id: "draad",
     aard: "associatie",
-    label: "Draad",
+    label: "Aansluiting",
     kort: "Draad",
-    omschrijving: "Hangt een pootje aan een net. Een draad loopt altijd van een pootje naar een net, nooit van draad naar draad.",
+    omschrijving: "Sluit een pootje aan op een net. Een aansluiting loopt altijd van een pootje naar een net; wat je als draad tekent is een net met zijn aansluitingen.",
     icoon: "sch-draad",
     shape: "edge",
     isConnector: true,
@@ -183,13 +186,14 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
-  versie: "1.0.0",
+  // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  versie: "1.1.0",
   assistent: {
     aanwijzingen: [
-      "Het model is een netlijst: onderdelen met pootjes, netten, en draden van pootje naar net. Nooit een draad van pootje naar pootje of van net naar net.",
+      "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net. Nooit een aansluiting van pootje naar pootje of van net naar net.",
       "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
-      "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie draden.",
-      "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede draad aan het net binnen.",
+      "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
+      "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
       "Aarde en voeding zijn netten van het type aarde en voeding; gebruik er één per naam (GND, +5V) voor de hele schakeling.",
       "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde.",
     ],

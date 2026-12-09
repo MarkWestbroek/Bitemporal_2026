@@ -11,7 +11,7 @@ precies twee. Daarom is de verbinding hier geen lijn maar een **knoop**: het mod
 netlijst, het diagram is de bedrading.
 
 ```
-onderdeel ──(rand)── pootje ──draad──▶ net ◀──draad── pootje ──(rand)── onderdeel
+onderdeel ──(rand)── pootje ──aansluiting──▶ net ◀──aansluiting── pootje ──(rand)── onderdeel
 ```
 
 | Type | Wat | M3-middel |
@@ -20,9 +20,10 @@ onderdeel ──(rand)── pootje ──draad──▶ net ◀──draad─�
 | `subschakeling` | een blok met een binnenkant op een eigen diagram | `erft`, `gedragsVerwijzing`, `uitwerking` |
 | `pootje` | de aansluiting op de rand van een onderdeel | `randElement` |
 | `net`, `aarde`, `voeding` | het punt waar draden samenkomen; één element, zo vaak op een diagram als nodig | `meerdereVoorkomens`, `erft` |
-| `draad` | van pootje naar net; de enige relatie | connector, `naarZichzelf: false` |
+| aansluiting (id `draad`) | "dit pootje is aangesloten op dit net"; de enige relatie. Draad is het woord voor wat je tekent: een net met zijn aansluitingen | connector, `naarZichzelf: false` |
 
-Vergelijk UML: net = Connector, draad = ConnectorEnd, pootje = Port.
+Vergelijk UML: net = Connector, aansluiting = ConnectorEnd, pootje = Port. De netlijst van KiCad
+noemt de aansluiting een *node*.
 
 **Pootjes hebben altijd een eigen identiteit**, ook de twee van een weerstand. Dat ze
 gelijkwaardig zijn staat in `data.uitwisselbaar` (een groepsnaam): pootjes van één onderdeel met
@@ -61,6 +62,14 @@ Die schema's staan niet in deze repo; `kicad/voorbeeld.js` is een klein eigen sc
 node scripts/importeer-kicad.mjs <schema.kicad_sch> --vergelijk <schema.net>
 node --import ./test/register-aliases.mjs scripts/importeer-kicad.mjs <schema.kicad_sch> --svg <map> --model <uit.json>
 ```
+
+**Opnieuw importeren werkt bij** (`kicad/bijwerken.js`): KiCad is de tekentafel, het model volgt.
+De identiteit is het id van de lezer (bestandsnaam plus het uuid van KiCad voor een onderdeel, het
+nummer voor een pootje, de naam voor een net; een net zonder naam heet naar zijn eerste pootje).
+Wat uit KiCad komt wint, ook de plek en de bedrading; wat de bron niet kent blijft staan
+(beschrijving, kleur, doorklik, de map in de boom, kruisverbanden). De Studio vraagt of wat uit
+het schema verdween ook weg moet, of dat het bestand als kopie ernaast komt. Een schema onder een
+andere bestandsnaam is een ander schema.
 
 In de Studio: menu Schakeling → *Importeer KiCad-schema*. Dat neemt één bestand; onderliggende
 bladen in andere bestanden komen alleen mee via het script. *Exporteer netlijst* schrijft per net

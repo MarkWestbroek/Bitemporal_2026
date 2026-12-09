@@ -9,7 +9,38 @@ import { registreerSchakeling, schakelingDiagramType, maakElement } from "../../
 import { leesKicad } from "../../diagramprofielen/schakeling/kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naarCoreModel.js";
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
+import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
+import { getProfieltype } from "../profieltypeRegistry";
+import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
+
+/**
+ * Een KiCad-schema importeren. Staat het schema al in het model (zelfde bestandsnaam), dan vraagt
+ * de Studio of het bijgewerkt moet worden: KiCad is dan de tekentafel, het model volgt. Geeft
+ * `null` als de import hier al is afgehandeld of afgebroken.
+ */
+async function importeerKicad(tekst, bestandsnaam) {
+  const model = kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam }));
+  const store = getProfieltype("schakeling05")?.useStore;
+  const plan = store ? vergelijkKicad(model, store.getState()) : null;
+  if (!plan) return model; // nog niet in het model: gewone import
+  const verdwenen = plan.elementen.verdwenen.length + plan.diagrammen.verdwenen.length;
+  const keuze = await vraagKeuze({
+    titel: "KiCad-schema bijwerken",
+    label: `Dit schema staat al in het model. Verschil met het bestand: ${planSamenvatting(plan)}. Wat uit KiCad komt (waarden, symbolen, plek, bedrading) wint; wat je in Omnium toevoegde (beschrijving, map, verbanden) blijft.`,
+    opties: [
+      { waarde: "bijwerken", label: verdwenen ? "Bijwerken, en weghalen wat niet meer in het schema staat" : "Bijwerken" },
+      ...(verdwenen ? [{ waarde: "laten", label: "Bijwerken, maar niets weghalen" }] : []),
+      { waarde: "kopie", label: "Als kopie ernaast zetten" },
+    ],
+    bevestig: "Importeer",
+  });
+  if (!keuze) return null;
+  if (keuze === "kopie") return model;
+  const uit = werkKicadBij(store.getState(), model, plan, { verdwenenWeg: keuze === "bijwerken" });
+  toonMelding({ titel: "Schema bijgewerkt", tekst: `${uit.toegevoegd} toegevoegd, ${uit.bijgewerkt} bijgewerkt, ${uit.verwijderd} weggehaald.${uit.melding ? ` ${uit.melding}` : ""}` });
+  return null;
+}
 
 registreerSchakeling();
 
@@ -31,12 +62,13 @@ export default maakDiagramActiviteit({
     /**
      * KiCad-schema (.kicad_sch, KiCad 6 en later) → onderdelen, netten en één diagram per blad.
      * Eén bestand: onderliggende bladen die in andere bestanden staan komen niet mee (het
-     * script scripts/importeer-kicad.mjs leest ze wel van schijf).
+     * script scripts/importeer-kicad.mjs leest ze wel van schijf). Opnieuw importeren werkt het
+     * model bij (kicad/bijwerken.js).
      */
     importBestand: {
       label: "Importeer KiCad-schema (.kicad_sch)…",
       accept: ".kicad_sch",
-      verwerk: (tekst, bestandsnaam) => kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam })),
+      verwerk: importeerKicad,
     },
     /** De netlijst als tekst: per net de pootjes die eraan hangen. */
     exportBestand: {

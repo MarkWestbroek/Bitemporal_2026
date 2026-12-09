@@ -9566,6 +9566,337 @@
    ]
   },
   {
+   "id": "puurUml05",
+   "naam": "Klassediagram",
+   "diagramTypeId": "puur-uml",
+   "elementen": [
+    {
+     "id": "klasse",
+     "label": "Klasse",
+     "eigenschappen": [
+      "abstract"
+     ],
+     "velden": [
+      {
+       "id": "attributen",
+       "soort": "attribuut",
+       "fieldType": "attribuut"
+      },
+      {
+       "id": "operaties",
+       "soort": "attribuut",
+       "fieldType": "operatie"
+      }
+     ]
+    },
+    {
+     "id": "interface",
+     "label": "Interface",
+     "eigenschappen": [
+      "abstract"
+     ],
+     "velden": [
+      {
+       "id": "operaties",
+       "soort": "attribuut",
+       "fieldType": "operatie"
+      }
+     ]
+    },
+    {
+     "id": "enumeratie",
+     "label": "Enumeratie",
+     "eigenschappen": [
+      "abstract"
+     ],
+     "velden": [
+      {
+       "id": "literals",
+       "soort": "waarde",
+       "fieldType": "literal"
+      }
+     ]
+    },
+    {
+     "id": "datatype",
+     "label": "Datatype",
+     "eigenschappen": [
+      "abstract"
+     ],
+     "velden": [
+      {
+       "id": "attributen",
+       "soort": "attribuut",
+       "fieldType": "attribuut"
+      }
+     ]
+    },
+    {
+     "id": "package",
+     "label": "Package",
+     "container": "bevat",
+     "uitwerking": true,
+     "leden": [
+      "klasse",
+      "interface",
+      "enumeratie",
+      "datatype",
+      "package"
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader"
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ]
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "associatie",
+     "label": "Associatie",
+     "omschrijving": "Een associatie zonder attributen of operaties is onze oplossing voor de gewone associatie, en die met voor de associatieklasse. Aggregatie en compositie zijn geen eigen typen maar de eigenschap 'aggregatie' (UML: Property.aggregation); het geheel is het doel.",
+     "regels": [
+      {
+       "bron": [
+        "klasse",
+        "interface",
+        "enumeratie"
+       ],
+       "doel": [
+        "klasse",
+        "interface",
+        "enumeratie"
+       ]
+      }
+     ],
+     "eigenschappen": [
+      "abstract",
+      "bronRolNaam",
+      "bronKardinaliteit",
+      "bronNavigeerbaar",
+      "bronGeordend",
+      "bronNietUniek",
+      "bronAlleenLezen",
+      "doelRolNaam",
+      "doelKardinaliteit",
+      "doelNavigeerbaar",
+      "doelGeordend",
+      "doelNietUniek",
+      "doelAlleenLezen",
+      "aggregatie",
+      "afgeleid",
+      "afleidingsregel"
+     ],
+     "subtypen": [
+      {
+       "id": "aggregatie",
+       "label": "Aggregatie",
+       "zet": {
+        "aggregatie": "gedeeld"
+       },
+       "omschrijving": "Associatie met een open ruit bij het geheel (UML: aggregation = shared). Het deel is de bron, het geheel het doel.",
+       "naarOuder": true,
+       "deelNaarGeheel": true
+      },
+      {
+       "id": "compositie",
+       "label": "Compositie",
+       "zet": {
+        "aggregatie": "samengesteld"
+       },
+       "omschrijving": "Associatie met een dichte ruit bij het geheel (UML: aggregation = composite): een deel hoort op één moment bij hooguit één geheel. Het deel is de bron, het geheel het doel.",
+       "naarOuder": true,
+       "deelNaarGeheel": true
+      }
+     ]
+    },
+    {
+     "id": "generalisatie",
+     "label": "Generalisatie",
+     "regels": [
+      {
+       "bron": [
+        "klasse",
+        "interface",
+        "enumeratie",
+        "datatype"
+       ],
+       "doel": [
+        "klasse",
+        "interface",
+        "enumeratie",
+        "datatype"
+       ]
+      }
+     ],
+     "naarOuder": true,
+     "nietNaarZichzelf": true
+    },
+    {
+     "id": "realisatie",
+     "label": "Realisatie",
+     "regels": [
+      {
+       "bron": [
+        "klasse"
+       ],
+       "doel": [
+        "interface"
+       ]
+      }
+     ],
+     "naarOuder": true
+    },
+    {
+     "id": "dependency",
+     "label": "Dependency",
+     "regels": [
+      {
+       "bron": [
+        "klasse",
+        "interface",
+        "enumeratie",
+        "datatype"
+       ],
+       "doel": [
+        "klasse",
+        "interface",
+        "enumeratie",
+        "datatype"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "klasse",
+        "interface",
+        "enumeratie",
+        "datatype",
+        "package",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "layoutTypen": [
+    {
+     "id": "classifier",
+     "isAbstract": true
+    },
+    {
+     "id": "klasse",
+     "erft": "classifier",
+     "aard": "gegevens"
+    },
+    {
+     "id": "interface",
+     "erft": "classifier"
+    },
+    {
+     "id": "enumeratie",
+     "erft": "classifier"
+    },
+    {
+     "id": "datatype",
+     "erft": "classifier"
+    },
+    {
+     "id": "package",
+     "containerVoor": "bevat"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "associatie",
+     "isConnector": true,
+     "erft": "klasse",
+     "aard": "associatie"
+    },
+    {
+     "id": "generalisatie",
+     "isConnector": true
+    },
+    {
+     "id": "realisatie",
+     "isConnector": true
+    },
+    {
+     "id": "dependency",
+     "isConnector": true
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "bevat",
+     "isConnector": true
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
    "id": "mim05",
    "naam": "MIM",
    "diagramTypeId": "mim12",
@@ -11582,7 +11913,7 @@
     {
      "id": "pootje",
      "label": "Pootje",
-     "omschrijving": "Aansluiting van een onderdeel: sleep hem op de rand van het onderdeel en trek er een draad naar een net van.",
+     "omschrijving": "Aansluiting van een onderdeel: sleep hem op de rand van het onderdeel en sluit hem aan op een net.",
      "vast": true,
      "eigenschappen": [
       "nummer",
@@ -11594,7 +11925,7 @@
     {
      "id": "net",
      "label": "Net",
-     "omschrijving": "De verbinding: alles wat met een draad aan dit net hangt, is elektrisch één punt. Een net met een naam mag vaker op het diagram staan.",
+     "omschrijving": "De verbinding: alles wat op dit net is aangesloten, is elektrisch één punt. Een net met een naam mag vaker op het diagram staan.",
      "vast": true
     },
     {
@@ -11632,8 +11963,8 @@
    "connectoren": [
     {
      "id": "draad",
-     "label": "Draad",
-     "omschrijving": "Hangt een pootje aan een net. Een draad loopt altijd van een pootje naar een net, nooit van draad naar draad.",
+     "label": "Aansluiting",
+     "omschrijving": "Sluit een pootje aan op een net. Een aansluiting loopt altijd van een pootje naar een net; wat je als draad tekent is een net met zijn aansluitingen.",
      "regels": [
       {
        "bron": [
@@ -11708,10 +12039,10 @@
     }
    ],
    "aanwijzingen": [
-    "Het model is een netlijst: onderdelen met pootjes, netten, en draden van pootje naar net. Nooit een draad van pootje naar pootje of van net naar net.",
+    "Het model is een netlijst: onderdelen met pootjes, netten, en aansluitingen (type draad) van pootje naar net. Nooit een aansluiting van pootje naar pootje of van net naar net.",
     "Elk onderdeel heeft per aansluiting een eigen pootje (eigenschap nummer), op de rand van het onderdeel via `in`; ook een weerstand heeft er twee.",
-    "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie draden.",
-    "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede draad aan het net binnen.",
+    "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
+    "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
     "Aarde en voeding zijn netten van het type aarde en voeding; gebruik er één per naam (GND, +5V) voor de hele schakeling.",
     "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde."
    ],
@@ -15309,337 +15640,6 @@
      "id": "notitielijn",
      "isConnector": true,
      "aard": "annotatie"
-    },
-    {
-     "id": "diagramverwijzing",
-     "minBreedte": 120,
-     "minHoogte": 44
-    }
-   ]
-  },
-  {
-   "id": "puurUml05",
-   "naam": "UML",
-   "diagramTypeId": "puur-uml",
-   "elementen": [
-    {
-     "id": "klasse",
-     "label": "Klasse",
-     "eigenschappen": [
-      "abstract"
-     ],
-     "velden": [
-      {
-       "id": "attributen",
-       "soort": "attribuut",
-       "fieldType": "attribuut"
-      },
-      {
-       "id": "operaties",
-       "soort": "attribuut",
-       "fieldType": "operatie"
-      }
-     ]
-    },
-    {
-     "id": "interface",
-     "label": "Interface",
-     "eigenschappen": [
-      "abstract"
-     ],
-     "velden": [
-      {
-       "id": "operaties",
-       "soort": "attribuut",
-       "fieldType": "operatie"
-      }
-     ]
-    },
-    {
-     "id": "enumeratie",
-     "label": "Enumeratie",
-     "eigenschappen": [
-      "abstract"
-     ],
-     "velden": [
-      {
-       "id": "literals",
-       "soort": "waarde",
-       "fieldType": "literal"
-      }
-     ]
-    },
-    {
-     "id": "datatype",
-     "label": "Datatype",
-     "eigenschappen": [
-      "abstract"
-     ],
-     "velden": [
-      {
-       "id": "attributen",
-       "soort": "attribuut",
-       "fieldType": "attribuut"
-      }
-     ]
-    },
-    {
-     "id": "package",
-     "label": "Package",
-     "container": "bevat",
-     "uitwerking": true,
-     "leden": [
-      "klasse",
-      "interface",
-      "enumeratie",
-      "datatype",
-      "package"
-     ]
-    },
-    {
-     "id": "boundary",
-     "label": "Kader"
-    },
-    {
-     "id": "constraint",
-     "label": "Constraint",
-     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
-     "eigenschappen": [
-      "specificatie",
-      "taal"
-     ]
-    },
-    {
-     "id": "diagramverwijzing",
-     "label": "Diagramverwijzing",
-     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
-    }
-   ],
-   "connectoren": [
-    {
-     "id": "associatie",
-     "label": "Associatie",
-     "omschrijving": "Een associatie zonder attributen of operaties is onze oplossing voor de gewone associatie, en die met voor de associatieklasse. Aggregatie en compositie zijn geen eigen typen maar de eigenschap 'aggregatie' (UML: Property.aggregation); het geheel is het doel.",
-     "regels": [
-      {
-       "bron": [
-        "klasse",
-        "interface",
-        "enumeratie"
-       ],
-       "doel": [
-        "klasse",
-        "interface",
-        "enumeratie"
-       ]
-      }
-     ],
-     "eigenschappen": [
-      "abstract",
-      "bronRolNaam",
-      "bronKardinaliteit",
-      "bronNavigeerbaar",
-      "bronGeordend",
-      "bronNietUniek",
-      "bronAlleenLezen",
-      "doelRolNaam",
-      "doelKardinaliteit",
-      "doelNavigeerbaar",
-      "doelGeordend",
-      "doelNietUniek",
-      "doelAlleenLezen",
-      "aggregatie",
-      "afgeleid",
-      "afleidingsregel"
-     ],
-     "subtypen": [
-      {
-       "id": "aggregatie",
-       "label": "Aggregatie",
-       "zet": {
-        "aggregatie": "gedeeld"
-       },
-       "omschrijving": "Associatie met een open ruit bij het geheel (UML: aggregation = shared). Het deel is de bron, het geheel het doel.",
-       "naarOuder": true,
-       "deelNaarGeheel": true
-      },
-      {
-       "id": "compositie",
-       "label": "Compositie",
-       "zet": {
-        "aggregatie": "samengesteld"
-       },
-       "omschrijving": "Associatie met een dichte ruit bij het geheel (UML: aggregation = composite): een deel hoort op één moment bij hooguit één geheel. Het deel is de bron, het geheel het doel.",
-       "naarOuder": true,
-       "deelNaarGeheel": true
-      }
-     ]
-    },
-    {
-     "id": "generalisatie",
-     "label": "Generalisatie",
-     "regels": [
-      {
-       "bron": [
-        "klasse",
-        "interface",
-        "enumeratie",
-        "datatype"
-       ],
-       "doel": [
-        "klasse",
-        "interface",
-        "enumeratie",
-        "datatype"
-       ]
-      }
-     ],
-     "naarOuder": true,
-     "nietNaarZichzelf": true
-    },
-    {
-     "id": "realisatie",
-     "label": "Realisatie",
-     "regels": [
-      {
-       "bron": [
-        "klasse"
-       ],
-       "doel": [
-        "interface"
-       ]
-      }
-     ],
-     "naarOuder": true
-    },
-    {
-     "id": "dependency",
-     "label": "Dependency",
-     "regels": [
-      {
-       "bron": [
-        "klasse",
-        "interface",
-        "enumeratie",
-        "datatype"
-       ],
-       "doel": [
-        "klasse",
-        "interface",
-        "enumeratie",
-        "datatype"
-       ]
-      }
-     ]
-    },
-    {
-     "id": "notitielijn",
-     "label": "Annotatie-lijn",
-     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
-     "regels": [
-      {
-       "bron": [
-        "constraint"
-       ],
-       "doel": [
-        "klasse",
-        "interface",
-        "enumeratie",
-        "datatype",
-        "package",
-        "boundary",
-        "constraint",
-        "diagramverwijzing"
-       ]
-      }
-     ]
-    }
-   ],
-   "layouts": [
-    {
-     "id": "leesvolgorde-tb",
-     "label": "Leesvolgorde, van boven naar beneden (standaard)"
-    },
-    {
-     "id": "leesvolgorde-lr",
-     "label": "Leesvolgorde, van links naar rechts"
-    },
-    {
-     "id": "leesvolgorde-bt",
-     "label": "Leesvolgorde, van onder naar boven"
-    },
-    {
-     "id": "leesvolgorde-rl",
-     "label": "Leesvolgorde, van rechts naar links"
-    }
-   ],
-   "layoutTypen": [
-    {
-     "id": "classifier",
-     "isAbstract": true
-    },
-    {
-     "id": "klasse",
-     "erft": "classifier",
-     "aard": "gegevens"
-    },
-    {
-     "id": "interface",
-     "erft": "classifier"
-    },
-    {
-     "id": "enumeratie",
-     "erft": "classifier"
-    },
-    {
-     "id": "datatype",
-     "erft": "classifier"
-    },
-    {
-     "id": "package",
-     "containerVoor": "bevat"
-    },
-    {
-     "id": "notitie",
-     "minBreedte": 100,
-     "minHoogte": 44
-    },
-    {
-     "id": "boundary",
-     "minBreedte": 140,
-     "minHoogte": 90
-    },
-    {
-     "id": "associatie",
-     "isConnector": true,
-     "erft": "klasse",
-     "aard": "associatie"
-    },
-    {
-     "id": "generalisatie",
-     "isConnector": true
-    },
-    {
-     "id": "realisatie",
-     "isConnector": true
-    },
-    {
-     "id": "dependency",
-     "isConnector": true
-    },
-    {
-     "id": "notitielijn",
-     "isConnector": true,
-     "aard": "annotatie"
-    },
-    {
-     "id": "bevat",
-     "isConnector": true
-    },
-    {
-     "id": "constraint",
-     "minBreedte": 100,
-     "minHoogte": 44
     },
     {
      "id": "diagramverwijzing",
