@@ -271,7 +271,7 @@ taakformulieren (1835 componenten); wat daar al paste (invoervelden, kolommen, g
 bestand, tonen-als, verplicht) blijft zoals het was.
 
 **Stand:** het profiel, de adapter (round-trip), de toets op de layout, de renderer en de
-formuliereditor kennen dit. Een lezer form.io → profiel volgt (TRANSFORMATIES). Omnium voert zelf
+formuliereditor kennen dit. De lezer form.io → profiel staat in §2.8. Omnium voert zelf
 geen taak uit: de renderer toont het formulier, het proces draait elders (GZAC).
 
 **Renderer** (`CustomFormulierRenderer`):
@@ -345,6 +345,96 @@ die het proces kent).
 **Code:** `shared/formulierBron.js` (bron, adres, afleiding, plaatshouders; puur, getest),
 `diagramprofielen/formulier/` (profiel en adapter), `formuliereditor/layoutModel.js` (`valideer`),
 `transformatie/fdFormulier.js` (`FD-TAAK`, `FD-BRON`, `FD-VERBORGEN`).
+
+### 2.8 Lezer: form.io → taakformulier (sinds 09-12)
+
+Een form.io-formulier (zoals de taakformulieren in een GZAC-pakket, `*.form.json`) is in te lezen
+als taakformulier. In de Studio: *Formulier-diagram → Importeer form.io-formulier (.form.json)…*.
+Code: `diagramprofielen/formulier/formioNaarLayout.js` (de lezer, puur) en `importFormio.js` (het
+bestand eromheen); test `formioNaarLayout.test.js` met een zelf opgesteld formulier.
+
+    form.io-JSON ─ formioNaarLayout ─▶ layout (soort "taak") ─ adapter ─▶ formulier-profiel
+
+**De lezer gooit niets weg.** Wat de layout kent, wordt vertaald. Wat hij niet kent, blijft met
+zijn form.io-naam op het element staan en reist via de adapter mee in `overig` (§2.6). Het
+oorspronkelijke type staat altijd in `formioType`. Ruis van de formulierbouwer (`tableView`, `id`,
+`data-testid`, standaardwaarden) komt niet mee. De naam van het formulier is de bestandsnaam zonder
+`.form.json`; dat is ook de `code`, zodat een taak in een proces hem terugvindt.
+
+**Waar een waarde woont** (Valtimo):
+
+| In form.io | In de layout |
+|---|---|
+| sleutel `a.b` (ook een kale sleutel) | `bron: "dossier"`, `bronPad: "/a/b"` |
+| sleutel `pv.naam` of `pv:naam` | `bron: "proces"`, `bronPad: "naam"` |
+| sleutel `doc:/a/b` | `bron: "dossier"`, `bronPad: "/a/b"` |
+| `properties.targetKey` (`doc:/…`, `pv:…`) | wint van de sleutel |
+| `properties.sourceKey` (`doc:/…`, `pv:…`) | `leesUit`, als het een andere plek is dan waar het veld schrijft |
+| een `container` | zijn sleutel staat vóór die van zijn kinderen |
+
+De `key` van het veld is de volledige form.io-sleutel. Geen enkel veld bindt bij het lezen aan het
+model; de toets waarschuwt dus bij elk dossierveld ("niet gebonden"). Binden kan later, met dezelfde
+`key`.
+
+**Vertaald:**
+
+| form.io | layout |
+|---|---|
+| `textfield`, `email`, `phoneNumber`, `number`, `currency`, `datetime`, `checkbox` | `veld` (het type staat in `formioType`) |
+| `textarea`, `radio`, `select`, `selectboxes`, `documenten-api-file`/`file` | `veld` met vorm `text-area`, `radio-group`, `combobox`, `checkbox-group`, `bestand` |
+| `hidden` | `veld` met `verborgen` |
+| `validate.required`, `disabled`, `description`, `tooltip` | `verplicht`, `readonly`, `beschrijving`, `uitlegTekst` |
+| `validate.pattern`, `minLength`, `maxLength`, `min`, `max`, `customMessage` | `validatie` |
+| `columns` | `rij`; een kolom met één veld geeft dat veld een `breedte`, met meer een `groep` |
+| `fieldset`, `panel`, `container` | `groep` |
+| `datagrid` | `lijst` met als `bron` een adres (`dossier:/a/b`), de velden relatief |
+| `htmlelement`, `content` | `tekst` (HTML → eenvoudige markdown; `alert-warning`/`-danger` → waarschuwing, `alert-info` → instructie) |
+| `{{ data.a?.b }}` in een tekst | `{{dossier:/a/b}}` |
+| `button` | `knop`; indienen (ook via `form.submit()` in code) → `actie: "indienen"` |
+| `conditional {when, eq, show}` | `conditioneel` eromheen; buren met dezelfde conditie delen één blok |
+
+**JavaScript: alleen vaste vormen.** Code komt niet als betekenis het model in. De lezer herkent
+een handvol vormen op de letter en vertaalt die:
+
+| In het formulier | Wordt |
+|---|---|
+| `show = data.x !== null && data.x !== undefined && data.x !== ''`, `show = !!data.x && String(data.x).trim().length > 0`, `show = data.x` | conditie `nietleeg` (bij een vinkje: `== true`) |
+| `show = data.x == 'waarde'` (ook `===`, `!=`, `!==`) | conditie `==` of `!=` |
+| `Formio.getUser()` → `user.name`/`user.email`, `token.name`/`token.email` | afleiding `huidigeGebruiker` |
+| `[data.a, data.b].filter(Boolean).join(' ')` | afleiding `samenvoegen` |
+| `moment().add(3, 'days')…` | afleiding `datumPlus` |
+| `new Date().toISOString()` | afleiding `datumPlus` met 0 dagen. Het tijdstip valt weg; de code blijft er daarom bij |
+
+Een beginwaarde in code (`customDefaultValue`) wordt alleen een afleiding als de invuller het veld
+niet kan wijzigen (verborgen of alleen-lezen); anders is het geen berekende waarde.
+
+**Niet vertaald, wel bewaard** (elk met een melding in het verslag):
+
+- ander JavaScript: tonen-als met `||` of meer velden, berekeningen, eigen validatie (`FORMIO-JS`);
+- een expressie in een tekst die geen kaal data-pad is, zoals een datumopmaak of een keuze met
+  `? :` (`FORMIO-TEKST-EXPRESSIE`); de tekst blijft staan zoals hij er stond;
+- `logic`: verplicht of uitgeschakeld onder voorwaarde (`FORMIO-LOGICA`);
+- een keuzelijst uit een API of uit code (`FORMIO-KEUZELIJST`); de vaste keuzes (`values`) van
+  een `radio` of `select` staan in `overig`, want een veld zonder binding heeft geen keuzelijst
+  uit het model;
+- een `sourceKey` met een ander voorvoegsel dan `doc:` of `pv:`, zoals `zaak:` en `case:`
+  (`FORMIO-BRON`);
+- een `conditional` zonder vergelijkwaarde (`FORMIO-CONDITIE`).
+
+**Open punten:**
+- een `lijst` met een adres als bron (`FORMIO-LIJST`) is een keuze van de lezer; de renderer toont
+  hem nog als een lijst op een relatie uit het model;
+- het veldtype van een ongebonden veld (getal, datum, vinkje) en zijn keuzes hebben geen plek in
+  de layout; de renderer toont zo'n veld als tekstveld tot het aan het model bindt;
+- formulieren met stappen (`display: "wizard"`) komen op één pagina (`FORMIO-WEERGAVE`);
+- de koppeling taak → formulier uit een GZAC-pakket (`process-link`) leest deze lezer niet: dat
+  hoort bij een lezer voor het hele pakket.
+
+**Meting** (09-12, 118 taakformulieren uit 12 pakketten van de GZAC exchange, 1835 componenten):
+alle 118 gelezen, geen fout van de toets, en layout → profiel → layout geeft bij alle 118 hetzelfde.
+Van de 380 eenvoudige tonen-als-condities zijn er 372 vertaald, van de 155 in JavaScript 116. Van
+de 126 berekeningen in code werden er 78 een afleiding (30 daarvan zijn het moment van invullen,
+waar het tijdstip wegvalt). 176 expressies in teksten bleven staan.
 
 ## 3. Widgets
 
