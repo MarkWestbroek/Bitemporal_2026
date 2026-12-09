@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.61.0] — 2026-12-09
 ### Toegevoegd
 - **Motor: draden recht leggen** (09-12, Mark, instructie van M2-ELECTRONICA, punten 1 t/m 3). M3-profiel 1.7.0.
   - Hook `naVerplaatsen` op het diagramtype: `(voorkomens, { s, diagramId })` nadat knopen op het canvas zijn
