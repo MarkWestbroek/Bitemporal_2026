@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: draden opnieuw leggen voor de assistent en de MCP** (10-12, Mark). *Draden opnieuw leggen (heel
+  diagram)* is nu een handeling van het diagramtype: hij staat ook in het rechtsklikmenu van het lege canvas, en de
+  assistent en de MCP kunnen hem aanroepen. Elke handeling van Schakeling (kwartslag, spiegelen, label, draden opnieuw
+  leggen) heeft een omschrijving voor de assistent. Profiel 1.6.1.
 - **Schakeling: naar KiCad gaat ook wat hier getekend is** (10-12, Mark). *Schakeling → Exporteer diagram naar KiCad
   (.kicad_sch)…* schrijft nu ook de onderdelen die je in Omnium plaatst (met ons eigen symbool in het bestand, als
   `Omnium:weerstand`, in de stand waarin het hier staat), aarde- en voedingssymbolen en een label op elk voorkomen

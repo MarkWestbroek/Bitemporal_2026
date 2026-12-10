@@ -100,7 +100,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   draden). Het punt van het net blijft liggen waar het lag; alleen **Draden opnieuw leggen**
   mag het naar de eerste aftakking verhuizen. Zet je een onderdeel op een draad van een ander
   net, dan gaat die draad ook opnieuw. *Schakeling → Draden opnieuw leggen (heel diagram)*
-  (`legAlleDraden`, sinds 1.4.1) legt alles opnieuw vanaf een schone lei, korte netten eerst. Vindt de router geen weg, dan valt het profiel terug op
+  (`legAlleDraden`, sinds 1.4.1) legt alles opnieuw vanaf een schone lei, korte netten eerst. Sinds
+  1.6.1 is dat een handeling van het diagramtype (`acties`): ook in het rechtsklikmenu van het
+  lege canvas, en aan te roepen door de assistent en de MCP. Vindt de router geen weg, dan valt het profiel terug op
   de eenvoudige route van `route.js`. Meer: zie `docs/plans/2026-12-09 Schakeling — draden leggen (plan).md`.
 - **Weghalen**: Ctrl+Delete op een onderdeel neemt zijn pootjes mee en een naamloos net waar
   niets meer aan hangt (hook `naVerwijderen`). Een net met draden eraan blijft bij Delete op het
