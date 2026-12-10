@@ -13,7 +13,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - `DiagramType.acties`: handelingen op een heel diagram (`ActionType` met `doe({ s, diagramId })`, code op id
     `<profiel>:acties.<actie>`). In het rechtsklikmenu van het lege canvas, in het menu van het profiel en met
     `shortcut` als toets; één undo-stap. Verandert de handeling niets, dan zegt de Studio dat.
-  - `omschrijving` op `ActionType` en `ElementActie`: één zin voor de assistent en de MCP.
+  - `omschrijving` op een handeling: één zin voor de assistent en de MCP.
+  - **`ElementActie` is opgegaan in `ActionType`** (besluit Mark 10-12, op advies van M3-MOF; M3-profiel 1.9.0): een
+    handeling van een elementtype en van een diagramtype zijn dezelfde klasse. `toets` heet nu `shortcut`; `doe` is
+    `doe(el, ctx)` op een elementtype en `doe(ctx)` op een diagramtype. Een profiel dat `toets` schreef moet dat
+    aanpassen (Schakeling is aangepast); een Profiel-ontwerp van 09-12 wordt bij het laden omgezet.
   - De assistent en de MCP kennen `handelingen: [{ diagram, actie, elementen? }]` in het plan: zonder elementen de
     handeling van het diagramtype, met elementen die van hun elementtype (`ElementType.acties`, bv. een kwartslag).
     De code van het profiel draait op een tijdelijke store (`diagramcore/types/handelingen.js`); het voorstel zegt

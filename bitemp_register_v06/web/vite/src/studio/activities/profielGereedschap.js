@@ -99,7 +99,10 @@ export function vertaalHooks(kern) {
       for (const [soort, ref] of Object.entries(et.hooks)) uit.hooks[soort] = hookCode(soort, ref, `ElementType "${et.id}"`);
     }
     // Handelingen: `doe` is een code-id (codeRegister.js) of al de functie zelf.
-    if (Array.isArray(et.acties)) uit.acties = et.acties.map((a) => ({ ...a, doe: code(a.doe, `ElementType "${et.id}", handeling ${a.id}`) }));
+    // Een ontwerp van 09-12 schreef `toets`; sinds de samenvoeging met ActionType heet dat `shortcut`.
+    if (Array.isArray(et.acties)) {
+      uit.acties = et.acties.map(({ toets, ...a }) => ({ ...a, ...(toets && !a.shortcut ? { shortcut: toets } : {}), doe: code(a.doe, `ElementType "${et.id}", handeling ${a.id}`) }));
+    }
     return uit;
   });
   const uit = { ...kern, elementTypes };

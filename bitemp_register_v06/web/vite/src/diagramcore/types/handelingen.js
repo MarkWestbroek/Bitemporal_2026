@@ -5,7 +5,7 @@
  * Een profiel biedt handelingen aan op twee plekken:
  *  - `DiagramType.acties` (ActionType met `doe`): op een heel diagram, bv. alle draden van een
  *    schakeling opnieuw leggen;
- *  - `ElementType.acties` (ElementActie): op elementen van dat type, bv. een kwartslag draaien.
+ *  - `ElementType.acties` (ActionType met `doe(el, ctx)`): op elementen van dat type, bv. een kwartslag draaien.
  *
  * De Studio voert ze uit op de echte store (rechtsklikmenu, toets, menu van het profiel). De
  * assistent en de MCP hebben geen canvas: `voerHandelingUit` draait dezelfde `doe` op een

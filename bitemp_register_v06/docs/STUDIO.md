@@ -1718,7 +1718,9 @@ fase 2 een **bewerkbare sandbox**:
   tekenen stuurt, zonder motorwerk per profiel:
   - `randElement.vast` — een randelement dat vastzit (pootje): niet te verslepen,
     slepen vanaf het element begint altijd een verbinding, de bolletjes vervallen;
-  - `ElementType.acties` — handelingen op de selectie (`{ id, label, toets?, doe }`):
+  - `ElementType.acties` — handelingen op de selectie (`{ id, label, shortcut?, doe }`; sinds
+    10-12 een `ActionType`, de klasse `ElementActie` is daarin opgegaan en `toets` heet
+    `shortcut`):
     een regel in het rechtsklikmenu en een toets op het canvas, één undo-stap voor
     de hele selectie; de instelbare sneltoetsen van de Studio winnen. `doe` is code
     op id (`<profiel>:<elementtype>.acties.<actie>`, `codeRegister.js`), zodat de
@@ -1729,7 +1731,7 @@ fase 2 een **bewerkbare sandbox**:
     met `shortcut` een toets op het canvas; één undo-stap, en "Er is niets veranderd" als de
     handeling niets doet. Code op id `<profiel>:acties.<actie>`. Dit is geen nieuwe klasse:
     het M3 had `ActionType` (definitie) en `ActionHook` (code) al (advies M3-MOF).
-    `ActionType` en `ElementActie` hebben sinds 10-12 een `omschrijving` (één zin, voor de
+    Een handeling heeft sinds 10-12 een `omschrijving` (één zin, voor de
     assistent en de MCP). **Een `doe` gebruikt alleen de store**, geen canvas, DOM of
     dialoog: de assistent en de MCP draaien dezelfde code zonder browser op een tijdelijke
     store en sturen het verschil als wijziging (`diagramcore/types/handelingen.js`:

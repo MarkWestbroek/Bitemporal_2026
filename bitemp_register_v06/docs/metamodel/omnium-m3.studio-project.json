@@ -75,7 +75,6 @@
       "puurUml05::dg__Implementatie": "el::puurUml05::pkg__Implementatie",
       "el::puurUml05::m__ShapeRenderer": "map__Omnium_M3",
       "el::puurUml05::m__ReferenceResolver": "map__Omnium_M3",
-      "el::puurUml05::m__ElementActie": "map__Omnium_M3",
       "el::puurUml05::m__LayoutStrategie": "map__Omnium_M3",
       "el::puurUml05::m__Hook": "map__Omnium_M3",
       "el::puurUml05::m__PropertyTypeEditor": "map__Omnium_M3",
@@ -162,7 +161,6 @@
       "puurUml05::dg__Implementatie",
       "el::puurUml05::m__ShapeRenderer",
       "el::puurUml05::m__ReferenceResolver",
-      "el::puurUml05::m__ElementActie",
       "el::puurUml05::m__LayoutStrategie",
       "el::puurUml05::m__Hook",
       "el::puurUml05::m__PropertyTypeEditor",
@@ -1343,7 +1341,7 @@
                   "data": {
                     "typeLabel": "string",
                     "kardinaliteit": "0..1",
-                    "beschrijving": "in een taakbalk alleen label (afvangen is een shell-taak); bij een handeling van een diagramtype vangt het canvas de toets af (schrijfwijze van de Studio, \"Shift+L\"). De instelbare sneltoetsen van de Studio en de toetsen van elementhandelingen op de selectie winnen"
+                    "beschrijving": "in een taakbalk alleen label (afvangen is een shell-taak). Bij een handeling van een profiel vangt het canvas de toets af, in de schrijfwijze van de Studio (\"R\", \"Shift+R\"): een elementhandeling geldt als de selectie zo'n element bevat en werkt dan op de hele selectie; een diagramhandeling geldt anders. De instelbare sneltoetsen van de Studio winnen altijd"
                   }
                 },
                 {
@@ -1363,7 +1361,7 @@
             }
           ],
           "data": {
-            "beschrijving": "ActionType — declaratieve actie-definitie. De uitvoering (ActionHook) is frontend-code, gekoppeld op `id`. Eén ActionType kan zowel in een menu als op een taakbalk verschijnen (plan §4.6). Sinds 10-12 ook de **handeling van een diagramtype** (`DiagramType.acties`): een handeling op een heel diagram, bv. alle draden van een schakeling opnieuw leggen. Daar staat de code als `doe` bij de definitie in …"
+            "beschrijving": "ActionType — declaratieve actie-definitie. De uitvoering (ActionHook) is frontend-code, gekoppeld op `id`. Eén ActionType kan zowel in een menu als op een taakbalk verschijnen (plan §4.6). Ook de **handeling van een profiel** is een ActionType (10-12; `ElementActie` van 09-12 is erin opgegaan, besluit Mark): - `DiagramType.acties`: op een heel diagram, bv. alle draden van een schakeling opnieuw …"
           }
         },
         "m__TaskbarType": {
@@ -2908,75 +2906,6 @@
           ],
           "data": {}
         },
-        "m__ElementActie": {
-          "id": "m__ElementActie",
-          "naam": "ElementActie",
-          "elementType": "klasse",
-          "compartimenten": [
-            {
-              "compartmentType": "attributen",
-              "velden": [
-                {
-                  "naam": "id",
-                  "fieldType": "attribuut",
-                  "data": {
-                    "typeLabel": "string"
-                  }
-                },
-                {
-                  "naam": "label",
-                  "fieldType": "attribuut",
-                  "data": {
-                    "typeLabel": "string",
-                    "beschrijving": "de menuregel"
-                  }
-                },
-                {
-                  "naam": "toets",
-                  "fieldType": "attribuut",
-                  "data": {
-                    "typeLabel": "string",
-                    "kardinaliteit": "0..1",
-                    "beschrijving": "sneltoets in de schrijfwijze van de Studio (\"R\", \"Shift+R\"); geldt op het canvas als de selectie zo'n element bevat, en werkt dan op de hele selectie. De instelbare sneltoetsen van de Studio winnen"
-                  }
-                },
-                {
-                  "naam": "icoon",
-                  "fieldType": "attribuut",
-                  "data": {
-                    "typeLabel": "string",
-                    "kardinaliteit": "0..1"
-                  }
-                },
-                {
-                  "naam": "omschrijving",
-                  "fieldType": "attribuut",
-                  "data": {
-                    "typeLabel": "string",
-                    "kardinaliteit": "0..1",
-                    "beschrijving": "wat de handeling doet, in één zin; voor de assistent en de talenlijst van de MCP"
-                  }
-                }
-              ]
-            },
-            {
-              "compartmentType": "operaties",
-              "velden": [
-                {
-                  "naam": "doe(el, ctx: {s, diagramId, nodeId})",
-                  "fieldType": "operatie",
-                  "data": {
-                    "typeLabel": "any",
-                    "beschrijving": "voert de handeling uit op één element; `s` is de store, `nodeId` het voorkomen op het diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap. Alleen de store gebruiken (geen canvas, DOM of dialoog): de assistent en de MCP roepen `doe` aan zonder browser, per voorkomen van het element op het diagram"
-                  }
-                }
-              ]
-            }
-          ],
-          "data": {
-            "beschrijving": "ElementActie — een handeling die een elementtype op zijn geselecteerde elementen aanbiedt (zie `ElementType.acties`): in het rechtsklikmenu van zo'n element, eventueel met een toets. Bv. een kwartslag draaien of spiegelen van een onderdeel in een schakeling."
-          }
-        },
         "m__LayoutStrategie": {
           "id": "m__LayoutStrategie",
           "naam": "LayoutStrategie",
@@ -3225,7 +3154,7 @@
               "compartmentType": "operaties",
               "velden": [
                 {
-                  "naam": "doe(ctx: {s, diagramId})",
+                  "naam": "doe(el?, ctx: {s, diagramId, nodeId?})",
                   "fieldType": "operatie",
                   "data": {
                     "typeLabel": "any"
@@ -3235,7 +3164,7 @@
             }
           ],
           "data": {
-            "beschrijving": "De uitvoering van een ActionType (frontend-code), gekoppeld op het id van de actie. Bij een handeling van een diagramtype hangt ze als `doe` aan de ActionType (alleen op de store; in het Profiel-ontwerp en het sidecar-project reist ze als code-id mee)."
+            "beschrijving": "De uitvoering van een ActionType (frontend-code), gekoppeld op het id van de actie. Bij een handeling van een profiel (DiagramType.acties, ElementType.acties) hangt ze als `doe` aan de ActionType; een elementhandeling krijgt het element erbij (alleen op de store; in het Profiel-ontwerp en het sidecar-project reist ze als code-id mee)."
           }
         },
         "m__Serialisatie": {
@@ -4644,7 +4573,7 @@
           "id": "as__ElementType__acties",
           "naam": "",
           "elementType": "associatie",
-          "source": "m__ElementActie",
+          "source": "m__ActionType",
           "target": "m__ElementType",
           "compartimenten": [],
           "data": {
@@ -4652,7 +4581,7 @@
             "bronKardinaliteit": "*",
             "bronNavigeerbaar": "ja",
             "aggregatie": "samengesteld",
-            "beschrijving": "handelingen op de selectie (rechtsklikmenu en toets); erven mee via `erft`, per id (het kind wint)"
+            "beschrijving": "handelingen op de selectie (rechtsklikmenu en toets; zie ActionType); erven mee via `erft`, per id (het kind wint)"
           }
         },
         "as__ElementType__properties": {
@@ -4767,7 +4696,7 @@
             "doelRolNaam": "doe",
             "doelKardinaliteit": "0..1",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "de ActionHook van een handeling van een diagramtype: `s` is de store, `diagramId` het diagram. Eén undo-stap. De code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar zonder browser (`diagramcore/types/handelingen.js`)"
+            "beschrijving": "de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het diagram. `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar zonder browser (`diagramcore/types/handelingen.js`), een …"
           }
         },
         "as__TaskbarType__acties": {
@@ -5406,15 +5335,6 @@
           "compartimenten": [],
           "data": {}
         },
-        "bv__Implementatie__ElementActie": {
-          "id": "bv__Implementatie__ElementActie",
-          "naam": "",
-          "elementType": "bevat",
-          "source": "pkg__Implementatie",
-          "target": "m__ElementActie",
-          "compartimenten": [],
-          "data": {}
-        },
         "bv__Implementatie__LayoutStrategie": {
           "id": "bv__Implementatie__LayoutStrategie",
           "naam": "",
@@ -6006,18 +5926,6 @@
               "gedaante": "kop"
             },
             {
-              "elementId": "m__ElementActie",
-              "position": {
-                "x": 40,
-                "y": 3092
-              },
-              "size": {
-                "width": 180,
-                "height": 56
-              },
-              "gedaante": "kop"
-            },
-            {
               "elementId": "m__ActionHook",
               "position": {
                 "x": 1031,
@@ -6364,17 +6272,6 @@
               "size": {
                 "width": 377,
                 "height": 56
-              }
-            },
-            {
-              "elementId": "m__ElementActie",
-              "position": {
-                "x": 40,
-                "y": 1556
-              },
-              "size": {
-                "width": 228,
-                "height": 146
               }
             },
             {
