@@ -96,6 +96,9 @@ import { importeerQeaInProject } from "../../diagramprofielen/ea/importQeaProjec
 import { plaatsEaInProjectboomPlan } from "../../diagramprofielen/ea/eaProjectboom.js";
 import { importeerV3InProject } from "./v3ImportProject.js";
 import { weergaveNaam } from "../../diagramcore/model/weergaveNaam.js";
+import { zetWerkprojectBron } from "../projectContext.js";
+import { houdGebruiktBij, beheerGebruikteProjecten, gebruiktOverzicht } from "../gebruikt/gebruiktActies.js";
+import { GebruikteProjectenSectie } from "../gebruikt/GebruikteProjectenSectie.jsx";
 import { zetToolVersie, noteerGebruikt, soortVan, vergelijkGebruikt, gebruiktMelding, geladen, beschrijf, afhankelijkVan, SOORT_MODEL } from "../projectGebruik.js";
 
 // "Uit de code" = deze Studio-versie (projectGebruik.js; release en de centrale projecten gaan samen).
@@ -190,6 +193,7 @@ function schrijfOpslag(state) {
         mappen: state.mappen,
         plaatsing: state.plaatsing,
         bundels: state.bundels,
+        gebruikt: state.gebruikt,
         project: state.project,
       })
     );
@@ -342,6 +346,28 @@ export const useModellerenStore = create((set, get) => ({
   mijnBundels: werkruimteBegin.mijnBundels || [],
   /** @type {Record<string, {id:string, naam:string, tabs:{profielId:string, diagramId:string}[], volgorde:number}>} — project-laag */
   bundels: opgeslagen.bundels || {},
+  // Gebruikte projecten (10-12, plan "Gebruikte projecten"): andere projecten waarnaar dit project
+  // verwijst, by reference. Hier staat alleen de regel (id, naam, versie); de inhoud laadt
+  // `studio/gebruikt/gebruikteProjectenStore.js`. Project-laag, gaat mee als patchStructuur.
+  /** @type {Record<string, {id:string, naam:string, versie?:string, concept?:boolean, bron?:string}>} */
+  gebruikt: opgeslagen.gebruikt || {},
+  /** Een project gaan gebruiken, of zijn regel bijwerken. */
+  zetGebruiktProject: (regel) =>
+    set((s) => {
+      if (!regel?.id) return {};
+      const gebruikt = { ...s.gebruikt, [regel.id]: { ...regel } };
+      schrijfOpslag({ ...s, gebruikt });
+      return { gebruikt };
+    }),
+  /** Een project niet meer gebruiken. Verwijzingen ernaar blijven staan en lossen niet meer op. */
+  wisGebruiktProject: (id) =>
+    set((s) => {
+      if (!s.gebruikt[id]) return {};
+      const gebruikt = { ...s.gebruikt };
+      delete gebruikt[id];
+      schrijfOpslag({ ...s, gebruikt });
+      return { gebruikt };
+    }),
 
   /** De open tabs als nieuwe eigen bundel. Geeft het id, of null zonder tabs. */
   bewaarBundel: (naam) => {
@@ -903,8 +929,19 @@ export const useModellerenStore = create((set, get) => ({
    * Patch-operatie (projectsync-vangnet): mappen/plaatsingen van een ander
    * upserten of wissen. Buiten de structuur-undo (die staat dan uit).
    */
-  patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = null, wisBundels = null } = {}) =>
+  patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = null, wisBundels = null, zetGebruikt = null, wisGebruikt = null } = {}) =>
     set((s) => {
+      // Gebruikte projecten: zoals de bundels geen boomstap, dus buiten de structuur-undo.
+      if (zetGebruikt || wisGebruikt) {
+        const gebruikt = { ...s.gebruikt, ...(zetGebruikt || {}) };
+        for (const id of wisGebruikt || []) delete gebruikt[id];
+        s = { ...s, gebruikt };
+        const alleenGebruikt = !zetBundels && !wisBundels && !Object.keys(zetMappen).length && !wisMappen.length && !Object.keys(zetPlaatsing).length && !wisPlaatsing.length && !volgordePlaatsing;
+        if (alleenGebruikt) {
+          schrijfOpslag(s);
+          return { gebruikt };
+        }
+      }
       // Gedeelde diagrambundels: geen boomstap, dus niet in de structuur-undo.
       if (zetBundels || wisBundels) {
         const bundels = { ...s.bundels, ...(zetBundels || {}) };
@@ -912,7 +949,7 @@ export const useModellerenStore = create((set, get) => ({
         const alleenBundels = !Object.keys(zetMappen).length && !wisMappen.length && !Object.keys(zetPlaatsing).length && !wisPlaatsing.length && !volgordePlaatsing;
         if (alleenBundels) {
           schrijfOpslag({ ...s, bundels });
-          return { bundels };
+          return { bundels, gebruikt: s.gebruikt };
         }
         s = { ...s, bundels };
       }
@@ -926,11 +963,11 @@ export const useModellerenStore = create((set, get) => ({
       plaatsing = herschikOpVolgorde(plaatsing, volgordePlaatsing);
       const next = { ...s, mappen, plaatsing };
       schrijfOpslag(next);
-      return { mappen, plaatsing, bundels: s.bundels };
+      return { mappen, plaatsing, bundels: s.bundels, gebruikt: s.gebruikt };
     }),
 
   /** Vervang de projectstructuur (project-werkbestand-import). */
-  laadStructuur: ({ mappen, plaatsing, bundels, tabs, actieveTab }) =>
+  laadStructuur: ({ mappen, plaatsing, bundels, gebruikt, tabs, actieveTab }) =>
     set((s) => {
       legStructuurVast(s);
       const next = {
@@ -938,6 +975,7 @@ export const useModellerenStore = create((set, get) => ({
         mappen: mappenMetBeschrijving(mappen) || {},
         plaatsing: plaatsing || {},
         bundels: bundels || {},
+        gebruikt: gebruikt || {},
         tabs: tabs || [],
         actieveTab: actieveTab || null,
         mapSelectie: null,
@@ -1472,6 +1510,21 @@ function verplaatsNaarItems(doe, { bovenaan = null, uitgesloten = new Set() } = 
 // daarvoor welk project in deze tab open is.
 zetKlembordProject(useModellerenStore.getState().project);
 useModellerenStore.subscribe((s) => zetKlembordProject(s.project));
+
+// Gebruikte projecten (10-12, plan "Gebruikte projecten"): de projectcontext weet welk project het
+// werkproject is, en de geladen inhoud volgt de regels van het werkproject (bij openen, bij een
+// wijziging van jou of van een ander via de projectsync).
+zetWerkprojectBron(() => useModellerenStore.getState().project?.id || null);
+useModellerenStore.subscribe((s, vorige) => {
+  if (s.gebruikt !== vorige.gebruikt || s.project?.id !== vorige.project?.id) houdGebruiktBij(s.gebruikt);
+});
+houdGebruiktBij(useModellerenStore.getState().gebruikt);
+
+/** Project → Gebruikte projecten… */
+function openGebruikteProjecten() {
+  const s = useModellerenStore.getState();
+  return beheerGebruikteProjecten({ werkprojectId: s.project.id, regels: s.gebruikt, zetRegel: s.zetGebruiktProject, wisRegel: s.wisGebruiktProject });
+}
 
 /** Rechtsklik op een diagram → Kopiëren. */
 function kopieerDiagram(profiel, diagramId) {
@@ -2803,6 +2856,7 @@ function Sidebar({ talen = null } = {}) {
   const tabs = useModellerenStore((s) => s.tabs);
   const verplaatsMap = useModellerenStore((s) => s.verplaatsMap);
   const plaatsingVoorZicht = useModellerenStore((s) => s.plaatsing);
+  const gebruikteRegels = useModellerenStore((s) => s.gebruikt);
   const talenSleutel = talen ? talen.join("|") : "";
   const zicht = React.useMemo(
     () => (talen ? { talen: new Set(talen), mappen: mappenInZicht(mappen, plaatsingVoorZicht, talen) } : null),
@@ -3185,6 +3239,7 @@ function Sidebar({ talen = null } = {}) {
             <RootDiagrammen key={p.id} profiel={p} />
           ))}
         </div>
+        <GebruikteProjectenSectie regels={gebruikteRegels} onBeheer={openGebruikteProjecten} />
       </div>
 
       {Browser && (
@@ -3852,6 +3907,8 @@ async function toonProjectInformatie() {
     const start = await leesStart(s);
     regels.push(`  bij het starten van de Studio: ${start ? beschrijf({ bron: "project", ...start.kop }) : "uit de code"}`);
   }
+  const gebruikt = gebruiktOverzicht(useModellerenStore.getState().gebruikt);
+  if (gebruikt.length) regels.push("", "Gebruikte projecten:", ...gebruikt.map((r) => `  ${r}`));
   toonMelding({ titel: "Projectinformatie", tekst: regels.join("\n") });
 }
 
@@ -3890,7 +3947,7 @@ function bouwProjectData() {
     },
     // plaatsingVolgorde: de boomvolgorde expliciet — jsonb op de server bewaart
     // de sleutelvolgorde van `plaatsing` niet (gemeld 2026-10-08).
-    structuur: { mappen: s.mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing), ...(Object.keys(s.bundels || {}).length ? { bundels: s.bundels } : {}) },
+    structuur: { mappen: s.mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing), ...(Object.keys(s.bundels || {}).length ? { bundels: s.bundels } : {}), ...(Object.keys(s.gebruikt || {}).length ? { gebruikt: s.gebruikt } : {}) },
     kruisverbanden: useKruisStore.getState().links,
     // De soortenlijst van het project (07-11); ontbreekt = de standaardlijst.
     ...(useKruisStore.getState().soorten ? { koppelsoorten: useKruisStore.getState().soorten } : {}),
@@ -4002,6 +4059,7 @@ function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herko
       mappen: data.structuur?.mappen,
       plaatsing: herschikOpVolgorde(data.structuur?.plaatsing || {}, data.structuur?.plaatsingVolgorde),
       bundels: data.structuur?.bundels || {},
+      gebruikt: data.structuur?.gebruikt || {},
       tabs,
       actieveTab: tabs.some((t) => t.id === gewenstActief) ? gewenstActief : tabs[0]?.id || null,
     });
@@ -4819,6 +4877,7 @@ function menus(ctx) {
           ]
         : []),
       { id: "proj-hernoem", label: "Hernoem project…", onClick: hernoemProject },
+      { id: "proj-gebruikt", label: "Gebruikte projecten…", uitleg: "Een ander project gebruiken (bv. een bibliotheek): zijn elementen staan hier alleen-lezen en je verwijst ernaar, zonder kopiëren.", onClick: openGebruikteProjecten },
       { id: "proj-info", label: "Projectinformatie…", uitleg: "Soort, versie en welke profielen en weergaven dit project gebruikt.", onClick: toonProjectInformatie },
       // De centrale plek (plan Sidecar-project §8, stap 5; centraalActies.jsx).
       ...(soortVan(project) !== SOORT_MODEL

@@ -19,6 +19,7 @@
       "puurUml05::dg__Werkbestand": "el::puurUml05::pkg__Werkbestand",
       "el::puurUml05::m__Werkbestand": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Structuur": "map__Omnium_projectmetamodel",
+      "el::puurUml05::m__GebruiktProject": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Map": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Bundel": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Kruisverband": "map__Omnium_projectmetamodel",
@@ -58,6 +59,7 @@
       "puurUml05::dg__Werkbestand",
       "el::puurUml05::m__Werkbestand",
       "el::puurUml05::m__Structuur",
+      "el::puurUml05::m__GebruiktProject",
       "el::puurUml05::m__Map",
       "el::puurUml05::m__Bundel",
       "el::puurUml05::m__Kruisverband",
@@ -254,6 +256,63 @@
           ],
           "data": {
             "beschrijving": "De projectboom: mappen, waar elk element en diagram hangt, en de gedeelde bundels."
+          }
+        },
+        "m__GebruiktProject": {
+          "id": "m__GebruiktProject",
+          "naam": "GebruiktProject",
+          "elementType": "klasse",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "id",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "naam",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string"
+                  }
+                },
+                {
+                  "naam": "versie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "concept",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "bron",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1"
+                  }
+                }
+              ]
+            },
+            {
+              "compartmentType": "operaties",
+              "velden": []
+            }
+          ],
+          "data": {
+            "beschrijving": "Een project dat dit project gebruikt: elementen daaruit zijn hier alleen-lezen en worden niet gekopieerd. Een verwijzing ernaar is {projectId, profielId, elementId}."
           }
         },
         "m__Map": {
@@ -1698,6 +1757,21 @@
             "beschrijving": "Gedeelde bundels; de eigen bundels staan in de werkruimte."
           }
         },
+        "as__Structuur__gebruikt": {
+          "id": "as__Structuur__gebruikt",
+          "naam": "",
+          "elementType": "associatie",
+          "source": "m__GebruiktProject",
+          "target": "m__Structuur",
+          "compartimenten": [],
+          "data": {
+            "bronRolNaam": "gebruikt [project-id]",
+            "bronKardinaliteit": "*",
+            "bronNavigeerbaar": "ja",
+            "aggregatie": "samengesteld",
+            "beschrijving": "Andere projecten waarnaar dit project verwijst, by reference (10-12)."
+          }
+        },
         "as__Map__ouderId": {
           "id": "as__Map__ouderId",
           "naam": "",
@@ -1903,6 +1977,15 @@
           "elementType": "bevat",
           "source": "pkg__Werkbestand",
           "target": "m__Structuur",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Werkbestand__GebruiktProject": {
+          "id": "bv__Werkbestand__GebruiktProject",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Werkbestand",
+          "target": "m__GebruiktProject",
           "compartimenten": [],
           "data": {}
         },
@@ -2185,6 +2268,17 @@
               "size": {
                 "width": 209,
                 "height": 71
+              }
+            },
+            {
+              "elementId": "m__GebruiktProject",
+              "position": {
+                "x": 40,
+                "y": 835
+              },
+              "size": {
+                "width": 180,
+                "height": 119
               }
             },
             {
@@ -2515,6 +2609,7 @@
             "as__Werkbestand__koppelsoorten",
             "as__Structuur__mappen",
             "as__Structuur__bundels",
+            "as__Structuur__gebruikt",
             "as__Map__ouderId",
             "as__Kruisverband__soort"
           ]
@@ -2577,6 +2672,7 @@
             "as__Werkbestand__profielen",
             "as__Structuur__mappen",
             "as__Structuur__bundels",
+            "as__Structuur__gebruikt",
             "as__Map__ouderId",
             "as__Kruisverband__soort",
             "as__ProfielInhoud__elements",

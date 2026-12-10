@@ -490,7 +490,8 @@ export function NaamDialogHost() {
           </label>
         ) : isKeuze ? (
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, minHeight: 0, flex: 1 }}>
-            {cfg.label}
+            {/* pre-line: een label mag regels hebben (bv. de lijst gebruikte projecten). */}
+            <span style={{ whiteSpace: "pre-line" }}>{cfg.label}</span>
             {cfg.zoekbaar && (
               <input
                 type="search"

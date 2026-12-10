@@ -1,6 +1,6 @@
 # Gebruikte projecten: verwijzen naar een ander project, en projecten naast elkaar
 
-10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **plan, niets gebouwd.** Raakt de
+10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **fase 0 t/m 2 gebouwd (10-12, zie §15); de rest is plan.** Raakt de
 onderdeelbibliotheek van Schakeling (ONDERDEELBIEB, M2-ELECTRONICA), het canonieke model met
 gegevenstypen en basisdomeinen (BACKEND, FUNDAMENT), de render-API en de MCP.
 
@@ -46,9 +46,12 @@ van wens 2, niet een zijpad.
 ## 4. Begrippen
 
 - **Werkproject**: het project waarin je werkt.
-- **Gebruikt project**: een project waarnaar het werkproject verwijst. In de kop:
-  `gebruikt.modellen: [{ id, naam, versie, instantie? }]`, naast het bestaande
-  `gebruikt.profielen` en `gebruikt.weergaven`.
+- **Gebruikt project**: een project waarnaar het werkproject verwijst. Het werkproject houdt
+  per gebruikt project een regel bij in **`structuur.gebruikt`** (id → `{ id, naam, versie?,
+  concept?, bron?, instantie? }`). Niet in de projectkop, zoals dit plan eerst zei: de kop gaat
+  niet als operatie mee in de projectsync (rooktest 23-11), de structuur wel. `gebruikt.profielen`
+  en `gebruikt.weergaven` blijven in de kop staan; dat is wat er geladen wás, dit is wat het
+  project nódig heeft.
 - **Projectverwijzing**: `{ project, profiel, element }`. Als tekst
   `<projectId>::<profielId>::<elementId>`, in lijn met `<profielId>::<elementId>` van `vreemd.js`
   en de boomsleutels. De **versie staat niet in de verwijzing** maar één keer in de kop: het hele
@@ -180,7 +183,7 @@ over welk project een handeling raakt (daarom het project zichtbaar op tab en in
 | Fase | Wat | Levert op |
 |---|---|---|
 | 0 | **Projectcontext**: stores per (project, taal) achter één functie, werkproject als standaard. Geen zichtbaar verschil. | de ondergrond voor alles hierna |
-| 1 | **Gebruikt project laden en tonen**: `gebruikt.modellen` in de kop; index laden; eigen wortel in de boom met slotje; *Project → Gebruikte projecten…* (toevoegen, versie, weghalen). | je ziet de bibliotheek naast je werk |
+| 1 | **Gebruikt project laden en tonen**: de regel in `structuur.gebruikt`; index laden; eigen wortel in de boom met slotje; *Project → Gebruikte projecten…* (toevoegen, versie, weghalen). | je ziet de bibliotheek naast je werk |
 | 2 | **Verwijzen in een eigenschap**: kandidaten uit gebruikte projecten in de `referenceResolvers` en het zoekvenster; de waarde is een projectverwijzing; oplosser met afdruk. | onderdeelbibliotheek van Schakeling; gegevenstype als veldtype |
 | 3 | **Op het diagram en in relaties**: voorkomen, uiteinde van een relatie, kruisverband; afdruk in het werkbestand; tekenaar en render-API. | basisdomein op een eigen klassediagram |
 | 4 | **Versies**: een modelproject uitbrengen (soort `bibliotheek` of gewoon `model` in `studio_project_uitgaven`); pinnen; melding bij een nieuwere versie; bijwerken met overzicht. Server: index en elementen op id per uitgave. | pinnen zoals besloten |
@@ -211,17 +214,71 @@ verwijzen.
 - **BACKEND**: fase 4 (uitgaven voor modelprojecten, index en elementen op id, leesrecht) en het
   besluit van §10. Schemawijziging: waarschijnlijk geen nieuwe tabel, wel een nieuwe soort in
   `studio_project_uitgaven`; te bevestigen.
-- **M3-MOF**: de projectverwijzing en `gebruikt.modellen` in het projectmetamodel
-  (`studio/projectMetamodel.js`); het werkbestand gaat een formaatversie omhoog (nu 4).
+- **M3-MOF**: de projectverwijzing en `structuur.gebruikt` in het projectmetamodel
+  (`studio/projectMetamodel.js`; klasse `GebruiktProject` staat er sinds fase 1). De
+  formaatversie van het werkbestand is **niet** verhoogd (nog 4): een oudere Studio leest het
+  project gewoon, maar kent `structuur.gebruikt` niet en laat het bij een volledige bewaaractie
+  vallen, zoals destijds bij de bundels. Verhogen sluit oudere Studio's uit van élk project dat
+  een nieuwe Studio bewaart; dat besluit hoort bij fase 4.
 - **FUNDAMENT**: pas bij fase 5.
 
-## 14. Open vragen voor Mark
+## 14. Besluiten van Mark op de open vragen (10-12)
 
-1. §10: een basisdomein mee-genereren in het register van de afnemer, of ook verwijzen op M0?
-2. Mag een werkproject **twee versies** van hetzelfde gebruikte project zien (bv. tijdens een
-   overgang)? Dit plan zegt nee: één versie per gebruikt project.
-3. Gebruiken over **instanties** heen (een bibliotheek op app, een werkproject op een
-   klant-instantie): via de centrale plek en het leestoken, zoals profielen en weergaven? Het
-   veld `instantie` in §4 is daarvoor gereserveerd; niet in de eerste fasen.
-4. Volgorde: eerst fase 0 t/m 2 voor de onderdeelbibliotheek, of eerst fase 6 (naast elkaar
-   bewerken)? Voorstel: 0 t/m 2, omdat daar een afnemer op wacht.
+1. **Basisdomein op M0** (nog open; Mark vroeg om een betere uitleg). De vraag in gewone
+   woorden. Stel: het project *Parkeren* gebruikt het basisdomein *Partij* (Persoon, Adres).
+   In het model is dat geregeld: Parkeren verwijst naar Persoon. Maar een register is een
+   database, en de vraag is **in welke database de personen komen te staan**:
+   - **(a) Meebouwen.** Het register van Parkeren krijgt zelf de tabellen van Partij. Elke
+     afnemer van het basisdomein heeft dan zijn eigen personen. Dit kan de backend al (bouwen
+     met een deel van de domeinen, overerving over domeinen); het plan hoeft alleen te zorgen
+     dat de export het basisdomein meelevert, met de versie erbij.
+   - **(b) Eén register voor het basisdomein.** De personen staan één keer, in een eigen
+     register; het register van Parkeren bewaart alleen een verwijzing (het id van de persoon)
+     en haalt de rest daar op. Geen dubbele personen, maar het parkeerregister is dan
+     afhankelijk van een ander register dat bereikbaar moet zijn, en tijdreizen loopt over twee
+     registers. Dit bestaat nog niet (de verkenning *façade op CG-registers* gaat hierover).
+   Het plan regelt (a). De vraag aan Mark is of (b) ook een doel is; zo ja, dan is dat een eigen
+   plan met BACKEND, los van de Studio.
+2. **Twee versies van hetzelfde gebruikte project tegelijk: nee.** "Lijkt mij niet handig."
+   Eén versie per gebruikt project, zoals het plan zei.
+3. **Over instanties heen: ja.** Een basisproject wil je op meer instanties gebruiken, liefst
+   overal in dezelfde versie, en liefst met één eigenaar die een nieuwe versie maakt. Het kan
+   wel dat er (bv. in de onderdelenbibliotheek) op meer plekken iets wordt toegevoegd; dan moet
+   er samengevoegd worden. Mark: "Dat mechanisme hebben we op zich al, maar misschien nog niet
+   helemaal uitgewerkt voor meer instanties?" Wat er is: de centrale plek met uitgebrachte
+   versies, de klant-centrale als spiegel met voorstellen die centraal beoordeeld worden, en
+   takken met samenvoegen binnen één server. **Uit te zoeken bij fase 4:** of "een toevoeging op
+   een andere instantie → voorstel aan de eigenaar → nieuwe versie" met die bouwstenen sluit voor
+   een modelproject (nu alleen profielen en weergaven).
+4. **Volgorde: eerst fase 0 t/m 2.** Gebouwd, zie §15.
+
+## 15. Stand: fase 0 t/m 2 (gebouwd 10-12)
+
+| Fase | Wat er staat | Waar |
+|---|---|---|
+| 0 | De **projectcontext**: `standVan(projectId, profielId)` en `elementVan(ref)` geven de stand van het werkproject (de store van de taal) of van een gebruikt project (alleen-lezen). Bestaande aanroepers van `getProfieltype(id).useStore` zijn ongemoeid. | `studio/projectContext.js` |
+| 1 | De regel in `structuur.gebruikt` (reist mee in export, snapshot en projectsync, als `zetGebruikt`/`wisGebruikt` in `patchStructuur`); laden van de server (snapshot plus operaties, nagespeeld op losse stores) of uit een bestand; *Project → Gebruikte projecten…*; een sectie *Gebruikte projecten* in de boom, per project een wortel met slotje, met mappen, elementen en diagrammen; controle op zichzelf en op kringen; Projectinformatie noemt ze. | `studio/gebruikt/` (`gebruiktProject.js`, `gebruikteProjectenStore.js`, `gebruiktActies.js`, `GebruikteProjectenSectie.jsx`), `modellerenActivity.jsx`, `sync/structuurKern.js`, `sync/operaties.js` |
+| 2 | Het datatype **element-verwijzing** kiest eerst het project als er gebruikte projecten geladen zijn; de waarde is `{ projectId, profielId, elementId }`. `resolveerElementRef` lost haar op (ook voor de naam in een vorm, bv. "jan : Persoon"). Tekstvorm en hulpfuncties van de verwijzing. | `studio/elementVerwijzing.jsx`, `diagramcore/model/projectVerwijzing.js` |
+
+Tests: `projectVerwijzing.test.js`, `gebruikt/gebruiktProject.test.js`, e2e
+`105-studio-gebruikte-projecten.spec.js`.
+
+**Wat fase 0 t/m 2 nog niet doet** (bewust, het zijn latere fasen):
+
+- **Geen index van de server.** Een gebruikt project komt in zijn geheel binnen en de index
+  wordt in de browser afgeleid. Voor een bibliotheek van duizenden onderdelen is dat te zwaar;
+  fase 4.
+- **Geen versies.** Een gebruikt project volgt de laatste stand (`concept: true`) en wordt
+  alleen bij het openen of met *Opnieuw laden* ververst, niet live.
+- **Een project uit een bestand** blijft alleen in het geheugen van de tab; na herladen heet het
+  "bestand niet geladen" en kiest de gebruiker het opnieuw.
+- **Geen afdruk.** Zonder het gebruikte project lost een verwijzing niet op (de kiezer zegt
+  "niet geladen"); de render-API en de MCP volgen een projectverwijzing nog niet.
+- **Alleen de element-verwijzing.** `referenceResolvers` van een profiel (bv. het gegevenstype
+  van een veld in het canonieke model), `erft`, een voorkomen op een diagram en een uiteinde van
+  een relatie kennen nog geen ander project (fase 2-vervolg en fase 3). Lezers die zelf
+  `getProfieltype(ref.profielId).useStore` aanroepen (doorklik, afgeleide koppelingen,
+  koppelingen-matrix) zien een projectverwijzing als "niet gevonden".
+- **Takken en samenvoegen** nemen `structuur.gebruikt` nog niet mee (fase 7): na het
+  samenvoegen van een tak moet een daar toegevoegd gebruikt project opnieuw worden toegevoegd.
+- Een diagram van een gebruikt project **openen** kan niet (fase 6).
