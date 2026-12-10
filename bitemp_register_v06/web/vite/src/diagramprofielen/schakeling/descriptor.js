@@ -297,6 +297,8 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.7.2 (10-12): een pootje dat op het raster gezet wordt belandt niet op iets van een ander
+  // net (dan het rasterpunt aan de andere kant).
   // 1.7.1 (10-12): een verplaatst onderdeel komt met zijn pootjes op het raster (niet alleen met
   // zijn hoek); een label aan één pootje blijft op de lijn van dat pootje.
   // 1.7.0 (10-12): een onderdeel uit KiCad draaien en spiegelen (uit zijn bronbestand opnieuw
@@ -315,7 +317,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.7.1",
+  versie: "1.7.2",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

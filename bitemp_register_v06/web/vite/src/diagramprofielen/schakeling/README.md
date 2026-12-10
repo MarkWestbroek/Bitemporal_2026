@@ -208,7 +208,10 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   schuift het onderdeel daarom het kleine stukje op waarmee zijn pootjes op het raster komen
   (`pootjesOpRaster`, in de hook `naVerplaatsen`). Een label of symbool dat aan één pootje hangt
   en hooguit een rasterstap naast de lijn van dat pootje ligt, komt er precies op. Na "alles op
-  raster" ligt een schema uit KiCad zo recht, zonder knikjes. Een onderdeel dat je niet aanraakt
+  raster" ligt een schema uit KiCad zo recht, zonder knikjes. Ligt op het dichtstbijzijnde
+  rasterpunt iets van een ander net (een pootje, een label, een draad), dan neemt het onderdeel
+  het rasterpunt aan de andere kant (1.7.2): wat in KiCad een halve millimeter uit elkaar lag mag
+  niet samenvallen. Een onderdeel dat je niet aanraakt
   blijft staan waar het in KiCad stond.
 - De lezer verbindt zoals KiCad: punten vallen samen op 0,0001 mm.
 - KiCad spiegelt ná het draaien, op het blad (`maakAfbeelding` in `leesKicad.js`); bij een
