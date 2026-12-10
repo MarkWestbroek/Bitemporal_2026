@@ -83,7 +83,7 @@ function leesDeel(deel) {
 }
 
 /** `lib_symbols` → bibliotheek-id → symbool met zijn eenheden. */
-function leesBibliotheek(wortel) {
+export function leesBibliotheek(wortel) {
   const uit = new Map();
   for (const s of takken(tak(wortel, "lib_symbols"), "symbol")) {
     const id = String(s[1]);
@@ -129,12 +129,15 @@ function leesBibliotheek(wortel) {
  */
 export function maakAfbeelding(hoek, spiegel) {
   let [x1, y1, x2, y2] = { 0: [1, 0, 0, -1], 90: [0, -1, -1, 0], 180: [-1, 0, 0, 1], 270: [0, 1, 1, 0] }[((hoek % 360) + 360) % 360] || [1, 0, 0, -1];
+  // Spiegelen komt ná het draaien, op het blad: om de x-as keert boven en onder om (de tweede
+  // rij), om de y-as links en rechts (de eerste rij). Bij 0 en 180 graden maakt de volgorde niet
+  // uit; bij een kwartslag wel (getoetst met kicad-cli, 10-12).
   if (spiegel === "x") {
-    y1 = -y1;
+    x2 = -x2;
     y2 = -y2;
   } else if (spiegel === "y") {
     x1 = -x1;
-    x2 = -x2;
+    y1 = -y1;
   }
   return ([px, py]) => [x1 * px + y1 * py, x2 * px + y2 * py];
 }
@@ -142,7 +145,7 @@ export function maakAfbeelding(hoek, spiegel) {
 const RICHTING = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
 
 /** Eén geplaatst symbool, in bladcoördinaten. */
-function leesSymbool(s, bibliotheek, bladPad, diagnostiek) {
+export function leesSymbool(s, bibliotheek, bladPad, diagnostiek) {
   const libId = String(waarde(s, "lib_name") || waarde(s, "lib_id", ""));
   const lib = bibliotheek.get(libId) || bibliotheek.get(String(waarde(s, "lib_id", "")));
   const at = tak(s, "at");

@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: een onderdeel uit KiCad draaien en spiegelen** (10-12, Mark). *Kwartslag rechts/links* (R, Shift+R) en
+  *Spiegelen* (X) werken nu ook op een geïmporteerd onderdeel: het symbool wordt opnieuw getekend uit het bronbestand
+  van het blad, precies zoals KiCad het zou doen, en de export schrijft de stand terug. Een label of aarde-/voedingssymbool
+  dat alleen aan één pootje van het onderdeel hangt draait mee. Profiel 1.7.0.
 - **Schakeling: draden opnieuw leggen voor de assistent en de MCP** (10-12, Mark). *Draden opnieuw leggen (heel
   diagram)* is nu een handeling van het diagramtype: hij staat ook in het rechtsklikmenu van het lege canvas, en de
   assistent en de MCP kunnen hem aanroepen. Elke handeling van Schakeling (kwartslag, spiegelen, label, draden opnieuw
@@ -49,6 +53,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   (heel diagram)* legt elke draad opnieuw vanaf een schone lei: korte netten eerst, aarde en voeding als laatste. Zelf
   getekende hoeken vervallen; één stap voor ongedaan maken. Profiel 1.4.1.
 ### Opgelost
+- **Schakeling: een gespiegeld én gedraaid KiCad-symbool stond verkeerd** (10-12). De lezer spiegelde vóór het draaien;
+  KiCad spiegelt erna (op het blad). Bij een kwartslag met `mirror` lagen de pootjes daardoor op de verkeerde plek.
+  Getoetst met `kicad-cli`.
+- **Schakeling: draden van een geïmporteerd schema** (10-12). Een aarde- of voedingssymbool uit KiCad kan gedraaid
+  staan: de draad mag er van elke kant op uitkomen. Netten die samen opnieuw gelegd worden zitten elkaar niet meer in
+  de weg met hun oude ligging. Twee labels die van plek wisselen (een gespiegelde weerstand) gaan in de export goed.
 - **Omhangen van een lijn liet het oude voorkomenpaar staan** (10-12, Mark, gemeld door M2-ELECTRONICA). Na het
   slepen van een uiteinde naar een ander element wees `diagram.connectorVoorkomens` nog naar het vorige voorkomen;
   het canvas toonde de lijn goed (het kortste paar), maar wie het paar las kreeg het verkeerde voorkomen. Het paar

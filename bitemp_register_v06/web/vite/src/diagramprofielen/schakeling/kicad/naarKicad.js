@@ -9,6 +9,7 @@
  * tegenover het model van nu.
  *
  * Wat de export bijwerkt:
+ *  - een onderdeel dat **gedraaid of gespiegeld** is;
  *  - een onderdeel dat **verplaatst** is: het symbool en zijn tekstvelden schuiven mee;
  *  - een andere **waarde** of **naam** (referentie);
  *  - een onderdeel dat uit het model is **gehaald**: het symbool verdwijnt;
@@ -22,8 +23,11 @@
  * uit KiCad komt wordt zo een nieuw schema op een leeg blad. Een toegevoegd onderdeel krijgt het
  * verborgen veld `Omnium` met zijn id: bij opnieuw importeren is het dan hetzelfde element.
  *
+ * Een geïmporteerd onderdeel dat hier gedraaid of gespiegeld is (`data.kicadStand`,
+ * draaiKicad.js) krijgt zijn nieuwe stand, met de tekstvelden meegedraaid.
+ *
  * Wat nog niet kan (gemeld in de diagnostiek): een onderdeel zonder standaardsymbool (een chip
- * met een eigen aantal pootjes, een subschakeling) en een geïmporteerd onderdeel draaien.
+ * met een eigen aantal pootjes, een subschakeling).
  *
  * Na het schrijven leest de export zijn eigen uitkomst terug en vergelijkt de netlijst met die
  * van het model; een verschil staat in de diagnostiek.
@@ -32,6 +36,7 @@ import { leesRuw, schrijfRuw, takRuw, takkenRuw, str, getalRuw, Tekst } from "./
 import { leesKicad } from "./leesKicad.js";
 import { kicadNaarCoreModel, SCHAAL } from "./naarCoreModel.js";
 import { netlijstVan } from "../controle.js";
+import { standUitLijst, zetStand, plekInStand } from "./draaiKicad.js";
 import { maakAfbeelding } from "./leesKicad.js";
 import { standaardSymbool, tekenOnderdeel } from "../plaats.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
@@ -240,6 +245,9 @@ export function exporteerKicad(staat, diagramId) {
   /** @type {Map<string, number[]>} */
   const verschoven = new Map();
   const weg = new Set();
+  /** Symbolen die hier gedraaid of gespiegeld zijn: de afbeelding van de oude naar de nieuwe stand, per uuid. */
+  /** @type {Map<string, number[]>} */
+  const gedraaid = new Map();
   const eigenschap = (sym, naam) => takkenRuw(sym, "property").find((p) => str(p[1]) === naam) || null;
 
   // ── Onderdelen ───────────────────────────────────────────────────────
@@ -254,14 +262,22 @@ export function exporteerKicad(staat, diagramId) {
       weg.add(uuid);
       continue;
     }
-    const [a, b] = [plek(od, id), plek(d, id)];
+    // Hier gedraaid of gespiegeld (draaiKicad.js): de stand en de tekstvelden om de oorsprong.
+    const standNu = nu.data?.kicadStand;
+    const standToen = standUitLijst(sym);
+    const anders = !!standNu && (standNu.hoek !== standToen.hoek || (standNu.spiegel || null) !== standToen.spiegel);
+    if (anders) {
+      gedraaid.set(uuid, zetStand(sym, standNu));
+      gewijzigd = true;
+    }
+    // Verplaatst: tegenover de plek waar het in deze stand zou staan als het niet verschoven was.
+    const [a, b] = [(anders && plekInStand(nu, elements, standNu)) || plek(od, id), plek(d, id)];
     const [dx, dy] = [mm(b.x - a.x), mm(b.y - a.y)];
     if (!bij(dx, 0) || !bij(dy, 0)) {
       verschoven.set(uuid, schuif(sym, dx, dy));
       for (const p of takkenRuw(sym, "property")) schuif(p, dx, dy);
       gewijzigd = true;
     }
-    if (nu.data?.stand?.rot || nu.data?.stand?.spiegel) diagnostiek.push({ niveau: "waarschuwing", tekst: `${nu.naam}: in Omnium gedraaid of gespiegeld; in de export staat het zoals het in KiCad stond.` });
     if ((nu.data?.waarde || "") !== (was.data?.waarde || "")) {
       const p = eigenschap(sym, "Value");
       if (p) (p[2] = new Tekst(nu.data?.waarde || "")), (gewijzigd = true);
@@ -302,6 +318,8 @@ export function exporteerKicad(staat, diagramId) {
 
   // ── Labels: het voorkomen van een net dat verplaatst is neemt zijn label mee ──
   const labels = ["label", "global_label", "hierarchical_label"].flatMap((soort) => takkenRuw(boom, soort));
+  /** @type {any[][]} */
+  const teSchuiven = [];
   for (const node of od.nodes) {
     if (toen.elements[node.elementId]?.elementType !== "net") continue;
     const nu = d.nodes.find((n) => idVan(n) === idVan(node));
@@ -311,9 +329,11 @@ export function exporteerKicad(staat, diagramId) {
     const m = middenVan(od, toen.elements, node);
     for (const l of labels) {
       const at = takRuw(l, "at");
-      if (at && Math.abs(Number(str(at[1])) - mm(m.x)) < 0.02 && Math.abs(Number(str(at[2])) - mm(m.y)) < 0.02) (schuif(l, dx, dy), (gewijzigd = true));
+      if (at && Math.abs(Number(str(at[1])) - mm(m.x)) < 0.02 && Math.abs(Number(str(at[2])) - mm(m.y)) < 0.02) teSchuiven.push([l, dx, dy]);
     }
   }
+  // Eerst zoeken, dan pas schuiven: twee labels kunnen van plek wisselen (een gespiegeld onderdeel).
+  for (const [l, dx, dy] of teSchuiven) (schuif(l, dx, dy), (gewijzigd = true));
 
   // ── Wat hier is toegevoegd: onderdelen, aarde en voeding, labels ────
   const T = (v) => new Tekst(String(v ?? ""));
@@ -405,7 +425,12 @@ export function exporteerKicad(staat, diagramId) {
     for (const sym of blad.symbolen) {
       if (weg.has(sym.uuid)) continue;
       const [sx, sy] = verschoven.get(sym.uuid) || [0, 0];
-      for (const p of sym.pennen) vast.push([p.x + sx, p.y + sy]);
+      const t = gedraaid.get(sym.uuid);
+      for (const p of sym.pennen) {
+        // Een gedraaid symbool: zijn pootjes draaien mee om de oorsprong.
+        const [px, py] = t ? [sym.x + t[0] * (p.x - sym.x) + t[1] * (p.y - sym.y), sym.y + t[2] * (p.x - sym.x) + t[3] * (p.y - sym.y)] : [p.x, p.y];
+        vast.push([px + sx, py + sy]);
+      }
     }
     for (const soort of ["label", "global_label", "hierarchical_label"]) for (const l of takkenRuw(boom, soort)) vast.push([Number(str(takRuw(l, "at")?.[1])), Number(str(takRuw(l, "at")?.[2]))]);
     for (const sh of takkenRuw(boom, "sheet")) for (const p of takkenRuw(sh, "pin")) vast.push([Number(str(takRuw(p, "at")?.[1])), Number(str(takRuw(p, "at")?.[2]))]);

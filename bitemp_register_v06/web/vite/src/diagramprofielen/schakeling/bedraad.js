@@ -321,22 +321,33 @@ function onderdelenOp(d, elements) {
  * draden van andere netten zoals ze nu liggen. Van een symbool is alleen de helft dicht waar
  * het getekend is; het aansluitpunt (het midden) blijft van boven of van onder bereikbaar.
  */
-function veldVoor(d, elements, netId, punten) {
+function veldVoor(d, elements, netId, punten, negeer = null) {
   const obstakels = onderdelenOp(d, elements).map((n) => ({ x: n.position?.x || 0, y: n.position?.y || 0, w: n.size.width, h: n.size.height }));
   for (const n of d.nodes) {
     const soort = elements[n.elementId]?.elementType;
     if (soort !== "aarde" && soort !== "voeding") continue;
+    // Alleen een symbool dat het canvas neerzette (zijn hoek ligt op het raster) staat rechtop
+    // onder of boven zijn punt. Een symbool uit KiCad kan gedraaid staan, vaak dicht tegen een
+    // ander aan: daar telt alleen het punt zelf (het eind van zijn draden).
+    if (opRaster(n.position?.x || 0) !== (n.position?.x || 0) || opRaster(n.position?.y || 0) !== (n.position?.y || 0)) continue;
     const m = middenVanNet(n, soort);
     const [w, h] = [n.size?.width ?? AARDE_MAAT.w, (n.size?.height ?? AARDE_MAAT.h) / 2];
     obstakels.push({ x: m.x - w / 2, y: soort === "aarde" ? m.y : m.y - h, w, h });
   }
   const draden = [];
+  const stippen = [];
   for (const e of Object.values(elements)) {
     if (e?.elementType !== "draad" || e.target === netId) continue;
     const p = puntenVanDraad(d, elements, e);
-    if (p) draden.push(p);
+    if (!p) continue;
+    // Een net dat zo meteen zelf opnieuw gelegd wordt ligt nog op zijn oude plek: zijn draad telt
+    // niet mee (anders zitten twee netten elkaar in de weg), zijn pootje en zijn punt wel.
+    const voorkomens = d.nodes.filter((n) => n.elementId === e.target);
+    const vk = voorkomens.find((n) => idVan(n) === d.connectorVoorkomens?.[e.id]?.doelNodeId) || voorkomens[0];
+    if (negeer?.has(`${e.target}|${idVan(vk)}`)) stippen.push(p[0], p[p.length - 1]);
+    else draden.push(p);
   }
-  return maakVeld({ obstakels, draden, punten });
+  return maakVeld({ obstakels, draden, punten, stippen });
 }
 
 /**
@@ -354,7 +365,7 @@ function veldVoor(d, elements, netId, punten) {
  * @param {{puntVast?: boolean, puntVrij?: boolean}} [opties] - `puntVrij`: het punt van een net met drie of meer draden mag verhuizen
  * @returns {any|null} het diagram met de nieuwe ligging, of null als er niets verandert
  */
-function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, puntVrij = false } = {}) {
+function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, puntVrij = false, negeer = null } = {}) {
   const voorkomens = d.nodes.filter((n) => n.elementId === net.id);
   const vk = voorkomens.find((n) => idVan(n) === nodeId) || voorkomens[0];
   if (!vk) return null;
@@ -372,7 +383,7 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, punt
   let punt = hoekOpRaster ? { x: opRaster(midden.x), y: opRaster(midden.y) } : midden;
   /** @type {Record<string, {x: number, y: number}[]>} */
   const knikken = {};
-  const veld = veldVoor(d, elements, net.id, [punt, ...draden.map((x) => x.pen)]);
+  const veld = veldVoor(d, elements, net.id, [punt, ...draden.map((x) => x.pen)], negeer);
   const pennen = draden.map((x) => ({ punt: x.pen, richting: x.richting }));
   if (net.elementType === "net" && draden.length === 2 && !puntVast) {
     const [a, b] = draden;
@@ -386,7 +397,9 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, punt
   } else {
     // Een boom: het punt ligt vast (een symbool, een label, een stip die er al lag), of komt bij
     // "Draden opnieuw leggen" op de eerste aftakking (`puntVrij`).
-    const symbool = net.elementType === "aarde" ? { x: 0, y: -1 } : net.elementType === "voeding" ? { x: 0, y: 1 } : null;
+    // Een symbool van het canvas krijgt zijn draad van boven (aarde) of van onder (voeding); bij
+    // een symbool uit KiCad (naast het raster) is de kant vrij.
+    const symbool = !hoekOpRaster ? null : net.elementType === "aarde" ? { x: 0, y: -1 } : net.elementType === "voeding" ? { x: 0, y: 1 } : null;
     const magVrij = !puntVast && net.elementType === "net" && voorkomens.length === 1 && draden.length >= 3;
     let boom = legBoom(veld, pennen, puntVrij && magVrij ? null : { punt, richting: symbool }, { ster: puntVast });
     // Het punt is geen aftakking (meer): het zou als een los eind aan het net hangen. Dan verhuist
@@ -485,7 +498,13 @@ export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeI
     }
   }
   let d = begin;
-  for (const { net, nodeId: vkId, puntVast } of werk.values()) d = legNetOpDiagram(net, d, elements, vkId, { puntVast, puntVrij }) || d;
+  // De netten gaan een voor een. Wat nog moet, ligt nog op zijn oude plek en telt voor de
+  // netten ervoor niet mee als draad (wel zijn pootjes en zijn punt).
+  const rij = [...werk.values()];
+  rij.forEach(({ net, nodeId: vkId, puntVast }, i) => {
+    const negeer = new Set(rij.slice(i + 1).map((x) => `${x.net.id}|${x.nodeId}`));
+    d = legNetOpDiagram(net, d, elements, vkId, { puntVast, puntVrij, negeer }) || d;
+  });
   return d === oorspronkelijk ? null : { zet: {}, wis: [], diagrammen: { [d.id]: d } };
 }
 
