@@ -545,14 +545,59 @@ export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeI
 export function pootjesOpRaster(elementIds, { elements, diagrams }, diagramId) {
   const d = diagramId ? diagrams[diagramId] : null;
   if (!d) return null;
+  const midden = (gastheer, pen) => ({ x: (gastheer.position?.x || 0) + (pen.position?.x || 0) + (pen.size?.width ?? POOTJE_MAAT) / 2, y: (gastheer.position?.y || 0) + (pen.position?.y || 0) + (pen.size?.height ?? POOTJE_MAAT) / 2 });
+  const sleutel = (p) => `${opRaster(p.x)},${opRaster(p.y)}`;
+  // Wat er van andere netten ligt, op het raster gezien: hun punten (labels, symbolen), de pootjes
+  // van andere onderdelen en hun draden. Een pootje dat daarop belandt maakt een kortsluiting:
+  // twee dingen die in KiCad een halve millimeter uit elkaar lagen vallen dan samen.
+  /** @type {Map<string, Set<string>>} */
+  const punten = new Map();
+  const zet = (p, net) => {
+    const k = sleutel(p);
+    if (!punten.has(k)) punten.set(k, new Set());
+    punten.get(k)?.add(net || "");
+  };
+  /** @type {{net: string, a: {x: number, y: number}, b: {x: number, y: number}}[]} */
+  const stukken = [];
+  const eigen = new Set(elementIds);
+  for (const n of d.nodes) {
+    const el = elements[n.elementId];
+    if (isNet(el)) zet(middenVanNet(n, el.elementType), el.id);
+    else if (isPootje(el) && !eigen.has(el.data?.randVan)) {
+      const g = d.nodes.find((k) => k.elementId === el.data?.randVan);
+      if (g) zet(midden(g, n), netVan(elements, el.id) || `los:${el.id}`);
+    }
+  }
+  for (const e of Object.values(elements)) {
+    if (e?.elementType !== "draad" || eigen.has(elements[e.source]?.data?.randVan)) continue;
+    const p = puntenVanDraad(d, elements, e);
+    for (let i = 0; p && i + 1 < p.length; i++) stukken.push({ net: e.target, a: { x: opRaster(p[i].x), y: opRaster(p[i].y) }, b: { x: opRaster(p[i + 1].x), y: opRaster(p[i + 1].y) } });
+  }
+  const botst = (p, net) => {
+    const daar = punten.get(sleutel(p));
+    if (daar && [...daar].some((n) => n !== net)) return true;
+    return stukken.some((s) => s.net !== net && ((s.a.x === s.b.x && p.x === s.a.x && p.y >= Math.min(s.a.y, s.b.y) && p.y <= Math.max(s.a.y, s.b.y)) || (s.a.y === s.b.y && p.y === s.a.y && p.x >= Math.min(s.a.x, s.b.x) && p.x <= Math.max(s.a.x, s.b.x))));
+  };
   const schuif = new Map();
   for (const id of elementIds) {
     const gastheer = d.nodes.find((n) => n.elementId === id);
-    const pen = gastheer && d.nodes.find((n) => isPootje(elements[n.elementId]) && elements[n.elementId].data?.randVan === id);
-    if (!pen) continue;
-    const c = { x: (gastheer.position?.x || 0) + (pen.position?.x || 0) + (pen.size?.width ?? POOTJE_MAAT) / 2, y: (gastheer.position?.y || 0) + (pen.position?.y || 0) + (pen.size?.height ?? POOTJE_MAAT) / 2 };
+    const pennen = gastheer ? d.nodes.filter((n) => isPootje(elements[n.elementId]) && elements[n.elementId].data?.randVan === id) : [];
+    if (!pennen.length) continue;
+    const c = midden(gastheer, pennen[0]);
     const [dx, dy] = [opRaster(c.x) - c.x, opRaster(c.y) - c.y];
-    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) schuif.set(id, { dx, dy });
+    // Het dichtstbijzijnde rasterpunt, of het volgende aan de andere kant als daar iets van een ander net ligt.
+    const anders = (v) => (v > 0 ? v - RASTER : v + RASTER);
+    const keuzes = [[dx, dy], [dx, anders(dy)], [anders(dx), dy], [anders(dx), anders(dy)]];
+    const vrij = keuzes.find(([sx, sy]) => !pennen.some((pen) => {
+      const m = midden(gastheer, pen);
+      return botst({ x: opRaster(m.x + sx), y: opRaster(m.y + sy) }, netVan(elements, pen.elementId) || `los:${pen.elementId}`);
+    })) || keuzes[0];
+    if (Math.abs(vrij[0]) > 0.05 || Math.abs(vrij[1]) > 0.05) schuif.set(id, { dx: vrij[0], dy: vrij[1] });
+    // Wat dit onderdeel nu inneemt telt voor de volgende.
+    for (const pen of pennen) {
+      const m = midden(gastheer, pen);
+      zet({ x: m.x + vrij[0], y: m.y + vrij[1] }, netVan(elements, pen.elementId) || `los:${pen.elementId}`);
+    }
   }
   if (!schuif.size) return null;
   const rond = (v) => Math.round(v * 10) / 10;

@@ -53,6 +53,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   (heel diagram)* legt elke draad opnieuw vanaf een schone lei: korte netten eerst, aarde en voeding als laatste. Zelf
   getekende hoeken vervallen; één stap voor ongedaan maken. Profiel 1.4.1.
 ### Opgelost
+- **Schakeling: "alles op raster" maakte een kortsluiting** (10-12, Mark). Twee dingen van verschillende netten die in
+  KiCad minder dan een rasterstap uit elkaar liggen (een pootje een halve millimeter boven een draad) vielen na het
+  op raster zetten samen. Een pootje neemt nu het rasterpunt aan de andere kant als op het dichtstbijzijnde iets van
+  een ander net ligt. Profiel 1.7.2.
 - **Importeren "als kopie ernaast" liet rand-elementen los** (10-12, Mark). Staat hetzelfde model al in de Studio, dan
   krijgen de botsende id's een nieuw id; de gastheer van een rand-element (`data.randVan`: een pootje op zijn
   onderdeel), een verwijzing naar een diagram (`data.*DiagramId`) en de namen van voorkomens gingen daarbij niet
