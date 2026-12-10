@@ -6,7 +6,10 @@
  *     op via de profieltypeRegistry (runtime; verwijderde doelen → null);
  *   - datatype **"element-verwijzing"** — picker profiel → element, waarde
  *     `{profielId, elementId}`. Declaratief inperkbaar met `regel.profielen`
- *     en/of `regel.elementTypes`;
+ *     en/of `regel.elementTypes`. Gebruikt het project andere projecten (plan
+ *     "2026-12-10 Gebruikte projecten", fase 2), dan kiest de picker eerst het
+ *     project en is de waarde `{projectId, profielId, elementId}`: een verwijzing
+ *     by reference, het element wordt niet gekopieerd;
  *   - datatype **"operatie-keuze"** — voor berichten in een sequence-
  *     diagram: volgt de keten bericht → doel-punt → levenslijn →
  *     instantieVan → profieltype.operatiesVan(type-element) en biedt die
@@ -21,14 +24,22 @@ import { registreerPropertyTypeEditor } from "../diagramcore/inspector/propertyT
 import { zetHost } from "../diagramcore/tekenaar/host.js";
 import { getDiagramType } from "../diagramcore/types/typeRegistry.js";
 import { veldenVanElement } from "./traceNaarGegeven.js";
+import { standVan, isWerkproject } from "./projectContext.js";
+import { useGebruikteProjecten } from "./gebruikt/gebruikteProjectenStore.js";
 
-/** @param {{profielId?: string, elementId?: string}|null} ref */
+/**
+ * Zoek het element van een verwijzing op, in het werkproject of (met `projectId`) in een gebruikt
+ * project. `elements` zijn de elementen van dat project en die taal; `alleenLezen` en
+ * `projectNaam` zeggen of het uit een gebruikt project komt.
+ * @param {{projectId?: string|null, profielId?: string, elementId?: string}|null} ref
+ */
 export function resolveerElementRef(ref) {
   if (!ref?.profielId || !ref?.elementId) return null;
   const profiel = getProfieltype(ref.profielId);
-  const element = profiel?.useStore?.getState?.().elements?.[ref.elementId] || null;
+  const stand = profiel ? standVan(ref.projectId || null, ref.profielId) : null;
+  const element = stand?.elements?.[ref.elementId] || null;
   if (!profiel || !element) return null;
-  return { profiel, element, label: element.naam || element.id };
+  return { profiel, element, label: element.naam || element.id, elements: stand.elements, alleenLezen: stand.alleenLezen, projectNaam: stand.projectNaam };
 }
 
 // Host-callback voor de tekenaar (één tekenaar, stap 4): een vorm die de naam van een element
@@ -56,7 +67,7 @@ zetHost({
 export function operatiesVanRef(ref) {
   const opgelost = resolveerElementRef(ref);
   if (!opgelost?.profiel?.operatiesVan) return [];
-  const elements = opgelost.profiel.useStore.getState().elements || {};
+  const elements = opgelost.elements || {};
   try {
     return opgelost.profiel.operatiesVan(opgelost.element, elements) || [];
   } catch {
@@ -83,46 +94,74 @@ const selectStijl = {
  */
 function ElementVerwijzingEditor({ regel, waarde, onChange }) {
   const ref = waarde || {};
+  // Gebruikte projecten die geladen zijn: dan kiest de picker eerst het project.
+  const geladen = useGebruikteProjecten((s) => s.projecten);
+  const gebruikt = Object.values(geladen).filter((p) => p.status === "geladen" && p.stand);
+  const projectId = isWerkproject(ref.projectId) ? "" : ref.projectId;
+  const elementenVan = (pid) => standVan(projectId || null, pid)?.elements || null;
   const pastType = (profiel, el) => {
     const t = getTypeVan(profiel, el);
-    return !t?.isConnector && (!regel.elementTypes || regel.elementTypes.includes(el.elementType)) && (!regel.aard || t?.aard === regel.aard);
+    return !t?.isConnector && !el.source && (!regel.elementTypes || regel.elementTypes.includes(el.elementType)) && (!regel.aard || t?.aard === regel.aard);
   };
-  const profielen = getProfieltypen().filter(
-    (p) =>
-      p.useStore?.getState?.().elements &&
-      (!regel.profielen || regel.profielen.includes(p.id)) &&
-      (!regel.aard || Object.values(p.useStore.getState().elements).some((el) => pastType(p, el)))
-  );
+  const profielen = getProfieltypen().filter((p) => {
+    const elementen = elementenVan(p.id);
+    if (!elementen || (regel.profielen && !regel.profielen.includes(p.id))) return false;
+    // In een gebruikt project alleen talen waar iets te kiezen valt; in het werkproject zoals het was.
+    return projectId || regel.aard ? Object.values(elementen).some((el) => pastType(p, el)) : true;
+  });
   const profiel = ref.profielId ? getProfieltype(ref.profielId) : null;
-  const kandidaten = profiel ? Object.values(profiel.useStore.getState().elements || {}).filter((el) => pastType(profiel, el)) : [];
+  const kandidaten = profiel ? Object.values(elementenVan(profiel.id) || {}).filter((el) => pastType(profiel, el)) : [];
+  // Met een project erbij: alleen meegeven als het niet het werkproject is.
+  const metProject = (w) => (w && projectId ? { projectId, ...w } : w);
+  const nietGevonden = ref.elementId && !kandidaten.some((el) => el.id === ref.elementId);
+  const projectWeg = projectId && !gebruikt.some((p) => p.id === projectId);
   return (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 4 }} data-testid={`element-verwijzing-${regel.key}`}>
-      <select
-        value={ref.profielId || ""}
-        title="profiel"
-        style={{ ...selectStijl, flex: "0 1 40%" }}
-        onChange={(e) => onChange(e.target.value ? { profielId: e.target.value, elementId: null } : null)}
-      >
-        <option value="">(geen)</option>
-        {profielen.map((p) => (
-          <option key={p.id} value={p.id}>{p.label}</option>
-        ))}
-      </select>
-      <select
-        value={ref.elementId || ""}
-        title={regel.label || regel.key}
-        style={selectStijl}
-        disabled={!profiel}
-        onChange={(e) => onChange(e.target.value ? { profielId: ref.profielId, elementId: e.target.value } : { profielId: ref.profielId, elementId: null })}
-      >
-        <option value="">(kies element)</option>
-        {kandidaten
-          .slice()
-          .sort((a, b) => (a.naam || "").localeCompare(b.naam || ""))
-          .map((el) => (
-            <option key={el.id} value={el.id}>{el.naam || el.id}</option>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }} data-testid={`element-verwijzing-${regel.key}`}>
+      {(gebruikt.length > 0 || projectId) && (
+        <select
+          value={projectId || ""}
+          title="project: dit project, of een project dat het gebruikt (alleen-lezen, by reference)"
+          style={selectStijl}
+          data-testid={`element-verwijzing-project-${regel.key}`}
+          onChange={(e) => onChange(e.target.value ? { projectId: e.target.value, profielId: null, elementId: null } : null)}
+        >
+          <option value="">(dit project)</option>
+          {projectWeg && <option value={projectId}>{projectId} (niet geladen)</option>}
+          {gebruikt.map((p) => (
+            <option key={p.id} value={p.id}>🔒 {p.naam}</option>
           ))}
-      </select>
+        </select>
+      )}
+      <div style={{ display: "flex", gap: 4 }}>
+        <select
+          value={ref.profielId || ""}
+          title="profiel"
+          style={{ ...selectStijl, flex: "0 1 40%" }}
+          onChange={(e) => onChange(e.target.value ? metProject({ profielId: e.target.value, elementId: null }) : null)}
+        >
+          <option value="">(geen)</option>
+          {ref.profielId && !profielen.some((p) => p.id === ref.profielId) && <option value={ref.profielId}>{profiel?.label || ref.profielId}</option>}
+          {profielen.map((p) => (
+            <option key={p.id} value={p.id}>{p.label}</option>
+          ))}
+        </select>
+        <select
+          value={ref.elementId || ""}
+          title={regel.label || regel.key}
+          style={selectStijl}
+          disabled={!profiel}
+          onChange={(e) => onChange(metProject({ profielId: ref.profielId, elementId: e.target.value || null }))}
+        >
+          <option value="">(kies element)</option>
+          {nietGevonden && <option value={ref.elementId}>{ref.elementId} (niet gevonden)</option>}
+          {kandidaten
+            .slice()
+            .sort((a, b) => (a.naam || "").localeCompare(b.naam || ""))
+            .map((el) => (
+              <option key={el.id} value={el.id}>{el.naam || el.id}</option>
+            ))}
+        </select>
+      </div>
     </div>
   );
 }

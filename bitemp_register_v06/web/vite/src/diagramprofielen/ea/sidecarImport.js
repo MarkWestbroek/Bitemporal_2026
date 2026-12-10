@@ -74,7 +74,7 @@ export function maakStand(werkbestand = {}) {
       profielVoor(pid).getState().laadModel({ ...inhoud, elements: inhoud.elements || {}, diagrams: inhoud.diagrams || {} });
     }
     const s = werkbestand?.structuur || {};
-    structuur.getState().laadStructuur({ mappen: s.mappen || {}, plaatsing: herschikOpVolgorde(s.plaatsing || {}, s.plaatsingVolgorde), bundels: s.bundels || {} });
+    structuur.getState().laadStructuur({ mappen: s.mappen || {}, plaatsing: herschikOpVolgorde(s.plaatsing || {}, s.plaatsingVolgorde), bundels: s.bundels || {}, gebruikt: s.gebruikt || {} });
   });
   // Kruisverbanden: geen store nodig, alleen de lijst (patchLinks = upsert/wis op id).
   // `soorten`: de soortenlijst van het project (`koppelsoorten`, 07-11); undefined = niet in het werkbestand.
@@ -116,7 +116,7 @@ export function bouwWerkbestand(stand, { id, naam } = {}) {
     versie: 3,
     geexporteerd: new Date().toISOString(),
     project: { id: id ?? stand.origineel?.project?.id, naam: naam ?? stand.origineel?.project?.naam },
-    structuur: { mappen: s.mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing), ...(Object.keys(s.bundels || {}).length ? { bundels: s.bundels } : {}) },
+    structuur: { mappen: s.mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing), ...(Object.keys(s.bundels || {}).length ? { bundels: s.bundels } : {}), ...(Object.keys(s.gebruikt || {}).length ? { gebruikt: s.gebruikt } : {}) },
     kruisverbanden: stand.kruis.links,
     ...(stand.kruis.soorten !== undefined ? { koppelsoorten: stand.kruis.soorten ?? undefined } : {}),
     ...(stand.marks && (stand.marks.aanwezig || heeftMarks(stand.marks.stand)) ? { marks: stand.marks.stand } : {}),

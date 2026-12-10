@@ -51,6 +51,8 @@ export function maakStructuurStore(begin = {}) {
     plaatsing: begin.plaatsing || {},
     /** Gedeelde diagrambundels van het project (06-11): id → {id, naam, tabs, volgorde}. */
     bundels: begin.bundels || {},
+    /** Gebruikte projecten (10-12, plan Gebruikte projecten): id → {id, naam, versie?, concept?, bron?}. */
+    gebruikt: begin.gebruikt || {},
 
     nieuweMap: (naam, ouderId = null, mapId = null) => {
       const id = mapId || nieuwMapIdNode();
@@ -150,7 +152,7 @@ export function maakStructuurStore(begin = {}) {
         [sleutels[i], sleutels[j]] = [sleutels[j], sleutels[i]];
         return { plaatsing: herschikOpVolgorde(s.plaatsing, sleutels) };
       }),
-    patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = {}, wisBundels = [] } = {}) =>
+    patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = {}, wisBundels = [], zetGebruikt = {}, wisGebruikt = [] } = {}) =>
       set((s) => {
         const mappen = { ...s.mappen, ...zetMappen };
         for (const id of wisMappen) delete mappen[id];
@@ -159,9 +161,11 @@ export function maakStructuurStore(begin = {}) {
         plaatsing = herschikOpVolgorde(plaatsing, volgordePlaatsing);
         const bundels = { ...s.bundels, ...zetBundels };
         for (const id of wisBundels) delete bundels[id];
-        return { mappen, plaatsing, bundels };
+        const gebruikt = { ...s.gebruikt, ...zetGebruikt };
+        for (const id of wisGebruikt) delete gebruikt[id];
+        return { mappen, plaatsing, bundels, gebruikt };
       }),
-    laadStructuur: ({ mappen, plaatsing, bundels } = {}) => set({ mappen: mappen || {}, plaatsing: plaatsing || {}, bundels: bundels || {} }),
+    laadStructuur: ({ mappen, plaatsing, bundels, gebruikt } = {}) => set({ mappen: mappen || {}, plaatsing: plaatsing || {}, bundels: bundels || {}, gebruikt: gebruikt || {} }),
   }));
 }
 

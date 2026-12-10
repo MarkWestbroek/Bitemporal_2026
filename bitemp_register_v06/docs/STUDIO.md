@@ -910,6 +910,24 @@ te wijzigen.
 > Zuivere regels: `bereidPlakVoor`, `verzamelInhoud`, `vervangIdsInElement` (getest); e2e
 > `61-studio-klembord-ander-project`. Twee tabs met twee projecten kan sinds de werkkopie
 > per project (hieronder).
+> **Gebruikte projecten (10-12, Mark; plan `docs/plans/2026-12-10 Gebruikte projecten …`, fase 0
+> t/m 2):** een project kan een ander project **gebruiken, by reference**: je verwijst naar zijn
+> elementen, ze worden niet gekopieerd. *Project → Gebruikte projecten…* voegt er een toe (van de
+> server of uit een bestand), laadt opnieuw of haalt weg. De regel staat in het werkbestand,
+> `structuur.gebruikt` (id → `{id, naam, versie?, concept?, bron?}`), en reist als
+> `zetGebruikt`/`wisGebruikt` in `patchStructuur` mee in de projectsync (zoals de bundels: buiten
+> de structuur-undo). De **inhoud** staat niet in het werkproject: `studio/gebruikt/
+> gebruikteProjectenStore.js` laadt haar bij het openen (snapshot plus operaties, nagespeeld op
+> losse stores) en houdt haar alleen-lezen vast. In de zijbalk staat onder de mappen de sectie
+> *Gebruikte projecten*: per project een wortel met een slotje, met zijn mappen, elementen en
+> diagrammen. **Verwijzen** kan in een eigenschap van het datatype `element-verwijzing`: de kiezer
+> toont dan eerst het project, en de waarde is `{projectId, profielId, elementId}`
+> (`diagramcore/model/projectVerwijzing.js`; oplossen via `resolveerElementRef`). Wie een model wil
+> lezen zonder te weten of het het werkproject is, vraagt het aan `studio/projectContext.js`
+> (`standVan`, `elementVan`). Regels: niet zichzelf, geen kring. Wat nog niet kan (versies en
+> pinnen, index van de server, verwijzen op een diagram of in een relatie, `referenceResolvers`,
+> render en MCP, takken) staat in §15 van het plan.
+>
 > **Werkkopie per project (TAB-1, 11-11, Mark):** tot 11-11 had de browser één werkkopie
 > (modellen in IndexedDB onder `studio05-<profiel>`, projectlaag in localStorage onder
 > `studio-modelleren`). Twee tabs met twee projecten schreven naar dezelfde plek; nagespeeld:

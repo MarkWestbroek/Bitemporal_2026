@@ -8,6 +8,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Gebruikte projecten: verwijzen naar een element in een ander project, zonder kopiëren** (10-12, Mark; plan
+  `docs/plans/2026-12-10 Gebruikte projecten …`, fase 0 t/m 2). *Project → Gebruikte projecten…* laat een project
+  een ander project gebruiken, van de server of uit een bestand. Het gebruikte project staat in de boom als eigen
+  wortel met een slotje (mappen, elementen, diagrammen; alleen-lezen). Een eigenschap die naar een element verwijst
+  (datatype `element-verwijzing`, bv. het type van een BPMN-data-object of "instantie van") kiest dan eerst het
+  project; de waarde is `{ projectId, profielId, elementId }` en het element blijft in zijn eigen project. De regel
+  staat in het werkbestand (`structuur.gebruikt`) en reist mee in de projectsync. Een project kan zichzelf niet
+  gebruiken en een kring kan niet. Nog niet: versies en pinnen, een index van de server, verwijzen op een diagram of
+  in een relatie, het gegevenstype van een veld, en render/MCP; zie §15 van het plan. e2e
+  `105-studio-gebruikte-projecten.spec.js`.
 - **Schakeling: een onderdeel uit KiCad draaien en spiegelen** (10-12, Mark). *Kwartslag rechts/links* (R, Shift+R) en
   *Spiegelen* (X) werken nu ook op een geïmporteerd onderdeel: het symbool wordt opnieuw getekend uit het bronbestand
   van het blad, precies zoals KiCad het zou doen, en de export schrijft de stand terug. Een label of aarde-/voedingssymbool
@@ -87,7 +97,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
     "Op raster"; de schakelaar staat dan vast aan.
   - `ElementType.lijnVast` op een connectortype: het profiel legt de lijn zelf. Het lijnmenu biedt dan geen
     lijnvorm, boomstijl, "uiteinde vastzetten" of "Knikpunten wissen", en de sneltoetsen voor de lijnvorm slaan de lijn over.
-  Zonder de eigenschappen verandert er niets. e2e `101-studio-verplaatsen-raster-lijnmenu.spec.js`.
+  Zonder de eigenschappen verandert er niets. e2e `106-studio-verplaatsen-raster-lijnmenu.spec.js`.
 - **Formulier: form.io importeren als taakformulier** (09-12, Mark, via AI-INRICHTEN). *Formulier-diagram →
   Importeer form.io-formulier (.form.json)…* leest een taakformulier van GZAC/Valtimo: velden met hun plek in het
   dossier of als procesvariabele, kolommen, groepen, teksten, knoppen, tonen-als en de afleidingen die het profiel kent

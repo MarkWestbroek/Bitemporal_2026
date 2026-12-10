@@ -66,7 +66,15 @@ export const PROJECT_KLASSEN = [
       e("plaatsing", "string", "*", { sleutel: "plaatsingssleutel", uitleg: "Sleutel `el::<profiel>::<element>` of `<profiel>::<diagram>`; waarde de map-id, of een element-sleutel als ouder (een element met uitwerking; hooguit één ouder, besluit 04-11)." }),
       e("plaatsingVolgorde", "string", "*", { uitleg: "De plaatsingssleutels in boomvolgorde (jsonb bewaart de sleutelvolgorde niet)." }),
       deel("bundels", "Bundel", "*", { sleutel: "bundel-id", uitleg: "Gedeelde bundels; de eigen bundels staan in de werkruimte." }),
+      deel("gebruikt", "GebruiktProject", "*", { sleutel: "project-id", uitleg: "Andere projecten waarnaar dit project verwijst, by reference (10-12)." }),
     ],
+  },
+  {
+    naam: "GebruiktProject",
+    pakket: "Werkbestand",
+    soort: "klasse",
+    uitleg: "Een project dat dit project gebruikt: elementen daaruit zijn hier alleen-lezen en worden niet gekopieerd. Een verwijzing ernaar is {projectId, profielId, elementId}.",
+    eigenschappen: [e("id", "string", "1"), e("naam", "string", "1"), e("versie", "string", "0..1"), e("concept", "boolean", "0..1"), e("bron", "string", "0..1")],
   },
   {
     naam: "Map",

@@ -38,6 +38,7 @@ import gpk2 from "../simulatie/fixtures/gpk-scenario-2.json";
 import gpk3 from "../simulatie/fixtures/gpk-scenario-3.json";
 import gpk4 from "../simulatie/fixtures/gpk-scenario-4.json";
 import gpk5 from "../simulatie/fixtures/gpk-scenario-5.json";
+import { elementVan as elementUitProject } from "./projectContext.js";
 
 /**
  * De ingebakken GPK-scenario's, met hun naam en beschrijving (klein; daarom niet lui geladen). Ze
@@ -432,7 +433,8 @@ export function scenariosUitProject() {
   ];
 }
 
-const elementVan = (ref) => (ref?.profielId && ref?.elementId ? getProfieltype(ref.profielId)?.useStore?.getState?.().elements?.[ref.elementId] || null : null);
+// Via de projectcontext: een verwijzing mag ook naar een gebruikt project wijzen (10-12).
+const elementVan = (ref) => elementUitProject(ref);
 
 /** Een scenario uit het project kiezen: het model wordt het json-scenario in het tekstvak. */
 export function kiesProjectScenario(id) {
