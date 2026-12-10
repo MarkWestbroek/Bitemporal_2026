@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: naar KiCad gaat ook wat hier getekend is** (10-12, Mark). *Schakeling → Exporteer diagram naar KiCad
+  (.kicad_sch)…* schrijft nu ook de onderdelen die je in Omnium plaatst (met ons eigen symbool in het bestand, als
+  `Omnium:weerstand`, in de stand waarin het hier staat), aarde- en voedingssymbolen en een label op elk voorkomen
+  van een net met een naam. Een diagram dat niet uit KiCad komt wordt een nieuw schema op een leeg blad. Een hier
+  geplaatst onderdeel krijgt in KiCad het verborgen veld `Omnium` met zijn id en blijft bij opnieuw importeren
+  hetzelfde element. Nog niet: een chip met een eigen aantal pootjes, een subschakeling, en een geïmporteerd
+  onderdeel draaien. Profiel 1.6.0.
 - **Handelingen van een taal: ook op het diagram, en aanroepbaar door de assistent en de MCP** (10-12, Mark; vraag
   van M2-ELECTRONICA, vorm in overleg met M3-MOF). M3-profiel 1.8.0.
   - `DiagramType.acties`: handelingen op een heel diagram (`ActionType` met `doe({ s, diagramId })`, code op id

@@ -11,6 +11,12 @@ import { exporteerKicad, bronVanDiagram } from "./naarKicad.js";
 import { VOORBEELD_HOOFD } from "./voorbeeld.js";
 import { legDraden } from "../bedraad.js";
 import { netlijstVan } from "../controle.js";
+import { createDiagramStore } from "../../../diagramcore/model/createDiagramStore.js";
+import { normaliseerErfenis, kopieVoorNormalisatie } from "../../../diagramcore/types/erfenis.js";
+import { schakelingDiagramType } from "../descriptor.js";
+
+const dt = kopieVoorNormalisatie(schakelingDiagramType);
+normaliseerErfenis(dt);
 
 const NAAM = "voorbeeld.kicad_sch";
 const importeer = (tekst = VOORBEELD_HOOFD) => kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam: NAAM }));
@@ -95,7 +101,105 @@ test("een onderdeel uit het model gehaald verdwijnt uit de export; wat hier is t
   const uit = exporteerKicad({ elements: { ...elements, hier_r9: nieuw, hier_r9_p1: p9 }, diagrams: { [d.id]: d } }, d.id);
   assert.equal(uit.gewijzigd, true);
   assert.ok(!/"R4"/.test(uit.tekst), "R4 staat er niet meer in");
-  assert.match(uit.diagnostiek.map((x) => x.tekst).join("\n"), /toegevoegd en staan nog niet in de export: R9/);
-  // Een diagram dat niet uit KiCad komt: een duidelijke fout.
-  assert.throws(() => exporteerKicad({ elements: {}, diagrams: { x: { id: "x", nodes: [] } } }, "x"), /komt niet uit een KiCad-schema/);
+  // R9 is geen onderdeel zoals het canvas het neerzet (geen stand, één pootje): gemeld, niet geschreven.
+  assert.match(uit.diagnostiek.map((x) => x.tekst).join("\n"), /Niet in de export, omdat er geen standaardsymbool bij hoort: R9/);
+});
+
+/** Een store met een leeg diagram; `plaats` en `trek` doen wat het canvas doet (zoals tekenen.test.js). */
+function tafel(diagram = { id: "d1", naam: "Proef schema", diagramType: "schakeling" }) {
+  const store = createDiagramStore();
+  store.getState().addDiagram(diagram);
+  const D = diagram.id;
+  let n = 0;
+  const type = (id) => dt.elementTypes.find((t) => t.id === id);
+  const plaats = (elementType, x, y, extra = {}) => {
+    const el = { id: `e${++n}`, naam: "", elementType, compartimenten: [], data: {}, ...extra };
+    store.getState().addElement(el);
+    store.getState().addElementToDiagram(D, el.id, { x, y }, { meerdereVoorkomens: true });
+    type(elementType).hooks?.naPlaatsen?.(store.getState().elements[el.id], { s: store.getState(), diagramId: D, positie: { x, y }, klik: null });
+    return el.id;
+  };
+  const trek = (source, target) => {
+    const conn = { id: `c${++n}`, naam: "", elementType: "draad", source, target, compartimenten: [], data: {} };
+    store.getState().addElement(conn);
+    type("draad").hooks.naVerbinden(conn, { s: store.getState(), diagramId: D });
+  };
+  return { store, st: () => store.getState(), plaats, trek, D, type };
+}
+
+test("een hier getekend schema gaat naar KiCad: eigen symbolen, gedraaid, met aarde, voeding en een label", () => {
+  const { st, plaats, trek, D, type } = tafel();
+  const [r1, d1, c1] = [plaats("weerstand", 300, 300), plaats("led", 500, 200), plaats("condensator", 300, 420)];
+  const [v, gnd] = [plaats("voeding", 500, 100, { naam: "+5V" }), plaats("aarde", 300, 540)];
+  // De led een kwartslag (staand) en gespiegeld: de stand moet in KiCad dezelfde zijn.
+  const draai = (id, actie) => type("onderdeel").acties.find((a) => a.id === actie).doe(st().elements[id], { s: st(), diagramId: D });
+  draai(d1, "draai-rechts");
+  draai(d1, "spiegel");
+  trek(`${d1}_p1`, v);
+  trek(`${d1}_p2`, `${r1}_p2`);
+  trek(`${r1}_p1`, `${c1}_p1`);
+  trek(`${c1}_p2`, gnd);
+  const lijst = leden(st().elements);
+  assert.equal(lijst.length, 2, "twee netten met meer dan één pootje; aarde en voeding hebben er elk één");
+
+  const uit = exporteerKicad(st(), D);
+  assert.equal(uit.bestandsnaam, "Proef_schema.kicad_sch");
+  assert.equal(uit.gewijzigd, true);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  const boom = leesRuw(uit.tekst);
+  assert.deepEqual(takkenRuw(takRuw(boom, "lib_symbols"), "symbol").map((s) => str(s[1])).sort(), ["Omnium:aarde", "Omnium:condensator", "Omnium:led", "Omnium:voeding", "Omnium:weerstand"]);
+  assert.equal(takkenRuw(boom, "symbol").length, 5);
+
+  // Teruggelezen: dezelfde schakeling, dezelfde elementen (het id reist mee), en de pootjes van
+  // elk onderdeel liggen waar ze hier lagen (dus ook de stand klopt).
+  const terug = kicadNaarCoreModel(leesKicad(uit.tekst, { bestandsnaam: uit.bestandsnaam }));
+  assert.deepEqual(leden(terug.elements), lijst);
+  const [dt2] = Object.values(terug.diagrams);
+  const midden = (dg, id) => {
+    const n = dg.nodes.find((k) => k.elementId === id);
+    const h = dg.nodes.find((k) => k.elementId === id.replace(/_p\w+$/, ""));
+    return [n.position.x + h.position.x + 3, n.position.y + h.position.y + 3];
+  };
+  for (const id of [r1, d1, c1]) {
+    assert.equal(terug.elements[id]?.elementType, st().elements[id].elementType, id);
+    assert.equal(terug.elements[id].naam, st().elements[id].naam);
+    for (const nr of ["1", "2"]) {
+      const [a, b] = [midden(st().diagrams[D], `${id}_p${nr}`), midden(dt2, `${id}_p${nr}`)];
+      // Het blad schuift het diagram op (een marge vanaf de rand): overal dezelfde verschuiving.
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const [a0, b0] = [midden(st().diagrams[D], `${r1}_p1`), midden(dt2, `${r1}_p1`)];
+      assert.ok(Math.abs(dx - (b0[0] - a0[0])) < 0.2 && Math.abs(dy - (b0[1] - a0[1])) < 0.2, `${st().elements[id].naam}:${nr} ${JSON.stringify([a, b])}`);
+    }
+  }
+  assert.equal(Object.values(terug.elements).find((e) => e.elementType === "voeding").naam, "+5V");
+  // Aarde en voeding hangen aan het goede pootje.
+  const aan = (soort) => Object.values(terug.elements).filter((e) => e.elementType === "draad" && terug.elements[e.target]?.elementType === soort).map((e) => e.source);
+  assert.deepEqual(aan("voeding"), [`${d1}_p1`]);
+  assert.deepEqual(aan("aarde"), [`${c1}_p2`]);
+});
+
+test("een onderdeel dat hier op een geïmporteerd blad is gezet staat in de export, aangesloten", () => {
+  const model = importeer();
+  const [d0] = Object.values(model.diagrams);
+  const store = createDiagramStore();
+  store.getState().laadModel({ diagramTypeId: "schakeling", elements: model.elements, diagrams: model.diagrams, actiefDiagramId: d0.id });
+  const st = () => store.getState();
+  const type = (id) => dt.elementTypes.find((t) => t.id === id);
+  const el = { id: "hier_r", naam: "", elementType: "weerstand", compartimenten: [], data: {} };
+  st().addElement(el);
+  st().addElementToDiagram(d0.id, el.id, { x: 900, y: 600 }, { meerdereVoorkomens: true });
+  type("weerstand").hooks.naPlaatsen(st().elements[el.id], { s: st(), diagramId: d0.id, positie: { x: 900, y: 600 }, klik: null });
+  // Sluit hem aan op het net GND (een draad van zijn pootje naar het aardesymbool).
+  const gnd = Object.values(st().elements).find((e) => e.elementType === "aarde");
+  const conn = { id: "hier_c", naam: "", elementType: "draad", source: "hier_r_p1", target: gnd.id, compartimenten: [], data: {} };
+  st().addElement(conn);
+  type("draad").hooks.naVerbinden(conn, { s: st(), diagramId: d0.id });
+  const naam = st().elements.hier_r.naam;
+  const uit = exporteerKicad(st(), d0.id);
+  assert.deepEqual(uit.diagnostiek.filter((x) => x.niveau === "fout"), [], JSON.stringify(uit.diagnostiek));
+  const terug = importeer(uit.tekst);
+  assert.equal(terug.elements.hier_r?.naam, naam, "hetzelfde element na de rondreis");
+  assert.ok(leden(terug.elements).some((x) => x.split(" ").includes(`${naam}:1`) && x.includes("IC1:1")), "aangesloten op GND");
+  // Nog een keer exporteren vanuit de teruggelezen stand: het onderdeel hoort nu bij het bestand.
+  assert.equal(exporteerKicad(terug, Object.keys(terug.diagrams)[0]).gewijzigd, false);
 });

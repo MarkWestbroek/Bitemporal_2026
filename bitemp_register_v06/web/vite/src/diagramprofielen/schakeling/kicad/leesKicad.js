@@ -127,7 +127,7 @@ function leesBibliotheek(wortel) {
  * draaiing 0/90/180/270 tegen de klok in, daarna spiegelen om de x- of de y-as.
  * @returns {(p: number[]) => number[]} zonder de verplaatsing
  */
-function maakAfbeelding(hoek, spiegel) {
+export function maakAfbeelding(hoek, spiegel) {
   let [x1, y1, x2, y2] = { 0: [1, 0, 0, -1], 90: [0, -1, -1, 0], 180: [-1, 0, 0, 1], 270: [0, 1, 1, 0] }[((hoek % 360) + 360) % 360] || [1, 0, 0, -1];
   if (spiegel === "x") {
     y1 = -y1;
