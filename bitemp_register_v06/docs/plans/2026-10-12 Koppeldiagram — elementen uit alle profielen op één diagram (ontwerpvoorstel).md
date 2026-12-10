@@ -128,6 +128,9 @@ Elk project heeft een UUID. Koppelen over projecten heen zou een verwijzing
 `(projectId, profielId, elementId)` vragen, zoals EA met zijn element-GUID's. Dat staat los van
 dit voorstel. Het echte risico is het browsergeheugen bij meerdere grote projecten tegelijk.
 
+Uitgewerkt op 10-12 in *2026-12-10 Gebruikte projecten — verwijzen naar een ander project en
+projecten naast elkaar (plan)*.
+
 ## 9. Gefaseerd bouwen
 
 | Fase | Inhoud |
