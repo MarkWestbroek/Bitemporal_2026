@@ -196,8 +196,17 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   element is. Aansluiten op de standaardbibliotheek van KiCad (`Device:R`) hoort bij de
   bibliotheek van onderdeeldefinities; KiCad meldt tot dan dat het de bibliotheek `Omnium` niet
   kent (een waarschuwing, het schema werkt).
+- **Een onderdeel uit KiCad draaien en spiegelen** (sinds 1.7.0, `kicad/draaiKicad.js`): de
+  handelingen kwartslag en spiegelen tekenen het symbool opnieuw uit het bronbestand van het
+  blad, in de nieuwe stand (`data.kicadStand`: de hoek en `mirror` van KiCad). De nieuwe stand is
+  de stand van KiCad die hetzelfde beeld geeft als de handeling op het scherm; van de manieren om
+  dat te schrijven kiest het profiel de dichtstbijzijnde (spiegelen laat de hoek staan). Een
+  label of symbool dat alleen aan één pootje hangt draait mee. De export schrijft de stand en
+  draait de tekstvelden om de oorsprong mee.
+- KiCad spiegelt ná het draaien, op het blad (`maakAfbeelding` in `leesKicad.js`); bij een
+  kwartslag maakt die volgorde uit. Getoetst met `kicad-cli`.
 - Nog niet: een onderdeel zonder standaardsymbool (een chip met een eigen aantal pootjes, een
-  subschakeling) en een geïmporteerd onderdeel draaien.
+  subschakeling).
 
 Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;
 gedraaid en gespiegeld) leest KiCad 10 met de juiste netlijst en de netnamen +5V en GND.
@@ -221,8 +230,8 @@ in KiCad dezelfde netlijst als het origineel (tot 298 netten).
 - **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie). Nu
   draagt elk onderdeel zijn eigen tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
-- Naar KiCad: een chip met een eigen aantal pootjes, een subschakeling en het draaien van een
-  geïmporteerd onderdeel (zie *Terug naar KiCad* hierboven).
+- Naar KiCad: een chip met een eigen aantal pootjes en een subschakeling (zie *Terug naar KiCad*
+  hierboven).
 
 ## Tests
 

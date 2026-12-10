@@ -39,9 +39,10 @@ const haaks = (a, b) => Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5;
  * @param {{obstakels?: {x: number, y: number, w: number, h: number}[], draden?: Punt[][], punten?: Punt[], rand?: number}} invoer
  *   `obstakels`: de vlakken van onderdelen en symbolen; `draden`: de draden van andere netten
  *   (van pootje tot en met het punt van hun net); `punten`: wat verder binnen het veld moet
- *   vallen (de pootjes en het punt van het eigen net); `rand`: vrije cellen rondom.
+ *   vallen (de pootjes en het punt van het eigen net); `stippen`: punten van andere netten
+ *   waar geen draad overheen mag, ook als hun draad niet meetelt; `rand`: vrije cellen rondom.
  */
-export function maakVeld({ obstakels = [], draden = [], punten = [], rand = 8 }) {
+export function maakVeld({ obstakels = [], draden = [], punten = [], stippen = [], rand = 8 }) {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   const neem = (x, y) => {
     x0 = Math.min(x0, x);
@@ -50,7 +51,7 @@ export function maakVeld({ obstakels = [], draden = [], punten = [], rand = 8 })
     y1 = Math.max(y1, y);
   };
   for (const o of obstakels) (neem(o.x, o.y), neem(o.x + o.w, o.y + o.h));
-  for (const p of [...punten, ...draden.flat()]) neem(p.x, p.y);
+  for (const p of [...punten, ...stippen, ...draden.flat()]) neem(p.x, p.y);
   if (x0 === Infinity) [x0, y0, x1, y1] = [0, 0, 0, 0];
   const ox = Math.floor(x0 / R) - rand;
   const oy = Math.floor(y0 / R) - rand;
@@ -81,6 +82,8 @@ export function maakVeld({ obstakels = [], draden = [], punten = [], rand = 8 })
       bezet[b] |= 4;
     }
   }
+  // Losse punten van andere netten (een pootje, een label) waar geen draad overheen mag.
+  for (const p of stippen) bezet[nr(p)] |= 4;
   return { B, H, ox, oy, dicht, langs, bezet, nr, punt: (/** @type {number} */ c) => ({ x: ((c % B) + ox) * R, y: (Math.floor(c / B) + oy) * R }) };
 }
 

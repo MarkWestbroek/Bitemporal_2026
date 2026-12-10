@@ -22,6 +22,7 @@ import { NOTITIE, BOUNDARY, notitielijn } from "../uml2Basis.js";
 import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
+import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pasToe } from "./bedraad.js";
 
 /**
@@ -30,7 +31,9 @@ import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, 
  */
 /** Draaien of spiegelen; de draden aan het onderdeel leggen zich daarna opnieuw (één stap). */
 function draai(el, hoe, s, diagramId) {
-  const w = draaiOnderdeel(el, hoe, s, diagramId);
+  // Een hier geplaatst onderdeel draait om zijn standaardsymbool; een onderdeel uit KiCad wordt
+  // opnieuw getekend uit zijn bronbestand (kicad/draaiKicad.js).
+  const w = draaiOnderdeel(el, hoe, s, diagramId) || draaiGeimporteerd(el, hoe, s, diagramId);
   return w ? metLeggen(w, s, diagramId, [el.id]) : null;
 }
 
@@ -294,6 +297,8 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.7.0 (10-12): een onderdeel uit KiCad draaien en spiegelen (uit zijn bronbestand opnieuw
+  // getekend, `data.kicadStand`); de export schrijft de stand terug.
   // 1.6.1 (10-12): "Draden opnieuw leggen (heel diagram)" is een handeling van het diagramtype
   // (`acties`), dus ook voor de assistent en de MCP; elke handeling heeft een omschrijving.
   // 1.6.0 (10-12): naar KiCad gaat ook wat hier getekend is: onderdelen (eigen symbolen, in hun
@@ -308,7 +313,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.6.1",
+  versie: "1.7.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

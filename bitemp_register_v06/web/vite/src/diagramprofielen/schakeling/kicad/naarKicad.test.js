@@ -203,3 +203,60 @@ test("een onderdeel dat hier op een geïmporteerd blad is gezet staat in de expo
   // Nog een keer exporteren vanuit de teruggelezen stand: het onderdeel hoort nu bij het bestand.
   assert.equal(exporteerKicad(terug, Object.keys(terug.diagrams)[0]).gewijzigd, false);
 });
+
+test("een onderdeel uit KiCad draaien en spiegelen: opnieuw getekend uit de bron, en zo terug naar KiCad", () => {
+  const model = importeer();
+  const [d0] = Object.values(model.diagrams);
+  const store = createDiagramStore();
+  store.getState().laadModel({ diagramTypeId: "schakeling", elements: model.elements, diagrams: model.diagrams, actiefDiagramId: d0.id });
+  const st = () => store.getState();
+  const r4 = Object.values(model.elements).find((e) => e.naam === "R4");
+  const actie = (id) => dt.elementTypes.find((t) => t.id === "weerstand").acties.find((a) => a.id === id);
+  const node = () => st().diagrams[d0.id].nodes.find((n) => n.elementId === r4.id);
+  const pen = (nr) => {
+    const d = st().diagrams[d0.id];
+    const n = d.nodes.find((k) => k.elementId === `${r4.id}:p${nr}`);
+    return [n.position.x + node().position.x + 3, n.position.y + node().position.y + 3];
+  };
+  const lijst = leden(st().elements);
+  const voor = { maat: node().size, p1: pen(1), p2: pen(2), symbool: JSON.stringify(st().elements[r4.id].data.symbool) };
+  const midden = [(voor.p1[0] + voor.p2[0]) / 2, (voor.p1[1] + voor.p2[1]) / 2];
+
+  // Een kwartslag: staand wordt liggend, de pootjes draaien om het midden van het symbool.
+  assert.equal(actie("draai-rechts").doe(st().elements[r4.id], { s: st(), diagramId: d0.id }), true);
+  assert.deepEqual(st().elements[r4.id].data.kicadStand, { hoek: 270, spiegel: null }, "een kwartslag met de klok mee is in KiCad 270 graden");
+  assert.ok(node().size.width > node().size.height && voor.maat.height > voor.maat.width, `staand wordt liggend: ${JSON.stringify([voor.maat, node().size])}`);
+  const [q1, q2] = [pen(1), pen(2)];
+  assert.ok(Math.abs((q1[0] + q2[0]) / 2 - midden[0]) < 0.5 && Math.abs((q1[1] + q2[1]) / 2 - midden[1]) < 0.5, "het midden blijft");
+  assert.ok(Math.abs(q1[1] - q2[1]) < 0.5 && Math.abs(q1[0] - q2[0]) > 10, "de pootjes liggen nu naast elkaar");
+  assert.deepEqual(leden(st().elements), lijst, "de schakeling blijft");
+
+  // Naar KiCad en terug: dezelfde stand, dezelfde plekken, dezelfde netlijst.
+  const uit = exporteerKicad(st(), d0.id);
+  assert.deepEqual(uit.diagnostiek.filter((x) => x.niveau === "fout"), [], JSON.stringify(uit.diagnostiek));
+  const symRuw = takkenRuw(leesRuw(uit.tekst), "symbol").find((s) => takkenRuw(s, "property").some((p) => str(p[1]) === "Reference" && str(p[2]) === "R4"));
+  assert.equal(str(takRuw(symRuw, "at")[3]), "270");
+  const terug = importeer(uit.tekst);
+  assert.deepEqual(leden(terug.elements), lijst);
+  const [dt2] = Object.values(terug.diagrams);
+  const penTerug = (nr) => {
+    const h = dt2.nodes.find((k) => k.elementId === r4.id);
+    const n = dt2.nodes.find((k) => k.elementId === `${r4.id}:p${nr}`);
+    return [n.position.x + h.position.x + 3, n.position.y + h.position.y + 3];
+  };
+  for (const nr of [1, 2]) assert.ok(Math.abs(penTerug(nr)[0] - pen(nr)[0]) < 0.2 && Math.abs(penTerug(nr)[1] - pen(nr)[1]) < 0.2, `pootje ${nr}: ${JSON.stringify([pen(nr), penTerug(nr)])}`);
+  assert.equal(exporteerKicad(terug, dt2.id).gewijzigd, false, "na de rondreis is er niets meer te doen");
+
+  // Nog drie kwartslagen: terug in de stand van het bestand, met dezelfde tekening.
+  for (let i = 0; i < 3; i++) actie("draai-rechts").doe(st().elements[r4.id], { s: st(), diagramId: d0.id });
+  assert.deepEqual(st().elements[r4.id].data.kicadStand, { hoek: 0, spiegel: null });
+  assert.equal(JSON.stringify(st().elements[r4.id].data.symbool), voor.symbool);
+  assert.ok(Math.abs(pen(1)[0] - voor.p1[0]) < 0.2 && Math.abs(pen(1)[1] - voor.p1[1]) < 0.2);
+  // Spiegelen en een kwartslag naar links werken net zo; twee keer spiegelen is terug.
+  assert.equal(actie("spiegel").doe(st().elements[r4.id], { s: st(), diagramId: d0.id }), true);
+  assert.equal(st().elements[r4.id].data.kicadStand.spiegel, "y", "links-rechts spiegelen is in KiCad spiegelen om de y-as");
+  actie("spiegel").doe(st().elements[r4.id], { s: st(), diagramId: d0.id });
+  assert.deepEqual(st().elements[r4.id].data.kicadStand, { hoek: 0, spiegel: null });
+  assert.equal(actie("draai-links").doe(st().elements[r4.id], { s: st(), diagramId: d0.id }), true);
+  assert.equal(st().elements[r4.id].data.kicadStand.hoek, 90);
+});
