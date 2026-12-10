@@ -2573,7 +2573,7 @@ export function maakDiagramActiviteit(opties) {
                   id: `handeling-${a.id}`,
                   label: a.label || a.id,
                   icoon: a.icoon || undefined,
-                  shortcut: a.toets ? toonBinding(a.toets) : undefined,
+                  shortcut: a.shortcut ? toonBinding(a.shortcut) : undefined,
                   onClick: () => {
                     const sel = layoutApiRef.current?.selectieIds?.() || [];
                     const eigen = { nodeId: voorkomenRef ? voorkomenRef.nodeId || voorkomenRef.elementId : nodeId, elementId: voorkomenRef?.elementId || nodeId };
@@ -3482,10 +3482,10 @@ export function maakDiagramActiviteit(opties) {
           const actie = actieVoorEvent(e);
           if (!actie) {
             // Geen sneltoets van de Studio: dan de toets van een handeling van het elementtype
-            // (M3 `acties[].toets`, bv. R = kwartslag), op de hele selectie. Alleen op het canvas.
+            // (M3 `acties[].shortcut`, bv. R = kwartslag), op de hele selectie. Alleen op het canvas.
             const toets = bindingVanEvent(e);
             const sel = (!inBoom && toets && layoutApiRef.current?.selectieIds?.()) || [];
-            const gevonden = sel.flatMap((x) => handelingenVan(x.elementId)).find((a) => a.toets && String(a.toets).toLowerCase() === toets.toLowerCase());
+            const gevonden = sel.flatMap((x) => handelingenVan(x.elementId)).find((a) => a.shortcut && String(a.shortcut).toLowerCase() === toets.toLowerCase());
             if (gevonden && doeHandeling(gevonden.id, sel)) { e.preventDefault(); return; }
             // Daarna de toets van een handeling van het diagramtype (`DiagramType.acties[].shortcut`).
             const opDiagram = !inBoom && toets ? diagramHandelingen().find((a) => a.shortcut && String(a.shortcut).toLowerCase() === toets.toLowerCase()) : null;

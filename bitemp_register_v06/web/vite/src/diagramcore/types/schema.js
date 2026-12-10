@@ -15,27 +15,34 @@
  * frontend-code, gekoppeld op `id`. Eén ActionType kan zowel in een menu als
  * op een taakbalk verschijnen (plan §4.6).
  *
- * Sinds 10-12 ook de **handeling van een diagramtype** (`DiagramType.acties`): een handeling op
- * een heel diagram, bv. alle draden van een schakeling opnieuw leggen. Daar staat de code als
- * `doe` bij de definitie in de descriptor; in het Profiel-ontwerp en het sidecar-project reist ze
- * als code-id `<profiel>:acties.<actie>` (codeRegister.js). De Studio toont zo'n handeling in het
- * rechtsklikmenu van het lege canvas en in het menu van het profiel; de assistent en de MCP
- * kunnen haar aanroepen (plan-veld `handelingen`).
+ * Ook de **handeling van een profiel** is een ActionType (10-12; `ElementActie` van 09-12 is
+ * erin opgegaan, besluit Mark):
+ *  - `DiagramType.acties`: op een heel diagram, bv. alle draden van een schakeling opnieuw
+ *    leggen. In het rechtsklikmenu van het lege canvas en in het menu van het profiel;
+ *  - `ElementType.acties`: op de geselecteerde elementen van dat type, bv. een kwartslag
+ *    draaien of spiegelen. In het rechtsklikmenu van zo'n element.
+ * Daar staat de code als `doe` bij de definitie in de descriptor; in het Profiel-ontwerp en het
+ * sidecar-project reist ze als code-id (`<profiel>:acties.<actie>` of
+ * `<profiel>:<elementtype>.acties.<actie>`, codeRegister.js). De assistent en de MCP kunnen een
+ * handeling aanroepen (plan-veld `handelingen`).
  *
  * @typedef {Object} ActionType
  * @property {string} id
  * @property {string} label
  * @property {string} [icoon]      - icoon-id in de shape-/icoonregistry
- * @property {string} [shortcut]   - in een taakbalk alleen label (afvangen is een shell-taak);
- *   bij een handeling van een diagramtype vangt het canvas de toets af (schrijfwijze van de
- *   Studio, "Shift+L"). De instelbare sneltoetsen van de Studio en de toetsen van
- *   elementhandelingen op de selectie winnen
+ * @property {string} [shortcut]   - in een taakbalk alleen label (afvangen is een shell-taak).
+ *   Bij een handeling van een profiel vangt het canvas de toets af, in de schrijfwijze van de
+ *   Studio ("R", "Shift+R"): een elementhandeling geldt als de selectie zo'n element bevat en
+ *   werkt dan op de hele selectie; een diagramhandeling geldt anders. De instelbare sneltoetsen
+ *   van de Studio winnen altijd
  * @property {string} [omschrijving] - wat de handeling doet, in één zin; voor de assistent en de
  *   talenlijst van de MCP
- * @property {(ctx: {s: Object, diagramId: string}) => void} [doe] - de ActionHook van een
- *   handeling van een diagramtype: `s` is de store, `diagramId` het diagram. Eén undo-stap. De
- *   code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP
- *   draaien haar zonder browser (`diagramcore/types/handelingen.js`)
+ * @property {((ctx: {s: Object, diagramId: string}) => void) | ((el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void)} [doe]
+ *   - de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een
+ *   elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het
+ *   diagram. `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store**
+ *   (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar zonder browser
+ *   (`diagramcore/types/handelingen.js`), een elementhandeling per voorkomen op het diagram
  */
 
 /**
@@ -196,27 +203,6 @@
  * @property {boolean} [vast]               - het randelement zit vast (het pootje van een
  *   onderdeel): niet te verslepen, slepen vanaf het element begint altijd een verbinding (zonder
  *   Shift, het hele element is het handvat) en de bolletjes eromheen vervallen
- */
-
-/**
- * ElementActie — een handeling die een elementtype op zijn geselecteerde elementen aanbiedt
- * (zie `ElementType.acties`): in het rechtsklikmenu van zo'n element, eventueel met een toets.
- * Bv. een kwartslag draaien of spiegelen van een onderdeel in een schakeling.
- *
- * @typedef {Object} ElementActie
- * @property {string} id
- * @property {string} label                 - de menuregel
- * @property {string} [toets]               - sneltoets in de schrijfwijze van de Studio ("R",
- *   "Shift+R"); geldt op het canvas als de selectie zo'n element bevat, en werkt dan op de hele
- *   selectie. De instelbare sneltoetsen van de Studio winnen
- * @property {string} [icoon]
- * @property {string} [omschrijving]        - wat de handeling doet, in één zin; voor de assistent
- *   en de talenlijst van de MCP
- * @property {(el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void} doe
- *   - voert de handeling uit op één element; `s` is de store, `nodeId` het voorkomen op het
- *   diagram. De motor roept `doe` per geselecteerd element aan, samen in één undo-stap. Alleen
- *   de store gebruiken (geen canvas, DOM of dialoog): de assistent en de MCP roepen `doe` aan
- *   zonder browser, per voorkomen van het element op het diagram
  */
 
 /**
@@ -426,7 +412,7 @@
  *   halen? "nietMetLijnen": niet zolang er zichtbare lijnen aan hangen die niet zelf meegaan (de
  *   stip van een net: zonder de stip zijn de draden niet meer te vinden); de gebruiker krijgt een
  *   melding. Standaard "vrij"
- * @property {ElementActie[]} [acties]     - handelingen op de selectie (rechtsklikmenu en toets);
+ * @property {ActionType[]} [acties]       - handelingen op de selectie (rechtsklikmenu en toets; zie ActionType);
  *   erven mee via `erft`, per id (het kind wint)
  * @property {RandElement} [randElement] - rand-aanhechting
  *   (gedragsdiagram-primitief §3.1): dit element woont óp de rand van een

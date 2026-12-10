@@ -111,9 +111,9 @@ export const elementTypes = [
     // Draaien en spiegelen (stap C): een handeling op de selectie, in het rechtsklikmenu en met een
     // toets (motor: ElementType.acties). Werkt op een onderdeel dat in de Studio is geplaatst.
     acties: [
-      { id: "draai-rechts", label: "Kwartslag rechts", toets: "R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: 1 }, s, diagramId)) },
-      { id: "draai-links", label: "Kwartslag links", toets: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
-      { id: "spiegel", label: "Spiegelen", toets: "X", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
+      { id: "draai-rechts", label: "Kwartslag rechts", shortcut: "R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: 1 }, s, diagramId)) },
+      { id: "draai-links", label: "Kwartslag links", shortcut: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
+      { id: "spiegel", label: "Spiegelen", shortcut: "X", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
     ],
@@ -205,7 +205,7 @@ export const elementTypes = [
     // diagram, het benoemde aansluitpunt van KiCad) en de draden opnieuw leggen. Aarde en voeding
     // erven ze: daar is het label een tweede symbool.
     acties: [
-      { id: "label", label: "Label erbij (zelfde net)", toets: "L", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
+      { id: "label", label: "Label erbij (zelfde net)", shortcut: "L", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId, nodeId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId, nodeId)) },
     ],
     hooks: { valideer: controleerNet },

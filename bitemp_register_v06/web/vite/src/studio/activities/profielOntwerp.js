@@ -65,7 +65,9 @@ export const profielOntwerpKern = {
   // ElementType.lijnVast (het profiel legt de lijn; geen lijnvorm in het menu).
   // 1.8.0 (10-12): handelingen op het diagramtype (DiagramType.acties: ActionType met `doe` als
   // code-id) en `omschrijving` op ActionType en ElementActie, voor de assistent en de MCP.
-  versie: "1.8.0",
+  // 1.9.0 (10-12): ElementActie is opgegaan in ActionType (ElementType.acties: ActionType[]);
+  // `toets` heet `shortcut`.
+  versie: "1.9.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

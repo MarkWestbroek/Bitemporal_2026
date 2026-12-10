@@ -16,11 +16,11 @@ test("een handeling van het type: toets op de selectie en regel in het rechtskli
     const dt = window.__e2eModules[pad].puurUmlDiagramType;
     window.__handelingLog = [];
     dt.elementTypes.find((t) => t.id === "klasse").acties = [
-      { id: "draai", label: "Kwartslag rechts", toets: "R", doe: (el, { s, diagramId, nodeId }) => {
+      { id: "draai", label: "Kwartslag rechts", shortcut: "R", doe: (el, { s, diagramId, nodeId }) => {
         window.__handelingLog.push({ id: el.id, diagramId, nodeId });
         s.updateElement(el.id, { data: { ...(el.data || {}), draaiing: ((el.data?.draaiing || 0) + 90) % 360 } });
       } },
-      { id: "terug", label: "Kwartslag links", toets: "Shift+R", doe: (el, { s }) => s.updateElement(el.id, { data: { ...(el.data || {}), draaiing: ((el.data?.draaiing || 0) + 270) % 360 } }) },
+      { id: "terug", label: "Kwartslag links", shortcut: "Shift+R", doe: (el, { s }) => s.updateElement(el.id, { data: { ...(el.data || {}), draaiing: ((el.data?.draaiing || 0) + 270) % 360 } }) },
     ];
   }, PUUR_UML);
   await zetModel(page, { profielId: P, diagramId: "d_a", diagramNaam: "Handelingen", elementen: [

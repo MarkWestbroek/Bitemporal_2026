@@ -208,7 +208,7 @@ function erfVan(kind, ouder) {
       kind[k] = { ...(v || {}), ...(kind[k] || {}) };
       continue;
     }
-    // Handelingen (M3 ElementActie, 09-12): per id samenvoegen, het kind wint; die van de ouder eerst.
+    // Handelingen (M3 ActionType op een elementtype, 09-12): per id samenvoegen, het kind wint; die van de ouder eerst.
     if (k === "acties") {
       const eigen = Array.isArray(kind[k]) ? kind[k] : [];
       const eigenIds = new Set(eigen.map((x) => x?.id));

@@ -123,7 +123,7 @@ const BEDIENING = {
 const CODE_OP_ID = {
   "DiagramType.hooks": (waarde) => alsMap(waarde, (fn, soort) => hookIdVan(soort, fn)),
   "ElementType.hooks": (waarde) => alsMap(waarde, (fn, soort) => hookIdVan(soort, fn)),
-  // Een handeling is gegevens (id, label, toets, icoon) plus code (`doe`); zonder code-id vervalt ze.
+  // Een handeling is gegevens (id, label, shortcut, icoon) plus code (`doe`); zonder code-id vervalt ze.
   "ElementType.acties": (waarde) => handelingenOpId(waarde),
   // Zo ook de handelingen van het diagramtype (ActionType met `doe`, 10-12).
   "DiagramType.acties": (waarde) => handelingenOpId(waarde),

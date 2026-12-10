@@ -230,7 +230,7 @@ test("acties erven per id: die van de ouder eerst, het kind wint op dezelfde id"
     id: "mini-acties",
     label: "Mini acties",
     elementTypes: [
-      { id: "onderdeel", label: "Onderdeel", isAbstract: true, shape: "class-box", acties: [{ id: "draai", label: "Kwartslag", toets: "R", doe: doeOuder }, { id: "spiegel", label: "Spiegelen", doe: doeOuder }] },
+      { id: "onderdeel", label: "Onderdeel", isAbstract: true, shape: "class-box", acties: [{ id: "draai", label: "Kwartslag", shortcut: "R", doe: doeOuder }, { id: "spiegel", label: "Spiegelen", doe: doeOuder }] },
       { id: "weerstand", label: "Weerstand", erft: "onderdeel" },
       { id: "chip", label: "Chip", erft: "onderdeel", acties: [{ id: "spiegel", label: "Omklappen", doe: doeKind }, { id: "nummer", label: "Hernummer", doe: doeKind }] },
     ],
