@@ -11,6 +11,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const REGISTER = "/viz/react/src/studio/profieltypeRegistry.js";
 const MENUBUS = "/viz/react/src/studio/menuBus.js";
 const PLAATS = "/viz/react/src/diagramprofielen/schakeling/plaats.js";
+const MODELLEREN = "/viz/react/src/studio/activities/modellerenActivity.jsx";
 
 const pin = (soort, x, y, hoek, naam, nummer) => `(pin ${soort} line (at ${x} ${y} ${hoek}) (length 2.54) (name "${naam}" (effects (font (size 1.27 1.27)))) (number "${nummer}" (effects (font (size 1.27 1.27)))))`;
 const symbool = (naam, pennen) => `(symbol "${naam}" (property "Reference" "U" (at 0 0 0)) (property "Value" "${naam}" (at 0 0 0)) (property "Description" "Proeftimer" (at 0 0 0))
@@ -51,10 +52,20 @@ test("onderdelen uit KiCad importeren en een chip bijwerken uit de bibliotheek",
   await dialoog.locator('input[type="search"]').fill("TIMER6");
   await expect(dialoog.locator("option")).toHaveCount(1);
   await dialoog.getByRole("button", { name: "Toevoegen" }).click();
-  await expect(page.locator(".studio-dialoog")).toContainText("1 toegevoegd");
+  await expect(page.locator(".studio-dialoog")).toContainText("1 toegevoegd, in de map Bibliotheek");
   await page.locator(".studio-dialoog").getByRole("button").last().click();
   const def = await winkel(`const d = store.getState().elements.kicad_Proef_TIMER6; return d && [d.elementType, d.data.bibliotheek, d.compartimenten[0].velden.length].join("|");`);
   expect(def).toBe("onderdeeldefinitie|Proef:TIMER6|6");
+  // In de projectboom: map Bibliotheek in de wortel, submap Proef (de KiCad-bibliotheek).
+  await laadModule(page, MODELLEREN);
+  const pad = await page.evaluate((pad) => {
+    const ms = window.__e2eModules[pad].useModellerenStore.getState();
+    const mapId = ms.plaatsing["el::schakeling05::kicad_Proef_TIMER6"];
+    const map = ms.mappen[mapId];
+    const ouder = map ? ms.mappen[map.ouderId] : null;
+    return [ouder?.naam, ouder?.ouderId ?? null, map?.naam];
+  }, MODELLEREN);
+  expect(pad).toEqual(["Bibliotheek", null, "Proef"]);
 
   // U1 verwijst naar de definitie (de eigenschap "definitie" in de inspector), dan rechtsklik →
   // Bijwerken uit de bibliotheek: zes pootjes met hun namen, één stap terug te draaien.

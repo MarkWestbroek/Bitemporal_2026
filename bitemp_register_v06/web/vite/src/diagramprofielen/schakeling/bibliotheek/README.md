@@ -89,7 +89,10 @@ het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Ma
    eigen schema's. Een zoekbare lijst (`vraagKeuze` met `zoekbaar`) kiest één onderdeel, of alle.
    Een bibliotheek wint van een schema bij hetzelfde lib_id. Een definitie die er al is wordt
    bijgewerkt (`importeer.js`): wat uit KiCad komt wint, de functie van een pootje, de binnenkant
-   en de kleur blijven, en de versie hoogt op als pootjes of symbool veranderden.
+   en de kleur blijven, en de versie hoogt op als pootjes of symbool veranderden. De definities
+   komen in de projectboom in de map **Bibliotheek** (in de wortel), met een submap per
+   KiCad-bibliotheek: Bibliotheek/Timer, Bibliotheek/Custom (`mappen.js`). Bestaande mappen met
+   die naam worden hergebruikt; een definitie die al ergens staat blijft daar.
 2. **Kies de definitie** bij een onderdeel: eigenschap *definitie (bibliotheek)* in de inspector
    (element-verwijzing, alleen `onderdeeldefinitie`). De controle meldt dan dat bijwerken nog moet.
 3. **Bijwerken uit de bibliotheek** (rechtsklikmenu van het onderdeel, of *Alles bijwerken uit de
@@ -114,9 +117,10 @@ uit KiCad zonder `data.stand` draait nog steeds via `kicad/draaiKicad.js`.
 
 ## Nog te doen
 
-- De definities in een **map Bibliotheek** in de projectboom zetten (nu staan ze los in het
-  model, zoals een bronbestand). Daarna een apart, alleen-lezen bibliotheekproject (vraag aan
-  OMNIUM-UI: meer projecten tegelijk laden).
+- Een apart, gebruikt bibliotheekproject (plan OMNIUM-UI *Gebruikte projecten*, 10-12, §7 en
+  §13): de verwijzing wordt dan `<projectId>::<profielId>::<elementId>` (alleen `definitieId()`
+  aanpassen), de controle loopt op de index (versie en stempel als indexvelden), en `isBij()`
+  vergelijkt versies zodra de versie gepind is (fase 4); tot dan de stempel.
 - Een definitie **kiezen bij het plaatsen** (nu: plaatsen, dan in de inspector kiezen en
   bijwerken), en een eigen zoekvenster dat ook de gekozen map van de installatie onthoudt.
 - Verborgen voedingspootjes (KiCad) krijgen nog geen pootje; in KiCad hangen ze aan het globale
@@ -126,6 +130,7 @@ uit KiCad zonder `data.stand` draait nog steeds via `kicad/draaiKicad.js`.
   de definitie met hetzelfde lib_id verwijzen; de export gebruikt `symboolVoorOnderdeel`.
 - `onderdeeltype` van de definitie zet nog niet het elementtype van een geplaatst onderdeel.
 
-Tests: `definitie.test.js`, `leesKicadSym.test.js`, `bijwerken.test.js`, `importeer.test.js`, en
-`tests/e2e/105-studio-schakeling-bibliotheek.spec.js` (import via het menu, bijwerken via het
-rechtsklikmenu).
+Tests: `definitie.test.js`, `leesKicadSym.test.js`, `bijwerken.test.js`, `importeer.test.js`,
+`mappen.test.js`, en
+`tests/e2e/105-studio-schakeling-bibliotheek.spec.js` (import via het menu, de map in de boom,
+bijwerken via het rechtsklikmenu).

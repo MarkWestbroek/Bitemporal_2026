@@ -13,6 +13,8 @@ import { exporteerKicad } from "../../diagramprofielen/schakeling/kicad/naarKica
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/schakeling/bibliotheek/leesKicadSym.js";
 import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
+import { bibliotheekPlan, BIBLIOTHEEK_MAP } from "../../diagramprofielen/schakeling/bibliotheek/mappen.js";
+import { useModellerenStore } from "./modellerenActivity.jsx";
 import { getProfieltype } from "../profieltypeRegistry";
 import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
@@ -112,8 +114,27 @@ async function importeerBibliotheek(useStore) {
   const s = useStore.getState();
   const uit = voegDefinitiesToe(s.elements, gekozen);
   if (Object.keys(uit.zet).length) s.patchElementen({ zet: uit.zet, wis: [] });
+  const inMap = zetInBibliotheekMap(useStore);
   const delen = [uit.nieuw.length && `${uit.nieuw.length} toegevoegd`, uit.bijgewerkt.length && `${uit.bijgewerkt.length} bijgewerkt`, uit.ongewijzigd.length && `${uit.ongewijzigd.length} ongewijzigd`].filter(Boolean);
-  toonMelding({ titel: "Onderdelen uit KiCad", tekst: `${delen.join(", ")}. Kies bij een onderdeel de eigenschap "definitie" en daarna "Bijwerken uit de bibliotheek".${fouten.length ? ` Niet gelezen: ${fouten.join(" ")}` : ""}` });
+  toonMelding({ titel: "Onderdelen uit KiCad", tekst: `${delen.join(", ")}${inMap ? `, in de map ${BIBLIOTHEEK_MAP}` : ""}. Kies bij een onderdeel de eigenschap "definitie" en daarna "Bijwerken uit de bibliotheek".${fouten.length ? ` Niet gelezen: ${fouten.join(" ")}` : ""}` });
+}
+
+/** Een map-id zoals de Studio ze maakt (modellerenActivity.jsx). */
+let _bibTeller = 0;
+const nieuwBibMapId = () => `map_${Date.now()}_b${(_bibTeller += 1)}`;
+
+/**
+ * Zet de onderdeeldefinities die nog nergens in de projectboom staan in de map Bibliotheek, met
+ * een submap per KiCad-bibliotheek (bibliotheek/mappen.js). Mappen en plaatsing in elk één stap.
+ * @returns {number} het aantal geplaatste definities
+ */
+function zetInBibliotheekMap(useStore) {
+  const ms = useModellerenStore.getState();
+  const plan = bibliotheekPlan({ mappen: ms.mappen, plaatsing: ms.plaatsing, profielId: "schakeling05", elements: useStore.getState().elements, maakId: nieuwBibMapId });
+  if (!plan.geplaatst) return 0;
+  if (plan.nieuweMappen.length) ms.nieuweMappen(plan.nieuweMappen);
+  useModellerenStore.getState().plaatsPerMap(plan.keysPerMap);
+  return plan.geplaatst;
 }
 
 registreerSchakeling();
