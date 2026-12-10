@@ -53,6 +53,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   (heel diagram)* legt elke draad opnieuw vanaf een schone lei: korte netten eerst, aarde en voeding als laatste. Zelf
   getekende hoeken vervallen; één stap voor ongedaan maken. Profiel 1.4.1.
 ### Opgelost
+- **Importeren "als kopie ernaast" liet rand-elementen los** (10-12, Mark). Staat hetzelfde model al in de Studio, dan
+  krijgen de botsende id's een nieuw id; de gastheer van een rand-element (`data.randVan`: een pootje op zijn
+  onderdeel), een verwijzing naar een diagram (`data.*DiagramId`) en de namen van voorkomens gingen daarbij niet
+  mee. Een schema dat twee keer werd geïmporteerd stond daardoor met alle pootjes linksboven en de draden daarheen.
+  `hernoemBotsendeIds` neemt ze nu mee; een kopie van een KiCad-schema gaat ook terug naar KiCad.
+- **Schakeling: "alles op raster" en verplaatsen bij een schema uit KiCad** (10-12, Mark). Het canvas zette de hoek van
+  een onderdeel op het raster; bij een symbool uit KiCad lagen de pootjes dan nog ernaast en kreeg elke draad een
+  knikje en een dubbel stukje. Een verplaatst onderdeel schuift nu zo dat zijn pootjes op het raster liggen, en een
+  label of symbool aan één pootje blijft op de lijn van dat pootje. Profiel 1.7.1.
+- **Schakeling: de KiCad-lezer verbindt zoals KiCad** (10-12). Punten vallen samen op 0,0001 mm (was 0,01 mm); de
+  controle na een export ziet nu ook een draadeinde dat een fractie naast een label ligt.
 - **Schakeling: een gespiegeld én gedraaid KiCad-symbool stond verkeerd** (10-12). De lezer spiegelde vóór het draaien;
   KiCad spiegelt erna (op het blad). Bij een kwartslag met `mirror` lagen de pootjes daardoor op de verkeerde plek.
   Getoetst met `kicad-cli`.

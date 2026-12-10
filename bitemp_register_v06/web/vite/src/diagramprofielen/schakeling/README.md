@@ -203,6 +203,14 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   dat te schrijven kiest het profiel de dichtstbijzijnde (spiegelen laat de hoek staan). Een
   label of symbool dat alleen aan één pootje hangt draait mee. De export schrijft de stand en
   draait de tekstvelden om de oorsprong mee.
+- **Op het raster** (sinds 1.7.1): het canvas zet de hóék van een verplaatst voorkomen op het
+  raster. Bij een symbool uit KiCad is die hoek geen rasterpunt van het symbool; het profiel
+  schuift het onderdeel daarom het kleine stukje op waarmee zijn pootjes op het raster komen
+  (`pootjesOpRaster`, in de hook `naVerplaatsen`). Een label of symbool dat aan één pootje hangt
+  en hooguit een rasterstap naast de lijn van dat pootje ligt, komt er precies op. Na "alles op
+  raster" ligt een schema uit KiCad zo recht, zonder knikjes. Een onderdeel dat je niet aanraakt
+  blijft staan waar het in KiCad stond.
+- De lezer verbindt zoals KiCad: punten vallen samen op 0,0001 mm.
 - KiCad spiegelt ná het draaien, op het blad (`maakAfbeelding` in `leesKicad.js`); bij een
   kwartslag maakt die volgorde uit. Getoetst met `kicad-cli`.
 - Nog niet: een onderdeel zonder standaardsymbool (een chip met een eigen aantal pootjes, een

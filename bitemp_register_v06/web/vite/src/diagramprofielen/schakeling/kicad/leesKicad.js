@@ -18,8 +18,8 @@
  */
 import { leesSexpr, tak, takken, waarde, getal, isVerborgen } from "./sexpr.js";
 
-/** Punt als sleutel, op 0,01 mm. */
-const sleutel = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+/** Punt als sleutel, op 0,0001 mm: de eenheid waarin KiCad zelf rekent. Wat daar niet samenvalt, verbindt niet. */
+const sleutel = (x, y) => `${Math.round(x * 10000)},${Math.round(y * 10000)}`;
 
 /** Vereniging van verzamelingen (union-find) op tekstsleutels. */
 function maakVereniging() {

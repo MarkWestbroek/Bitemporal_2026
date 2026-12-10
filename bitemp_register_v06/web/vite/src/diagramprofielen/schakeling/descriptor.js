@@ -23,7 +23,7 @@ import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -297,6 +297,8 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.7.1 (10-12): een verplaatst onderdeel komt met zijn pootjes op het raster (niet alleen met
+  // zijn hoek); een label aan één pootje blijft op de lijn van dat pootje.
   // 1.7.0 (10-12): een onderdeel uit KiCad draaien en spiegelen (uit zijn bronbestand opnieuw
   // getekend, `data.kicadStand`); de export schrijft de stand terug.
   // 1.6.1 (10-12): "Draden opnieuw leggen (heel diagram)" is een handeling van het diagramtype
@@ -313,7 +315,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.7.0",
+  versie: "1.7.1",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -361,8 +363,11 @@ export const schakelingDiagramType = {
       const ids = [...new Set((voorkomens || []).map((v) => v.elementId))];
       const netten = ids.filter((id) => ["net", "aarde", "voeding"].includes(s.elements[id]?.elementType));
       const rest = ids.filter((id) => !netten.includes(id));
-      // Eerst de versleepte punten (die blijven liggen), dan wat aan de onderdelen hangt.
-      const w = netten.length ? legDraden(netten, s, diagramId, { versleept: true }) : null;
+      // Een verplaatst onderdeel komt met zijn pootjes op het raster (niet alleen met zijn hoek):
+      // dan liggen de draden recht, ook bij een symbool uit KiCad.
+      const opRaster = pootjesOpRaster(rest, s, diagramId);
+      // Dan de versleepte punten (die blijven liggen), dan wat aan de onderdelen hangt.
+      const w = netten.length ? metLeggen(opRaster, s, diagramId, netten, { versleept: true }) : opRaster;
       return pasToe(s, metLeggen(w, s, diagramId, rest));
     },
     /** Een sleep losgelaten op een draad: aansluiten op het net van die draad. Geeft false als er niets te doen is. */

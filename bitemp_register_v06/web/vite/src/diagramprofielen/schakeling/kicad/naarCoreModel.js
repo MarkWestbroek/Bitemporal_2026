@@ -24,7 +24,7 @@ export const SCHAAL = 10 / 1.27;
 const S = SCHAAL;
 const px = (mm) => Math.round(mm * S * 10) / 10;
 const n1 = (v) => Math.round(v * 10) / 10;
-const sleutel = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+const sleutel = (x, y) => `${Math.round(x * 10000)},${Math.round(y * 10000)}`;
 
 const SOORT_NL = {
   passive: "passief",
