@@ -227,6 +227,15 @@ schema's van MusicBrain (gate8, dac8, vca8, matrix, busboard, het tienbladige vc
 elk blad ongewijzigd letterlijk terug, en geeft de export na het verplaatsen van één onderdeel
 in KiCad dezelfde netlijst als het origineel (tot 298 netten).
 
+## Bibliotheek van onderdeeldefinities (`bibliotheek/`, sinds 1.8.0)
+
+Een NE555 is een M1-element van het elementtype `onderdeeldefinitie`: pootjes (nummer, naam,
+soort, functie, plek), symbool, datasheet, binnenkant. Een onderdeel verwijst ernaar (eigenschap
+*definitie*) en krijgt met **Bijwerken uit de bibliotheek** zijn pootjes en symbool; een pootje
+houdt daarbij zijn draad. Definities komen uit KiCad via *Schakeling → Importeer onderdelen uit
+KiCad*: ingelezen uit de installatie of de schema's van de gebruiker, niet meegeleverd
+(licentie, besluit Mark 10-12). Zie `bibliotheek/README.md`.
+
 ## Wat er nog niet is
 
 - **Een stip op elke splitsing.** Eén aaneengesloten stuk bedrading is één voorkomen van het net.
@@ -238,8 +247,9 @@ in KiCad dezelfde netlijst als het origineel (tot 298 netten).
   loopt alleen op het canvas.
 - **Het raster**: de Studio zet een versleept element op 16 px, de symbolen rekenen met 10 px.
   Pootjes van twee onderdelen liggen daardoor na verslepen niet vanzelf op één lijn.
-- **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie). Nu
-  draagt elk onderdeel zijn eigen tekening.
+- **Het symbool als eigen element** (het symbool is het type, het onderdeel de instantie): met
+  een onderdeeldefinitie (1.8.0) komt het symbool uit de definitie, maar elk onderdeel draagt nog
+  een eigen kopie van de tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
 - Naar KiCad: een chip met een eigen aantal pootjes en een subschakeling (zie *Terug naar KiCad*
   hierboven).

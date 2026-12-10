@@ -23,6 +23,8 @@ import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
+import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie } from "./bibliotheek/definitie.js";
+import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderdeelTegenDefinitie } from "./bibliotheek/bijwerken.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
 
 /**
@@ -34,6 +36,15 @@ function draai(el, hoe, s, diagramId) {
   // Een hier geplaatst onderdeel draait om zijn standaardsymbool; een onderdeel uit KiCad wordt
   // opnieuw getekend uit zijn bronbestand (kicad/draaiKicad.js).
   const w = draaiOnderdeel(el, hoe, s, diagramId) || draaiGeimporteerd(el, hoe, s, diagramId);
+  return w ? metLeggen(w, s, diagramId, [el.id]) : null;
+}
+
+/**
+ * Bijwerken uit de bibliotheek (bibliotheek/bijwerken.js): pootjes en symbool uit de gekozen
+ * definitie; daarna leggen de draden aan het onderdeel zich opnieuw (één stap).
+ */
+function werkBijEnLeg(el, s, diagramId) {
+  const w = werkBij(el, s);
   return w ? metLeggen(w, s, diagramId, [el.id]) : null;
 }
 
@@ -62,6 +73,32 @@ const ONDERDEEL_EIGENSCHAPPEN = [
   { key: "footprint", label: "footprint", datatype: "string" },
   { key: "datasheet", label: "datasheet", datatype: "string" },
   { key: "nietPlaatsen", label: "niet plaatsen", datatype: "boolean" },
+  // De onderdeeldefinitie uit de bibliotheek (een NE555): daaruit komen pootjes en symbool, met
+  // de handeling "Bijwerken uit de bibliotheek" (sinds 1.8.0, bibliotheek/).
+  { key: "definitie", label: "definitie (bibliotheek)", datatype: "element-verwijzing", elementTypes: [DEFINITIE_TYPE] },
+];
+
+/**
+ * De pootjes van een onderdeeldefinitie: één regel per pootje in het compartiment `pootjes`. Het
+ * nummer is uniek binnen de definitie (controleerDefinitie); de uuid van de regel is de binding
+ * met de geplaatste pootjes (`data.definitieVeld`).
+ * @type {import("../../diagramcore/types/schema.js").FieldType[]}
+ */
+const FIELD_TYPES = [
+  {
+    id: POOTJE_VELDTYPE,
+    viewer: "naam-type",
+    properties: [
+      { key: "naam", label: "naam", datatype: "string", verplicht: true },
+      { key: "nummer", label: "nummer", datatype: "string", verplicht: true },
+      { key: "soort", label: "soort", datatype: "keuze", opties: POOTJE_SOORTEN.map((s) => ({ waarde: s, label: s })) },
+      { key: "functie", label: "functie", datatype: "string" },
+      { key: "kant", label: "kant op het symbool", datatype: "keuze", opties: [{ waarde: "", label: "(vanzelf)" }, ...KANTEN.map((k) => ({ waarde: k, label: k }))] },
+      { key: "plek", label: "plek op die kant", datatype: "string", placeholder: "1, 2, 3 …" },
+      { key: "eenheid", label: "eenheid (deel)", datatype: "string" },
+      { key: "verborgen", label: "verborgen", datatype: "boolean" },
+    ],
+  },
 ];
 
 /**
@@ -119,8 +156,15 @@ export const elementTypes = [
       { id: "spiegel", label: "Spiegelen", shortcut: "X", omschrijving: "Spiegelt het onderdeel links-rechts; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
+      {
+        id: "bijwerken-uit-bibliotheek",
+        label: "Bijwerken uit de bibliotheek",
+        omschrijving: "Geeft het onderdeel de pootjes en het symbool van zijn gekozen definitie (eigenschap definitie): de eerste keer, en opnieuw als de definitie veranderde. Een pootje houdt zijn draad; een pootje dat niet meer in de definitie staat maar nog een draad heeft blijft staan en wordt gemeld.",
+        doe: (el, { s, diagramId }) => pasToe(s, werkBijEnLeg(el, s, diagramId)),
+      },
     ],
     hooks: {
+      valideer: controleerOnderdeelTegenDefinitie,
       naPlaatsen: plaatsOnderdeel,
       /** Een onderdeel neemt zijn pootjes mee, en een naamloos net waar daarna niets meer aan hangt. */
       naVerwijderen: (el, { s }) => {
@@ -186,7 +230,7 @@ export const elementTypes = [
       { key: "uitwisselbaar", label: "uitwisselbaar (groep)", datatype: "string" },
       { key: "nietAangesloten", label: "niet aangesloten", datatype: "boolean" },
     ],
-    hooks: { valideer: controleerPootje },
+    hooks: { valideer: (el, ctx) => [...controleerPootje(el, ctx), ...controleerPootjeTegenDefinitie(el, ctx)] },
   },
   {
     id: "net",
@@ -291,12 +335,45 @@ export const elementTypes = [
       { key: "hoofdbestand", label: "hoofdbestand", datatype: "string" },
     ],
   },
+  {
+    // De bibliotheek (sinds 1.8.0, bibliotheek/README.md): wat een NE555 ís, los van waar hij op
+    // een schema staat. Een M1-element (besluit Mark 10-12), te maken in de bibliotheekmap van het
+    // project of te lezen uit KiCad; niet in het palet van een schakeling. Een onderdeel verwijst
+    // ernaar (eigenschap definitie) en krijgt er zijn pootjes en symbool uit.
+    id: DEFINITIE_TYPE,
+    label: "Onderdeeldefinitie",
+    kort: "DEF",
+    omschrijving: "Een soort onderdeel in de bibliotheek (bv. NE555): de pootjes met nummer, naam, soort en functie, het symbool, het datasheet en de binnenkant. Een geplaatst onderdeel verwijst ernaar.",
+    icoon: "sch-onderdeel",
+    shape: "sch-blok",
+    naamLabel: "binnen",
+    inPalet: false,
+    resizebaar: true,
+    minBreedte: 80,
+    minHoogte: 40,
+    gedragsVerwijzing: true,
+    properties: [
+      { key: "omschrijving", label: "omschrijving", datatype: "tekst", betekenis: "beschrijving" },
+      { key: "onderdeeltype", label: "soort onderdeel", datatype: "keuze", opties: ["onderdeel", "weerstand", "potmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "schakelaar", "kristal", "zekering", "relais", "stekker"].map((w) => ({ waarde: w, label: w })) },
+      { key: "datasheet", label: "datasheet", datatype: "string", placeholder: "https://… of een bestand" },
+      { key: "gedragDiagramId", label: "binnenkant", datatype: "diagram-verwijzing", betekenis: "verwijzing" },
+      { key: "bibliotheek", label: "uit KiCad (lib_id)", datatype: "string" },
+      { key: "footprint", label: "footprint", datatype: "string" },
+      { key: "versie", label: "versie", datatype: "string" },
+    ],
+    compartments: [{ id: POOTJES_COMPARTIMENT, label: "pootjes", fieldType: POOTJE_VELDTYPE }],
+    hooks: { valideer: controleerDefinitie },
+  },
 ];
 
 /** @type {import("../../diagramcore/types/schema.js").DiagramType} */
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.8.0 (10-12): de bibliotheek van onderdeeldefinities (bibliotheek/): elementtype
+  // `onderdeeldefinitie`, eigenschap `definitie` op het onderdeel, de handeling "Bijwerken uit de
+  // bibliotheek" (onderdeel en heel diagram); een onderdeel met een definitie krijgt daaruit zijn
+  // symbool en pootjes, ook bij plaatsen en draaien.
   // 1.7.2 (10-12): een pootje dat op het raster gezet wordt belandt niet op iets van een ander
   // net (dan het rasterpunt aan de andere kant).
   // 1.7.1 (10-12): een verplaatst onderdeel komt met zijn pootjes op het raster (niet alleen met
@@ -317,7 +394,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.7.2",
+  versie: "1.8.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -339,7 +416,7 @@ export const schakelingDiagramType = {
   },
   style: "uml-klassiek",
   randAanhechting: "zwevend",
-  fieldTypes: [],
+  fieldTypes: FIELD_TYPES,
   elementTypes,
   taakbalken: [
     { id: "maken", label: "Maken", acties: "elementTypes" },
@@ -354,6 +431,15 @@ export const schakelingDiagramType = {
       label: "Draden opnieuw leggen (heel diagram)",
       omschrijving: "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
+    },
+    {
+      id: "bijwerken-uit-bibliotheek",
+      label: "Alles bijwerken uit de bibliotheek",
+      omschrijving: "Werkt elk onderdeel op dit diagram bij dat een definitie heeft die veranderde (of nog niet is toegepast): pootjes en symbool uit de bibliotheek; daarna leggen de draden zich opnieuw.",
+      doe: ({ s, diagramId }) => {
+        const w = werkAllesBij(s, diagramId);
+        return pasToe(s, w ? metLeggen({ zet: w.zet, wis: w.wis, diagrammen: w.diagrammen }, s, diagramId, w.onderdelen) : null);
+      },
     },
   ],
   hooks: {
