@@ -44,8 +44,10 @@ import { bibliotheekId, bibliotheekSymbool, voedingSymbool, standInKicad, geplaa
 
 const mm = (px) => px / SCHAAL;
 const bij = (a, b) => Math.abs(a - b) < 0.05;
+/** Niet verplaatst: de plekken in het model zijn op 0,1 px afgerond, dus minder dan 0,05 px (0,006 mm) is stilstaan. Ook een verschuiving van een halve px (een pootje dat op het raster is gezet) telt. */
+const stil = (dmm) => Math.abs(dmm) < 0.05 / SCHAAL;
 /** Precies gelijk (KiCad verbindt alleen punten die samenvallen). */
-const gelijk = (a, b) => Math.abs(a - b) < 0.0005;
+const gelijk = (a, b) => Math.abs(a - b) < 0.00005;
 const idVan = (n) => n?.nodeId ?? n?.elementId;
 const NETSOORTEN = new Set(["net", "aarde", "voeding"]);
 
@@ -201,7 +203,10 @@ export function exporteerKicad(staat, diagramId) {
   /** @type {{niveau: string, tekst: string}[]} */
   const diagnostiek = [];
   const bestandsnaam = bron ? bron.naam : `${String(d.naam || "schema").trim().replace(/[^\w.-]+/g, "_") || "schema"}.kicad_sch`;
-  const { prefix: pre = null, bladNr = 0, hoofdbestand = bestandsnaam, inhoud = "" } = bron?.data || {};
+  const { bladNr = 0, hoofdbestand = bestandsnaam, inhoud = "" } = bron?.data || {};
+  // Het voorvoegsel van de element-id's van dit schema. Uit het id van het bronbestand, niet uit
+  // zijn gegevens: een schema dat als kopie naast zichzelf is geïmporteerd heeft hernoemde id's.
+  const pre = bron ? String(bron.id).replace(/:bron:\d+$/, "") : null;
   /** @type {any} */ let toen = { elements: {}, diagrams: {} };
   /** @type {any} */ let od = { nodes: [] };
   /** @type {any} */ let blad = { symbolen: [] };
@@ -212,7 +217,7 @@ export function exporteerKicad(staat, diagramId) {
   let gewijzigd = false;
   if (bron) {
     // De stand van toen: de bronbestanden van dit schema opnieuw gelezen.
-    bronnen = Object.values(elements).filter((e) => e?.elementType === "bronbestand" && e.data?.prefix === pre);
+    bronnen = Object.values(elements).filter((e) => e?.elementType === "bronbestand" && String(e.id).replace(/:bron:\d+$/, "") === pre);
     const perNaam = new Map(bronnen.map((b) => [b.naam, b.data.inhoud]));
     const schema = leesKicad(perNaam.get(hoofdbestand) ?? inhoud, { bestandsnaam: hoofdbestand, leesBlad: (n) => perNaam.get(n) ?? null });
     toen = kicadNaarCoreModel(schema, { prefix: pre });
@@ -273,7 +278,7 @@ export function exporteerKicad(staat, diagramId) {
     // Verplaatst: tegenover de plek waar het in deze stand zou staan als het niet verschoven was.
     const [a, b] = [(anders && plekInStand(nu, elements, standNu)) || plek(od, id), plek(d, id)];
     const [dx, dy] = [mm(b.x - a.x), mm(b.y - a.y)];
-    if (!bij(dx, 0) || !bij(dy, 0)) {
+    if (!stil(dx) || !stil(dy)) {
       verschoven.set(uuid, schuif(sym, dx, dy));
       for (const p of takkenRuw(sym, "property")) schuif(p, dx, dy);
       gewijzigd = true;
@@ -309,7 +314,7 @@ export function exporteerKicad(staat, diagramId) {
       continue;
     }
     const [dx, dy] = [mm((nu.position?.x || 0) - (node.position?.x || 0)), mm((nu.position?.y || 0) - (node.position?.y || 0))];
-    if (!bij(dx, 0) || !bij(dy, 0)) {
+    if (!stil(dx) || !stil(dy)) {
       verschoven.set(sym.uuid, schuif(ruw, dx, dy));
       for (const p of takkenRuw(ruw, "property")) schuif(p, dx, dy);
       gewijzigd = true;
@@ -325,7 +330,7 @@ export function exporteerKicad(staat, diagramId) {
     const nu = d.nodes.find((n) => idVan(n) === idVan(node));
     if (!nu) continue;
     const [dx, dy] = [mm((nu.position?.x || 0) - (node.position?.x || 0)), mm((nu.position?.y || 0) - (node.position?.y || 0))];
-    if (bij(dx, 0) && bij(dy, 0)) continue;
+    if (stil(dx) && stil(dy)) continue;
     const m = middenVan(od, toen.elements, node);
     for (const l of labels) {
       const at = takRuw(l, "at");

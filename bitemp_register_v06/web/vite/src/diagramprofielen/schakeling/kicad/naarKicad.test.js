@@ -260,3 +260,61 @@ test("een onderdeel uit KiCad draaien en spiegelen: opnieuw getekend uit de bron
   assert.equal(actie("draai-links").doe(st().elements[r4.id], { s: st(), diagramId: d0.id }), true);
   assert.equal(st().elements[r4.id].data.kicadStand.hoek, 90);
 });
+
+test("alles op raster bij een schema uit KiCad: de pootjes komen op het raster, labels blijven op de lijn van hun pootje", () => {
+  const model = importeer();
+  const [d0] = Object.values(model.diagrams);
+  const store = createDiagramStore();
+  store.getState().laadModel({ diagramTypeId: "schakeling", elements: model.elements, diagrams: model.diagrams, actiefDiagramId: d0.id });
+  const st = () => store.getState();
+  const lijst = leden(st().elements);
+  // Wat het canvas doet bij "alles op raster": de hoek van elk voorkomen (geen pootjes) op 10 px.
+  const r = (v) => Math.round(v / 10) * 10;
+  const d = st().diagrams[d0.id];
+  const los = d.nodes.filter((n) => !st().elements[n.elementId]?.data?.randVan);
+  store.getState().patchDiagrammen({ zet: { [d0.id]: { ...d, nodes: d.nodes.map((n) => (los.includes(n) ? { ...n, position: { x: r(n.position.x), y: r(n.position.y) } } : n)) } } });
+  dt.hooks.naVerplaatsen(los.map((n) => ({ nodeId: n.nodeId ?? n.elementId, elementId: n.elementId })), { s: st(), diagramId: d0.id });
+  const na = st().diagrams[d0.id];
+  // Elk pootje van een onderdeel ligt op het raster (het voorbeeld heeft symbolen op 1,27 mm).
+  for (const n of na.nodes) {
+    const el = st().elements[n.elementId];
+    const gastheer = el?.elementType === "pootje" && na.nodes.find((k) => k.elementId === el.data.randVan);
+    if (!gastheer || !st().elements[gastheer.elementId].data?.bibliotheek) continue;
+    const [x, y] = [n.position.x + gastheer.position.x + 3, n.position.y + gastheer.position.y + 3];
+    assert.ok(Math.abs(x - r(x)) < 0.11 && Math.abs(y - r(y)) < 0.11, `${st().elements[gastheer.elementId].naam}:${el.data.nummer} op (${x}, ${y})`);
+  }
+  assert.deepEqual(leden(st().elements), lijst, "de schakeling blijft");
+  // Naar KiCad en terug: dezelfde netlijst (KiCad verbindt alleen wat op 0,0001 mm samenvalt).
+  const uit = exporteerKicad(st(), d0.id);
+  assert.deepEqual(uit.diagnostiek.filter((x) => x.niveau === "fout"), [], JSON.stringify(uit.diagnostiek));
+  assert.deepEqual(leden(importeer(uit.tekst).elements), lijst);
+});
+
+test("een schema als kopie naast zichzelf: de pootjes blijven aan hun onderdeel, en de kopie gaat ook terug naar KiCad", async () => {
+  const { hernoemBotsendeIds } = await import("../../../diagramcore/model/hernoemBotsendeIds.js");
+  const model = importeer();
+  // Het schema staat al in het model; dezelfde import komt ernaast (alle id's botsen).
+  const kopie = hernoemBotsendeIds(importeer(), model, "T");
+  const r4 = Object.values(kopie.elements).find((e) => e.naam === "R4");
+  assert.ok(r4.id.startsWith("impT_"), "hernoemd");
+  // Elk pootje wijst naar zijn hernoemde onderdeel, en staat daar op het diagram bij.
+  const [dk] = Object.values(kopie.diagrams);
+  for (const p of Object.values(kopie.elements).filter((e) => e.elementType === "pootje")) {
+    assert.ok(kopie.elements[p.data.randVan], `${p.id}: de gastheer ${p.data.randVan} bestaat`);
+    assert.ok(!model.elements[p.data.randVan] || p.data.randVan === p.id, "niet meer de gastheer van het eerste schema");
+  }
+  for (const [cid, v] of Object.entries(dk.connectorVoorkomens)) {
+    assert.ok(kopie.elements[cid], "het paar hoort bij een hernoemde draad");
+    assert.ok(dk.nodes.some((n) => (n.nodeId ?? n.elementId) === v.bronNodeId), `bron ${v.bronNodeId} staat op het diagram`);
+    assert.ok(dk.nodes.some((n) => (n.nodeId ?? n.elementId) === v.doelNodeId), `doel ${v.doelNodeId} staat op het diagram`);
+  }
+  // De subschakeling klikt door naar het hernoemde blad, en het bronbestand hoort bij het hernoemde diagram.
+  const bron = bronVanDiagram(kopie.elements, dk.id);
+  assert.ok(bron, "het bronbestand wijst naar het hernoemde diagram");
+  assert.deepEqual(leden(kopie.elements), leden(model.elements), "dezelfde schakeling");
+  // De kopie exporteren: ongewijzigd komt het bestand letterlijk terug (er wordt niets weggehaald).
+  const samen = { elements: { ...model.elements, ...kopie.elements }, diagrams: { ...model.diagrams, ...kopie.diagrams } };
+  const uit = exporteerKicad(samen, dk.id);
+  assert.equal(uit.gewijzigd, false);
+  assert.equal(uit.tekst, VOORBEELD_HOOFD);
+});

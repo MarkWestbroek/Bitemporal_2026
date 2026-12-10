@@ -380,9 +380,33 @@ function legNetOpDiagram(net, d, elements, nodeId = "", { puntVast = false, punt
   // Een geïmporteerd punt (een label of symbool uit KiCad) blijft precies waar het stond.
   const hoekOpRaster = opRaster(vk.position?.x || 0) === (vk.position?.x || 0) && opRaster(vk.position?.y || 0) === (vk.position?.y || 0);
   const midden = { x: (vk.position?.x || 0) + m.w / 2, y: (vk.position?.y || 0) + m.h / 2 };
-  let punt = hoekOpRaster ? { x: opRaster(midden.x), y: opRaster(midden.y) } : midden;
+  // Twee punten van verschillende netten die in KiCad vlak naast elkaar lagen (minder dan een
+  // rasterstap) mogen niet op hetzelfde rasterpunt belanden: dat is een kortsluiting. Dan het
+  // dichtstbijzijnde rasterpunt dat nog vrij is.
+  const bezetDoorAnder = (p) =>
+    d.nodes.some((n) => {
+      const ander = elements[n.elementId];
+      if (n === vk || !isNet(ander) || ander.id === net.id) return false;
+      const c = middenVanNet(n, ander.elementType);
+      return opRaster(c.x) === p.x && opRaster(c.y) === p.y;
+    });
+  const opVrijRaster = (c) => {
+    const [x0, y0] = [Math.floor(c.x / RASTER) * RASTER, Math.floor(c.y / RASTER) * RASTER];
+    const kandidaten = [[x0, y0], [x0 + RASTER, y0], [x0, y0 + RASTER], [x0 + RASTER, y0 + RASTER]].map(([x, y]) => ({ x, y })).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y));
+    return kandidaten.find((p) => !bezetDoorAnder(p)) || kandidaten[0];
+  };
+  let punt = hoekOpRaster ? opVrijRaster(midden) : midden;
   /** @type {Record<string, {x: number, y: number}[]>} */
   const knikken = {};
+  // Een label of symbool aan één pootje dat zelf verplaatst is en bijna op de lijn van dat pootje
+  // ligt (hooguit een rasterstap ernaast), komt er precies op: dan is de draad recht. Het canvas
+  // rondt de hoek van het voorkomen af, het pootje heeft zijn eigen plek; zonder dit loopt elk
+  // label na "alles op raster" een stapje uit de pas.
+  if (puntVast && draden.length === 1) {
+    const pen = draden[0].pen;
+    if (Math.abs(punt.y - pen.y) <= RASTER && Math.abs(punt.x - pen.x) > RASTER) punt = { x: punt.x, y: pen.y };
+    else if (Math.abs(punt.x - pen.x) <= RASTER && Math.abs(punt.y - pen.y) > RASTER) punt = { x: pen.x, y: punt.y };
+  }
   const veld = veldVoor(d, elements, net.id, [punt, ...draden.map((x) => x.pen)], negeer);
   const pennen = draden.map((x) => ({ punt: x.pen, richting: x.richting }));
   if (net.elementType === "net" && draden.length === 2 && !puntVast) {
@@ -506,6 +530,33 @@ export function legDraden(elementIds, { elements, diagrams }, diagramId, { nodeI
     d = legNetOpDiagram(net, d, elements, vkId, { puntVast, puntVrij, negeer }) || d;
   });
   return d === oorspronkelijk ? null : { zet: {}, wis: [], diagrammen: { [d.id]: d } };
+}
+
+/**
+ * Zet verplaatste onderdelen met hun **pootjes** op het raster. Het canvas zet de hoek van een
+ * onderdeel op het raster; bij een symbool uit KiCad liggen de pootjes dan nog ernaast (de hoek
+ * van het vlak is geen rasterpunt van het symbool), en krijgt elke draad een knikje. Het onderdeel
+ * schuift daarom het kleine stukje op waarmee zijn eerste pootje op een rasterpunt komt; de
+ * pootjes van één symbool liggen onderling op het raster van 1,27 mm, dus dan liggen ze er
+ * allemaal op.
+ * @param {string[]} elementIds - de verplaatste elementen (alleen onderdelen tellen)
+ * @returns {null|{zet: {}, wis: string[], diagrammen: Record<string, any>}}
+ */
+export function pootjesOpRaster(elementIds, { elements, diagrams }, diagramId) {
+  const d = diagramId ? diagrams[diagramId] : null;
+  if (!d) return null;
+  const schuif = new Map();
+  for (const id of elementIds) {
+    const gastheer = d.nodes.find((n) => n.elementId === id);
+    const pen = gastheer && d.nodes.find((n) => isPootje(elements[n.elementId]) && elements[n.elementId].data?.randVan === id);
+    if (!pen) continue;
+    const c = { x: (gastheer.position?.x || 0) + (pen.position?.x || 0) + (pen.size?.width ?? POOTJE_MAAT) / 2, y: (gastheer.position?.y || 0) + (pen.position?.y || 0) + (pen.size?.height ?? POOTJE_MAAT) / 2 };
+    const [dx, dy] = [opRaster(c.x) - c.x, opRaster(c.y) - c.y];
+    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) schuif.set(id, { dx, dy });
+  }
+  if (!schuif.size) return null;
+  const rond = (v) => Math.round(v * 10) / 10;
+  return { zet: {}, wis: [], diagrammen: { [d.id]: { ...d, nodes: d.nodes.map((n) => (schuif.has(n.elementId) ? { ...n, position: { x: rond((n.position?.x || 0) + schuif.get(n.elementId).dx), y: rond((n.position?.y || 0) + schuif.get(n.elementId).dy) } } : n)) } } };
 }
 
 /**
