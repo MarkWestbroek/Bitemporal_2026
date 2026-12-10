@@ -22,7 +22,7 @@ import { NOTITIE, BOUNDARY, notitielijn } from "../uml2Basis.js";
 import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, labelErbij, metLeggen, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -111,11 +111,11 @@ export const elementTypes = [
     // Draaien en spiegelen (stap C): een handeling op de selectie, in het rechtsklikmenu en met een
     // toets (motor: ElementType.acties). Werkt op een onderdeel dat in de Studio is geplaatst.
     acties: [
-      { id: "draai-rechts", label: "Kwartslag rechts", shortcut: "R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: 1 }, s, diagramId)) },
-      { id: "draai-links", label: "Kwartslag links", shortcut: "Shift+R", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
-      { id: "spiegel", label: "Spiegelen", shortcut: "X", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
+      { id: "draai-rechts", label: "Kwartslag rechts", shortcut: "R", omschrijving: "Draait het onderdeel een kwartslag met de klok mee om zijn midden; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: 1 }, s, diagramId)) },
+      { id: "draai-links", label: "Kwartslag links", shortcut: "Shift+R", omschrijving: "Draait het onderdeel een kwartslag tegen de klok in om zijn midden; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
+      { id: "spiegel", label: "Spiegelen", shortcut: "X", omschrijving: "Spiegelt het onderdeel links-rechts; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
-      { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
     ],
     hooks: {
       naPlaatsen: plaatsOnderdeel,
@@ -205,8 +205,8 @@ export const elementTypes = [
     // diagram, het benoemde aansluitpunt van KiCad) en de draden opnieuw leggen. Aarde en voeding
     // erven ze: daar is het label een tweede symbool.
     acties: [
-      { id: "label", label: "Label erbij (zelfde net)", shortcut: "L", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
-      { id: "leg-opnieuw", label: "Draden opnieuw leggen", doe: (el, { s, diagramId, nodeId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId, nodeId)) },
+      { id: "label", label: "Label erbij (zelfde net)", shortcut: "L", omschrijving: "Zet hetzelfde net nog een keer op het diagram als label met de naam van het net, zodat je er elders op kunt aansluiten zonder een lange draad. Een naamloos net krijgt een naam (N1, N2).", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden van dit net opnieuw: haaks, om onderdelen heen; het punt van het net mag naar de eerste aftakking verhuizen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId, nodeId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId, nodeId)) },
     ],
     hooks: { valideer: controleerNet },
   },
@@ -294,6 +294,8 @@ export const elementTypes = [
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.6.1 (10-12): "Draden opnieuw leggen (heel diagram)" is een handeling van het diagramtype
+  // (`acties`), dus ook voor de assistent en de MCP; elke handeling heeft een omschrijving.
   // 1.6.0 (10-12): naar KiCad gaat ook wat hier getekend is: onderdelen (eigen symbolen, in hun
   // stand), aarde, voeding en labels, en een heel schema dat niet uit KiCad komt.
   // 1.5.0 (09-12): rondreis met KiCad, eerste stap. Een geïmporteerd blad bewaart zijn bestand
@@ -306,7 +308,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.6.0",
+  versie: "1.6.1",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -335,6 +337,16 @@ export const schakelingDiagramType = {
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },
   ],
   layouts: [],
+  // Handelingen op het hele diagram: in het menu Schakeling, in het rechtsklikmenu van het lege
+  // canvas, en aan te roepen door de assistent en de MCP.
+  acties: [
+    {
+      id: "leg-alle-draden",
+      label: "Draden opnieuw leggen (heel diagram)",
+      omschrijving: "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
+      doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
+    },
+  ],
   hooks: {
     /**
      * Knopen zijn verplaatst op het canvas: de draden van de geraakte netten leggen zich opnieuw

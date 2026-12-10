@@ -291,7 +291,9 @@ test("handelingen draaien zonder canvas: elke `doe` van Schakeling op de voorbee
   const diagramId = Object.keys(diagrams)[0];
   // De hook naVerplaatsen (na `posities` of een opstelling) draait net zo zonder canvas.
   const { voerNaVerplaatsenUit } = await import("../../web/vite/src/diagramcore/types/handelingen.js");
-  const knoop = diagrams[diagramId].nodes.find((n) => overzicht[0].typen.includes(elements[n.elementId]?.elementType));
+  // Een knoop van een type met een eigen handeling (de eerste handeling kan er een op het diagram zijn).
+  const metTypen = overzicht.find((h) => !h.diagram);
+  const knoop = diagrams[diagramId].nodes.find((n) => metTypen.typen.includes(elements[n.elementId]?.elementType));
   const verschoven = { ...diagrams, [diagramId]: { ...diagrams[diagramId], nodes: diagrams[diagramId].nodes.map((n) => (n === knoop ? { ...n, position: { x: n.position.x + 40, y: n.position.y + 20 } } : n)) } };
   const naVerplaatsen = voerNaVerplaatsenUit(d, { elements, diagrams: verschoven, diagramId, voorkomens: [{ nodeId: knoop.nodeId || knoop.elementId, elementId: knoop.elementId }] });
   assert.equal(naVerplaatsen.fout, undefined, `naVerplaatsen: ${naVerplaatsen.fout}`);
