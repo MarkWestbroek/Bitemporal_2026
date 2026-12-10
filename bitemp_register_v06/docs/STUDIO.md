@@ -1761,6 +1761,13 @@ fase 2 een **bewerkbare sandbox**:
     (ook de losplek van een nieuw element aan het eind van een lijn). Het nieuwe
     element komt met zijn midden op dat punt, gerekend met de ondergrens van zijn
     vorm (`diagramcore/canvas/plaatsMaat.js`);
+  - hook `neerzettenAls` op een elementtype (10-12) — een element van dat type uit de boom
+    op het canvas laten vallen zet niet het element zelf neer, maar een **nieuw** element dat
+    de hook beschrijft (`{elementType, data?, naam?}`, of null = gewoon plaatsen). Het nieuwe
+    element gaat de weg van een knop in de taakbalk (`maakElement`, `naPlaatsen`), in één
+    undo-stap, met zijn midden op de losplek (`zetNeerAls` in `maakDiagramActiviteit.jsx`).
+    Schakeling 1.9.0: een onderdeeldefinitie (NE555) uit de map Bibliotheek wordt een onderdeel
+    dat ernaar verwijst, met symbool en pootjes;
   - `ElementType.vanDiagram: "nietMetLijnen"` — Delete laat het voorkomen staan
     zolang er lijnen aan hangen, met een melding;
   - `DiagramType.lijnTekenen: "hoeken"` — klik op een aansluitpunt begint een lijn,

@@ -23,7 +23,7 @@ import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
-import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie } from "./bibliotheek/definitie.js";
+import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie } from "./bibliotheek/definitie.js";
 import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderdeelTegenDefinitie } from "./bibliotheek/bijwerken.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
 
@@ -362,14 +362,25 @@ export const elementTypes = [
       { key: "versie", label: "versie", datatype: "string" },
     ],
     compartments: [{ id: POOTJES_COMPARTIMENT, label: "pootjes", fieldType: POOTJE_VELDTYPE }],
-    hooks: { valideer: controleerDefinitie },
+    hooks: {
+      valideer: controleerDefinitie,
+      // Uit de boom op een schakeling slepen = een onderdeel plaatsen dat naar deze definitie
+      // verwijst (kiezen bij plaatsen, 1.9.0); de definitie zelf komt niet op de schakeling.
+      neerzettenAls: (def, { diagramTypeId }) => (diagramTypeId && diagramTypeId !== SCHAKELING_ID ? null : onderdeelVoorDefinitie(def, { soorten: ONDERDEEL_SOORTEN })),
+    },
   },
 ];
+
+/** De elementtypen die een onderdeel zijn: "onderdeel" en zijn soorten (weerstand, ic, …). */
+const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderdeel" || et.erft === "onderdeel").map((et) => et.id));
 
 /** @type {import("../../diagramcore/types/schema.js").DiagramType} */
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.9.0 (10-12): kiezen bij plaatsen. Een onderdeeldefinitie uit de boom op de schakeling slepen
+  // plaatst een onderdeel dat ernaar verwijst (M3-hook neerzettenAls), van de soort uit de
+  // definitie, met symbool en pootjes.
   // 1.8.0 (10-12): de bibliotheek van onderdeeldefinities (bibliotheek/): elementtype
   // `onderdeeldefinitie`, eigenschap `definitie` op het onderdeel, de handeling "Bijwerken uit de
   // bibliotheek" (onderdeel en heel diagram); een onderdeel met een definitie krijgt daaruit zijn
@@ -394,7 +405,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.8.0",
+  versie: "1.9.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

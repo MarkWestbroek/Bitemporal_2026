@@ -82,7 +82,7 @@ licentiebestanden mee). Besluit: **inlezen uit de installatie van de gebruiker, 
 meeleveren.** Er staat dus geen inhoud uit KiCad in de repo; de tests gebruiken eigen symbolen in
 het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Mark).
 
-## In de Studio (profiel 1.8.0)
+## In de Studio (profiel 1.8.0, kiezen bij plaatsen 1.9.0)
 
 1. **Schakeling → Importeer onderdelen uit KiCad (.kicad_sym, .kicad_sch)…** Kies een of meer
    bibliotheken uit je eigen installatie (`C:\Program Files\KiCad\10.0\share\kicad\symbols\`) of
@@ -93,8 +93,15 @@ het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Ma
    komen in de projectboom in de map **Bibliotheek** (in de wortel), met een submap per
    KiCad-bibliotheek: Bibliotheek/Timer, Bibliotheek/Custom (`mappen.js`). Bestaande mappen met
    die naam worden hergebruikt; een definitie die al ergens staat blijft daar.
-2. **Kies de definitie** bij een onderdeel: eigenschap *definitie (bibliotheek)* in de inspector
-   (element-verwijzing, alleen `onderdeeldefinitie`). De controle meldt dan dat bijwerken nog moet.
+2. **Sleep een definitie uit de boom op de schakeling** (1.9.0): er komt een nieuw onderdeel dat
+   ernaar verwijst, met symbool en pootjes, de volgende vrije naam (U3) en als waarde de naam van
+   de definitie. De soort komt uit `onderdeeltype` (opamp, regelaar, …; anders *onderdeel*).
+   De definitie zelf komt niet op de schakeling. Eén undo-stap. Dit gaat via de M3-hook
+   `neerzettenAls` op het elementtype (`onderdeelVoorDefinitie` in `definitie.js`): de motor maakt
+   het nieuwe element en laat `naPlaatsen` het afmaken, zoals bij een knop in de taakbalk.
+   Of **kies de definitie** bij een onderdeel dat er al staat: eigenschap *definitie (bibliotheek)*
+   in de inspector (element-verwijzing, alleen `onderdeeldefinitie`). De controle meldt dan dat
+   bijwerken nog moet.
 3. **Bijwerken uit de bibliotheek** (rechtsklikmenu van het onderdeel, of *Alles bijwerken uit de
    bibliotheek* voor het hele diagram; ook voor de assistent en de MCP) maakt pootjes en symbool
    (`bijwerken.js`). Een pootje wordt teruggevonden op de uuid van zijn veld en houdt zijn id en
@@ -103,7 +110,7 @@ het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Ma
    gemeld (niet stil weghalen). Het midden van het symbool blijft waar het was; de draden leggen
    zich opnieuw. Eén undo-stap.
 
-Kiezen en bijwerken zijn twee stappen omdat een handeling alleen de store raakt (geen dialoog:
+Bij een onderdeel dat er al staat zijn kiezen en bijwerken twee stappen, omdat een handeling alleen de store raakt (geen dialoog:
 de assistent en de MCP draaien haar zonder browser) en de motor geen hook kent op het wijzigen
 van een eigenschap.
 
@@ -121,14 +128,17 @@ uit KiCad zonder `data.stand` draait nog steeds via `kicad/draaiKicad.js`.
   §13): de verwijzing wordt dan `<projectId>::<profielId>::<elementId>` (alleen `definitieId()`
   aanpassen), de controle loopt op de index (versie en stempel als indexvelden), en `isBij()`
   vergelijkt versies zodra de versie gepind is (fase 4); tot dan de stempel.
-- Een definitie **kiezen bij het plaatsen** (nu: plaatsen, dan in de inspector kiezen en
-  bijwerken), en een eigen zoekvenster dat ook de gekozen map van de installatie onthoudt.
+- Kiezen bij plaatsen kan nu door te slepen uit de boom; nog niet vanuit de taakbalk (een zoekbare
+  lijst bij de knop *Onderdeel*), en niet vanuit de assistent of de MCP (die plaatsen geen
+  pootjes, zie de README van het profiel). Een eigen zoekvenster dat ook de gekozen map van de
+  installatie onthoudt.
 - Verborgen voedingspootjes (KiCad) krijgen nog geen pootje; in KiCad hangen ze aan het globale
   net met hun naam.
 - Meerdelige onderdelen (stap 6), footprint (stap 7).
 - De import (`naarCoreModel.js`, M2-ELECTRONICA) laat een onderdeel met `data.bibliotheek` naar
   de definitie met hetzelfde lib_id verwijzen; de export gebruikt `symboolVoorOnderdeel`.
-- `onderdeeltype` van de definitie zet nog niet het elementtype van een geplaatst onderdeel.
+- `onderdeeltype` zet het elementtype bij slepen uit de boom (1.9.0), niet als je de definitie
+  later in de inspector kiest of bijwerkt.
 
 Tests: `definitie.test.js`, `leesKicadSym.test.js`, `bijwerken.test.js`, `importeer.test.js`,
 `mappen.test.js`, en

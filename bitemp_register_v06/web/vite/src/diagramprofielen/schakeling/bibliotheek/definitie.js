@@ -42,6 +42,31 @@ export const KANTEN = ["links", "rechts", "boven", "onder"];
  * @param {any} waarde
  * @returns {string|null}
  */
+/** Het profiel waarin de definities wonen (de verwijzing `data.definitie` noemt het). */
+export const PROFIEL_ID = "schakeling05";
+
+/**
+ * Wat er komt als je een definitie uit de boom op een schakeling zet (M3-hook `neerzettenAls`):
+ * een onderdeel van de soort uit `onderdeeltype` (anders "onderdeel") dat naar de definitie
+ * verwijst, met de naam van de definitie als waarde (NE555) en zijn lib_id en footprint. De hook
+ * `naPlaatsen` geeft het daarna symbool, pootjes en de volgende vrije naam (U3).
+ * @param {any} def - de onderdeeldefinitie
+ * @param {{soorten: Set<string>|string[]}} opties - de elementtypen die een onderdeel zijn
+ * @returns {{elementType: string, data: object} | null}
+ */
+export function onderdeelVoorDefinitie(def, { soorten }) {
+  if (def?.elementType !== DEFINITIE_TYPE) return null;
+  const set = soorten instanceof Set ? soorten : new Set(soorten || []);
+  const d = def.data || {};
+  const elementType = set.has(d.onderdeeltype) ? d.onderdeeltype : "onderdeel";
+  const data = { definitie: { profielId: PROFIEL_ID, elementId: def.id } };
+  if (def.naam) data.waarde = def.naam;
+  if (d.bibliotheek) data.bibliotheek = d.bibliotheek;
+  if (d.footprint) data.footprint = d.footprint;
+  if (d.datasheet) data.datasheet = d.datasheet;
+  return { elementType, data };
+}
+
 export function definitieId(waarde) {
   if (!waarde) return null;
   if (typeof waarde === "string") return waarde;

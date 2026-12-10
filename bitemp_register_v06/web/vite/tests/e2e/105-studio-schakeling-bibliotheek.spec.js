@@ -1,4 +1,4 @@
-// Studio — profiel Schakeling 1.8.0 (10-12): de bibliotheek van onderdeeldefinities. Een symbool
+// Studio — profiel Schakeling 1.8.0/1.9.0 (10-12): de bibliotheek van onderdeeldefinities. Een symbool
 // uit een KiCad-bibliotheek komt via het menu Schakeling als definitie in het model (zoekbare
 // keuze); een geplaatste chip die naar die definitie verwijst krijgt met "Bijwerken uit de
 // bibliotheek" (rechtsklikmenu) de pootjes en het symbool ervan, in één stap.
@@ -81,4 +81,24 @@ test("onderdelen uit KiCad importeren en een chip bijwerken uit de bibliotheek",
   // De pootjesnamen staan in het symbool op het canvas.
   await expect(page.locator('.react-flow__node[data-id="U1"]')).toContainText("TRIG");
   expect(await winkel(`return store.getState().elements.U1.data.definitieVersie;`)).toBe(1);
+
+  // Kiezen bij plaatsen (1.9.0): de definitie uit de boom op een lege plek van de schakeling laten
+  // vallen geeft een nieuw onderdeel dat ernaar verwijst, met zes pootjes; de definitie zelf komt
+  // niet op het diagram. Eén stap terug te draaien.
+  const voor = await winkel("return store.temporal.getState().pastStates.length;");
+  const vlak = await page.locator(".react-flow").first().boundingBox();
+  await page.evaluate(({ x, y }) => {
+    const dt = new DataTransfer();
+    dt.setData("application/studio05-element-ref", JSON.stringify({ profielId: "schakeling05", elementId: "kicad_Proef_TIMER6" }));
+    const doel = document.elementFromPoint(x, y);
+    for (const type of ["dragover", "drop"]) doel.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+  }, { x: vlak.x + vlak.width - 160, y: vlak.y + vlak.height - 140 });
+  const nieuw = await winkel(`const s = store.getState(); const u = Object.values(s.elements).find((e) => e.id !== "U1" && e.data?.definitie?.elementId === "kicad_Proef_TIMER6"); if (!u) return null;
+    const pootjes = Object.values(s.elements).filter((e) => e.data?.randVan === u.id).map((e) => e.naam).sort().join(" ");
+    const op = new Set(s.diagrams.d_b.nodes.map((n) => n.elementId));
+    return { id: u.id, naam: u.naam, waarde: u.data.waarde, pootjes, op: op.has(u.id), defOp: op.has("kicad_Proef_TIMER6") };`);
+  expect(nieuw).toMatchObject({ waarde: "TIMER6", pootjes: "GND OUT RST THR TRIG VCC", op: true, defOp: false });
+  expect(nieuw.naam).toMatch(/^U\d+$/);
+  await expect(page.locator(`.react-flow__node[data-id="${nieuw.id}"]`)).toContainText("TRIG");
+  expect(await winkel("return store.temporal.getState().pastStates.length;")).toBe(voor + 1);
 });

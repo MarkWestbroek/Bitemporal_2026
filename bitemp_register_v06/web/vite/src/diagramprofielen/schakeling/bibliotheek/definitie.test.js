@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  onderdeelVoorDefinitie,
   DEFINITIE_TYPE,
   definitieId,
   pootjesVan,
@@ -160,4 +161,18 @@ test("pootjesUitDefinitie: id zoals plaats.js, binding via de uuid van het veld"
   const p = pootjesUitDefinitie(definitie(NE555), "U1");
   assert.equal(p.length, 8);
   assert.deepEqual(p[1], { id: "U1_p2", naam: "TRIG", elementType: "pootje", compartimenten: [], data: { randVan: "U1", nummer: "2", soort: "ingang", definitieVeld: "u2" } });
+});
+
+test("onderdeelVoorDefinitie: een definitie uit de boom wordt een onderdeel dat ernaar verwijst", () => {
+  const soorten = new Set(["onderdeel", "ic", "opamp"]);
+  const def = { id: "kicad_Timer_NE555P", elementType: "onderdeeldefinitie", naam: "NE555P", data: { onderdeeltype: "ic", bibliotheek: "Timer:NE555P", footprint: "Package_DIP:DIP-8_W7.62mm" } };
+  assert.deepEqual(onderdeelVoorDefinitie(def, { soorten }), {
+    elementType: "ic",
+    data: { definitie: { profielId: "schakeling05", elementId: "kicad_Timer_NE555P" }, waarde: "NE555P", bibliotheek: "Timer:NE555P", footprint: "Package_DIP:DIP-8_W7.62mm" },
+  });
+  // Een soort die geen elementtype is, of geen soort: een gewoon onderdeel.
+  assert.equal(onderdeelVoorDefinitie({ ...def, data: { onderdeeltype: "raket" } }, { soorten }).elementType, "onderdeel");
+  assert.equal(onderdeelVoorDefinitie({ ...def, data: {} }, { soorten }).elementType, "onderdeel");
+  // Iets anders dan een definitie brengt niets voort.
+  assert.equal(onderdeelVoorDefinitie({ id: "U1", elementType: "ic" }, { soorten }), null);
 });

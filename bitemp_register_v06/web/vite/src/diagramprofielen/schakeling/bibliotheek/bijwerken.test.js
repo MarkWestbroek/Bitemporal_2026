@@ -139,5 +139,10 @@ test("descriptor: elementtype onderdeeldefinitie niet in het palet, handelingen 
   assert.ok(onderdeel?.acties?.some((a) => a.id === "bijwerken-uit-bibliotheek"));
   assert.ok(onderdeel?.properties?.some((p) => p.key === "definitie" && p.datatype === "element-verwijzing"));
   assert.ok(schakelingDiagramType.acties?.some((a) => a.id === "bijwerken-uit-bibliotheek"));
-  assert.equal(schakelingDiagramType.versie, "1.8.0");
+  assert.equal(schakelingDiagramType.versie, "1.9.0");
+  // Kiezen bij plaatsen: een definitie op een schakeling wordt een onderdeel van zijn soort.
+  const spec = def.hooks.neerzettenAls({ id: "d", elementType: DEFINITIE_TYPE, naam: "NE555", data: { onderdeeltype: "ic" } }, { diagramTypeId: "schakeling" });
+  assert.equal(spec.elementType, "ic");
+  assert.equal(spec.data.definitie.elementId, "d");
+  assert.equal(def.hooks.neerzettenAls({ id: "d", elementType: DEFINITIE_TYPE }, { diagramTypeId: "iets-anders" }), null);
 });

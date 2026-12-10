@@ -234,7 +234,9 @@ soort, functie, plek), symbool, datasheet, binnenkant. Een onderdeel verwijst er
 *definitie*) en krijgt met **Bijwerken uit de bibliotheek** zijn pootjes en symbool; een pootje
 houdt daarbij zijn draad. Definities komen uit KiCad via *Schakeling → Importeer onderdelen uit
 KiCad*: ingelezen uit de installatie of de schema's van de gebruiker, niet meegeleverd
-(licentie, besluit Mark 10-12). Zie `bibliotheek/README.md`.
+(licentie, besluit Mark 10-12). Ze staan in de projectboom in de map *Bibliotheek*; een
+definitie daaruit op de schakeling slepen plaatst een onderdeel dat ernaar verwijst (1.9.0,
+M3-hook `neerzettenAls`). Zie `bibliotheek/README.md`.
 
 ## Wat er nog niet is
 
