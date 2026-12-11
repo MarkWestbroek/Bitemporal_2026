@@ -468,3 +468,78 @@ test("een hier getekend diagram krijgt een schema met titelblok, en de export sc
   // Het titelblok zelf is geen onderdeel: de schakeling blijft dezelfde.
   assert.deepEqual(leden(terug.elements), leden(st().elements));
 });
+
+test("delen naar KiCad en terug: één symbool met eenheden, de referentie van de behuizing, en meehernoemen", async () => {
+  const { alsDeelVanNieuweBehuizing, opDiagram, plaatsVolgendDeel, hernoemDelen } = await import("../bibliotheek/delen.js");
+  const DEF = {
+    id: "d_poort", naam: "POORT2", elementType: "onderdeeldefinitie", data: { onderdeeltype: "ic", versie: "1", eenheden: 3 },
+    compartimenten: [{ compartmentType: "pootjes", velden: [
+      ["1", "A", "ingang", 1], ["2", "B", "ingang", 1], ["3", "Y", "uitgang", 1],
+      ["4", "A", "ingang", 2], ["5", "B", "ingang", 2], ["6", "Y", "uitgang", 2],
+      ["7", "GND", "voeding in", 3], ["14", "VCC", "voeding in", 3],
+    ].map(([nummer, naam, soort, eenheid]) => ({ naam, data: { uuid: `u${nummer}`, nummer, soort, eenheid } })) }],
+  };
+  const D = "d1";
+  let stand = { elements: { d_poort: DEF }, diagrams: { [D]: { id: D, naam: "Poorten", diagramType: "schakeling", nodes: [], edges: [] } } };
+  const pas = (w) => (stand = { elements: { ...stand.elements, ...w.zet }, diagrams: { ...stand.diagrams, ...w.diagrammen } });
+  const meer = alsDeelVanNieuweBehuizing({ id: "U", elementType: "ic", compartimenten: [], data: { definitie: { profielId: "schakeling05", elementId: "d_poort" }, waarde: "POORT2" } }, stand.elements);
+  pas(opDiagram(meer.deel, { x: 100, y: 100 }, stand, D, { [meer.behuizing.id]: meer.behuizing }));
+  pas(plaatsVolgendDeel(stand.elements.U, stand, D));
+  // Het voedingsdeel naast B (niet naast A: dan zou het op B vallen).
+  pas(plaatsVolgendDeel(Object.values(stand.elements).find((e) => e.data?.behuizing === meer.behuizing.id && e.data.eenheid === 2), stand, D));
+  const delen = Object.values(stand.elements).filter((e) => e.data?.behuizing === meer.behuizing.id).sort((a, b) => a.data.eenheid - b.data.eenheid);
+  assert.deepEqual(delen.map((e) => e.naam), ["U1A", "U1B", "U1C"]);
+  // Een draad van de uitgang van A naar een ingang van B.
+  const store = createDiagramStore();
+  store.getState().laadModel({ diagramTypeId: "schakeling", elements: stand.elements, diagrams: stand.diagrams, actiefDiagramId: D });
+  const conn = { id: "c1", naam: "", elementType: "draad", source: `${delen[0].id}_p3`, target: `${delen[1].id}_p4`, compartimenten: [], data: {} };
+  store.getState().addElement(conn);
+  dt.elementTypes.find((t) => t.id === "draad").hooks.naVerbinden(conn, { s: store.getState(), diagramId: D });
+  const st = () => store.getState();
+
+  const uit = exporteerKicad(st(), D);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  const boom = leesRuw(uit.tekst);
+  const lib = takkenRuw(takRuw(boom, "lib_symbols"), "symbol").find((s) => str(s[1]) === "Omnium:def_POORT2");
+  assert.deepEqual(takkenRuw(lib, "symbol").map((s) => str(s[1])), ["def_POORT2_1_1", "def_POORT2_2_1", "def_POORT2_3_1"], "per eenheid een tekening");
+  const geplaatst = takkenRuw(boom, "symbol").filter((s) => str(takRuw(s, "lib_id")?.[1]) === "Omnium:def_POORT2");
+  assert.deepEqual(geplaatst.map((s) => str(takRuw(s, "unit")[1])).sort(), ["1", "2", "3"]);
+  for (const s of geplaatst) assert.equal(str(takkenRuw(s, "property").find((p) => str(p[1]) === "Reference")[2]), "U1", "de referentie van de behuizing");
+
+  // Terug: dezelfde delen aan dezelfde behuizing, en dezelfde schakeling.
+  const terug = kicadNaarCoreModel(leesKicad(uit.tekst, { bestandsnaam: uit.bestandsnaam }));
+  for (const d of delen) {
+    assert.equal(terug.elements[d.id]?.naam, d.naam);
+    assert.equal(terug.elements[d.id].data.behuizing, meer.behuizing.id, "de behuizing reist mee");
+  }
+  assert.equal(terug.elements[meer.behuizing.id]?.naam, "U1");
+  assert.deepEqual(leden(terug.elements), leden(st().elements));
+
+  // De behuizing hernoemen (zoals de hook naHernoemen): de delen en de export volgen.
+  const beh = { ...st().elements[meer.behuizing.id], naam: "U5" };
+  store.getState().patchElementen({ zet: { [beh.id]: beh, ...hernoemDelen(beh, { elements: { ...st().elements, [beh.id]: beh } }) }, wis: [] });
+  assert.equal(st().elements[delen[1].id].naam, "U5B");
+  const opnieuw = exporteerKicad(st(), D);
+  const refs = takkenRuw(leesRuw(opnieuw.tekst), "symbol").filter((s) => str(takRuw(s, "lib_id")?.[1]) === "Omnium:def_POORT2").map((s) => str(takkenRuw(s, "property").find((p) => str(p[1]) === "Reference")[2]));
+  assert.deepEqual(refs, ["U5", "U5", "U5"]);
+});
+
+test("koppelen aan de bibliotheek: een geïmporteerd onderdeel verwijst op lib_id naar zijn definitie, ook in een gebruikt project", async () => {
+  const { koppelAanBibliotheek } = await import("./koppelBibliotheek.js");
+  const { stempel } = await import("../bibliotheek/definitie.js");
+  const model = importeer();
+  const r4 = Object.values(model.elements).find((e) => e.naam === "R4");
+  const ic1 = Object.values(model.elements).find((e) => e.naam === "IC1");
+  const defR = { id: "def_r", naam: "R", elementType: "onderdeeldefinitie", data: { bibliotheek: r4.data.bibliotheek, versie: "3" }, compartimenten: [] };
+  const defIc = { id: "def_ic", naam: "IC", elementType: "onderdeeldefinitie", data: { bibliotheek: ic1.data.bibliotheek, versie: "1" }, compartimenten: [] };
+  const uit = koppelAanBibliotheek(model, [{ projectId: null, elements: { def_r: defR } }, { projectId: "p-bieb", elements: { def_ic: defIc } }]);
+  assert.deepEqual(uit.elements[r4.id].data.definitie, { profielId: "schakeling05", elementId: "def_r" });
+  assert.equal(uit.elements[r4.id].data.definitieVersie, 3);
+  assert.equal(uit.elements[r4.id].data.definitieStempel, stempel(defR));
+  assert.deepEqual(uit.elements[ic1.id].data.definitie, { projectId: "p-bieb", profielId: "schakeling05", elementId: "def_ic" }, "uit een gebruikt project: met het project erbij");
+  assert.ok(uit.gekoppeld >= 2);
+  assert.ok(!uit.zonder.includes(r4.data.bibliotheek));
+  assert.equal(model.elements[r4.id].data.definitie, undefined, "het model zelf blijft ongewijzigd");
+  // De tekening blijft die uit KiCad.
+  assert.deepEqual(uit.elements[r4.id].data.symbool, r4.data.symbool);
+});

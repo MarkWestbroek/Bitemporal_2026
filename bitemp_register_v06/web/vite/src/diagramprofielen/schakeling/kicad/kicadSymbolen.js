@@ -81,21 +81,11 @@ export const bibliotheekIdVanDefinitie = (naam) => `Omnium:def_${String(naam || 
  *   met `Omnium:` ervoor (een eigen onderdeeldefinitie)
  * @param {any} symbool @param {string} letters - van de referentie (R, C, U)
  */
-export function bibliotheekSymbool(naam, symbool, letters) {
+export function bibliotheekSymbool(naam, symbool, letters, eenheden = null) {
   const volledig = naam.startsWith("Omnium:") ? naam : bibliotheekId(naam);
   naam = volledig.slice("Omnium:".length);
-  const vormen = symbool.vormen.map((v) => {
-    const vul = ["fill", ["type", VUL[v.vul] || "none"]];
-    if (v.soort === "lijn") return ["polyline", ["pts", ...v.punten.map((p) => xy("xy", p))], streek(), vul];
-    if (v.soort === "rechthoek") return ["rectangle", xy("start", v.a), xy("end", v.b), streek(), vul];
-    if (v.soort === "cirkel") return ["circle", xy("center", v.m), ["radius", g(v.r * MM)], streek(), vul];
-    return ["arc", xy("start", v.a), xy("mid", v.m), xy("end", v.b), streek(), vul];
-  });
-  const pennen = symbool.pennen.map(([pnaam, nummer, x, y, dx, dy, lengte]) => {
-    // De hoek van een pootje in KiCad wijst van het aansluitpunt naar het symbool, met y omhoog.
-    const hoek = Math.abs(dx) > 0.5 ? (dx > 0 ? 0 : 180) : dy > 0 ? 270 : 90;
-    return ["pin", "passive", "line", ["at", g(x * MM), g(-y * MM), String(hoek)], ["length", g(lengte * MM)], ["name", t(pnaam && pnaam !== nummer ? pnaam : "~"), lettertype()], ["number", t(nummer), lettertype()]];
-  });
+  const vormen = tekeningVan(symbool);
+  const pennen = pennenVan(symbool);
   return [
     "symbol",
     t(volledig),
@@ -109,10 +99,32 @@ export function bibliotheekSymbool(naam, symbool, letters) {
     ["property", t("Footprint"), t(""), ["at", "0", "0", "0"], verborgen()],
     ["property", t("Datasheet"), t(""), ["at", "0", "0", "0"], verborgen()],
     ["property", t("Description"), t(`${naam} (getekend in Omnium)`), ["at", "0", "0", "0"], verborgen()],
-    ["symbol", t(`${naam}_0_1`), ...vormen],
-    ["symbol", t(`${naam}_1_1`), ...pennen],
+    // Een onderdeel uit meer delen: per eenheid een eigen tekening met zijn pootjes.
+    ...(eenheden?.length
+      ? eenheden.map(({ eenheid, symbool: s }) => ["symbol", t(`${naam}_${eenheid}_1`), ...tekeningVan(s), ...pennenVan(s)])
+      : [["symbol", t(`${naam}_0_1`), ...vormen], ["symbol", t(`${naam}_1_1`), ...pennen]]),
     ["embedded_fonts", "no"],
   ];
+}
+
+/** De tekening van een symbool (`symbolen.js`) als lijsten van KiCad. */
+function tekeningVan(symbool) {
+  return symbool.vormen.map((v) => {
+    const vul = ["fill", ["type", VUL[v.vul] || "none"]];
+    if (v.soort === "lijn") return ["polyline", ["pts", ...v.punten.map((p) => xy("xy", p))], streek(), vul];
+    if (v.soort === "rechthoek") return ["rectangle", xy("start", v.a), xy("end", v.b), streek(), vul];
+    if (v.soort === "cirkel") return ["circle", xy("center", v.m), ["radius", g(v.r * MM)], streek(), vul];
+    return ["arc", xy("start", v.a), xy("mid", v.m), xy("end", v.b), streek(), vul];
+  });
+}
+
+/** De pootjes van een symbool (`symbolen.js`) als `pin`-lijsten van KiCad. */
+function pennenVan(symbool) {
+  return symbool.pennen.map(([pnaam, nummer, x, y, dx, dy, lengte]) => {
+    // De hoek van een pootje in KiCad wijst van het aansluitpunt naar het symbool, met y omhoog.
+    const hoek = Math.abs(dx) > 0.5 ? (dx > 0 ? 0 : 180) : dy > 0 ? 270 : 90;
+    return ["pin", "passive", "line", ["at", g(x * MM), g(-y * MM), String(hoek)], ["length", g(lengte * MM)], ["name", t(pnaam && pnaam !== nummer ? pnaam : "~"), lettertype()], ["number", t(nummer), lettertype()]];
+  });
 }
 
 /** Aarde of voeding als voedingssymbool van KiCad: het aansluitpunt in de oorsprong. */
@@ -175,7 +187,9 @@ export function standInKicad(symbool, stand = {}) {
  * Een geplaatst symbool (een onderdeel, of een aarde- of voedingssymbool).
  * @param {{libId: string, x: number, y: number, hoek?: number, spiegel?: string|null, uuid: string, referentie: string, waarde: string,
  *   velden?: {naam: string, x: number, y: number, uitlijning?: string}[], pennen: string[], omniumId?: string, project: string, pad: string,
- *   pinUuid: (nummer: string) => string, voeding?: boolean}} s - plekken in mm op het blad
+ *   pinUuid: (nummer: string) => string, voeding?: boolean, eenheid?: number}} s - plekken in mm op het blad;
+ *   `eenheid`: het deel van een onderdeel uit meer delen (1 = A); `stijl`: 2 = De Morgan;
+ *   `oudFormaat`: het bestand is van KiCad 8 of ouder (dan `convert` in plaats van `body_style`)
  */
 export function geplaatstSymbool(s) {
   const veld = (naam, tekst, plek, zichtbaar) => {
@@ -190,7 +204,9 @@ export function geplaatstSymbool(s) {
     ["lib_id", t(s.libId)],
     ["at", g(s.x), g(s.y), String(s.hoek || 0)],
     ...(s.spiegel ? [["mirror", s.spiegel]] : []),
-    ["unit", "1"],
+    ["unit", String(s.eenheid || 1)],
+    // De tweede tekenstijl (De Morgan): `body_style` sinds KiCad 9, daarvoor `convert`.
+    ...(s.stijl === 2 ? [[s.oudFormaat ? "convert" : "body_style", "2"]] : []),
     ["exclude_from_sim", "no"],
     ["in_bom", "yes"],
     ["on_board", "yes"],
@@ -201,7 +217,8 @@ export function geplaatstSymbool(s) {
     veld("Footprint", "", null, false),
     veld("Datasheet", "", null, false),
     ...(s.omniumId ? [veld("Omnium", s.omniumId, null, false)] : []),
+    ...(s.omniumBehuizing ? [veld("OmniumBehuizing", s.omniumBehuizing, null, false)] : []),
     ...s.pennen.map((nummer) => ["pin", t(nummer), ["uuid", t(s.pinUuid(nummer))]]),
-    ["instances", ["project", t(s.project), ["path", t(s.pad), ["reference", t(s.referentie)], ["unit", "1"]]]],
+    ["instances", ["project", t(s.project), ["path", t(s.pad), ["reference", t(s.referentie)], ["unit", String(s.eenheid || 1)]]]],
   ];
 }

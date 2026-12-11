@@ -39,7 +39,7 @@ import { netlijstVan } from "../controle.js";
 import { standUitLijst, zetStand, plekInStand } from "./draaiKicad.js";
 import { maakAfbeelding } from "./leesKicad.js";
 import { symboolVoor, tekenOnderdeel } from "../plaats.js";
-import { symboolVoorOnderdeel } from "../bibliotheek/definitie.js";
+import { symboolVoorOnderdeel, symboolVanDefinitie, eenhedenVan, isMeerdelig } from "../bibliotheek/definitie.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
 import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
 
@@ -329,14 +329,18 @@ export function exporteerKicad(staat, diagramId) {
       const p = eigenschap(sym, "Value");
       if (p) (p[2] = new Tekst(nu.data?.waarde || "")), (gewijzigd = true);
     }
-    if (nu.naam !== was.naam) {
-      if (was.data?.referentie) diagnostiek.push({ niveau: "waarschuwing", tekst: `${nu.naam}: de naam van een onderdeel met meer delen (${was.data.referentie}) wijzig je in KiCad; de export houdt ${was.naam}.` });
-      else {
-        const p = eigenschap(sym, "Reference");
-        if (p) p[2] = new Tekst(nu.naam);
-        for (const pr of takkenRuw(takRuw(sym, "instances"), "project")) for (const pad of takkenRuw(pr, "path")) if (takRuw(pad, "reference")) /** @type {any[]} */ (takRuw(pad, "reference"))[1] = new Tekst(nu.naam);
-        gewijzigd = true;
-      }
+    // De referentie: van de behuizing bij een deel (U1 voor U1A; hernoemen van de behuizing neemt
+    // de delen mee), anders de naam van het onderdeel.
+    const behuizingNu = nu.data?.behuizing ? elements[nu.data.behuizing] : null;
+    const refNu = behuizingNu ? behuizingNu.naam : was.data?.referentie ? null : nu.naam;
+    const refToen = was.data?.referentie || was.naam;
+    if (refNu && refNu !== refToen) {
+      const p = eigenschap(sym, "Reference");
+      if (p) p[2] = new Tekst(refNu);
+      for (const pr of takkenRuw(takRuw(sym, "instances"), "project")) for (const pad of takkenRuw(pr, "path")) if (takRuw(pad, "reference")) /** @type {any[]} */ (takRuw(pad, "reference"))[1] = new Tekst(refNu);
+      gewijzigd = true;
+    } else if (!refNu && nu.naam !== was.naam) {
+      diagnostiek.push({ niveau: "waarschuwing", tekst: `${nu.naam}: dit deel hangt aan geen behuizing; hernoem de behuizing (${was.data?.referentie}) om de naam in KiCad te veranderen.` });
     }
   }
 
@@ -430,7 +434,17 @@ export function exporteerKicad(staat, diagramId) {
         kanNiet.push(el.naam || el.elementType);
         continue;
       }
-      if (Number(definitie?.data?.eenheden) > 1) {
+      // De tweede tekenstijl (De Morgan): alleen met het echte KiCad-symbool, dat haar meedraagt.
+      // "demorgan" en 2 betekenen hetzelfde (afspraak ONDERDEELBIEB 11-12).
+      const wilDeMorgan = el.data?.stijl === "demorgan" || el.data?.stijl === 2 || el.data?.stijl === "2";
+      const deMorgan = wilDeMorgan && !!(uitDefinitie?.libId && uitDefinitie.kicadSymbool);
+      if (wilDeMorgan && !deMorgan) diagnostiek.push({ niveau: "waarschuwing", tekst: `${el.naam}: de De Morgan-vorm gaat alleen mee met een symbool uit een KiCad-bibliotheek; in de export staat de gewone vorm.` });
+      const versie = Number(str(takRuw(boom, "version")?.[1]) || 0);
+      const oudFormaat = versie > 0 && versie < 20241200;
+      // Een deel van een onderdeel uit meer delen (U1A): een KiCad-eenheid van de behuizing.
+      const eenheid = uitDefinitie?.eenheid || null;
+      const behuizing = el.data?.behuizing ? elements[el.data.behuizing] : null;
+      if (definitie && isMeerdelig(definitie) && !behuizing) {
         meerdelig.push(el.naam || el.elementType);
         continue;
       }
@@ -447,14 +461,16 @@ export function exporteerKicad(staat, diagramId) {
         const [vx, vy] = opBlad({ x: (node.position?.x || 0) + tk.x, y: (node.position?.y || 0) + tk.y });
         return { naam: tk.rol === "naam" ? "Reference" : "Value", x: vx, y: vy, uitlijning: tk.anker === "start" ? "left" : tk.anker === "end" ? "right" : "" };
       });
-      const referentie = el.naam || "U?";
+      const referentie = (behuizing ? behuizing.naam : el.naam) || "U?";
       const letters = /^[A-Za-z]+/.exec(referentie)?.[0] || "U";
       // Uit KiCad: het symbool zoals het in de bibliotheek stond. Een eigen definitie: getekend
       // zoals hier, onder zijn eigen naam. Anders het standaardsymbool van de soort.
       const echt = uitDefinitie?.libId && uitDefinitie.kicadSymbool ? uitDefinitie.libId : null;
       const libId = echt || (definitie ? bibliotheekIdVanDefinitie(definitie.naam) : bibliotheekId(el.elementType));
-      zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters)));
-      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
+      // Een eigen definitie uit meer delen: per eenheid haar eigen tekening.
+      const eenheden = definitie && isMeerdelig(definitie) ? eenhedenVan(definitie).map((n) => ({ eenheid: n, symbool: symboolVanDefinitie(definitie, n) })).filter((x) => x.symbool) : null;
+      zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters, eenheden)));
+      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
     } else if (el.elementType === "aarde" || el.elementType === "voeding") {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);
@@ -469,7 +485,7 @@ export function exporteerKicad(staat, diagramId) {
       erbijSymbolen.push(["label", T(el.naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${idVan(node)}`))]]);
     }
   }
-  if (meerdelig.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export, omdat het onderdeel uit meer delen bestaat (dat kan nog niet vanuit Omnium): ${meerdelig.join(", ")}.` });
+  if (meerdelig.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export: een deel van een onderdeel uit meer delen zonder behuizing: ${meerdelig.join(", ")}.` });
   if (kanNiet.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export, omdat er geen standaardsymbool bij hoort: ${kanNiet.join(", ")}.` });
   if (erbijSymbolen.length) {
     const voor = boom.findIndex((k) => Array.isArray(k) && k[0] === "sheet_instances");

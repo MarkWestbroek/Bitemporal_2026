@@ -8,6 +8,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: onderdelen uit meer delen naar KiCad en terug; importeren koppelt aan de bibliotheek** (11-12, Mark).
+  Een deel (U1A) gaat naar KiCad als eenheid van één symbool, met de referentie van zijn behuizing; een definitie uit
+  KiCad geeft het echte symbool met al zijn eenheden, een eigen definitie per deel haar eigen tekening. Hernoem je
+  de behuizing, dan volgen de delen ook in KiCad. Bij importeren krijgt een symbool uit meer delen één behuizing per
+  referentie, en verwijst elk onderdeel (of de behuizing) op lib_id naar zijn definitie in de bibliotheek, ook in een
+  gebruikt project; de tekening uit KiCad blijft. Getoetst met een 74LS00 uit de KiCad-bibliotheek (vijf delen) en
+  `kicad-cli`. Profiel 1.15.0.
+- **Schakeling: De Morgan-vorm van KiCad** (11-12, Mark). De lezer leest de tweede tekenstijl van een symbool
+  (`body_style 2`, in KiCad 8 `convert 2`); een geïmporteerd onderdeel in die vorm krijgt `data.stijl = "demorgan"`.
+  De export schrijft die stijl terug voor een onderdeel met een definitie uit een KiCad-bibliotheek. Een eigen
+  definitie in De Morgan-vorm volgt (sessie ONDERDEELBIEB).
 - **Schakeling: meerdelige onderdelen** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.14.0; velden afgesproken met
   M2-ELECTRONICA). Een behuizing (U1, op geen diagram) met delen (U1A, U1B) die de pootjes hebben; gedeelde pootjes
   (KiCad-eenheid 0) op elk deel; per deel een eigen tekening; *Volgend deel plaatsen*; de behuizing hernoemen hernoemt

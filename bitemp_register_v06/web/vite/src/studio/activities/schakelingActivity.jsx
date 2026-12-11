@@ -16,7 +16,8 @@ import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/
 import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
 import { bibliotheekPlan, binnenkantPlan, behuizingPlan, BIBLIOTHEEK_MAP } from "../../diagramprofielen/schakeling/bibliotheek/mappen.js";
 import { DEFINITIE_TYPE, zetDefinitieBron } from "../../diagramprofielen/schakeling/bibliotheek/definitie.js";
-import { elementVan } from "../projectContext.js";
+import { elementVan, standVan, gebruikteProjecten } from "../projectContext.js";
+import { koppelAanBibliotheek } from "../../diagramprofielen/schakeling/kicad/koppelBibliotheek.js";
 import { isStil } from "../sync/operaties.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
@@ -28,8 +29,20 @@ import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
  * `null` als de import hier al is afgehandeld of afgebroken.
  */
 async function importeerKicad(tekst, bestandsnaam) {
-  const model = kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam }));
+  const ruw = kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam }));
   const store = getProfieltype("schakeling05")?.useStore;
+  // Elk onderdeel met een definitie in de bibliotheek (dit project of een gebruikt project)
+  // verwijst daar meteen naar, op lib_id (kicad/koppelBibliotheek.js).
+  const bronnen = [
+    { projectId: null, elements: store?.getState().elements || {} },
+    ...gebruikteProjecten().map((p) => ({ projectId: p.id, elements: standVan(p.id, "schakeling05")?.elements || {} })),
+  ];
+  const koppeling = koppelAanBibliotheek(ruw, bronnen);
+  const model = { ...ruw, elements: koppeling.elements };
+  if (koppeling.gekoppeld || koppeling.zonder.length) {
+    const tekstje = `${koppeling.gekoppeld} onderdeel/onderdelen verwijzen naar hun definitie in de bibliotheek.${koppeling.zonder.length ? ` Geen definitie voor: ${koppeling.zonder.slice(0, 12).join(", ")}${koppeling.zonder.length > 12 ? ", …" : ""}.` : ""}`;
+    model.diagnostics = [...(model.diagnostics || []), { niveau: "info", tekst: tekstje }];
+  }
   const plan = store ? vergelijkKicad(model, store.getState()) : null;
   if (!plan) return model; // nog niet in het model: gewone import
   const verdwenen = plan.elementen.verdwenen.length + plan.diagrammen.verdwenen.length;

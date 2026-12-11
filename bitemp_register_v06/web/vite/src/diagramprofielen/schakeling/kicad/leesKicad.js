@@ -83,7 +83,7 @@ function leesDeel(deel) {
 }
 
 /** `lib_symbols` → bibliotheek-id → symbool met zijn eenheden. */
-export function leesBibliotheek(wortel) {
+export function leesBibliotheek(wortel, { stijl = 1 } = {}) {
   const uit = new Map();
   for (const s of takken(tak(wortel, "lib_symbols"), "symbol")) {
     const id = String(s[1]);
@@ -102,7 +102,8 @@ export function leesBibliotheek(wortel) {
       const m = /_(\d+)_(\d+)$/.exec(String(deel[1]));
       if (!m) continue;
       // Stijl 2 is de De Morgan-weergave; wij tekenen de gewone (1) en de gedeelde (0).
-      if (Number(m[2]) > 1) continue;
+      // Stijl 0 is gedeeld door alle stijlen; daarnaast de gevraagde (1 = gewoon, 2 = De Morgan).
+      if (Number(m[2]) !== 0 && Number(m[2]) !== stijl) continue;
       const eenheid = Number(m[1]);
       const inhoud = leesDeel(deel);
       const al = sym.eenheden.get(eenheid) || { vormen: [], pennen: [] };
@@ -145,7 +146,10 @@ export function maakAfbeelding(hoek, spiegel) {
 const RICHTING = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
 
 /** Eén geplaatst symbool, in bladcoördinaten. */
-export function leesSymbool(s, bibliotheek, bladPad, diagnostiek) {
+export function leesSymbool(s, bibliotheek, bladPad, diagnostiek, bibliotheekStijl2 = null) {
+  // De tweede tekenstijl (De Morgan): `(body_style 2)`, in KiCad 8 en ouder `(convert 2)`.
+  const stijl = Number(waarde(s, "body_style") || waarde(s, "convert") || 1) === 2 && bibliotheekStijl2 ? 2 : 1;
+  if (stijl === 2) bibliotheek = bibliotheekStijl2;
   const libId = String(waarde(s, "lib_name") || waarde(s, "lib_id", ""));
   const lib = bibliotheek.get(libId) || bibliotheek.get(String(waarde(s, "lib_id", "")));
   const at = tak(s, "at");
@@ -224,6 +228,7 @@ export function leesSymbool(s, bibliotheek, bladPad, diagnostiek) {
     pinNamenVerborgen: !!lib?.pinNamenVerborgen,
     pinNummersVerborgen: !!lib?.pinNummersVerborgen,
     nietPlaatsen: waarde(s, "dnp") === "yes",
+    stijl,
   };
 }
 
@@ -278,7 +283,8 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
   const verwerkBlad = (boom, pad, naam, bestand, diepte) => {
     const bladNr = bladen.length;
     const bibliotheek = leesBibliotheek(boom);
-    const symbolen = takken(boom, "symbol").map((s) => leesSymbool(s, bibliotheek, pad, diagnostiek));
+    const bibliotheek2 = leesBibliotheek(boom, { stijl: 2 });
+    const symbolen = takken(boom, "symbol").map((s) => leesSymbool(s, bibliotheek, pad, diagnostiek, bibliotheek2));
     const kop = tak(boom, "title_block");
     const titel = String(waarde(kop, "title", ""));
     // Het titelblok van dit blad (elk bestand heeft het zijne) en het papierformaat.

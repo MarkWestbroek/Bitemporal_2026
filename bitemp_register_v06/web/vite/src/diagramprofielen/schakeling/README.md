@@ -228,8 +228,22 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   definitie het bewaarde (`data.kicadSymbool`), onder zijn eigen lib_id (`Timer:NE555P`); een
   eigen definitie wordt getekend zoals hier en heet `Omnium:def_<naam>`. Het symbool mag meer
   pootjes hebben dan het onderdeel (verborgen voedingspootjes).
-- Nog niet: een onderdeel uit meer delen (een chip met vier poorten) vanuit Omnium, en een
-  subschakeling.
+- **Onderdelen uit meer delen** (sinds 1.15.0): een deel (U1A, `data.behuizing`) wordt een
+  geplaatst symbool met `(unit n)` en de referentie van zijn **behuizing** (U1). Met een
+  definitie uit KiCad staat het echte symbool met al zijn eenheden in `lib_symbols`; een eigen
+  definitie krijgt per eenheid haar tekening (`<naam>_<n>_1`). Het id van de behuizing reist mee
+  in het verborgen veld `OmniumBehuizing`. De import maakt van een symbool met meer eenheden één
+  behuizing per referentie (`<pre>:behuizing:<ref>`), zonder pootjes en op geen diagram; de delen
+  verwijzen ernaar.
+- **Koppelen aan de bibliotheek** (`kicad/koppelBibliotheek.js`): bij importeren in de Studio
+  verwijst een onderdeel (of de behuizing) op lib_id naar zijn definitie, in dit project of in
+  een gebruikt project (dan met het project in de verwijzing). "Bijwerken uit de bibliotheek"
+  laat de tekening uit KiCad staan. De melding na de import noemt de lib_id's zonder definitie.
+- **De Morgan** (tweede tekenstijl): `leesBibliotheek(boom, { stijl: 2 })` leest de stijl,
+  `leesSymbool` geeft `stijl` terug uit `(body_style 2)` of `(convert 2)`, de import zet
+  `data.stijl = "demorgan"`, en de export schrijft `body_style 2` (bij een bestand van vóór
+  KiCad 9 `convert 2`) voor een onderdeel met een definitie uit een KiCad-bibliotheek.
+- Nog niet: een subschakeling naar KiCad.
 
 Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;
 gedraaid en gespiegeld) leest KiCad 10 met de juiste netlijst en de netnamen +5V en GND.
@@ -298,7 +312,7 @@ overgetrokken).
   een onderdeeldefinitie (1.8.0) komt het symbool uit de definitie, maar elk onderdeel draagt nog
   een eigen kopie van de tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
-- Naar KiCad: een onderdeel uit meer delen en een subschakeling (zie *Terug naar KiCad* hierboven).
+- Naar KiCad: een subschakeling (zie *Terug naar KiCad* hierboven).
 
 ## Tests
 

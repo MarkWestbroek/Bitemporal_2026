@@ -487,6 +487,8 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.15.0 (11-12): delen naar KiCad en terug (een deel is een eenheid van zijn behuizing, de
+  // referentie komt van de behuizing) en bij importeren koppelen aan de bibliotheek op lib_id.
   // 1.14.0 (11-12): meerdelige onderdelen (bibliotheek/delen.js; velden afgesproken met
   // M2-ELECTRONICA). Een behuizing (U1, op geen diagram) met delen (U1A, `data.behuizing`,
   // `data.eenheid`) die de pootjes hebben; gedeelde pootjes (eenheid 0) op elk deel; "Volgend deel
@@ -534,7 +536,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.14.0",
+  versie: "1.15.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
