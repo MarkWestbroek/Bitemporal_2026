@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.63.0] — 2026-12-11
 ### Toegevoegd
 - **Schakeling: vormen van een onderdeel** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.16.0; velden afgesproken met
   M2-ELECTRONICA). Hetzelfde onderdeel met een andere weergave: De Morgan (uit hetzelfde KiCad-symbool) en IEEE (uit
@@ -45,12 +47,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   zichzelf, een naam die al bestaat, iets wat niet bestaat) staat apart in het antwoord. Mappen weghalen kan nog niet.
   Zie `docs/AI_ASSISTENT.md` (De projectboom).
 - **Gebruikte projecten: een uitgebrachte versie gebruiken en bijwerken** (11-12, Mark; fase 4 van het plan, Studio-kant;
-  de server volgt, zie §16 en §17). Een modelproject (bv. een bibliotheek) brengt een versie uit met *Project → Versie
+  de server-kant zit in api 0.43.0, zie §16 t/m §18). Een modelproject (bv. een bibliotheek) brengt een versie uit met *Project → Versie
   uitbrengen (voor wie dit project gebruikt)…*; de Studio stuurt een index mee
   (`docs/api/studio-uitgave-index.schema.json`). Een ander project gebruikt die versie gepind (*Gebruikte projecten →
   Een uitgebrachte versie gebruiken*): eerst alleen de index, elementen pas als ze nodig zijn. De boom toont de versie
   en een nieuwere; bijwerken toont eerst wat er verandert en wat daarvan in gebruik is. Nieuwe M3-eigenschap
-  `ElementType.indexFields` (M3-profiel 1.10.0). Tegen de huidige API meldt de Studio dat de server dit nog niet kan.
+  `ElementType.indexFields` (M3-profiel 1.10.0). Vraagt api 0.43.0; tegen een oudere API meldt de Studio dat de server dit nog niet kan.
 - **Schakeling: een schema met titelblok voor een hier getekend diagram** (11-12, Mark). De handeling *Schema en
   titelblok voor dit diagram* (menu Schakeling en rechtsklik op het lege canvas) maakt een *Schema* met één *Blad* en
   zet het titelblok rechtsonder op het diagram: titel, datum, revisie, pagina, bedrijf en de eerste opmerking. Je vult
