@@ -412,6 +412,10 @@
  *   halen? "nietMetLijnen": niet zolang er zichtbare lijnen aan hangen die niet zelf meegaan (de
  *   stip van een net: zonder de stip zijn de draden niet meer te vinden); de gebruiker krijgt een
  *   melding. Standaard "vrij"
+ * @property {string[]} [indexFields]     - sleutels uit `data` die in de **index** van een
+ *   uitgebracht project komen (11-12, plan Gebruikte projecten fase 4): kleine waarden die een
+ *   werkproject moet kunnen lezen zonder het hele element op te halen, bv. de versie van een
+ *   onderdeeldefinitie in een bibliotheek
  * @property {ActionType[]} [acties]       - handelingen op de selectie (rechtsklikmenu en toets; zie ActionType);
  *   erven mee via `erft`, per id (het kind wint)
  * @property {RandElement} [randElement] - rand-aanhechting

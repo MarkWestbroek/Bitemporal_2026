@@ -8,6 +8,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Gebruikte projecten: een uitgebrachte versie gebruiken en bijwerken** (11-12, Mark; fase 4 van het plan, Studio-kant;
+  de server volgt, zie §16 en §17). Een modelproject (bv. een bibliotheek) brengt een versie uit met *Project → Versie
+  uitbrengen (voor wie dit project gebruikt)…*; de Studio stuurt een index mee
+  (`docs/api/studio-uitgave-index.schema.json`). Een ander project gebruikt die versie gepind (*Gebruikte projecten →
+  Een uitgebrachte versie gebruiken*): eerst alleen de index, elementen pas als ze nodig zijn. De boom toont de versie
+  en een nieuwere; bijwerken toont eerst wat er verandert en wat daarvan in gebruik is. Nieuwe M3-eigenschap
+  `ElementType.indexFields` (M3-profiel 1.10.0). Tegen de huidige API meldt de Studio dat de server dit nog niet kan.
+### Toegevoegd
 - **Schakeling: schema met bladen** (11-12, Mark). Een KiCad-schema komt binnen als een *Schema* (verwijst naar het
   hoofdblad) en per blad een *Blad* met zijn titelblok (titel, datum, revisie, bedrijf, opmerkingen), papierformaat
   en paginanummer; de bladen zelf blijven diagrammen, een onderliggend blad staat erboven als subschakeling. Wat je

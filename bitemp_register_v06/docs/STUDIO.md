@@ -931,7 +931,12 @@ te wijzigen.
 > zelf houdt het element zijn elementtype, dus de verbindingsregels gelden en je tekent er een
 > relatie naartoe; die staat in het werkproject met de verwijzing als `target`. Wat nog niet kan
 > (versies en pinnen, index van de server, `referenceResolvers`, de tekenaar en de render-API,
-> exports, MCP, takken) staat in §15 van het plan.
+> exports, MCP, takken) staat in §15 van het plan. **Versies (fase 4, Studio-kant, 11-12):** een
+> modelproject brengt een versie uit met een index (`uitgaveIndex`, schema
+> `docs/api/studio-uitgave-index.schema.json`); een werkproject pint een versie
+> (`structuur.gebruikt[id] = {id, naam, lijn, versie, bron: "centraal"}`), laadt eerst alleen de
+> index en haalt elementen op verzoek (`laadGepind`, `vraagElementen`); bijwerken toont een
+> overzicht (`indexVerschil`). De serverroutes staan in §16 van het plan; ze zijn er nog niet.
 >
 > **Werkkopie per project (TAB-1, 11-11, Mark):** tot 11-11 had de browser één werkkopie
 > (modellen in IndexedDB onder `studio05-<profiel>`, projectlaag in localStorage onder

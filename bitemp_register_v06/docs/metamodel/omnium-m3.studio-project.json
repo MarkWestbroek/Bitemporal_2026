@@ -738,6 +738,15 @@
                   }
                 },
                 {
+                  "naam": "indexFields",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "*",
+                    "beschrijving": "sleutels uit `data` die in de **index** van een uitgebracht project komen (11-12, plan Gebruikte projecten fase 4): kleine waarden die een werkproject moet kunnen lezen zonder het hele element op te halen, bv. de versie van een onderdeeldefinitie in een bibliotheek"
+                  }
+                },
+                {
                   "naam": "randElement",
                   "fieldType": "attribuut",
                   "data": {
@@ -5503,7 +5512,7 @@
               },
               "size": {
                 "width": 231,
-                "height": 807
+                "height": 823
               }
             },
             {

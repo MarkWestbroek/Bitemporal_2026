@@ -67,7 +67,9 @@ export const profielOntwerpKern = {
   // code-id) en `omschrijving` op ActionType en ElementActie, voor de assistent en de MCP.
   // 1.9.0 (10-12): ElementActie is opgegaan in ActionType (ElementType.acties: ActionType[]);
   // `toets` heet `shortcut`.
-  versie: "1.9.0",
+  // 1.10.0 (11-12): ElementType.indexFields — velden uit data in de index van een uitgebracht
+  // project (plan Gebruikte projecten, fase 4).
+  versie: "1.10.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

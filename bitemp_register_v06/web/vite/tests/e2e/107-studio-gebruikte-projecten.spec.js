@@ -173,3 +173,81 @@ test("een element uit een gebruikt project naar een eigen diagram slepen: verwij
   await expect(knoop).toHaveCount(0);
   await expect(sectie.getByTestId("gebruikt-element")).toHaveCount(2);
 });
+
+// Fase 4 (11-12): een uitgebrachte versie gebruiken (gepind), alleen de index laden, elementen op
+// verzoek, en bijwerken naar een nieuwere versie met een overzicht. De server is nagebootst met de
+// afgesproken routes (plan §16); de echte server volgt.
+test("een uitgebrachte versie gebruiken: index eerst, elementen op verzoek, bijwerken met overzicht", async ({ page }) => {
+  test.setTimeout(120_000);
+  const elementen = BASIS.profielen.diagram05.elements;
+  const indexVan = (versie, extra = []) => ({
+    formaat: 1, lijn: "basis-proef", versie, naam: "Basisdomein",
+    mappen: BASIS.structuur.mappen,
+    elementen: [
+      { profielId: "diagram05", id: "e_persoon", naam: versie === "1.1.0" ? "Natuurlijk persoon" : "Persoon", elementType: "entiteit", mapId: "m1" },
+      ...(versie === "1.0.0" ? [{ profielId: "diagram05", id: "e_adres", naam: "Adres", elementType: "entiteit", mapId: null }] : []),
+      ...extra,
+    ],
+    diagrammen: [{ profielId: "diagram05", id: "d_basis", naam: "Basis", mapId: "m1" }],
+  });
+  const verzoeken = [];
+  await openStudio(page);
+  await page.route("**/api/studio/projecten", (r) => r.fulfill({ json: [{ id: "basis-proef", naam: "Basisdomein", recht: "lezen", versie: 3 }] }));
+  await page.route("**/api/studio/centraal/model/basis-proef", (r) => r.fulfill({ json: { lijn: "basis-proef", naam: "Basisdomein", versies: [{ versie: "1.0.0", notitie: "eerste" }, { versie: "1.1.0", notitie: "persoon hernoemd" }] } }));
+  await page.route(/\/api\/studio\/centraal\/model\/basis-proef\/([\d.]+)\/index$/, (r) => {
+    const versie = r.request().url().match(/\/([\d.]+)\/index$/)[1];
+    verzoeken.push(`index ${versie}`);
+    return r.fulfill({ json: indexVan(versie) });
+  });
+  await page.route(/\/api\/studio\/centraal\/model\/basis-proef\/([\d.]+)\/elementen$/, (r) => {
+    const ids = r.request().postDataJSON().ids;
+    verzoeken.push(`elementen ${ids.join(",")}`);
+    return r.fulfill({ json: { elementen: Object.fromEntries(ids.map((s) => [s, elementen[s.split("::")[1]]]).filter(([, e]) => e)) } });
+  });
+  await zetModel(page, { profielId: "diagram05", diagramId: "d_eigen", diagramNaam: "Parkeren", elementen: [
+    { id: "e_aanvraag", naam: "Aanvraag", type: "entiteit", pos: { x: 120, y: 360 } },
+  ] });
+  await wachtOpNode(page, "e_aanvraag");
+
+  // Gebruiken: project kiezen, dan versie 1.0.0 (niet de nieuwste).
+  await openBeheer(page);
+  const dialoog = page.locator(".studio-dialoog");
+  await dialoog.locator("select").selectOption("versie");
+  await dialoog.getByRole("button", { name: "Verder", exact: true }).click();
+  await dialoog.locator("select").selectOption("basis-proef");
+  await dialoog.getByRole("button", { name: "Verder", exact: true }).click();
+  await expect(dialoog).toContainText("blijft op deze versie tot je zelf bijwerkt");
+  await dialoog.locator("select").selectOption("1.0.0");
+  await dialoog.getByRole("button", { name: "Gebruiken", exact: true }).click();
+
+  const sectie = page.getByTestId("gebruikte-projecten");
+  await expect(sectie.getByTestId("gebruikt-versie")).toHaveText(" 1.0.0");
+  await expect(sectie.getByTestId("gebruikt-nieuwer")).toContainText("1.1.0");
+  expect(await inModelleren(page, "return ms.getState().gebruikt['basis-proef'];")).toEqual({ id: "basis-proef", naam: "Basisdomein", lijn: "basis-proef", versie: "1.0.0", bron: "centraal" });
+  expect(verzoeken).toEqual(["index 1.0.0"]);
+
+  // De boom komt uit de index; slepen naar het diagram haalt alleen dat element op.
+  await sectie.getByTestId("gebruikt-project").click();
+  await sectie.getByTestId("gebruikt-map").click();
+  await expect(sectie.getByTestId("gebruikt-element")).toHaveCount(2);
+  await sleepNaar(page, sectie.locator('[data-verwijzing="@basis-proef::diagram05::e_persoon"]'), page.locator(".react-flow__pane"), { x: 520, y: 420 });
+  const knoop = page.locator('.react-flow__node[data-id="@basis-proef::diagram05::e_persoon"]');
+  await expect(knoop).toContainText("Persoon");
+  expect(verzoeken).toEqual(["index 1.0.0", "elementen diagram05::e_persoon"]);
+
+  // Bijwerken naar 1.1.0: het overzicht noemt wat er verandert en wat in gebruik is.
+  await openBeheer(page);
+  await page.locator(".studio-dialoog").locator("select").selectOption("bij:basis-proef");
+  await page.locator(".studio-dialoog").getByRole("button", { name: "Verder", exact: true }).click();
+  const overzicht = page.locator(".studio-dialoog");
+  await expect(overzicht).toContainText("Basisdomein: 1.0.0 → 1.1.0.");
+  await expect(overzicht).toContainText("Nieuw: 0, gewijzigd: 1, verdwenen: 1.");
+  await expect(overzicht).toContainText("Natuurlijk persoon (naam Persoon → Natuurlijk persoon)");
+  await expect(overzicht).toContainText("Adres");
+  await overzicht.getByRole("button", { name: "Gebruik 1.1.0", exact: true }).click();
+  await expect(sectie.getByTestId("gebruikt-versie")).toHaveText(" 1.1.0");
+  await expect(sectie.getByTestId("gebruikt-nieuwer")).toHaveCount(0);
+  expect(await inModelleren(page, "return ms.getState().gebruikt['basis-proef'].versie;")).toBe("1.1.0");
+  // De nieuwe versie: opnieuw de index, en het element op het diagram opnieuw opgehaald.
+  await expect.poll(() => verzoeken.slice(2)).toEqual(expect.arrayContaining(["index 1.1.0", "elementen diagram05::e_persoon"]));
+});
