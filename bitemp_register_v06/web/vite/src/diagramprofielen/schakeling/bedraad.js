@@ -868,3 +868,117 @@ export function pasToe(s, wijziging) {
   if (Object.keys(diagrammen).length) s.patchDiagrammen({ zet: diagrammen });
   return true;
 }
+
+/**
+ * Onderdelen **uit elkaar schuiven** (12-12, Mark): onderdelen die over elkaar heen liggen (zoals
+ * na een import uit een gegenereerd KiCad-schema) schuiven naar de dichtstbijzijnde vrije plek;
+ * daarna gaan de draden opnieuw. Het grootste onderdeel blijft staan, de kleinere wijken. Een
+ * onderdeel schuift in stappen van twee rasters (de steek van de pootjes), zodat pootjes op het
+ * raster blijven. Een label of symbool van een net dat aan een pootje van een verschoven onderdeel
+ * zit, schuift mee. Alleen de tekening verandert, de schakeling niet.
+ * @param {null|string[]} elementIds - null: het hele diagram; anders schuiven alleen deze
+ *   onderdelen (de andere staan vast)
+ * @returns {null|{zet: {}, wis: [], diagrammen: Record<string, any>}}
+ */
+export function schuifUitElkaar(elementIds, stand, diagramId) {
+  const { elements, diagrams } = stand;
+  const d0 = diagramId ? diagrams[diagramId] : null;
+  if (!d0) return null;
+  // Eerst de pootjes op het raster (wat daarna nog schuift, schuift dan niet meer terug over een buur).
+  // Bij een selectie alleen de geselecteerde: de rest blijft precies staan.
+  const gerasterd = pootjesOpRaster(elementIds || [...new Set(d0.nodes.map((n) => elements[n.elementId]?.data?.randVan).filter(Boolean))], stand, diagramId);
+  const d = gerasterd ? gerasterd.diagrammen[diagramId] : d0;
+  const MARGE = RASTER;
+  const STAP = 2 * RASTER;
+  // Onderdelen: knopen met pootjes. Hun vlak omvat de pootjes, plus een marge.
+  const pennenVan = new Map();
+  for (const n of d.nodes) {
+    const el = elements[n.elementId];
+    if (isPootje(el)) {
+      const g = el.data?.randVan;
+      if (!pennenVan.has(g)) pennenVan.set(g, []);
+      pennenVan.get(g).push(n);
+    }
+  }
+  const delen = d.nodes.filter((n) => pennenVan.has(n.elementId) && n.size?.width);
+  if (delen.length < 2) return null;
+  const vlakVan = (n, dx = 0, dy = 0, marge = 0) => {
+    const x = (n.position?.x || 0) + dx, y = (n.position?.y || 0) + dy;
+    let x0 = x, y0 = y, x1 = x + n.size.width, y1 = y + n.size.height;
+    for (const p of pennenVan.get(n.elementId) || []) {
+      const px = x + (p.position?.x || 0), py = y + (p.position?.y || 0);
+      x0 = Math.min(x0, px); y0 = Math.min(y0, py);
+      x1 = Math.max(x1, px + (p.size?.width ?? POOTJE_MAAT)); y1 = Math.max(y1, py + (p.size?.height ?? POOTJE_MAAT));
+    }
+    return { x0: x0 - marge, y0: y0 - marge, x1: x1 + marge, y1: y1 + marge };
+  };
+  const overlapt = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const mag = elementIds ? new Set(elementIds) : null;
+  const vast = delen.filter((n) => mag && !mag.has(n.elementId));
+  const beweeglijk = delen
+    .filter((n) => !mag || mag.has(n.elementId))
+    .sort((a, b) => b.size.width * b.size.height - a.size.width * a.size.height || (a.position?.y || 0) - (b.position?.y || 0) || (a.position?.x || 0) - (b.position?.x || 0));
+  const geplaatst = vast.map((n) => vlakVan(n));
+  // Kandidaten rond de huidige plek, de dichtstbijzijnde eerst.
+  const kandidaten = [];
+  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) if (i || j) kandidaten.push([i * STAP, j * STAP]);
+  kandidaten.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+  const schuif = new Map();
+  for (const n of beweeglijk) {
+    // Alleen wat echt over een ander ligt wijkt; de nieuwe plek houdt dan een raster afstand.
+    let v = vlakVan(n);
+    if (geplaatst.some((g) => overlapt(v, g))) {
+      const vrij = kandidaten.find(([dx, dy]) => {
+        const w = vlakVan(n, dx, dy, MARGE);
+        return !geplaatst.some((g) => overlapt(w, g));
+      });
+      if (vrij) {
+        schuif.set(n.elementId, { dx: vrij[0], dy: vrij[1] });
+        v = vlakVan(n, vrij[0], vrij[1]);
+      }
+    }
+    geplaatst.push(v);
+  }
+  if (!schuif.size) return gerasterd;
+  // Punten van netten die aan een pootje van een verschoven onderdeel zitten (het dichtstbijzijnde
+  // pootje, binnen anderhalf raster), schuiven mee.
+  const pootjesMidden = [];
+  for (const [g, pennen] of pennenVan) for (const p of pennen) {
+    const m = middenVan(d, elements, p.elementId);
+    if (m) pootjesMidden.push({ gastheer: g, m });
+  }
+  const netMee = new Map();
+  for (const n of d.nodes) {
+    const el = elements[n.elementId];
+    if (!isNet(el)) continue;
+    const c = middenVanNet(n, el.elementType);
+    let best = null, afstand = Infinity;
+    for (const p of pootjesMidden) {
+      const a = Math.hypot(p.m.x - c.x, p.m.y - c.y);
+      if (a < afstand) { afstand = a; best = p; }
+    }
+    if (best && afstand <= 1.5 * RASTER && schuif.has(best.gastheer)) netMee.set(idVan(n), schuif.get(best.gastheer));
+  }
+  const verschoven = {
+    ...d,
+    nodes: d.nodes.map((n) => {
+      const s = schuif.get(n.elementId) || (isNet(elements[n.elementId]) ? netMee.get(idVan(n)) : null);
+      return s && !isPootje(elements[n.elementId]) ? { ...n, position: { x: (n.position?.x || 0) + s.dx, y: (n.position?.y || 0) + s.dy } } : n;
+    }),
+  };
+  const stand1 = { elements, diagrams: { ...diagrams, [d.id]: verschoven } };
+  let gelegd;
+  if (!mag) gelegd = legAlleDraden(stand1, diagramId);
+  else {
+    // De verschoven onderdelen, en de netten waarvan een draad nu door een verschoven onderdeel loopt.
+    const ids = new Set(schuif.keys());
+    const vlakken = [...schuif.keys()].map((id) => vlakVan(verschoven.nodes.find((n) => n.elementId === id)));
+    for (const e of Object.values(elements)) {
+      if (e?.elementType !== "draad" || !isNet(elements[e.target])) continue;
+      const pt = puntenVanDraad(verschoven, elements, e);
+      if (pt?.some((p, i) => i > 0 && vlakken.some((v) => overlapt({ x0: Math.min(p.x, pt[i - 1].x), y0: Math.min(p.y, pt[i - 1].y), x1: Math.max(p.x, pt[i - 1].x) + 0.1, y1: Math.max(p.y, pt[i - 1].y) + 0.1 }, v)))) ids.add(e.target);
+    }
+    gelegd = legSelectieOpnieuw([...ids], stand1, diagramId);
+  }
+  return { zet: {}, wis: [], diagrammen: { [d.id]: gelegd ? gelegd.diagrammen[d.id] : verschoven } };
+}

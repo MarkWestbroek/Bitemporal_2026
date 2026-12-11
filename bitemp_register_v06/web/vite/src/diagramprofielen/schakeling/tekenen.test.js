@@ -652,3 +652,34 @@ test("draden opnieuw op een selectie: samen, en alleen de netten van de selectie
   store.getState().patchDiagrammen({ zet: { [D]: na } });
   assert.deepEqual(netlijst(), lijst);
 });
+
+test("uit elkaar schuiven: wat over elkaar ligt wijkt, de rest en de schakeling blijven", async () => {
+  const { schuifUitElkaar } = await import("./bedraad.js");
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2, r3] = [plaats("weerstand", 100, 100), plaats("weerstand", 100, 100), plaats("weerstand", 400, 400)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  trek(pootje(r2, 2), pootje(r3, 1));
+  const lijst = netlijst();
+  const plek = (r) => st().diagrams[D].nodes.find((n) => n.elementId === r).position;
+  const [p1, p3] = [{ ...plek(r1) }, { ...plek(r3) }];
+  assert.ok(pasToe(st(), schuifUitElkaar(null, st(), D)));
+  const [a, b] = [plek(r1), plek(r2)];
+  assert.ok(Math.abs(a.x - b.x) >= 70 || Math.abs(a.y - b.y) >= 20, "r1 en r2 liggen niet meer op elkaar");
+  assert.deepEqual(plek(r3), p3, "r3 lag vrij en blijft staan");
+  assert.deepEqual(plek(r1), p1, "de eerste blijft staan, de tweede wijkt");
+  assert.deepEqual(netlijst(), lijst);
+  // Nog een keer: niets meer te doen.
+  const opnieuw = schuifUitElkaar(null, st(), D);
+  assert.ok(!opnieuw || JSON.stringify(opnieuw.diagrammen[D].nodes.map((n) => n.position)) === JSON.stringify(st().diagrams[D].nodes.map((n) => n.position)));
+});
+
+test("uit elkaar schuiven op een selectie: alleen de geselecteerde wijken", async () => {
+  const { schuifUitElkaar } = await import("./bedraad.js");
+  const { st, plaats } = tafel();
+  const [r1, r2] = [plaats("weerstand", 100, 100), plaats("weerstand", 100, 100)];
+  const plek = (r) => ({ ...st().diagrams[D].nodes.find((n) => n.elementId === r).position });
+  const p2 = plek(r2);
+  assert.ok(pasToe(st(), schuifUitElkaar([r1], st(), D)));
+  assert.deepEqual(plek(r2), p2, "r2 hoorde niet bij de selectie");
+  assert.notDeepEqual(plek(r1), p2, "r1 is weggeschoven");
+});

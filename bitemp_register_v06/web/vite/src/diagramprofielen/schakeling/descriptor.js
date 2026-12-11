@@ -40,7 +40,7 @@ function legOpnieuw(el, { s, diagramId, selectie }, enkel) {
   if (selectie && selectie.length > 1) return selectie[0] === el.id ? pasToe(s, legSelectieOpnieuw(selectie, s, diagramId)) : undefined;
   return pasToe(s, enkel());
 }
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, legSelectieOpnieuw, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, legSelectieOpnieuw, schuifUitElkaar, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -204,6 +204,12 @@ export const elementTypes = [
       { id: "spiegel", label: "Spiegelen", shortcut: "X", omschrijving: "Spiegelt het onderdeel links-rechts; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Bij een selectie van onderdelen en netten gaan hun draden samen opnieuw, met een schone lei. Alleen de tekening verandert, de schakeling niet.", doe: (el, ctx) => legOpnieuw(el, ctx, () => legDradenOpnieuw(el, ctx.s, ctx.diagramId)) },
+      {
+        id: "uit-elkaar",
+        label: "Uit elkaar schuiven",
+        omschrijving: "Schuift dit onderdeel (of de geselecteerde onderdelen) naar de dichtstbijzijnde vrije plek als het over een ander onderdeel heen ligt, met de labels aan zijn pootjes; de andere onderdelen blijven staan. Daarna gaan de draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
+        doe: (el, { s, diagramId, selectie }) => (selectie && selectie.length > 1 && selectie[0] !== el.id ? undefined : pasToe(s, schuifUitElkaar(selectie && selectie.length > 1 ? selectie : [el.id], s, diagramId))),
+      },
       {
         id: "bijwerken-uit-bibliotheek",
         label: "Bijwerken uit de bibliotheek",
@@ -517,6 +523,10 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.21.0 (12-12): onderdelen uit elkaar schuiven (bedraad.js `schuifUitElkaar`): wat over een
+  // ander onderdeel heen ligt (stem1 van VCF8: 10 van de 39) schuift naar de dichtstbijzijnde vrije
+  // plek, met de labels aan zijn pootjes; daarna gaan de draden opnieuw. Op het diagram en op een
+  // selectie.
   // 1.20.0 (12-12): draden van een selectie samen opnieuw leggen. "Draden opnieuw leggen" op een
   // selectie van onderdelen en netten legt hun netten in één ronde opnieuw, met een schone lei en
   // van klein naar groot (bedraad.js `legSelectieOpnieuw`, via M3 ctx.selectie).
@@ -584,7 +594,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.20.0",
+  versie: "1.21.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -627,6 +637,12 @@ export const schakelingDiagramType = {
       label: "Draden opnieuw leggen (heel diagram)",
       omschrijving: "Zet eerst de pootjes en de punten van netten op het raster (een onderdeel schuift hooguit een halve stap) en legt dan alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
+    },
+    {
+      id: "uit-elkaar",
+      label: "Onderdelen uit elkaar (heel diagram)",
+      omschrijving: "Schuift onderdelen die over elkaar heen liggen naar de dichtstbijzijnde vrije plek (het grootste blijft staan, de kleinere wijken, in stappen van de steek van de pootjes), met de labels aan hun pootjes, en legt dan alle draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
+      doe: ({ s, diagramId }) => pasToe(s, schuifUitElkaar(null, s, diagramId)),
     },
     {
       id: "symbolen-per-pootje",

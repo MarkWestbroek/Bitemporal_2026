@@ -12219,6 +12219,33 @@
      "diagram": true
     },
     {
+     "id": "uit-elkaar",
+     "label": "Onderdelen uit elkaar (heel diagram)",
+     "omschrijving": "Schuift onderdelen die over elkaar heen liggen naar de dichtstbijzijnde vrije plek (het grootste blijft staan, de kleinere wijken, in stappen van de steek van de pootjes), met de labels aan hun pootjes, en legt dan alle draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
+     "diagram": true,
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
      "id": "symbolen-per-pootje",
      "label": "Aarde en voeding los bij elk pootje (heel diagram)",
      "omschrijving": "Geeft op het hele diagram elk pootje aan aarde of voeding een eigen symbool er vlak naast (aarde eronder, voeding erboven) en haalt de lange aarde- en voedingsdraden weg. Alleen de tekening verandert, de schakeling niet.",

@@ -87,6 +87,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   erboven; bij een pootje dat opzij wijst met één knik), en de lange draad die alles verbond
   verdwijnt. Staat er al iets, dan schuift het symbool verder naar buiten. Alleen de tekening
   verandert; zo tekent KiCad aarde en voeding ook.
+- **Onderdelen uit elkaar** (1.21.0): *Onderdelen uit elkaar (heel diagram)*, of *Uit elkaar
+  schuiven* op een onderdeel of selectie. Wat over een ander onderdeel heen ligt (vaak na een
+  import uit een gegenereerd KiCad-schema) schuift naar de dichtstbijzijnde vrije plek, in stappen
+  van de steek van de pootjes en met een raster afstand; het grootste blijft staan, de kleinere
+  wijken. Labels en symbolen aan de pootjes schuiven mee; daarna gaan de draden opnieuw
+  (`schuifUitElkaar`). Op stem1 van VCF8 lagen 10 van de 39 onderdelen op een ander, daarna geen.
 - **Draden van een selectie opnieuw** (1.20.0): selecteer onderdelen en/of netten, rechtsklik,
   *Draden opnieuw leggen*. De netten aan die onderdelen gaan in één ronde opnieuw, met een schone
   lei en van klein naar groot, zoals bij het hele diagram; de rest van het diagram blijft liggen
