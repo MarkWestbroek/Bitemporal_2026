@@ -7,7 +7,17 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.62.0] — 2026-12-11
 ### Toegevoegd
+- **Schakeling: bibliotheek van onderdeeldefinities** (10-12, Mark; sessie ONDERDEELBIEB; profiel 1.8.0 en 1.9.0). Een
+  onderdeeldefinitie (bv. een NE555) is een element van het nieuwe type `onderdeeldefinitie`: pootjes als velden
+  (nummer, naam, soort, functie, plek), symbool, datasheet en binnenkant. Een onderdeel verwijst ernaar (eigenschap
+  `definitie`) en krijgt met *Bijwerken uit de bibliotheek* zijn pootjes en symbool; een pootje houdt zijn draad.
+  *Schakeling → Importeer onderdelen uit KiCad* leest symbolen uit de KiCad-installatie van de gebruiker (niet
+  meegeleverd: CC BY-SA 4.0) en zet de definities in de map *Bibliotheek/<KiCad-bibliotheek>*. Een definitie uit de
+  boom op een schakeling slepen maakt een onderdeel dat ernaar verwijst: nieuwe M3-hook `neerzettenAls` op een
+  elementtype. Zie `diagramprofielen/schakeling/bibliotheek/README.md`.
 - **Schakeling: naar KiCad met het echte symbool** (11-12, Mark). Een onderdeel met een onderdeeldefinitie uit KiCad
   gaat in de export terug als het symbool uit de bibliotheek (`Timer:NE555P`), letterlijk zoals de definitie het
   bewaarde; een eigen definitie komt onder haar eigen naam (`Omnium:def_…`), getekend zoals hier. Daarmee gaat ook
