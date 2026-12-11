@@ -405,6 +405,30 @@ export function maakDiagramActiviteit(opties) {
   }
 
   /**
+   * Een element uit de boom op het canvas gezet waarvan het type zegt: niet ik, maar een nieuw
+   * element dat naar mij verwijst (M3-hook `neerzettenAls`, 10-12). Bv. een onderdeeldefinitie
+   * (NE555) uit de bibliotheek wordt een onderdeel U1 met die definitie. Het nieuwe element gaat
+   * de gewone weg (maakElement, naPlaatsen), in één undo-stap; zijn midden komt op de losplek.
+   * @returns {string|null} het id van het nieuwe element, of null (het type brengt niets voort)
+   */
+  function zetNeerAls(diagramId, bronEl, punt) {
+    const s = useStore.getState();
+    const spec = elementTypesById[bronEl?.elementType]?.hooks?.neerzettenAls?.(bronEl, { elements: s.elements, diagramTypeId: s.diagrams[diagramId]?.diagramTypeId ?? s.diagramTypeId });
+    if (!spec?.elementType) return null;
+    const nieuw = maakElement(spec.elementType);
+    if (!nieuw) return null;
+    if (spec.data) nieuw.data = { ...(nieuw.data || {}), ...spec.data };
+    if (spec.naam) nieuw.naam = spec.naam;
+    let hoek = hoekRondPunt(punt, plaatsMaat(elementTypesById[spec.elementType], { width: 160, height: 70 }));
+    if (opRasterVoor(descriptor, useStudioStore.getState().opRaster)) hoek = opRasterpunt(hoek, rasterVan(descriptor));
+    metHookInEenStap(
+      () => useStore.getState().addElement(nieuw),
+      () => zetOpDiagramMetHook(diagramId, nieuw, hoek, punt)
+    );
+    return nieuw.id;
+  }
+
+  /**
    * Verplaats knopen op het canvas en laat het profiel daarna de weergave bijwerken (M3-hook
    * `naVerplaatsen` op het DiagramType, 09-12): Schakeling legt de draden van de geraakte netten
    * opnieuw. In één undo-stap met het verplaatsen. Zonder hook is het alleen de verplaatsing.
@@ -3963,6 +3987,8 @@ export function maakDiagramActiviteit(opties) {
                       const rest = ref.elementIds.filter((eid) => eid !== ref.elementId && s.elements[eid] && !s.elements[eid].source && !opDiagram.has(eid));
                       rest.forEach((eid, i) => {
                         const pos = { x: positie.x + (i % 4) * 240, y: positie.y + 180 + Math.floor(i / 4) * 150 };
+                        // Een type dat een nieuw element voortbrengt (neerzettenAls) komt niet zelf.
+                        if (zetNeerAls(diagram.id, s.elements[eid], pos)) return;
                         s.addElementToDiagram(diagram.id, eid, pos);
                         naTerugzetten(diagram.id, eid);
                       });
@@ -3979,6 +4005,13 @@ export function maakDiagramActiviteit(opties) {
                         ((doelEt?.containerVoor || doelEt?.achtergrond) && doelEl.id !== ref.elementId)
                       ) {
                         const el = s.elements[ref.elementId];
+                        // Een onderdeeldefinitie e.d. (neerzettenAls): er komt een nieuw element.
+                        const nieuwId = zetNeerAls(diagram.id, el, positie);
+                        if (nieuwId) {
+                          if (doelEt?.containerVoor) hangOmNaarContainer(useStore, nieuwId, doelEl.id);
+                          selecteerVoorkomen(nieuwId, null);
+                          return;
+                        }
                         const et = elementTypesById[el.elementType];
                         const meerdereVoorkomens = staatMeerdereVoorkomensToe(descriptor, et);
                         s.addElementToDiagram(diagram.id, el.id, positie, { meerdereVoorkomens });

@@ -11,6 +11,7 @@
 import { tekenSymbool } from "./kicad/naarCoreModel.js";
 import { SYMBOLEN, icSymbool } from "./voorbeelden/symbolen.js";
 import { POOTJE_MAAT } from "./vormen.js";
+import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, versieVan, stempel } from "./bibliotheek/definitie.js";
 
 /** Eén rastereenheid in mm: de maat van de tekenfunctie van de KiCad-lezer. */
 export const MM = 1.27;
@@ -117,6 +118,16 @@ export function standaardSymbool(elementType) {
   return null;
 }
 
+/**
+ * Het symbool van dit onderdeel: uit zijn definitie als het die heeft (bibliotheek, 10-12), anders
+ * het standaardsymbool van zijn soort.
+ * @param {any} element @param {Record<string, any>} [elements]
+ */
+export function symboolVoor(element, elements) {
+  const d = definitieVan(element, elements || {});
+  return (d && symboolVanDefinitie(d)) || standaardSymbool(element?.elementType);
+}
+
 /** De letters van de referentie per soort (R1, C2, T3). */
 const LETTERS = { weerstand: "R", potmeter: "RV", condensator: "C", spoel: "L", diode: "D", led: "D", transistor: "T", buis: "V", trafo: "TR", opamp: "U", regelaar: "U", ic: "U", onderdeel: "U", schakelaar: "SW", kristal: "Y", zekering: "F", relais: "K", stekker: "J" };
 
@@ -151,20 +162,24 @@ export function volgendeReferentie(elementType, elements, behalve = "") {
  *   het onderdeel.
  */
 export function onderdeelMetDelen(element, positie, elements) {
-  const symbool = standaardSymbool(element.elementType);
+  const symbool = symboolVoor(element, elements);
   if (!symbool || element.data?.symbool) return null;
   const stand = { rot: 0, spiegel: false };
+  // Met een definitie: naam, soort en de binding aan het veld komen daaruit (bibliotheek/definitie.js).
+  const definitie = definitieVan(element, elements || {});
+  const uitDefinitie = new Map((definitie ? pootjesUitDefinitie(definitie, element.id) : []).map((p) => [p.data.nummer, p]));
   const { t, pennen } = tekenOnderdeel(symbool, 0, 0, stand);
   // Het midden van het symbool op het raster; de hoek volgt daaruit.
   const hoek = { x: Math.round((positie.x - t.positie.x) / PX) * PX + t.positie.x, y: Math.round((positie.y - t.positie.y) / PX) * PX + t.positie.y };
   return {
-    element: { ...element, naam: volgendeReferentie(element.elementType, elements, element.id), data: { ...(element.data || {}), symbool: t.symbool, stand } },
+    element: { ...element, naam: volgendeReferentie(element.elementType, elements, element.id), data: { ...(element.data || {}), symbool: t.symbool, stand, ...(definitie ? { definitieVersie: versieVan(definitie), definitieStempel: stempel(definitie) } : {}) } },
     positie: hoek,
     maat: { width: t.w, height: t.h },
     pootjes: pennen.map((pen) => {
       const [lx, ly] = t.lok([pen.x, pen.y]);
+      const uitDef = uitDefinitie.get(String(pen.nummer));
       return {
-        element: { id: `${element.id}_p${pen.nummer}`, naam: pen.naam, elementType: "pootje", compartimenten: [], data: { randVan: element.id, nummer: pen.nummer, soort: "passief", ...(symbool.uitwisselbaar ? { uitwisselbaar: "a" } : {}) } },
+        element: uitDef || { id: `${element.id}_p${pen.nummer}`, naam: pen.naam, elementType: "pootje", compartimenten: [], data: { randVan: element.id, nummer: pen.nummer, soort: "passief", ...(symbool.uitwisselbaar ? { uitwisselbaar: "a" } : {}) } },
         positie: { x: lx - POOTJE_MAAT / 2, y: ly - POOTJE_MAAT / 2 },
         maat: { width: POOTJE_MAAT, height: POOTJE_MAAT },
       };
@@ -188,7 +203,9 @@ export function onderdeelMetDelen(element, positie, elements) {
  * @returns {null|{zet: Record<string, any>, wis: string[], diagrammen: Record<string, any>}}
  */
 export function draaiOnderdeel(element, hoe, { elements, diagrams }, diagramId) {
-  const symbool = standaardSymbool(element?.elementType);
+  // Uit de definitie als die er is. Een onderdeel uit KiCad heeft geen `data.stand`: dan null, en
+  // draait kicad/draaiKicad.js het.
+  const symbool = symboolVoor(element, elements);
   const oud = element?.data?.stand;
   if (!symbool || !oud) return null;
   const nieuw = {

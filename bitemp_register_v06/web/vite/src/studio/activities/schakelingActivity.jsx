@@ -11,6 +11,9 @@ import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naar
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
 import { exporteerKicad } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
+import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/schakeling/bibliotheek/leesKicadSym.js";
+import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
+import { bibliotheekPlan, BIBLIOTHEEK_MAP } from "../../diagramprofielen/schakeling/bibliotheek/mappen.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
@@ -67,6 +70,75 @@ function exporteerNaarKicad(useStore) {
   if (uit.diagnostiek.length) toonMelding({ titel: "Geëxporteerd naar KiCad, met opmerkingen", tekst: uit.diagnostiek.map((d) => d.tekst).join(" ") });
 }
 
+/** Bestanden kiezen en als tekst lezen; leeg als er niets gekozen is. */
+function kiesBestanden(accept) {
+  return new Promise((klaar) => {
+    const invoer = document.createElement("input");
+    invoer.type = "file";
+    invoer.accept = accept;
+    invoer.multiple = true;
+    invoer.onchange = async () => klaar(await Promise.all([...(invoer.files || [])].map(async (f) => ({ naam: f.name, tekst: await f.text() }))));
+    invoer.click();
+  });
+}
+
+/**
+ * Onderdeeldefinities uit KiCad (bibliotheek/, besluit Mark 10-12: inlezen bij de gebruiker, niet
+ * meeleveren): een of meer `.kicad_sym` uit de eigen installatie, of de symbolen van eigen schema's
+ * (`.kicad_sch`). Een zoekbare lijst kiest één symbool, of alle. Een definitie die er al is wordt
+ * bijgewerkt (bibliotheek/importeer.js).
+ */
+async function importeerBibliotheek(useStore) {
+  const bestanden = await kiesBestanden(".kicad_sym,.kicad_sch");
+  if (!bestanden.length) return;
+  const fouten = [];
+  const gelezen = bestanden.map((b) => {
+    try {
+      return { schema: /\.kicad_sch$/i.test(b.naam), definities: leesKicadSym(b.tekst, { bibliotheek: bibliotheekNaam(b.naam) }).definities };
+    } catch (e) {
+      fouten.push(`${b.naam}: ${e?.message || e}`);
+      return null;
+    }
+  });
+  // Eerst de bibliotheken, dan de schema's: een lib_id uit een bibliotheek wint.
+  const volgorde = gelezen.filter(Boolean).sort((a, b) => Number(a.schema) - Number(b.schema));
+  const { definities } = verzamel(volgorde.map((g) => g.definities));
+  if (!definities.length) {
+    toonMelding({ titel: "Onderdelen uit KiCad", tekst: `Geen onderdelen gevonden.${fouten.length ? ` ${fouten.join(" ")}` : ""}` });
+    return;
+  }
+  const keuze = await vraagKeuze({ titel: "Onderdelen uit KiCad", label: `${definities.length} onderdelen gelezen. Kies er een (typ om te zoeken), of alle.`, opties: keuzelijst(definities), zoekbaar: true, bevestig: "Toevoegen" });
+  if (!keuze) return;
+  const gekozen = keuze === "*" ? definities : definities.filter((d) => d.id === keuze);
+  const s = useStore.getState();
+  const uit = voegDefinitiesToe(s.elements, gekozen);
+  if (Object.keys(uit.zet).length) s.patchElementen({ zet: uit.zet, wis: [] });
+  const inMap = await zetInBibliotheekMap(useStore);
+  const delen = [uit.nieuw.length && `${uit.nieuw.length} toegevoegd`, uit.bijgewerkt.length && `${uit.bijgewerkt.length} bijgewerkt`, uit.ongewijzigd.length && `${uit.ongewijzigd.length} ongewijzigd`].filter(Boolean);
+  toonMelding({ titel: "Onderdelen uit KiCad", tekst: `${delen.join(", ")}${inMap ? `, in de map ${BIBLIOTHEEK_MAP}` : ""}. Kies bij een onderdeel de eigenschap "definitie" en daarna "Bijwerken uit de bibliotheek".${fouten.length ? ` Niet gelezen: ${fouten.join(" ")}` : ""}` });
+}
+
+/** Een map-id zoals de Studio ze maakt (modellerenActivity.jsx). */
+let _bibTeller = 0;
+const nieuwBibMapId = () => `map_${Date.now()}_b${(_bibTeller += 1)}`;
+
+/**
+ * Zet de onderdeeldefinities die nog nergens in de projectboom staan in de map Bibliotheek, met
+ * een submap per KiCad-bibliotheek (bibliotheek/mappen.js). Mappen en plaatsing in elk één stap.
+ * De boom-store wordt pas hier geladen: een statische import trekt modellerenActivity (DOM) mee
+ * in de profielgenerator voor de MCP (scripts/profielen-voor-mcp.mjs).
+ * @returns {Promise<number>} het aantal geplaatste definities
+ */
+async function zetInBibliotheekMap(useStore) {
+  const { useModellerenStore } = await import("./modellerenActivity.jsx");
+  const ms = useModellerenStore.getState();
+  const plan = bibliotheekPlan({ mappen: ms.mappen, plaatsing: ms.plaatsing, profielId: "schakeling05", elements: useStore.getState().elements, maakId: nieuwBibMapId });
+  if (!plan.geplaatst) return 0;
+  if (plan.nieuweMappen.length) ms.nieuweMappen(plan.nieuweMappen);
+  useModellerenStore.getState().plaatsPerMap(plan.keysPerMap);
+  return plan.geplaatst;
+}
+
 registreerSchakeling();
 
 export default maakDiagramActiviteit({
@@ -81,7 +153,10 @@ export default maakDiagramActiviteit({
   menuLabel: "Schakeling",
   // "Draden opnieuw leggen (heel diagram)" is een handeling van het diagramtype (descriptor.js,
   // `acties`): de Studio zet die zelf in dit menu en in het rechtsklikmenu van het lege canvas.
-  hoofdmenuExtra: [{ id: "export-kicad", label: "Exporteer diagram naar KiCad (.kicad_sch)…", run: exporteerNaarKicad }],
+  hoofdmenuExtra: [
+    { id: "export-kicad", label: "Exporteer diagram naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
+    { id: "import-kicad-bibliotheek", label: "Importeer onderdelen uit KiCad (.kicad_sym, .kicad_sch)…", run: importeerBibliotheek },
+  ],
   kleur: "#15803d",
   standaardVerborgen: true, // preview-profiel; via Modelleren + instellingen bereikbaar
   previewTekst: "Elektronische schakeling — onderdelen met pootjes, netten en draden; subschakelingen met doorklik; import uit KiCad.",

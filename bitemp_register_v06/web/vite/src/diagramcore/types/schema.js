@@ -467,7 +467,10 @@
  *   uit; 06-11), afgeleideEigenschappen ((element, {elements}) → [{key, label, waarde, uitleg?,
  *   inOndertitel?}]: alleen-lezen regels in de inspector, bv. het domein uit het package; 08-11),
  *   edgeLabels, naPlaatsen ((element, {s, diagramId, positie}): een nieuw element op het canvas
- *   afmaken, bv. met zijn delen; 09-12), naVerbinden, magVerbinden (connector: (bron, doel) → false = niet, verder dan
+ *   afmaken, bv. met zijn delen; 09-12), neerzettenAls ((element, {elements, diagramTypeId}) →
+ *   {elementType, data?, naam?} | null: dit element uit de boom op het canvas zetten maakt een nieuw
+ *   element van dat type, bv. een onderdeeldefinitie wordt een onderdeel dat ernaar verwijst; 10-12),
+ *   naVerbinden, magVerbinden (connector: (bron, doel) → false = niet, verder dan
  *   de verbindingsregels; 06-11), verschuifConnector, edgePresentatie (connector →
  *   presentatie-overrides o.b.v. data, bv. richting → pijl), … (functies;
  *   NIET serialiseren)

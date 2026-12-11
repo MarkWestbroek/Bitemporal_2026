@@ -11697,7 +11697,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11712,6 +11713,7 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
+      "definitie",
       "tolerantie",
       "reeks",
       "vermogen",
@@ -11730,6 +11732,7 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
+      "definitie",
       "tolerantie",
       "verloop",
       "vermogen"
@@ -11747,6 +11750,7 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
+      "definitie",
       "tolerantie",
       "reeks",
       "maxSpanning",
@@ -11765,6 +11769,7 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
+      "definitie",
       "tolerantie",
       "maxStroom",
       "serieweerstand"
@@ -11781,7 +11786,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11795,7 +11801,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11809,7 +11816,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11823,7 +11831,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11837,7 +11846,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11851,7 +11861,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11865,7 +11876,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11879,7 +11891,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11893,7 +11906,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11907,7 +11921,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11921,7 +11936,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11935,7 +11951,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11949,7 +11966,8 @@
       "bibliotheek",
       "footprint",
       "datasheet",
-      "nietPlaatsen"
+      "nietPlaatsen",
+      "definitie"
      ]
     },
     {
@@ -11964,6 +11982,7 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
+      "definitie",
       "gedragDiagramId"
      ]
     },
@@ -12009,6 +12028,27 @@
      "eigenschappen": [
       "formaat",
       "hoofdbestand"
+     ]
+    },
+    {
+     "id": "onderdeeldefinitie",
+     "label": "Onderdeeldefinitie",
+     "omschrijving": "Een soort onderdeel in de bibliotheek (bv. NE555): de pootjes met nummer, naam, soort en functie, het symbool, het datasheet en de binnenkant. Een geplaatst onderdeel verwijst ernaar.",
+     "eigenschappen": [
+      "omschrijving",
+      "onderdeeltype",
+      "datasheet",
+      "gedragDiagramId",
+      "bibliotheek",
+      "footprint",
+      "versie"
+     ],
+     "velden": [
+      {
+       "id": "pootjes",
+       "soort": "attribuut",
+       "fieldType": "pootje"
+      }
      ]
     },
     {
@@ -12091,6 +12131,7 @@
         "voeding",
         "boundary",
         "bronbestand",
+        "onderdeeldefinitie",
         "constraint",
         "diagramverwijzing"
        ]
@@ -12122,6 +12163,33 @@
      "label": "Draden opnieuw leggen (heel diagram)",
      "omschrijving": "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
      "diagram": true
+    },
+    {
+     "id": "bijwerken-uit-bibliotheek",
+     "label": "Alles bijwerken uit de bibliotheek",
+     "omschrijving": "Werkt elk onderdeel op dit diagram bij dat een definitie heeft die veranderde (of nog niet is toegepast): pootjes en symbool uit de bibliotheek; daarna leggen de draden zich opnieuw.",
+     "diagram": true,
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
     },
     {
      "id": "draai-rechts",
@@ -12408,6 +12476,11 @@
     },
     {
      "id": "bronbestand"
+    },
+    {
+     "id": "onderdeeldefinitie",
+     "minBreedte": 80,
+     "minHoogte": 40
     },
     {
      "id": "constraint",
