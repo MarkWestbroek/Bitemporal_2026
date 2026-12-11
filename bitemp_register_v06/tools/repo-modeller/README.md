@@ -118,7 +118,8 @@ Elk element noemt in zijn beschrijving de bron (`Bron: requirements/base.in:9 (v
 - **De opstelling** van het gegevensmodel is een raster. Opstellen op betekenis (hoofdzaken, wat boven wat hoort) is een AI-stap; zie het plan §15. De apps en de API volgen vaste vormregels.
 - **Compositie is een aanname** over de bedoeling, afgeleid uit `CASCADE`. Aggregatie is uit de code niet af te leiden.
 - **Alleen Django/DRF.** Een andere stapel (Spring, Go) vraagt een eigen syntaxsamenvatting en
-  herkenner; het feitenmodel en de bouwers blijven gelijk.
+  herkenner; het feitenmodel en de bouwers blijven gelijk. Voor C++ (tree-sitter, met clang als optie):
+  plan `docs/plans/2026-12-11 C++ als UML — …`.
 
 - **Twee OAS-documenten in één project** delen de modeltaal OAS; de `meta` van het document
   (info, tags) gaat daarbij niet mee. Tekenen en lezen werkt; terugschrijven naar YAML per document
