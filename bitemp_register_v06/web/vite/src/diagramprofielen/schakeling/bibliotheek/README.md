@@ -197,8 +197,35 @@ die de export en import erop aansluit:
   zijn uniek binnen de behuizing, behalve de gedeelde.
 - `symboolVoorOnderdeel(deel)` geeft het symbool van dat deel en het veld `eenheid`.
 
-Nog niet: de De Morgan-tekening uit KiCad lezen (`symboolDeMorgan`; de lezer van M2-ELECTRONICA
-slaat stijl 2 nu over) en een keuze voor de stijl op het deel.
+## Vormen (profiel 1.16.0, `vormen.js`)
+
+Mark (11-12): logische onderdelen kunnen meer vormen hebben; het zijn dezelfde onderdelen met een
+andere weergave. Velden afgesproken met M2-ELECTRONICA:
+
+- **Definitie**: de standaardvorm blijft `data.symbool` (of `data.delen[i].symbool`); andere vormen
+  in `data.vormen` (of `data.delen[i].vormen`): `{demorgan: {symbool}, ieee: {symbool, bibliotheek,
+  kicadSymbool, eenheid}}`. Elke vorm tekent dezelfde pootjes; anders meldt `controleerDefinitie`
+  een fout.
+- **Geplaatst**: `data.stijl` = de naam van de vorm ("demorgan", "ieee"); geen = standaard; `2`
+  leest als "demorgan". De Morgan is per deel (KiCad `body_style` per geplaatst symbool); IEEE staat
+  op de **behuizing**, want in KiCad hebben alle delen van één referentie hetzelfde lib_id.
+- **Andere vorm** (rechtsklik): naar de volgende vorm, opnieuw getekend zoals bijwerken (pootjes en
+  draden blijven, op nummer). Een onderdeel uit KiCad in zijn KiCad-stand wissel je in KiCad.
+- **De lezer**: De Morgan uit hetzelfde symbool (`leesBibliotheek(boom, {stijl: 2})` van
+  M2-ELECTRONICA: per eenheid stijl 2 en de gedeelde stijl 0; alleen eenheden met echt een stijl 2). IEEE (`voegIeeeSamen` in
+  `verzamel`): een symbool uit `<bib>_IEEE` hoort bij de definities uit `<bib>` met dezelfde naam
+  zonder logicafamilie (74LS00, 74HC00 → 7400) en dezelfde pootjesnummers; per deel gekoppeld op de
+  pootjes. Het voedingsdeel heeft geen IEEE-vorm (IEEE tekent de voeding op elk deel). Op KiCad 10:
+  114 IEEE-symbolen worden een vorm van 158 definities; 32 symbolen hebben De Morgan; geen fouten.
+- **Pootjesstijl**: een pen heeft een achtste veld met de KiCad-stijl ("inverted", "clock",
+  "input_low", "output_low", …); `tekenOnderdeel` tekent het bolletje, het klokdriehoekje en de
+  IEEE-polariteitsdriehoek. Tekst in een symbool ("&", "≥1") wordt getekend. Een lege pootjesnaam
+  blijft leeg op de tekening.
+- `symboolVoorOnderdeel` geeft `stijl`, en bij IEEE het lib_id, de ruwe tekst en de eenheid van die
+  vorm; `definitieVoorLibId(libId)` vindt de definitie ook bij het lib_id van een vorm.
+
+Open (keuze Mark): bij IEEE heeft het voedingsdeel (E) in KiCad geen tegenhanger; in IEEE staan 7 en
+14 op elk deel. De export moet de draden van E dan op de gedeelde pootjes van een ander deel zetten.
 
 ## Nog te doen
 
@@ -220,6 +247,6 @@ slaat stijl 2 nu over) en een keuze voor de stijl op het deel.
   later in de inspector kiest of bijwerkt.
 
 Tests: `definitie.test.js`, `leesKicadSym.test.js`, `bijwerken.test.js`, `importeer.test.js`,
-`mappen.test.js`, `vastleggen.test.js`, `projectverwijzing.test.js`, `binnenwerk.test.js`, `delen.test.js`, en
+`mappen.test.js`, `vastleggen.test.js`, `projectverwijzing.test.js`, `binnenwerk.test.js`, `delen.test.js`, `vormen.test.js`, en
 `tests/e2e/105-studio-schakeling-bibliotheek.spec.js` (import via het menu, de map in de boom,
 bijwerken via het rechtsklikmenu).

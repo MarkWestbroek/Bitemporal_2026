@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: vormen van een onderdeel** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.16.0; velden afgesproken met
+  M2-ELECTRONICA). Hetzelfde onderdeel met een andere weergave: De Morgan (uit hetzelfde KiCad-symbool) en IEEE (uit
+  `<bib>_IEEE`, gekoppeld op de naam zonder logicafamilie en dezelfde pootjes). *Andere vorm* wisselt; pootjes en draden
+  blijven. IEEE geldt voor de hele behuizing, De Morgan per deel. Pootjesstijlen (bolletje, klok, IEEE-polariteit) en
+  tekst in een symbool worden nu getekend.
 - **Schakeling: onderdelen uit meer delen naar KiCad en terug; importeren koppelt aan de bibliotheek** (11-12, Mark).
   Een deel (U1A) gaat naar KiCad als eenheid van één symbool, met de referentie van zijn behuizing; een definitie uit
   KiCad geeft het echte symbool met al zijn eenheden, een eigen definitie per deel haar eigen tekening. Hernoem je

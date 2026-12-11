@@ -29,6 +29,7 @@ import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderd
 import { vastleggen } from "./bibliotheek/vastleggen.js";
 import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
 import { alsDeelVanNieuweBehuizing, plaatsVolgendDeel, controleerBehuizing, hernoemDelen } from "./bibliotheek/delen.js";
+import { andereVorm } from "./bibliotheek/vormen.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
 
 /**
@@ -205,6 +206,15 @@ export const elementTypes = [
         omschrijving: "Maakt van dit onderdeel een onderdeeldefinitie in de bibliotheek, met zijn pootjes (nummer, naam, soort, functie) en zijn tekening; het onderdeel verwijst er daarna naar. Komt het uit KiCad, dan komt de definitie uit het symbool in het bronbestand, of verwijst het naar de definitie met hetzelfde lib_id als die er al is. Doet niets bij een onderdeel dat al een definitie heeft.",
         withoutDiagram: true,
         doe: (el, { s }) => pasToe(s, vastleggen(el, s)),
+      },
+      {
+        id: "andere-vorm",
+        label: "Andere vorm",
+        omschrijving: "Tekent het onderdeel in zijn volgende vorm uit de bibliotheek (bv. De Morgan, of de rechthoekige IEEE-vorm): hetzelfde onderdeel met dezelfde pootjes, anders getekend. De draden blijven; IEEE geldt voor alle delen van een behuizing, De Morgan per deel. Doet niets bij een onderdeel met maar één vorm of uit KiCad.",
+        doe: (el, { s, diagramId }) => {
+          const w = andereVorm(el, s);
+          return pasToe(s, w ? metLeggen(w, s, diagramId, w.onderdelen) : null);
+        },
       },
       {
         id: "volgend-deel",
@@ -487,6 +497,9 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.16.0 (11-12): vormen. Een definitie (of een deel ervan) kan meer vormen hebben: dezelfde
+  // pootjes, een andere tekening (De Morgan, IEEE; `vormen`, bibliotheek/vormen.js). Een geplaatst
+  // onderdeel kiest er een met "Andere vorm" (`data.stijl`); IEEE geldt voor de hele behuizing.
   // 1.15.0 (11-12): delen naar KiCad en terug (een deel is een eenheid van zijn behuizing, de
   // referentie komt van de behuizing) en bij importeren koppelen aan de bibliotheek op lib_id.
   // 1.14.0 (11-12): meerdelige onderdelen (bibliotheek/delen.js; velden afgesproken met
@@ -536,7 +549,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.15.0",
+  versie: "1.16.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

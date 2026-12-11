@@ -264,7 +264,8 @@ KiCad*: ingelezen uit de installatie of de schema's van de gebruiker, niet meege
 definitie daaruit op de schakeling slepen plaatst een onderdeel dat ernaar verwijst (1.9.0,
 M3-hook `neerzettenAls`); de knoppen Onderdeel en IC bieden ze aan (1.12.0, `keuzeBijPlaatsen`), en
 "Vastleggen in de bibliotheek" maakt van een getekend onderdeel een definitie. Een definitie kan een
-binnenkant hebben (1.13.0) en uit delen bestaan (1.14.0: behuizing U1 met delen U1A, U1B). Zie
+binnenkant hebben (1.13.0) en uit delen bestaan (1.14.0: behuizing U1 met delen U1A, U1B), en meer vormen hebben (1.16.0: De
+Morgan, IEEE; *Andere vorm*). Zie
 `bibliotheek/README.md`.
 
 ## Schema met bladen (sinds 1.10.0)

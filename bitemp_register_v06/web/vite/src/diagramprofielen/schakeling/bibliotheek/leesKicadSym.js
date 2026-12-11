@@ -78,6 +78,32 @@ function vormNaarOns(v) {
 }
 
 /** Eigenschappen van een symbool op naam (Reference, Value, Datasheet, …). */
+/**
+ * Een symbool (de vorm van leesBibliotheek) als tekening in onze maat, met de vormen en de
+ * zichtbare pootjes van de genoemde eenheden (null = alle), en alleen de genoemde nummers.
+ * @param {any} s @param {number[]|null} units @param {Set<string>} nummers
+ */
+/** De stijl van een pootje als achtste veld van een pen ("inverted", "clock", …); een gewoon pootje niets. */
+const penStijl = (p) => (p.stijl && p.stijl !== "line" ? [String(p.stijl)] : []);
+
+function tekeningVan(s, units, nummers) {
+  const lijst = units ? units : [...s.eenheden.keys()];
+  const vormen = lijst.flatMap((e) => s.eenheden.get(e)?.vormen || []).map(vormNaarOns);
+  const gezien = new Set();
+  const pennen = [];
+  for (const e of [...lijst].sort((a, b) => a - b)) {
+    for (const p of s.eenheden.get(e)?.pennen || []) {
+      const nr = String(p.nummer);
+      if (gezien.has(nr) || p.verborgen || !nummers.has(nr)) continue;
+      gezien.add(nr);
+      const richting = RICHTING[((Math.round(p.hoek) % 360) + 360) % 360] || [1, 0];
+      const plek = punt([p.x, p.y]);
+      pennen.push([leeg(p.naam), nr, plek[0], plek[1], richting[0], richting[1], r(p.lengte), ...penStijl(p)]);
+    }
+  }
+  return { toonNamen: !s.pinNamenVerborgen, toonNummers: !s.pinNummersVerborgen, vormen, pennen };
+}
+
 function eigenschappen(s) {
   /** @type {Record<string, string>} */
   const uit = {};
@@ -167,6 +193,10 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
   const ruweSymbolen = isSchema ? takkenRuw(takRuw(ruw, "lib_symbols"), "symbol") : takkenRuw(ruw, "symbol");
   const ruwOpNaam = new Map(ruweSymbolen.map((s) => [str(s[1]), s]));
   const gelezen = leesBibliotheek(["wortel", ["lib_symbols", ...symbolen]]);
+  // De De Morgan-vorm (KiCad body style 2; vormen, afspraak M2-ELECTRONICA 11-12): leesBibliotheek
+  // met {stijl: 2} leest per eenheid stijl 2 en de gedeelde stijl 0.
+  const metStijl2 = new Set(symbolen.filter((s) => takken(s, "symbol").some((d) => /_\d+_2$/.test(String(d[1])))).map((s) => String(s[1])));
+  const gelezen2 = metStijl2.size ? leesBibliotheek(["wortel", ["lib_symbols", ...symbolen]], { stijl: 2 }) : new Map();
   const opNaam = new Map(symbolen.map((s) => [String(s[1]), s]));
 
   /** @type {Leesuitkomst} */
@@ -182,7 +212,11 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
     const ketting = keten(naam);
     // De tekening komt van de eerste in de keten die er een heeft (leesBibliotheek gaat maar één
     // stap terug, en alleen als de ouder eerder in het bestand staat).
-    const tekenaar = ketting.map((n) => gelezen.get(n)).find((s) => s?.eenheden.size) || gelezenSym;
+    const tekenaarNaam = ketting.find((n) => gelezen.get(n)?.eenheden.size) || naam;
+    const tekenaar = gelezen.get(tekenaarNaam) || gelezenSym;
+    const sym2 = metStijl2.has(tekenaarNaam) ? gelezen2.get(tekenaarNaam) : null;
+    // De eenheden die echt een stijl-2-tekening hebben (een voedingsdeel vaak niet).
+    const eenhedenMet2 = new Set(takken(opNaam.get(tekenaarNaam) || [], "symbol").map((d) => /_(\d+)_2$/.exec(String(d[1]))?.[1]).filter(Boolean).map(Number));
     // Ook `power:GND` zonder de vlag `(power)`: een schema uit een script schrijft die niet altijd.
     const sym = { ...tekenaar, voeding: ketting.some((n) => gelezen.get(n)?.voeding) || /^power:/i.test(libId) };
     if (sym.voeding) {
@@ -243,14 +277,18 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         toonNamen: !sym.pinNamenVerborgen,
         toonNummers: !sym.pinNummersVerborgen,
         vormen,
-        pennen: zichtbaar.map((p) => [p.naam || p.nummer, p.nummer, p.plek[0], p.plek[1], p.richting[0], p.richting[1], r(p.lengte)]),
+        pennen: zichtbaar.map((p) => [p.naam, p.nummer, p.plek[0], p.plek[1], p.richting[0], p.richting[1], r(p.lengte), ...penStijl(p)]),
       };
     };
+    // Een andere vorm van hetzelfde (deel van het) onderdeel: dezelfde pootjes, andere tekening.
+    const nummersVan = (sym) => new Set(sym.pennen.map((p) => String(p[1])));
     const delen = meerdelig
       ? eenheden.map((n) => {
           const eigen = lijst.filter((p) => p.eenheid === n);
           const voeding = eigen.length > 0 && eigen.every((p) => /^power_(in|out)$/.test(String(p.soort)));
-          return { eenheid: n, naam: String.fromCharCode(64 + n), symbool: tekening(n), ...(voeding ? { voeding: true } : {}) };
+          const symbool = tekening(n);
+          const dm = sym2 && (eenhedenMet2.has(n) || eenhedenMet2.has(0)) ? tekeningVan(sym2, [0, n], nummersVan(symbool)) : null;
+          return { eenheid: n, naam: String.fromCharCode(64 + n), symbool, ...(dm?.pennen.length ? { vormen: { demorgan: { symbool: dm } } } : {}), ...(voeding ? { voeding: true } : {}) };
         })
       : null;
 
@@ -263,7 +301,7 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         toonNamen: !sym.pinNamenVerborgen,
         toonNummers: !sym.pinNummersVerborgen,
         vormen,
-        pennen: zichtbaar.map((p) => [p.naam || p.nummer, p.nummer, p.plek[0], p.plek[1], p.richting[0], p.richting[1], r(p.lengte)]),
+        pennen: zichtbaar.map((p) => [p.naam, p.nummer, p.plek[0], p.plek[1], p.richting[0], p.richting[1], r(p.lengte), ...penStijl(p)]),
       };
     }
 
@@ -285,6 +323,11 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         ...(leeg(e.ki_fp_filters) ? { footprintFilters: e.ki_fp_filters } : {}),
         ...(meerdelig ? { eenheden: eenheden.length, delen } : {}),
         ...(symbool ? { symbool } : {}),
+        ...(() => {
+          if (!symbool || !sym2) return {};
+          const dm = tekeningVan(sym2, null, new Set(symbool.pennen.map((p) => String(p[1]))));
+          return dm.pennen.length ? { vormen: { demorgan: { symbool: dm } } } : {};
+        })(),
         ...(() => {
           const t = letterlijk(ruwOpNaam, naam, libId);
           return t ? { kicadSymbool: t } : {};
@@ -326,7 +369,63 @@ export function verzamel(bronnen) {
       gekozen.set(id, lijst.reduce((beste, d) => (pootjes(d) > pootjes(beste) ? d : beste)));
     }
   }
-  return { definities: [...gekozen.values()], varianten };
+  const { definities, samengevoegd } = voegIeeeSamen([...gekozen.values()]);
+  return { definities, varianten, samengevoegd };
+}
+
+/**
+ * Een symbool uit een IEEE-bibliotheek (`74xx_IEEE:7400`) is een andere vorm van hetzelfde
+ * onderdeel uit de gewone bibliotheek (`74xx:74LS00`), geen eigen onderdeel (Mark 11-12): het wordt de
+ * vorm "ieee" van die definitie. Per deel op de pootjesnummers gekoppeld (de IEEE-versie nummert
+ * de eenheden soms anders en tekent de voeding op elk deel); de vorm tekent alleen de pootjes van
+ * het deel. Zonder tegenhanger, of als de pootjes niet overeenkomen, blijft het een eigen definitie.
+ * @param {any[]} definities
+ * @returns {{definities: any[], samengevoegd: string[]}} samengevoegd: de lib_ids die een vorm werden
+ */
+export function voegIeeeSamen(definities) {
+  // De IEEE-bibliotheek noemt een onderdeel zonder logicafamilie (`7400`), de gewone met (`74LS00`,
+  // `74HC00`): koppel op de naam zonder familie én dezelfde pootjesnummers (M2-ELECTRONICA 11-12).
+  // Eén IEEE-symbool hoort zo bij meer definities.
+  const naamVan = (libId) => String(libId).split(":").pop();
+  const zonderFamilie = (n) => n.replace(/^74[A-Z]+(?=\d)/, "74");
+  const alleNummers = (d) => new Set((d.compartimenten?.[0]?.velden || []).map((v) => String(v.data?.nummer)));
+  const gelijk = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+  const nummers = (sym) => new Set((sym?.pennen || []).map((p) => String(p[1])));
+  const alleen = (sym, set) => ({ ...sym, pennen: sym.pennen.filter((p) => set.has(String(p[1]))) });
+  const ieeeLijst = definities.filter((d) => /_IEEE:/.test(String(d.data?.bibliotheek || "")));
+  const gebruikt = new Set();
+  const uit = definities.map((basis) => {
+    const libId = String(basis.data?.bibliotheek || "");
+    if (/_IEEE:/.test(libId) || !libId.includes(":")) return basis;
+    const bib = libId.split(":")[0];
+    const ieee = ieeeLijst.find((x) => String(x.data.bibliotheek).startsWith(`${bib}_IEEE:`) && zonderFamilie(naamVan(x.data.bibliotheek)) === zonderFamilie(naamVan(libId)) && gelijk(alleNummers(x), alleNummers(basis)));
+    if (!ieee) return basis;
+    const vorm = (symbool, extra = {}) => ({ symbool, bibliotheek: ieee.data.bibliotheek, ...(ieee.data?.kicadSymbool ? { kicadSymbool: ieee.data.kicadSymbool } : {}), ...extra });
+    let samen = null;
+    if (basis.data?.delen?.length) {
+      // Meerdelig: elk deel zoekt de IEEE-eenheid met zijn eigen pootjes; de vorm tekent alleen die
+      // (de IEEE-versie tekent de voeding op elk deel, wij houden het voedingsdeel). Een deel zonder
+      // tegenhanger (het voedingsdeel) houdt alleen zijn gewone vorm.
+      const ieeeDelen = ieee.data?.delen?.length ? ieee.data.delen : ieee.data?.symbool ? [{ eenheid: 1, symbool: ieee.data.symbool }] : [];
+      const delen = basis.data.delen.map((deel) => {
+        const eigen = nummers(deel.symbool);
+        const passend = ieeeDelen.find((x) => [...eigen].every((nr) => nummers(x.symbool).has(nr)) && !deel.voeding);
+        if (!passend) return deel;
+        const sym = alleen(passend.symbool, eigen);
+        if (!gelijk(nummers(sym), eigen)) return deel;
+        return { ...deel, vormen: { ...(deel.vormen || {}), ieee: vorm(sym, { eenheid: passend.eenheid }) } };
+      });
+      if (delen.some((x, i) => x !== basis.data.delen[i])) samen = { ...basis, data: { ...basis.data, delen } };
+    } else if (basis.data?.symbool && ieee.data?.symbool) {
+      const eigen = nummers(basis.data.symbool);
+      const sym = alleen(ieee.data.symbool, eigen);
+      if (gelijk(nummers(sym), eigen)) samen = { ...basis, data: { ...basis.data, vormen: { ...(basis.data.vormen || {}), ieee: vorm(sym) } } };
+    }
+    if (!samen) return basis;
+    gebruikt.add(ieee.data.bibliotheek);
+    return samen;
+  });
+  return { definities: uit.filter((d) => !gebruikt.has(d.data?.bibliotheek)), samengevoegd: [...gebruikt] };
 }
 
 /** De naam van een bibliotheek uit een bestandsnaam: `…/Timer.kicad_sym` → `Timer`. */
