@@ -318,3 +318,44 @@ test("een schema als kopie naast zichzelf: de pootjes blijven aan hun onderdeel,
   assert.equal(uit.gewijzigd, false);
   assert.equal(uit.tekst, VOORBEELD_HOOFD);
 });
+
+test("een onderdeel met een definitie uit KiCad gaat terug als het echte symbool; een eigen definitie onder haar eigen naam", async () => {
+  const { leesKicadSym } = await import("../bibliotheek/leesKicadSym.js");
+  const { onderdeelVoorDefinitie } = await import("../bibliotheek/definitie.js");
+  // De symbolen van het voorbeeldschema als definities (zo leest de bibliotheek een .kicad_sch).
+  const { definities } = leesKicadSym(VOORBEELD_HOOFD);
+  const uitKicad = definities.find((x) => x.data?.kicadSymbool && x.compartimenten[0].velden.length >= 3) || definities.find((x) => x.data?.kicadSymbool);
+  assert.ok(uitKicad, "het voorbeeld levert een definitie met haar KiCad-symbool");
+  const { st, plaats, trek, D } = tafel();
+  st().addElement(uitKicad);
+  // Een eigen definitie, niet uit KiCad: drie pootjes, zonder tekening (een doos uit de pootjes).
+  const eigen = { id: "def_eigen", naam: "Mijn chip", elementType: "onderdeeldefinitie", data: { onderdeeltype: "ic" }, compartimenten: [{ id: "pootjes", compartmentType: "pootjes", velden: [1, 2, 3].map((n) => ({ id: `v${n}`, naam: `P${n}`, fieldType: "pootje", data: { uuid: `u${n}`, nummer: String(n), soort: "passief" } })) }] };
+  st().addElement(eigen);
+  const soorten = new Set(dt.elementTypes.map((t) => t.id));
+  const zet = (def, x, y) => {
+    const o = onderdeelVoorDefinitie(def, { soorten });
+    return plaats(o.elementType, x, y, { data: o.data });
+  };
+  const [a, b, r] = [zet(uitKicad, 300, 300), zet(eigen, 700, 300), plaats("weerstand", 500, 150)];
+  const nummers = (id) => Object.values(st().elements).filter((e) => e.data?.randVan === id).map((e) => String(e.data.nummer)).sort();
+  assert.deepEqual(nummers(b), ["1", "2", "3"], "de pootjes komen uit de definitie");
+  trek(`${a}_p${nummers(a)[0]}`, `${r}_p1`);
+  trek(`${r}_p2`, `${b}_p1`);
+  trek(`${b}_p2`, `${b}_p3`);
+  const lijst = leden(st().elements);
+
+  const uit = exporteerKicad(st(), D);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  const boom = leesRuw(uit.tekst);
+  const libs = takkenRuw(takRuw(boom, "lib_symbols"), "symbol").map((s) => str(s[1]));
+  assert.ok(libs.includes(uitKicad.data.bibliotheek), `het echte symbool ${uitKicad.data.bibliotheek} staat in lib_symbols: ${libs}`);
+  assert.ok(libs.includes("Omnium:def_Mijn_chip"), `de eigen definitie onder haar naam: ${libs}`);
+  assert.ok(libs.includes("Omnium:weerstand"));
+  // Het symbool uit KiCad staat er letterlijk in, zoals de definitie het bewaarde.
+  const echt = takkenRuw(takRuw(boom, "lib_symbols"), "symbol").find((s) => str(s[1]) === uitKicad.data.bibliotheek);
+  assert.deepEqual(echt, leesRuw(uitKicad.data.kicadSymbool));
+  // Teruggelezen: dezelfde schakeling, en de onderdelen zijn dezelfde elementen.
+  const terug = kicadNaarCoreModel(leesKicad(uit.tekst, { bestandsnaam: uit.bestandsnaam }));
+  assert.deepEqual(leden(terug.elements), lijst);
+  for (const id of [a, b, r]) assert.equal(terug.elements[id]?.naam, st().elements[id].naam);
+});

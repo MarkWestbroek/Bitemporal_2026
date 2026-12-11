@@ -38,9 +38,10 @@ import { kicadNaarCoreModel, SCHAAL } from "./naarCoreModel.js";
 import { netlijstVan } from "../controle.js";
 import { standUitLijst, zetStand, plekInStand } from "./draaiKicad.js";
 import { maakAfbeelding } from "./leesKicad.js";
-import { standaardSymbool, tekenOnderdeel } from "../plaats.js";
+import { symboolVoor, tekenOnderdeel } from "../plaats.js";
+import { symboolVoorOnderdeel } from "../bibliotheek/definitie.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
-import { bibliotheekId, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
+import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
 
 const mm = (px) => px / SCHAAL;
 const bij = (a, b) => Math.abs(a - b) < 0.05;
@@ -366,17 +367,30 @@ export function exporteerKicad(staat, diagramId) {
   };
   const rond = (v) => Number(getalRuw(v));
   const kanNiet = [];
+  const meerdelig = [];
   let voedingNr = 900;
   for (const node of nieuw) {
     const el = elements[node.elementId];
     if (!el) continue;
     const pootjes = Object.values(elements).filter((e) => e?.elementType === "pootje" && e.data?.randVan === el.id);
     if (pootjes.length) {
-      const symbool = standaardSymbool(el.elementType);
+      // Het symbool: uit de onderdeeldefinitie als het onderdeel die heeft (bibliotheek/), anders
+      // het standaardsymbool van zijn soort. Een definitie uit KiCad geeft het echte symbool mee.
+      const symbool = symboolVoor(el, elements);
+      const uitDefinitie = symboolVoorOnderdeel(el, elements);
+      const definitie = uitDefinitie ? elements[uitDefinitie.definitieId] : null;
       const stand = el.data?.stand;
+      const bekend = new Set((symbool?.pennen || []).map((p) => String(p[1])));
       const nummers = (lijstje) => lijstje.map(String).sort().join(",");
-      if (!symbool || !stand || nummers(symbool.pennen.map((p) => p[1])) !== nummers(pootjes.map((p) => p.data?.nummer))) {
+      // Zonder definitie horen de pootjes precies die van het standaardsymbool te zijn; met een
+      // definitie mag het symbool er meer hebben (verborgen voedingspootjes).
+      const past = uitDefinitie ? pootjes.every((p) => bekend.has(String(p.data?.nummer))) : nummers([...bekend]) === nummers(pootjes.map((p) => p.data?.nummer));
+      if (!symbool || !stand || !past) {
         kanNiet.push(el.naam || el.elementType);
+        continue;
+      }
+      if (Number(definitie?.data?.eenheden) > 1) {
+        meerdelig.push(el.naam || el.elementType);
         continue;
       }
       // De oorsprong van het symbool (zijn midden) op het blad; de pootjes volgen uit de stand.
@@ -393,8 +407,13 @@ export function exporteerKicad(staat, diagramId) {
         return { naam: tk.rol === "naam" ? "Reference" : "Value", x: vx, y: vy, uitlijning: tk.anker === "start" ? "left" : tk.anker === "end" ? "right" : "" };
       });
       const referentie = el.naam || "U?";
-      zorgVoorSymbool(bibliotheekId(el.elementType), () => bibliotheekSymbool(el.elementType, symbool, /^[A-Za-z]+/.exec(referentie)?.[0] || "U"));
-      erbijSymbolen.push(geplaatstSymbool({ libId: bibliotheekId(el.elementType), x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: symbool.pennen.map((p) => String(p[1])), omniumId: el.id, project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
+      const letters = /^[A-Za-z]+/.exec(referentie)?.[0] || "U";
+      // Uit KiCad: het symbool zoals het in de bibliotheek stond. Een eigen definitie: getekend
+      // zoals hier, onder zijn eigen naam. Anders het standaardsymbool van de soort.
+      const echt = uitDefinitie?.libId && uitDefinitie.kicadSymbool ? uitDefinitie.libId : null;
+      const libId = echt || (definitie ? bibliotheekIdVanDefinitie(definitie.naam) : bibliotheekId(el.elementType));
+      zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters)));
+      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
     } else if (el.elementType === "aarde" || el.elementType === "voeding") {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);
@@ -409,6 +428,7 @@ export function exporteerKicad(staat, diagramId) {
       erbijSymbolen.push(["label", T(el.naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${idVan(node)}`))]]);
     }
   }
+  if (meerdelig.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export, omdat het onderdeel uit meer delen bestaat (dat kan nog niet vanuit Omnium): ${meerdelig.join(", ")}.` });
   if (kanNiet.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export, omdat er geen standaardsymbool bij hoort: ${kanNiet.join(", ")}.` });
   if (erbijSymbolen.length) {
     const voor = boom.findIndex((k) => Array.isArray(k) && k[0] === "sheet_instances");

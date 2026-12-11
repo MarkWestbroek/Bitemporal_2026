@@ -30,11 +30,20 @@ export const bibliotheekId = (elementType) => `Omnium:${elementType}`;
 export const typeUitBibliotheekId = (libId) => /^Omnium:([a-z]+)$/.exec(String(libId || ""))?.[1] || null;
 
 /**
- * Een symbool uit `voorbeelden/symbolen.js` als bibliotheeksymbool van KiCad.
- * @param {string} elementType @param {any} symbool @param {string} letters - van de referentie (R, C, U)
+ * De naam van het bibliotheeksymbool voor een eigen onderdeeldefinitie (niet uit KiCad): `def_`
+ * ervoor, zodat hij niet voor een elementtype wordt aangezien.
  */
-export function bibliotheekSymbool(elementType, symbool, letters) {
-  const naam = elementType;
+export const bibliotheekIdVanDefinitie = (naam) => `Omnium:def_${String(naam || "onderdeel").replace(/[^A-Za-z0-9_.-]+/g, "_")}`;
+
+/**
+ * Een symbool in de vorm van `voorbeelden/symbolen.js` als bibliotheeksymbool van KiCad.
+ * @param {string} naam - het elementtype (`weerstand` → `Omnium:weerstand`), of een volledige naam
+ *   met `Omnium:` ervoor (een eigen onderdeeldefinitie)
+ * @param {any} symbool @param {string} letters - van de referentie (R, C, U)
+ */
+export function bibliotheekSymbool(naam, symbool, letters) {
+  const volledig = naam.startsWith("Omnium:") ? naam : bibliotheekId(naam);
+  naam = volledig.slice("Omnium:".length);
   const vormen = symbool.vormen.map((v) => {
     const vul = ["fill", ["type", VUL[v.vul] || "none"]];
     if (v.soort === "lijn") return ["polyline", ["pts", ...v.punten.map((p) => xy("xy", p))], streek(), vul];
@@ -49,7 +58,7 @@ export function bibliotheekSymbool(elementType, symbool, letters) {
   });
   return [
     "symbol",
-    t(bibliotheekId(elementType)),
+    t(volledig),
     ["pin_numbers", ["hide", symbool.toonNummers ? "no" : "yes"]],
     ["pin_names", ["offset", "0.508"], ["hide", symbool.toonNamen ? "no" : "yes"]],
     ["exclude_from_sim", "no"],
