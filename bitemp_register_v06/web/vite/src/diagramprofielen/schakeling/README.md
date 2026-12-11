@@ -214,6 +214,12 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   niet samenvallen. Een onderdeel dat je niet aanraakt
   blijft staan waar het in KiCad stond.
 - De lezer verbindt zoals KiCad: punten vallen samen op 0,0001 mm.
+- **Tekstvelden** (naam, waarde): KiCad tekent een veld in de stand van zijn symbool, dus ook de
+  richting en de uitlijning draaien en spiegelen mee (getoetst met `kicad-cli`, 11-12).
+  `veldStand` en `veldWeergave` in `kicad/kicadSymbolen.js` rekenen tussen wat je ziet (liggend
+  of staand, links of rechts) en wat in het bestand staat. Een hier geplaatst onderdeel krijgt
+  liggende velden zoals hier getekend; een gedraaid geïmporteerd onderdeel houdt zijn velden
+  zoals ze er in KiCad uitzagen (sinds 1.10.1).
 - KiCad spiegelt ná het draaien, op het blad (`maakAfbeelding` in `leesKicad.js`); bij een
   kwartslag maakt die volgorde uit. Getoetst met `kicad-cli`.
 - **Met een onderdeeldefinitie** (sinds 1.9.1): het symbool komt uit de definitie
@@ -263,9 +269,16 @@ bestand erboven. *Exporteer schema naar KiCad* geeft alle bladen in volgorde van
 (`kicad/zip.js`, zonder compressie, zonder bibliotheek). Getoetst met vcf8kern (tien bladen):
 titel, revisie en twee omgewisselde paginanummers staan zo in KiCad, de netlijst is gelijk.
 
-Nog niet: een schema maken voor een hier getekend diagram (een los diagram krijgt bij export
-alleen zijn naam als titel), een blad toevoegen vanuit Omnium, en een blad dat twee keer gebruikt
-wordt ("carboncopy", Mark 09-12: twee diagrammen, het tweede overgetrokken).
+**Voor een hier getekend diagram** (sinds 1.11.0, `schema.js`): de handeling *Schema en titelblok
+voor dit diagram* (op het diagramtype) maakt een schema met één blad en zet het blad als
+**titelblok** rechtsonder op het diagram (vorm `sch-titelblok`: titel, datum, revisie, pagina,
+bedrijf, eerste opmerking). Je vult het in via de eigenschappen; de export schrijft het
+titelblok en, als je het kiest, het papierformaat (anders "vanzelf": naar de omvang). Een blad
+uit een import staat niet op zijn diagram; sleep het uit de lijst als je het titelblok wilt zien.
+
+Nog niet: een blad toevoegen vanuit Omnium (een subschakeling met binnenkant als tweede blad), en
+een blad dat twee keer gebruikt wordt ("carboncopy", Mark 09-12: twee diagrammen, het tweede
+overgetrokken).
 
 ## Wat er nog niet is
 

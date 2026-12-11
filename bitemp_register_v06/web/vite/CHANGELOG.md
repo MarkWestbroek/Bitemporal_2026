@@ -15,13 +15,22 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Een uitgebrachte versie gebruiken*): eerst alleen de index, elementen pas als ze nodig zijn. De boom toont de versie
   en een nieuwere; bijwerken toont eerst wat er verandert en wat daarvan in gebruik is. Nieuwe M3-eigenschap
   `ElementType.indexFields` (M3-profiel 1.10.0). Tegen de huidige API meldt de Studio dat de server dit nog niet kan.
-### Toegevoegd
+- **Schakeling: een schema met titelblok voor een hier getekend diagram** (11-12, Mark). De handeling *Schema en
+  titelblok voor dit diagram* (menu Schakeling en rechtsklik op het lege canvas) maakt een *Schema* met één *Blad* en
+  zet het titelblok rechtsonder op het diagram: titel, datum, revisie, pagina, bedrijf en de eerste opmerking. Je vult
+  het in via de eigenschappen; de export naar KiCad schrijft het in het bestand. Profiel 1.11.0.
 - **Schakeling: schema met bladen** (11-12, Mark). Een KiCad-schema komt binnen als een *Schema* (verwijst naar het
   hoofdblad) en per blad een *Blad* met zijn titelblok (titel, datum, revisie, bedrijf, opmerkingen), papierformaat
   en paginanummer; de bladen zelf blijven diagrammen, een onderliggend blad staat erboven als subschakeling. Wat je
   in het blad wijzigt schrijft de export terug, het paginanummer van een onderliggend blad bij zijn bladsymbool in het
   bestand erboven. *Schakeling → Exporteer schema naar KiCad (alle bladen, .zip)* levert alle bestanden in één keer.
   Een schema van vóór deze versie importeer je één keer opnieuw. Profiel 1.10.0.
+### Opgelost
+- **Schakeling: naam over een gespiegeld onderdeel in KiCad** (11-12, Mark). KiCad tekent een tekstveld in de stand
+  van zijn symbool: richting en uitlijning gaan mee met draaien en spiegelen. Een naam die links uitgelijnd naast een
+  gespiegeld onderdeel stond, liep daardoor in KiCad over het symbool heen. De export rekent veldhoek en uitlijning
+  nu om naar de stand van het symbool, voor hier getekende en voor gedraaide geïmporteerde onderdelen (getoetst met
+  `kicad-cli`). Profiel 1.10.1.
 
 ## [studio/v0.62.0] — 2026-12-11
 ### Toegevoegd

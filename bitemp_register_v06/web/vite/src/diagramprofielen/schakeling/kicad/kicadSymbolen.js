@@ -23,6 +23,46 @@ const streek = (breedte = 0.254) => ["stroke", ["width", g(breedte)], ["type", "
 /** Van onze maat (rastereenheid, y omlaag) naar het symbool in KiCad (mm, y omhoog). */
 const xy = (naam, p) => [naam, g(p[0] * MM), g(-p[1] * MM)];
 
+/**
+ * Tekstvelden van een geplaatst symbool (naam, waarde). KiCad tekent een veld in de stand van
+ * zijn symbool: de richting van de tekst én de uitlijning gaan mee met draaien en spiegelen
+ * (getoetst met kicad-cli, 11-12). Een veld met `justify left` naast een gespiegeld symbool
+ * loopt dus naar links, over het symbool heen. Deze twee functies rekenen tussen wat je ziet
+ * (liggend of staand, links of rechts uitgelijnd) en wat in het bestand staat (veldhoek en
+ * uitlijning, in de stand van het symbool).
+ */
+const richtingVan = (a) => [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.round((((a % 360) + 360) % 360) / 90) % 4];
+const andersom = (u) => (u === "left" ? "right" : u === "right" ? "left" : u);
+
+/**
+ * Wat je ziet van een veld: liggend (`h`) of staand (`v`), en de uitlijning zoals hij leest
+ * (liggend van links naar rechts, staand van onder naar boven, zoals KiCad tekst altijd leest).
+ * @param {number} hoek @param {string|null} spiegel - de stand van het symbool
+ * @param {number} veldHoek @param {string} uitlijning - "left", "right" of "" (midden)
+ */
+export function veldWeergave(hoek, spiegel, veldHoek, uitlijning) {
+  const d = maakAfbeelding(hoek, spiegel)(richtingVan(veldHoek));
+  const liggend = Math.abs(d[0]) > 0.5;
+  const leesbaar = liggend ? d[0] > 0 : d[1] < 0;
+  return { as: liggend ? "h" : "v", uitlijning: leesbaar ? uitlijning : andersom(uitlijning) };
+}
+
+/**
+ * Wat er in het bestand moet staan om een veld zo te laten zien (de omkering van `veldWeergave`).
+ * @returns {{veldHoek: string, uitlijning: string}}
+ */
+export function veldStand(hoek, spiegel, as, uitlijning) {
+  const beeld = maakAfbeelding(hoek, spiegel);
+  for (const a of [0, 90]) {
+    const d = beeld(richtingVan(a));
+    const liggend = Math.abs(d[0]) > 0.5;
+    if (liggend !== (as === "h")) continue;
+    const leesbaar = liggend ? d[0] > 0 : d[1] < 0;
+    return { veldHoek: String(a), uitlijning: leesbaar ? uitlijning : andersom(uitlijning) };
+  }
+  return { veldHoek: "0", uitlijning };
+}
+
 /** De naam van het bibliotheeksymbool voor een elementtype. */
 export const bibliotheekId = (elementType) => `Omnium:${elementType}`;
 
@@ -139,9 +179,10 @@ export function standInKicad(symbool, stand = {}) {
  */
 export function geplaatstSymbool(s) {
   const veld = (naam, tekst, plek, zichtbaar) => {
-    const eff = zichtbaar ? ["effects", ["font", ["size", "1.27", "1.27"]], ...(plek?.uitlijning ? [["justify", plek.uitlijning]] : [])] : verborgen();
-    // KiCad draait de tekst van een veld mee met het symbool: bij een kwartslag houdt hoek 90 hem liggend.
-    return ["property", t(naam), t(tekst), ["at", g(plek?.x ?? s.x), g(plek?.y ?? s.y), s.hoek === 90 || s.hoek === 270 ? "90" : "0"], eff];
+    // Liggend en uitgelijnd zoals hier getekend, in de stand van het symbool (zie veldStand).
+    const st = veldStand(s.hoek || 0, s.spiegel || null, "h", plek?.uitlijning || "");
+    const eff = zichtbaar ? ["effects", ["font", ["size", "1.27", "1.27"]], ...(st.uitlijning ? [["justify", st.uitlijning]] : [])] : verborgen();
+    return ["property", t(naam), t(tekst), ["at", g(plek?.x ?? s.x), g(plek?.y ?? s.y), st.veldHoek], eff];
   };
   const plek = (naam) => (s.velden || []).find((v) => v.naam === naam);
   return [

@@ -375,6 +375,37 @@ const voeding = {
 };
 registreerRenderer("sch-voeding", voeding);
 
+/**
+ * Het titelblok van een blad (elementtype `blad`): zoals in de hoek van een KiCad-blad. Titel
+ * bovenaan, daaronder datum, revisie en pagina, het bedrijf en de eerste opmerking. Alleen
+ * weergave: de gegevens staan in het element, je bewerkt ze in de eigenschappen.
+ */
+const titelblok = {
+  omtrek(ctx) {
+    const { w, h } = ctx.maat;
+    const d = ctx.element?.data || {};
+    const inkt = ctx.thema.inkt;
+    const lijn = { fill: "none", stroke: ctx.thema.rand, "stroke-width": 1 };
+    const rij = h / 4;
+    const eerste = String(d.opmerkingen || "").split("\n")[0];
+    return vorm(
+      "g",
+      {},
+      vorm("rect", { x: 0, y: 0, width: n1(w), height: n1(h), fill: ctx.thema.vulling, stroke: ctx.thema.rand, "stroke-width": 1.5 }),
+      vorm("path", { d: `M 0 ${n1(rij)} H ${n1(w)} M 0 ${n1(2 * rij)} H ${n1(w)} M 0 ${n1(3 * rij)} H ${n1(w)} M ${n1(w * 0.45)} ${n1(rij)} V ${n1(2 * rij)} M ${n1(w * 0.72)} ${n1(rij)} V ${n1(2 * rij)}`, ...lijn }),
+      tekst(d.titel || ctx.element?.naam || "Titel", 6, rij / 2, { grootte: 12, vet: true, kleur: inkt }),
+      tekst(d.datum ? `Datum ${d.datum}` : "Datum", 6, rij * 1.5, { grootte: 9, kleur: d.datum ? inkt : ctx.thema.gedempt }),
+      tekst(d.revisie ? `Rev ${d.revisie}` : "Rev", w * 0.45 + 6, rij * 1.5, { grootte: 9, kleur: d.revisie ? inkt : ctx.thema.gedempt }),
+      tekst(d.pagina ? `Blad ${d.pagina}` : "Blad", w * 0.72 + 6, rij * 1.5, { grootte: 9, kleur: d.pagina ? inkt : ctx.thema.gedempt }),
+      tekst(d.bedrijf || "", 6, rij * 2.5, { grootte: 9, kleur: inkt }),
+      tekst(eerste, 6, rij * 3.5, { grootte: 9, kleur: ctx.thema.gedempt })
+    );
+  },
+  // Alles staat binnen het vak.
+  inhoudsvak: () => null,
+};
+registreerRenderer("sch-titelblok", titelblok);
+
 /** @type {import("../../diagramcore/types/schema.js").ShapeType[]} */
 export const SCHAKELING_SHAPETYPES = [
   { id: "sch-onderdeel", renderer: "sch-onderdeel", parameters: { inhoud: "geen", inktOpCanvas: true }, minMaat: { w: 6, h: 6 } },
@@ -384,6 +415,7 @@ export const SCHAKELING_SHAPETYPES = [
   { id: "sch-net", renderer: "sch-net", parameters: { inhoud: "geen" }, minMaat: { w: NET_MAAT, h: NET_MAAT } },
   { id: "sch-aarde", renderer: "sch-aarde", parameters: { inhoud: "geen" }, minMaat: AARDE_MAAT },
   { id: "sch-voeding", renderer: "sch-voeding", parameters: { inhoud: "geen" }, minMaat: VOEDING_MAAT },
+  { id: "sch-titelblok", renderer: "sch-titelblok", parameters: { inhoud: "geen" }, minMaat: { w: 200, h: 80 } },
 ];
 
 for (const st of SCHAKELING_SHAPETYPES) registreerShapeType(st);
