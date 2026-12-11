@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: onderdelen uit elkaar schuiven** (12-12, Mark; profiel 1.21.0). Op het hele
+  diagram of een selectie: onderdelen die over elkaar heen liggen schuiven naar de dichtstbijzijnde
+  vrije plek, met hun labels; daarna gaan de draden opnieuw.
 - **Schakeling: draden van een selectie samen opnieuw leggen** (12-12, Mark; profiel 1.20.0).
   *Draden opnieuw leggen* op een selectie legt de netten van alle geselecteerde onderdelen en netten
   in één ronde opnieuw; de rest blijft liggen. Handelingen krijgen daarvoor `ctx.selectie` (M3).
