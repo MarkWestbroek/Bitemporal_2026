@@ -90,7 +90,7 @@ func MaakStudioKlantAanpassingVastleggenHandler() gin.HandlerFunc {
 		}
 		ctx := c.Request.Context()
 		// De basisversie moet hier staan (op een spiegel: eerst opgehaald, wat de Studio doet).
-		if ok, err := DB.NewSelect().Model((*model.StudioProjectUitgave)(nil)).Where("soort = ? AND versie = ?", in.Soort, in.BasisVersie).Exists(ctx); err != nil {
+		if ok, err := DB.NewSelect().Model((*model.StudioProjectUitgave)(nil)).Where("soort = ? AND lijn = '' AND versie = ?", in.Soort, in.BasisVersie).Exists(ctx); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Versies lezen mislukt: " + err.Error()})
 			return
 		} else if !ok {

@@ -81,6 +81,16 @@ func studioTestDB(t *testing.T) *bun.DB {
 	if _, err := db.NewCreateTable().Model((*model.StudioProjectUitgave)(nil)).IfNotExists().Exec(ctx); err != nil {
 		t.Fatalf("uitgaven-tabel aanmaken: %v", err)
 	}
+	for _, ddl := range model.StudioUitgaveLijnDDL {
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			t.Fatalf("uitgaven-tabel bijwerken: %v", err)
+		}
+	}
+	for _, m := range []any{(*model.StudioUitgaveLijn)(nil), (*model.StudioUitgaveIndex)(nil), (*model.StudioUitgaveElement)(nil)} {
+		if _, err := db.NewCreateTable().Model(m).IfNotExists().Exec(ctx); err != nil {
+			t.Fatalf("uitgave-tabellen aanmaken: %v", err)
+		}
+	}
 	if _, err := db.NewCreateTable().Model((*model.StudioKlantAanpassing)(nil)).IfNotExists().Exec(ctx); err != nil {
 		t.Fatalf("klantaanpassingen-tabel aanmaken: %v", err)
 	}
@@ -93,6 +103,9 @@ func studioTestDB(t *testing.T) *bun.DB {
 		_, _ = db.NewDelete().Model((*model.StudioProjectToegang)(nil)).Where("project_id LIKE 'test-%'").Exec(ctx)
 		_, _ = db.NewDelete().Model((*model.StudioProjectBasis)(nil)).Where("project_id LIKE 'test-%'").Exec(ctx)
 		_, _ = db.NewDelete().Model((*model.StudioProjectUitgave)(nil)).Where("project_id LIKE 'test-%'").Exec(ctx)
+		_, _ = db.NewDelete().Model((*model.StudioUitgaveLijn)(nil)).Where("lijn LIKE 'test-%'").Exec(ctx)
+		_, _ = db.NewDelete().Model((*model.StudioUitgaveIndex)(nil)).Where("lijn LIKE 'test-%'").Exec(ctx)
+		_, _ = db.NewDelete().Model((*model.StudioUitgaveElement)(nil)).Where("lijn LIKE 'test-%'").Exec(ctx)
 		_, _ = db.NewDelete().Model((*model.StudioKlantAanpassing)(nil)).Where("klant LIKE 'test-%'").Exec(ctx)
 		_, _ = db.NewDelete().Model((*model.StudioWerkruimte)(nil)).Where("project_id LIKE 'test-%'").Exec(ctx)
 		_, _ = db.NewDelete().Model((*model.StudioProjectOp)(nil)).Where("project_id LIKE 'test-%'").Exec(ctx)

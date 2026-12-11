@@ -505,11 +505,19 @@ func NewRouter() *gin.Engine {
 	// op de ouder (in de handler), plus de rol modelleur.
 	router.POST("/api/studio/projecten/:id/samenvoegen", modelleur, pSchrijven, handlers.MaakStudioProjectSamenvoegenHandler())
 	// De centrale plek (plan Sidecar-project §8, stap 5): een versie van het profielen- of
-	// weergaveproject uitbrengen (beheerder), en de uitgebrachte versies lezen (ingelogd; een
-	// andere instantie met haar leestoken). Met CENTRAAL_URL is deze instantie een spiegel.
-	router.POST("/api/studio/projecten/:id/uitbrengen", middleware.RequireRol("beheerder"), pLezen, handlers.MaakStudioProjectUitbrengenHandler())
+	// weergaveproject uitbrengen (beheerder; de handler toetst de rol), en de uitgebrachte versies
+	// lezen (ingelogd; een andere instantie met haar leestoken). Met CENTRAAL_URL is deze instantie
+	// een spiegel. Sinds 11-12-2026 ook een modelproject (een bibliotheek): uitbrengen door wie het
+	// project mag beheren, lezen via het bronproject, elk met een eigen versielijn (plan Gebruikte
+	// projecten §16; handlers/studio_centraal_model.go).
+	router.POST("/api/studio/projecten/:id/uitbrengen", ingelogd, pLezen, handlers.MaakStudioProjectUitbrengenHandler())
 	router.GET("/api/studio/centraal", ingelogd, handlers.MaakStudioCentraalLijstHandler())
 	router.GET("/api/studio/centraal/:soort/:versie", ingelogd, handlers.MaakStudioCentraalOphalenHandler())
+	router.GET("/api/studio/centraal/model/:lijn", ingelogd, handlers.MaakStudioModelVersiesHandler())
+	router.GET("/api/studio/centraal/model/:lijn/:versie", ingelogd, handlers.MaakStudioModelUitgaveHandler())
+	router.GET("/api/studio/centraal/model/:lijn/:versie/index", ingelogd, handlers.MaakStudioModelIndexHandler())
+	router.POST("/api/studio/centraal/model/:lijn/:versie/elementen", ingelogd, handlers.MaakStudioModelElementenHandler())
+	router.PUT("/api/studio/centraal/model/:lijn/hoofdproject", middleware.RequireRol("beheerder"), handlers.MaakStudioModelHoofdprojectHandler())
 	// Klantaanpassingen (stap 8): de delta van een klant op een uitgebrachte versie. Vastleggen
 	// door de beheerder (ook op een spiegel: daar woont de klant); lezen voor wie is ingelogd.
 	router.POST("/api/studio/klantaanpassingen", middleware.RequireRol("beheerder"), handlers.MaakStudioKlantAanpassingVastleggenHandler())
