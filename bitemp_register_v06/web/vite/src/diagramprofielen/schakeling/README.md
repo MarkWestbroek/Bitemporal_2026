@@ -81,6 +81,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **Los symbool bij elk pootje** (`acties` op aarde en voeding, en "Aarde en voeding los bij elk
+  pootje (heel diagram)" in het menu Schakeling; `symboolPerPootje` in `bedraad.js`, 1.18.0): elk
+  pootje op aarde of voeding krijgt een eigen symbool vlak naast zich (aarde eronder, voeding
+  erboven; bij een pootje dat opzij wijst met één knik), en de lange draad die alles verbond
+  verdwijnt. Staat er al iets, dan schuift het symbool verder naar buiten. Alleen de tekening
+  verandert; zo tekent KiCad aarde en voeding ook.
 - **Draden liggen recht** (`route.js`, `legDraden`): het profiel legt de draden zelf, per
   voorkomen van een net; de uitkomst staat als knikken op de draad en als plek van het netpunt
   (weergave). Een net met twee draden is één draad van pootje naar pootje (recht, L, Z, U of een

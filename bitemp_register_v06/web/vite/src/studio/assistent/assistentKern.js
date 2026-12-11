@@ -197,7 +197,10 @@ export function bestaandInMap(stand, mapId, profielIds = Object.keys(stand.profi
         const plek = plekken(id);
         const vn = els[id].data?.verwijstNaar;
         const verwijst = vn && typeof vn === "object" ? vn.diagramId : null;
-        return { id, type: els[id].elementType, naam: els[id].naam || "", diagrammen: opDiagrammen(id), ...(Object.keys(plek).length ? { plek } : {}), ...(velden.length ? { velden } : {}), ...(verwijst ? { verwijstNaar: verwijst } : {}) };
+        // Een rand-element (M3 `randElement`, bv. een pootje aan een onderdeel) noemt zijn gastheer:
+        // bestaandTekst zet het dan onder die gastheer in plaats van als los element.
+        const rand = els[id].data?.randVan;
+        return { id, type: els[id].elementType, naam: els[id].naam || "", diagrammen: opDiagrammen(id), ...(Object.keys(plek).length ? { plek } : {}), ...(velden.length ? { velden } : {}), ...(verwijst ? { verwijstNaar: verwijst } : {}), ...(typeof rand === "string" && ids.has(rand) ? { randVan: rand } : {}) };
       }),
       relaties,
     });
@@ -445,24 +448,51 @@ function taalTekst(s) {
 
 /**
  * Wat er al is, compact. `bestaand` per profiel: {profielId, diagrammen: [{id, naam}],
- * elementen: [{id, type, naam, diagrammen?: string[], in?: string}], relaties: [{id, type, bron, doel}]}.
+ * elementen: [{id, type, naam, diagrammen?: string[], in?: string, randVan?: string}], relaties: [{id, type, bron, doel}]}.
+ *
+ * Rand-elementen (een pootje aan een onderdeel) staan niet los maar op de regel van hun gastheer,
+ * met waar ze aan vastzitten ("rand: 1→GND, 2→N12"); hun relaties staan daar ook en niet nog eens
+ * los. Zo past een schema met honderden pootjes en aansluitingen in de lijst (Mark 11-12: de
+ * assistent "kende de onderdelen niet": de pootjes van de andere bladen vulden de lijst).
+ * `voorrang`: diagram-id's waarvan de elementen eerst komen (het open diagram, of wat de opdracht noemt).
+ * @param {any[]} [bestaand]
+ * @param {{max?: number, voorrang?: string[]}} [opties]
  */
-export function bestaandTekst(bestaand = [], { max = 200 } = {}) {
+export function bestaandTekst(bestaand = [], { max = 200, voorrang = [] } = {}) {
   const regels = [];
   let n = 0;
+  const eerst = new Set(voorrang);
   for (const p of bestaand) {
     if (!p.diagrammen?.length && !p.elementen?.length) continue;
     regels.push(`[${p.profielId}]`);
     for (const d of p.diagrammen || []) regels.push(`  diagram ${d.id} "${d.naam}"${d.map ? ` (map ${d.map})` : ""}`);
-    for (const e of p.elementen || []) {
+    const opId = new Map((p.elementen || []).map((e) => [e.id, e]));
+    const randen = new Map();
+    for (const e of p.elementen || []) if (e.randVan && opId.has(e.randVan)) randen.set(e.randVan, [...(randen.get(e.randVan) || []), e]);
+    const isRand = (id) => { const e = opId.get(id); return !!(e?.randVan && opId.has(e.randVan)); };
+    const naamVan = (id) => {
+      const e = opId.get(id);
+      if (!e) return id;
+      if (isRand(id)) return `${opId.get(e.randVan).naam || e.randVan}.${e.naam || e.id}`;
+      return e.naam || e.id;
+    };
+    const randTekst = (gastheer) => (randen.get(gastheer.id) || []).map((r) => {
+      const aan = (p.relaties || []).flatMap((x) => (x.bron === r.id ? [x.doel] : x.doel === r.id ? [x.bron] : [])).map(naamVan);
+      return `${r.naam || r.id}${aan.length ? `→${aan.join("/")}` : ""}`;
+    });
+    const telt = (e) => (e.diagrammen || []).some((d) => eerst.has(d));
+    const volgorde = (p.elementen || []).filter((e) => !isRand(e.id)).sort((a, b) => Number(telt(b)) - Number(telt(a)));
+    for (const e of volgorde) {
       if (n++ >= max) { regels.push("  … (meer elementen weggelaten)"); break; }
       const op = (e.diagrammen || []).map((d) => {
         const p = e.plek?.[d];
         return p ? `${d} @ ${p[0]},${p[1]}${p.length > 2 ? ` (${p[2]}×${p[3]})` : ""}` : d;
       });
-      regels.push(`  element ${e.id}: ${e.type} "${e.naam}"${op.length ? ` op ${op.join(", ")}` : ""}${e.in ? ` in ${e.in}` : ""}${e.velden?.length ? ` — velden: ${e.velden.join(", ")}` : ""}${e.verwijstNaar ? ` → verwijst naar ${e.verwijstNaar}` : ""}`);
+      const rand = randTekst(e);
+      regels.push(`  element ${e.id}: ${e.type} "${e.naam}"${op.length ? ` op ${op.join(", ")}` : ""}${e.in ? ` in ${e.in}` : ""}${e.velden?.length ? ` — velden: ${e.velden.join(", ")}` : ""}${rand.length ? ` — rand: ${rand.join(", ")}` : ""}${e.verwijstNaar ? ` → verwijst naar ${e.verwijstNaar}` : ""}`);
     }
-    for (const r of (p.relaties || []).slice(0, max)) regels.push(`  relatie ${r.id}: ${r.type} ${r.bron} → ${r.doel}`);
+    const los = (p.relaties || []).filter((r) => !isRand(r.bron) && !isRand(r.doel));
+    for (const r of los.slice(0, max)) regels.push(`  relatie ${r.id}: ${r.type} ${r.bron} → ${r.doel}`);
   }
   return regels.join("\n");
 }
@@ -487,8 +517,8 @@ const PLAN_VORM =
  * @param {string} opdracht
  * @param {{mapNaam?: string, submappen?: string[], bestaand?: any[]}} [kontekst]
  */
-export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [], bestaand = [] } = {}) {
-  const wat = bestaandTekst(bestaand);
+export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [], bestaand = [], voorrang = [] } = {}) {
+  const wat = bestaandTekst(bestaand, { voorrang });
   const systeem = [
     "Je bent de modelleerassistent van Omnium Studio. Je maakt of wijzigt modellen in een projectmap.",
     `Je werkt in de map "${mapNaam || "(hoofdmap)"}"${submappen.length ? `; submappen: ${submappen.map((m) => `"${m}"`).join(", ")}` : ""}.`,

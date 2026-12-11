@@ -706,6 +706,89 @@ export function labelErbij(net, { elements, diagrams }, diagramId, nodeId = "", 
 }
 
 /**
+ * Een eigen symbool bij elk pootje (handeling op aarde of voeding): elk pootje van dit net op het
+ * diagram krijgt een eigen voorkomen van het net vlak naast zich, en de lange draad die alles met
+ * elkaar verbond verdwijnt. Zo tekent KiCad aarde en voeding: het symbool ís de verbinding (Mark
+ * 11-12, stem1: "de aardedraad kruist alles; een los aardepunt zou het leesbaarder maken").
+ *
+ * Het symbool komt twee rasterstappen buiten het pootje (staat daar al iets, dan verder naar
+ * buiten, tot acht stappen); bij een pootje dat opzij wijst nog twee
+ * stappen omlaag (aarde) of omhoog (voeding), zodat het symbool rechtop onder of boven de draad
+ * staat. De draad krijgt dan één knik. Voorkomens die door de verhuizing leeg raken, gaan van het
+ * diagram; een voorkomen zonder draden dat er al stond (een label) blijft. Alleen de tekening
+ * verandert, de schakeling niet: elke aansluiting blijft op hetzelfde net.
+ * @param {any} net - het aarde- of voedingselement
+ * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} stand
+ * @param {string} diagramId
+ * @returns {null|{zet: Record<string, any>, wis: string[], diagrammen: Record<string, any>}}
+ */
+export function symboolPerPootje(net, { elements, diagrams }, diagramId) {
+  const d = diagramId ? diagrams[diagramId] : null;
+  if (!d || !net || (net.elementType !== "aarde" && net.elementType !== "voeding")) return null;
+  const oud = d.nodes.filter((n) => n.elementId === net.id);
+  if (!oud.length) return null;
+  const draden = Object.values(elements).filter((e) => e?.elementType === "draad" && e.target === net.id && isPootje(elements[e.source]) && middenVan(d, elements, e.source));
+  if (!draden.length) return null;
+  const omhoog = net.elementType === "voeding";
+  const paren = { ...(d.connectorVoorkomens || {}) };
+  const lijnen = { ...(d.lijnen || {}) };
+  const nieuw = [];
+  // Wat er al staat: onderdelen en andere voorkomens (geen pootjes, en niet de oude punten van
+  // dit net, die verdwijnen). Een nieuw symbool mag daar niet op landen, ook niet op een ander nieuw.
+  const m = maatVan(net.elementType);
+  const vak = (c) => ({ x0: c.x - m.w / 2, y0: c.y - m.h / 2, x1: c.x + m.w / 2, y1: c.y + m.h / 2 });
+  const bezet = d.nodes
+    .filter((n) => n.elementId !== net.id && !elements[n.elementId]?.data?.randVan && elements[n.elementId]?.elementType !== "draad")
+    .map((n) => ({ x0: n.position?.x || 0, y0: n.position?.y || 0, x1: (n.position?.x || 0) + (n.size?.width ?? NET_MAAT), y1: (n.position?.y || 0) + (n.size?.height ?? NET_MAAT) }));
+  const botst = (c) => { const a = vak(c); return bezet.some((b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1); };
+  for (const e of draden) {
+    const pen = middenVan(d, elements, e.source);
+    const r = richtingVan(d, elements, e.source) || { x: 0, y: omhoog ? -1 : 1 };
+    const opzij = r.y === 0;
+    // De eerste vrije plek: twee stappen naar buiten, anders verder naar buiten (tot acht stappen).
+    let plek = null;
+    for (let stap = 2; stap <= 8 && !plek; stap += 2) {
+      const uit = { x: opRaster(pen.x + r.x * stap * RASTER), y: opRaster(pen.y + r.y * stap * RASTER) };
+      const kandidaat = opzij ? { x: uit.x, y: uit.y + (omhoog ? -2 : 2) * RASTER } : uit;
+      if (!botst(kandidaat)) plek = kandidaat;
+    }
+    plek ??= { x: opRaster(pen.x + r.x * 2 * RASTER), y: opRaster(pen.y + r.y * 2 * RASTER) + (opzij ? (omhoog ? -2 : 2) * RASTER : 0) };
+    bezet.push(vak(plek));
+    const bron = d.nodes.find((n) => n.elementId === e.source);
+    const node = netNode(net.id, net.elementType, plek, `${net.id}__bij_${e.source}`);
+    nieuw.push(node);
+    paren[e.id] = { bronNodeId: idVan(bron), doelNodeId: idVan(node) };
+    // Rechtdoor naar het symbool, of met één knik als het pootje opzij wijst.
+    const { knikken: _weg, ...rest } = lijnen[e.id] || {};
+    const knikken = opzij && plek.x !== pen.x ? [{ x: plek.x, y: pen.y }] : [];
+    if (knikken.length) lijnen[e.id] = { ...rest, knikken };
+    else if (Object.keys(rest).length) lijnen[e.id] = rest;
+    else delete lijnen[e.id];
+  }
+  // Oude voorkomens: weg als er nu geen draad meer aan hangt, maar alleen als er eerst wel een hing.
+  const verhuisd = new Set(draden.map((e) => e.id));
+  const hingIets = (vk) => Object.values(elements).some((e) => e?.elementType === "draad" && e.target === net.id && verhuisd.has(e.id) && (d.connectorVoorkomens?.[e.id] ? d.connectorVoorkomens[e.id].doelNodeId === idVan(vk) : oud.length === 1));
+  const nieuweIds = new Set(nieuw.map(idVan));
+  const nodes = [...d.nodes.filter((n) => !nieuweIds.has(idVan(n)) && (n.elementId !== net.id || !hingIets(n))), ...nieuw];
+  const uit = { ...d, nodes, connectorVoorkomens: paren, lijnen };
+  return JSON.stringify(uit) === JSON.stringify(d) ? null : { zet: {}, wis: [], diagrammen: { [d.id]: uit } };
+}
+
+/** Alle aarde- en voedingsnetten van een diagram met een eigen symbool bij elk pootje (zie `symboolPerPootje`). */
+export function symbolenPerPootje({ elements, diagrams }, diagramId) {
+  const d0 = diagramId ? diagrams[diagramId] : null;
+  if (!d0) return null;
+  const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter((e) => e?.elementType === "aarde" || e?.elementType === "voeding");
+  let stand = { elements, diagrams };
+  let iets = false;
+  for (const net of netten) {
+    const w = symboolPerPootje(net, stand, diagramId);
+    if (w) { stand = { elements, diagrams: { ...stand.diagrams, ...w.diagrammen } }; iets = true; }
+  }
+  return iets ? { zet: {}, wis: [], diagrammen: { [d0.id]: stand.diagrams[d0.id] } } : null;
+}
+
+/**
  * Wat er met een onderdeel mee uit het model gaat (hook `naVerwijderen`): zijn pootjes, en een
  * naamloos net waar daarna niets meer aan hangt. Een net met een naam, aarde en voeding blijven:
  * die zijn zelf iets in het model. De aansluitingen van de pootjes neemt de store mee.

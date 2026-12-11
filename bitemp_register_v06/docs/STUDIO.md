@@ -395,6 +395,15 @@ te wijzigen.
 > registry; MCP uit de profielmodule of, bij JSX, uit `profielen.json`: `leesvolgorde` +
 > `layoutTypen`) en geeft `nietUitgevoerd` terug.
 >
+> **Rand-elementen en voorrang (2026-12-11):** `bestaandTekst` zet een rand-element (M3
+> `randElement`, `data.randVan`; bv. een pootje) niet als los element in de lijst, maar op de
+> regel van zijn gastheer met waar het aan vastzit (`— rand: 1→GND, 2→CAP21`); relaties van
+> rand-elementen staan daar en niet nog eens los. `bestaandInMap` houdt ze in de structuur
+> (`randVan`), dus `controleerPlan` kent hun ids nog. Optie `voorrang` (diagram-id's) zet de
+> elementen van die diagrammen vooraan; de Studio geeft het open diagram en de diagrammen die de
+> opdracht bij naam noemt. Aanleiding: in een map met tien bladen van een schema vulden de pootjes
+> van de andere bladen de 200 regels, en de assistent "kende de onderdelen niet" van stem1.
+>
 > **Gedeelde plaatjes (2026-10-16, Mark — Confluence):** Confluence Cloud laat data-URI-plaatjes
 > bij plakken weg, maar houdt een extern `<img>` als link (getest 16-10 op
 > commongroundprogramma.atlassian.net: het adres bleef `omnium-ide.nl`). Geen CORS (een `<img>` valt

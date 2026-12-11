@@ -30,7 +30,7 @@ import { vastleggen } from "./bibliotheek/vastleggen.js";
 import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
 import { alsDeelVanNieuweBehuizing, plaatsVolgendDeel, controleerBehuizing, hernoemDelen } from "./bibliotheek/delen.js";
 import { andereVorm } from "./bibliotheek/vormen.js";
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -333,6 +333,11 @@ export const elementTypes = [
     shape: "sch-aarde",
     minBreedte: 20,
     minHoogte: 24,
+    // Een eigen symbool bij elk pootje (1.18.0): de lange draad vervalt, zoals KiCad het tekent.
+    // De handelingen van het net (label, draden opnieuw) erft het; deze komt erbij.
+    acties: [
+      { id: "symbool-per-pootje", label: "Los symbool bij elk pootje", omschrijving: "Geeft elk pootje op dit net een eigen symbool er vlak onder, en haalt de lange draad weg die ze verbond. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerPootje(el, s, diagramId)) },
+    ],
   },
   {
     id: "voeding",
@@ -344,6 +349,11 @@ export const elementTypes = [
     shape: "sch-voeding",
     minBreedte: 20,
     minHoogte: 24,
+    // Een eigen symbool bij elk pootje (1.18.0): de lange draad vervalt, zoals KiCad het tekent.
+    // De handelingen van het net (label, draden opnieuw) erft het; deze komt erbij.
+    acties: [
+      { id: "symbool-per-pootje", label: "Los symbool bij elk pootje", omschrijving: "Geeft elk pootje op dit net een eigen symbool er vlak boven, en haalt de lange draad weg die ze verbond. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerPootje(el, s, diagramId)) },
+    ],
   },
   { ...NOTITIE },
   { ...BOUNDARY },
@@ -497,6 +507,9 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.18.0 (11-12): aarde en voeding los bij elk pootje (bedraad.js `symboolPerPootje`): elk
+  // pootje op aarde of voeding krijgt een eigen symbool er vlak onder of boven, de lange draad
+  // vervalt. Handeling op aarde/voeding en op het hele diagram (ook voor de assistent).
   // 1.17.0 (11-12): IEEE naar KiCad met het voedingsdeel. Een behuizing in IEEE-vorm waarvan de
   // definitie een apart voedingsdeel heeft (74LS00, eenheid E) gaat als het IEEE-symbool naar KiCad;
   // de voedingspootjes, daar gedeeld (eenheid 0), krijgen een label naar het net van het
@@ -554,7 +567,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.17.0",
+  versie: "1.18.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -597,6 +610,12 @@ export const schakelingDiagramType = {
       label: "Draden opnieuw leggen (heel diagram)",
       omschrijving: "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
+    },
+    {
+      id: "symbolen-per-pootje",
+      label: "Aarde en voeding los bij elk pootje (heel diagram)",
+      omschrijving: "Geeft op het hele diagram elk pootje aan aarde of voeding een eigen symbool er vlak naast (aarde eronder, voeding erboven) en haalt de lange aarde- en voedingsdraden weg. Alleen de tekening verandert, de schakeling niet.",
+      doe: ({ s, diagramId }) => pasToe(s, symbolenPerPootje(s, diagramId)),
     },
     {
       id: "bijwerken-uit-bibliotheek",

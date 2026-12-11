@@ -252,7 +252,16 @@ export default function AssistentHost() {
       const talen = ids.map(samenvattingVan).filter(Boolean);
       const ms = standAlle.mappen || {};
       const submappen = Object.values(ms).filter((m) => (m.ouderId || null) === (verzoek.mapId || null)).map((m) => m.naam);
-      const v = vraagVoorOpdracht(talen, tekst, { mapNaam: verzoek.mapNaam, submappen, bestaand });
+      // Voorrang in de lijst van wat er al is: het open diagram en de diagrammen die de opdracht bij naam noemt.
+      const laag = tekst.toLowerCase();
+      const noemt = (naam) => {
+        if (!naam) return false;
+        const plek = laag.indexOf(naam.toLowerCase());
+        const losWoord = (c) => !c || !/[\p{L}\p{N}]/u.test(c);
+        return plek >= 0 && losWoord(laag[plek - 1]) && losWoord(laag[plek + naam.length]);
+      };
+      const voorrang = bestaand.flatMap((b) => b.diagrammen).filter((d) => d.id === verzoek.diagram?.diagramId || noemt(d.naam)).map((d) => d.id);
+      const v = vraagVoorOpdracht(talen, tekst, { mapNaam: verzoek.mapNaam, submappen, bestaand, voorrang });
       const focus = verzoek.focus ? bestaand.flatMap((b) => b.elementen).find((e) => e.id === verzoek.focus.elementId) : null;
       // Vanaf het canvas: het open diagram is het doel voor nieuwe elementen.
       const openDiagram = verzoek.diagram
