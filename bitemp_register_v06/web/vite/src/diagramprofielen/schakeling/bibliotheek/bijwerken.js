@@ -28,7 +28,7 @@
 import { tekenOnderdeel } from "../plaats.js";
 import { POOTJE_MAAT } from "../vormen.js";
 import { draadTelling } from "../controle.js";
-import { definitieVan, definitieRef, symboolVanDefinitie, pootjesUitDefinitie, pootjesVan, pootjesVanDeel, versieVan, stempel, eenheidVan } from "./definitie.js";
+import { definitieVan, definitieRef, symboolVanDefinitie, pootjesUitDefinitie, pootjesVan, pootjesVanDeel, versieVan, stempel, eenheidVan, stijlVan } from "./definitie.js";
 import { bronInhoudVan } from "./vastleggen.js";
 import { binnenkantVoorOnderdeel } from "./binnenwerk.js";
 
@@ -46,7 +46,7 @@ export function verschilMetDefinitie(onderdeel, elements) {
   if (!d) return null;
   const { koppeling, weg } = koppel(onderdeel, d, elements);
   const telling = draadTelling(elements).perPootje;
-  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d));
+  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d), stijlVan(onderdeel, d, elements));
   return {
     versie: versieVan(d),
     vanVersie: onderdeel.data?.definitieVersie ?? null,
@@ -72,8 +72,8 @@ export function isBij(onderdeel, elements) {
 }
 
 /** De pootjes van de definitie die op de tekening staan (bij een deel: die van dat deel). */
-function zichtbarePootjes(d, eenheid = null) {
-  const symbool = symboolVanDefinitie(d, eenheid);
+function zichtbarePootjes(d, eenheid = null, stijl = null) {
+  const symbool = symboolVanDefinitie(d, eenheid, stijl);
   const opTekening = new Set((symbool?.pennen || []).map((p) => String(p[1])));
   return (eenheid != null ? pootjesVanDeel(d, eenheid) : pootjesVan(d)).filter((p) => !p.verborgen && opTekening.has(p.nummer));
 }
@@ -88,7 +88,7 @@ function koppel(onderdeel, d, elements) {
   const vrij = new Set(bestaand);
   /** @type {Map<string, any>} */
   const koppeling = new Map();
-  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d));
+  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d), stijlVan(onderdeel, d, elements));
   for (const p of zichtbaar) {
     if (!p.uuid) continue;
     const e = [...vrij].find((x) => x.data?.definitieVeld === p.uuid);
@@ -144,7 +144,7 @@ function koppelGeimporteerd(onderdeel, d, elements) {
  */
 export function werkBij(onderdeel, { elements, diagrams }) {
   const d = definitieVan(onderdeel, elements);
-  const symbool = d ? symboolVanDefinitie(d, eenheidVan(onderdeel, d)) : null;
+  const symbool = d ? symboolVanDefinitie(d, eenheidVan(onderdeel, d), stijlVan(onderdeel, d, elements)) : null;
   if (!d || !symbool) return null;
   if (uitKicadIngelezen(onderdeel, elements)) return koppelGeimporteerd(onderdeel, d, elements);
   const stand = onderdeel.data?.stand || { rot: 0, spiegel: false };
@@ -160,7 +160,7 @@ export function werkBij(onderdeel, { elements, diagrams }) {
   const uitDefinitie = new Map(pootjesUitDefinitie(d, onderdeel.id, eenheidVan(onderdeel, d)).map((p) => [p.data.definitieVeld || p.data.nummer, p]));
   /** @type {{id: string, nummer: string}[]} */
   const opTekening = [];
-  for (const p of zichtbarePootjes(d, eenheidVan(onderdeel, d))) {
+  for (const p of zichtbarePootjes(d, eenheidVan(onderdeel, d), stijlVan(onderdeel, d, elements))) {
     const sleutel = p.uuid || p.nummer;
     const nieuw = /** @type {any} */ (uitDefinitie.get(sleutel));
     const oud = koppeling.get(sleutel);

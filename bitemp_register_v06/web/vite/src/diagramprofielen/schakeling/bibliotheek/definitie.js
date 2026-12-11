@@ -216,9 +216,12 @@ export function indeling(pootjes) {
  * @param {any} definitie
  * @returns {null|{type: string, vormen: any[], pennen: any[], toonNamen?: boolean, toonNummers?: boolean}}
  */
-export function symboolVanDefinitie(definitie, eenheid = null) {
+export function symboolVanDefinitie(definitie, eenheid = null, stijl = null) {
   if (definitie?.elementType !== DEFINITIE_TYPE) return null;
   const type = definitie.data?.onderdeeltype || "ic";
+  // Een andere vorm (De Morgan, IEEE; 11-12): dezelfde pootjes, een andere tekening.
+  const vorm = stijl ? vormenMap(definitie, eenheid)?.[stijl] : null;
+  if (vorm?.symbool?.pennen?.length) return { toonNamen: true, toonNummers: true, ...vorm.symbool, type };
   // Een deel van een meerdelig onderdeel (stap 6): zijn eigen tekening uit `data.delen`, anders een
   // doos met de pootjes van dat deel (en de gedeelde).
   if (eenheid != null && isMeerdelig(definitie)) {
@@ -255,11 +258,18 @@ export function symboolVanDefinitie(definitie, eenheid = null) {
 export function symboolVoorOnderdeel(onderdeel, elements) {
   const d = definitieVan(onderdeel, elements);
   const eenheid = d && isMeerdelig(d) ? Number(onderdeel?.data?.eenheid) || 1 : null;
-  const symbool = d ? symboolVanDefinitie(d, eenheid) : null;
+  const stijl = d ? stijlVan(onderdeel, d, elements) : null;
+  const symbool = d ? symboolVanDefinitie(d, eenheid, stijl) : null;
   if (!d || !symbool) return null;
+  // Een vorm met een eigen KiCad-symbool (IEEE): dat lib_id en die tekst, en de eenheid daarin.
+  const vorm = stijl ? vormenMap(d, eenheid)?.[stijl] : null;
+  if (vorm?.bibliotheek && uitKicad(vorm.bibliotheek)) {
+    return { symbool, libId: vorm.bibliotheek, kicadSymbool: vorm.kicadSymbool || null, definitieId: d.id, versie: versieVan(d), eenheid: vorm.eenheid ?? eenheid, stijl };
+  }
   const libId = uitKicad(d.data?.bibliotheek) ? d.data.bibliotheek : null;
-  // `eenheid` (stap 6): het deel (1 = A), of null bij een onderdeel uit één deel.
-  return { symbool, libId, kicadSymbool: (libId && d.data?.kicadSymbool) || null, definitieId: d.id, versie: versieVan(d), eenheid };
+  // `eenheid` (stap 6): het deel (1 = A), of null bij een onderdeel uit één deel. `stijl` (11-12):
+  // de vorm ("demorgan" → body_style 2), of null voor de standaardvorm.
+  return { symbool, libId, kicadSymbool: (libId && d.data?.kicadSymbool) || null, definitieId: d.id, versie: versieVan(d), eenheid, stijl };
 }
 
 /**
@@ -294,6 +304,66 @@ export function eenheidVan(onderdeel, definitie) {
   return definitie && isMeerdelig(definitie) ? Number(onderdeel?.data?.eenheid) || 1 : null;
 }
 
+/** De vormen van een definitie (of van één deel ervan) naast de standaardvorm: `{naam: {symbool, …}}`. */
+function vormenMap(definitie, eenheid) {
+  if (eenheid != null && isMeerdelig(definitie)) return (definitie.data?.delen || []).find((x) => Number(x?.eenheid) === Number(eenheid))?.vormen || null;
+  return definitie?.data?.vormen || null;
+}
+
+/** De standaardvorm heet zo; een geplaatst onderdeel zonder `data.stijl` staat in die vorm. */
+export const STANDAARD_VORM = "standaard";
+
+/**
+ * De vormen waarin een (deel van een) onderdeel getekend kan worden: eerst de standaardvorm, dan
+ * de andere (De Morgan, IEEE, …). Hetzelfde onderdeel, een andere weergave (Mark 11-12).
+ * @param {any} definitie @param {number|null} [eenheid]
+ * @returns {string[]}
+ */
+export function vormenVan(definitie, eenheid = null) {
+  const extra = Object.keys(vormenMap(definitie, eenheid) || {}).filter((k) => vormenMap(definitie, eenheid)[k]?.symbool?.pennen?.length);
+  return [STANDAARD_VORM, ...extra];
+}
+
+/** Vormen die voor de hele behuizing gelden: in KiCad hebben alle delen van één referentie hetzelfde lib_id. */
+export const BEHUIZING_VORMEN = new Set(["ieee"]);
+
+/**
+ * De vorm van een geplaatst onderdeel (`data.stijl`), of null voor de standaardvorm. `2` (de
+ * eerste afspraak) leest als "demorgan"; een vorm die de definitie niet (meer) kent telt als
+ * standaard. Een deel volgt een vorm van zijn behuizing ("ieee", met een eigen lib_id: in KiCad
+ * hebben alle delen hetzelfde, M2-ELECTRONICA 11-12); De Morgan is per deel.
+ * @param {any} onderdeel @param {any} definitie @param {Record<string, any>} [elements]
+ */
+export function stijlVan(onderdeel, definitie, elements = null) {
+  if (!definitie) return null;
+  const eenheid = eenheidVan(onderdeel, definitie);
+  const kan = vormenVan(definitie, eenheid);
+  const behuizing = onderdeel?.data?.behuizing ? elements?.[onderdeel.data.behuizing] : null;
+  const vanBehuizing = behuizing?.data?.stijl;
+  if (vanBehuizing && BEHUIZING_VORMEN.has(vanBehuizing) && kan.includes(vanBehuizing)) return vanBehuizing;
+  let s = onderdeel?.data?.stijl;
+  if (s === 2 || s === "2") s = "demorgan";
+  if (!s || s === STANDAARD_VORM || (behuizing && BEHUIZING_VORMEN.has(s))) return null;
+  return kan.includes(s) ? String(s) : null;
+}
+
+/**
+ * De definitie bij een lib_id, ook als dat lib_id van een andere vorm is (`74xx_IEEE:7400` is de
+ * vorm "ieee" van `74xx:7400`): voor de import (M2-ELECTRONICA).
+ * @param {string} libId @param {Record<string, any>} elements
+ * @returns {null|{definitie: any, stijl: string|null}}
+ */
+export function definitieVoorLibId(libId, elements) {
+  const defs = Object.values(elements || {}).filter((e) => e?.elementType === DEFINITIE_TYPE);
+  const direct = defs.find((d) => d.data?.bibliotheek === libId);
+  if (direct) return { definitie: direct, stijl: null };
+  for (const d of defs) {
+    const lijsten = [d.data?.vormen, ...(d.data?.delen || []).map((x) => x?.vormen)].filter(Boolean);
+    for (const v of lijsten) for (const [naam, vorm] of Object.entries(v)) if (vorm?.bibliotheek === libId) return { definitie: d, stijl: naam };
+  }
+  return null;
+}
+
 /** De letter van een deel: 1 → A, 2 → B (zoals KiCad: U1A). */
 export const deelLetter = (eenheid) => String.fromCharCode(64 + Math.max(1, Number(eenheid) || 1));
 
@@ -326,7 +396,8 @@ export function handtekening(definitie) {
   const pootjes = pootjesVan(definitie).map((p) => [p.uuid, p.nummer, p.naam, p.soort, p.kant, p.plek, ...(p.eenheid != null ? [p.eenheid] : [])]);
   const binnen = definitie?.data?.gedragDiagramId;
   const delen = definitie?.data?.delen;
-  return JSON.stringify([definitie?.data?.onderdeeltype || "ic", pootjes, definitie?.data?.symbool || null, ...(binnen ? [binnen] : []), ...(delen?.length ? [delen] : [])]);
+  const vormen = definitie?.data?.vormen;
+  return JSON.stringify([definitie?.data?.onderdeeltype || "ic", pootjes, definitie?.data?.symbool || null, ...(binnen ? [binnen] : []), ...(delen?.length ? [delen] : []), ...(vormen && Object.keys(vormen).length ? [vormen] : [])]);
 }
 
 /**
@@ -409,6 +480,17 @@ export function controleerDefinitie(element) {
     const zonderPootje = [...opSymbool].filter((n) => !inLijst.has(n));
     if (zonderPen.length) uit.push({ niveau: "waarschuwing", tekst: `Pootje ${zonderPen.join(", ")} staat niet op de tekening.` });
     if (zonderPootje.length) uit.push({ niveau: "waarschuwing", tekst: `De tekening heeft pootje ${zonderPootje.join(", ")}, de lijst niet.` });
+  }
+  // Elke vorm tekent dezelfde pootjes als de standaardvorm: het is hetzelfde onderdeel (11-12).
+  const eenheden = isMeerdelig(element) ? eenhedenVan(element) : [null];
+  for (const n of eenheden) {
+    const standaard = symboolVanDefinitie(element, n);
+    const basis = new Set((standaard?.pennen || []).map((p) => String(p[1])));
+    for (const naam of vormenVan(element, n).slice(1)) {
+      const nrs = new Set((symboolVanDefinitie(element, n, naam)?.pennen || []).map((p) => String(p[1])));
+      const anders = [...basis].filter((x) => !nrs.has(x)).concat([...nrs].filter((x) => !basis.has(x)));
+      if (anders.length) uit.push({ niveau: "fout", tekst: `De vorm "${naam}"${n != null ? ` van deel ${deelLetter(n)}` : ""} heeft andere pootjes dan de standaardvorm (${anders.join(", ")}); een vorm is hetzelfde onderdeel, anders getekend.` });
+    }
   }
   return uit;
 }

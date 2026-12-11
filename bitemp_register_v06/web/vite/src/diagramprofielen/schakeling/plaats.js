@@ -11,7 +11,7 @@
 import { tekenSymbool } from "./kicad/naarCoreModel.js";
 import { SYMBOLEN, icSymbool } from "./voorbeelden/symbolen.js";
 import { POOTJE_MAAT } from "./vormen.js";
-import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, versieVan, stempel, eenheidVan, deelLetter } from "./bibliotheek/definitie.js";
+import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, versieVan, stempel, eenheidVan, deelLetter, stijlVan } from "./bibliotheek/definitie.js";
 import { binnenkantVoorOnderdeel } from "./bibliotheek/binnenwerk.js";
 
 /** Eén rastereenheid in mm: de maat van de tekenfunctie van de KiCad-lezer. */
@@ -42,14 +42,18 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
     const [dx, dy] = beeld(p);
     return [(x + dx) * MM, (y + dy) * MM];
   };
-  const pennen = symbool.pennen.map(([naam, nummer, px, py, dx, dy, lengte]) => {
+  const pennen = symbool.pennen.map(([naam, nummer, px, py, dx, dy, lengte, stijl]) => {
     const [bx, by] = naarBlad([px, py]);
-    return { naam, nummer, x: bx, y: by, richting: beeld([dx, dy]), lengte: lengte * MM, verborgen: false, soort: "passive", nietAangesloten: (opties.nc || []).includes(nummer) || (opties.nc || []).includes(naam) };
+    // Een bolletje (inverted) neemt het binnenste stuk van het pootje in (zoals KiCad).
+    const kort = /inverted/.test(stijl || "") ? Math.max(0, lengte - 1) : lengte;
+    return { naam, nummer, x: bx, y: by, richting: beeld([dx, dy]), lengte: kort * MM, verborgen: false, soort: "passive", nietAangesloten: (opties.nc || []).includes(nummer) || (opties.nc || []).includes(naam) };
   });
-  const vormen = symbool.vormen.map((v) => {
+  const vormen = [...symbool.vormen, ...penStijlVormen(symbool.pennen)].map((v) => {
     if (v.soort === "lijn") return { ...v, punten: v.punten.map(naarBlad) };
     if (v.soort === "rechthoek") return { ...v, a: naarBlad(v.a), b: naarBlad(v.b) };
     if (v.soort === "cirkel") return { ...v, m: naarBlad(v.m), r: v.r * MM };
+    // Tekst in het symbool (KiCad `text`, bv. "&" of "≥1" in een IEEE-symbool): tekenSymbool zet haar.
+    if (v.soort === "tekst") return { ...v, op: naarBlad(v.op) };
     return { ...v, a: naarBlad(v.a), m: naarBlad(v.m), b: naarBlad(v.b) };
   });
 
@@ -57,6 +61,7 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
   const xs = [];
   const ys = [];
   for (const v of vormen) {
+    if (v.soort === "tekst") continue; // de maat komt van de tekening, niet van de teksten
     const pts = v.soort === "lijn" ? v.punten : v.soort === "rechthoek" ? [v.a, v.b] : v.soort === "cirkel" ? [[v.m[0] - v.r, v.m[1] - v.r], [v.m[0] + v.r, v.m[1] + v.r]] : [v.a, v.m, v.b];
     for (const p of pts) xs.push(p[0]), ys.push(p[1]);
   }
@@ -88,6 +93,32 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
     staand: false,
   });
   return { t, pennen };
+}
+
+/**
+ * De stijl van een pootje als vormen (KiCad tekent die bij het pootje, niet in de tekening): een
+ * bolletje bij "inverted" (een negatie, bv. de uitgang van een NAND of de ingangen van De Morgan),
+ * een driehoekje bij "clock". In rastereenheden, in de stand van het symbool zelf.
+ * @param {any[]} pennen - `[naam, nummer, x, y, dx, dy, lengte, stijl?]`
+ */
+function penStijlVormen(pennen) {
+  const uit = [];
+  for (const [, , x, y, dx, dy, lengte, stijl] of pennen) {
+    if (!stijl) continue;
+    const binnen = [x + dx * lengte, y + dy * lengte];
+    if (/inverted/.test(stijl)) uit.push({ soort: "cirkel", m: [binnen[0] - dx * 0.5, binnen[1] - dy * 0.5], r: 0.5, vul: "geen" });
+    if (/_low$/.test(stijl)) {
+      // De polariteitsdriehoek van IEEE (input_low, output_low, clock_low): buiten het symbool op het
+      // pootje, de schuine zijde van een eenheid buiten naar een halve eenheid hoog op de rand.
+      const [px, py] = Math.abs(dx) > 0.5 ? [0, -1] : [-1, 0];
+      uit.push({ soort: "lijn", punten: [[binnen[0] - dx, binnen[1] - dy], [binnen[0] + px * 0.5, binnen[1] + py * 0.5], binnen], vul: "geen" });
+    }
+    if (/clock/.test(stijl)) {
+      const [px, py] = [-dy, dx];
+      uit.push({ soort: "lijn", punten: [[binnen[0] + px * 0.5, binnen[1] + py * 0.5], [binnen[0] + dx * 0.8, binnen[1] + dy * 0.8], [binnen[0] - px * 0.5, binnen[1] - py * 0.5]], vul: "geen" });
+    }
+  }
+  return uit;
 }
 
 /** Het standaardsymbool per soort onderdeel (wat de taakbalk neerzet). */
@@ -126,7 +157,7 @@ export function standaardSymbool(elementType) {
  */
 export function symboolVoor(element, elements) {
   const d = definitieVan(element, elements || {});
-  return (d && symboolVanDefinitie(d, eenheidVan(element, d))) || standaardSymbool(element?.elementType);
+  return (d && symboolVanDefinitie(d, eenheidVan(element, d), stijlVan(element, d, elements))) || standaardSymbool(element?.elementType);
 }
 
 /** De letters van de referentie per soort (R1, C2, T3). */

@@ -12379,6 +12379,32 @@
      ]
     },
     {
+     "id": "andere-vorm",
+     "label": "Andere vorm",
+     "omschrijving": "Tekent het onderdeel in zijn volgende vorm uit de bibliotheek (bv. De Morgan, of de rechthoekige IEEE-vorm): hetzelfde onderdeel met dezelfde pootjes, anders getekend. De draden blijven; IEEE geldt voor alle delen van een behuizing, De Morgan per deel. Doet niets bij een onderdeel met maar één vorm of uit KiCad.",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
      "id": "volgend-deel",
      "label": "Volgend deel plaatsen",
      "omschrijving": "Bij een meerdelig onderdeel (bv. een 74LS00 met vier poorten en een voedingsdeel): zet het eerste deel van dezelfde behuizing dat nog niet op het schema staat ernaast, met zijn pootjes (U1B naast U1A). Doet niets als alle delen er zijn.",

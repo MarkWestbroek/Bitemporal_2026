@@ -301,3 +301,51 @@ test("meerdelig onderdeel: behuizing en delen, volgend deel plaatsen, meehernoem
   await invoer.press("Enter");
   await expect.poll(stand).toEqual({ beh: ["U7", false], delen: [["U7A", true, "1,3,8"], ["U7B", true, "4,6,8"]] });
 });
+
+// 1.16.0 (11-12): vormen. Een poort met een De Morgan-vorm: rechtsklik → Andere vorm tekent
+// hetzelfde onderdeel anders; de pootjes en hun draad blijven, één stap terug te draaien.
+test("andere vorm: hetzelfde onderdeel anders getekend, pootjes en draden blijven", async ({ page }) => {
+  test.setTimeout(120_000);
+  const winkel = (body) => page.evaluate(({ pad, body }) => new Function("store", body)(window.__e2eModules[pad].getProfieltype("schakeling05").useStore), { pad: REGISTER, body });
+  await openStudio(page);
+  for (const pad of [REGISTER, MENUBUS, PLAATS]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(({ REGISTER, MENUBUS, PLAATS }) => {
+    const m = window.__e2eModules;
+    const pen = (naam, nr, x, y, dx, dy, stijl) => [naam, nr, x, y, dx, dy, 2, ...(stijl ? [stijl] : [])];
+    const doos = { soort: "rechthoek", a: [-2, -2], b: [2, 2], vul: "geen" };
+    const d_poort = {
+      id: "d_poort", naam: "POORT", elementType: "onderdeeldefinitie",
+      data: {
+        onderdeeltype: "ic", versie: "1",
+        symbool: { vormen: [doos], pennen: [pen("", "1", -4, -1, 1, 0), pen("", "2", -4, 1, 1, 0), pen("", "3", 4, 0, -1, 0, "inverted")] },
+        vormen: { demorgan: { symbool: { vormen: [doos], pennen: [pen("", "1", -4, -2, 1, 0, "inverted"), pen("", "2", -4, 2, 1, 0, "inverted"), pen("", "3", 5, 0, -1, 0)] } } },
+      },
+      compartimenten: [{ compartmentType: "pootjes", velden: ["1", "2", "3"].map((nummer) => ({ naam: `P${nummer}`, data: { uuid: `pp${nummer}`, nummer } })) }],
+    };
+    const elements = { d_poort };
+    const g = m[PLAATS].onderdeelMetDelen({ id: "U1", elementType: "ic", data: { definitie: { profielId: "schakeling05", elementId: "d_poort" } } }, { x: 200, y: 160 }, elements);
+    Object.assign(elements, { U1: g.element }, Object.fromEntries(g.pootjes.map((p) => [p.element.id, p.element])));
+    const nodes = [{ elementId: "U1", position: g.positie, size: g.maat }, ...g.pootjes.map((p) => ({ elementId: p.element.id, position: p.positie, size: p.maat }))];
+    m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements, diagrams: { d_v: { id: "d_v", naam: "Vormen", diagramType: "schakeling", nodes, edges: [], viewport: { x: 0, y: 0, zoom: 1.5 } } }, actiefDiagramId: "d_v" });
+    m[MENUBUS].menuBus.emit("studio:open-diagram", { profielId: "schakeling05", diagramId: "d_v" });
+  }, { REGISTER, MENUBUS, PLAATS });
+  await expect(page.locator('.react-flow__node[data-id="U1"]')).toBeVisible({ timeout: 20_000 });
+  const stand = () => winkel(`const s = store.getState(); const pootjes = Object.values(s.elements).filter((e) => e.data?.randVan === "U1");
+    const plek = Object.fromEntries(pootjes.map((p) => [p.data.nummer, s.diagrams.d_v.nodes.find((n) => n.elementId === p.id)?.position?.y]));
+    return { stijl: s.elements.U1.data.stijl || "standaard", ids: pootjes.map((p) => p.id).sort().join(","), plek };`);
+  const voor = await stand();
+  const stappen = await winkel("return store.temporal.getState().pastStates.length;");
+  await page.locator('.react-flow__node[data-id="U1"]').click({ button: "right" });
+  await page.locator(".dc-contextmenu").getByText("Andere vorm", { exact: true }).click();
+  await expect.poll(async () => (await stand()).stijl).toBe("demorgan");
+  const na = await stand();
+  expect(na.ids).toBe(voor.ids);
+  expect(na.plek["2"]).not.toBe(voor.plek["2"]);
+  expect(await winkel("return store.temporal.getState().pastStates.length;")).toBe(stappen + 1);
+  // Nog een keer: terug naar de standaardvorm.
+  await page.locator('.react-flow__node[data-id="U1"]').click({ button: "right" });
+  await page.locator(".dc-contextmenu").getByText("Andere vorm", { exact: true }).click();
+  await expect.poll(async () => (await stand()).stijl).toBe("standaard");
+  expect((await stand()).plek).toEqual(voor.plek);
+});
