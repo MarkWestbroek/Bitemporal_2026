@@ -244,6 +244,29 @@ KiCad*: ingelezen uit de installatie of de schema's van de gebruiker, niet meege
 definitie daaruit op de schakeling slepen plaatst een onderdeel dat ernaar verwijst (1.9.0,
 M3-hook `neerzettenAls`). Zie `bibliotheek/README.md`.
 
+## Schema met bladen (sinds 1.10.0)
+
+Besluit Mark 10-12: "schema met 1..* bladen" (niet de werkruimte-bundel). In KiCad is elk extra
+blad een bladsymbool op een ander blad; dat is hier de **subschakeling** met zijn doorklik. Erbij
+komen twee elementtypen, niet in het palet:
+
+- **Schema** (`schema`): het geheel, met een doorklik naar het hoofdblad (`gedragDiagramId`) en
+  de bestandsnaam van het hoofdbestand.
+- **Blad** (`blad`): per diagram het titelblok (titel, datum, revisie, bedrijf, opmerkingen, één
+  per regel), het papierformaat, het paginanummer, het bestand, en een verwijzing naar zijn
+  schema. Elk KiCad-bestand heeft zijn eigen titelblok.
+
+De lezer haalt ze uit `title_block`, `paper` en de paginanummers (KiCad 7+: bij het bladsymbool,
+KiCad 6: in `sheet_instances` van het hoofdbestand). De export schrijft wat in het blad gewijzigd
+is terug; het paginanummer van een onderliggend blad staat bij zijn bladsymbool, dus in het
+bestand erboven. *Exporteer schema naar KiCad* geeft alle bladen in volgorde van pagina als zip
+(`kicad/zip.js`, zonder compressie, zonder bibliotheek). Getoetst met vcf8kern (tien bladen):
+titel, revisie en twee omgewisselde paginanummers staan zo in KiCad, de netlijst is gelijk.
+
+Nog niet: een schema maken voor een hier getekend diagram (een los diagram krijgt bij export
+alleen zijn naam als titel), een blad toevoegen vanuit Omnium, en een blad dat twee keer gebruikt
+wordt ("carboncopy", Mark 09-12: twee diagrammen, het tweede overgetrokken).
+
 ## Wat er nog niet is
 
 - **Een stip op elke splitsing.** Eén aaneengesloten stuk bedrading is één voorkomen van het net.

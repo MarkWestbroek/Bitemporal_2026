@@ -279,8 +279,18 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
     const bladNr = bladen.length;
     const bibliotheek = leesBibliotheek(boom);
     const symbolen = takken(boom, "symbol").map((s) => leesSymbool(s, bibliotheek, pad, diagnostiek));
-    const titel = String(waarde(tak(boom, "title_block"), "title", ""));
-    const blad = { nr: bladNr, pad, naam, bestand, titel, symbolen, /** @type {number[][]} */ stukken: [], /** @type {any[]} */ groepen: [], /** @type {any[]} */ teksten: [], /** @type {any[]} */ bladsymbolen: [] };
+    const kop = tak(boom, "title_block");
+    const titel = String(waarde(kop, "title", ""));
+    // Het titelblok van dit blad (elk bestand heeft het zijne) en het papierformaat.
+    const titelblok = {
+      titel,
+      datum: String(waarde(kop, "date", "")),
+      revisie: String(waarde(kop, "rev", "")),
+      bedrijf: String(waarde(kop, "company", "")),
+      opmerkingen: takken(kop, "comment").sort((a, b) => getal(a[1]) - getal(b[1])).map((c) => String(c[2] ?? "")),
+    };
+    const papier = String(waarde(boom, "paper", ""));
+    const blad = { nr: bladNr, pad, naam, bestand, titel, titelblok, papier, /** @type {string} */ pagina: "", symbolen, /** @type {number[][]} */ stukken: [], /** @type {any[]} */ groepen: [], /** @type {any[]} */ teksten: [], /** @type {any[]} */ bladsymbolen: [] };
     bladen.push(blad);
 
     if (takken(boom, "bus").length || takken(boom, "bus_entry").length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Blad "${naam}": bussen worden niet gelezen; de netten in een bus ontbreken.` });
@@ -312,6 +322,8 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
         w: getal(maat?.[1]),
         h: getal(maat?.[2]),
         pennen: takken(sh, "pin").map((p) => ({ naam: String(p[1]), soort: String(p[2] ?? ""), x: getal(tak(p, "at")?.[1]), y: getal(tak(p, "at")?.[2]) })),
+        // Het paginanummer van dit gebruik van het blad (KiCad 7 en later: bij het bladsymbool).
+        pagina: String(takken(tak(sh, "instances"), "project").flatMap((pr) => takken(pr, "path")).map((pa) => waarde(pa, "page", "")).find(Boolean) || ""),
         /** @type {number|null} */ kindNr: null,
       };
     });
@@ -405,7 +417,10 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
         diagnostiek.push({ niveau: "waarschuwing", tekst: `Onderliggend blad "${sh.naam}" (${sh.bestand || "geen bestand"}) is niet meegeleverd; zijn onderdelen en netten ontbreken.` });
         continue;
       }
-      sh.kindNr = verwerkBlad(kind, kindPad, sh.naam || sh.bestand, sh.bestand, diepte + 1).nr;
+      const kindBlad = verwerkBlad(kind, kindPad, sh.naam || sh.bestand, sh.bestand, diepte + 1);
+      sh.kindNr = kindBlad.nr;
+      // KiCad 6 bewaarde de paginanummers in het hoofdbestand, op het pad zonder de wortel.
+      kindBlad.pagina = sh.pagina || paginaVanPad.get(kindPad.replace(/^\/[^/]+/, "")) || paginaVanPad.get(kindPad) || "";
     }
 
     // Vrije teksten op het blad.
@@ -417,7 +432,10 @@ export function leesKicad(tekst, { bestandsnaam = "schema.kicad_sch", leesBlad =
   };
 
   const wortelUuid = String(waarde(wortel, "uuid", ""));
+  /** Paginanummers uit het hoofdbestand (`sheet_instances`): `/` is het hoofdblad. */
+  const paginaVanPad = new Map(takken(tak(wortel, "sheet_instances"), "path").map((pa) => [String(pa[1]), String(waarde(pa, "page", ""))]));
   const hoofd = verwerkBlad(wortel, `/${wortelUuid}`, "/", bestandsnaam, 0);
+  hoofd.pagina = paginaVanPad.get("/") || "1";
 
   // ── Netten: groepen per wortel, met de beste naam ──────────────────────
   for (const blad of bladen) {

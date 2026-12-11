@@ -133,6 +133,9 @@ const soort = (id, label, kort, omschrijving) => ({
   ...(WAARDEVELDEN[id] ? { properties: WAARDEVELDEN[id] } : {}),
 });
 
+/** De papierformaten van KiCad. */
+const PAPIER = ["A5", "A4", "A3", "A2", "A1", "A0", "A", "B", "C", "D", "E", "USLetter", "USLegal", "USLedger"];
+
 /** @type {import("../../diagramcore/types/schema.js").ElementType[]} */
 export const elementTypes = [
   {
@@ -322,6 +325,44 @@ export const elementTypes = [
   },
   notitielijn(["onderdeel", "pootje", "net"]),
   {
+    // Een schema als geheel: één of meer bladen (besluit Mark 10-12: "schema met 1..* bladen").
+    // In KiCad is elk extra blad een bladsymbool op een ander blad; dat is hier de subschakeling.
+    id: "schema",
+    label: "Schema",
+    omschrijving: "Een schema als geheel: het hoofdblad en de bladen eronder, zoals een KiCad-project.",
+    icoon: "sch-subschakeling",
+    shape: "sch-blok",
+    inPalet: false,
+    gedragsVerwijzing: true,
+    properties: [
+      { key: "gedragDiagramId", label: "hoofdblad", datatype: "diagram-verwijzing", betekenis: "verwijzing" },
+      { key: "hoofdbestand", label: "bestandsnaam", datatype: "string" },
+    ],
+  },
+  {
+    // Eén blad van een schema: het titelblok, het papierformaat en het paginanummer van één
+    // diagram. Elk KiCad-bestand heeft zijn eigen titelblok; de export schrijft het terug.
+    id: "blad",
+    label: "Blad",
+    omschrijving: "Eén blad van een schema: titelblok, papierformaat en paginanummer van een diagram.",
+    icoon: "sch-subschakeling",
+    shape: "sch-blok",
+    inPalet: false,
+    gedragsVerwijzing: true,
+    properties: [
+      { key: "gedragDiagramId", label: "diagram", datatype: "diagram-verwijzing", betekenis: "verwijzing" },
+      { key: "schema", label: "schema", datatype: "element-verwijzing", elementTypes: ["schema"] },
+      { key: "pagina", label: "pagina", datatype: "string" },
+      { key: "titel", label: "titel", datatype: "string" },
+      { key: "datum", label: "datum", datatype: "string" },
+      { key: "revisie", label: "revisie", datatype: "string" },
+      { key: "bedrijf", label: "bedrijf", datatype: "string" },
+      { key: "opmerkingen", label: "opmerkingen (één per regel)", datatype: "tekst" },
+      { key: "papier", label: "papier", datatype: "keuze", opties: PAPIER.map((p) => ({ waarde: p, label: p })) },
+      { key: "bestand", label: "bestandsnaam", datatype: "string" },
+    ],
+  },
+  {
     // Het bestand waar een geïmporteerd blad uit komt (KiCad), ongewijzigd bewaard. Geen deel van
     // de schakeling en niet te tekenen: de export naar KiCad schrijft hierin wat veranderd is.
     id: "bronbestand",
@@ -378,6 +419,8 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.10.0 (11-12): schema met bladen. De import maakt een `schema` en per blad een `blad` met
+  // titelblok, papier en paginanummer; de export schrijft ze terug, ook het hele schema als zip.
   // 1.9.1 (11-12): naar KiCad gaat een onderdeel met een definitie als het echte KiCad-symbool
   // (of, bij een eigen definitie, onder haar eigen naam); ook een chip met een eigen aantal pootjes.
   // 1.9.0 (10-12): kiezen bij plaatsen. Een onderdeeldefinitie uit de boom op de schakeling slepen
@@ -407,7 +450,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.9.1",
+  versie: "1.10.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

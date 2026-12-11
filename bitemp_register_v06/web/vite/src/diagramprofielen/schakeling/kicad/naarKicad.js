@@ -190,6 +190,47 @@ function schuif(k, dx, dy) {
   return [Number(at[1]) - x, Number(at[2]) - y];
 }
 
+/** Het blad-element (titelblok, papier, pagina) van een diagram, of null. */
+export function bladVanDiagram(elements, diagramId) {
+  return Object.values(elements || {}).find((e) => e?.elementType === "blad" && e.data?.gedragDiagramId === diagramId) || null;
+}
+
+/** Het titelblok zoals het in een blad-element staat (de vorm van `leesKicad`). */
+function titelblokVan(blad) {
+  const d = blad?.data || {};
+  const regels = String(d.opmerkingen || "").split("\n").map((r) => r.trimEnd());
+  while (regels.length && !regels[regels.length - 1]) regels.pop();
+  return { titel: d.titel || "", datum: d.datum || "", revisie: d.revisie || "", bedrijf: d.bedrijf || "", opmerkingen: regels };
+}
+
+const zelfdeTitelblok = (a, b) => JSON.stringify([a.titel, a.datum, a.revisie, a.bedrijf, a.opmerkingen.filter(Boolean)]) === JSON.stringify([b.titel || "", b.datum || "", b.revisie || "", b.bedrijf || "", (b.opmerkingen || []).filter(Boolean)]);
+
+/** Zet een titelblok in de boom van een bestand (vervangt het bestaande, of komt na `paper`). */
+function zetTitelblok(boom, tb) {
+  const T = (v) => new Tekst(String(v ?? ""));
+  const nieuw = ["title_block", ...(tb.titel ? [["title", T(tb.titel)]] : []), ...(tb.datum ? [["date", T(tb.datum)]] : []), ...(tb.revisie ? [["rev", T(tb.revisie)]] : []), ...(tb.bedrijf ? [["company", T(tb.bedrijf)]] : []), ...tb.opmerkingen.map((o, i) => (o ? ["comment", String(i + 1), T(o)] : null)).filter(Boolean)];
+  const i = boom.findIndex((k) => Array.isArray(k) && k[0] === "title_block");
+  if (i >= 0) boom.splice(i, 1, nieuw);
+  else {
+    const na = boom.findIndex((k) => Array.isArray(k) && k[0] === "paper");
+    boom.splice(na >= 0 ? na + 1 : 3, 0, nieuw);
+  }
+}
+
+/** Zet het paginanummer in de `instances` van een bladsymbool. Geeft false als die er niet zijn. */
+function zetPagina(lijst, pagina) {
+  let gezet = false;
+  for (const pr of takkenRuw(takRuw(lijst, "instances"), "project")) {
+    for (const pad of takkenRuw(pr, "path")) {
+      const pg = takRuw(pad, "page");
+      if (pg) pg[1] = new Tekst(pagina);
+      else pad.push(["page", new Tekst(pagina)]);
+      gezet = true;
+    }
+  }
+  return gezet;
+}
+
 /**
  * Schrijf het blad van een diagram terug als KiCad-schema.
  * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} staat
@@ -473,6 +514,45 @@ export function exporteerKicad(staat, diagramId) {
     gewijzigd = true;
   }
 
+  // ── Het blad: titelblok, papierformaat en paginanummers (schema met bladen) ──
+  const bladNu = bladVanDiagram(elements, diagramId);
+  if (bladNu) {
+    const tb = titelblokVan(bladNu);
+    if (!bron || !zelfdeTitelblok(tb, blad.titelblok || {})) {
+      zetTitelblok(boom, bron || tb.titel ? tb : { ...tb, titel: d.naam || "" });
+      gewijzigd = true;
+    }
+    const papierNu = bladNu.data?.papier || "";
+    const papierLijst = takRuw(boom, "paper");
+    if (papierNu && papierLijst && str(papierLijst[1]) !== papierNu) {
+      papierLijst.splice(1, papierLijst.length - 1, new Tekst(papierNu));
+      gewijzigd = true;
+    }
+    // Het paginanummer van het hoofdblad staat in zijn eigen bestand.
+    const paginaNu = bladNu.data?.pagina || "";
+    if (bron && bladNr === 0 && paginaNu && paginaNu !== (blad.pagina || "1")) {
+      const wortelPad = takkenRuw(takRuw(boom, "sheet_instances"), "path").find((pa) => str(pa[1]) === "/");
+      const pg = wortelPad && takRuw(wortelPad, "page");
+      if (pg) (pg[1] = new Tekst(paginaNu)), (gewijzigd = true);
+    }
+  }
+  // Het paginanummer van een onderliggend blad staat bij zijn bladsymbool, in dit bestand.
+  for (const sh of blad.bladsymbolen || []) {
+    if (sh.kindNr === null || sh.kindNr === undefined) continue;
+    const kind = bladVanDiagram(elements, `${pre}:blad:${sh.kindNr}`);
+    const paginaNu = kind?.data?.pagina || "";
+    if (!paginaNu || paginaNu === (sh.pagina || "")) continue;
+    const ruw = takkenRuw(boom, "sheet").find((k) => str(takRuw(k, "uuid")?.[1]) === sh.uuid);
+    if (ruw && zetPagina(ruw, paginaNu)) gewijzigd = true;
+    else {
+      // KiCad 6: in de sheet_instances van het hoofdbestand, op het pad naar het blad.
+      const pad = takkenRuw(takRuw(boom, "sheet_instances"), "path").find((pa) => str(pa[1]).endsWith(`/${sh.uuid}`));
+      const pg = pad && takRuw(pad, "page");
+      if (pg) (pg[1] = new Tekst(paginaNu)), (gewijzigd = true);
+      else diagnostiek.push({ niveau: "waarschuwing", tekst: `Het paginanummer van blad "${kind?.naam || sh.naam}" kon niet in het bestand worden gezet.` });
+    }
+  }
+
   const tekst = gewijzigd ? schrijfRuw(boom) : inhoud;
 
   // ── Controle: de eigen uitkomst teruglezen en de netlijst vergelijken ──
@@ -494,4 +574,56 @@ export function exporteerKicad(staat, diagramId) {
     }
   }
   return { bestandsnaam, tekst, gewijzigd, diagnostiek };
+}
+
+/**
+ * Het schema waar een diagram bij hoort: via zijn blad-element, of als het het hoofdblad is.
+ * @returns {any|null} het schema-element
+ */
+export function schemaVanDiagram(elements, diagramId) {
+  const blad = bladVanDiagram(elements, diagramId);
+  const id = blad?.data?.schema?.elementId || blad?.data?.schema;
+  if (id && elements[id]?.elementType === "schema") return elements[id];
+  return Object.values(elements || {}).find((e) => e?.elementType === "schema" && e.data?.gedragDiagramId === diagramId) || null;
+}
+
+/**
+ * Een heel schema naar KiCad: elk blad als eigen bestand (zie `exporteerKicad`), in de volgorde
+ * van de paginanummers. Een bestand dat twee bladen delen komt één keer mee.
+ * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} staat
+ * @param {string} schemaId
+ * @returns {{naam: string, bestanden: {naam: string, tekst: string}[], gewijzigd: string[], diagnostiek: {niveau: string, tekst: string}[]}}
+ */
+export function exporteerSchemaKicad(staat, schemaId) {
+  const schema = staat.elements?.[schemaId];
+  if (schema?.elementType !== "schema") throw new Error("Geen schema om te exporteren.");
+  const nummer = (b) => {
+    const n = Number(b.data?.pagina);
+    return Number.isFinite(n) ? n : Infinity;
+  };
+  const bladen = Object.values(staat.elements)
+    .filter((e) => e?.elementType === "blad" && (e.data?.schema?.elementId || e.data?.schema) === schemaId && staat.diagrams[e.data?.gedragDiagramId])
+    .sort((a, b) => nummer(a) - nummer(b) || String(a.data?.pagina || "").localeCompare(String(b.data?.pagina || "")));
+  // Zonder blad-elementen: alleen het hoofdblad.
+  const diagramIds = bladen.length ? bladen.map((b) => b.data.gedragDiagramId) : [schema.data?.gedragDiagramId].filter((id) => staat.diagrams[id]);
+  if (!diagramIds.length) throw new Error(`Het schema "${schema.naam}" heeft geen bladen.`);
+  /** @type {{naam: string, tekst: string}[]} */
+  const bestanden = [];
+  const gewijzigd = [];
+  /** @type {{niveau: string, tekst: string}[]} */
+  const diagnostiek = [];
+  for (const id of diagramIds) {
+    const uit = exporteerKicad(staat, id);
+    const blad = staat.diagrams[id]?.naam || id;
+    for (const x of uit.diagnostiek) diagnostiek.push({ niveau: x.niveau, tekst: `${blad}: ${x.tekst}` });
+    const al = bestanden.find((b) => b.naam === uit.bestandsnaam);
+    if (al) {
+      if (al.tekst !== uit.tekst) diagnostiek.push({ niveau: "waarschuwing", tekst: `${blad}: ${uit.bestandsnaam} wordt door meer bladen gebruikt; alleen het eerste is meegenomen.` });
+      continue;
+    }
+    bestanden.push({ naam: uit.bestandsnaam, tekst: uit.tekst });
+    if (uit.gewijzigd) gewijzigd.push(uit.bestandsnaam);
+  }
+  const naam = String(schema.data?.hoofdbestand || schema.naam || "schema").replace(/\.kicad_sch$/i, "").replace(/[^\w.-]+/g, "_");
+  return { naam, bestanden, gewijzigd, diagnostiek };
 }

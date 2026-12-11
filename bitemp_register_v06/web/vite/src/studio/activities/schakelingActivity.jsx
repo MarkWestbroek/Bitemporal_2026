@@ -9,7 +9,8 @@ import { registreerSchakeling, schakelingDiagramType, maakElement } from "../../
 import { leesKicad } from "../../diagramprofielen/schakeling/kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naarCoreModel.js";
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
-import { exporteerKicad } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
+import { exporteerKicad, exporteerSchemaKicad, schemaVanDiagram } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
+import { maakZip } from "../../diagramprofielen/schakeling/kicad/zip.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/schakeling/bibliotheek/leesKicadSym.js";
 import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
@@ -139,6 +140,40 @@ async function zetInBibliotheekMap(useStore) {
   return plan.geplaatst;
 }
 
+/** Download een bestand. */
+function geefBestand(inhoud, naam, type) {
+  const blob = new Blob([inhoud], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = naam;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Het hele schema van het open diagram naar KiCad: alle bladen in één zip (kicad/naarKicad.js,
+ * `exporteerSchemaKicad`). Het open diagram mag elk blad van het schema zijn.
+ */
+function exporteerSchemaNaarKicad(useStore) {
+  const s = useStore.getState();
+  const schema = schemaVanDiagram(s.elements, s.actiefDiagramId);
+  if (!schema) {
+    toonMelding({ titel: "Schema naar KiCad", tekst: "Dit diagram hoort niet bij een schema. Een schema ontstaat bij het importeren uit KiCad; een los diagram exporteer je met \"Exporteer diagram naar KiCad\"." });
+    return;
+  }
+  let uit;
+  try {
+    uit = exporteerSchemaKicad(s, schema.id);
+  } catch (e) {
+    toonMelding({ titel: "Schema naar KiCad", tekst: String(e?.message || e) });
+    return;
+  }
+  geefBestand(maakZip(uit.bestanden), `${uit.naam}.zip`, "application/zip");
+  const samenvatting = `${uit.bestanden.length} bestand(en), waarvan ${uit.gewijzigd.length} gewijzigd.`;
+  toonMelding({ titel: uit.diagnostiek.length ? "Schema naar KiCad, met opmerkingen" : "Schema naar KiCad", tekst: [samenvatting, ...uit.diagnostiek.map((d) => d.tekst)].join(" ") });
+}
+
 registreerSchakeling();
 
 export default maakDiagramActiviteit({
@@ -155,6 +190,7 @@ export default maakDiagramActiviteit({
   // `acties`): de Studio zet die zelf in dit menu en in het rechtsklikmenu van het lege canvas.
   hoofdmenuExtra: [
     { id: "export-kicad", label: "Exporteer diagram naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
+    { id: "export-kicad-schema", label: "Exporteer schema naar KiCad (alle bladen, .zip)…", run: exporteerSchemaNaarKicad },
     { id: "import-kicad-bibliotheek", label: "Importeer onderdelen uit KiCad (.kicad_sym, .kicad_sch)…", run: importeerBibliotheek },
   ],
   kleur: "#15803d",

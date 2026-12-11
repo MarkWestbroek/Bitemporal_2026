@@ -12022,6 +12022,32 @@
      "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
     },
     {
+     "id": "schema",
+     "label": "Schema",
+     "omschrijving": "Een schema als geheel: het hoofdblad en de bladen eronder, zoals een KiCad-project.",
+     "eigenschappen": [
+      "gedragDiagramId",
+      "hoofdbestand"
+     ]
+    },
+    {
+     "id": "blad",
+     "label": "Blad",
+     "omschrijving": "Eén blad van een schema: titelblok, papierformaat en paginanummer van een diagram.",
+     "eigenschappen": [
+      "gedragDiagramId",
+      "schema",
+      "pagina",
+      "titel",
+      "datum",
+      "revisie",
+      "bedrijf",
+      "opmerkingen",
+      "papier",
+      "bestand"
+     ]
+    },
+    {
      "id": "bronbestand",
      "label": "Bronbestand",
      "omschrijving": "Het bestand waaruit een blad is geïmporteerd, bewaard voor de export terug naar KiCad.",
@@ -12130,6 +12156,8 @@
         "aarde",
         "voeding",
         "boundary",
+        "schema",
+        "blad",
         "bronbestand",
         "onderdeeldefinitie",
         "constraint",
@@ -12473,6 +12501,12 @@
      "id": "notitielijn",
      "isConnector": true,
      "aard": "annotatie"
+    },
+    {
+     "id": "schema"
+    },
+    {
+     "id": "blad"
     },
     {
      "id": "bronbestand"

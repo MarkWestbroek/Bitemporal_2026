@@ -359,3 +359,57 @@ test("een onderdeel met een definitie uit KiCad gaat terug als het echte symbool
   assert.deepEqual(leden(terug.elements), lijst);
   for (const id of [a, b, r]) assert.equal(terug.elements[id]?.naam, st().elements[id].naam);
 });
+
+test("schema met bladen: titelblok, papier en paginanummers heen en terug, en het hele schema in één keer", async () => {
+  const { VOORBEELD_FILTER } = await import("./voorbeeld.js");
+  const { exporteerSchemaKicad, schemaVanDiagram } = await import("./naarKicad.js");
+  const { maakZip } = await import("./zip.js");
+  const lees = (hoofd, filter) => kicadNaarCoreModel(leesKicad(hoofd, { bestandsnaam: NAAM, leesBlad: (n) => (n === "filter.kicad_sch" ? filter : null) }));
+  const model = lees(VOORBEELD_HOOFD, VOORBEELD_FILTER);
+  const schema = Object.values(model.elements).find((e) => e.elementType === "schema");
+  const bladen = Object.values(model.elements).filter((e) => e.elementType === "blad").sort((a, b) => a.data.pagina.localeCompare(b.data.pagina));
+  // Het schema wijst naar het hoofdblad; elk blad naar zijn diagram, zijn schema en zijn bestand.
+  assert.equal(schema.naam, "Voorbeeld: een net met vijf uiteinden");
+  assert.equal(schema.data.hoofdbestand, NAAM);
+  assert.equal(bladen.length, 2);
+  assert.deepEqual(bladen.map((b) => [b.data.pagina, b.data.bestand, b.data.papier]), [["1", NAAM, "A4"], ["2", "filter.kicad_sch", "A4"]]);
+  assert.equal(bladen[0].data.titel, schema.naam);
+  for (const b of bladen) {
+    assert.ok(model.diagrams[b.data.gedragDiagramId], "het blad klikt door naar zijn diagram");
+    assert.equal(b.data.schema.elementId, schema.id);
+    assert.equal(schemaVanDiagram(model.elements, b.data.gedragDiagramId)?.id, schema.id);
+  }
+
+  // Ongewijzigd: elk bestand komt letterlijk terug.
+  const zelfde = exporteerSchemaKicad(model, schema.id);
+  assert.deepEqual(zelfde.bestanden.map((b) => b.naam), [NAAM, "filter.kicad_sch"]);
+  assert.deepEqual(zelfde.gewijzigd, []);
+  assert.equal(zelfde.bestanden[0].tekst, VOORBEELD_HOOFD);
+  assert.equal(zelfde.bestanden[1].tekst, VOORBEELD_FILTER);
+
+  // Titelblok en papier van het hoofdblad, en het paginanummer van het filterblad, hier gewijzigd.
+  const elements = {
+    ...model.elements,
+    [bladen[0].id]: { ...bladen[0], data: { ...bladen[0].data, titel: "Nieuwe titel", revisie: "B", datum: "2026-12-11", opmerkingen: "eerste regel\nde tweede", papier: "A3" } },
+    [bladen[1].id]: { ...bladen[1], data: { ...bladen[1].data, pagina: "7" } },
+  };
+  const uit = exporteerSchemaKicad({ elements, diagrams: model.diagrams }, schema.id);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  assert.deepEqual(uit.gewijzigd, [NAAM], "het paginanummer van een blad staat in het bestand erboven");
+  const terug = lees(uit.bestanden[0].tekst, uit.bestanden[1].tekst);
+  const [b0, b1] = Object.values(terug.elements).filter((e) => e.elementType === "blad").sort((a, b) => a.data.bestand.localeCompare(b.data.bestand)).reverse();
+  assert.deepEqual([b0.data.titel, b0.data.revisie, b0.data.datum, b0.data.opmerkingen, b0.data.papier], ["Nieuwe titel", "B", "2026-12-11", "eerste regel\nde tweede", "A3"]);
+  assert.equal(b1.data.pagina, "7");
+  assert.deepEqual(leden(terug.elements), leden(model.elements), "dezelfde schakeling");
+
+  // De zip: twee bestanden, met de namen en de inhoud ongeschonden.
+  const zip = maakZip(uit.bestanden, new Date(2026, 11, 11, 12, 0, 0));
+  const dv = new DataView(zip.buffer);
+  assert.equal(dv.getUint32(0, true), 0x04034b50, "begint met een lokale kop");
+  assert.equal(dv.getUint32(zip.length - 22, true), 0x06054b50, "eindigt met de inhoudsopgave");
+  assert.equal(dv.getUint16(zip.length - 12, true), 2, "twee bestanden");
+  const naamLengte = dv.getUint16(26, true);
+  assert.equal(new TextDecoder().decode(zip.slice(30, 30 + naamLengte)), NAAM);
+  const grootte = dv.getUint32(18, true);
+  assert.equal(new TextDecoder().decode(zip.slice(30 + naamLengte, 30 + naamLengte + grootte)), uit.bestanden[0].tekst);
+});
