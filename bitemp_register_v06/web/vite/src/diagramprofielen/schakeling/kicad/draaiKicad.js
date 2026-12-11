@@ -119,7 +119,7 @@ function leesBron(inhoud) {
   let uit = gelezen.get(inhoud);
   if (!uit) {
     const boom = leesSexpr(inhoud);
-    uit = { boom, bibliotheek: leesBibliotheek(boom) };
+    uit = { boom, bibliotheek: leesBibliotheek(boom), bibliotheek2: leesBibliotheek(boom, { stijl: 2 }) };
     if (gelezen.size >= 6) gelezen.delete(gelezen.keys().next().value);
     gelezen.set(inhoud, uit);
   }
@@ -132,9 +132,9 @@ function bronVan(element, elements) {
   if (!m) return null;
   const bron = elements[`${m[1]}:bron:${m[2]}`];
   if (bron?.elementType !== "bronbestand" || !bron.data?.inhoud) return null;
-  const { boom, bibliotheek } = leesBron(bron.data.inhoud);
+  const { boom, bibliotheek, bibliotheek2 } = leesBron(bron.data.inhoud);
   const sym = takken(boom, "symbol").find((s) => waarde(s, "uuid") === m[3]);
-  return sym ? { sym, bibliotheek } : null;
+  return sym ? { sym, bibliotheek, bibliotheek2 } : null;
 }
 
 /** Een eigen kopie van een lijst (de gelezen boom blijft zoals hij is). */
@@ -147,7 +147,7 @@ const kopie = (k) => (Array.isArray(k) ? k.map(kopie) : k);
 function getekendIn(bron, stand) {
   const sym = kopie(bron.sym);
   zetStand(sym, stand);
-  const gelezenSym = leesSymbool(sym, bron.bibliotheek, "", []);
+  const gelezenSym = leesSymbool(sym, bron.bibliotheek, "", [], bron.bibliotheek2);
   return { t: tekenSymbool(gelezenSym), pennen: gelezenSym.pennen };
 }
 

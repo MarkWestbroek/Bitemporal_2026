@@ -409,15 +409,40 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
         compartimenten: [],
         data: {
           ...(sym.waarde ? { waarde: sym.waarde } : {}),
-          ...(meerEenheden ? { referentie: sym.ref, eenheid: sym.eenheid } : {}),
+          ...(meerEenheden ? { referentie: sym.ref, eenheid: sym.eenheid, behuizing: sym.velden.OmniumBehuizing?.tekst || `${pre}:behuizing:${sym.ref}` } : {}),
           bibliotheek: sym.libId,
           ...(veld("Footprint") ? { footprint: veld("Footprint") } : {}),
           ...(veld("Datasheet") ? { datasheet: veld("Datasheet") } : {}),
           ...(sym.nietPlaatsen ? { nietPlaatsen: true } : {}),
+          // De tweede tekenstijl van KiCad (De Morgan): afspraak ONDERDEELBIEB 11-12.
+          ...(sym.stijl === 2 ? { stijl: "demorgan" } : {}),
           symbool: t.symbool,
         },
       };
       nodes.push({ elementId: id, position: t.positie, size: { width: t.w, height: t.h } });
+      // Een symbool uit meer delen (een 74LS00: vier poorten en een voedingsdeel): de delen hangen
+      // aan één behuizing per referentie in het hele schema (afspraak ONDERDEELBIEB 11-12). De
+      // behuizing heeft geen pootjes en staat op geen diagram; zij draagt de definitie.
+      if (meerEenheden) {
+        // Een behuizing die in Omnium is gemaakt draagt haar id mee (veld `OmniumBehuizing`).
+        const bid = sym.velden.OmniumBehuizing?.tekst || `${pre}:behuizing:${sym.ref}`;
+        if (!elements[bid]) {
+          elements[bid] = {
+            id: bid,
+            naam: sym.ref,
+            elementType: typeVan(sym),
+            compartimenten: [],
+            data: {
+              referentie: sym.ref,
+              ...(sym.waarde ? { waarde: sym.waarde } : {}),
+              bibliotheek: sym.libId,
+              eenheden: sym.aantalEenheden,
+              ...(veld("Footprint") ? { footprint: veld("Footprint") } : {}),
+              ...(veld("Datasheet") ? { datasheet: veld("Datasheet") } : {}),
+            },
+          };
+        }
+      }
 
       const symmetrisch = SYMMETRISCH.test(sym.libId) && sym.pennen.length === 2;
       const nummers = new Set();
