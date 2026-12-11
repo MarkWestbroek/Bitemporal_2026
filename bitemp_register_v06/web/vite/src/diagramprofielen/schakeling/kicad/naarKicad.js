@@ -37,7 +37,8 @@ import { leesKicad } from "./leesKicad.js";
 import { kicadNaarCoreModel, SCHAAL } from "./naarCoreModel.js";
 import { netlijstVan } from "../controle.js";
 import { standUitLijst, zetStand, plekInStand } from "./draaiKicad.js";
-import { maakAfbeelding } from "./leesKicad.js";
+import { maakAfbeelding, leesBibliotheek } from "./leesKicad.js";
+import { leesSexpr } from "./sexpr.js";
 import { symboolVoor, tekenOnderdeel } from "../plaats.js";
 import { symboolVoorOnderdeel, symboolVanDefinitie, eenhedenVan, isMeerdelig } from "../bibliotheek/definitie.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
@@ -413,6 +414,10 @@ export function exporteerKicad(staat, diagramId) {
   const rond = (v) => Number(getalRuw(v));
   const kanNiet = [];
   const meerdelig = [];
+  /** Delen zonder IEEE-vorm in een behuizing in IEEE-vorm, en het eerste geplaatste IEEE-deel per behuizing. */
+  const zonderIeee = [];
+  /** @type {Map<string, {x: number, y: number, hoek: number, spiegel: string|null, kicadSymbool: string}>} */
+  const ieeeGeplaatst = new Map();
   let voedingNr = 900;
   for (const node of nieuw) {
     const el = elements[node.elementId];
@@ -436,7 +441,7 @@ export function exporteerKicad(staat, diagramId) {
       }
       // De tweede tekenstijl (De Morgan): alleen met het echte KiCad-symbool, dat haar meedraagt.
       // "demorgan" en 2 betekenen hetzelfde (afspraak ONDERDEELBIEB 11-12).
-      const wilDeMorgan = el.data?.stijl === "demorgan" || el.data?.stijl === 2 || el.data?.stijl === "2";
+      const wilDeMorgan = uitDefinitie?.stijl === "demorgan" || (!uitDefinitie && (el.data?.stijl === "demorgan" || el.data?.stijl === 2 || el.data?.stijl === "2"));
       const deMorgan = wilDeMorgan && !!(uitDefinitie?.libId && uitDefinitie.kicadSymbool);
       if (wilDeMorgan && !deMorgan) diagnostiek.push({ niveau: "waarschuwing", tekst: `${el.naam}: de De Morgan-vorm gaat alleen mee met een symbool uit een KiCad-bibliotheek; in de export staat de gewone vorm.` });
       const versie = Number(str(takRuw(boom, "version")?.[1]) || 0);
@@ -446,6 +451,13 @@ export function exporteerKicad(staat, diagramId) {
       const behuizing = el.data?.behuizing ? elements[el.data.behuizing] : null;
       if (definitie && isMeerdelig(definitie) && !behuizing) {
         meerdelig.push(el.naam || el.elementType);
+        continue;
+      }
+      // De behuizing staat in IEEE-vorm, maar dit deel heeft die vorm niet (het voedingsdeel van een
+      // 74LS00): in het IEEE-symbool zijn zijn pootjes gedeeld, op elke eenheid. Het model blijft
+      // zoals het is (besluit Mark 11-12); hieronder komen zijn draden aan die gedeelde pootjes.
+      if (behuizing?.data?.stijl === "ieee" && uitDefinitie && uitDefinitie.stijl !== "ieee") {
+        zonderIeee.push({ el, pootjes, behuizing });
         continue;
       }
       // De oorsprong van het symbool (zijn midden) op het blad; de pootjes volgen uit de stand.
@@ -470,6 +482,7 @@ export function exporteerKicad(staat, diagramId) {
       // Een eigen definitie uit meer delen: per eenheid haar eigen tekening.
       const eenheden = definitie && isMeerdelig(definitie) ? eenhedenVan(definitie).map((n) => ({ eenheid: n, symbool: symboolVanDefinitie(definitie, n) })).filter((x) => x.symbool) : null;
       zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters, eenheden)));
+      if (uitDefinitie?.stijl === "ieee" && behuizing && echt && !ieeeGeplaatst.has(behuizing.id)) ieeeGeplaatst.set(behuizing.id, { x, y, hoek, spiegel, kicadSymbool: uitDefinitie.kicadSymbool });
       erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
     } else if (el.elementType === "aarde" || el.elementType === "voeding") {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
@@ -483,6 +496,33 @@ export function exporteerKicad(staat, diagramId) {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);
       erbijSymbolen.push(["label", T(el.naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${idVan(node)}`))]]);
+    }
+  }
+  // De draden van een deel zonder IEEE-vorm: een label op de plek van zijn pootje (waar de draad
+  // eindigt) en hetzelfde label op het gedeelde pootje van het eerste IEEE-deel. Zo hangen ze in
+  // KiCad aan hetzelfde net. Een naamloos net krijgt een naam naar behuizing en pootje (U1_VCC).
+  for (const { el, pootjes, behuizing } of zonderIeee) {
+    const a = ieeeGeplaatst.get(behuizing.id);
+    if (!a) {
+      diagnostiek.push({ niveau: "waarschuwing", tekst: `${el.naam}: in de IEEE-vorm heeft dit deel geen eigen symbool, en er staat geen ander deel van ${behuizing.naam} op het blad om zijn draden aan te hangen.` });
+      continue;
+    }
+    const sym = [...leesBibliotheek(["wortel", ["lib_symbols", leesSexpr(a.kicadSymbool)]]).values()][0];
+    const gedeeld = sym?.eenheden.get(0)?.pennen || [];
+    const beeld = maakAfbeelding(a.hoek, a.spiegel);
+    for (const p of pootjes) {
+      const nummer = String(p.data?.nummer);
+      const pen = gedeeld.find((q) => String(q.nummer) === nummer);
+      const draad = Object.values(elements).find((e) => e?.elementType === "draad" && e.source === p.id);
+      if (!pen || !draad) continue;
+      const net = elements[draad.target];
+      const naam = net?.naam || `${behuizing.naam}_${p.naam || nummer}`;
+      const [dx, dy] = beeld([pen.x, pen.y]);
+      const doel = [rond(a.x + dx), rond(a.y + dy)];
+      const plek = d.nodes.find((n) => n.elementId === p.id);
+      const bij = opBlad(/** @type {any} */ (middenVan(d, elements, plek))).map(rond);
+      nieuwVast.push(doel, bij);
+      for (const [x, y] of [doel, bij]) erbijSymbolen.push(["label", T(naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${p.id}:${x},${y}`))]]);
     }
   }
   if (meerdelig.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export: een deel van een onderdeel uit meer delen zonder behuizing: ${meerdelig.join(", ")}.` });

@@ -42,13 +42,13 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
     const [dx, dy] = beeld(p);
     return [(x + dx) * MM, (y + dy) * MM];
   };
+  // De stijl van een pootje (bolletje, klok, polariteit) tekent tekenSymbool (kicad/naarCoreModel.js),
+  // voor hier geplaatste en geïmporteerde onderdelen op dezelfde manier.
   const pennen = symbool.pennen.map(([naam, nummer, px, py, dx, dy, lengte, stijl]) => {
     const [bx, by] = naarBlad([px, py]);
-    // Een bolletje (inverted) neemt het binnenste stuk van het pootje in (zoals KiCad).
-    const kort = /inverted/.test(stijl || "") ? Math.max(0, lengte - 1) : lengte;
-    return { naam, nummer, x: bx, y: by, richting: beeld([dx, dy]), lengte: kort * MM, verborgen: false, soort: "passive", nietAangesloten: (opties.nc || []).includes(nummer) || (opties.nc || []).includes(naam) };
+    return { naam, nummer, x: bx, y: by, richting: beeld([dx, dy]), lengte: lengte * MM, ...(stijl ? { stijl } : {}), verborgen: false, soort: "passive", nietAangesloten: (opties.nc || []).includes(nummer) || (opties.nc || []).includes(naam) };
   });
-  const vormen = [...symbool.vormen, ...penStijlVormen(symbool.pennen)].map((v) => {
+  const vormen = symbool.vormen.map((v) => {
     if (v.soort === "lijn") return { ...v, punten: v.punten.map(naarBlad) };
     if (v.soort === "rechthoek") return { ...v, a: naarBlad(v.a), b: naarBlad(v.b) };
     if (v.soort === "cirkel") return { ...v, m: naarBlad(v.m), r: v.r * MM };
@@ -95,31 +95,6 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
   return { t, pennen };
 }
 
-/**
- * De stijl van een pootje als vormen (KiCad tekent die bij het pootje, niet in de tekening): een
- * bolletje bij "inverted" (een negatie, bv. de uitgang van een NAND of de ingangen van De Morgan),
- * een driehoekje bij "clock". In rastereenheden, in de stand van het symbool zelf.
- * @param {any[]} pennen - `[naam, nummer, x, y, dx, dy, lengte, stijl?]`
- */
-function penStijlVormen(pennen) {
-  const uit = [];
-  for (const [, , x, y, dx, dy, lengte, stijl] of pennen) {
-    if (!stijl) continue;
-    const binnen = [x + dx * lengte, y + dy * lengte];
-    if (/inverted/.test(stijl)) uit.push({ soort: "cirkel", m: [binnen[0] - dx * 0.5, binnen[1] - dy * 0.5], r: 0.5, vul: "geen" });
-    if (/_low$/.test(stijl)) {
-      // De polariteitsdriehoek van IEEE (input_low, output_low, clock_low): buiten het symbool op het
-      // pootje, de schuine zijde van een eenheid buiten naar een halve eenheid hoog op de rand.
-      const [px, py] = Math.abs(dx) > 0.5 ? [0, -1] : [-1, 0];
-      uit.push({ soort: "lijn", punten: [[binnen[0] - dx, binnen[1] - dy], [binnen[0] + px * 0.5, binnen[1] + py * 0.5], binnen], vul: "geen" });
-    }
-    if (/clock/.test(stijl)) {
-      const [px, py] = [-dy, dx];
-      uit.push({ soort: "lijn", punten: [[binnen[0] + px * 0.5, binnen[1] + py * 0.5], [binnen[0] + dx * 0.8, binnen[1] + dy * 0.8], [binnen[0] - px * 0.5, binnen[1] - py * 0.5]], vul: "geen" });
-    }
-  }
-  return uit;
-}
 
 /** Het standaardsymbool per soort onderdeel (wat de taakbalk neerzet). */
 const STANDAARD = {

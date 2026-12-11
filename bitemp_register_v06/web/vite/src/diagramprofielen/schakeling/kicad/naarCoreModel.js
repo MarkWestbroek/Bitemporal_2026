@@ -117,7 +117,41 @@ function boogPad(a, m, b) {
  * De tekening van één geplaatst symbool: positie en maat van het voorkomen (px op het blad) en
  * `symbool` in de coördinaten van dat voorkomen.
  */
+/**
+ * De tekening die bij de stijl van een pootje hoort (KiCad `pin … <stijl>`), in mm op het blad:
+ *  - `inverted` (ook `inverted_clock`): een bolletje aan de binnenkant van het pootje, dat daarvoor
+ *    een eenheid korter wordt;
+ *  - `clock` (ook `inverted_clock`, `clock_low`): een driehoekje in het symbool;
+ *  - `input_low`, `output_low`, `clock_low`: de polariteitsdriehoek van IEEE, buiten het symbool.
+ * Eén plek voor geïmporteerde en hier geplaatste onderdelen (afspraak ONDERDEELBIEB 11-12).
+ * @returns {{vormen: any[], pennen: any[]}} de extra vormen, en de pootjes met hun lengte
+ */
+function metPootjesstijl(pennen) {
+  const E = 1.27;
+  const vormen = [];
+  const uit = pennen.map((p) => {
+    const stijl = String(p.stijl || "");
+    if (!stijl || stijl === "line") return p;
+    const [dx, dy] = p.richting;
+    const binnen = [p.x + dx * p.lengte, p.y + dy * p.lengte];
+    if (/inverted/.test(stijl)) vormen.push({ soort: "cirkel", m: [binnen[0] - dx * 0.5 * E, binnen[1] - dy * 0.5 * E], r: 0.5 * E, vul: "geen" });
+    if (/_low$/.test(stijl)) {
+      const [px, py] = Math.abs(dx) > 0.5 ? [0, -1] : [-1, 0];
+      vormen.push({ soort: "lijn", punten: [[binnen[0] - dx * E, binnen[1] - dy * E], [binnen[0] + px * 0.5 * E, binnen[1] + py * 0.5 * E], binnen], vul: "geen" });
+    }
+    if (/clock/.test(stijl)) {
+      const [qx, qy] = [-dy, dx];
+      vormen.push({ soort: "lijn", punten: [[binnen[0] + qx * 0.5 * E, binnen[1] + qy * 0.5 * E], [binnen[0] + dx * 0.8 * E, binnen[1] + dy * 0.8 * E], [binnen[0] - qx * 0.5 * E, binnen[1] - qy * 0.5 * E]], vul: "geen" });
+    }
+    return /inverted/.test(stijl) ? { ...p, lengte: Math.max(0, p.lengte - E) } : p;
+  });
+  return { vormen, pennen: uit };
+}
+
 export function tekenSymbool(sym) {
+  // De stijl van de pootjes (bolletje, klok, polariteit) hoort bij de tekening.
+  const stijl = metPootjesstijl(sym.pennen || []);
+  sym = { ...sym, vormen: [...(sym.vormen || []), ...stijl.vormen], pennen: stijl.pennen };
   // Omvang in mm: de tekening en de pootjes (niet de teksten).
   const xs = [];
   const ys = [];

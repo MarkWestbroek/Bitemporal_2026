@@ -10,6 +10,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [studio/v0.63.0] — 2026-12-11
 ### Toegevoegd
+- **Schakeling: IEEE-vorm naar KiCad, ook met een apart voedingsdeel** (11-12, Mark; profiel 1.17.0). Een
+  behuizing in IEEE-vorm gaat met het IEEE-symbool naar KiCad; heeft de definitie een voedingsdeel (74LS00) en het
+  IEEE-symbool gedeelde voedingspootjes, dan verbinden labels die met het net van het voedingsdeel. Het model en de
+  netlijst blijven gelijk (getoetst met `kicad-cli` en de 74xx-bibliotheek). Importeren koppelt ook een IEEE-lib_id
+  aan zijn definitie. Pootjesstijlen worden nu ook bij een geïmporteerd onderdeel getekend.
 - **Schakeling: vormen van een onderdeel** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.16.0; velden afgesproken met
   M2-ELECTRONICA). Hetzelfde onderdeel met een andere weergave: De Morgan (uit hetzelfde KiCad-symbool) en IEEE (uit
   `<bib>_IEEE`, gekoppeld op de naam zonder logicafamilie en dezelfde pootjes). *Andere vorm* wisselt; pootjes en draden

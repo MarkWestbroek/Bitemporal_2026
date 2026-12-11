@@ -21,13 +21,30 @@ import { definitieIdVan } from "../bibliotheek/leesKicadSym.js";
  *   de verwijzingen; `zonder`: lib_id's waarvoor geen definitie gevonden is
  */
 export function koppelAanBibliotheek(model, bronnen) {
-  /** @type {Map<string, {projectId: string|null, definitie: any}>} */
+  /** @type {Map<string, {projectId: string|null, definitie: any, stijl?: string, eenheden?: Map<number, number>}>} */
   const perLibId = new Map();
   for (const b of bronnen || []) {
     for (const e of Object.values(b?.elements || {})) {
       if (e?.elementType !== DEFINITIE_TYPE) continue;
       const lib = e.data?.bibliotheek;
       if (uitKicad(lib) && !perLibId.has(lib)) perLibId.set(lib, { projectId: b.projectId || null, definitie: e });
+    }
+  }
+  // Een andere vorm met een eigen KiCad-symbool (IEEE: `74xx_IEEE:7400` bij `74xx:74LS00`): dat
+  // lib_id hoort bij dezelfde definitie, in die vorm. De IEEE-versie kan de eenheden anders nummeren.
+  for (const b of bronnen || []) {
+    for (const e of Object.values(b?.elements || {})) {
+      if (e?.elementType !== DEFINITIE_TYPE) continue;
+      const lijsten = [{ eenheid: null, vormen: e.data?.vormen }, ...(e.data?.delen || []).map((x) => ({ eenheid: Number(x?.eenheid) || null, vormen: x?.vormen }))];
+      for (const { eenheid, vormen } of lijsten) {
+        for (const [naam, vorm] of Object.entries(vormen || {})) {
+          if (!uitKicad(vorm?.bibliotheek)) continue;
+          const al = perLibId.get(vorm.bibliotheek) || (perLibId.has(vorm.bibliotheek) ? null : { projectId: b.projectId || null, definitie: e, stijl: naam, eenheden: new Map() });
+          if (!al || al.definitie !== e) continue;
+          if (eenheid && Number(vorm.eenheid)) al.eenheden?.set(Number(vorm.eenheid), eenheid);
+          perLibId.set(vorm.bibliotheek, al);
+        }
+      }
     }
   }
   const zoek = (lib) => {
@@ -43,6 +60,14 @@ export function koppelAanBibliotheek(model, bronnen) {
   const zonder = new Set();
   for (const e of Object.values(model.elements)) {
     const lib = e?.data?.bibliotheek;
+    // Een deel van een behuizing in een andere vorm: zijn eenheid in de definitie.
+    if (e?.data?.behuizing && uitKicad(lib)) {
+      const g = zoek(lib);
+      const naar = g?.eenheden?.get(Number(e.data.eenheid));
+      if (naar && naar !== Number(e.data.eenheid)) elements[e.id] = { ...e, data: { ...e.data, eenheid: naar } };
+    }
+    // Voedingssymbolen (power:GND) zijn netten, geen onderdelen.
+    if (/^power:/i.test(String(lib || ""))) continue;
     if (!uitKicad(lib) || e.data?.definitie || e.data?.behuizing || e.elementType === DEFINITIE_TYPE || e.source) continue;
     const gevonden = zoek(lib);
     if (!gevonden) {
@@ -55,6 +80,7 @@ export function koppelAanBibliotheek(model, bronnen) {
       data: {
         ...e.data,
         definitie: { ...(gevonden.projectId ? { projectId: gevonden.projectId } : {}), profielId: PROFIEL_ID, elementId: d.id },
+        ...(gevonden.stijl ? { stijl: gevonden.stijl } : {}),
         definitieVersie: versieVan(d),
         definitieStempel: stempel(d),
       },

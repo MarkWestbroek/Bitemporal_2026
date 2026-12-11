@@ -497,6 +497,11 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.17.0 (11-12): IEEE naar KiCad met het voedingsdeel. Een behuizing in IEEE-vorm waarvan de
+  // definitie een apart voedingsdeel heeft (74LS00, eenheid E) gaat als het IEEE-symbool naar KiCad;
+  // de voedingspootjes, daar gedeeld (eenheid 0), krijgen een label naar het net van het
+  // voedingsdeel. Het model blijft gelijk. Pootjesstijlen (bolletje, klok, polariteit) tekent
+  // tekenSymbool, dus ook bij een import; koppelen op lib_id herkent ook de IEEE-vorm.
   // 1.16.0 (11-12): vormen. Een definitie (of een deel ervan) kan meer vormen hebben: dezelfde
   // pootjes, een andere tekening (De Morgan, IEEE; `vormen`, bibliotheek/vormen.js). Een geplaatst
   // onderdeel kiest er een met "Andere vorm" (`data.stijl`); IEEE geldt voor de hele behuizing.
@@ -549,7 +554,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.16.0",
+  versie: "1.17.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
