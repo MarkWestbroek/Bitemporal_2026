@@ -211,12 +211,12 @@ andere weergave. Velden afgesproken met M2-ELECTRONICA:
   op de **behuizing**, want in KiCad hebben alle delen van één referentie hetzelfde lib_id.
 - **Andere vorm** (rechtsklik): naar de volgende vorm, opnieuw getekend zoals bijwerken (pootjes en
   draden blijven, op nummer). Een onderdeel uit KiCad in zijn KiCad-stand wissel je in KiCad.
-- **De lezer**: De Morgan uit hetzelfde symbool (stijl 2; een kopie van de boom waarin `_n_2` de
-  plaats van `_n_1` inneemt; alleen eenheden met echt een stijl 2). IEEE (`voegIeeeSamen` in
+- **De lezer**: De Morgan uit hetzelfde symbool (`leesBibliotheek(boom, {stijl: 2})` van
+  M2-ELECTRONICA: per eenheid stijl 2 en de gedeelde stijl 0; alleen eenheden met echt een stijl 2). IEEE (`voegIeeeSamen` in
   `verzamel`): een symbool uit `<bib>_IEEE` hoort bij de definities uit `<bib>` met dezelfde naam
   zonder logicafamilie (74LS00, 74HC00 → 7400) en dezelfde pootjesnummers; per deel gekoppeld op de
   pootjes. Het voedingsdeel heeft geen IEEE-vorm (IEEE tekent de voeding op elk deel). Op KiCad 10:
-  114 IEEE-symbolen worden een vorm van 158 definities; 33 symbolen hebben De Morgan; geen fouten.
+  114 IEEE-symbolen worden een vorm van 158 definities; 32 symbolen hebben De Morgan; geen fouten.
 - **Pootjesstijl**: een pen heeft een achtste veld met de KiCad-stijl ("inverted", "clock",
   "input_low", "output_low", …); `tekenOnderdeel` tekent het bolletje, het klokdriehoekje en de
   IEEE-polariteitsdriehoek. Tekst in een symbool ("&", "≥1") wordt getekend. Een lege pootjesnaam

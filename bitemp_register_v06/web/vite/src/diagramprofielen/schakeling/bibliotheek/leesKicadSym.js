@@ -104,23 +104,6 @@ function tekeningVan(s, units, nummers) {
   return { toonNamen: !s.pinNamenVerborgen, toonNummers: !s.pinNummersVerborgen, vormen, pennen };
 }
 
-/**
- * Een kopie van een symbool waarin per eenheid de De Morgan-vorm (stijl 2) de plaats van stijl 1
- * inneemt; een eenheid zonder stijl 2 houdt stijl 1, stijl 0 (voor beide) blijft.
- * @param {any[]} s
- */
-function alsStijl2(s) {
-  const naam = (d) => String(d[1]);
-  const metTwee = new Set(takken(s, "symbol").map(naam).filter((n) => /_\d+_2$/.test(n)).map((n) => n.replace(/_2$/, "")));
-  return s.flatMap((d) => {
-    if (!Array.isArray(d) || d[0] !== "symbol") return [d];
-    const n = naam(d);
-    if (/_\d+_1$/.test(n) && metTwee.has(n.replace(/_1$/, ""))) return [];
-    if (/_\d+_2$/.test(n)) return [["symbol", n.replace(/_2$/, "_1"), ...d.slice(2)]];
-    return [d];
-  });
-}
-
 function eigenschappen(s) {
   /** @type {Record<string, string>} */
   const uit = {};
@@ -210,11 +193,10 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
   const ruweSymbolen = isSchema ? takkenRuw(takRuw(ruw, "lib_symbols"), "symbol") : takkenRuw(ruw, "symbol");
   const ruwOpNaam = new Map(ruweSymbolen.map((s) => [str(s[1]), s]));
   const gelezen = leesBibliotheek(["wortel", ["lib_symbols", ...symbolen]]);
-  // De De Morgan-vorm (KiCad body style 2; vormen, afspraak M2-ELECTRONICA 11-12). leesKicad leest
-  // alleen stijl 1; daarom een kopie van de boom waarin per eenheid stijl 2 de plaats van stijl 1
-  // inneemt (stijl 0, voor beide, blijft), en die kopie gelezen.
+  // De De Morgan-vorm (KiCad body style 2; vormen, afspraak M2-ELECTRONICA 11-12): leesBibliotheek
+  // met {stijl: 2} leest per eenheid stijl 2 en de gedeelde stijl 0.
   const metStijl2 = new Set(symbolen.filter((s) => takken(s, "symbol").some((d) => /_\d+_2$/.test(String(d[1])))).map((s) => String(s[1])));
-  const gelezen2 = metStijl2.size ? leesBibliotheek(["wortel", ["lib_symbols", ...symbolen.map((s) => (metStijl2.has(String(s[1])) ? alsStijl2(s) : s))]]) : new Map();
+  const gelezen2 = metStijl2.size ? leesBibliotheek(["wortel", ["lib_symbols", ...symbolen]], { stijl: 2 }) : new Map();
   const opNaam = new Map(symbolen.map((s) => [String(s[1]), s]));
 
   /** @type {Leesuitkomst} */
