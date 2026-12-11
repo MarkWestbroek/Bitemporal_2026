@@ -243,6 +243,16 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   `leesSymbool` geeft `stijl` terug uit `(body_style 2)` of `(convert 2)`, de import zet
   `data.stijl = "demorgan"`, en de export schrijft `body_style 2` (bij een bestand van vóór
   KiCad 9 `convert 2`) voor een onderdeel met een definitie uit een KiCad-bibliotheek.
+- **IEEE** (1.17.0): een behuizing met `data.stijl = "ieee"` gaat met het IEEE-symbool naar
+  KiCad (`74xx_IEEE:7400`). Heeft de definitie een apart voedingsdeel (74LS00, eenheid E: VCC 14
+  en GND 7) en het IEEE-symbool niet (daar zijn 7 en 14 gedeeld, eenheid 0), dan schrijft de
+  export het voedingsdeel niet als eenheid, maar zet een label op de gedeelde pootjes van het
+  eerste IEEE-deel en een op de plek van de voedingspootjes, met de naam van hun net. Het model
+  blijft gelijk; de netlijst in KiCad ook. Bij importeren koppelt een IEEE-lib_id aan dezelfde
+  definitie (`data.stijl = "ieee"` op de behuizing, eenheden omgezet); het voedingsdeel komt
+  dan niet terug: de gedeelde pootjes blijven op de delen.
+- **Pootjesstijl**: `tekenSymbool` tekent bolletje (het pootje een eenheid korter), klok en
+  IEEE-polariteit, voor een geïmporteerd onderdeel én een uit de bibliotheek.
 - Nog niet: een subschakeling naar KiCad.
 
 Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;

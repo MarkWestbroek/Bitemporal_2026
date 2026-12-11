@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import { leesRuw, schrijfRuw, Tekst, str, takRuw, takkenRuw } from "./sexprRuw.js";
 import { leesKicad } from "./leesKicad.js";
-import { kicadNaarCoreModel } from "./naarCoreModel.js";
+import { kicadNaarCoreModel, tekenSymbool } from "./naarCoreModel.js";
 import { exporteerKicad, bronVanDiagram } from "./naarKicad.js";
 import { VOORBEELD_HOOFD } from "./voorbeeld.js";
 import { legDraden } from "../bedraad.js";
@@ -542,4 +542,85 @@ test("koppelen aan de bibliotheek: een geïmporteerd onderdeel verwijst op lib_i
   assert.equal(model.elements[r4.id].data.definitie, undefined, "het model zelf blijft ongewijzigd");
   // De tekening blijft die uit KiCad.
   assert.deepEqual(uit.elements[r4.id].data.symbool, r4.data.symbool);
+});
+
+test("IEEE-vorm naar KiCad: één lib_id voor de behuizing; het voedingsdeel hangt via labels aan de gedeelde pootjes (besluit Mark 11-12)", async () => {
+  const { leesKicadSym, voegIeeeSamen } = await import("../bibliotheek/leesKicadSym.js");
+  const { alsDeelVanNieuweBehuizing, opDiagram, plaatsVolgendDeel } = await import("../bibliotheek/delen.js");
+  const { koppelAanBibliotheek } = await import("./koppelBibliotheek.js");
+  const kpin = (soort, x, y, hoek, naam, nummer) => `(pin ${soort} line (at ${x} ${y} ${hoek}) (length 2.54) (name "${naam}" (effects (font (size 1.27 1.27)))) (number "${nummer}" (effects (font (size 1.27 1.27)))))`;
+  const doos = `(rectangle (start -2.54 2.54) (end 2.54 -2.54) (stroke (width 0.254) (type default)) (fill (type background)))`;
+  const STD = `(kicad_symbol_lib (version 20251024) (generator "proef")
+    (symbol "74LS01" (property "Reference" "U" (at 0 0 0)) (property "Value" "74LS01" (at 0 0 0))
+      (symbol "74LS01_1_1" ${doos} ${kpin("input", -5.08, 0, 0, "A", "1")} ${kpin("output", 5.08, 0, 180, "Y", "3")})
+      (symbol "74LS01_2_1" ${doos} ${kpin("input", -5.08, 0, 0, "A", "4")} ${kpin("output", 5.08, 0, 180, "Y", "6")})
+      (symbol "74LS01_3_1" ${doos} ${kpin("power_in", 0, 5.08, 270, "VCC", "14")} ${kpin("power_in", 0, -5.08, 90, "GND", "7")})))`;
+  const IEEE = `(kicad_symbol_lib (version 20251024) (generator "proef")
+    (symbol "7401" (property "Reference" "U" (at 0 0 0)) (property "Value" "7401" (at 0 0 0))
+      (symbol "7401_0_1" ${kpin("power_in", 0, 7.62, 270, "VCC", "14")} ${kpin("power_in", 0, -7.62, 90, "GND", "7")})
+      (symbol "7401_1_1" ${doos} ${kpin("input", -5.08, 0, 0, "A", "1")} ${kpin("output", 5.08, 0, 180, "Y", "3")})
+      (symbol "7401_2_1" ${doos} ${kpin("input", -5.08, 0, 0, "A", "4")} ${kpin("output", 5.08, 0, 180, "Y", "6")})))`;
+  const { definities } = voegIeeeSamen([...leesKicadSym(STD, { bibliotheek: "Proef" }).definities, ...leesKicadSym(IEEE, { bibliotheek: "Proef_IEEE" }).definities]);
+  const def = definities.find((d) => d.data.bibliotheek === "Proef:74LS01");
+  const D = "d1";
+  let stand = { elements: { [def.id]: def }, diagrams: { [D]: { id: D, naam: "IEEE", diagramType: "schakeling", nodes: [], edges: [] } } };
+  const pas = (w) => (stand = { elements: { ...stand.elements, ...w.zet }, diagrams: { ...stand.diagrams, ...w.diagrammen } });
+  const meer = alsDeelVanNieuweBehuizing({ id: "U", elementType: "ic", compartimenten: [], data: { definitie: { profielId: "schakeling05", elementId: def.id } } }, stand.elements);
+  meer.behuizing.data.stijl = "ieee";
+  pas(opDiagram(meer.deel, { x: 100, y: 100 }, stand, D, { [meer.behuizing.id]: meer.behuizing }));
+  let laatste = stand.elements.U;
+  for (let i = 0; i < 2; i++) {
+    const w = plaatsVolgendDeel(laatste, stand, D);
+    pas(w);
+    laatste = Object.values(w.zet).find((e) => e.data?.behuizing);
+  }
+  const delen = Object.values(stand.elements).filter((e) => e.data?.behuizing === meer.behuizing.id).sort((a, b) => a.data.eenheid - b.data.eenheid);
+  assert.equal(delen.length, 3);
+  const store = createDiagramStore();
+  store.getState().laadModel({ diagramTypeId: "schakeling", elements: stand.elements, diagrams: stand.diagrams, actiefDiagramId: D });
+  const st = () => store.getState();
+  const plaats = (t, x, y, extra) => {
+    st().addElement({ id: extra.id, naam: extra.naam || "", elementType: t, compartimenten: [], data: {} });
+    st().addElementToDiagram(D, extra.id, { x, y }, { meerdereVoorkomens: true });
+    return extra.id;
+  };
+  const trek = (a, b, id) => {
+    const c = { id, naam: "", elementType: "draad", source: a, target: b, compartimenten: [], data: {} };
+    st().addElement(c);
+    dt.elementTypes.find((t) => t.id === "draad").hooks.naVerbinden(c, { s: st(), diagramId: D });
+  };
+  const v = plaats("voeding", 700, 40, { id: "v5", naam: "+5V" });
+  const g = plaats("aarde", 700, 400, { id: "gnd", naam: "GND" });
+  trek(`${delen[2].id}_p14`, v, "c1");
+  trek(`${delen[2].id}_p7`, g, "c2");
+  trek(`${delen[0].id}_p3`, `${delen[1].id}_p4`, "c3");
+
+  const uit = exporteerKicad(st(), D);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  const boom = leesRuw(uit.tekst);
+  const geplaatst = takkenRuw(boom, "symbol").filter((s) => str(takRuw(s, "lib_id")?.[1]).startsWith("Proef"));
+  assert.deepEqual([...new Set(geplaatst.map((s) => str(takRuw(s, "lib_id")[1])))], ["Proef_IEEE:7401"], "één lib_id voor de hele behuizing");
+  assert.deepEqual(geplaatst.map((s) => str(takRuw(s, "unit")[1])).sort(), ["1", "2"], "het voedingsdeel is geen eenheid");
+  const labels = takkenRuw(boom, "label").map((l) => str(l[1]));
+  assert.deepEqual(labels.filter((n) => n === "+5V" || n === "GND").sort(), ["+5V", "+5V", "GND", "GND"], "een label bij de draad en een bij het gedeelde pootje");
+  // Teruggelezen (zoals KiCad): 14 en 7 zitten aan de voeding en de aarde.
+  const terug = kicadNaarCoreModel(leesKicad(uit.tekst, { bestandsnaam: uit.bestandsnaam }));
+  const nettenMet = (nr) => netlijstVan(terug.elements).filter((x) => x.leden.some((l) => l.endsWith(`:${nr}`))).map((x) => x.naam);
+  assert.deepEqual(nettenMet("14"), ["+5V"]);
+  assert.deepEqual(nettenMet("7"), ["GND"]);
+  // De import koppelt het IEEE-lib_id aan dezelfde definitie, in de vorm "ieee".
+  const k = koppelAanBibliotheek(terug, [{ projectId: null, elements: { [def.id]: def } }]);
+  const beh = k.elements[meer.behuizing.id];
+  assert.equal(beh.data.stijl, "ieee");
+  assert.equal(beh.data.definitie.elementId, def.id);
+});
+
+test("pootjesstijl op één plek: bolletje (pootje een eenheid korter), klok en polariteit, ook bij een import", () => {
+  const pen = (nummer, stijl, y) => ({ nummer, naam: "", stijl, x: 0, y, richting: [1, 0], lengte: 2.54, verborgen: false });
+  const t = tekenSymbool({ x: 0, y: 0, vormen: [{ soort: "rechthoek", a: [2.54, -5], b: [10, 5], vul: "rand" }], pennen: [pen("1", "line", -2.54), pen("2", "inverted", 0), pen("3", "clock", 2.54), pen("4", "input_low", 5.08)], velden: {}, pinNamenOffset: 0.5, pinNamenVerborgen: true, pinNummersVerborgen: true });
+  const d = t.symbool.paden.map((p) => p.d).join(" ");
+  assert.match(d, /a /i, "een cirkel (bolletje) in de paden");
+  // Het pootje met een bolletje is een eenheid (1,27 mm = 10 px) korter dan de andere.
+  const lijnen = [...d.matchAll(/M (-?[\d.]+) (-?[\d.]+) L (-?[\d.]+) (-?[\d.]+)/g)].map((m) => Math.abs(Number(m[3]) - Number(m[1])));
+  assert.ok(lijnen.includes(20) && lijnen.includes(10), JSON.stringify(lijnen));
 });
