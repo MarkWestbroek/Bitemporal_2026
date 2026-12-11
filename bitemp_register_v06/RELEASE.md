@@ -8,6 +8,43 @@
 
 ---
 
+## api 0.43.0 / studio 0.63.0 / render 0.6.11 (2026-12-11)
+
+Mark 11-12: "als M2-el en bieb klaar zijn mag je wel releasen". API, frontend en render op app;
+geen devloop-image (het Fundament-cluster staat uit; de volgende devloop bevat deze api).
+
+Schemawijziging: **ja, vanzelf bij de opstart.** `studio_project_uitgaven` krijgt de kolommen
+`lijn` (in de primaire sleutel: soort, lijn, versie), `eigenaar` en `toegang`; nieuwe tabellen
+`studio_uitgave_lijnen`, `studio_uitgave_index` en `studio_uitgave_elementen`. Bestaande uitgaven
+(profielen, weergaven) krijgen een lege lijn; de migratie is idempotent en beproefd op de oude
+tabelvorm. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Wie de MCP-server lokaal draait: `/mcp` → opnieuw verbinden.
+
+- **Gebruikte projecten, fase 4: versies en pinnen** (plan *2026-12-10 Gebruikte projecten*,
+  §16–§18; BACKEND en OMNIUM-UI). Een modelproject (een bibliotheek, gegevenstypen) brengt een
+  versie uit met een index; een ander project pint die versie, laadt eerst alleen de index en
+  haalt elementen op verzoek; bijwerken toont eerst wat er verandert. Server: een versielijn per
+  project, `GET /api/studio/centraal/model/:lijn`, `…/:versie/index` (ETag, immutable),
+  `POST …/:versie/elementen` (hooguit 500), uitbrengen door wie het project mag beheren, lezen
+  via het bronproject, na verwijderen via de vastgelegde toegang. M3 `ElementType.indexFields`.
+  Gedrag dat verandert: `POST …/uitbrengen` toetst de rol in de handler (profielen/weergaven:
+  beheerder, zelfde uitkomst; modelproject: projectrecht beheren); `GET /api/studio/centraal`
+  noemt alleen profielen en weergaven.
+- **De projectboom voor de assistent en de MCP**: mappen maken (ook genest), hernoemen,
+  verschuiven, en bestaande elementen en diagrammen in een map zetten.
+- **Schakeling 1.10.0 t/m 1.16.0** (M2-ELECTRONICA, ONDERDEELBIEB): schema met bladen en
+  titelblok, vastleggen in de bibliotheek en kiezen bij de knop, binnenwerk, meerdelige
+  onderdelen (ook naar KiCad en terug), De Morgan-vorm en vormen van een onderdeel. M3-profiel
+  1.11.0 (`ActionType.withoutDiagram`; handelingen in de projectboom) en de hooks
+  `keuzeBijPlaatsen`, `neerzettenAls` en `naHernoemen`.
+- render 0.6.11: de code van studio 0.63.0.
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-go-api:0.43.0`, `bitemp-viz-frontend:0.63.0` en `bitemp-render-svc:0.6.11`.
+- pf en devloop (Fundament): niet in deze release.
+
 ## api 0.42.1 / devloop 0.45.1 (2026-12-11): meldingen op een register met domeinenlijst
 
 Mark 11-12: "breng de meldingen-fix uit als 0.42.1". Vraag van Mark via FUNDAMENT (08-12): melden
