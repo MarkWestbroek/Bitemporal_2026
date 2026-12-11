@@ -87,6 +87,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   erboven; bij een pootje dat opzij wijst met één knik), en de lange draad die alles verbond
   verdwijnt. Staat er al iets, dan schuift het symbool verder naar buiten. Alleen de tekening
   verandert; zo tekent KiCad aarde en voeding ook.
+- **Ruimte tussen de lijnen** (1.19.0): "Draden opnieuw leggen (heel diagram)" zet eerst de
+  pootjes (het onderdeel schuift hooguit een halve rasterstap) en de punten en labels van netten op
+  het raster. Een draad die naast het raster ligt telt voor de router niet mee, en dan legt hij er
+  een ander net vlak naast; de MusicBrain-schema's lagen 1,1 eenheid naast het raster. De router
+  houdt bovendien liever twee cellen afstand van een draad van een ander net die dezelfde kant op
+  loopt (`OP_TWEE`; pal ernaast kost al `NAAST`). Gemeten op zeven MusicBrain-bladen: hoeken
+  2293 → 71, kruisingen 54 → 12; op stem1 draden op 20 eenheden van een ander net 257 → 111.
 - **Draden liggen recht** (`route.js`, `legDraden`): het profiel legt de draden zelf, per
   voorkomen van een net; de uitkomst staat als knikken op de draad en als plek van het netpunt
   (weergave). Een net met twee draden is één draad van pootje naar pootje (recht, L, Z, U of een

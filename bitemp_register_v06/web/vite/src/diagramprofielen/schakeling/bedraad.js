@@ -624,8 +624,25 @@ export function metLeggen(wijziging, { elements, diagrams }, diagramId, elementI
  * korte verbindingen de rechte weg en lopen de lange eromheen.
  */
 export function legAlleDraden({ elements, diagrams }, diagramId) {
-  const d0 = diagramId ? diagrams[diagramId] : null;
-  if (!d0) return null;
+  const dBegin = diagramId ? diagrams[diagramId] : null;
+  if (!dBegin) return null;
+  // Eerst alles op het raster: de pootjes (het onderdeel schuift hooguit een halve stap) en de
+  // punten en labels van netten. Een draad die niet op het raster ligt ziet de router niet, en
+  // dan legt hij er een ander net vlak naast (Mark 11-12, stem1 van VCF8: de bron uit KiCad lag
+  // overal 1,1 eenheid naast het raster).
+  const onderdelen = [...new Set(dBegin.nodes.map((n) => elements[n.elementId]?.data?.randVan).filter(Boolean))];
+  const opRasterGezet = pootjesOpRaster(onderdelen, { elements, diagrams }, diagramId);
+  const dPen = opRasterGezet ? opRasterGezet.diagrammen[diagramId] : dBegin;
+  const d0 = {
+    ...dPen,
+    nodes: dPen.nodes.map((n) => {
+      const el = elements[n.elementId];
+      if (!isNet(el)) return n;
+      const c = middenVanNet(n, el.elementType);
+      const [dx, dy] = [opRaster(c.x) - c.x, opRaster(c.y) - c.y];
+      return Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05 ? n : { ...n, position: { x: Math.round(((n.position?.x || 0) + dx) * 10) / 10, y: Math.round(((n.position?.y || 0) + dy) * 10) / 10 } };
+    }),
+  };
   const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter(isNet);
   if (!netten.length) return null;
   // De schone lei: geen knikken meer op de draden van dit diagram.
@@ -650,7 +667,7 @@ export function legAlleDraden({ elements, diagrams }, diagramId) {
     if (w) stand = { elements, diagrams: { ...stand.diagrams, ...w.diagrammen } };
   }
   const uit = stand.diagrams[d0.id];
-  return JSON.stringify(uit) === JSON.stringify(d0) ? null : { zet: {}, wis: [], diagrammen: { [d0.id]: uit } };
+  return JSON.stringify(uit) === JSON.stringify(dBegin) ? null : { zet: {}, wis: [], diagrammen: { [d0.id]: uit } };
 }
 
 /** Draden opnieuw leggen (handeling op een net of een onderdeel). Zie `legDraden`. */

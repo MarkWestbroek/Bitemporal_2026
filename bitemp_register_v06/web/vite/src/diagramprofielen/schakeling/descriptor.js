@@ -507,6 +507,10 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.19.0 (11-12): ruimte tussen de lijnen. "Draden opnieuw leggen (heel diagram)" zet eerst
+  // pootjes en netpunten op het raster (een gegenereerd KiCad-schema lag er 1,1 naast, en dan zag
+  // de router die draden niet); de router houdt liever twee cellen afstand van een ander net
+  // (router.js OP_TWEE). Op stem1 van VCF8: hoeken 166 → 47, kruisingen 52 → 11.
   // 1.18.0 (11-12): aarde en voeding los bij elk pootje (bedraad.js `symboolPerPootje`): elk
   // pootje op aarde of voeding krijgt een eigen symbool er vlak onder of boven, de lange draad
   // vervalt. Handeling op aarde/voeding en op het hele diagram (ook voor de assistent).
@@ -567,7 +571,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.18.0",
+  versie: "1.19.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -608,7 +612,7 @@ export const schakelingDiagramType = {
     {
       id: "leg-alle-draden",
       label: "Draden opnieuw leggen (heel diagram)",
-      omschrijving: "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
+      omschrijving: "Zet eerst de pootjes en de punten van netten op het raster (een onderdeel schuift hooguit een halve stap) en legt dan alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
     },
     {

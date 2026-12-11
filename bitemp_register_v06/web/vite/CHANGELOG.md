@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: meer ruimte tussen de lijnen** (11-12, Mark; profiel 1.19.0). "Draden opnieuw leggen (heel diagram)"
+  zet eerst pootjes en netpunten op het raster en de router houdt liever afstand van draden van een ander net. Op
+  zeven MusicBrain-bladen: hoeken 2293 → 71, kruisingen 54 → 12.
 - **Schakeling: aarde en voeding los bij elk pootje** (11-12, Mark; profiel 1.18.0). Een handeling op aarde en voeding,
   en op het hele diagram, geeft elk pootje een eigen symbool vlak eronder of erboven en haalt de lange draad weg die
   alles verbond. Alleen de tekening verandert, de schakeling niet.
