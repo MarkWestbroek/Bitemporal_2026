@@ -197,7 +197,8 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.42.0`** (2026-12-08: AI-proxy met meer diensten, modelkeuze en `GET /ai/v1/models`;
+- Backend: **`api/v0.42.1`** (2026-12-11: `meldingen` in het standaardpakket van de rebuild, zodat melden werkt
+  op een register met domeinenlijst; devloop-image 0.45.1 met studio 0.62.0), na **`api/v0.42.0`** (2026-12-08: AI-proxy met meer diensten, modelkeuze en `GET /ai/v1/models`;
   geen schemawijziging; devloop-image 0.45.0 met studio 0.59.0), na **`api/v0.41.0`** (2026-12-04: dashboardtegel met kruistabel, gestapeld en kengetal met vergelijking
   (twee kolommen vanzelf bij de opstart); demodomein `rijksict`; devloop-image 0.44.0 met studio 0.57.0),
   na **`api/v0.40.0`** (2026-12-04: weergavenaam van een account wijzigen: `PUT /api/gebruikers/:id/weergavenaam`
