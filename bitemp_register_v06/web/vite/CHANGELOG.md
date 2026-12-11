@@ -8,6 +8,22 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: meerdelige onderdelen** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.14.0; velden afgesproken met
+  M2-ELECTRONICA). Een behuizing (U1, op geen diagram) met delen (U1A, U1B) die de pootjes hebben; gedeelde pootjes
+  (KiCad-eenheid 0) op elk deel; per deel een eigen tekening; *Volgend deel plaatsen*; de behuizing hernoemen hernoemt
+  de delen (nieuwe M3-hook `naHernoemen`); controle op dubbele en ontbrekende delen en op gedeelde pootjes op
+  verschillende netten.
+- **Schakeling: binnenwerk van onderdelen** (11-12, Mark; sessie ONDERDEELBIEB; profiel 1.13.0). Een onderdeeldefinitie
+  krijgt met *Binnenkant maken of bijwerken* (rechtsklik in de boom → *Handelingen*) een schakeling op een eigen
+  diagram, met haar pootjes als poorten; een geplaatst onderdeel neemt de verwijzing over en dubbelklik opent haar.
+  Voorbeelden NE555 en 7805 (`schakeling/bibliotheek/voorbeelden.js`). Het M3 krijgt `ActionType.withoutDiagram`
+  (M3-profiel 1.11.0): een elementhandeling die ook zonder voorkomen op een diagram werkt, in het menu van de
+  projectboom en via de MCP.
+- **Schakeling: vastleggen in de bibliotheek en kiezen bij de knop** (11-12, Mark; profiel 1.12.0). *Vastleggen in de
+  bibliotheek* maakt van een getekend onderdeel een definitie (uit KiCad: uit het symbool in het bronbestand); de
+  knoppen Onderdeel en IC bieden de definities aan (nieuwe M3-hook `keuzeBijPlaatsen`); een nieuwe definitie komt
+  vanzelf in de map Bibliotheek; bijwerken laat de tekening van een onderdeel uit KiCad staan. Een definitie uit een
+  gebruikt project: de verwijzing noemt het project (`{projectId, profielId, elementId}`).
 - **Assistent en MCP: de projectboom** (11-12, Mark). Het plan kent `boom`: mappen maken op een pad (ook genest),
   mappen hernoemen en verschuiven, en bestaande elementen en diagrammen in een map zetten. Wat niet kan (een map onder
   zichzelf, een naam die al bestaat, iets wat niet bestaat) staat apart in het antwoord. Mappen weghalen kan nog niet.
