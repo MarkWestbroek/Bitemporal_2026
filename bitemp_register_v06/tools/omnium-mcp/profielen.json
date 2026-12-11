@@ -12187,6 +12187,12 @@
    ],
    "handelingen": [
     {
+     "id": "schema-maken",
+     "label": "Schema en titelblok voor dit diagram",
+     "omschrijving": "Maakt van dit diagram een schema met één blad, met een titelblok (titel, datum, revisie, pagina) rechtsonder op het diagram; je vult het in via de eigenschappen en de export naar KiCad schrijft het in het bestand. Doet niets als het diagram al een blad heeft (zoals na een import uit KiCad).",
+     "diagram": true
+    },
+    {
      "id": "leg-alle-draden",
      "label": "Draden opnieuw leggen (heel diagram)",
      "omschrijving": "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
@@ -12506,7 +12512,9 @@
      "id": "schema"
     },
     {
-     "id": "blad"
+     "id": "blad",
+     "minBreedte": 200,
+     "minHoogte": 80
     },
     {
      "id": "bronbestand"

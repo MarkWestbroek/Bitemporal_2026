@@ -413,3 +413,58 @@ test("schema met bladen: titelblok, papier en paginanummers heen en terug, en he
   const grootte = dv.getUint32(18, true);
   assert.equal(new TextDecoder().decode(zip.slice(30 + naamLengte, 30 + naamLengte + grootte)), uit.bestanden[0].tekst);
 });
+
+test("tekstvelden in de stand van het symbool: zoals KiCad ze tekent (getoetst met kicad-cli)", async () => {
+  const { veldWeergave, veldStand } = await import("./kicadSymbolen.js");
+  // Waargenomen in KiCad 10 (11-12): een veld met hoek 0 en "justify left" naast een symbool in
+  // deze standen. `h`/`v` = liggend/staand; links/rechts zoals hij leest.
+  const gezien = [
+    [0, null, "h", "left"],
+    [0, "y", "h", "right"],
+    [0, "x", "h", "left"],
+    [180, null, "h", "right"],
+    [90, null, "v", "left"],
+    [90, "y", "v", "left"],
+    [270, null, "v", "right"],
+    [270, "x", "v", "left"],
+  ];
+  for (const [hoek, spiegel, as, uitlijning] of gezien) {
+    assert.deepEqual(veldWeergave(hoek, spiegel, 0, "left"), { as, uitlijning }, `${hoek} ${spiegel}`);
+  }
+  // Omgekeerd: een liggend, links uitgelijnd veld naast een gespiegeld of gedraaid symbool.
+  for (const hoek of [0, 90, 180, 270]) {
+    for (const spiegel of [null, "x", "y"]) {
+      const st = veldStand(hoek, spiegel, "h", "left");
+      assert.deepEqual(veldWeergave(hoek, spiegel, Number(st.veldHoek), st.uitlijning), { as: "h", uitlijning: "left" }, `${hoek} ${spiegel}`);
+    }
+  }
+  assert.deepEqual(veldStand(0, "y", "h", "left"), { veldHoek: "0", uitlijning: "right" }, "gespiegeld: in het bestand rechts, zichtbaar links");
+  assert.deepEqual(veldStand(0, null, "h", ""), { veldHoek: "0", uitlijning: "" }, "midden blijft midden");
+});
+
+test("een hier getekend diagram krijgt een schema met titelblok, en de export schrijft het titelblok", async () => {
+  const { maakSchemaVoorDiagram } = await import("../schema.js");
+  const { exporteerSchemaKicad, schemaVanDiagram } = await import("./naarKicad.js");
+  const { st, plaats, trek, D, store } = tafel();
+  const [r1, r2] = [plaats("weerstand", 100, 100), plaats("weerstand", 400, 100)];
+  trek(`${r1}_p2`, `${r2}_p1`);
+  const w = maakSchemaVoorDiagram(st(), D, { schemaId: "s1", bladId: "b1", vandaag: "2026-12-11" });
+  assert.ok(w);
+  store.getState().patchElementen({ zet: w.zet, wis: [] });
+  store.getState().patchDiagrammen({ zet: w.diagrammen });
+  assert.equal(maakSchemaVoorDiagram(st(), D), null, "een tweede keer: er is al een blad");
+  // Het titelblok staat op het diagram, rechtsonder de tekening.
+  const vak = st().diagrams[D].nodes.find((n) => n.elementId === "b1");
+  assert.ok(vak && vak.position.y > 100, JSON.stringify(vak));
+  assert.equal(schemaVanDiagram(st().elements, D)?.id, "s1");
+  // Invullen zoals in de eigenschappen, dan naar KiCad.
+  store.getState().patchElementen({ zet: { b1: { ...st().elements.b1, data: { ...st().elements.b1.data, titel: "Mijn versterker", revisie: "C", bedrijf: "Thuis", opmerkingen: "eerste\ntweede", papier: "A3" } } }, wis: [] });
+  const uit = exporteerSchemaKicad(st(), "s1");
+  assert.equal(uit.bestanden.length, 1);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  const terug = kicadNaarCoreModel(leesKicad(uit.bestanden[0].tekst, { bestandsnaam: uit.bestanden[0].naam }));
+  const blad = Object.values(terug.elements).find((e) => e.elementType === "blad");
+  assert.deepEqual([blad.data.titel, blad.data.revisie, blad.data.bedrijf, blad.data.opmerkingen, blad.data.datum, blad.data.papier], ["Mijn versterker", "C", "Thuis", "eerste\ntweede", "2026-12-11", "A3"]);
+  // Het titelblok zelf is geen onderdeel: de schakeling blijft dezelfde.
+  assert.deepEqual(leden(terug.elements), leden(st().elements));
+});

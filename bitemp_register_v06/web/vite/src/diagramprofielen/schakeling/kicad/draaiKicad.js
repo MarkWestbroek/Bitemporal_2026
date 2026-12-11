@@ -15,6 +15,7 @@
 import { leesSexpr, tak, takken, waarde, getal } from "./sexpr.js";
 import { leesBibliotheek, leesSymbool, maakAfbeelding } from "./leesKicad.js";
 import { tekenSymbool } from "./naarCoreModel.js";
+import { veldWeergave, veldStand } from "./kicadSymbolen.js";
 import { POOTJE_MAAT } from "../vormen.js";
 
 const n1 = (v) => Math.round(v * 10) / 10;
@@ -85,14 +86,28 @@ export function zetStand(sym, nieuw) {
   if (i >= 0) sym.splice(i, 1);
   if (nieuw.spiegel) sym.splice(sym.indexOf(at) + 1, 0, ["mirror", nieuw.spiegel]);
   const rond = (v) => String(Math.round(v * 10000) / 10000);
-  const kwart = !zelfde(t[1], 0); // de assen wisselen: een liggende tekst wordt staand en andersom
   for (const p of takken(sym, "property")) {
     const pat = tak(p, "at");
     if (!pat) continue;
     const [dx, dy] = [getal(pat[1]) - ox, getal(pat[2]) - oy];
     pat[1] = rond(ox + t[0] * dx + t[1] * dy);
     pat[2] = rond(oy + t[2] * dx + t[3] * dy);
-    if (kwart) pat[3] = getal(pat[3]) % 180 === 0 ? "90" : "0";
+    // De tekst blijft zoals je hem zag (liggend, links of rechts uitgelijnd): KiCad draait en
+    // spiegelt een veld met zijn symbool mee, dus hoek en uitlijning worden opnieuw berekend.
+    const eff = tak(p, "effects");
+    const just = eff ? tak(eff, "justify") : null;
+    const oudeUitlijning = just?.includes("left") ? "left" : just?.includes("right") ? "right" : "";
+    const zicht = veldWeergave(oud.hoek, oud.spiegel, getal(pat[3]), oudeUitlijning);
+    const nu = veldStand(nieuw.hoek, nieuw.spiegel, zicht.as, zicht.uitlijning);
+    pat[3] = nu.veldHoek;
+    if (eff) {
+      const rest = just ? just.slice(1).filter((x) => x !== "left" && x !== "right") : [];
+      const nieuwJust = nu.uitlijning ? ["justify", nu.uitlijning, ...rest] : rest.length ? ["justify", ...rest] : null;
+      const i = eff.indexOf(just);
+      if (i >= 0 && nieuwJust) eff.splice(i, 1, nieuwJust);
+      else if (i >= 0) eff.splice(i, 1);
+      else if (nieuwJust) eff.push(nieuwJust);
+    }
   }
   return t;
 }

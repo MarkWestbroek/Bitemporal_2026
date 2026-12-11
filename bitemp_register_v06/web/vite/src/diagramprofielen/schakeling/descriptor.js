@@ -23,6 +23,7 @@ import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
+import { maakSchemaVoorDiagram } from "./schema.js";
 import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie } from "./bibliotheek/definitie.js";
 import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderdeelTegenDefinitie } from "./bibliotheek/bijwerken.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
@@ -346,7 +347,12 @@ export const elementTypes = [
     label: "Blad",
     omschrijving: "Eén blad van een schema: titelblok, papierformaat en paginanummer van een diagram.",
     icoon: "sch-subschakeling",
-    shape: "sch-blok",
+    // Op het diagram is het blad zijn titelblok (zoals in de hoek van een KiCad-blad).
+    shape: "sch-titelblok",
+    naamLabel: "geen",
+    resizebaar: true,
+    minBreedte: 200,
+    minHoogte: 80,
     inPalet: false,
     gedragsVerwijzing: true,
     properties: [
@@ -358,7 +364,7 @@ export const elementTypes = [
       { key: "revisie", label: "revisie", datatype: "string" },
       { key: "bedrijf", label: "bedrijf", datatype: "string" },
       { key: "opmerkingen", label: "opmerkingen (één per regel)", datatype: "tekst" },
-      { key: "papier", label: "papier", datatype: "keuze", opties: PAPIER.map((p) => ({ waarde: p, label: p })) },
+      { key: "papier", label: "papier", datatype: "keuze", opties: [{ waarde: "", label: "vanzelf (naar de tekening)" }, ...PAPIER.map((p) => ({ waarde: p, label: p }))] },
       { key: "bestand", label: "bestandsnaam", datatype: "string" },
     ],
   },
@@ -419,6 +425,10 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.11.0 (11-12): een schema met titelblok voor een hier getekend diagram (handeling "Schema en
+  // titelblok"); het blad staat als titelblok op het diagram.
+  // 1.10.1 (11-12): naar KiCad staan naam en waarde van een gespiegeld of gedraaid onderdeel
+  // naast het symbool (KiCad spiegelt de uitlijning van een veld mee).
   // 1.10.0 (11-12): schema met bladen. De import maakt een `schema` en per blad een `blad` met
   // titelblok, papier en paginanummer; de export schrijft ze terug, ook het hele schema als zip.
   // 1.9.1 (11-12): naar KiCad gaat een onderdeel met een definitie als het echte KiCad-symbool
@@ -450,7 +460,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.10.0",
+  versie: "1.11.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -482,6 +492,12 @@ export const schakelingDiagramType = {
   // Handelingen op het hele diagram: in het menu Schakeling, in het rechtsklikmenu van het lege
   // canvas, en aan te roepen door de assistent en de MCP.
   acties: [
+    {
+      id: "schema-maken",
+      label: "Schema en titelblok voor dit diagram",
+      omschrijving: "Maakt van dit diagram een schema met één blad, met een titelblok (titel, datum, revisie, pagina) rechtsonder op het diagram; je vult het in via de eigenschappen en de export naar KiCad schrijft het in het bestand. Doet niets als het diagram al een blad heeft (zoals na een import uit KiCad).",
+      doe: ({ s, diagramId }) => pasToe(s, maakSchemaVoorDiagram(s, diagramId)),
+    },
     {
       id: "leg-alle-draden",
       label: "Draden opnieuw leggen (heel diagram)",

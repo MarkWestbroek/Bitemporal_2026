@@ -234,6 +234,17 @@ test("tekenen: weerstanden plaatsen, een draad trekken en op die draad aftakken"
   expect(await netlijst()).toEqual(["R1:2 R2:1 R3:1"]);
   await expect.poll(haaks).toBe(true);
   await page.screenshot({ path: test.info().outputPath("schakeling-versleept.png") });
+
+  // Schema en titelblok (1.11.0): een handeling op het diagram zet het titelblok rechtsonder.
+  await page.locator(".studio-menubar").getByText("Schakeling", { exact: true }).click();
+  await page.getByText("Schema en titelblok voor dit diagram", { exact: true }).click();
+  const blad = await winkel(`return Object.values(store.getState().elements).find((e) => e.elementType === "blad")?.id || null;`);
+  expect(blad).toBeTruthy();
+  await expect(page.locator(`.react-flow__node[data-id="${blad}"]`)).toBeVisible();
+  await expect(page.locator(`.react-flow__node[data-id="${blad}"]`)).toContainText("Tekenen");
+  await page.screenshot({ path: test.info().outputPath("schakeling-titelblok.png") });
+  await winkel("store.temporal.getState().undo();");
+  expect(await winkel(`return !!store.getState().elements["${blad}"];`)).toBe(false);
   expect(await winkel("return store.temporal.getState().pastStates.length;")).toBe(stappen + 1);
   await winkel("store.temporal.getState().undo();");
   expect(await ligging()).toBe(voorSlepen);
