@@ -424,3 +424,29 @@ kan, en *Een uitgebrachte versie gebruiken* meldt dat er geen versie is.
 `immutable`); geen grens of melding bij een heel grote index; de server-kant (BACKEND, wacht op
 Marks woord); voorstellen van een andere instantie (eigen ontwerp).
 
+## 18. Stand fase 4 aan de server-kant (gebouwd 11-12, BACKEND)
+
+Gebouwd tegen de koppeling van §16, op Marks woord (11-12: "1 eenvoudig, 2 a"). Branch
+`feat/uitgaven-modelprojecten`; beschrijving in STUDIO.md §"Uitgaven van een modelproject".
+
+- **Schema** (vanzelf bij de opstart): `studio_project_uitgaven` krijgt `lijn` (sleutel (soort,
+  lijn, versie)), `eigenaar` en `toegang`; nieuwe tabellen `studio_uitgave_lijnen`,
+  `studio_uitgave_index`, `studio_uitgave_elementen`. Bestaande uitgaven (profielen, weergaven)
+  krijgen een lege lijn; beproefd op een tabel in de oude vorm.
+- **Uitbrengen** van een project zonder soort: recht beheren op het project; de index wordt getoetst
+  (verplichte velden, elk element-id in het werkbestand) en ongewijzigd bewaard; elk element van
+  het werkbestand krijgt een rij. Eerste uitgave: lijn = project-id. Onderhoud uit een ander
+  project alleen met recht beheren op het hoofdproject. Een uitgebracht modelproject wordt géén
+  centraal project (de eigenaar houdt zijn recht).
+- **Lezen**: versies, index (ETag, immutable, 304), elementen (POST, hooguit 500), volledige
+  uitgave. Leesrecht via het hoofdproject, na verwijderen via de vastgelegde toegang (punt 2 a).
+  404 altijd met `reden` (`geen_lijn`, `geen_versie`).
+- **Spiegel**: haalt een onbekende lijn of versie bij de centrale en bewaart haar. De centrale
+  toetst het **lezer-account van de instantie** (het leestoken), niet `*@<instantie>`: geef op de
+  centrale dat account leesrecht. Dit corrigeert §16, waar `*@<instantie>` stond.
+- **Afwijking van §16**: de spiegel brengt modelprojecten wél zelf uit (eigen lijn van die
+  instantie); profielen en weergaven niet. De spiegel-weigering voor profielen en weergaven komt nu
+  na het lezen van het werkbestand (een verzoek zonder inhoud geeft daar 400 in plaats van 409).
+- Tests: `studio_centraal_model_test.go` (index, sleutel, vastgelegd recht; uitbrengen, lezen,
+  toegang, verwijderen, onderhoud, hoofdproject). Hele suite groen op de bekende
+  `TestEaImportPakkettenLezerMetNode` na.

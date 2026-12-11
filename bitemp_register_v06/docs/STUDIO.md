@@ -3307,8 +3307,42 @@ klant-centrale is een spiegel (plan §8).
     `ander_project` (de hoofdlijn komt uit één project per soort), `spiegel`.
   - Elke versie noemt vanaf de eerste haar **ouders** (stap 10): zonder opgave de hoogste vorige.
   - `GET /api/studio/centraal` (de versies, zonder inhoud) en `GET /api/studio/centraal/:soort/:versie`
-    (met inhoud), voor iedereen die is ingelogd.
+    (met inhoud), voor iedereen die is ingelogd. Alleen profielen en weergaven; modelprojecten
+    hebben eigen routes en eigen leesrecht (hieronder).
   - Een uitgave blijft bestaan als het project wordt verwijderd.
+- **Uitgaven van een modelproject** (plan *Gebruikte projecten* §16, fase 4; besluiten Mark 11-12;
+  server gebouwd 11-12, `handlers/studio_centraal_model.go`). Een project zonder soort in de kop
+  (een bibliotheek, gegevenstypen) brengt uit met dezelfde `POST …/uitbrengen`, plus `index`
+  (`docs/api/studio-uitgave-index.schema.json`, `"formaat": 1`).
+  - **Eigen versielijn per bibliotheek**: kolom `lijn` in `studio_project_uitgaven` (sleutel
+    (soort, lijn, versie)) en tabel `studio_uitgave_lijnen`. De lijn is een vast id: bij de eerste
+    uitgave het id van het project, dat het **hoofdproject** van de lijn wordt. De versiegraaf
+    (hoofdlijn, onderhoud, terugmergen) geldt per lijn. Een onderhoudsversie mag uit een ander
+    project, maar alleen van wie ook het hoofdproject mag beheren. De beheerder kan een ander
+    hoofdproject aanwijzen (`PUT /api/studio/centraal/model/:lijn/hoofdproject {projectId}`).
+  - **Uitbrengen** mag wie het project mag **beheren** (eigenaar of beheerder), ook op een
+    spiegel (de lijn is dan van die instantie). Een uitgebracht modelproject is **geen** centraal
+    project: de eigenaar blijft het bewerken (`studio_centraal_rol.go` telt alleen profielen en
+    weergaven). De server controleert de index (verplichte velden, en elk element-id staat in het
+    werkbestand; anders 400 met `reden: "index"`), bewaart hem als één JSON
+    (`studio_uitgave_index`) en zet elk element van het werkbestand in een eigen rij
+    (`studio_uitgave_elementen`), zodat het op id te halen is zonder het werkbestand uit te pakken.
+  - **Lezen**: `GET /api/studio/centraal/model/:lijn` (versies), `GET …/:versie/index` (ETag
+    `"<lijn>@<versie>"`, `Cache-Control: private, immutable`, 304 bij `If-None-Match`),
+    `POST …/:versie/elementen {ids: ["<profielId>::<id>", …]}` (hooguit 500 ids, anders 400 met
+    `max`; onbekende ids ontbreken) en `GET …/:versie` (de volledige uitgave met inhoud en index,
+    voor een spiegel).
+  - **Leesrecht**: wie het hoofdproject mag lezen. Is het verwijderd, dan de toegang die bij de
+    laatste uitgave is vastgelegd (eigenaar en toegangsrijen, kolommen `eigenaar` en `toegang`).
+    Geen recht of geen lijn → 404 met `reden: "geen_lijn"` (geen 403: een privéproject lekt niet
+    uit); onbekende versie → 404 `geen_versie`.
+  - **Spiegel**: een lijn die hier niet bestaat, haalt de API bij de centrale met haar leestoken en
+    bewaart een opgehaalde versie, met index en element-rijen. De centrale toetst het
+    **leestoken-account** van de instantie; wat dat account mag lezen, krijgt elke ingelogde
+    gebruiker van de spiegel (per instantie, niet per gebruiker). Geef dus op de centrale het
+    lezer-account van die instantie leesrecht op het project.
+  - Nog niet: voorstellen van een andere instantie aan de eigenaar (eigen ontwerp), en een
+    rebuild die een gepinde uitgave met gegevenstypen leest (fase 5).
 - **Andere instanties en spiegels**: zet `CENTRAAL_URL` (het adres van app, zonder `/api`) en
   `CENTRAAL_TOKEN`. Het leestoken is een persoonlijk API-token van een account met de rol *lezer*
   op app, één account per instantie (*Mijn API-tokens*). De API haalt een gevraagde versie dan bij

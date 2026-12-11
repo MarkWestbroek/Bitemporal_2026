@@ -15,7 +15,9 @@ package handlers
 // Routes (main.go):
 //
 //	POST /api/studio/projecten/:id/uitbrengen  {versie, inhoud, totVolgnummer, notitie?, ouders?}
-//	     beheerder; → 201 de uitgave zonder inhoud. 409 met `reden`:
+//	     beheerder (de handler toetst de rol; een modelproject — geen soort in de kop — volgt
+//	     studio_centraal_model.go: recht beheren op het project, met `index`);
+//	     → 201 de uitgave zonder inhoud. 409 met `reden`:
 //	       achterstand        het werkbestand mist operaties (totVolgnummer < laatste volgnummer)
 //	       versie_niet_hoger  de versie is niet hoger dan de hoogste van deze soort
 //	       ander_project      deze soort is al uitgebracht vanuit een ander project
@@ -49,12 +51,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/middleware"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/gin-gonic/gin"
+	"github.com/uptrace/bun"
 )
 
-// Soorten centrale projecten (studio/projectGebruik.js: SOORT_PROFIELEN, SOORT_WEERGAVEN).
+// Soorten centrale projecten (studio/projectGebruik.js: SOORT_PROFIELEN, SOORT_WEERGAVEN). Een
+// modelproject (SOORT_MODEL) kan sinds 11-12-2026 ook uitbrengen, maar is geen centraal project:
+// het heeft een eigen versielijn en eigen leesrecht (studio_centraal_model.go).
 var centraleSoorten = map[string]bool{"profielen": true, "weergaven": true}
+
+// centraleSoortLijst: de centrale soorten als lijst (voor een SQL IN).
+func centraleSoortLijst() []string { return []string{"profielen", "weergaven"} }
 
 var semverPatroon = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$`)
 
@@ -99,7 +108,8 @@ type uitbrengenInvoer struct {
 	Inhoud        json.RawMessage `json:"inhoud"`
 	TotVolgnummer int64           `json:"totVolgnummer"`
 	Notitie       string          `json:"notitie"`
-	Ouders        []string        `json:"ouders"` // optioneel: versies van dezelfde soort; anders de hoogste vorige
+	Ouders        []string        `json:"ouders"` // optioneel: versies van dezelfde soort (en lijn); anders de hoogste vorige
+	Index         json.RawMessage `json:"index"`  // alleen bij soort model: de index van de uitgave (studio_centraal_model.go)
 }
 
 type uitgaveOuder struct {
@@ -122,8 +132,12 @@ func inhoudVoorUitgave(inhoud json.RawMessage, versie string) (json.RawMessage, 
 		return nil, "", "Het werkbestand heeft geen projectkop."
 	}
 	soort, _ := kop["soort"].(string)
-	if !centraleSoorten[soort] {
-		return nil, "", "Alleen een profielen- of weergaveproject (soort in de projectkop) kan een versie uitbrengen."
+	// Zonder soort in de kop is het een modelproject (studio/projectGebruik.js: soortVan).
+	if soort == "" {
+		soort = modelSoort
+	}
+	if !centraleSoorten[soort] && soort != modelSoort {
+		return nil, "", fmt.Sprintf("Onbekende soort %q in de projectkop (profielen, weergaven, of geen soort voor een modelproject).", soort)
 	}
 	kop["versie"] = versie
 	delete(kop, "concept")
@@ -153,11 +167,6 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ongeldig project-id."})
 			return
 		}
-		if url := centraleURL(); url != "" {
-			c.JSON(http.StatusConflict, gin.H{"reden": "spiegel", "centrale": url,
-				"error": "Deze instantie is een spiegel van de centrale; daar worden versies uitgebracht."})
-			return
-		}
 		var in uitbrengenInvoer
 		if err := c.ShouldBindJSON(&in); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ongeldige JSON: " + err.Error()})
@@ -176,6 +185,28 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 		if msg != "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 			return
+		}
+		if soort == modelSoort {
+			// Een modelproject brengt uit wie het project mag beheren (besluit Mark 11-12), ook op
+			// een spiegel: zijn versielijn is van deze instantie.
+			if huidigProjectRecht(c) < RechtBeheren {
+				c.JSON(http.StatusForbidden, gin.H{"reden": "recht", "error": "Een versie uitbrengen vraagt het recht beheren op dit project (de eigenaar, of de beheerder)."})
+				return
+			}
+			if len(in.Index) == 0 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Bij een modelproject hoort de index van de uitgave (veld 'index'; docs/api/studio-uitgave-index.schema.json)."})
+				return
+			}
+		} else {
+			// Profielen en weergaven: alleen de beheerder, en alleen op de centrale.
+			if !middleware.ControleerRol(c, "beheerder") {
+				return
+			}
+			if url := centraleURL(); url != "" {
+				c.JSON(http.StatusConflict, gin.H{"reden": "spiegel", "centrale": url,
+					"error": "Deze instantie is een spiegel van de centrale; daar worden versies uitgebracht."})
+				return
+			}
 		}
 
 		ctx := c.Request.Context()
@@ -209,8 +240,13 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 			return
 		}
 
+		if soort == modelSoort {
+			brengModelUitInTx(c, tx, p, in, inhoud)
+			return
+		}
+
 		var eerder []model.StudioProjectUitgave
-		if err := tx.NewSelect().Model(&eerder).Column("versie", "project_id").Where("soort = ?", soort).Scan(ctx); err != nil {
+		if err := tx.NewSelect().Model(&eerder).Column("versie", "project_id").Where("soort = ? AND lijn = ''", soort).Scan(ctx); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Uitgebrachte versies lezen mislukt: " + err.Error()})
 			return
 		}
@@ -235,23 +271,11 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 				"error": fmt.Sprintf("De hoofdlijn van de %s wordt uitgebracht vanuit een ander project; de centrale heeft één hoofdproject per soort. Vanuit dit project kan alleen een patch op een oudere lijn (onderhoud).", soort)})
 			return
 		}
-		ouders := []uitgaveOuder{}
-		if len(in.Ouders) > 0 {
-			lijst := make([]string, 0, len(in.Ouders))
-			for _, o := range in.Ouders {
-				lijst = append(lijst, strings.TrimSpace(o))
-			}
-			if msg := controleerOuders(in.Versie, lijst, bestaat); msg != "" {
-				c.JSON(http.StatusBadRequest, gin.H{"error": msg})
-				return
-			}
-			for _, o := range lijst {
-				ouders = append(ouders, uitgaveOuder{Versie: o})
-			}
-		} else if standaardOuder != "" {
-			ouders = append(ouders, uitgaveOuder{Versie: standaardOuder})
+		oudersJSON, msg := bepaalOuders(in, standaardOuder, bestaat)
+		if msg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
+			return
 		}
-		oudersJSON, _ := json.Marshal(ouders)
 
 		u := &model.StudioProjectUitgave{
 			Soort: soort, Versie: in.Versie, ProjectID: id, ProjectNaam: p.Naam, Ouders: oudersJSON,
@@ -266,12 +290,7 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Uitbrengen mislukt: " + err.Error()})
 			return
 		}
-		// Ook de kop van het project zelf krijgt het nummer (zonder concept). De kop gaat niet als
-		// operatie mee, dus zonder dit zag wie het project later opent nog de oude versie (rooktest
-		// 23-11). De blob-versie (optimistische vergrendeling) blijft: de inhoud verandert verder niet.
-		if _, err := tx.NewRaw(`UPDATE studio_projecten
-			SET inhoud = jsonb_set(inhoud #- '{project,concept}', '{project,versie}', to_jsonb(?::text), true)
-			WHERE id = ? AND jsonb_typeof(inhoud->'project') = 'object'`, in.Versie, id).Exec(ctx); err != nil {
+		if err := zetVersieInProjectkop(ctx, tx, id, in.Versie); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Projectkop bijwerken mislukt: " + err.Error()})
 			return
 		}
@@ -283,6 +302,39 @@ func MaakStudioProjectUitbrengenHandler() gin.HandlerFunc {
 		c.JSON(http.StatusCreated, gin.H{"soort": u.Soort, "versie": u.Versie, "projectId": u.ProjectID, "projectNaam": u.ProjectNaam,
 			"ouders": u.Ouders, "notitie": u.Notitie, "uitgebracht": u.Uitgebracht, "uitgebrachtDoor": u.UitgebrachtDoor, "lijn": lijn})
 	}
+}
+
+// bepaalOuders: de ouders van een nieuwe versie als JSON. Zonder opgave de standaardouder (de
+// hoogste vorige in de lijn); met opgave gecontroleerd tegen de bestaande versies. Zuiver.
+func bepaalOuders(in uitbrengenInvoer, standaardOuder string, bestaat map[string]bool) (json.RawMessage, string) {
+	ouders := []uitgaveOuder{}
+	if len(in.Ouders) > 0 {
+		lijst := make([]string, 0, len(in.Ouders))
+		for _, o := range in.Ouders {
+			lijst = append(lijst, strings.TrimSpace(o))
+		}
+		if msg := controleerOuders(in.Versie, lijst, bestaat); msg != "" {
+			return nil, msg
+		}
+		for _, o := range lijst {
+			ouders = append(ouders, uitgaveOuder{Versie: o})
+		}
+	} else if standaardOuder != "" {
+		ouders = append(ouders, uitgaveOuder{Versie: standaardOuder})
+	}
+	b, _ := json.Marshal(ouders)
+	return b, ""
+}
+
+// zetVersieInProjectkop: ook de kop van het project zelf krijgt het nummer (zonder concept). De
+// kop gaat niet als operatie mee, dus zonder dit zag wie het project later opent nog de oude
+// versie (rooktest 23-11). De blob-versie (optimistische vergrendeling) blijft: de inhoud
+// verandert verder niet.
+func zetVersieInProjectkop(ctx context.Context, tx bun.Tx, id, versie string) error {
+	_, err := tx.NewRaw(`UPDATE studio_projecten
+		SET inhoud = jsonb_set(inhoud #- '{project,concept}', '{project,versie}', to_jsonb(?::text), true)
+		WHERE id = ? AND jsonb_typeof(inhoud->'project') = 'object'`, versie, id).Exec(ctx)
+	return err
 }
 
 // Per versie: is hij hier al (opgehaald), of alleen op de centrale bekend?
@@ -329,8 +381,10 @@ func sorteerUitgaven(v []centraleVersie) {
 func MaakStudioCentraalLijstHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
+		// Alleen profielen en weergaven: die mag iedere ingelogde gebruiker zien. Modelprojecten
+		// hebben eigen leesrecht en een eigen route (studio_centraal_model.go).
 		var hier []model.StudioProjectUitgave
-		if err := DB.NewSelect().Model(&hier).ExcludeColumn("inhoud").Scan(ctx); err != nil {
+		if err := DB.NewSelect().Model(&hier).ExcludeColumn("inhoud", "toegang").Where("soort IN (?)", bun.In(centraleSoortLijst())).Scan(ctx); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Uitgebrachte versies lezen mislukt: " + err.Error()})
 			return
 		}
@@ -349,7 +403,7 @@ func MaakStudioCentraalLijstHandler() gin.HandlerFunc {
 				uit["fout"] = "De centrale is niet bereikbaar: " + err.Error()
 			} else {
 				for _, u := range daar.Versies {
-					if !gezien[u.Soort+"@"+u.Versie] {
+					if centraleSoorten[u.Soort] && !gezien[u.Soort+"@"+u.Versie] {
 						u.Inhoud = nil
 						u.Bron = centraleURL()
 						versies = append(versies, centraleVersie{u, false})
@@ -377,7 +431,7 @@ func MaakStudioCentraalOphalenHandler() gin.HandlerFunc {
 		}
 		ctx := c.Request.Context()
 		u := new(model.StudioProjectUitgave)
-		err := DB.NewSelect().Model(u).Where("soort = ? AND versie = ?", soort, versie).Scan(ctx)
+		err := DB.NewSelect().Model(u).ExcludeColumn("toegang").Where("soort = ? AND lijn = '' AND versie = ?", soort, versie).Scan(ctx)
 		if err == nil {
 			c.JSON(http.StatusOK, u)
 			return
@@ -407,9 +461,10 @@ func MaakStudioCentraalOphalenHandler() gin.HandlerFunc {
 		if len(daar.Ouders) == 0 {
 			daar.Ouders = json.RawMessage("[]")
 		}
+		daar.Lijn = ""
 		daar.Bron = centraleURL()
 		daar.Grootte = int64(len(daar.Inhoud))
-		if _, err := DB.NewInsert().Model(daar).On("CONFLICT (soort, versie) DO NOTHING").Exec(ctx); err != nil {
+		if _, err := DB.NewInsert().Model(daar).On("CONFLICT (soort, lijn, versie) DO NOTHING").Exec(ctx); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Bewaren van de opgehaalde versie mislukt: " + err.Error()})
 			return
 		}

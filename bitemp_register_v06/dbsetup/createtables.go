@@ -262,6 +262,19 @@ func CreateTables(db bun.IDB) error {
 	if _, err = db.NewCreateTable().Model((*model.StudioProjectUitgave)(nil)).IfNotExists().Exec(ctx); err != nil {
 		return err
 	}
+	// Sinds 11-12-2026 ook modelprojecten (soort "model"), elk met een eigen versielijn: kolom
+	// lijn in de sleutel, plus de vastgelegde toegang; daarnaast de lijnen, de index en de
+	// elementen per uitgave (handlers/studio_centraal_model.go; plan Gebruikte projecten §16).
+	for _, ddl := range model.StudioUitgaveLijnDDL {
+		if _, err = db.ExecContext(ctx, ddl); err != nil {
+			return fmt.Errorf("studio_project_uitgaven bijwerken: %w", err)
+		}
+	}
+	for _, m := range []any{(*model.StudioUitgaveLijn)(nil), (*model.StudioUitgaveIndex)(nil), (*model.StudioUitgaveElement)(nil)} {
+		if _, err = db.NewCreateTable().Model(m).IfNotExists().Exec(ctx); err != nil {
+			return err
+		}
+	}
 	// Klantaanpassingen: de delta van een klant op een uitgebrachte versie, onveranderlijk
 	// (handlers/studio_klantaanpassing.go; plan Sidecar-project §10, stap 8).
 	if _, err = db.NewCreateTable().Model((*model.StudioKlantAanpassing)(nil)).IfNotExists().Exec(ctx); err != nil {

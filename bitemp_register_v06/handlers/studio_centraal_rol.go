@@ -17,6 +17,10 @@ package handlers
 // de blob (die kan 1,5 MB zijn en elke operatie gaat door deze controle). Vóór de eerste versie
 // is er ook nog niets centraals om te beschermen.
 //
+// Een uitgebracht **modelproject** (soort "model", een bibliotheek) is géén centraal project: het
+// blijft van zijn eigenaar, die het verder bewerkt en uitbrengt (plan Gebruikte projecten §16,
+// besluit Mark 11-12). Daarom tellen hieronder alleen de soorten profielen en weergaven.
+//
 // Een modelleur (niveau 2) kan geen branch van een centraal project maken (besluit Mark 16-10:
 // profielen zijn alleen-lezen voor de modelleur).
 
@@ -53,14 +57,14 @@ func isCentraalMain(ctx context.Context, db bun.IDB, projectID, ouderProjectID s
 		return false, nil
 	}
 	return db.NewSelect().Model((*model.StudioProjectUitgave)(nil)).
-		Where("project_id = ? AND COALESCE(bron, '') = ''", projectID).Exists(ctx)
+		Where("project_id = ? AND COALESCE(bron, '') = '' AND soort IN (?)", projectID, bun.In(centraleSoortLijst())).Exists(ctx)
 }
 
 // centraleMainIDs: alle projecten met een hier uitgebrachte versie (voor de lijst; één query).
 func centraleMainIDs(ctx context.Context, db bun.IDB) (map[string]bool, error) {
 	var ids []string
 	if err := db.NewSelect().Model((*model.StudioProjectUitgave)(nil)).ColumnExpr("DISTINCT project_id").
-		Where("COALESCE(bron, '') = ''").Scan(ctx, &ids); err != nil {
+		Where("COALESCE(bron, '') = '' AND soort IN (?)", bun.In(centraleSoortLijst())).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	uit := make(map[string]bool, len(ids))

@@ -48,10 +48,19 @@ func TestInhoudVoorUitgave(t *testing.T) {
 	if doc.Project["versie"] != "0.2.0" || doc.Project["concept"] != nil || doc.Project["id"] != "omnium-sidecar" {
 		t.Fatalf("kop: %+v", doc.Project)
 	}
+	// Een project zonder soort (of met soort model) is sinds 11-12-2026 een modelproject.
+	for _, model := range []string{
+		`{"formaat":"studio-project","project":{"soort":"model"}}`,
+		`{"formaat":"studio-project","project":{"id":"x","naam":"Bieb"}}`,
+	} {
+		if _, soort, msg := inhoudVoorUitgave(json.RawMessage(model), "0.1.0"); msg != "" || soort != "model" {
+			t.Errorf("%s: soort=%q msg=%q, verwacht model", model, soort, msg)
+		}
+	}
 	for _, fout := range []string{
-		`{"formaat":"studio-project","project":{"soort":"model"}}`, // een gewoon project
-		`{"formaat":"studio-project"}`,                             // geen kop
-		`{"formaat":"iets"}`,                                       // geen werkbestand
+		`{"formaat":"studio-project","project":{"soort":"iets"}}`, // onbekende soort
+		`{"formaat":"studio-project"}`,                            // geen kop
+		`{"formaat":"iets"}`,                                      // geen werkbestand
 	} {
 		if _, _, msg := inhoudVoorUitgave(json.RawMessage(fout), "0.1.0"); msg == "" {
 			t.Errorf("%s hoort geweigerd te worden", fout)
@@ -195,8 +204,9 @@ func TestStudioCentraal_Spiegel(t *testing.T) {
 	t.Setenv("CENTRAAL_TOKEN", "leestoken-x")
 	r := centraalRouter()
 
-	// Een spiegel brengt niet uit.
-	rec := studioDoe(r, http.MethodPost, "/api/studio/projecten/test-centraal-w/uitbrengen", map[string]any{"versie": "0.5.0"})
+	// Een spiegel brengt geen profielen of weergaven uit (een modelproject wel: eigen lijn).
+	rec := studioDoe(r, http.MethodPost, "/api/studio/projecten/test-centraal-w/uitbrengen", map[string]any{"versie": "0.5.0",
+		"inhoud": map[string]any{"formaat": "studio-project", "versie": 4, "project": map[string]any{"soort": "weergaven"}, "profielen": map[string]any{}}})
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "spiegel") {
 		t.Fatalf("spiegel brengt uit: %d %s", rec.Code, rec.Body.String())
 	}
