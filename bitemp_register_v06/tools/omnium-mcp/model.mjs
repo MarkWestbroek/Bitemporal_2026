@@ -209,7 +209,9 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   const genoemd = new Set([...(plan?.diagrammen || []).map((d) => d.taal).filter(Boolean), ...bestaand.map((b) => b.profielId)]);
   const talen = alle.filter((x) => genoemd.has(x.id));
   const gecontroleerd = k.controleerPlan(plan, talen, bestaand);
-  const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, profielen: Object.fromEntries(talen.map((t) => [t.id, proj.profielen[t.id] || { elements: {}, diagrams: {} }])) };
+  // Een element of diagram in een map zetten (boom) mag uit elke taal van het project komen.
+  const alleTalen = gecontroleerd.boom?.some((b) => b.soort === "zet") ? Object.keys(proj.profielen || {}) : [];
+  const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, profielen: Object.fromEntries([...new Set([...talen.map((t) => t.id), ...alleTalen])].map((id) => [id, proj.profielen[id] || { elements: {}, diagrams: {} }])) };
   const layoutLijsten = Object.fromEntries(await Promise.all(talen.map(async (t) => [t.id, await layoutsVoor(t.diagramTypeId)])));
   // De code van een taal (handelingen, M3 `acties`; de hook naVerplaatsen): alleen laden voor talen
   // waarvoor het plan een handeling noemt of iets verplaatst.
@@ -238,7 +240,13 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
   const naamVanNieuw = new Map(plan.elementen.map((e) => [e.sleutel, e.naam || `(${e.type})`]));
   const naam = (r) => (r?.nieuw ? naamVanNieuw.get(r.nieuw) : naamVanBestaand.get(r?.id)) || "?";
   const r = [`${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"} in ${project.naam} / ${map}: ${wijziging.samenvatting}.`];
-  for (const m of wijziging.mappen) r.push(`+ map ${m.naam}`);
+  const nieuweIds = new Map(wijziging.mappen.map((m) => [m.id, m.naam]));
+  for (const m of wijziging.mappen) r.push(`+ map ${m.naam}${m.ouderId && nieuweIds.has(m.ouderId) ? ` (in ${nieuweIds.get(m.ouderId)})` : ""}`);
+  for (const b of plan.boom || []) {
+    if (b.soort === "hernoem") r.push(`~ map ${b.map} heet nu ${b.naam}`);
+    else if (b.soort === "verschuif") r.push(`~ map ${b.map} staat nu in ${b.naar === "/" ? "de hoofdmap" : b.naar}`);
+    else if (b.soort === "zet") r.push(`~ ${naam({ id: b.id }) === "?" ? b.id : naam({ id: b.id })} staat nu in ${b.in === "/" ? "de hoofdmap" : b.in}`);
+  }
   for (const d of plan.diagrammen) {
     r.push(`${d.bestaandId ? "~ diagram" : "+ diagram"} ${d.naam} [${d.profielId}]${d.map ? ` in ${d.map}` : ""}`);
     for (const e of plan.elementen.filter((x) => x.diagram === d.sleutel)) r.push(`    + ${e.type}${e.naam ? ` "${e.naam}"` : ""}${e.in ? " (in container)" : ""}`);

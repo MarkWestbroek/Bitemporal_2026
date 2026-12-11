@@ -654,6 +654,103 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     if (d.nieuw && !openen.some((o) => o.diagramId === d.id && o.profielId === d.profielId)) openen.push({ profielId: d.profielId, diagramId: d.id });
   }
 
+  // ── 5f. De projectboom (11-12): mappen maken, hernoemen, verschuiven; bestaande elementen en
+  // diagrammen in een map zetten. In volgorde: een map die eerder in dit plan ontstaat, kan
+  // daarna meteen doel zijn. ──
+  const mapPatches = {}; // map-id → de map zoals ze wordt (hernoemd of verschoven)
+  let nBoom = 0;
+  const kinderenVan = (ouderId) => Object.values(alleMappen).filter((m) => (m.ouderId || null) === (ouderId || null));
+  const kindMetNaam = (ouderId, naam) => kinderenVan(ouderId).find((m) => String(m.naam).toLowerCase() === String(naam).toLowerCase()) || null;
+  /** Een map op id of pad: "/A/B" vanaf de hoofdmap, "A/B" vanaf de huidige map (anders de hoofdmap). "/" = de hoofdmap (null). */
+  const zoekMap = (ref) => {
+    const r = String(ref ?? "").trim();
+    if (!r || r === "/") return { id: null };
+    if (alleMappen[r]) return { id: r };
+    const volg = (start, delen) => {
+      let id = start;
+      for (const deel of delen) {
+        const m = kindMetNaam(id, deel);
+        if (!m) return undefined;
+        id = m.id;
+      }
+      return id;
+    };
+    const delen = r.replace(/^\/+/, "").split("/").map((d) => d.trim()).filter(Boolean);
+    const gevonden = r.startsWith("/") ? volg(null, delen) : volg(mapId, delen) ?? volg(null, delen);
+    return gevonden === undefined ? null : { id: gevonden };
+  };
+  const padVan = (id) => {
+    const delen = [];
+    for (let x = id, i = 0; x && alleMappen[x] && i < 50; x = alleMappen[x].ouderId, i++) delen.unshift(alleMappen[x].naam);
+    return delen.length ? delen.join("/") : "(hoofdmap)";
+  };
+  const isOnder = (id, ouder) => {
+    for (let x = ouder, i = 0; x && i < 50; x = alleMappen[x]?.ouderId, i++) if (x === id) return true;
+    return false;
+  };
+  for (const b of plan.boom || []) {
+    if (b.soort === "maak") {
+      const basis = b.in ? zoekMap(b.in) : { id: mapId };
+      if (!basis) { nietUitgevoerd.push(`Map "${b.in}" bestaat niet; "${b.pad}" niet gemaakt.`); continue; }
+      let ouder = basis.id;
+      let nieuw = 0;
+      for (const deel of b.pad.replace(/^\/+/, "").split("/").map((d) => d.trim()).filter(Boolean)) {
+        const al = kindMetNaam(ouder, deel);
+        if (al) { ouder = al.id; continue; }
+        const id = `map_${nu}_${prefix}${mappen.length + 1}`;
+        const m = { id, naam: deel, ouderId: ouder || null };
+        mappen.push(m);
+        alleMappen[id] = m;
+        ouder = id;
+        nieuw += 1;
+      }
+      if (!nieuw) nietUitgevoerd.push(`Map "${b.pad}" bestond al; niets gemaakt.`);
+      continue;
+    }
+    if (b.soort === "hernoem" || b.soort === "verschuif") {
+      const m = zoekMap(b.map);
+      if (!m?.id) { nietUitgevoerd.push(`Map "${b.map}" bestaat niet; niet ${b.soort === "hernoem" ? "hernoemd" : "verschoven"}.`); continue; }
+      const map = alleMappen[m.id];
+      if (b.soort === "hernoem") {
+        if (map.naam === b.naam) continue;
+        if (kindMetNaam(map.ouderId, b.naam)) { nietUitgevoerd.push(`Naast "${map.naam}" staat al een map "${b.naam}"; niet hernoemd.`); continue; }
+        alleMappen[m.id] = { ...map, naam: b.naam };
+      } else {
+        const doel = zoekMap(b.naar);
+        if (!doel) { nietUitgevoerd.push(`Map "${b.naar}" bestaat niet; "${map.naam}" niet verschoven.`); continue; }
+        if (doel.id === m.id || isOnder(m.id, doel.id)) { nietUitgevoerd.push(`"${map.naam}" kan niet onder zichzelf of een eigen submap; niet verschoven.`); continue; }
+        if ((map.ouderId || null) === (doel.id || null)) continue;
+        if (kindMetNaam(doel.id, map.naam)) { nietUitgevoerd.push(`In ${padVan(doel.id)} staat al een map "${map.naam}"; niet verschoven.`); continue; }
+        alleMappen[m.id] = { ...map, ouderId: doel.id || null };
+      }
+      // Een map die in dit plan nieuw is, gaat met de nieuwe stand mee in `mappen`; een bestaande als patch.
+      const i = mappen.findIndex((x) => x.id === m.id);
+      if (i >= 0) mappen[i] = { ...alleMappen[m.id] };
+      else mapPatches[m.id] = alleMappen[m.id];
+      nBoom += 1;
+      continue;
+    }
+    if (b.soort === "zet") {
+      const doel = zoekMap(b.in);
+      if (!doel) { nietUitgevoerd.push(`Map "${b.in}" bestaat niet; "${b.id}" niet verplaatst.`); continue; }
+      let sleutel = null;
+      for (const [profielId, p] of Object.entries(stand.profielen || {})) {
+        const el = { ...(p.elements || {}), ...(bij(profielId).elements || {}) }[b.id];
+        if (el) {
+          if (el.source) { nietUitgevoerd.push(`"${b.id}" is een relatie; een relatie staat niet in de boom.`); sleutel = false; break; }
+          sleutel = `el::${profielId}::${b.id}`; break;
+        }
+        const d = { ...(p.diagrams || {}), ...(bij(profielId).diagrams || {}) }[b.id];
+        if (d) { sleutel = `${profielId}::${b.id}`; break; }
+      }
+      if (sleutel === false) continue;
+      if (!sleutel) { nietUitgevoerd.push(`"${b.id}" is geen bestaand element of diagram (in de talen van deze opdracht); niet verplaatst.`); continue; }
+      if ((stand.plaatsing?.[sleutel] ?? null) === (doel.id || null) && !(sleutel in plaatsing)) continue;
+      plaatsing[sleutel] = doel.id || null;
+      nBoom += 1;
+    }
+  }
+
   // ── 6. Kruisverbanden ──
   const links = plan.verbanden
     .map((v) => {
@@ -709,6 +806,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   if (nLijnen) delen.push(`${nLijnen} lijn${nLijnen === 1 ? "" : "en"} gewijzigd`);
   const nHandelingen = handelingEffect.filter((h) => !h.nietsVeranderd).length;
   if (nHandelingen) delen.push(`${nHandelingen} handeling${nHandelingen === 1 ? "" : "en"} uitgevoerd`);
+  if (nBoom) delen.push(`${nBoom} wijziging${nBoom === 1 ? "" : "en"} in de boom`);
 
   return {
     mappen,
@@ -722,6 +820,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     nietUitgevoerd,
     veldenEffect,
     handelingEffect,
+    mapPatches,
     samenvatting: delen.length ? delen.join(", ") : "geen wijzigingen",
   };
 }
@@ -734,6 +833,8 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
 export function naarOps(w) {
   const ops = [];
   for (const m of w.mappen) ops.push({ store: "structuur", op: "nieuweMap", args: [m.naam, m.ouderId, m.id] });
+  // Bestaande mappen hernoemd of verschoven (boom, 11-12): de hele map, zoals de Studio het ook stuurt.
+  if (Object.keys(w.mapPatches || {}).length) ops.push({ store: "structuur", op: "patchStructuur", args: [{ zetMappen: w.mapPatches }] });
   const wis = w.wis || {};
   for (const profielId of new Set([...Object.keys(w.profielen), ...Object.keys(wis)])) {
     const p = w.profielen[profielId] || { elements: {}, diagrams: {} };
