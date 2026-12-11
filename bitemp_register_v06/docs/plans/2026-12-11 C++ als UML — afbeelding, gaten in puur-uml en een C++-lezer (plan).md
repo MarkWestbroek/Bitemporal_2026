@@ -1,0 +1,211 @@
+# C++ als UML — afbeelding, gaten in puur-uml en een C++-lezer (plan, 2026-12-11)
+
+Aanleiding: plan *Simulatie van software en hardware* (11-12), stap 1: de structuur van de code als
+model, zodat een scenario kan doordrillen naar de componenten die het realiseren. Voorbeeld:
+de firmware van MusicBrain (C++17, Teensy 4.1; ook host-pc en WASM). De MusicBrain-code zelf staat
+niet in deze repo; klassennamen zijn alleen voorbeelden.
+
+Verwant: `2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE
+(plan).md` (§5.1 het WASM-contract, §8 open vraag 1), `2026-12-06 Repo modeller — een
+Omnium-project afleiden uit een repo (plan).md`.
+
+Besloten is niets; dit is voorstel. Wat Mark koos (11-12): de notitie hier, en een proef met de
+hand in project MusicBrain (§5).
+
+Kort:
+
+- **puur-uml dekt de kern al**: klassen, abstracte klassen, interfaces, enumeraties, datatypes,
+  generalisatie, realisatie, compositie en packages.
+- **Wat een C++-programma tot systeem maakt, staat in twee andere profielen die er al zijn.**
+  Component & deployment heeft bibliotheken, programma's, artefacten (`.a`, `.hex`, `.wasm`) en
+  doelplatforms. Composite structure heeft modules met poorten en een patch als bedrading.
+- **De gaten zijn klein en allemaal M2**: stereotypes, eigenschappen van operaties, templates,
+  soorten dependency, geneste klassen, en poorten met een soort en een klok. Er hoeft niets op M3.
+- **Lezer**: tree-sitter als basis, clang als preciezere optie. Plus een catalogus die zegt hoe
+  modules, poorten en registratie in déze code herkend worden, zoals `catalogus/django.json`.
+
+## 1. Drie indelingen, drie plekken
+
+C++ kent drie indelingen die elkaar overlappen: de **namespace**, de **map** en het **build-doel**
+(CMake-target, PlatformIO-omgeving). Ze krijgen elk een eigen plek in het model:
+
+| Indeling | In het model | Profiel |
+|---|---|---|
+| namespace (`mb::runtime`, `mmb_link`, `mmb_dsp`) | package (genest zoals de namespace) | puur-uml |
+| map | geen eigen element; de bron van elk element noemt het bestand | — |
+| build-doel (`musicbrain_core`, de Teensy-app, een wasm-module) | component (bibliotheek of programma), met een artefact dat het manifesteert | component & deployment |
+| doelplatform (Teensy 4.1, host-pc, browser) | device / execution environment; het artefact wordt erop gedeployd | component & deployment |
+
+De verbinding tussen de twee profielen is een **kruisverband**: een klasse uit puur-uml
+*realiseert* een component. Zo blijft de klassenstructuur in één taal, en het systeem in de andere.
+
+## 2. Afbeeldingstabel C++ → Omnium
+
+### 2.1 Typen
+
+| C++ | Omnium (puur-uml) | Regel voor de lezer |
+|---|---|---|
+| `class`/`struct` met gedrag | klasse | — |
+| klasse met een puur virtuele methode | klasse, `abstract` | `= 0` aanwezig |
+| klasse zonder velden, alleen puur virtuele methoden (`IStore`, `ITransport`) | interface | C++ heeft geen interface; dit is de gangbare afspraak |
+| `struct` met alleen publieke velden, zonder virtual (`CvValue`, `InputEvent`) | datatype | geen identiteit, waardesemantiek |
+| `enum class` / `enum` | enumeratie; literals met waarde | het onderliggende type (`: uint8_t`) mist (§3, gat 6) |
+| `std::variant<float,bool,int32_t>` (`ControlValue`) | datatype «variant», de alternatieven als attributen | stereotype mist (gat 1) |
+| klassetemplate (`KernelStream<Kernel, Ins, Outs>`) | klasse met templateparameters | mist (gat 3) |
+| `using X = Tpl<args>` (`FadersModule = ManualCvModule<false>`) | klasse, «bind» naar de template | mist (gat 3, 4) |
+| *concept* zonder basisklasse (de DSP-kernels: `Init`, `Process`, `kControls` …) | interface «concept»; elke kernel *realiseert* hem | de lezer leidt de realisatie af uit de aanwezige leden |
+| `std::function`, functiepointer-alias (`Factory`, `ConfigHandler`) | datatype «callback» | stereotype mist (gat 1) |
+| vrije functies in een namespace of bestand | klasse «utility» per namespace (zoals EA) met de functies als statische operaties | stereotype en `statisch` missen (gat 1, 2) |
+| geneste klasse of enum (`Ahdsr::Phase`, `CvGraph::Route`) | eigen element in hetzelfde package, naam gekwalificeerd | echte nesting mist (gat 5) |
+| gevendorde bibliotheek (`mi-*`, `stk`, ArduinoJson) | package of component, niet uitgepluisd | alleen naam en versie |
+
+### 2.2 Leden en verbanden
+
+| C++ | Omnium | Opmerking |
+|---|---|---|
+| veld van een primitief type, enum of datatype | attribuut | taaleigen typen (`uint32_t`, `std::string_view`) als vrije tekst (gat 6) |
+| `static constexpr` (`kTypeId`, `kCvTickRateHz`) | attribuut, statisch + `{readOnly}` + standaardwaarde | `statisch` mist (gat 2) |
+| veld van een klassetype *by value*, `unique_ptr`, container van `unique_ptr` | compositie (deel → geheel), kardinaliteit uit de container | de levensloop is eigendom: hier mag de lezer wél compositie zeggen |
+| pointer of referentie (niet-eigenaar) | associatie, navigeerbaar naar het doel | — |
+| methode | operatie (signatuur, retourtype) | `virtual`, `= 0`, `static`, `const`, zichtbaarheid missen (gat 2) |
+| `override` | geen eigen verband: volgt uit de generalisatie | de lezer gebruikt het om interface-realisatie te herkennen |
+| `: public Basis` | generalisatie (of realisatie als de basis een interface is) | `private`-overerving: dependency |
+| operator-overloads, `static operator new/delete` | operaties | geheugenplaatsing (PSRAM) is een deployment-eigenschap, geen klassenstructuur |
+| fabriek in een register (`Registry`: typeId → `std::function`) | `Registry` «instantiate» de abstracte `Module` (één lijn); per module `kTypeId` als attribuut | niet 121 lijnen tekenen: de typeId zegt genoeg (gat 4) |
+| `#include` tussen bibliotheken | dependency «use» tussen packages/componenten | uit de buildbestanden, niet per bestand |
+
+### 2.3 Module-runtime: poorten, controls en de patch
+
+Hier hangt de simulatie straks aan vast.
+
+| Firmware | Omnium | Profiel |
+|---|---|---|
+| moduletype (`tp_mmb_vcf`, klasse `VcfModule`) | component met poorten op de rand; de klasse realiseert hem (kruisverband) | component & deployment |
+| poort (`in`, `cv`, `gate`, `out_N`) | poort: naam, richting, **soort** (signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c), **klok** (audio-blok, 1 kHz) | soort en klok missen (gat 7) |
+| control (`cutoff`, `q`) | eigenschap van de component (naam, type, standaard, bereik) | — |
+| wasm-module van het moduletype | artefact «manifest» de component, met repo, versie en pad | pin mist (gat 7) |
+| patch (welke instanties, welke verbindingen) | **M1-inhoud**: composite structure, parts (instantie van de component) en connectors poort-naar-poort | geen klassenstructuur; apart diagram per patch |
+
+In de code zijn poorten **impliciet**: een module antwoordt op naam, in `inputPort`,
+`outputPort`, `inputPortKind` en `setControl`. Een lezer met een syntaxboom ziet in wélke methode
+de naam vergeleken wordt, en weet dus de richting (in of uit) en de soort (de teruggegeven
+`PortKind`). Dat is meer dan het huidige contract (`module-types.json`) kent: daar staan alleen
+namen.
+
+De runtime-graaf (de patch) is geen klassenstructuur maar een **model in die structuur**: de
+editor maakt hem, de firmware voert hem uit. In Omnium past hij als composite structure (parts
+en connectors) of als objectdiagram. Hij komt niet uit de code: hij komt uit de patch-JSON.
+
+## 3. Gaten in puur-uml en een voorstel per gat
+
+Alle voorstellen zijn M2: een eigenschap of keuze in de descriptor, geen motorwerk.
+
+| # | Gat | Voorstel | Waar |
+|---|---|---|---|
+| 1 | **Geen stereotype op klasse, datatype en interface** (alleen de vaste van het type). C++ heeft er veel nodig: «struct», «utility», «variant», «concept», «callback», «singleton». | eigenschap `stereotype` op de classifier (vrije tekst met suggesties), getoond boven de naam; zoals `data.stereotype` in canoniek-uml | puur-uml, minor |
+| 2 | **Operatie is alleen een signatuur.** Geen zichtbaarheid, `static`, abstract (`= 0`), `const`, parameters. Ook het attribuut kent geen `statisch`. | op het fieldType operatie: zichtbaarheid, statisch, abstract, *query* (UML `isQuery` = `const`); op attribuut: statisch (onderstreept). Parameters blijven in de signatuur | `umlEigenschappen.js`, puur-uml minor |
+| 3 | **Geen templates.** | eigenschap `templateparameters` op klasse en interface (tekst, getoond als het gestippelde vakje rechtsboven); binding via gat 4 | puur-uml, minor |
+| 4 | **Dependency heeft een vast «use»-label.** | keuze `stereotype` op de dependency: use, bind, instantiate, call, friend; leeg = «use». Component & deployment heeft al zo'n veld | puur-uml, minor |
+| 5 | **Geen geneste klassen.** | voor nu de gekwalificeerde naam (`Ahdsr::Phase`). Later: klasse als container voor klassen (`containerVoor`), dezelfde motor als package | puur-uml, later |
+| 6 | **Primitieven zijn die van UML** (String, Integer, Real, Boolean, Date). | typeLabel vrije tekst laten toelaten (te toetsen of de Studio dat nu al bewaart), of een lijst met de primitieven van de taal (`uint8_t`, `float`, `std::string_view`) | puur-uml |
+| 7 | **Poort zonder soort en klok; artefact zonder pin; geen berichten naar een poort.** | poort: `soort` (keuze in twee groepen: signaal = audio, cv, gate, trigger; bericht = midi, spi, i2c; per profiel aan te vullen) en `klok`; artefact: repo, versie (commit of tag), pad, zoals het pinnen bij gebruikte projecten. Een levenslijn die een component is, biedt zijn poorten aan als berichten (net zoals `operatiesVan` operaties aanbiedt) | component & deployment + sequence; **afstemmen met M2-ELECTRONICA** (plan §5.1) |
+
+Open vraag 1 van het simulatieplan (WASM als eigenschap of eigen type) beantwoordt UML zelf al:
+het is een **artefact** dat een component **manifesteert**. Het ontbreekt alleen aan de pin (gat 7).
+
+Afgestemd met M2-ELECTRONICA (11-12):
+
+- **Gate en trigger zijn twee soorten** (Mark, 12-12). Een gate is een niveau waarvan de duur telt; een trigger is een puls waarvan alleen de flank telt. De firmware van MusicBrain maakt dat onderscheid niet: `gate` en `trig` geven allebei `PortKind::Gate`. Het model mag fijner zijn dan de code; de lezer haalt trigger uit de catalogus (de naam van de poort) of laat hem aan de modelleur.
+- **Berichtpoorten zijn de grens.** Op een poort van de soort midi, spi of i2c zit de grens uit het simulatieplan §5.1/§5.2. Een SPI-frame naar een DAC wordt pas een spanning in het chipmodel van de onderdeeldefinitie (profiel Schakeling); de firmware-component weet daar niets van. I2C hoort daar ook bij (Mark, 12-12): de kaartbus gebruikt SPI en I2C.
+- **Het WASM-ABI houdt het renderen in blokken** (MusicBrain: `mmb_render`). Daarnaast komen `bericht_in` en `berichten_uit`, met een tijdstempel in ticks. De klok staat per poort.
+- **Eén bron voor de poorten.** Dat zijn de poorten die de lezer uit de syntaxboom haalt, niet twee handmatige lijsten (het contract en de wasm-wrappers) die nu uiteenlopen.
+- **Doordrillen.** Een levenslijn die een component is, biedt zijn poorten aan als berichten. Dat is de kern van het doordrillen.
+
+## 4. Voorstel: een C++-lezer voor de repo modeller
+
+### 4.1 Parser
+
+| | tree-sitter-cpp (WASM, in Node) | clang (`-fsyntax-only -Xclang -ast-dump=json`, of libclang) |
+|---|---|---|
+| nodig | niets buiten Node | clang op het pad + de juiste include-paden en defines |
+| ontbrekende headers (Arduino, Teensy Audio) | geen probleem: hij leest syntax | fouten; klassen die van `AudioStream` erven worden ongeldig, tenzij er stubs of de framework-headers bij zijn |
+| macro's (`MMB_KERNEL_HOST`) | niet uitgeklapt | uitgeklapt |
+| typen oplossen (welke `Module`?) | zelf, via namespace en includes | exact |
+| templates, `override`-ketens | als tekst | exact |
+| commentaar | buiten de boom | buiten de boom |
+| veiligheid | ontleden, niets uitvoeren | ontleden en compile-time rekenen (constexpr, templates); geen code gedraaid. Time-out per bestand |
+
+**Voorstel: tree-sitter als basis, clang als preciezere optie** (zoals Python nu optioneel is).
+
+- tree-sitter past bij de basis die het repo-modellerplan al voor andere talen noemde, werkt op
+  elke repo zonder buildconfiguratie, en dekt voor deze firmware vrijwel alles: de hiërarchie, de
+  leden, de enums, en de naamvergelijkingen die poorten en controls geven.
+- clang wint bij macro's en bij het oplossen van typen. Include-paden haalt de lezer zelf uit de
+  tekst van `CMakeLists.txt` en `platformio.ini`. Hij draait geen `cmake` of `pio`: PlatformIO
+  voert Python-scripts uit de repo uit (`extra_scripts`), en dat is uitvoeren.
+
+De lezer levert **dezelfde syntaxsamenvatting** als `python_syntax.py` (klassen met basisklassen,
+attributen, methoden; functies; imports), aangevuld met wat C++ extra heeft: namespace, `virtual`,
+`= 0`, `static`, `const`, zichtbaarheid, templateparameters, `enum class` met waarden, en per
+methode de stringconstanten waarmee een parameter vergeleken wordt.
+
+### 4.2 Herkenners
+
+- **Algemeen C++**: de regels uit §2 (interface, datatype, compositie uit eigendom, associatie
+  uit pointers, «utility» per namespace, concept-realisatie).
+- **Per codebasis een catalogus** (gegevens, geen code), zoals `catalogus/django.json`. Voor
+  MusicBrain zegt die bijvoorbeeld:
+  - een moduletype is een niet-abstracte afstammeling van `mb::runtime::Module`, met typeId uit `kTypeId`;
+  - een vergelijking van `portId` in `inputPort`/`inputPortKind` is een poort *in*, in `outputPort`/`outputPortKind` een poort *uit*;
+  - een vergelijking van `controlId` in `setControl` is een control;
+  - `registerFactory` hoort bij het register.
+
+  Daarmee doet de lezer wat `tools/contract_dump.py` nu met regexen doet, maar op de syntaxboom.
+
+### 4.3 Wat hij oplevert (mappen in het project)
+
+| Map | Inhoud | Profiel |
+|---|---|---|
+| Structuur | packages per namespace; per package een klassendiagram; aparte diagrammen per hiërarchie (alle moduletypen onder `Module` passen niet in één plaat: groeperen per basis en per soort) | puur-uml |
+| Componenten | bibliotheken en programma's uit de buildbestanden, met «use» ertussen; per moduletype een component met poorten en controls (gegenereerd; niet alle 120 op één plaat) | component & deployment |
+| Uitrol | doelplatforms en artefacten (`.a`, firmware, `.wasm`), «deploy» | component & deployment |
+| Rapport | wat niet gelezen of herkend is, en waar code en contract niet kloppen | — |
+
+Elk element draagt zijn bron (bestand, regel), zoals nu.
+
+
+## 5. Proef: de module-runtime met de hand (11-12)
+
+In project MusicBrain op app staat in map *8 Firmware — structuur* het klassendiagram
+*mb::runtime — module-runtime (core)*. Het is met de hand overgenomen uit de headers van één
+namespace, binnen het huidige puur-uml en via de Omnium-MCP.
+
+- **Inhoud.** Eén package, 23 elementen en 17 relaties:
+  - de abstracte basis `Module`, met daaronder `CvModule` en `Envelope`;
+  - de moduletypen uit core;
+  - `Registry`, `CvBus` en het interface `BreakoutSink`;
+  - `ControlValue` en `Registry::Factory` als datatype;
+  - drie enumeraties, waarvan twee genest.
+- **Wat paste.** De hiërarchie (generalisatie als boom), het interface met een associatie
+  (`CvBreakout` → `BreakoutSink`, rol `sink_`, 0..1), de enumeraties, en attributen en operaties
+  met C++-typen als tekst.
+- **Wat wrong**, precies op de gaten uit §3:
+  - `= 0` en `static` staan in de signatuur (gat 2). `{static, readOnly}` staat in de naam van `kTypeId` (gat 2).
+  - `std::variant` en `std::function` zijn kale datatypes zonder stereotype (gat 1).
+  - De fabriek is een dependency met het label «use», terwijl hij «instantiate» bedoelt (gat 4).
+  - `Module::PortKind` en `Ahdsr::Phase` zijn gekwalificeerde namen, met een dependency "genest" (gat 5).
+- **Wat de MCP nog niet kan** (tool, geen M2):
+  - Een beschrijving zetten. Daardoor draagt een element zijn bron (bestand, regel) nog niet.
+  - Attributen en operaties van één element in één aanroep. Dat ging nu in twee rondes.
+
+## 6. Stappen (voorstel)
+
+| Stap | Wat | Waar |
+|---|---|---|
+| 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml | puur-uml, `umlEigenschappen.js` |
+| 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort | component & deployment, sequence |
+| 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py` | repo modeller, `syntax/` + `lezers/` |
+| 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls) | repo modeller, `herkenners/` + `catalogus/` |
+| 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol | repo modeller, `bouwers/` |
+| 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
+| 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |

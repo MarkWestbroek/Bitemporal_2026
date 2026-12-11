@@ -168,7 +168,7 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 
 | Stap | Wat | Waar |
 |---|---|---|
-| 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | aparte sessie (briefing buiten de repo, bij MusicBrain) |
+| 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | uitgewerkt in `2026-12-11 C++ als UML — afbeelding, gaten in puur-uml en een C++-lezer (plan).md`; proef met de hand in project MusicBrain |
 | 2 | Use cases *Kies patch* en *Speel en bedien patch*, activiteit met fork, één testscenario als sequentiediagram | project MusicBrain op app |
 | 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling |
 | 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | bibliotheek |
@@ -179,7 +179,8 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 ## 8. Open vragen
 
 1. Hoe ziet de uitwerking van een component als WASM eruit in het model: een eigenschap van het
-   component, of een eigen elementtype *uitvoerbaar artefact* (M3/M2)?
+   component, of een eigen elementtype *uitvoerbaar artefact* (M3/M2)? Voorstel in het plan C++ als
+   UML §3: het bestaande **artefact** (component & deployment) dat de component «manifest», met een pin.
 2. Tijd in het sequentiediagram: absolute tijden in het scenario, of relatieve (na 0,4 s)?
 3. Waar landt het spoor van een simulatie: tijdelijk in de Studio, of bewaard als M0-set (zoals
    §3.5 van het BPMN-ontwerp voorbereidt)?
