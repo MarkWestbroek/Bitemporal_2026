@@ -12219,6 +12219,12 @@
      "diagram": true
     },
     {
+     "id": "symbolen-per-pootje",
+     "label": "Aarde en voeding los bij elk pootje (heel diagram)",
+     "omschrijving": "Geeft op het hele diagram elk pootje aan aarde of voeding een eigen symbool er vlak naast (aarde eronder, voeding erboven) en haalt de lange aarde- en voedingsdraden weg. Alleen de tekening verandert, de schakeling niet.",
+     "diagram": true
+    },
+    {
      "id": "bijwerken-uit-bibliotheek",
      "label": "Alles bijwerken uit de bibliotheek",
      "omschrijving": "Werkt elk onderdeel op dit diagram bij dat een definitie heeft die veranderde (of nog niet is toegepast): pootjes en symbool uit de bibliotheek; daarna leggen de draden zich opnieuw.",
@@ -12436,6 +12442,15 @@
      "omschrijving": "Zet hetzelfde net nog een keer op het diagram als label met de naam van het net, zodat je er elders op kunt aansluiten zonder een lange draad. Een naamloos net krijgt een naam (N1, N2).",
      "typen": [
       "net",
+      "aarde",
+      "voeding"
+     ]
+    },
+    {
+     "id": "symbool-per-pootje",
+     "label": "Los symbool bij elk pootje",
+     "omschrijving": "Geeft elk pootje op dit net een eigen symbool er vlak onder, en haalt de lange draad weg die ze verbond. Alleen de tekening verandert, de schakeling niet.",
+     "typen": [
       "aarde",
       "voeding"
      ]

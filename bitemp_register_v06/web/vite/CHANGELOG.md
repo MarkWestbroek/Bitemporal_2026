@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: aarde en voeding los bij elk pootje** (11-12, Mark; profiel 1.18.0). Een handeling op aarde en voeding,
+  en op het hele diagram, geeft elk pootje een eigen symbool vlak eronder of erboven en haalt de lange draad weg die
+  alles verbond. Alleen de tekening verandert, de schakeling niet.
+- **Assistent: ziet de onderdelen van een groot schema** (11-12). Pootjes en andere rand-elementen staan in de lijst
+  van wat er al is onder hun onderdeel, met het net waar ze aan vastzitten; het open diagram en de diagrammen die de
+  opdracht noemt komen eerst. Voorheen vulden de pootjes van de andere bladen de lijst.
 - **Schakeling: IEEE-vorm naar KiCad, ook met een apart voedingsdeel** (11-12, Mark; profiel 1.17.0). Een
   behuizing in IEEE-vorm gaat met het IEEE-symbool naar KiCad; heeft de definitie een voedingsdeel (74LS00) en het
   IEEE-symbool gedeelde voedingspootjes, dan verbinden labels die met het net van het voedingsdeel. Het model en de

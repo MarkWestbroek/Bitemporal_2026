@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { profielSamenvatting, vraagVoorOpdracht, controleerPlan, leesAntwoord, vraagVoorVelden, veldenToepassing, veldCompartimenten, genoemdeTalen, bestaandInMap } from "./assistentKern.js";
+import { profielSamenvatting, vraagVoorOpdracht, controleerPlan, leesAntwoord, vraagVoorVelden, veldenToepassing, veldCompartimenten, genoemdeTalen, bestaandInMap, bestaandTekst } from "./assistentKern.js";
 import { maakWijziging, naarOps } from "./wijziging.js";
 
 // Zoals diagramprofielen/usecase (de verbindingsregels en aanwijzingen die ertoe doen).
@@ -752,4 +752,38 @@ test("elementsubtype: de taal noemt het bij de relatie, en een plan mag het als 
     ["associatie", { aggregatie: "gedeeld" }],
   ]);
   assert.match(r.problemen.join(" | "), /Relatietype "samenstelling" bestaat niet/);
+});
+
+test("bestaandTekst: rand-elementen onder hun gastheer, hun relaties daar; voorrang voor het genoemde diagram", () => {
+  const stand = {
+    profielen: {
+      schakeling: {
+        elements: {
+          r1: { id: "r1", elementType: "weerstand", naam: "R1" },
+          r1_p1: { id: "r1_p1", elementType: "pootje", naam: "1", data: { randVan: "r1" } },
+          r1_p2: { id: "r1_p2", elementType: "pootje", naam: "2", data: { randVan: "r1" } },
+          gnd: { id: "gnd", elementType: "aarde", naam: "GND" },
+          c9: { id: "c9", elementType: "condensator", naam: "C9" },
+          c9_p1: { id: "c9_p1", elementType: "pootje", naam: "1", data: { randVan: "c9" } },
+          d1: { id: "d1", elementType: "draad", source: "r1_p2", target: "gnd" },
+          d2: { id: "d2", elementType: "draad", source: "r1_p1", target: "c9_p1" },
+        },
+        diagrams: {
+          a: { id: "a", naam: "blad A", nodes: [{ elementId: "c9", position: { x: 0, y: 0 } }, { elementId: "c9_p1", position: { x: 0, y: 0 } }] },
+          b: { id: "b", naam: "stem1", nodes: ["r1", "r1_p1", "r1_p2", "gnd"].map((elementId) => ({ elementId, position: { x: 10, y: 10 } })) },
+        },
+      },
+    },
+  };
+  const bestaand = bestaandInMap(stand, null, ["schakeling"]);
+  // De structuur blijft compleet (controleerPlan kent de ids nog), het pootje weet zijn gastheer.
+  assert.equal(bestaand[0].elementen.find((e) => e.id === "r1_p1").randVan, "r1");
+  assert.equal(bestaand[0].relaties.length, 2);
+  const tekst = bestaandTekst(bestaand, { voorrang: ["b"] });
+  assert.doesNotMatch(tekst, /element r1_p1/, "geen los pootje");
+  assert.doesNotMatch(tekst, /relatie d1/, "de aansluiting staat bij het pootje");
+  assert.match(tekst, /element r1: weerstand "R1" op b @ 10,10 — rand: 1→C9\.1, 2→GND/);
+  assert.ok(tekst.indexOf("element r1:") < tekst.indexOf("element c9:"), "stem1 eerst");
+  const zonder = bestaandTekst(bestaand);
+  assert.ok(zonder.indexOf("element c9:") < zonder.indexOf("element r1:"), "zonder voorrang de gewone volgorde");
 });
