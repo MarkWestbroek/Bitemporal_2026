@@ -169,6 +169,7 @@ export const M3_KLASSEN = [
       e("afbakeningVoor", "ElementType", "*"),
       e("overbrugt", "ElementType", "*"),
       e("vanDiagram", "VanDiagram"),
+      e("indexFields", "string", "*"),
       deel("acties", "ActionType"),
       e("randElement", "RandElement"),
       e("gedragsVerwijzing", "boolean"),

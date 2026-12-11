@@ -77,6 +77,7 @@ import { registreerProfieltype, getProfieltype, getProfieltypen } from "../profi
 import { standVan, isWerkproject } from "../projectContext.js";
 import { useGebruikteProjecten } from "../gebruikt/gebruikteProjectenStore.js";
 import { GebruiktElementPaneel } from "../gebruikt/GebruiktElementPaneel.jsx";
+import { haalGebruikteElementen } from "../gebruikt/gebruiktActies.js";
 import { metVreemdeElementen, ontleedVreemdeId, vreemdeId, vreemdeProfielen } from "../../diagramcore/model/vreemd.js";
 import { useVreemdeSelectie, zetVreemdeSelectie, LosGetoondContext } from "../vreemdeSelectie.js";
 import { gebruikInHetProject } from "../gebruikInProject.js";
@@ -2365,6 +2366,18 @@ export function maakDiagramActiviteit(opties) {
     // hier meteen te zien is.
     // En op de gebruikte projecten: een element daaruit verschijnt zodra het project geladen is.
     const gebruikteGeladen = useGebruikteProjecten((s) => s.projecten);
+    // Een gepinde versie (fase 4) laadt eerst alleen de index: vraag de elementen op die dit
+    // diagram toont; het canvas tekent opnieuw zodra ze binnen zijn.
+    useEffect(() => {
+      const perProject = new Map();
+      for (const n of diagram?.nodes || []) {
+        const v = ontleedVreemdeId(n?.elementId);
+        if (!v?.projectId) continue;
+        if (!perProject.has(v.projectId)) perProject.set(v.projectId, []);
+        perProject.get(v.projectId).push({ profielId: v.profielId, elementId: v.elementId });
+      }
+      for (const [pid, refs] of perProject) haalGebruikteElementen(pid, refs);
+    }, [diagram, gebruikteGeladen]);
     const vreemdeTalen = [...vreemdeProfielen(diagram)].sort().join("|");
     const [vreemdTik, setVreemdTik] = useState(0);
     useEffect(() => {
@@ -4064,10 +4077,22 @@ export function maakDiagramActiviteit(opties) {
                     // verschijnt zodra beide uiteinden er staan).
                     // Uit een gebruikt project (11-12): ook in de taal van dit diagram zelf.
                     const uitProject = ref?.projectId && !isWerkproject(ref.projectId) ? ref.projectId : null;
+                    const ids = [ref.elementId, ...((ref.elementIds || []).filter((e) => e !== ref.elementId))];
+                    // Een gepinde versie (fase 4) heeft eerst alleen een index: haal de gesleepte
+                    // elementen op en plaats daarna (één verzoek voor de hele sleep).
+                    if (uitProject && ref.profielId) {
+                      const eerst = vreemdeBron(ref.profielId, uitProject);
+                      if (eerst && ids.some((eid) => !eerst.elements[eid])) {
+                        haalGebruikteElementen(uitProject, ids.map((eid) => ({ profielId: ref.profielId, elementId: eid }))).then(() => plaatsVreemd());
+                        return;
+                      }
+                    }
+                    plaatsVreemd();
+                    function plaatsVreemd() {
+                    const s = useStore.getState();
                     const bron = ref?.profielId && (uitProject || ref.profielId !== id) ? vreemdeBron(ref.profielId, uitProject) : null;
                     if (!bron) return;
                     const opDiagram = new Set((s.diagrams[diagram.id]?.nodes || []).map((n) => n.elementId));
-                    const ids = [ref.elementId, ...((ref.elementIds || []).filter((e) => e !== ref.elementId))];
                     let i = 0;
                     for (const eid of ids) {
                       const vel = bron.elements[eid];
@@ -4091,6 +4116,7 @@ export function maakDiagramActiviteit(opties) {
                     }
                     if (i && s.diagrams[diagram.id] && (useStore.getState().diagrams[diagram.id]?.nodes || []).some((n) => n.elementId === vreemdeId(ref.profielId, ref.elementId, uitProject))) {
                       selecteerVoorkomen(vreemdeId(ref.profielId, ref.elementId, uitProject), null);
+                    }
                     }
                   }}
                   shapeSet={vindShapeSet(descriptor, diagram.shapeSetId ?? shapeSetId, diagram)}

@@ -18,6 +18,7 @@
 import { createDiagramStore } from "../../diagramcore/model/createDiagramStore.js";
 import { maakStructuurStore } from "../sync/structuurKern.js";
 import { herschikOpVolgorde } from "../sync/operaties.js";
+import { vergelijkVersie } from "../centraal.js";
 
 /**
  * @typedef {Object} GebruiktRegel
@@ -139,8 +140,16 @@ export function magGebruiken(werkprojectId, kandidaat, bekend = () => null) {
  * @returns {GebruiktRegel}
  */
 export function regelVoor(stand, { bron = "server" } = {}) {
-  // Tot er uitgebrachte versies van modelprojecten zijn (fase 4): de laatste stand, als concept.
+  // De laatste stand, als concept. Een gepinde versie maakt `regelVoorVersie`.
   return { id: stand.project.id, naam: stand.project.naam, concept: true, bron };
+}
+
+/**
+ * De regel voor een gepinde, uitgebrachte versie (fase 4): `{id, naam, lijn, versie, bron}`.
+ * Leesbaar zonder de Studio (BACKEND, plan §16).
+ */
+export function regelVoorVersie({ lijn, naam, versie }) {
+  return { id: lijn, naam: naam || lijn, lijn, versie, bron: "centraal" };
 }
 
 /** Leesbaar: "Bibliotheek (laatste stand)" of "Bibliotheek 1.2.0". */
@@ -158,3 +167,174 @@ export function beschrijfRegel(regel) {
 export function elementUit(stand, profielId, elementId) {
   return stand?.profielen?.[profielId]?.elements?.[elementId] || null;
 }
+
+// ── Fase 4: uitgebrachte versies (plan §16) ─────────────────────────────────────────────────────
+
+/** Formaatversie van de index (afspraak met BACKEND 11-12). */
+export const INDEX_FORMAAT = 1;
+
+/**
+ * @typedef {Object} UitgaveIndex - de index van een uitgebrachte versie (GET …/index;
+ *   schema `docs/api/studio-uitgave-index.schema.json`)
+ * @property {number} formaat - 1; de vorm kan groeien zonder dat een oude uitgave onleesbaar wordt
+ * @property {string} lijn
+ * @property {string} versie
+ * @property {string} naam
+ * @property {Record<string, any>} mappen
+ * @property {{profielId: string, id: string, naam: string, elementType: string, mapId: string|null, source?: string, target?: string, velden?: Record<string, any>}[]} elementen
+ * @property {{profielId: string, id: string, naam: string, mapId: string|null}[]} diagrammen
+ */
+
+/**
+ * De index die de Studio meestuurt bij het uitbrengen van een modelproject. Relaties staan erin
+ * met `source`/`target` (het canvas tekent relaties binnen het gebruikte project); `velden` zijn
+ * de waarden uit `data` die het elementtype aanwijst (M3 `ElementType.indexFields`).
+ *
+ * @param {GebruikteStand} stand
+ * @param {{lijn: string, versie: string, indexFields?: (profielId: string, elementType: string) => string[]}} opties
+ * @returns {UitgaveIndex}
+ */
+export function uitgaveIndex(stand, { lijn, versie, indexFields = () => [] }) {
+  const elementen = [];
+  const diagrammen = [];
+  const inMap = (sleutel) => {
+    const ouder = stand.plaatsing?.[sleutel] ?? null;
+    return typeof ouder === "string" && stand.mappen?.[ouder] ? ouder : null;
+  };
+  for (const [profielId, p] of Object.entries(stand.profielen || {})) {
+    for (const el of Object.values(p.elements || {})) {
+      if (!el?.id) continue;
+      const velden = {};
+      for (const k of indexFields(profielId, el.elementType) || []) if (el.data?.[k] !== undefined) velden[k] = el.data[k];
+      elementen.push({
+        profielId,
+        id: el.id,
+        naam: el.naam || "",
+        elementType: el.elementType,
+        mapId: el.source ? null : inMap(`el::${profielId}::${el.id}`),
+        ...(el.source ? { source: el.source, target: el.target } : {}),
+        ...(Object.keys(velden).length ? { velden } : {}),
+      });
+    }
+    for (const d of Object.values(p.diagrams || {})) diagrammen.push({ profielId, id: d.id, naam: d.naam || d.id, mapId: inMap(`${profielId}::${d.id}`) });
+  }
+  return { formaat: INDEX_FORMAAT, lijn, versie, naam: stand.project?.naam || lijn, mappen: stand.mappen || {}, elementen, diagrammen };
+}
+
+/**
+ * Een stand uit alleen een index: mappen en (nog) geen elementen. Elementen komen erbij als ze
+ * gebruikt worden (`metElementen`).
+ * @param {UitgaveIndex} index
+ * @param {string} projectId
+ * @returns {GebruikteStand}
+ */
+export function standUitIndex(index, projectId) {
+  const profielen = {};
+  for (const e of index.elementen || []) profielen[e.profielId] ||= { elements: {}, diagrams: {} };
+  for (const d of index.diagrammen || []) (profielen[d.profielId] ||= { elements: {}, diagrams: {} }).diagrams[d.id] = { id: d.id, naam: d.naam, nodes: [] };
+  const plaatsing = {};
+  for (const d of index.diagrammen || []) if (d.mapId) plaatsing[`${d.profielId}::${d.id}`] = d.mapId;
+  for (const e of index.elementen || []) if (e.mapId) plaatsing[`el::${e.profielId}::${e.id}`] = e.mapId;
+  return { project: { id: projectId, naam: index.naam || projectId, versie: index.versie }, profielen, mappen: index.mappen || {}, plaatsing, gebruikt: {}, laatste: 0 };
+}
+
+/** De index van een stand in de vorm van `maakIndex` (voor de boom en de kiezer). */
+export function indexAlsLijst(index) {
+  return (index?.elementen || []).filter((e) => !e.source).map((e) => ({ profielId: e.profielId, id: e.id, naam: e.naam, elementType: e.elementType, mapId: e.mapId ?? null }));
+}
+
+/**
+ * Voeg opgehaalde elementen toe aan een stand (zonder hem te muteren).
+ * @param {GebruikteStand} stand
+ * @param {Record<string, any>} elementen - "<profielId>::<id>" → element
+ */
+export function metElementen(stand, elementen) {
+  const profielen = { ...stand.profielen };
+  for (const [sleutel, el] of Object.entries(elementen || {})) {
+    const i = sleutel.indexOf("::");
+    if (i <= 0 || !el) continue;
+    const pid = sleutel.slice(0, i);
+    const p = profielen[pid] || { elements: {}, diagrams: {} };
+    profielen[pid] = { ...p, elements: { ...p.elements, [el.id]: el } };
+  }
+  return { ...stand, profielen };
+}
+
+/**
+ * Welke elementen moeten erbij om deze verwijzingen te tekenen: de elementen zelf, plus de
+ * relaties uit de index waarvan beide uiteinden erbij zijn. Wat al in de stand staat, niet.
+ * @param {UitgaveIndex} index
+ * @param {GebruikteStand} stand
+ * @param {{profielId: string, elementId: string}[]} refs
+ * @returns {string[]} sleutels "<profielId>::<id>"
+ */
+export function nogOpTeHalen(index, stand, refs) {
+  const gewenst = new Set(refs.map((r) => `${r.profielId}::${r.elementId}`));
+  for (const e of index?.elementen || []) {
+    if (e.source && gewenst.has(`${e.profielId}::${e.source}`) && gewenst.has(`${e.profielId}::${e.target}`)) gewenst.add(`${e.profielId}::${e.id}`);
+  }
+  return [...gewenst].filter((s) => {
+    const i = s.indexOf("::");
+    return !stand?.profielen?.[s.slice(0, i)]?.elements?.[s.slice(i + 2)];
+  });
+}
+
+/**
+ * Wat er verandert als een werkproject van versie `oud` naar `nieuw` van een gebruikt project
+ * gaat, op het niveau van de index: nieuwe, verdwenen en gewijzigde elementen (naam, type of
+ * indexvelden). `inGebruik`: de verdwenen elementen waarnaar het werkproject verwijst.
+ *
+ * @param {UitgaveIndex} oud
+ * @param {UitgaveIndex} nieuw
+ * @param {Set<string>} [gebruikt] - sleutels "<profielId>::<id>" waarnaar het werkproject verwijst
+ */
+export function indexVerschil(oud, nieuw, gebruikt = new Set()) {
+  const sleutel = (e) => `${e.profielId}::${e.id}`;
+  const voor = new Map((oud?.elementen || []).filter((e) => !e.source).map((e) => [sleutel(e), e]));
+  const na = new Map((nieuw?.elementen || []).filter((e) => !e.source).map((e) => [sleutel(e), e]));
+  const nieuwe = [], weg = [], gewijzigd = [];
+  for (const [k, e] of na) if (!voor.has(k)) nieuwe.push(e);
+  for (const [k, e] of voor) {
+    const n = na.get(k);
+    if (!n) { weg.push(e); continue; }
+    const wat = [];
+    if ((n.naam || "") !== (e.naam || "")) wat.push(`naam ${e.naam || "(leeg)"} → ${n.naam || "(leeg)"}`);
+    if (n.elementType !== e.elementType) wat.push(`type ${e.elementType} → ${n.elementType}`);
+    if (JSON.stringify(n.velden || {}) !== JSON.stringify(e.velden || {})) wat.push("indexvelden");
+    if (wat.length) gewijzigd.push({ ...n, wat });
+  }
+  return { nieuwe, weg, gewijzigd, inGebruik: weg.filter((e) => gebruikt.has(sleutel(e))) };
+}
+
+/** De nieuwste versie in een lijst `[{versie}]`, of "". */
+export function nieuwsteVersie(versies) {
+  let h = "";
+  for (const v of versies || []) if (v?.versie && (!h || vergelijkVersie(v.versie, h) > 0)) h = v.versie;
+  return h;
+}
+
+/** Is er een nieuwere versie dan waarop de regel gepind is? Geeft die versie, of null. */
+export function nieuwereVersie(regel, versies) {
+  if (!regel?.versie) return null;
+  const n = nieuwsteVersie(versies);
+  return n && vergelijkVersie(n, regel.versie) > 0 ? n : null;
+}
+
+/** De verwijzingen van het werkproject naar een gebruikt project: "<profielId>::<id>". */
+export function verwijzingenNaar(projectId, standen = []) {
+  const uit = new Set();
+  const voorvoegsel = `@${projectId}::`;
+  const zoek = (w, diepte = 0) => {
+    if (diepte > 12 || w == null) return;
+    if (typeof w === "string") {
+      if (w.startsWith(voorvoegsel)) uit.add(w.slice(voorvoegsel.length));
+      return;
+    }
+    if (typeof w !== "object") return;
+    if (w.projectId === projectId && w.profielId && w.elementId) uit.add(`${w.profielId}::${w.elementId}`);
+    for (const v of Array.isArray(w) ? w : Object.values(w)) zoek(v, diepte + 1);
+  };
+  for (const s of standen) zoek({ e: s.elements, d: s.diagrams });
+  return uit;
+}
+

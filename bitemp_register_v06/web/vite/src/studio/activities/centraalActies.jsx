@@ -12,6 +12,9 @@
  *   openen om te bekijken.
  */
 import { vraagKeuze, vraagNaam, vraagBevestiging, toonMelding } from "../naamDialog.jsx";
+import { modelVersies } from "./projectSync.js";
+import { standUitWerkbestand, uitgaveIndex, nieuwsteVersie } from "../gebruikt/gebruiktProject.js";
+import { getProfieltype } from "../profieltypeRegistry.js";
 import { brengVersieUit, centraleVersies, haalCentraleVersie, maakProjectAan, klantAanpassingen } from "./projectSync.js";
 import { nietTeruggemerged, volgendeOnderhoud, lijnVan } from "../versieGraaf.js";
 import { useVersieGraafStore } from "./VersieGraafDialoog.jsx";
@@ -27,10 +30,7 @@ const fout = (titel, e) => toonMelding({ titel, tekst: e?.message || String(e) }
 export async function brengVersieUitActie({ huidig, verzend, bouwInhoud, zetProject }) {
   let project = huidig();
   const soort = soortVan(project);
-  if (soort === SOORT_MODEL) {
-    toonMelding({ titel: "Versie uitbrengen", tekst: "Alleen een profielen- of weergaveproject brengt versies uit." });
-    return;
-  }
+  if (soort === SOORT_MODEL) return brengModelVersieUit({ huidig, verzend, bouwInhoud, zetProject });
   if (project.serverVersie == null) {
     toonMelding({ titel: "Versie uitbrengen", tekst: "Dit project staat nog niet op de server. Stuur het eerst naar de server (Project → Naar server sturen)." });
     return;
@@ -243,4 +243,75 @@ export async function startOnderhoudActie({ soort, vanaf, openServerProject }) {
     // Bestaat al: open het.
   }
   await openServerProject(id);
+}
+
+/** De indexvelden van een elementtype (M3 `ElementType.indexFields`), via het geregistreerde profiel. */
+function indexFieldsVan(profielId, elementType) {
+  const et = (getProfieltype(profielId)?.descriptor?.elementTypes || []).find((t) => t.id === elementType);
+  return Array.isArray(et?.indexFields) ? et.indexFields : [];
+}
+
+/**
+ * Een versie van een **modelproject** uitbrengen (plan Gebruikte projecten §16, fase 4): voor wie
+ * dit project gebruikt (een bibliotheek, gegevenstypen). De lijn is het id van het project; de
+ * Studio stuurt de index mee (`docs/api/studio-uitgave-index.schema.json`). Uitbrengen mag wie het
+ * project mag beheren.
+ */
+async function brengModelVersieUit({ huidig, verzend, bouwInhoud, zetProject }) {
+  let project = huidig();
+  if (project.serverVersie == null) {
+    toonMelding({ titel: "Versie uitbrengen", tekst: "Dit project staat nog niet op de server. Stuur het eerst naar de server (Project → Naar server sturen)." });
+    return;
+  }
+  let hoogste = "";
+  try {
+    await verzend();
+    hoogste = nieuwsteVersie((await modelVersies(project.id).catch((e) => (e?.status === 404 && !e?.reden ? { versies: [] } : Promise.reject(e))))?.versies);
+  } catch (e) {
+    fout("Versie uitbrengen", e);
+    return;
+  }
+  project = huidig();
+  const v = volgendeVersies(hoogste);
+  const versie = await vraagKeuze({
+    titel: `Versie uitbrengen: ${project.naam}`,
+    label: hoogste
+      ? `Laatst uitgebracht: ${hoogste}. Wie dit project gebruikt, blijft op zijn versie tot hij zelf bijwerkt. Nieuwe versie:`
+      : "Nog niets uitgebracht. Een uitgebrachte versie kunnen andere projecten gebruiken en vastpinnen. Eerste versie:",
+    opties: hoogste
+      ? [
+          { waarde: v.minor, label: `${v.minor} — minor: nieuwe elementen of velden` },
+          { waarde: v.patch, label: `${v.patch} — patch: een correctie` },
+          { waarde: v.major, label: `${v.major} — major: iets verdwijnt of verandert van betekenis` },
+        ]
+      : [
+          { waarde: "1.0.0", label: "1.0.0 — de eerste versie" },
+          { waarde: "0.1.0", label: "0.1.0 — de eerste versie, nog niet stabiel" },
+        ],
+  });
+  if (!versie) return;
+  const notitie = await vraagNaam({ titel: `Versie ${versie}`, label: "Wat is er veranderd? (komt bij de versie te staan)", meerregelig: true, leegToegestaan: true, bevestig: "Volgende" });
+  if (notitie == null) return;
+  const ok = await vraagBevestiging({
+    titel: `Versie ${versie} uitbrengen?`,
+    tekst: `De huidige stand van "${project.naam}" wordt versie ${versie}. Een uitgebrachte versie is onveranderlijk; wie haar gebruikt, krijgt een melding als er een nieuwere is.`,
+    bevestig: "Breng uit",
+  });
+  if (!ok) return;
+  try {
+    const inhoud = bouwInhoud();
+    const index = uitgaveIndex(standUitWerkbestand(inhoud), { lijn: project.id, versie, indexFields: indexFieldsVan });
+    await brengVersieUit(project.id, { versie, inhoud, totVolgnummer: huidig().laatsteVolgnummer || 0, notitie, index });
+    toonMelding({ titel: "Versie uitgebracht", tekst: `${project.naam} ${versie} staat op de server. Andere projecten kunnen haar gebruiken via Project → Gebruikte projecten… → Een uitgebrachte versie gebruiken.` });
+  } catch (e) {
+    if (e?.reden === "achterstand") {
+      toonMelding({ titel: "Versie uitbrengen", tekst: "Op de server staan wijzigingen die hier nog niet zijn. Haal ze eerst binnen (Project → Nu verversen) en probeer het opnieuw." });
+      return;
+    }
+    if (e?.status === 404 && !e?.reden) {
+      toonMelding({ titel: "Versie uitbrengen", tekst: "De API achter deze Studio kan nog geen versie van een modelproject uitbrengen (fase 4 van Gebruikte projecten staat nog niet op de server)." });
+      return;
+    }
+    fout("Versie uitbrengen mislukt", e);
+  }
 }

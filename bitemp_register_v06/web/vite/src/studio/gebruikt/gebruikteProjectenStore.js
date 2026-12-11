@@ -13,7 +13,7 @@
  * server levert de index later los, per uitgebrachte versie (plan §7, fase 4).
  */
 import { create } from "zustand";
-import { standUitWerkbestand, maakIndex } from "./gebruiktProject.js";
+import { standUitWerkbestand, maakIndex, standUitIndex, indexAlsLijst, metElementen, nogOpTeHalen } from "./gebruiktProject.js";
 
 /**
  * @typedef {Object} GeladenProject
@@ -24,6 +24,9 @@ import { standUitWerkbestand, maakIndex } from "./gebruiktProject.js";
  * @property {ReturnType<typeof maakIndex>} [index]
  * @property {string} [fout]
  * @property {number} [geladenOp]
+ * @property {string} [versie] - gepind (fase 4): de uitgebrachte versie
+ * @property {string} [lijn]
+ * @property {import("./gebruiktProject.js").UitgaveIndex} [uitgave] - de volledige index van de uitgave
  */
 
 export const useGebruikteProjecten = create((set) => ({
@@ -99,14 +102,70 @@ export function zetGebruiktUitBestand(werkbestand) {
   return zetGeladen(standUitWerkbestand(werkbestand, []));
 }
 
+// ── Fase 4: een gepinde, uitgebrachte versie (plan §16) ──────────────────────────────────────
+
+/** Elementen die al gevraagd zijn (per project), zodat een tweede vraag niet nog eens ophaalt. */
+const _bezig = new Map();
+
+/**
+ * Laad een gepinde versie: alleen de index. Elementen komen erbij met `vraagElementen`.
+ * @param {{id: string, naam: string, lijn: string, versie: string}} regel
+ * @param {{modelIndex: (lijn: string, versie: string) => Promise<any>}} api
+ */
+export async function laadGepind(regel, { modelIndex }) {
+  const st = useGebruikteProjecten.getState();
+  st.zet({ id: regel.id, naam: regel.naam, status: "laden", lijn: regel.lijn, versie: regel.versie });
+  try {
+    const index = await modelIndex(regel.lijn, regel.versie);
+    if (!index || index.formaat !== 1) throw new Error(`De index van ${regel.naam} ${regel.versie} heeft een onbekende vorm (formaat ${index?.formaat ?? "?"}); werk de Studio bij.`);
+    const stand = standUitIndex(index, regel.id);
+    useGebruikteProjecten.getState().zet({ id: regel.id, naam: index.naam || regel.naam, status: "geladen", stand, index: indexAlsLijst(index), uitgave: index, lijn: regel.lijn, versie: regel.versie, geladenOp: Date.now() });
+    return stand;
+  } catch (e) {
+    useGebruikteProjecten.getState().zet({ id: regel.id, naam: regel.naam, status: "fout", fout: String(/** @type {any} */ (e)?.message || e), lijn: regel.lijn, versie: regel.versie });
+    throw e;
+  }
+}
+
+/**
+ * Zorg dat deze elementen van een gepind project geladen zijn (plus de relaties tussen hen uit de
+ * index). Een project dat in zijn geheel geladen is (laatste stand) heeft niets nodig. Gooit niet;
+ * een fout blijft bij het project staan.
+ * @param {string} projectId
+ * @param {{profielId: string, elementId: string}[]} refs
+ * @param {{modelElementen: (lijn: string, versie: string, ids: string[]) => Promise<Record<string, any>>}} api
+ */
+export async function vraagElementen(projectId, refs, { modelElementen }) {
+  const p = useGebruikteProjecten.getState().projecten[projectId];
+  if (p?.status !== "geladen" || !p.uitgave || !refs?.length) return;
+  const ids = nogOpTeHalen(p.uitgave, p.stand, refs).filter((s) => !_bezig.get(projectId)?.has(s));
+  if (!ids.length) return;
+  const bezig = _bezig.get(projectId) || new Set();
+  ids.forEach((s) => bezig.add(s));
+  _bezig.set(projectId, bezig);
+  try {
+    const elementen = await modelElementen(p.lijn, p.versie, ids);
+    const nu = useGebruikteProjecten.getState().projecten[projectId];
+    if (nu?.status === "geladen" && nu.versie === p.versie) useGebruikteProjecten.getState().zet({ ...nu, stand: metElementen(nu.stand, elementen) });
+  } catch (e) {
+    const nu = useGebruikteProjecten.getState().projecten[projectId];
+    if (nu) useGebruikteProjecten.getState().zet({ ...nu, fout: `Elementen niet op te halen: ${String(/** @type {any} */ (e)?.message || e)}` });
+  } finally {
+    ids.forEach((s) => bezig.delete(s));
+  }
+}
+
 /**
  * Breng de geladen projecten in lijn met de regels van het werkproject: wat niet meer gebruikt
  * wordt gaat weg, wat nog niet geladen is wordt geladen (van de server), en een project uit een
  * bestand dat hier niet geladen is heet `ontbreekt`. Fouten bij het laden blijven per project
  * staan (status `fout`); deze functie gooit niet.
  *
+ * Een gepinde regel (met `versie`) laadt de index van die uitgave (fase 4); een andere versie dan
+ * die geladen is, laadt opnieuw.
+ *
  * @param {Record<string, import("./gebruiktProject.js").GebruiktRegel>} regels
- * @param {{haalProject: (id: string) => Promise<any>, haalOps: (id: string, vanaf?: number, limiet?: number) => Promise<any>}} api
+ * @param {{haalProject: (id: string) => Promise<any>, haalOps: (id: string, vanaf?: number, limiet?: number) => Promise<any>, modelIndex?: (lijn: string, versie: string) => Promise<any>}} api
  * @returns {Promise<void>}
  */
 export async function synchroniseerGebruikt(regels, api) {
@@ -115,6 +174,11 @@ export async function synchroniseerGebruikt(regels, api) {
   const werk = [];
   for (const regel of Object.values(regels || {})) {
     const nu = useGebruikteProjecten.getState().projecten[regel.id];
+    if (regel.versie && !regel.concept) {
+      if (nu && (nu.status === "geladen" || nu.status === "laden") && nu.versie === regel.versie) continue;
+      if (api.modelIndex) werk.push(laadGepind(/** @type {any} */ (regel), { modelIndex: api.modelIndex }).catch(() => {}));
+      continue;
+    }
     if (nu && (nu.status === "geladen" || nu.status === "laden")) continue;
     if (regel.bron === "bestand") {
       if (!nu) useGebruikteProjecten.getState().zet({ id: regel.id, naam: regel.naam, status: "ontbreekt" });

@@ -10,6 +10,7 @@
 import React from "react";
 import { useGebruikteProjecten } from "./gebruikteProjectenStore.js";
 import { beschrijfRegel } from "./gebruiktProject.js";
+import { nieuwereVersieVan } from "./gebruiktActies.js";
 import { getProfieltype } from "../profieltypeRegistry.js";
 import { ELEMENT_REF_MIME } from "../../diagramcore/canvas/externDrop.js";
 import { verwijzingTekst } from "../../diagramcore/model/projectVerwijzing.js";
@@ -122,6 +123,12 @@ export function GebruikteProjectenSectie({ regels, onBeheer }) {
               title={`${beschrijfRegel(regel)} — alleen-lezen${p?.fout ? `. ${p.fout}` : ""}`}
             >
               <span className="studio-project__caret">{klaar ? (isOpen ? "▾" : "▸") : "·"}</span> 🔒 {regel.naam}
+              {regel.versie && !regel.concept && <span style={{ opacity: 0.7, fontWeight: 400 }} data-testid="gebruikt-versie"> {regel.versie}</span>}
+              {nieuwereVersieVan(regel.id) && (
+                <span style={{ fontWeight: 400, color: "var(--s-accent, #2563eb)" }} data-testid="gebruikt-nieuwer" title="Er is een nieuwere versie; bijwerken via ⋯">
+                  {" "}↑ {nieuwereVersieVan(regel.id)}
+                </span>
+              )}
               {!klaar && <span style={{ opacity: 0.6, fontWeight: 400 }}> ({STATUS[p?.status] || "niet geladen"})</span>}
             </Rij>
             {klaar && isOpen && <Inhoud project={p} mapId={null} diepte={1} open={open} wissel={wissel} />}

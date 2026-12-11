@@ -1,6 +1,6 @@
 # Gebruikte projecten: verwijzen naar een ander project, en projecten naast elkaar
 
-10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **fase 0 t/m 2 gebouwd (10-12) en fase 3 in de Studio (11-12), zie §15; de rest is plan.** Raakt de
+10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **fase 0 t/m 3 live in studio 0.62.0; fase 4 aan de Studio-kant gebouwd (11-12), de server nog niet (§16, §17).** Raakt de
 onderdeelbibliotheek van Schakeling (ONDERDEELBIEB, M2-ELECTRONICA), het canonieke model met
 gegevenstypen en basisdomeinen (BACKEND, FUNDAMENT), de render-API en de MCP.
 
@@ -300,3 +300,127 @@ diagram en een relatie tekenen).
 - **Takken en samenvoegen** nemen `structuur.gebruikt` nog niet mee (fase 7): na het
   samenvoegen van een tak moet een daar toegevoegd gebruikt project opnieuw worden toegevoegd.
 - Een diagram van een gebruikt project **openen** kan niet (fase 6).
+
+## 16. Fase 4: versies en pinnen (bevindingen BACKEND 11-12, voorstel)
+
+Mark 11-12: "zodat je ongestoord kunt doorontwikkelen, maar als gebruiker ook ongestoord nog niet
+mee kunt gaan, net als bij software en API's." BACKEND las main 5b472bc4 (`studio_centraal.go`,
+`studio_versiegraaf.go`, `studio_project_toegang.go`, `studio_project_uitgave.go`); niets gebouwd.
+
+**Wat er in de weg zit.** `studio_project_uitgaven` heeft als sleutel (soort, versie): één
+versielijn per soort, dus twee bibliotheken kunnen niet allebei 1.0.0 hebben (`ander_project` is
+daar een gevolg van). Uitbrengen accepteert alleen soort profielen/weergaven en vraagt de globale
+rol beheerder. En iedere ingelogde gebruiker mag elke uitgave lezen: voor profielen en weergaven
+klopt dat, voor een eigen bibliotheek lekt een privéproject via zijn uitgaven.
+
+**Voorstel BACKEND.**
+
+1. **Een lijn per bibliotheek.** Kolom `lijn` op `studio_project_uitgaven` (voor soort `model` het
+   id van het hoofdproject, anders leeg) en de sleutel (soort, lijn, versie). De versiegraaf
+   (hoofdlijn, onderhoud, terugmergen) geldt per lijn. Uitbrengen mag wie het project mag
+   **beheren** (projectrecht), niet alleen de beheerder van de server.
+2. **Index en elementen op id.** Eén JSONB-waarde per uitgave is te groot om er één element uit
+   te lezen (Postgres pakt de hele waarde uit). Bij het uitbrengen vult de server in dezelfde
+   transactie een kindtabel: per element (lijn, versie, profiel, id, naam, type, ouder,
+   indexvelden, inhoud). Twee leesroutes: de index (lichte kolommen) en elementen op id, beide
+   met ETag `lijn@versie` en `Cache-Control: immutable`. **De Studio levert de index mee** bij het
+   uitbrengen (zij kent de descriptors; Go niet); de server controleert alleen dat elk id in de
+   inhoud bestaat.
+3. **Leesrecht.** Een uitgave van soort `model` is leesbaar voor wie het **bronproject** mag
+   lezen (bestaande projecttoegang). Niet "wie A leest, mag versie X van B lezen": dan bepaalt wie
+   A bewerkt wie B leest. Open: tegen welke toegang een uitgave toetst als het project weg is
+   (voorstel: eigenaar en toegangsrijen meeschrijven bij het uitbrengen).
+4. **Over instanties heen: lezen** kan via de spiegel (CENTRAAL_URL + leestoken), per instantie:
+   de eigenaar geeft op de centrale een toegangsrij `*@<instantie>`. **Samenvoegen van
+   toevoegingen op een andere instantie bestaat nog niet**: de "voorstellen aan de centrale" uit
+   het sidecar-plan §8 zijn niet gebouwd. Nodig: een voorstel-endpoint (delta + basisversie +
+   instantiebewijs), opslag, en een voorstel omzetten in een tak van het hoofdproject zodat de
+   eigenaar het bestaande samenvoegen en uitbrengen gebruikt (delta-vorm van `klantDelta.js`).
+   Advies: eerst toevoegen alleen op de instantie van de eigenaar; voorstellen daarna, met een
+   eigen ontwerp.
+5. **Schemawijziging: ja**, vanzelf bij de opstart (kolom `lijn`, nieuwe sleutel, kindtabel).
+   Geen rebuild, geen `.env`. Omvang backend: enkele dagen; voorstellen over instanties: een week
+   of meer.
+6. **Gegevenstypen (fase 5):** de server moet een pin zelf kunnen oplossen bij een rebuild, ook
+   op een devloop die van de centrale leest. Dus de volledige inhoud per uitgave blijft bewaard, en
+   de pin in `structuur.gebruikt` is leesbaar zonder de Studio.
+
+**De koppeling Studio ↔ server (voorstel OMNIUM-UI, af te stemmen met BACKEND).**
+
+- Uitbrengen: `POST /api/studio/projecten/:id/uitbrengen {versie, inhoud, totVolgnummer, notitie,
+  ouders?, index}`. Een project zonder soort (een model) brengt uit op de lijn `:id`.
+- Versies: `GET /api/studio/centraal/model/:lijn` → `{lijn, naam, versies: [{versie, ouders,
+  notitie, uitgebracht}]}`.
+- Index: `GET /api/studio/centraal/model/:lijn/:versie/index` → `{lijn, versie, naam, mappen,
+  elementen: [{profielId, id, naam, elementType, mapId, source?, target?, velden?}], diagrammen:
+  [{profielId, id, naam, mapId}]}`. Relaties staan erin met `source`/`target`, zodat het canvas
+  relaties binnen het gebruikte project kan tekenen (fase 3).
+- Elementen: `POST /api/studio/centraal/model/:lijn/:versie/elementen {ids: ["<profielId>::<id>", …]}`
+  → `{elementen: {"<profielId>::<id>": element}}`; onbekende ids ontbreken; hooguit 500 ids per
+  verzoek (anders 400 met de grens). POST omdat een lijst ids in een URL te lang wordt.
+- De regel in `structuur.gebruikt` van een gepind project: `{id, naam, lijn, versie, bron:
+  "centraal"}`; zonder `versie` (of met `concept: true`) volgt hij de laatste stand zoals in
+  fase 1.
+- **Indexvelden**: een elementtype wijst ze aan met een nieuwe M3-eigenschap
+  `ElementType.indexVelden` (sleutels uit `data`), bv. de versie van een onderdeeldefinitie.
+
+**Afgestemd met BACKEND (11-12):**
+
+- De index heeft een formaatversie (`"formaat": 1`) en een JSON-schema in de repo
+  (`docs/api/studio-uitgave-index.schema.json`, geschreven door de Studio-kant; Go toetst er bij
+  het uitbrengen tegen). De server bewaart de index als **één JSON per uitgave**, zoals de Studio
+  hem levert; de kindtabel per element is er alleen voor het ophalen op id, met de inhoud uit het
+  werkbestand. Elk id in de index moet in de inhoud bestaan (anders 400).
+- `lijn` is een vast id: bij de eerste uitgave het id van het project; het hoofdproject legt de
+  server apart vast, zodat de beheerder een ander hoofdproject kan aanwijzen als het eerste
+  verdwijnt. De pin `{id, naam, lijn, versie, bron: "centraal"}` blijft gelijk.
+- ETag `lijn@versie` en `Cache-Control: immutable` op de indexroute; de versielijst groeit, dus
+  daar een ETag op de hoogste versie.
+- **Een spiegel geeft een versie per instantie, niet per gebruiker.** De spiegel haalt de
+  volledige uitgave één keer bij de centrale en bouwt de element-rijen zelf. Op een spiegel bestaat
+  het bronproject niet, dus daar toetst hij geen projecttoegang: hij kreeg de versie omdat de
+  centrale haar aan zijn instantie gaf (toegangsrij `*@<instantie>`), en geeft haar aan al zijn
+  ingelogde gebruikers.
+
+**Besluiten Mark (11-12):** akkoord met (1) de schemawijziging en een versielijn per bibliotheek,
+(2) uitbrengen door wie het project mag beheren en lezen via het bronproject, (3) na verwijderen
+van het bronproject toetst een uitgave tegen de toegang die bij het uitbrengen is vastgelegd
+(eigenaar en toegangsrijen), (4) eerst toevoegen alleen bij de eigenaar; voorstellen van een
+andere instantie later, met een eigen ontwerp. **BACKEND mag de server-kant bouwen.** Nog open:
+of een werkproject ooit "versie X plus eigen toevoegingen" mag gebruiken.
+
+*Oorspronkelijk open voor Mark:* wie een uitgave mag lezen nadat het bronproject is verwijderd; akkoord met de schemawijziging en de lijn per bibliotheek; uitbrengen door de
+eigenaar van het project; leesrecht via het bronproject; volgorde (eerst toevoegen alleen bij de
+eigenaar, voorstellen over instanties later met een eigen ontwerp); en of een werkproject ooit
+"versie X plus eigen toevoegingen" mag gebruiken (een klantaanpassing op een bibliotheek).
+
+## 17. Stand fase 4 aan de Studio-kant (gebouwd 11-12)
+
+Gebouwd tegen de afgesproken koppeling (§16); **de server heeft de routes nog niet**. Tegen de
+huidige API geeft *Versie uitbrengen* voor een modelproject een melding dat de API het nog niet
+kan, en *Een uitgebrachte versie gebruiken* meldt dat er geen versie is.
+
+- **Uitbrengen van een modelproject**: *Project → Versie uitbrengen (voor wie dit project
+  gebruikt)…* (`centraalActies.jsx`, `brengModelVersieUit`). Versievoorstel, notitie, bevestiging;
+  de Studio stuurt de index mee (`uitgaveIndex` in `gebruikt/gebruiktProject.js`, schema
+  `docs/api/studio-uitgave-index.schema.json`, `"formaat": 1`).
+- **Indexvelden**: M3 `ElementType.indexFields` (M3-profiel 1.10.0), sleutels uit `data` die in de
+  index komen; voor ONDERDEELBIEB: de versie van een onderdeeldefinitie.
+- **Een uitgebrachte versie gebruiken**: *Project → Gebruikte projecten… → Een uitgebrachte versie
+  gebruiken (gepind)…*: project, dan versie. De regel is `{id, naam, lijn, versie, bron:
+  "centraal"}`. Alleen de **index** komt binnen (`laadGepind`); de boom en de kiezer van een
+  element-verwijzing lezen uit de index. Een **element** komt pas binnen als het nodig is
+  (`vraagElementen`: op het diagram gesleept, op een diagram getoond, of opgelost in een
+  eigenschap), samen met de relaties ertussen, in verzoeken van hooguit 500.
+- **Nieuwere versie**: de boom toont de versie en, als er een nieuwere is, `↑ <versie>`.
+  *Bijwerken* (of *Andere versie kiezen*) toont eerst een overzicht op basis van de twee indexen:
+  nieuw, gewijzigd (naam, type, indexvelden), verdwenen, en welke verdwenen elementen het
+  werkproject gebruikt (`indexVerschil`, `verwijzingenNaar`). Pas na bevestigen verandert de
+  pin.
+- Tests: `gebruikt/uitgave.test.js` (index, schema, laden op verzoek, verschil, versies), e2e
+  `107-studio-gebruikte-projecten.spec.js` (derde test, tegen een nagebootste server).
+
+**Nog niet:** geen cache in IndexedDB (elk openen haalt de index opnieuw; de server geeft wel
+`immutable`); geen grens of melding bij een heel grote index; de server-kant (BACKEND, wacht op
+Marks woord); voorstellen van een andere instantie (eigen ontwerp).
+

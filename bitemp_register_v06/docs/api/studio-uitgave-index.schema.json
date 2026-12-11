@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnium-ide.nl/schema/studio-uitgave-index/1",
+  "title": "Index van een uitgebrachte versie van een modelproject",
+  "description": "De Studio maakt deze index bij het uitbrengen van een modelproject (een bibliotheek, gegevenstypen) en stuurt hem mee in POST /api/studio/projecten/:id/uitbrengen. De server bewaart hem ongewijzigd en geeft hem terug via GET /api/studio/centraal/model/:lijn/:versie/index. Een werkproject dat het project gebruikt, leest eerst alleen deze index en haalt elementen pas op als het ze nodig heeft. Gemaakt door web/vite/src/studio/gebruikt/gebruiktProject.js (uitgaveIndex). Plan: docs/plans/2026-12-10 Gebruikte projecten, paragraaf 16.",
+  "type": "object",
+  "required": ["formaat", "lijn", "versie", "naam", "mappen", "elementen", "diagrammen"],
+  "properties": {
+    "formaat": { "const": 1, "description": "Formaatversie van deze index." },
+    "lijn": { "type": "string", "minLength": 1, "description": "De versielijn: bij de eerste uitgave het id van het project." },
+    "versie": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "naam": { "type": "string", "description": "De naam van het project bij het uitbrengen." },
+    "mappen": {
+      "type": "object",
+      "description": "De mappen van de projectboom, map-id → map.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "naam"],
+        "properties": {
+          "id": { "type": "string" },
+          "naam": { "type": "string" },
+          "ouderId": { "type": ["string", "null"] },
+          "volgorde": { "type": "number" }
+        }
+      }
+    },
+    "elementen": {
+      "type": "array",
+      "description": "Alle elementen van het project, ook relaties (met source en target).",
+      "items": {
+        "type": "object",
+        "required": ["profielId", "id", "naam", "elementType", "mapId"],
+        "properties": {
+          "profielId": { "type": "string", "pattern": "^[\\w-]+$", "description": "De taal (profiel-id); bevat geen dubbele punt." },
+          "id": { "type": "string", "minLength": 1 },
+          "naam": { "type": "string" },
+          "elementType": { "type": "string", "minLength": 1 },
+          "mapId": { "type": ["string", "null"], "description": "De map waarin het element hangt, of null." },
+          "source": { "type": "string", "description": "Alleen bij een relatie: het id van de bron (in hetzelfde profiel)." },
+          "target": { "type": "string", "description": "Alleen bij een relatie: het id van het doel." },
+          "velden": { "type": "object", "description": "Waarden uit data die het elementtype aanwijst (M3 ElementType.indexFields)." }
+        },
+        "dependentRequired": { "source": ["target"], "target": ["source"] }
+      }
+    },
+    "diagrammen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["profielId", "id", "naam", "mapId"],
+        "properties": {
+          "profielId": { "type": "string", "pattern": "^[\\w-]+$" },
+          "id": { "type": "string", "minLength": 1 },
+          "naam": { "type": "string" },
+          "mapId": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

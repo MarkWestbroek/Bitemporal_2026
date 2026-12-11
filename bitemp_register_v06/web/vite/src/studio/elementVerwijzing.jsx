@@ -26,6 +26,7 @@ import { getDiagramType } from "../diagramcore/types/typeRegistry.js";
 import { veldenVanElement } from "./traceNaarGegeven.js";
 import { standVan, isWerkproject } from "./projectContext.js";
 import { useGebruikteProjecten } from "./gebruikt/gebruikteProjectenStore.js";
+import { haalGebruikteElementen } from "./gebruikt/gebruiktActies.js";
 
 /**
  * Zoek het element van een verwijzing op, in het werkproject of (met `projectId`) in een gebruikt
@@ -38,6 +39,9 @@ export function resolveerElementRef(ref) {
   const profiel = getProfieltype(ref.profielId);
   const stand = profiel ? standVan(ref.projectId || null, ref.profielId) : null;
   const element = stand?.elements?.[ref.elementId] || null;
+  // Een gepinde versie (fase 4) heeft alleen een index: vraag het element op; de weergave volgt
+  // zodra het binnen is.
+  if (profiel && !element && stand?.alleenLezen && ref.projectId) haalGebruikteElementen(ref.projectId, [{ profielId: ref.profielId, elementId: ref.elementId }]);
   if (!profiel || !element) return null;
   return { profiel, element, label: element.naam || element.id, elements: stand.elements, alleenLezen: stand.alleenLezen, projectNaam: stand.projectNaam };
 }
@@ -98,7 +102,14 @@ function ElementVerwijzingEditor({ regel, waarde, onChange }) {
   const geladen = useGebruikteProjecten((s) => s.projecten);
   const gebruikt = Object.values(geladen).filter((p) => p.status === "geladen" && p.stand);
   const projectId = isWerkproject(ref.projectId) ? "" : ref.projectId;
-  const elementenVan = (pid) => standVan(projectId || null, pid)?.elements || null;
+  // Van een gebruikt project kiest de kiezer uit de index (naam en type volstaan; een gepinde
+  // versie heeft de elementen zelf nog niet binnen).
+  const indexVan = (pid) => {
+    const p = projectId ? geladen[projectId] : null;
+    if (!p?.index) return null;
+    return Object.fromEntries(p.index.filter((e) => e.profielId === pid).map((e) => [e.id, { id: e.id, naam: e.naam, elementType: e.elementType }]));
+  };
+  const elementenVan = (pid) => (projectId ? indexVan(pid) : standVan(null, pid)?.elements || null);
   const pastType = (profiel, el) => {
     const t = getTypeVan(profiel, el);
     return !t?.isConnector && !el.source && (!regel.elementTypes || regel.elementTypes.includes(el.elementType)) && (!regel.aard || t?.aard === regel.aard);

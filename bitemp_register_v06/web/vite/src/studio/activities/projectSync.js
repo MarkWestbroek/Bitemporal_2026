@@ -321,11 +321,39 @@ export const samenvoegenMetMain = (id, { ookBuitenMap = false, keuze = null } = 
  * is het werkbestand, `totVolgnummer` het laatste volgnummer dat het bevat. → 201 de uitgave. 409
  * met `reden` achterstand | versie_niet_hoger | ander_project | spiegel.
  */
-export const brengVersieUit = (id, { versie, inhoud, totVolgnummer, notitie = "", ouders = null }) =>
+export const brengVersieUit = (id, { versie, inhoud, totVolgnummer, notitie = "", ouders = null, index = null }) =>
   roep(`/api/studio/projecten/${encodeURIComponent(id)}/uitbrengen`, {
     methode: "POST",
-    body: { versie, inhoud, totVolgnummer, notitie, ...(ouders?.length ? { ouders } : {}) },
+    // `index`: bij een modelproject (fase 4 van Gebruikte projecten) de index van de uitgave.
+    body: { versie, inhoud, totVolgnummer, notitie, ...(ouders?.length ? { ouders } : {}), ...(index ? { index } : {}) },
   });
+
+// ── Uitgebrachte versies van een modelproject (plan Gebruikte projecten §16, afgestemd met
+// BACKEND 11-12). Een lijn is een vast id (bij de eerste uitgave het id van het project). ──
+
+const modelPad = (lijn, versie = null) => `/api/studio/centraal/model/${encodeURIComponent(lijn)}${versie ? `/${encodeURIComponent(versie)}` : ""}`;
+
+/** De versies van een lijn: `{lijn, naam, versies: [{versie, ouders, notitie, uitgebracht}]}`. 404 = geen lijn of geen leesrecht. */
+export const modelVersies = (lijn) => nieuweRoute(modelPad(lijn), "uitgebrachte versies van een project");
+
+/** De index van een uitgebrachte versie (`docs/api/studio-uitgave-index.schema.json`). */
+export const modelIndex = (lijn, versie) => roep(`${modelPad(lijn, versie)}/index`);
+
+/** Hooguit zoveel ids per verzoek om elementen (afspraak met BACKEND). */
+export const MAX_IDS_PER_VERZOEK = 500;
+
+/**
+ * Elementen op id uit een uitgebrachte versie: `ids` als "<profielId>::<id>". Splitst in
+ * verzoeken van hooguit 500. → `{"<profielId>::<id>": element}`; onbekende ids ontbreken.
+ */
+export async function modelElementen(lijn, versie, ids) {
+  const uit = {};
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_VERZOEK) {
+    const r = await roep(`${modelPad(lijn, versie)}/elementen`, { methode: "POST", body: { ids: ids.slice(i, i + MAX_IDS_PER_VERZOEK) } });
+    Object.assign(uit, r?.elementen || {});
+  }
+  return uit;
+}
 
 /**
  * Een 404 op een route die de API pas sinds kort heeft: de API is ouder dan deze Studio. Een
