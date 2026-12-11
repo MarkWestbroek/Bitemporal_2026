@@ -1,0 +1,187 @@
+# Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan, 2026-12-11)
+
+Aanleiding: Mark (11-12, sessie M2-ELECTRONICA). Na het profiel Schakeling en de KiCad-rondreis:
+"De combi van schakelingen tekenen, en ze ook kunnen simuleren is natuurlijk sterk." En
+daarna: "gemengde simulaties zijn natuurlijk waar ik heen wilde: de combi van Teensy software en
+hardware simuleren." Het voorbeeld is MusicBrain, Marks eigen synthesizer: een Teensy met
+firmware in C++, kaarten met DAC's, en een analoog filter (VCF).
+
+Dit plan legt vast hoe dat moet aanvoelen, wat al bewezen is, en in welke stappen we het bouwen.
+Besloten is alleen wat in §1 als besloten staat; de rest is voorstel.
+
+Verwant: `2026-11-12 Simulatie van BPMN en DMN met cm-objecten (ontwerp).md` (het bestaande
+simulatieraamwerk: scenario's als model, stappen, spoor), `2026-10-13 Sequence — volgorde in het
+model, layout erbovenop (plan).md`, `2026-12-06 Repo modeller — een Omnium-project afleiden uit een
+repo (plan).md`, `2026-12-09 Elektronische schakeling als M2 — profiel en KiCad-lezer (plan).md`.
+
+## 1. Besluiten en uitgangspunten van Mark (11-12)
+
+| # | Uitgangspunt |
+|---|---|
+| 1 | **In wezen een sequence-simulatie.** Het scenario is input (script of plaatje); je drilt door naar de realiserende componenten, zo grof of zo fijn als het model gaat. |
+| 2 | **Waar het model ophoudt, draait het echte werk:** software als WASM, hardware via SPICE (lokaal of de MCP van een simulatiedienst). |
+| 3 | **Het project dat de software maakt, levert de WASM-artefacten.** Het component in het model verwijst ernaar (gepind op een versie). Omnium compileert niet. |
+| 4 | **De structuur van de code is model.** Niet elke letter, wel de structuur (klassen, pakketten, componenten) als UML; dat is de kracht van de tool. Een aparte sessie bekijkt hoe C++ in puur-uml past en wat er mist (§8). |
+| 5 | **Kleine use cases als kapstok voor testscenario's.** Bv. *Kies patch* en *Speel en bedien patch*; de laatste met twee parallelle stromen (noten en controls). Hoe die bediend worden, laat de use case open; een scenario vult het concreet in. |
+| 6 | Niet realtime, maar ook geen uren rekenen. |
+
+## 2. Hoe het voelt
+
+1. Je kiest een **scenario** onder een use case: een sequentiediagram (of een script in dezelfde
+   termen) met berichten tussen de deelnemers: gebruiker, editor, firmware, kaarten.
+2. Je start de simulatie. Elke **levenslijn** wordt uitgevoerd op het fijnste niveau dat er is:
+   - heeft hij in het model een uitwerking (een eigen sequentiediagram, een toestandsmachine,
+     een activiteit, een BPMN-proces), dan simuleert Omnium die uitwerking: **doordrillen**;
+   - is hij software zonder verdere uitwerking, dan draait de **WASM-module** waarnaar het
+     component verwijst;
+   - is hij hardware, dan rekent **SPICE** het schema door (profiel Schakeling → netlijst).
+3. Je ziet het spoor in het sequentiediagram (berichten met tijd), de stuurspanningen als
+   grafiek, en hoort de audio. Klik op een levenslijn en je ziet wat er binnen gebeurde, op het
+   niveau waarop het gesimuleerd is.
+
+Grof of fijn is dus een keuze per levenslijn, niet per simulatie: dezelfde firmware kan in één
+scenario een zwarte doos zijn (WASM) en in een ander tot op de module uitgewerkt.
+
+## 3. Wat al bewezen is (proef 11-12)
+
+Ruwe keten, met scripts buiten de repo (de inhoud is van MusicBrain):
+
+| Stap | Hoe | Uitkomst |
+|---|---|---|
+| Scenario | tekstbestand: vier noten (gates), knopbewegingen | — |
+| Firmware | de echte envelope (`Ahdsr`) uit de firmware-core, met clang op de pc gebouwd, 1 kHz | DAC-codes per tick |
+| Grens | DAC-codering (16 bit ±10 V; 12 bit 0–3,3 V) terug naar volt | tijdreeks als PWL-bron |
+| Hardware | het Omnium-model van één filterstem → netlijst; de filterchip als gedragsmodel uit de datasheet | via de MCP van Circuit Studio doorgerekend |
+| Audio | 3 s, 48 kHz | bij elke noot een sprong in helderheid en verval met de envelope |
+
+Lessen:
+- **Het model is de netlijst.** Uit het profiel Schakeling komt zonder extra werk een geldige
+  SPICE-netlijst; alleen de onderdelen hebben een simulatiemodel nodig.
+- **De moeilijkste post zijn de modellen** van chips die niet in een standaardbibliotheek staan.
+  Een gedragsmodel uit de datasheet (cellen, versterkingen, grenzen) volstaat voor een eerste
+  geluid; ijken tegen de datasheet blijft nodig.
+- **Software en hardware lopen hier één kant op.** De firmware rekent stuurspanningen, de hardware
+  luistert alleen. Daardoor kan het in twee passen (eerst de firmware, dan de hardware) en rekent
+  het in seconden. Meldt de hardware iets terug (ADC, comparator), dan moeten ze stap voor stap
+  samen lopen (§5.3).
+- **Circuit Studio** (dienst, MCP): knopautomatisering houdt één segment per knop aan; een
+  PWL-bron in de netlijst werkt wel. Veel meetpunten op een lange render overschrijden de
+  rekenlimiet van de dienst.
+
+## 4. De lagen
+
+| Laag | Profiel / bron | Uitvoering |
+|---|---|---|
+| Use case, scenario | use case, sequence (bestaand) | de simulatie loopt het scenario af |
+| Uitwerking in het model | sequence, toestandsmachine, activiteit, BPMN | het bestaande simulatieraamwerk |
+| Software zonder uitwerking | component met verwijzing naar een WASM-artefact | WASM in de browser (Web Worker) |
+| Grens software → hardware | chipmodel bij de onderdeeldefinitie (§5.2) | bericht ↔ spanning |
+| Hardware | Schakeling → SPICE-netlijst (M2 → M2) | ngspice in de browser, of een dienst via MCP |
+
+De structuur van de software (klassen, pakketten) staat als UML in het project, afgeleid uit de
+code bij **dezelfde versie** als het WASM-artefact (§5.1). Model en gedrag horen dan bij elkaar.
+
+## 5. Ontwerp
+
+### 5.1 Het component en zijn WASM-artefact
+
+- In het model: een component (bv. *Firmware*) met **poorten** (MIDI in, controls uit de editor,
+  bus naar de kaarten) en een verwijzing naar het artefact: repo, **versie (commit of tag)** en
+  pad van het `.wasm`-bestand. Pinnen zoals bij gebruikte projecten.
+- Het artefact komt van het bouwende project (CI of een bouwscript daar), niet van Omnium.
+  Compileren is nodig: C++ draait niet zonder compiler; WASM is een doelplatform van dezelfde
+  compiler (clang, wasi-sdk of emscripten).
+- **Contract van de module** (voorstel, het bouwende project legt het vast): een klein vast ABI
+  plus een beschrijving van de poorten naast het artefact.
+
+  ```
+  init(config)               eenmalig; patch of instellingen
+  tick(n)                    n stappen op de eigen klok (bv. 1 kHz)
+  bericht_in(poort, bytes)   bv. MIDI, of een control-wijziging uit de editor
+  berichten_uit() → lijst    bv. SPI-frames per chip-select, gates; met tijdstempel
+  ```
+
+  De beschrijving (JSON) noemt per poort: naam, richting, soort (bericht, frame, gate), klok.
+  Daarmee koppelt Omnium een levenslijn-bericht aan de juiste functie, zonder te gissen.
+- Firmware die al een hardware-abstractielaag heeft (een host-HAL en een virtuele SPI-bus, zoals
+  MusicBrain) is hier vrijwel klaar voor: dezelfde naad die de pc-build mogelijk maakt.
+
+### 5.2 Het chipmodel op de grens
+
+Een DAC, een multiplexer of een comparator vertaalt tussen berichten en spanningen. Dat gedrag
+hoort bij de **onderdeeldefinitie** in de bibliotheek, naast het symbool en de pootjes:
+
+- **digitaal → analoog**: frame-indeling (register, kanaal, code), codering (offset binary,
+  bereik), uitgangspoot. Bv. "AD5754: 24-bit woord, kanaal A, ±10 V → VOUTA".
+- **digitaal → schakelaar**: kanaalkeuze op selectiepootjes (bv. 74HC4051 → aan-weerstand tussen
+  Z en Yn).
+- **analoog → digitaal** (later): drempel, bemonstering.
+
+De simulatie zet zo een stroom SPI-frames om in een tijdreeks per pootje (PWL-bron op het net),
+of in een schakelaarstand per tijdvak.
+
+### 5.3 Twee passen of samen stappen
+
+- **Twee passen** (eerst): software rekent het hele scenario, levert tijdreeksen; hardware rekent
+  daarna. Snel en eenvoudig; goed zolang de hardware niets terugmeldt.
+- **Samen stappen** (later): software en hardware wisselen per tijdvak (bv. 1 ms) uit. Nodig bij
+  terugkoppeling: een ADC die een envelope-volger leest, een comparator die een gate geeft.
+
+### 5.4 Simulatiemodellen in de bibliotheek
+
+- Weerstand, condensator, spoel: alleen de waarde.
+- Opamp, transistor, diode: een standaardmodel of een `.model`-regel.
+- Chips zonder standaardmodel: een gedragsmodel (deelschakeling met gedragsbronnen) als
+  eigenschap van de definitie; de bron (datasheet, revisie) erbij.
+- Voor de rondreis met KiCad: KiCads velden `Sim.Device`, `Sim.Pins`, `Sim.Params`, `Sim.Library`
+  lezen en schrijven, zodat een model uit KiCad meekomt en terug kan.
+
+### 5.5 SPICE lokaal of via een dienst
+
+- **Lokaal**: ngspice als WASM in een Web Worker. Geen gegevens naar buiten; standaard.
+- **Dienst via MCP** (bv. Circuit Studio, gemaakt voor audio): sneller op weg en hoorbaar, maar
+  elke simulatie stuurt de netlijst naar die dienst. Alleen als de gebruiker het aanzet, per
+  project.
+
+### 5.6 Wat we niet doen
+
+- Omnium compileert geen code van anderen en voert geen repo-code uit buiten de WASM-sandbox van
+  de browser (in lijn met de repo modeller: lezen ja, uitvoeren nee; de WASM-uitvoering is een
+  bewuste keuze, met de versie als bewijs van wat er draait).
+- Realtime spelen is geen doel.
+
+## 6. Use cases en scenario's als kapstok
+
+Voorbeeld (MusicBrain, voorstel):
+
+- **Kies patch**: gebruiker kiest een patch → systeem stuurt de patch naar de firmware.
+- **Speel en bedien patch**: twee parallelle stromen (fork): *noten* (gebruiker speelt) en
+  *controls* (gebruiker draait aan knoppen in de editor; systeem stuurt de nieuwe stand naar de
+  firmware), tot de gebruiker stopt of een andere patch kiest.
+
+Een **testscenario** vult de stromen concreet in (een MIDI-reeks, knopcurves) en hangt onder de
+use case; er kunnen er meer zijn (rustig spelen, snel draaien, patchwissel tijdens spelen).
+Abstractieniveau per deelnemer: MIDI over USB en een MIDI-DIN-ingang zijn dezelfde berichten; in
+de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in het schema.
+
+## 7. Stappen
+
+| Stap | Wat | Waar |
+|---|---|---|
+| 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | aparte sessie (briefing buiten de repo, bij MusicBrain) |
+| 2 | Use cases *Kies patch* en *Speel en bedien patch*, activiteit met fork, één testscenario als sequentiediagram | project MusicBrain op app |
+| 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling |
+| 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | bibliotheek |
+| 5 | WASM-contract (§5.1) voorstellen aan het bouwende project; een eerste artefact | MusicBrain |
+| 6 | De keten als handeling in Omnium: scenario → WASM → chipmodel → netlijst → SPICE → audio, twee passen | Studio, simulatieraamwerk |
+| 7 | ngspice lokaal in de browser; daarna samen stappen bij terugkoppeling | Studio |
+
+## 8. Open vragen
+
+1. Hoe ziet de uitwerking van een component als WASM eruit in het model: een eigenschap van het
+   component, of een eigen elementtype *uitvoerbaar artefact* (M3/M2)?
+2. Tijd in het sequentiediagram: absolute tijden in het scenario, of relatieve (na 0,4 s)?
+3. Waar landt het spoor van een simulatie: tijdelijk in de Studio, of bewaard als M0-set (zoals
+   §3.5 van het BPMN-ontwerp voorbereidt)?
+4. Wie beheert de gedragsmodellen van chips zonder standaardmodel: de basisbibliotheek, of een
+   projectbibliotheek (zoals de MusicBrain-bibliotheek)?
