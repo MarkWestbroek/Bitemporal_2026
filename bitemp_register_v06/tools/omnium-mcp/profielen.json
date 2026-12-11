@@ -12215,7 +12215,7 @@
     {
      "id": "leg-alle-draden",
      "label": "Draden opnieuw leggen (heel diagram)",
-     "omschrijving": "Legt alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
+     "omschrijving": "Zet eerst de pootjes en de punten van netten op het raster (een onderdeel schuift hooguit een halve stap) en legt dan alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
      "diagram": true
     },
     {

@@ -608,3 +608,25 @@ test("los symbool bij elk pootje: aarde onder elk pootje, de lange draad weg, de
   // Een gewoon net doet niet mee; het hele diagram ook niet als er niets meer te doen is.
   assert.equal(symbolenPerPootje(st(), D), null);
 });
+
+test("alle draden opnieuw: eerst de pootjes en de punten van netten op het raster", () => {
+  const { st, store, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2] = [plaats("weerstand", 100, 100), plaats("weerstand", 300, 200)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  // Zoals een gegenereerd KiCad-schema: alles 1,1 naast het raster.
+  const d = st().diagrams[D];
+  store.getState().patchDiagrammen({ zet: { [D]: { ...d, nodes: d.nodes.map((n) => (st().elements[n.elementId]?.data?.randVan ? n : { ...n, position: { x: n.position.x + 1.1, y: n.position.y + 1.1 } })) } } });
+  const lijst = netlijst();
+  assert.ok(pasToe(st(), legAlleDraden(st(), D)));
+  const na = st().diagrams[D];
+  for (const n of na.nodes) {
+    const el = st().elements[n.elementId];
+    if (el.elementType !== "pootje") continue;
+    const h = na.nodes.find((k) => k.elementId === el.data.randVan);
+    const c = [h.position.x + n.position.x + 3, h.position.y + n.position.y + 3].map((v) => Math.round(v * 10) / 10);
+    assert.deepEqual(c.map((v) => v % 10), [0, 0], `${el.id} op het raster`);
+  }
+  const net = na.nodes.find((n) => st().elements[n.elementId].elementType === "net");
+  assert.deepEqual([(net.position.x + 4) % 10, (net.position.y + 4) % 10].map((v) => Math.round(v * 10) / 10), [0, 0], "het punt van het net ook");
+  assert.deepEqual(netlijst(), lijst);
+});

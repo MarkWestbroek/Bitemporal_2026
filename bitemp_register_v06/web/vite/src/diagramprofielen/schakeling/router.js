@@ -22,6 +22,7 @@ const HOEK = 4; // een hoek
 const KRUIS = 6; // een draad van een ander net kruisen
 const LANGS = 2; // een cel vlak naast een onderdeel
 const NAAST = 3; // een cel pal naast een draad van een ander net die dezelfde kant op loopt
+const OP_TWEE = 3; // idem, met één cel ertussen: mag (de pootjes van een chip staan zo), maar ruimer leest beter (Mark 11-12)
 const ELDERS = 2; // op de boom uitkomen naast het punt van het net (een aftakking zonder stip)
 const STER = 30; // idem, als de gebruiker het punt zelf heeft neergezet: de draden komen daar samen
 const VIERSPRONG = 3; // uitkomen waar al drie takken samenkomen: mag (er staat een stip), liever niet
@@ -167,6 +168,7 @@ function zoek(veld, start, uit, doelen) {
       // Twee netten pal naast elkaar lezen als één dikke draad: houd een cel afstand.
       const [zij, as] = nr % 2 ? [1, 2] : [B, 1];
       if ((x > 0 && y > 0 && bezet[n - zij] & as) || (x < B - 1 && y < H - 1 && bezet[n + zij] & as)) k += NAAST;
+      else if ((x > 1 && y > 1 && bezet[n - 2 * zij] & as) || (x < B - 2 && y < H - 2 && bezet[n + 2 * zij] & as)) k += OP_TWEE;
     }
     const s = n * 4 + nr;
     if (k >= g[s]) return;
