@@ -8,6 +8,40 @@
 
 ---
 
+## studio 0.62.0 / render 0.6.10 (2026-12-11)
+
+Mark 11-12: "Ja, C&M ... Daarna graag releasen en de render versie uitbrengen", met de bibliotheek
+van ONDERDEELBIEB erin. Frontend en render; de api blijft 0.42.0.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap: **nee** voor de
+images; wie de MCP-server (`tools/omnium-mcp`) lokaal draait, herstart hem (`/mcp` → opnieuw
+verbinden) om de handelingen en het bijgewerkte `profielen.json` te laden.
+
+- **Gebruikte projecten** (plan *2026-12-10 Gebruikte projecten*, fase 0 t/m 3): een project
+  gebruikt een ander project by reference, zonder kopiëren. *Project → Gebruikte projecten…*
+  (van de server of uit een bestand); in de boom als eigen wortel met slotje; verwijzen in een
+  eigenschap; een element uit een gebruikt project op een eigen diagram slepen, met een relatie
+  ernaartoe. Nog niet: versies en pinnen (met BACKEND), tekenaar/render-API, exports, MCP.
+  Een oudere Studio kent `structuur.gebruikt` niet en laat het vallen bij een volledige
+  bewaaractie; de formaatversie is niet verhoogd.
+- **Handelingen van een taal** op het diagramtype (`DiagramType.acties`), aanroepbaar door de
+  assistent en de MCP (plan-veld `handelingen`); verplaatsen via assistent/MCP roept
+  `naVerplaatsen` aan. **`ElementActie` is opgegaan in `ActionType`** (`toets` heet `shortcut`).
+  M3-profiel 1.9.0.
+- **Omhangen van een lijn** werkt het voorkomenpaar bij.
+- **Schakeling 1.4.1 t/m 1.9.1** (M2-ELECTRONICA, ONDERDEELBIEB): rondreis met KiCad (blad en
+  getekende schakeling terug naar `.kicad_sch`, met het echte symbool), draaien en spiegelen van
+  een onderdeel uit KiCad, draden opnieuw leggen als handeling, raster-fixes, en de bibliotheek
+  van onderdeeldefinities met import uit de KiCad-installatie van de gebruiker; M3-hook
+  `neerzettenAls`.
+- render 0.6.10: de code van studio 0.62.0 (profielen en profielversies).
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.62.0` en `bitemp-render-svc:0.6.10`.
+- pf en devloop (Fundament): niet in deze release (het Fundament-cluster staat deze week uit).
+
 ## studio 0.61.0 / render 0.6.9 (2026-12-09)
 
 Mark 09-12: "draai de volledige e2e-suite en release dan (en push uiteraard)". Frontend en render;
