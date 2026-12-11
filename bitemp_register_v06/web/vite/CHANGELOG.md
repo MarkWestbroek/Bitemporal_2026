@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Assistent en MCP: de projectboom** (11-12, Mark). Het plan kent `boom`: mappen maken op een pad (ook genest),
+  mappen hernoemen en verschuiven, en bestaande elementen en diagrammen in een map zetten. Wat niet kan (een map onder
+  zichzelf, een naam die al bestaat, iets wat niet bestaat) staat apart in het antwoord. Mappen weghalen kan nog niet.
+  Zie `docs/AI_ASSISTENT.md` (De projectboom).
 - **Gebruikte projecten: een uitgebrachte versie gebruiken en bijwerken** (11-12, Mark; fase 4 van het plan, Studio-kant;
   de server volgt, zie §16 en §17). Een modelproject (bv. een bibliotheek) brengt een versie uit met *Project → Versie
   uitbrengen (voor wie dit project gebruikt)…*; de Studio stuurt een index mee

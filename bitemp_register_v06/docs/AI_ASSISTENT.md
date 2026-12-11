@@ -309,6 +309,25 @@ die daarna op dezelfde tijdelijke store, met de verplaatste voorkomens
 (`voerNaVerplaatsenUit`). Een onderdeel van een schakeling dat de assistent verplaatst, krijgt zo
 zijn draden opnieuw gelegd, net als na slepen op het canvas.
 
+## De projectboom (11-12)
+
+Mark vroeg of de MCP ook in de projectboom kan werken: mappen maken, hernoemen, verschuiven en
+elementen in mappen zetten. Tot dan kon het plan alleen een submap maken als plek voor een nieuw
+diagram. Sindsdien:
+- **`boom`** in het plan: handelingen in volgorde. `{maak: "A/B", in?}` maakt een map op een pad
+  (ontbrekende mappen onderweg komen erbij, een bestaande wordt hergebruikt); `{hernoem: <map>,
+  naam}`; `{verschuif: <map>, naar: <map>|"/"}`; `{zet: <id van een bestaand element of
+  diagram>, in: <map>|"/"}`.
+- **Een map noem je** met haar pad vanaf de huidige map, vanaf de hoofdmap met `/` ervoor
+  (`/Archief/2025`), of met haar id. Een map die eerder in hetzelfde plan ontstaat of hernoemd
+  wordt, is daarna onder haar nieuwe naam te vinden.
+- **Wat niet doorgaat**, staat bij *NIET GEDAAN*: een map onder zichzelf of een eigen submap, een
+  naam die naast de map al bestaat, een map of element dat niet bestaat, een relatie (die staat
+  niet in de boom).
+- De wijziging gaat als `nieuweMap`, `patchStructuur {zetMappen}` en `plaatsPerMap`, dezelfde
+  operaties als de Studio; in de Studio één structuurstap (Ctrl+Z).
+- Mappen **weghalen** kan nog steeds niet.
+
 ## Nog niet
 
 - **Claude via de proxy.** Die komt met de Go-SDK, niet via een OpenAI-compatibele omweg.

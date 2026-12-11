@@ -306,3 +306,27 @@ test("handelingen draaien zonder canvas: elke `doe` van Schakeling op de voorbee
     assert.ok(na.uitgevoerd >= 1, `${h.id} is uitgevoerd`);
   }
 });
+
+test("model_wijzigen: de projectboom (11-12) — map maken, hernoemen en een element erin zetten", async () => {
+  const api = nepProjectApi();
+  const plan = { uitleg: "boom", diagrammen: [], elementen: [], connectoren: [], boom: [
+    { maak: "Actoren", in: "/Test" },
+    { zet: "e_gebr", in: "/Test/Actoren" },
+    { hernoem: "/Test", naam: "Proef" },
+    { verschuif: "/Bestaat niet", naar: "/" },
+  ] };
+  const voorstel = await voerUit(api, "model_wijzigen", { project: "Zandbak", map: "/", plan });
+  const t = voorstel.content[0].text;
+  assert.match(t, /\+ map Actoren/);
+  assert.match(t, /~ map \/Test heet nu Proef/);
+  assert.match(t, /~ gebruiker staat nu in \/Test\/Actoren|~ e_gebr staat nu in \/Test\/Actoren/);
+  assert.match(t, /NIET GEDAAN[\s\S]*"\/Bestaat niet" bestaat niet/);
+  await voerUit(api, "model_wijzigen", { project: "Zandbak", map: "/", plan, toepassen: true });
+  const [, , body] = api.log.find(([m]) => m === "POST");
+  const ops = body.ops.map((o) => `${o.store}:${o.op}`);
+  assert.deepEqual(ops, ["structuur:nieuweMap", "structuur:patchStructuur", "structuur:plaatsPerMap"]);
+  const nieuw = body.ops[0].args;
+  assert.deepEqual([nieuw[0], nieuw[1]], ["Actoren", "m1"]);
+  assert.deepEqual(body.ops[1].args[0].zetMappen.m1, { id: "m1", naam: "Proef", ouderId: null, volgorde: 1 });
+  assert.deepEqual(body.ops[2].args[0], { [nieuw[2]]: ["el::usecase05::e_gebr"] });
+});

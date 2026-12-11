@@ -337,6 +337,23 @@ const SCHEMA_PLAN = {
         },
       },
     },
+    boom: {
+      type: "array",
+      description: "de projectboom: mappen maken, hernoemen en verschuiven, en bestaande elementen of diagrammen in een map zetten",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          maak: { type: "string", description: "pad van een nieuwe map, bv. \"Partijen/Personen\"; ontbrekende mappen onderweg komen erbij" },
+          hernoem: { type: "string", description: "map (pad of id) die een andere naam krijgt" },
+          naam: { type: "string", description: "de nieuwe naam bij hernoem" },
+          verschuif: { type: "string", description: "map (pad of id) die onder een andere map komt" },
+          zet: { type: "string", description: "id van een bestaand element of diagram dat in een map komt" },
+          in: { type: "string", description: "bij maak: waaronder (pad of id); bij zet: de map (pad of id); \"/\" = de hoofdmap" },
+          naar: { type: "string", description: "bij verschuif: de nieuwe ouder (pad of id); \"/\" = de hoofdmap" },
+        },
+      },
+    },
     lijnen: {
       type: "array",
       description: "lijnvorm, boomstijl of vaste uiteinden van bestaande relaties op een diagram",
@@ -458,6 +475,7 @@ const PLAN_VORM =
   '"verbanden": [{"van": "<sleutel of id>", "naar": "<sleutel of id>", "soort": "realiseert"}], ' +
   '"opstelling": [{"diagram": "<diagram-id of sleutel>", "actie": "naast-elkaar", "elementen": ["<id of sleutel>"]}], ' +
   '"posities": [{"diagram": "<diagram-id of sleutel>", "element": "<id of sleutel>", "x": 400, "y": 200}, {"diagram": "…", "element": "…", "naast": "<id of sleutel>", "kant": "rechts", "afstand": 60}], ' +
+  '"boom": [{"maak": "Partijen/Personen"}, {"hernoem": "Partijen", "naam": "Betrokkenen"}, {"verschuif": "Oud", "naar": "Archief"}, {"zet": "<id van een bestaand element of diagram>", "in": "Partijen"}], ' +
   '"lijnen": [{"diagram": "<diagram-id of sleutel>", "relatie": "<relatie-id>", "vorm": "hoekig"}, {"diagram": "…", "ouder": "<id of sleutel>", "boom": "boven"}], ' +
   '"handelingen": [{"diagram": "<diagram-id of sleutel>", "actie": "<handeling-id van de taal>", "elementen": ["<id of sleutel, alleen bij een handeling op elementen>"]}], ' +
   '"verwijderen": ["<id van een bestaand element of een bestaande relatie>"], ' +
@@ -493,6 +511,7 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Weghalen: `verwijderen` met ids van bestaande elementen of relaties — alleen als de opdracht dat vraagt. Een element verdwijnt met zijn relaties uit het model en van alle diagrammen; een relatie alleen zelf.",
     "- Lijnen (07-11): `lijnen` met het diagram en óf `relatie` (id van een bestaande relatie) óf `ouder` (een element: al zijn kinderen). `vorm`: krom, hoekig, afgerond (hoekig met ronde hoeken), recht of boom. `boom`: boomstijl met de ouder boven, onder, links of rechts van de kinderen (overerving gaat vanzelf goed: daar is het doel de ouder). `bron`/`doel`: een uiteinde vastzetten op boven, onder, links of rechts, of auto.",
     "- Handelingen van de taal: `handelingen` met het diagram en de `actie` (het id uit de lijst Handelingen van die taal). Werkt de handeling op het hele diagram, laat `elementen` dan weg; werkt ze op elementen, noem die dan (ids of sleutels van elementen op dat diagram). Een handeling doet wat de taal ervoor heeft vastgelegd; verzin geen handelingen die de taal niet noemt.",
+    "- De projectboom (mappen): `boom` met handelingen in volgorde. `maak`: een nieuwe map op een pad (\"Partijen/Personen\"; ontbrekende mappen onderweg komen erbij), met `in` voor waaronder (standaard de huidige map). `hernoem` + `naam`: een map een andere naam geven. `verschuif` + `naar`: een map onder een andere map zetten (\"/\" = de hoofdmap). `zet` + `in`: een bestaand element of diagram (id) in een map zetten. Een map noem je met haar pad vanaf de huidige map, of vanaf de hoofdmap met \"/\" ervoor (\"/Archief/2025\"), of met haar id. Een nieuw diagram in een map zetten kan ook met `map` bij het diagram.",
     "- Wat je niet kunt: diagrammen of mappen weghalen, kleuren of lettertypen zetten, knikpunten of een eigen route van een lijn tekenen, en maten van elementen kiezen. Zet zulke delen van de opdracht in `nietGedaan` (korte zinnen) en beweer in de uitleg nooit dat je iets doet wat niet in het plan staat.",
     "- Hangen modellen in verschillende talen samen (bv. een use case met een activiteitendiagram dat hem uitwerkt), leg dan een `verband` tussen twee elementen — geen diagrammen; bv. de eerste actie van het activiteitendiagram realiseert de use case (soort: " + VERBAND_SOORTEN.join(", ") + ").",
     "- Namen in de taal van de opdracht, zoals een analist ze zou schrijven. Maak niets wat niet uit de opdracht volgt. Geef relaties de richting die de taal voorschrijft.",
@@ -923,6 +942,22 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   for (const p of bestaand) for (const r of p.relaties || []) relatieOp.set(r.id, { profielId: p.profielId, type: r.type });
   const VORM_TERUG = Object.fromEntries(Object.entries(LIJNSTIJLEN).map(([k, v]) => [v, k]));
   const zijdeOf = (w) => (w === "auto" ? "auto" : ZIJDE[tekst(w)] ? tekst(w) : null);
+  // 5d. De projectboom (11-12, Mark: "mappen maken, hernoemen, verschuiven en elementen in mappen
+  // zetten"). Hier alleen de vorm; de mappen lost wijziging.js op (die kent de hele boom).
+  const boom = [];
+  for (const b of Array.isArray(antwoord?.boom) ? antwoord.boom : []) {
+    if (tekst(b?.maak)) boom.push({ soort: "maak", pad: tekst(b.maak), ...(tekst(b.in) ? { in: tekst(b.in) } : {}) });
+    else if (tekst(b?.hernoem)) {
+      if (!tekst(b.naam)) { problemen.push(`Hernoemen van map "${b.hernoem}" zonder nieuwe naam overgeslagen.`); continue; }
+      boom.push({ soort: "hernoem", map: tekst(b.hernoem), naam: tekst(b.naam) });
+    } else if (tekst(b?.verschuif)) {
+      if (b.naar == null) { problemen.push(`Map "${b.verschuif}" verschuiven zonder "naar" overgeslagen.`); continue; }
+      boom.push({ soort: "verschuif", map: tekst(b.verschuif), naar: tekst(b.naar) || "/" });
+    } else if (tekst(b?.zet)) {
+      if (b.in == null) { problemen.push(`"${b.zet}" in een map zetten zonder "in" overgeslagen.`); continue; }
+      boom.push({ soort: "zet", id: tekst(b.zet), in: tekst(b.in) || "/" });
+    } else problemen.push("Een handeling in `boom` zonder maak, hernoem, verschuif of zet overgeslagen.");
+  }
   const lijnen = [];
   for (const l of Array.isArray(antwoord?.lijnen) ? antwoord.lijnen : []) {
     const dia = diagramOp(l?.diagram) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
@@ -997,6 +1032,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     opstelling,
     posities,
     handelingen,
+    boom,
     lijnen,
     connectoren: connectorenNa,
     verbanden,
