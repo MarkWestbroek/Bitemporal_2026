@@ -1,6 +1,6 @@
 # Gebruikte projecten: verwijzen naar een ander project, en projecten naast elkaar
 
-10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **fase 0 t/m 2 gebouwd (10-12, zie §15); de rest is plan.** Raakt de
+10-12-2026, OMNIUM-UI, op verzoek van Mark. Status: **fase 0 t/m 2 gebouwd (10-12) en fase 3 in de Studio (11-12), zie §15; de rest is plan.** Raakt de
 onderdeelbibliotheek van Schakeling (ONDERDEELBIEB, M2-ELECTRONICA), het canonieke model met
 gegevenstypen en basisdomeinen (BACKEND, FUNDAMENT), de render-API en de MCP.
 
@@ -53,8 +53,9 @@ van wens 2, niet een zijpad.
   en `gebruikt.weergaven` blijven in de kop staan; dat is wat er geladen wás, dit is wat het
   project nódig heeft.
 - **Projectverwijzing**: `{ project, profiel, element }`. Als tekst
-  `<projectId>::<profielId>::<elementId>`, in lijn met `<profielId>::<elementId>` van `vreemd.js`
-  en de boomsleutels. De **versie staat niet in de verwijzing** maar één keer in de kop: het hele
+  `@<projectId>::<profielId>::<elementId>` (11-12: met `@` ervoor, zodat de tekstvorm zelf zegt
+  dat er een project voor staat; een element-id mag zelf `::` bevatten), in lijn met
+  `<profielId>::<elementId>` van `vreemd.js` en de boomsleutels. De **versie staat niet in de verwijzing** maar één keer in de kop: het hele
   werkproject ziet één versie van een gebruikt project.
 - **Afdruk**: wat het werkproject van een gebruikt element bewaart om zonder het gebruikte project
   te kunnen tekenen en exporteren (naam, type, wat de vorm nodig heeft). Alleen-lezen; de bron
@@ -152,10 +153,10 @@ Dit is de zwaarste toepassing en heeft een eigen besluit nodig vóór fase 5.
   met een deel van de domeinen (`gebouwde_domeinen`). De export moet het werkproject en de
   gebruikte domeinen als **samengesteld model** leveren, met per domein waar het vandaan komt
   (project en versie), zodat een register weet met welke versie van het basisdomein het gebouwd is.
-- **Open vraag voor Mark en BACKEND:** hoort een basisdomein in het register van de afnemer
-  (mee-gegenereerd, eigen tabellen), of in een eigen register waarnaar verwezen wordt (façade,
-  `docs/facade-cg-registers`)? Dit plan regelt alleen het eerste; het tweede is verwijzen op M0 en
-  een ander onderwerp.
+- **Besluit Mark 11-12** (§14 punt 1): een basisdomein in een los project heeft een **eigen
+  register**; het wordt niet meegebouwd. De gegevenstypen zijn de mogelijke uitzondering: die deel
+  je over registers en lagen, met dezelfde validaties. De twee punten hierboven lezen dus zo: de
+  gegevenstypen gaan mee in de export, een basisdomein niet.
 
 ## 11. Naast elkaar in één venster
 
@@ -224,21 +225,25 @@ verwijzen.
 
 ## 14. Besluiten van Mark op de open vragen (10-12)
 
-1. **Basisdomein op M0** (nog open; Mark vroeg om een betere uitleg). De vraag in gewone
-   woorden. Stel: het project *Parkeren* gebruikt het basisdomein *Partij* (Persoon, Adres).
-   In het model is dat geregeld: Parkeren verwijst naar Persoon. Maar een register is een
-   database, en de vraag is **in welke database de personen komen te staan**:
-   - **(a) Meebouwen.** Het register van Parkeren krijgt zelf de tabellen van Partij. Elke
-     afnemer van het basisdomein heeft dan zijn eigen personen. Dit kan de backend al (bouwen
-     met een deel van de domeinen, overerving over domeinen); het plan hoeft alleen te zorgen
-     dat de export het basisdomein meelevert, met de versie erbij.
-   - **(b) Eén register voor het basisdomein.** De personen staan één keer, in een eigen
-     register; het register van Parkeren bewaart alleen een verwijzing (het id van de persoon)
-     en haalt de rest daar op. Geen dubbele personen, maar het parkeerregister is dan
-     afhankelijk van een ander register dat bereikbaar moet zijn, en tijdreizen loopt over twee
-     registers. Dit bestaat nog niet (de verkenning *façade op CG-registers* gaat hierover).
-   Het plan regelt (a). De vraag aan Mark is of (b) ook een doel is; zo ja, dan is dat een eigen
-   plan met BACKEND, los van de Studio.
+1. **Basisdomein op M0: een eigen register** (besluit Mark 11-12). Uitgangspunt is *separation
+   of concerns*, ook van registers:
+   - Een basisdomein in een los project betekent: **dat domein heeft een eigen register.** Het
+     wordt niet meegebouwd in het register van de afnemer. (De variant "meebouwen" uit de vraag
+     vervalt daarmee als doel.)
+   - Verschillende domeinen kunnen wel in één register; dan zit alles daarvan **in één project**.
+   - **Over registers heen één API maken is niet de taak van de registers.** Dat zijn
+     handelingsgedreven API's of saga-API's, een laag erboven.
+   - Projecten, domeinen en registers horen niet per se meer bij elkaar: Omnium kan meer dan
+     registers genereren. Maar áls een project een register maakt, zit alles van dat register in
+     dat ene project.
+   - **Uitzondering, mogelijk: de gegevenstypen.** Die wil je delen over registers en over de
+     lagen van de architectuur: in het formulier, in de uitwisseling, in GraphQL en OAS zouden
+     het dezelfde typen **en dezelfde validaties** moeten zijn. Gegevenstypen zijn dus de eerste
+     kandidaat om als gebruikt project wél mee te gaan in wat een project genereert.
+   Gevolg voor dit plan: fase 5 wordt "gegevenstypen uit een gebruikt project in de export en
+   de codegen", niet "samengesteld model met basisdomeinen". Een verwijzing van een entiteit
+   naar een entiteit in een basisdomein is op M0 een verwijzing naar een **ander register** (een
+   id, geen foreign key); hoe die eruitziet en wie hem oplost is een eigen onderwerp met BACKEND.
 2. **Twee versies van hetzelfde gebruikte project tegelijk: nee.** "Lijkt mij niet handig."
    Eén versie per gebruikt project, zoals het plan zei.
 3. **Over instanties heen: ja.** Een basisproject wil je op meer instanties gebruiken, liefst
@@ -260,8 +265,22 @@ verwijzen.
 | 1 | De regel in `structuur.gebruikt` (reist mee in export, snapshot en projectsync, als `zetGebruikt`/`wisGebruikt` in `patchStructuur`); laden van de server (snapshot plus operaties, nagespeeld op losse stores) of uit een bestand; *Project → Gebruikte projecten…*; een sectie *Gebruikte projecten* in de boom, per project een wortel met slotje, met mappen, elementen en diagrammen; controle op zichzelf en op kringen; Projectinformatie noemt ze. | `studio/gebruikt/` (`gebruiktProject.js`, `gebruikteProjectenStore.js`, `gebruiktActies.js`, `GebruikteProjectenSectie.jsx`), `modellerenActivity.jsx`, `sync/structuurKern.js`, `sync/operaties.js` |
 | 2 | Het datatype **element-verwijzing** kiest eerst het project als er gebruikte projecten geladen zijn; de waarde is `{ projectId, profielId, elementId }`. `resolveerElementRef` lost haar op (ook voor de naam in een vorm, bv. "jan : Persoon"). Tekstvorm en hulpfuncties van de verwijzing. | `studio/elementVerwijzing.jsx`, `diagramcore/model/projectVerwijzing.js` |
 
-Tests: `projectVerwijzing.test.js`, `gebruikt/gebruiktProject.test.js`, e2e
-`105-studio-gebruikte-projecten.spec.js`.
+| 3 (Studio) | Een element uit een gebruikt project **op een eigen diagram**: sleep het uit de sectie *Gebruikte projecten* naar het canvas. Het staat er als verwijzing (node-id `@<project>::<taal>::<element>`), met een slotje en de naam van het project, alleen-lezen; de inspector toont een leespaneel met *Haal van dit diagram*. In de **taal van het diagram zelf** houdt het zijn elementtype: notatie, hooks en verbindingsregels gelden gewoon, en je tekent er een **relatie** naartoe; die relatie is van het werkproject, met de verwijzing als uiteinde. In een andere taal staat het er zoals een element uit een andere taal (geen nieuwe relaties). Relaties binnen het gebruikte project tussen elementen die er allebei staan, worden meegetekend. De hook `neerzettenAls` krijgt `projectId` mee (een onderdeeldefinitie uit een bibliotheek-project wordt een onderdeel). | `diagramcore/model/vreemd.js`, `maakDiagramActiviteit.jsx`, `studio/gebruikt/GebruiktElementPaneel.jsx`, `GebruikteProjectenSectie.jsx`, `canvas/ElementNode.jsx` |
+
+Tests: `projectVerwijzing.test.js`, `vreemd.test.js`, `gebruikt/gebruiktProject.test.js`, e2e
+`107-studio-gebruikte-projecten.spec.js` (twee tests: verwijzen in een eigenschap; slepen naar een
+diagram en een relatie tekenen).
+
+**Wat fase 3 nog niet doet:**
+
+- **Buiten het canvas.** Een relatie met een verwijzing als uiteinde, en een knoop met een
+  verwijzing als id, zijn voor de tekenaar (SVG, render-API), de exports (V3, XMI, BPMN, …), de
+  validatie van een profiel, de MCP en de assistent een uiteinde of element dat ze niet kennen.
+  De tekenaar slaat zo'n knoop over; een export van het canonieke model met zo'n relatie is niet
+  beproefd. Hier hoort de **afdruk** (§8) bij.
+- **Kruisverbanden** (koppelingen tussen talen) naar een element in een gebruikt project.
+- **Geen container**: een gebruikt element in een eigen package of kader hangen, of andersom.
+- De boom, *Gebruikt op* en *Gerelateerde elementen* kennen de verwijzing niet.
 
 **Wat fase 0 t/m 2 nog niet doet** (bewust, het zijn latere fasen):
 
@@ -274,9 +293,8 @@ Tests: `projectVerwijzing.test.js`, `gebruikt/gebruiktProject.test.js`, e2e
   "bestand niet geladen" en kiest de gebruiker het opnieuw.
 - **Geen afdruk.** Zonder het gebruikte project lost een verwijzing niet op (de kiezer zegt
   "niet geladen"); de render-API en de MCP volgen een projectverwijzing nog niet.
-- **Alleen de element-verwijzing.** `referenceResolvers` van een profiel (bv. het gegevenstype
-  van een veld in het canonieke model), `erft`, een voorkomen op een diagram en een uiteinde van
-  een relatie kennen nog geen ander project (fase 2-vervolg en fase 3). Lezers die zelf
+- **`referenceResolvers`** van een profiel (bv. het gegevenstype van een veld in het canonieke
+  model) en `erft` kennen nog geen ander project. Lezers die zelf
   `getProfieltype(ref.profielId).useStore` aanroepen (doorklik, afgeleide koppelingen,
   koppelingen-matrix) zien een projectverwijzing als "niet gevonden".
 - **Takken en samenvoegen** nemen `structuur.gebruikt` nog niet mee (fase 7): na het

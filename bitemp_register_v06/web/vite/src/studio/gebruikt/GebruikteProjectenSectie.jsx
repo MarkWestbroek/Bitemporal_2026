@@ -3,13 +3,16 @@
  * wortel met een slotje (plan "2026-12-10 Gebruikte projecten", fase 1): je ziet de bibliotheek
  * naast je werk. Alleen-lezen: mappen, elementen en diagrammen zoals ze in dat project hangen.
  *
- * Een element gebruik je door ernaar te verwijzen in een eigenschap (fase 2). Een diagram van een
- * gebruikt project openen kan nog niet (fase 6: naast elkaar in één venster).
+ * Een element gebruik je door ernaar te verwijzen in een eigenschap (fase 2), of door het naar een
+ * diagram te slepen: het staat daar als verwijzing (fase 3). Een diagram van een gebruikt project
+ * openen kan nog niet (fase 6: naast elkaar in één venster).
  */
 import React from "react";
 import { useGebruikteProjecten } from "./gebruikteProjectenStore.js";
 import { beschrijfRegel } from "./gebruiktProject.js";
 import { getProfieltype } from "../profieltypeRegistry.js";
+import { ELEMENT_REF_MIME } from "../../diagramcore/canvas/externDrop.js";
+import { verwijzingTekst } from "../../diagramcore/model/projectVerwijzing.js";
 
 const STATUS = { laden: "wordt geladen…", fout: "niet geladen", ontbreekt: "bestand niet geladen" };
 
@@ -66,8 +69,16 @@ function Inhoud({ project, mapId, diepte, open, wissel }) {
           key={`${e.profielId}::${e.id}`}
           diepte={diepte}
           data-testid="gebruikt-element"
-          data-verwijzing={`${project.id}::${e.profielId}::${e.id}`}
-          title={`${e.naam || e.id} — ${typeLabel(e.profielId, e.elementType)} in ${project.naam} (alleen-lezen). Kies het bij een eigenschap die naar een element verwijst.`}
+          data-verwijzing={verwijzingTekst({ projectId: project.id, profielId: e.profielId, elementId: e.id })}
+          title={`${e.naam || e.id} — ${typeLabel(e.profielId, e.elementType)} in ${project.naam} (alleen-lezen). Sleep het naar een diagram om het daar als verwijzing te zetten, of kies het bij een eigenschap die naar een element verwijst.`}
+          draggable
+          style={{ paddingLeft: 12 + diepte * 14, cursor: "grab" }}
+          onDragStart={(ev) => {
+            // Zelfde vorm als een element uit de boom van het werkproject, met het project erbij.
+            ev.dataTransfer.setData(ELEMENT_REF_MIME, JSON.stringify({ projectId: project.id, profielId: e.profielId, elementId: e.id }));
+            ev.dataTransfer.setData("text/plain", e.naam || e.id);
+            ev.dataTransfer.effectAllowed = "copy";
+          }}
         >
           {e.naam || e.id} <span style={{ opacity: 0.55, fontSize: 11 }}>{typeLabel(e.profielId, e.elementType)}</span>
         </Rij>

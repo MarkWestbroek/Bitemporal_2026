@@ -74,6 +74,9 @@ import { migreerHernoemdeTypen, maakSuperprofielElement } from "../../diagramcor
 import "../elementVerwijzing.jsx";
 import { ELEMENT_REF_MIME as REF_MIME } from "../../diagramcore/canvas/externDrop.js";
 import { registreerProfieltype, getProfieltype, getProfieltypen } from "../profieltypeRegistry";
+import { standVan, isWerkproject } from "../projectContext.js";
+import { useGebruikteProjecten } from "../gebruikt/gebruikteProjectenStore.js";
+import { GebruiktElementPaneel } from "../gebruikt/GebruiktElementPaneel.jsx";
 import { metVreemdeElementen, ontleedVreemdeId, vreemdeId, vreemdeProfielen } from "../../diagramcore/model/vreemd.js";
 import { useVreemdeSelectie, zetVreemdeSelectie, LosGetoondContext } from "../vreemdeSelectie.js";
 import { gebruikInHetProject } from "../gebruikInProject.js";
@@ -271,12 +274,19 @@ export function maakDiagramActiviteit(opties) {
    * Een andere taal als bron van vreemde elementen op een diagram van deze taal (vreemd.js):
    * de elementen uit zijn store en zijn descriptor. Klassieke editors (BPMN/DMN-shim) hebben
    * geen elementen in deze vorm en doen niet mee.
+   * Met `projectId` (11-12, plan Gebruikte projecten fase 3): die taal in een **gebruikt project**,
+   * alleen-lezen via de projectcontext. Dat mag ook de taal van dit diagram zelf zijn.
    * @param {string} profielId
+   * @param {string|null} [projectId]
    */
-  const vreemdeBron = (profielId) => {
-    if (profielId === id) return null;
+  const vreemdeBron = (profielId, projectId = null) => {
+    if (!projectId && profielId === id) return null;
     const p = getProfieltype(profielId);
     if (!p || p.klassiek || !p.useStore || !p.descriptor) return null;
+    if (projectId) {
+      const stand = standVan(projectId, profielId);
+      return stand?.alleenLezen ? { elements: stand.elements, descriptor: p.descriptor, label: p.label, projectNaam: stand.projectNaam || projectId } : null;
+    }
     return { elements: p.useStore.getState().elements || {}, descriptor: p.descriptor, label: p.label };
   };
   // Projectsync (plan 2026-10-07, stap 2): elke modelactie wordt een benoemde
@@ -409,11 +419,15 @@ export function maakDiagramActiviteit(opties) {
    * element dat naar mij verwijst (M3-hook `neerzettenAls`, 10-12). Bv. een onderdeeldefinitie
    * (NE555) uit de bibliotheek wordt een onderdeel U1 met die definitie. Het nieuwe element gaat
    * de gewone weg (maakElement, naPlaatsen), in één undo-stap; zijn midden komt op de losplek.
+   * Komt het element uit een **gebruikt project** (11-12, plan Gebruikte projecten fase 3; bv. de
+   * bibliotheek als eigen project), dan krijgt de hook `projectId` en de elementen van dát project
+   * mee: de verwijzing in het nieuwe element hoort dan het project te noemen.
+   * @param {{elements?: Record<string, any>, projectId?: string|null}} [bron]
    * @returns {string|null} het id van het nieuwe element, of null (het type brengt niets voort)
    */
-  function zetNeerAls(diagramId, bronEl, punt) {
+  function zetNeerAls(diagramId, bronEl, punt, { elements = null, projectId = null } = {}) {
     const s = useStore.getState();
-    const spec = elementTypesById[bronEl?.elementType]?.hooks?.neerzettenAls?.(bronEl, { elements: s.elements, diagramTypeId: s.diagrams[diagramId]?.diagramTypeId ?? s.diagramTypeId });
+    const spec = elementTypesById[bronEl?.elementType]?.hooks?.neerzettenAls?.(bronEl, { elements: elements || s.elements, diagramTypeId: s.diagrams[diagramId]?.diagramTypeId ?? s.diagramTypeId, projectId });
     if (!spec?.elementType) return null;
     const nieuw = maakElement(spec.elementType);
     if (!nieuw) return null;
@@ -629,7 +643,12 @@ export function maakDiagramActiviteit(opties) {
         return;
       }
       const vreemd = ontleedVreemdeId(selectieId);
-      if (vreemd) {
+      if (vreemd?.projectId) {
+        // Een element uit een gebruikt project: alleen-lezen, het staat in geen store van dit
+        // project. De inspector van dit diagram toont het (GebruiktElementPaneel).
+        zetVreemdeSelectie(null);
+        menuBus.emit("studio:element-geselecteerd", { profielId: id, elementId: selectieId });
+      } else if (vreemd) {
         // Eerst de context (vreemdeSelectie.js), dan de selectie: de inspector van die taal
         // toont het als verwijzing op dít diagram.
         const diagramId = useStore.getState().actiefDiagramId;
@@ -1456,7 +1475,8 @@ export function maakDiagramActiviteit(opties) {
         if (p.id === id || p.klassiek || !p.useStore) continue;
         for (const vid of gebruikteIds(p.useStore.getState().diagrams)) {
           const v = ontleedVreemdeId(vid);
-          if (v?.profielId === id) ids.add(v.elementId);
+          // Alleen verwijzingen binnen het werkproject; een element uit een gebruikt project is een ander element.
+          if (v?.profielId === id && !v.projectId) ids.add(v.elementId);
         }
       }
       return ids;
@@ -2343,6 +2363,8 @@ export function maakDiagramActiviteit(opties) {
     // Elementen uit een andere taal op dit diagram (diagramcore/model/vreemd.js; Mark 07-11).
     // Abonneer op de elementen van die talen, zodat een wijziging daar (inspector, hernoemen)
     // hier meteen te zien is.
+    // En op de gebruikte projecten: een element daaruit verschijnt zodra het project geladen is.
+    const gebruikteGeladen = useGebruikteProjecten((s) => s.projecten);
     const vreemdeTalen = [...vreemdeProfielen(diagram)].sort().join("|");
     const [vreemdTik, setVreemdTik] = useState(0);
     useEffect(() => {
@@ -2367,7 +2389,7 @@ export function maakDiagramActiviteit(opties) {
     const markSoorten = useMarksStore((s) => s.soorten);
     const markStand = useMemo(() => ({ lagen: markLagen, contexten: markContexten, marks: markLijst }), [markLagen, markContexten, markLijst]);
     const canvasModel = useMemo(() => {
-      const v = metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron });
+      const v = metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron, eigenProfielId: id });
       // Plus de afgeleide koppelingen (15-11): een eigenschap met een koppelsoort (het type van
       // een BPMN-data-object «traceert naar» het cm-element) tekent als koppellijn.
       const links = [...kruisLinks, ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })];
@@ -2398,7 +2420,7 @@ export function maakDiagramActiviteit(opties) {
       }
       return metMarks ? { ...model, elements: metMarks } : model;
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [elements, diagram, vreemdTik, kruisLinks, koppelsoorten, markStand, markContext, markSoorten]);
+    }, [elements, diagram, vreemdTik, gebruikteGeladen, kruisLinks, koppelsoorten, markStand, markContext, markSoorten]);
 
     // Tips na een toestandsovergang (hints.js): het eerste element op een diagram, en de
     // eerste relatie in dit profiel. Alleen bij een toename tijdens de sessie, niet bij laden.
@@ -3900,6 +3922,8 @@ export function maakDiagramActiviteit(opties) {
                     // Een element uit een andere taal: dubbelklik zoekt het op in de projectboom
                     // (de inspector van die taal toont het al bij selectie).
                     const vreemd = element?.data?.vreemd;
+                    // Uit een gebruikt project: daar is (nog) niets te openen of te zoeken; niet hernoemen.
+                    if (vreemd?.projectId) return true;
                     if (vreemd) {
                       menuBus.emit("studio:zoek-in-boom", { profielId: vreemd.profielId, elementId: vreemd.elementId });
                       return true;
@@ -3935,6 +3959,7 @@ export function maakDiagramActiviteit(opties) {
                   onHernoem={(canvasId, naam, veldSleutel) => {
                     // Een element uit een andere taal hernoem je in zijn eigen store (vreemd.js).
                     const vreemd = ontleedVreemdeId(canvasId);
+                    if (vreemd?.projectId) return; // uit een gebruikt project: alleen-lezen
                     const vp = vreemd ? getProfieltype(vreemd.profielId) : null;
                     if (vreemd && !vp?.useStore) return;
                     const doelStore = vp?.useStore || useStore;
@@ -3982,7 +4007,7 @@ export function maakDiagramActiviteit(opties) {
                     // kinderen; Mark, 06-11): het gesleepte element komt op de plek van de drop
                     // (met de containerregel hieronder), de rest in een raster eronder.
                     // Wat al op het diagram staat, slaat over.
-                    if (ref?.profielId === id && Array.isArray(ref.elementIds) && ref.elementIds.length > 1) {
+                    if (ref?.profielId === id && isWerkproject(ref.projectId) && Array.isArray(ref.elementIds) && ref.elementIds.length > 1) {
                       const opDiagram = new Set((s.diagrams[diagram.id]?.nodes || []).map((n) => n.elementId));
                       const rest = ref.elementIds.filter((eid) => eid !== ref.elementId && s.elements[eid] && !s.elements[eid].source && !opDiagram.has(eid));
                       rest.forEach((eid, i) => {
@@ -3994,7 +4019,7 @@ export function maakDiagramActiviteit(opties) {
                       });
                       if (opDiagram.has(ref.elementId)) return;
                     }
-                    if (ref?.profielId === id && s.elements[ref.elementId]) {
+                    if (ref?.profielId === id && isWerkproject(ref.projectId) && s.elements[ref.elementId]) {
                       const doelEl = nodeId ? s.elements[nodeId] : null;
                       const doelEt = doelEl ? elementTypesById[doelEl.elementType] : null;
                       // Een achtergrondkader zonder lidmaatschap (los kader,
@@ -4037,7 +4062,9 @@ export function maakDiagramActiviteit(opties) {
                     // getekend in de notatie van zijn eigen taal (diagramcore/model/vreemd.js).
                     // Ook met meer elementen tegelijk; een relatie zelf plaats je niet (die
                     // verschijnt zodra beide uiteinden er staan).
-                    const bron = ref?.profielId && ref.profielId !== id ? vreemdeBron(ref.profielId) : null;
+                    // Uit een gebruikt project (11-12): ook in de taal van dit diagram zelf.
+                    const uitProject = ref?.projectId && !isWerkproject(ref.projectId) ? ref.projectId : null;
+                    const bron = ref?.profielId && (uitProject || ref.profielId !== id) ? vreemdeBron(ref.profielId, uitProject) : null;
                     if (!bron) return;
                     const opDiagram = new Set((s.diagrams[diagram.id]?.nodes || []).map((n) => n.elementId));
                     const ids = [ref.elementId, ...((ref.elementIds || []).filter((e) => e !== ref.elementId))];
@@ -4045,13 +4072,26 @@ export function maakDiagramActiviteit(opties) {
                     for (const eid of ids) {
                       const vel = bron.elements[eid];
                       if (!vel || (vel.source && vel.target)) continue;
-                      const vid = vreemdeId(ref.profielId, eid);
+                      const vid = vreemdeId(ref.profielId, eid, uitProject);
                       if (opDiagram.has(vid)) continue;
+                      // Uit een gebruikt project in de taal van dit diagram: een type dat een nieuw
+                      // element voortbrengt (neerzettenAls, bv. een onderdeeldefinitie uit de
+                      // bibliotheek) komt niet zelf op het diagram.
+                      if (uitProject && ref.profielId === id) {
+                        const nieuwId = zetNeerAls(diagram.id, vel, i === 0 ? positie : { x: positie.x + ((i - 1) % 4) * 240, y: positie.y + 180 + Math.floor((i - 1) / 4) * 150 }, { elements: bron.elements, projectId: uitProject });
+                        if (nieuwId) {
+                          if (i === 0) selecteerVoorkomen(nieuwId, null);
+                          i += 1;
+                          continue;
+                        }
+                      }
                       const pos = i === 0 ? positie : { x: positie.x + ((i - 1) % 4) * 240, y: positie.y + 180 + Math.floor((i - 1) / 4) * 150 };
                       s.addElementToDiagram(diagram.id, vid, pos);
                       i += 1;
                     }
-                    if (i) selecteerVoorkomen(vreemdeId(ref.profielId, ref.elementId), null);
+                    if (i && s.diagrams[diagram.id] && (useStore.getState().diagrams[diagram.id]?.nodes || []).some((n) => n.elementId === vreemdeId(ref.profielId, ref.elementId, uitProject))) {
+                      selecteerVoorkomen(vreemdeId(ref.profielId, ref.elementId, uitProject), null);
+                    }
                   }}
                   shapeSet={vindShapeSet(descriptor, diagram.shapeSetId ?? shapeSetId, diagram)}
                   bouwContextMenu={bouwContextMenu}
@@ -4303,6 +4343,12 @@ export function maakDiagramActiviteit(opties) {
 
     if (isKoppelingId(selectieId)) {
       return <KoppelingInspector linkId={linkIdVan(selectieId)} diagramId={actief} onKlaar={() => setSelectieId(null)} />;
+    }
+
+    // Een element uit een gebruikt project (11-12): alleen-lezen, het staat in geen store hier.
+    const uitGebruikt = ontleedVreemdeId(selectieId);
+    if (uitGebruikt?.projectId) {
+      return <GebruiktElementPaneel verwijzing={uitGebruikt} onVanDiagram={actief ? () => { useStore.getState().removeElementFromDiagram(actief, selectieId); setSelectieId(null); } : null} />;
     }
 
     if (!element) {

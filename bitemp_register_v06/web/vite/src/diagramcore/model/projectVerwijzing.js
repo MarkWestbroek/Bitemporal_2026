@@ -8,7 +8,11 @@
  * Met een project ervoor:
  *
  *     { projectId, profielId, elementId }      als waarde van een eigenschap
- *     <projectId>::<profielId>::<elementId>    als tekst (node-id, uiteinde van een relatie)
+ *     @<projectId>::<profielId>::<elementId>   als tekst (node-id, uiteinde van een relatie)
+ *
+ * De `@` maakt de tekstvorm zelfbeschrijvend: een element-id mag zelf `::` bevatten (een element
+ * uit een andere taal), dus aan het aantal delen is niet te zien of er een project voor staat.
+ * Code die de `@` niet kent, ziet geen verwijzing en slaat de node over.
  *
  * Zonder `projectId` (of met het id van het werkproject) is het een verwijzing binnen het
  * project. De **versie** van het gebruikte project staat niet in de verwijzing: het werkproject
@@ -18,6 +22,8 @@
  */
 
 export const SCHEIDER = "::";
+/** Voorvoegsel van de tekstvorm met een project. */
+export const PROJECT_TEKEN = "@";
 
 /**
  * @typedef {{projectId?: string|null, profielId: string, elementId: string}} ElementRef
@@ -30,21 +36,22 @@ export const SCHEIDER = "::";
  */
 export function verwijzingTekst(ref) {
   if (!ref?.profielId || !ref?.elementId) return null;
-  return [ref.projectId || null, ref.profielId, ref.elementId].filter(Boolean).join(SCHEIDER);
+  const kaal = `${ref.profielId}${SCHEIDER}${ref.elementId}`;
+  return ref.projectId ? `${PROJECT_TEKEN}${ref.projectId}${SCHEIDER}${kaal}` : kaal;
 }
 
 /**
- * Lees een tekstvorm terug. Twee delen = binnen het project, drie = met project. Een element-id
- * mag zelf `::` bevatten (een vreemd element): alles na het tweede (of eerste) deel is het id.
+ * Lees een tekstvorm terug: met `@` vooraan is het eerste deel het project. Een element-id mag
+ * zelf `::` bevatten; alles na het profiel is het id.
  * @param {string|null|undefined} tekst
- * @param {{metProject?: boolean}} [opties] - `metProject: false`: lees altijd als twee delen
  * @returns {ElementRef|null}
  */
-export function leesVerwijzing(tekst, { metProject = true } = {}) {
-  if (typeof tekst !== "string") return null;
-  const delen = tekst.split(SCHEIDER);
-  if (delen.length < 2 || delen.some((d) => !d)) return null;
-  if (metProject && delen.length >= 3) return { projectId: delen[0], profielId: delen[1], elementId: delen.slice(2).join(SCHEIDER) };
+export function leesVerwijzing(tekst) {
+  if (typeof tekst !== "string" || !tekst) return null;
+  const metProject = tekst.startsWith(PROJECT_TEKEN);
+  const delen = (metProject ? tekst.slice(PROJECT_TEKEN.length) : tekst).split(SCHEIDER);
+  if (delen.length < (metProject ? 3 : 2) || delen.some((d) => !d)) return null;
+  if (metProject) return { projectId: delen[0], profielId: delen[1], elementId: delen.slice(2).join(SCHEIDER) };
   return { projectId: null, profielId: delen[0], elementId: delen.slice(1).join(SCHEIDER) };
 }
 

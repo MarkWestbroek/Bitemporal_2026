@@ -248,8 +248,12 @@ function ElementNode({ id, data, selected }) {
         )}
         {element.data?.vreemd && (
           // Element uit een andere taal (model/vreemd.js): het woont daar, hier staat een verwijzing.
-          <span className="dc-vreemd-badge" data-testid="node-vreemd" title={`Uit ${element.data.vreemd.taal}; staat hier als verwijzing`}>
-            {element.data.vreemd.taal}
+          <span
+            className="dc-vreemd-badge"
+            data-testid="node-vreemd"
+            title={element.data.vreemd.projectId ? `Uit het gebruikte project ${element.data.vreemd.projectNaam}; staat hier als verwijzing, alleen-lezen` : `Uit ${element.data.vreemd.taal}; staat hier als verwijzing`}
+          >
+            {element.data.vreemd.projectId ? `🔒 ${element.data.vreemd.projectNaam}` : element.data.vreemd.taal}
           </span>
         )}
         {data.fouten?.length > 0 && (

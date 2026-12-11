@@ -24,22 +24,46 @@
  *    De hooks voor weergave (labels, extra compartimenten, validatie) krijgen het origineel en
  *    de elementen van hun eigen taal.
  *
- * Puur: de bron per taal komt van de aanroeper (in de Studio: het profieltype-register).
+ * **Uit een gebruikt project** (11-12, plan "2026-12-10 Gebruikte projecten", fase 3): hetzelfde,
+ * met het project ervoor: `@<projectId>::<profielId>::<elementId>` (model/projectVerwijzing.js).
+ * Het element woont in dat project en is hier alleen-lezen (`data.vreemd.projectId`,
+ * `data.vreemd.alleenLezen`). Twee gevallen:
+ *  - **dezelfde taal** als het diagram (een entiteit uit een basisdomein op een eigen
+ *    klassediagram): het element houdt zijn eigen elementtype, dus notatie, hooks en
+ *    verbindingsregels van de taal gelden gewoon. Een relatie van een eigen element ernaartoe is
+ *    een relatie van het werkproject, met de verwijzing als uiteinde;
+ *  - **een andere taal**: zoals een vreemd element, met het elementtype
+ *    `@<projectId>::<profielId>::<type>` en zonder verbindingsregels.
+ *
+ * Puur: de bron per taal komt van de aanroeper (in de Studio: het profieltype-register, en voor
+ * een gebruikt project de projectcontext).
  */
+import { PROJECT_TEKEN } from "./projectVerwijzing.js";
 
 export const VREEMD_SCHEIDER = "::";
 
-/** @param {string} profielId @param {string} elementId */
-export function vreemdeId(profielId, elementId) {
-  return `${profielId}${VREEMD_SCHEIDER}${elementId}`;
+/**
+ * @param {string} profielId
+ * @param {string} elementId
+ * @param {string|null} [projectId] - een gebruikt project; zonder: het werkproject
+ */
+export function vreemdeId(profielId, elementId, projectId = null) {
+  const kaal = `${profielId}${VREEMD_SCHEIDER}${elementId}`;
+  return projectId ? `${PROJECT_TEKEN}${projectId}${VREEMD_SCHEIDER}${kaal}` : kaal;
 }
 
 /**
  * @param {unknown} id
- * @returns {{profielId: string, elementId: string} | null}
+ * @returns {{profielId: string, elementId: string, projectId?: string} | null}
  */
 export function ontleedVreemdeId(id) {
   if (typeof id !== "string") return null;
+  if (id.startsWith(PROJECT_TEKEN)) {
+    const rest = id.slice(PROJECT_TEKEN.length);
+    const i = rest.indexOf(VREEMD_SCHEIDER);
+    const binnen = i > 0 ? ontleedVreemdeId(rest.slice(i + VREEMD_SCHEIDER.length)) : null;
+    return binnen && !binnen.projectId ? { projectId: rest.slice(0, i), ...binnen } : null;
+  }
   const i = id.indexOf(VREEMD_SCHEIDER);
   if (i <= 0 || i + VREEMD_SCHEIDER.length >= id.length) return null;
   const profielId = id.slice(0, i);
@@ -49,57 +73,87 @@ export function ontleedVreemdeId(id) {
   return { profielId, elementId: id.slice(i + VREEMD_SCHEIDER.length) };
 }
 
-/** De talen waarvan een element op dit diagram staat (buiten de eigen taal). */
+/** De talen waarvan een element op dit diagram staat (buiten de eigen taal; werkproject). */
 export function vreemdeProfielen(diagram) {
   const uit = new Set();
   for (const n of diagram?.nodes || []) {
     const v = ontleedVreemdeId(n?.elementId);
-    if (v) uit.add(v.profielId);
+    if (v && !v.projectId) uit.add(v.profielId);
   }
   return uit;
+}
+
+/** De gebruikte projecten waarvan een element op dit diagram staat. */
+export function gebruikteProjectenOp(diagram) {
+  const uit = new Set();
+  for (const n of diagram?.nodes || []) {
+    const v = ontleedVreemdeId(n?.elementId);
+    if (v?.projectId) uit.add(v.projectId);
+  }
+  return uit;
+}
+
+/** De bronnen (taal, eventueel in een gebruikt project) van de verwijzingen op een diagram. */
+function bronnenOp(diagram) {
+  /** @type {Map<string, {profielId: string, projectId: string|null}>} */
+  const uit = new Map();
+  for (const n of diagram?.nodes || []) {
+    const v = ontleedVreemdeId(n?.elementId);
+    if (v) uit.set(`${v.projectId || ""}|${v.profielId}`, { profielId: v.profielId, projectId: v.projectId || null });
+  }
+  return [...uit.values()];
 }
 
 const WEERGAVE_HOOKS = ["edgeLabels", "extraCompartimenten", "valideer"];
 
 /**
- * @typedef {{ elements: Record<string, any>, descriptor: any, label?: string }} VreemdeBron
+ * @typedef {{ elements: Record<string, any>, descriptor: any, label?: string, projectNaam?: string }} VreemdeBron
  * @param {{
  *   elements: Record<string, any>,
  *   descriptor: any,
  *   diagram: any,
- *   bron: (profielId: string) => VreemdeBron | null,
- * }} invoer
- * @returns {{ elements: Record<string, any>, descriptor: any, origineel: Map<string, {profielId: string, element: any}> }}
+ *   bron: (profielId: string, projectId?: string|null) => VreemdeBron | null,
+ *   eigenProfielId?: string|null,
+ * }} invoer - `eigenProfielId`: de taal van het diagram; een element uit een gebruikt project in
+ *   díe taal houdt zijn eigen elementtype (zie de kop van dit bestand)
+ * @returns {{ elements: Record<string, any>, descriptor: any, origineel: Map<string, {profielId: string, projectId?: string|null, element: any}> }}
  *   ongewijzigde objecten als er niets vreemds op het diagram staat
  */
-export function metVreemdeElementen({ elements, descriptor, diagram, bron }) {
+export function metVreemdeElementen({ elements, descriptor, diagram, bron, eigenProfielId = null }) {
   const origineel = new Map();
-  const talen = vreemdeProfielen(diagram);
-  if (!talen.size) return { elements, descriptor, origineel };
+  const bronnen = bronnenOp(diagram);
+  if (!bronnen.length) return { elements, descriptor, origineel };
 
   const extraElementen = {};
   const extraTypen = [];
   const extraVeldTypen = [];
   const eigenVeldTypen = new Set((descriptor?.fieldTypes || []).map((ft) => ft.id));
 
-  for (const profielId of talen) {
-    const b = bron(profielId);
+  for (const { profielId, projectId } of bronnen) {
+    const b = bron(profielId, projectId);
     if (!b?.elements || !b?.descriptor) continue;
+    // Een element uit een gebruikt project in de taal van dit diagram: het eigen elementtype.
+    const zelfdeTaal = !!projectId && !!eigenProfielId && profielId === eigenProfielId;
+    const vid = (eid) => vreemdeId(profielId, eid, projectId);
     const opDiagram = new Set();
     for (const n of diagram.nodes || []) {
       const v = ontleedVreemdeId(n?.elementId);
-      if (v?.profielId === profielId && b.elements[v.elementId]) opDiagram.add(v.elementId);
+      if (v?.profielId === profielId && (v.projectId || null) === projectId && b.elements[v.elementId]) opDiagram.add(v.elementId);
     }
+    const taal = b.label || b.descriptor.label || profielId;
     const kopieer = (el) => {
-      const id = vreemdeId(profielId, el.id);
-      origineel.set(id, { profielId, element: el });
+      const id = vid(el.id);
+      origineel.set(id, { profielId, projectId, element: el });
       extraElementen[id] = {
         ...el,
         id,
-        elementType: vreemdeId(profielId, el.elementType),
-        ...(el.source ? { source: vreemdeId(profielId, el.source) } : {}),
-        ...(el.target ? { target: vreemdeId(profielId, el.target) } : {}),
-        data: { ...(el.data || {}), vreemd: { profielId, elementId: el.id, taal: b.label || b.descriptor.label || profielId } },
+        elementType: zelfdeTaal ? el.elementType : vid(el.elementType),
+        ...(el.source ? { source: vid(el.source) } : {}),
+        ...(el.target ? { target: vid(el.target) } : {}),
+        data: {
+          ...(el.data || {}),
+          vreemd: { profielId, elementId: el.id, taal: projectId ? b.projectNaam || projectId : taal, ...(projectId ? { projectId, projectNaam: b.projectNaam || projectId, alleenLezen: true } : {}) },
+        },
       };
     };
     for (const eid of opDiagram) kopieer(b.elements[eid]);
@@ -107,10 +161,11 @@ export function metVreemdeElementen({ elements, descriptor, diagram, bron }) {
     for (const el of Object.values(b.elements)) {
       if (el?.source && el?.target && opDiagram.has(el.source) && opDiagram.has(el.target) && !opDiagram.has(el.id)) kopieer(el);
     }
+    if (zelfdeTaal) continue; // de typen en veldtypen zijn die van het diagram zelf
     const nodigeTypen = new Set();
-    for (const [id, { profielId: p, element }] of origineel) if (p === profielId && id) nodigeTypen.add(element.elementType);
+    for (const [id, o] of origineel) if (o.profielId === profielId && (o.projectId || null) === projectId && id) nodigeTypen.add(o.element.elementType);
     for (const et of b.descriptor.elementTypes || []) {
-      if (nodigeTypen.has(et.id)) extraTypen.push(vreemdType(et, profielId, b, origineel));
+      if (nodigeTypen.has(et.id)) extraTypen.push(vreemdType(et, profielId, b, origineel, projectId));
     }
     for (const ft of b.descriptor.fieldTypes || []) {
       if (!eigenVeldTypen.has(ft.id)) {
@@ -133,7 +188,7 @@ export function metVreemdeElementen({ elements, descriptor, diagram, bron }) {
 }
 
 /** Een elementtype van een andere taal, zoals het op dit diagram meedoet. */
-function vreemdType(et, profielId, b, origineel) {
+function vreemdType(et, profielId, b, origineel, projectId = null) {
   const hooks = {};
   for (const naam of WEERGAVE_HOOKS) {
     const fn = et.hooks?.[naam];
@@ -149,9 +204,9 @@ function vreemdType(et, profielId, b, origineel) {
   const { verbindingsregels: _r, bron: _b, doel: _d, containerVoor: _c, afbakeningVoor: _a, overbrugt: _o, randElement: _re, ...rest } = et;
   return {
     ...rest,
-    id: vreemdeId(profielId, et.id),
+    id: vreemdeId(profielId, et.id, projectId),
     hooks,
-    vreemd: { profielId, taal: b.label || b.descriptor.label || profielId },
+    vreemd: { profielId, taal: b.label || b.descriptor.label || profielId, ...(projectId ? { projectId } : {}) },
     ...(et.isConnector ? { bron: { elementTypes: [] }, doel: { elementTypes: [] } } : {}),
   };
 }

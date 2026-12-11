@@ -924,9 +924,14 @@ te wijzigen.
 > toont dan eerst het project, en de waarde is `{projectId, profielId, elementId}`
 > (`diagramcore/model/projectVerwijzing.js`; oplossen via `resolveerElementRef`). Wie een model wil
 > lezen zonder te weten of het het werkproject is, vraagt het aan `studio/projectContext.js`
-> (`standVan`, `elementVan`). Regels: niet zichzelf, geen kring. Wat nog niet kan (versies en
-> pinnen, index van de server, verwijzen op een diagram of in een relatie, `referenceResolvers`,
-> render en MCP, takken) staat in §15 van het plan.
+> (`standVan`, `elementVan`). Regels: niet zichzelf, geen kring. **Op het diagram (fase 3, 11-12):**
+> sleep een element uit de sectie naar een diagram. De knoop krijgt de verwijzing als id
+> (`@<project>::<taal>::<element>`, `diagramcore/model/vreemd.js`), een slotje met de naam van het
+> project, en is alleen-lezen (`GebruiktElementPaneel` in de inspector). In de taal van het diagram
+> zelf houdt het element zijn elementtype, dus de verbindingsregels gelden en je tekent er een
+> relatie naartoe; die staat in het werkproject met de verwijzing als `target`. Wat nog niet kan
+> (versies en pinnen, index van de server, `referenceResolvers`, de tekenaar en de render-API,
+> exports, MCP, takken) staat in §15 van het plan.
 >
 > **Werkkopie per project (TAB-1, 11-11, Mark):** tot 11-11 had de browser één werkkopie
 > (modellen in IndexedDB onder `studio05-<profiel>`, projectlaag in localStorage onder

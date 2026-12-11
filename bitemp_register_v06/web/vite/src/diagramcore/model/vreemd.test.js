@@ -77,3 +77,56 @@ test("een onbekende taal of verdwenen element slaat over", () => {
   assert.deepEqual(uit.elements, {});
   assert.equal(uit.descriptor, eigen);
 });
+
+// ── Uit een gebruikt project (11-12, plan Gebruikte projecten fase 3) ──────────────────────────
+test("een id met een project ervoor: @project::taal::element", async () => {
+  const { vreemdeId, ontleedVreemdeId, vreemdeProfielen, gebruikteProjectenOp } = await import("./vreemd.js");
+  assert.equal(vreemdeId("uml", "k1", "basis"), "@basis::uml::k1");
+  assert.deepEqual(ontleedVreemdeId("@basis::uml::k1"), { projectId: "basis", profielId: "uml", elementId: "k1" });
+  assert.equal(ontleedVreemdeId("@basis::uml"), null);
+  assert.equal(ontleedVreemdeId("@::uml::k1"), null);
+  const diagram = { nodes: [{ elementId: "eigen" }, { elementId: "archi::a1" }, { elementId: "@basis::uml::k1" }] };
+  assert.deepEqual([...vreemdeProfielen(diagram)], ["archi"], "een gebruikt project telt niet als andere taal van het werkproject");
+  assert.deepEqual([...gebruikteProjectenOp(diagram)], ["basis"]);
+});
+
+test("gebruikt project, dezelfde taal: eigen elementtype, alleen-lezen, relaties binnen dat project mee", async () => {
+  const { metVreemdeElementen } = await import("./vreemd.js");
+  const descriptor = { id: "uml", elementTypes: [{ id: "klasse" }, { id: "associatie", isConnector: true }] };
+  const basis = {
+    k1: { id: "k1", naam: "Persoon", elementType: "klasse", data: {} },
+    k2: { id: "k2", naam: "Adres", elementType: "klasse", data: {} },
+    r1: { id: "r1", elementType: "associatie", source: "k1", target: "k2" },
+  };
+  const gevraagd = [];
+  const uit = metVreemdeElementen({
+    elements: { eigen: { id: "eigen", elementType: "klasse" } },
+    descriptor,
+    diagram: { nodes: [{ elementId: "eigen" }, { elementId: "@basis::uml::k1" }, { elementId: "@basis::uml::k2" }, { elementId: "@weg::uml::x" }] },
+    eigenProfielId: "uml",
+    bron: (profielId, projectId) => { gevraagd.push([profielId, projectId]); return projectId === "basis" ? { elements: basis, descriptor, projectNaam: "Basisdomein" } : null; },
+  });
+  assert.deepEqual(gevraagd, [["uml", "basis"], ["uml", "weg"]]);
+  const p = uit.elements["@basis::uml::k1"];
+  assert.equal(p.elementType, "klasse", "het elementtype van de taal zelf");
+  assert.deepEqual(p.data.vreemd, { profielId: "uml", elementId: "k1", taal: "Basisdomein", projectId: "basis", projectNaam: "Basisdomein", alleenLezen: true });
+  assert.deepEqual([uit.elements["@basis::uml::r1"].source, uit.elements["@basis::uml::r1"].target], ["@basis::uml::k1", "@basis::uml::k2"]);
+  assert.equal(uit.descriptor.elementTypes.length, 2, "geen extra typen: het zijn die van het diagram");
+  assert.equal(uit.elements["@weg::uml::x"], undefined, "een project dat niet geladen is: de node wordt overgeslagen");
+  assert.deepEqual(uit.origineel.get("@basis::uml::k1"), { profielId: "uml", projectId: "basis", element: basis.k1 });
+});
+
+test("gebruikt project, andere taal: als vreemd element, met het project in het type-id", async () => {
+  const { metVreemdeElementen } = await import("./vreemd.js");
+  const uit = metVreemdeElementen({
+    elements: {},
+    descriptor: { id: "bpmn", elementTypes: [{ id: "taak" }] },
+    diagram: { nodes: [{ elementId: "@basis::uml::k1" }] },
+    eigenProfielId: "bpmn",
+    bron: () => ({ elements: { k1: { id: "k1", naam: "Persoon", elementType: "klasse" } }, descriptor: { label: "UML", elementTypes: [{ id: "klasse", verbindingsregels: [{}] }] }, projectNaam: "Basisdomein" }),
+  });
+  assert.equal(uit.elements["@basis::uml::k1"].elementType, "@basis::uml::klasse");
+  const type = uit.descriptor.elementTypes.find((t) => t.id === "@basis::uml::klasse");
+  assert.deepEqual(type.vreemd, { profielId: "uml", taal: "UML", projectId: "basis" });
+  assert.equal(type.verbindingsregels, undefined);
+});
