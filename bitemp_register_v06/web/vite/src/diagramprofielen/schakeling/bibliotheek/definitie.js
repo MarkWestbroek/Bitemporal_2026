@@ -51,15 +51,17 @@ export const PROFIEL_ID = "schakeling05";
  * verwijst, met de naam van de definitie als waarde (NE555) en zijn lib_id en footprint. De hook
  * `naPlaatsen` geeft het daarna symbool, pootjes en de volgende vrije naam (U3).
  * @param {any} def - de onderdeeldefinitie
- * @param {{soorten: Set<string>|string[]}} opties - de elementtypen die een onderdeel zijn
+ * @param {{soorten: Set<string>|string[], projectId?: string|null}} opties - de elementtypen die een
+ *   onderdeel zijn; het project waar de definitie in staat als dat een gebruikt project is
  * @returns {{elementType: string, data: object} | null}
  */
-export function onderdeelVoorDefinitie(def, { soorten }) {
+export function onderdeelVoorDefinitie(def, { soorten, projectId = null }) {
   if (def?.elementType !== DEFINITIE_TYPE) return null;
   const set = soorten instanceof Set ? soorten : new Set(soorten || []);
   const d = def.data || {};
   const elementType = set.has(d.onderdeeltype) ? d.onderdeeltype : "onderdeel";
-  const data = { definitie: { profielId: PROFIEL_ID, elementId: def.id } };
+  // Uit een gebruikt project (plan Gebruikte projecten, fase 3): de verwijzing noemt het project.
+  const data = { definitie: { ...(projectId ? { projectId } : {}), profielId: PROFIEL_ID, elementId: def.id } };
   if (def.naam) data.waarde = def.naam;
   if (d.bibliotheek) data.bibliotheek = d.bibliotheek;
   if (d.footprint) data.footprint = d.footprint;
@@ -74,13 +76,46 @@ export function definitieId(waarde) {
 }
 
 /**
- * De definitie waar een geplaatst onderdeel naar verwijst (`data.definitie`), of null.
+ * De verwijzing `data.definitie` als `{projectId, profielId, elementId}` (de vorm van
+ * diagramcore/model/projectVerwijzing.js); een kaal id is een definitie in het eigen project.
+ * @param {any} waarde
+ * @returns {{projectId: string|null, profielId: string, elementId: string}|null}
+ */
+export function definitieRef(waarde) {
+  const elementId = definitieId(waarde);
+  if (!elementId) return null;
+  const obj = typeof waarde === "object" ? waarde : {};
+  return { projectId: obj.projectId || null, profielId: obj.profielId || PROFIEL_ID, elementId };
+}
+
+/**
+ * Hoe een definitie in een **ander project** gevonden wordt (`(ref) => element | null`). De
+ * Studio meldt hier `elementVan` uit studio/projectContext.js aan (schakelingActivity.jsx); het
+ * profiel zelf kent alleen het model dat het meekrijgt. Zonder bron (MCP, tests) is een definitie
+ * uit een ander project niet te vinden.
+ * @type {null|((ref: {projectId: string|null, profielId: string, elementId: string}) => any)}
+ */
+let definitieBron = null;
+/** @param {null|((ref: any) => any)} fn */
+export function zetDefinitieBron(fn) {
+  definitieBron = typeof fn === "function" ? fn : null;
+}
+
+/**
+ * De definitie waar een geplaatst onderdeel naar verwijst (`data.definitie`), of null. Met een
+ * project in de verwijzing via de definitiebron (een gebruikt project, alleen-lezen); anders in
+ * het meegegeven model.
  * @param {any} onderdeel
  * @param {Record<string, any>} elements
  */
 export function definitieVan(onderdeel, elements) {
-  const id = definitieId(onderdeel?.data?.definitie);
-  const d = id ? elements?.[id] : null;
+  // Een deel van een meerdelig onderdeel (U1A) heeft geen eigen verwijzing: die loopt via zijn
+  // behuizing (U1, `data.behuizing`; afspraak M2-ELECTRONICA 11-12).
+  const behuizing = onderdeel?.data?.behuizing ? elements?.[onderdeel.data.behuizing] : null;
+  if (behuizing && behuizing !== onderdeel) return definitieVan(behuizing, elements);
+  const ref = definitieRef(onderdeel?.data?.definitie);
+  if (!ref) return null;
+  const d = ref.projectId ? (definitieBron ? definitieBron(ref) : null) : elements?.[ref.elementId];
   return d?.elementType === DEFINITIE_TYPE ? d : null;
 }
 
@@ -110,7 +145,8 @@ export function pootjesVan(definitie) {
       kant: KANTEN.includes(d.kant) ? d.kant : null,
       plek: Number.isFinite(plek) && plek >= 1 ? Math.round(plek) : null,
       verborgen: !!d.verborgen,
-      eenheid: Number(d.eenheid) >= 1 ? Number(d.eenheid) : null,
+      // 0 = gedeeld (KiCad-eenheid 0): het pootje staat op elk deel; null = geen meerdelig onderdeel.
+      eenheid: d.eenheid !== undefined && d.eenheid !== null && d.eenheid !== "" && Number(d.eenheid) >= 0 ? Number(d.eenheid) : null,
     };
   });
 }
@@ -180,12 +216,18 @@ export function indeling(pootjes) {
  * @param {any} definitie
  * @returns {null|{type: string, vormen: any[], pennen: any[], toonNamen?: boolean, toonNummers?: boolean}}
  */
-export function symboolVanDefinitie(definitie) {
+export function symboolVanDefinitie(definitie, eenheid = null) {
   if (definitie?.elementType !== DEFINITIE_TYPE) return null;
   const type = definitie.data?.onderdeeltype || "ic";
+  // Een deel van een meerdelig onderdeel (stap 6): zijn eigen tekening uit `data.delen`, anders een
+  // doos met de pootjes van dat deel (en de gedeelde).
+  if (eenheid != null && isMeerdelig(definitie)) {
+    const deel = (definitie.data?.delen || []).find((x) => Number(x?.eenheid) === Number(eenheid));
+    if (deel?.symbool?.pennen?.length) return { toonNamen: true, toonNummers: true, ...deel.symbool, type };
+  }
   const eigen = definitie.data?.symbool;
-  if (eigen?.pennen?.length) return { toonNamen: true, toonNummers: true, ...eigen, type };
-  const pootjes = pootjesVan(definitie);
+  if (eigen?.pennen?.length && (eenheid == null || !isMeerdelig(definitie))) return { toonNamen: true, toonNummers: true, ...eigen, type };
+  const pootjes = eenheid != null && isMeerdelig(definitie) ? pootjesVanDeel(definitie, eenheid) : pootjesVan(definitie);
   if (!pootjes.length) return null;
   const k = indeling(pootjes);
   const pen = (p) => (p ? [p.naam || p.nummer, p.nummer] : null);
@@ -212,10 +254,55 @@ export function symboolVanDefinitie(definitie) {
  */
 export function symboolVoorOnderdeel(onderdeel, elements) {
   const d = definitieVan(onderdeel, elements);
-  const symbool = d ? symboolVanDefinitie(d) : null;
+  const eenheid = d && isMeerdelig(d) ? Number(onderdeel?.data?.eenheid) || 1 : null;
+  const symbool = d ? symboolVanDefinitie(d, eenheid) : null;
   if (!d || !symbool) return null;
   const libId = uitKicad(d.data?.bibliotheek) ? d.data.bibliotheek : null;
-  return { symbool, libId, kicadSymbool: (libId && d.data?.kicadSymbool) || null, definitieId: d.id, versie: versieVan(d) };
+  // `eenheid` (stap 6): het deel (1 = A), of null bij een onderdeel uit één deel.
+  return { symbool, libId, kicadSymbool: (libId && d.data?.kicadSymbool) || null, definitieId: d.id, versie: versieVan(d), eenheid };
+}
+
+/**
+ * Bestaat deze definitie uit meer delen (een 74LS00: vier poorten en een voedingsdeel)? Ja als ze
+ * meer dan één eenheid noemt (`data.eenheden`, `data.delen` of de eenheden van de pootjes).
+ * @param {any} definitie
+ */
+export function isMeerdelig(definitie) {
+  return eenhedenVan(definitie).length > 1;
+}
+
+/**
+ * De eenheden (delen) van een definitie, oplopend: 1, 2, … (0, gedeeld, telt niet mee).
+ * @param {any} definitie
+ * @returns {number[]}
+ */
+export function eenhedenVan(definitie) {
+  const set = new Set();
+  const n = Number(definitie?.data?.eenheden);
+  if (Number.isInteger(n) && n > 1) for (let i = 1; i <= n; i++) set.add(i);
+  for (const x of definitie?.data?.delen || []) if (Number(x?.eenheid) >= 1) set.add(Number(x.eenheid));
+  for (const p of pootjesVan(definitie)) if (p.eenheid >= 1) set.add(p.eenheid);
+  return [...set].sort((a, b) => a - b);
+}
+
+/**
+ * Het deel dat een geplaatst onderdeel is (zijn eenheid), of null als de definitie uit één deel
+ * bestaat. Een deel zonder `data.eenheid` is deel 1.
+ * @param {any} onderdeel @param {any} definitie
+ */
+export function eenheidVan(onderdeel, definitie) {
+  return definitie && isMeerdelig(definitie) ? Number(onderdeel?.data?.eenheid) || 1 : null;
+}
+
+/** De letter van een deel: 1 → A, 2 → B (zoals KiCad: U1A). */
+export const deelLetter = (eenheid) => String.fromCharCode(64 + Math.max(1, Number(eenheid) || 1));
+
+/**
+ * De pootjes van één deel: die van zijn eenheid, en de gedeelde (eenheid 0) die op elk deel staan.
+ * @param {any} definitie @param {number} eenheid
+ */
+export function pootjesVanDeel(definitie, eenheid) {
+  return pootjesVan(definitie).filter((p) => p.eenheid === Number(eenheid) || p.eenheid === 0);
 }
 
 /**
@@ -234,8 +321,12 @@ export const versieVan = (definitie) => Math.max(1, Math.round(Number(definitie?
  * @param {any} definitie
  */
 export function handtekening(definitie) {
-  const pootjes = pootjesVan(definitie).map((p) => [p.uuid, p.nummer, p.naam, p.soort, p.kant, p.plek]);
-  return JSON.stringify([definitie?.data?.onderdeeltype || "ic", pootjes, definitie?.data?.symbool || null]);
+  // De eenheid (stap 6) en de tekeningen per deel tellen alleen mee als ze er zijn, net als de
+  // binnenkant (1.13.0): zo houden bestaande definities hun stempel.
+  const pootjes = pootjesVan(definitie).map((p) => [p.uuid, p.nummer, p.naam, p.soort, p.kant, p.plek, ...(p.eenheid != null ? [p.eenheid] : [])]);
+  const binnen = definitie?.data?.gedragDiagramId;
+  const delen = definitie?.data?.delen;
+  return JSON.stringify([definitie?.data?.onderdeeltype || "ic", pootjes, definitie?.data?.symbool || null, ...(binnen ? [binnen] : []), ...(delen?.length ? [delen] : [])]);
 }
 
 /**
@@ -270,8 +361,10 @@ export function metVersie(oud, nieuw) {
  * @param {any} definitie
  * @param {string} onderdeelId
  */
-export function pootjesUitDefinitie(definitie, onderdeelId) {
-  return pootjesVan(definitie).map((p) => ({
+export function pootjesUitDefinitie(definitie, onderdeelId, eenheid = null) {
+  // Een deel (stap 6) krijgt alleen de pootjes van zijn eenheid en de gedeelde.
+  const lijst = eenheid != null && isMeerdelig(definitie) ? pootjesVanDeel(definitie, eenheid) : pootjesVan(definitie);
+  return lijst.map((p) => ({
     id: `${onderdeelId}_p${p.nummer}`,
     naam: p.naam || p.nummer,
     elementType: "pootje",

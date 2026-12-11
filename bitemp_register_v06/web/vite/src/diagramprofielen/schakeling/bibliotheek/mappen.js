@@ -69,3 +69,52 @@ export function bibliotheekPlan({ mappen = {}, plaatsing = {}, profielId, elemen
   }
   return { nieuweMappen, keysPerMap, geplaatst };
 }
+
+/** De sleutel van een diagram in de projectboom (`plaatsing`). */
+export const diagramSleutel = (profielId, diagramId) => `${profielId}::${diagramId}`;
+
+/**
+ * De binnenkant van een definitie (1.13.0) hoort in dezelfde map als de definitie: plan voor de
+ * binnenkanten die nog nergens staan, van definities die wél een map hebben.
+ * @param {{plaatsing?: Record<string, string>, profielId: string, elements: Record<string, any>, diagrams: Record<string, any>}} p
+ * @returns {Record<string, string[]>} map-id → sleutels
+ */
+export function binnenkantPlan({ plaatsing = {}, profielId, elements, diagrams }) {
+  /** @type {Record<string, string[]>} */
+  const perMap = {};
+  for (const d of Object.values(elements || {})) {
+    if (d?.elementType !== DEFINITIE_TYPE) continue;
+    const diagramId = d.data?.gedragDiagramId;
+    const mapId = plaatsing[elementSleutel(profielId, d.id)];
+    if (!diagramId || !diagrams?.[diagramId] || !mapId) continue;
+    const sleutel = diagramSleutel(profielId, diagramId);
+    if (plaatsing[sleutel]) continue;
+    (perMap[mapId] ||= []).push(sleutel);
+  }
+  return perMap;
+}
+
+/**
+ * Een behuizing (1.14.0) staat op geen diagram; ze hoort in de map van het diagram waar haar eerste
+ * deel op staat. Plan voor de behuizingen die nog nergens staan.
+ * @param {{plaatsing?: Record<string, string>, profielId: string, elements: Record<string, any>, diagrams: Record<string, any>}} p
+ * @returns {Record<string, string[]>} map-id → sleutels
+ */
+export function behuizingPlan({ plaatsing = {}, profielId, elements, diagrams }) {
+  /** @type {Record<string, string[]>} */
+  const perMap = {};
+  const behuizingen = new Set(Object.values(elements || {}).map((e) => e?.data?.behuizing).filter(Boolean));
+  for (const id of behuizingen) {
+    const sleutel = elementSleutel(profielId, id);
+    if (!elements[id] || plaatsing[sleutel]) continue;
+    const delen = Object.values(elements).filter((e) => e?.data?.behuizing === id).sort((a, b) => (Number(a.data?.eenheid) || 1) - (Number(b.data?.eenheid) || 1));
+    let mapId = null;
+    for (const deel of delen) {
+      const d = Object.values(diagrams || {}).find((dg) => (dg?.nodes || []).some((n) => n.elementId === deel.id));
+      mapId = d ? plaatsing[diagramSleutel(profielId, d.id)] : null;
+      if (mapId) break;
+    }
+    if (mapId) (perMap[mapId] ||= []).push(sleutel);
+  }
+  return perMap;
+}

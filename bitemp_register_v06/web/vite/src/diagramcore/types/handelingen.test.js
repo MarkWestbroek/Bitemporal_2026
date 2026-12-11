@@ -65,3 +65,29 @@ test("onbekende handeling of fout in de code: een melding, geen wijziging", () =
   assert.equal(na.fout, "mis");
   assert.equal(na.elements, voor.elements);
 });
+
+test("withoutDiagram (M3 1.11.0): ook op een element zonder voorkomen, één keer met nodeId null; zonder de vlag nog steeds overgeslagen", () => {
+  const metVlag = {
+    id: "proef",
+    elementTypes: [
+      { id: "ding", acties: [
+        { id: "stempel", label: "Stempelen", withoutDiagram: true, doe: (el, { s, nodeId }) => s.updateElement(el.id, { data: { gestempeld: (el.data?.gestempeld || 0) + 1, nodeId } }) },
+        { id: "merk", label: "Merken", doe: (el, { s, nodeId }) => s.updateElement(el.id, { data: { merk: nodeId } }) },
+      ] },
+    ],
+  };
+  const voor = stand();
+  // c staat op geen diagram: met de vlag één keer, nodeId null.
+  const na = voerHandelingUit(metVlag, "stempel", { ...voor, elementIds: ["c"] });
+  assert.equal(na.uitgevoerd, 1);
+  assert.deepEqual(na.overgeslagen, []);
+  assert.equal(na.elements.c.data.gestempeld, 1);
+  assert.equal(na.elements.c.data.nodeId, null);
+  // a staat er twee keer op: zoals altijd per voorkomen.
+  const opDiagram = voerHandelingUit(metVlag, "stempel", { ...voor, elementIds: ["a"] });
+  assert.equal(opDiagram.elements.a.data.gestempeld, 2);
+  // Zonder de vlag: c wordt overgeslagen.
+  const zonder = voerHandelingUit(metVlag, "merk", { ...voor, elementIds: ["c"] });
+  assert.equal(zonder.uitgevoerd, 0);
+  assert.deepEqual(zonder.overgeslagen, ["c"]);
+});

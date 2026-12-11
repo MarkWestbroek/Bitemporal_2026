@@ -28,7 +28,9 @@
 import { tekenOnderdeel } from "../plaats.js";
 import { POOTJE_MAAT } from "../vormen.js";
 import { draadTelling } from "../controle.js";
-import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, pootjesVan, versieVan, stempel } from "./definitie.js";
+import { definitieVan, definitieRef, symboolVanDefinitie, pootjesUitDefinitie, pootjesVan, pootjesVanDeel, versieVan, stempel, eenheidVan } from "./definitie.js";
+import { bronInhoudVan } from "./vastleggen.js";
+import { binnenkantVoorOnderdeel } from "./binnenwerk.js";
 
 const PX = 10;
 
@@ -44,7 +46,7 @@ export function verschilMetDefinitie(onderdeel, elements) {
   if (!d) return null;
   const { koppeling, weg } = koppel(onderdeel, d, elements);
   const telling = draadTelling(elements).perPootje;
-  const zichtbaar = zichtbarePootjes(d);
+  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d));
   return {
     versie: versieVan(d),
     vanVersie: onderdeel.data?.definitieVersie ?? null,
@@ -69,11 +71,11 @@ export function isBij(onderdeel, elements) {
   return onderdeel.data?.definitieVersie === versieVan(d);
 }
 
-/** De pootjes van de definitie die op de tekening staan. */
-function zichtbarePootjes(d) {
-  const symbool = symboolVanDefinitie(d);
+/** De pootjes van de definitie die op de tekening staan (bij een deel: die van dat deel). */
+function zichtbarePootjes(d, eenheid = null) {
+  const symbool = symboolVanDefinitie(d, eenheid);
   const opTekening = new Set((symbool?.pennen || []).map((p) => String(p[1])));
-  return pootjesVan(d).filter((p) => !p.verborgen && opTekening.has(p.nummer));
+  return (eenheid != null ? pootjesVanDeel(d, eenheid) : pootjesVan(d)).filter((p) => !p.verborgen && opTekening.has(p.nummer));
 }
 
 /**
@@ -86,7 +88,7 @@ function koppel(onderdeel, d, elements) {
   const vrij = new Set(bestaand);
   /** @type {Map<string, any>} */
   const koppeling = new Map();
-  const zichtbaar = zichtbarePootjes(d);
+  const zichtbaar = zichtbarePootjes(d, eenheidVan(onderdeel, d));
   for (const p of zichtbaar) {
     if (!p.uuid) continue;
     const e = [...vrij].find((x) => x.data?.definitieVeld === p.uuid);
@@ -103,6 +105,38 @@ function koppel(onderdeel, d, elements) {
 }
 
 /**
+ * Een onderdeel dat uit KiCad is ingelezen en nog in zijn KiCad-stand staat (`data.kicadStand`,
+ * geen `data.stand`): zijn tekening komt uit het bronbestand (kicad/draaiKicad.js), niet uit de
+ * definitie. Bijwerken mag die tekening en stand niet overschrijven (afspraak M2-ELECTRONICA,
+ * 11-12).
+ */
+export function uitKicadIngelezen(onderdeel, elements) {
+  if (onderdeel?.data?.stand) return false;
+  return onderdeel?.data?.kicadStand !== undefined || !!bronInhoudVan(onderdeel, elements);
+}
+
+/**
+ * Bijwerken van een onderdeel uit KiCad: alleen de koppeling. Elk pootje dat bij een veld van de
+ * definitie hoort (op uuid, anders op nummer) krijgt zijn veld, naam en soort; tekening, stand,
+ * plekken en draden blijven. Pootjes die in de definitie ontbreken of erbij komen worden niet
+ * gemaakt of weggehaald: de controle meldt ze. Versie en stempel van nu.
+ */
+function koppelGeimporteerd(onderdeel, d, elements) {
+  const { koppeling } = koppel(onderdeel, d, elements);
+  const uitDefinitie = new Map(pootjesUitDefinitie(d, onderdeel.id, eenheidVan(onderdeel, d)).map((p) => [p.data.definitieVeld || p.data.nummer, p]));
+  /** @type {Record<string, any>} */
+  const zet = {};
+  for (const [sleutel, oud] of koppeling) {
+    const nieuw = uitDefinitie.get(sleutel);
+    if (!nieuw) continue;
+    const element = { ...oud, naam: nieuw.naam, data: { ...oud.data, soort: nieuw.data.soort, ...(nieuw.data.definitieVeld ? { definitieVeld: nieuw.data.definitieVeld } : {}) } };
+    if (JSON.stringify(oud) !== JSON.stringify(element)) zet[oud.id] = element;
+  }
+  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d) } };
+  return { zet, wis: [], diagrammen: {} };
+}
+
+/**
  * Werk een onderdeel bij uit zijn definitie (of geef het voor het eerst zijn pootjes).
  * @param {any} onderdeel
  * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} stand
@@ -110,8 +144,9 @@ function koppel(onderdeel, d, elements) {
  */
 export function werkBij(onderdeel, { elements, diagrams }) {
   const d = definitieVan(onderdeel, elements);
-  const symbool = d ? symboolVanDefinitie(d) : null;
+  const symbool = d ? symboolVanDefinitie(d, eenheidVan(onderdeel, d)) : null;
   if (!d || !symbool) return null;
+  if (uitKicadIngelezen(onderdeel, elements)) return koppelGeimporteerd(onderdeel, d, elements);
   const stand = onderdeel.data?.stand || { rot: 0, spiegel: false };
   const { t, pennen } = tekenOnderdeel(symbool, 0, 0, stand);
   const plekVan = new Map(pennen.map((pen) => [String(pen.nummer), t.lok([pen.x, pen.y])]));
@@ -122,10 +157,10 @@ export function werkBij(onderdeel, { elements, diagrams }) {
   const zet = {};
   const wis = [];
   const ids = new Set(Object.keys(elements || {}));
-  const uitDefinitie = new Map(pootjesUitDefinitie(d, onderdeel.id).map((p) => [p.data.definitieVeld || p.data.nummer, p]));
+  const uitDefinitie = new Map(pootjesUitDefinitie(d, onderdeel.id, eenheidVan(onderdeel, d)).map((p) => [p.data.definitieVeld || p.data.nummer, p]));
   /** @type {{id: string, nummer: string}[]} */
   const opTekening = [];
-  for (const p of zichtbarePootjes(d)) {
+  for (const p of zichtbarePootjes(d, eenheidVan(onderdeel, d))) {
     const sleutel = p.uuid || p.nummer;
     const nieuw = /** @type {any} */ (uitDefinitie.get(sleutel));
     const oud = koppeling.get(sleutel);
@@ -142,7 +177,7 @@ export function werkBij(onderdeel, { elements, diagrams }) {
   // Een pootje zonder plek in de definitie: weg, of laten staan als er een draad aan hangt.
   for (const e of weg) if (!telling.get(e.id)) wis.push(e.id);
 
-  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, symbool: t.symbool, stand, definitieVersie: versieVan(d), definitieStempel: stempel(d) } };
+  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, symbool: t.symbool, stand, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d) } };
 
   /** @type {Record<string, any>} */
   const diagrammen = {};
@@ -199,9 +234,13 @@ export function controleerPootjeTegenDefinitie(pootje, { elements } = {}) {
  * @param {{elements?: Record<string, any>}} ctx
  */
 export function controleerOnderdeelTegenDefinitie(onderdeel, { elements } = {}) {
-  if (!onderdeel?.data?.definitie || !elements) return [];
+  if (!(onderdeel?.data?.definitie || onderdeel?.data?.behuizing) || !elements) return [];
   const d = definitieVan(onderdeel, elements);
-  if (!d) return [{ niveau: "waarschuwing", tekst: "De gekozen definitie bestaat niet (meer)." }];
+  if (!d) {
+    // Uit een gebruikt project dat (hier) niet geladen is: niet te controleren, niet verdwenen.
+    if (definitieRef(onderdeel.data.definitie)?.projectId) return [{ niveau: "info", tekst: "De definitie staat in een gebruikt project dat niet geladen is; bijwerken en controleren kan pas als het geladen is." }];
+    return [{ niveau: "waarschuwing", tekst: "De gekozen definitie bestaat niet (meer)." }];
+  }
   if (onderdeel.data.definitieVersie == null) return [{ niveau: "info", tekst: `Definitie ${d.naam} gekozen: kies "Bijwerken uit de bibliotheek" voor de pootjes en het symbool.` }];
   if (!isBij(onderdeel, elements)) return [{ niveau: "info", tekst: `De definitie ${d.naam} is veranderd sinds dit onderdeel is getekend (versie ${onderdeel.data.definitieVersie}, nu ${versieVan(d)}). Kies "Bijwerken uit de bibliotheek".` }];
   return [];
@@ -226,7 +265,7 @@ export function werkAllesBij({ elements, diagrams }, diagramId) {
   const ids = [...new Set((dg.nodes || []).map((n) => n.elementId))];
   for (const id of ids) {
     const el = els[id];
-    if (!el?.data?.definitie || isBij(el, els)) continue;
+    if (!(el?.data?.definitie || el?.data?.behuizing) || isBij(el, els)) continue;
     const w = werkBij(el, { elements: els, diagrams: dgs });
     if (!w) continue;
     onderdelen.push(id);
