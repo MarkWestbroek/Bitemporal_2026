@@ -1149,7 +1149,7 @@ De codegen genereert soms ongebruikte imports (`time`, `github.com/uptrace/bun`)
 > **In een devloop (07-11-2026, api 0.22.0):** hetzelfde kan ook zonder script, met de rebuild:
 > `POST /admin/rebuild {"domeinen": [...], "precies": true}`. Die rebuild laat de andere
 > domeinen weg, houdt het standaardpakket (register, ide_bestanden, configuratie, beheer,
-> financieel, gegevenstypen) en doet dezelfde verwijzingscontrole, en ook een op datatypes. De schema-versie onthoudt de
+> financieel, meldingen, gegevenstypen) en doet dezelfde verwijzingscontrole, en ook een op datatypes. De schema-versie onthoudt de
 > lijst (`gebouwde_domeinen`), zodat de startup-rebuild hem na een herstart weer zo bouwt. Lege
 > tabellen van weggelaten domeinen ruim je op met `/admin/wees-tabellen`. Zie DEVLOOP.md
 > §"Domeinen van het register". Het script blijft het middel voor een image met vaste domeinen,

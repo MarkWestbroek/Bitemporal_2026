@@ -40,10 +40,15 @@ import (
 // standaardDomeinPrefixen gaan altijd mee, ook bij `precies` en ook als ze niet op de lijst van
 // een schema-versie staan. register en ide_bestanden zijn compile-time nodig (handlers), de
 // andere zijn systeemfuncties van Omnium (formulieren/weergaven/versies, gebruikers, het
-// financiële basisdomein) en het datatypepakket. Een nieuw systeemdomein hoort hier bij in de
+// financiële basisdomein, meldingen) en het datatypepakket. Een nieuw systeemdomein hoort hier bij in de
 // release die het toevoegt; anders haalt de startup-rebuild het weg op een container waarvan de
 // actieve versie een oudere lijst heeft.
-var standaardDomeinPrefixen = []string{"beheer", "configuratie", "financieel", "gegevenstypen", "ide_bestanden", "register"}
+//
+// meldingen (08-12-2026): het handgeschreven package meldingen en zijn routes (/api/meldingen,
+// de knop Melden in de Studio) zitten in elke image, maar het domein stond niet op deze lijst.
+// Een register met domeinenlijst (common-ground) verloor daardoor bij de startup-rebuild de
+// registry en de tabellen van meldingen, en melden werkte er niet.
+var standaardDomeinPrefixen = []string{"beheer", "configuratie", "financieel", "gegevenstypen", "ide_bestanden", "meldingen", "register"}
 
 // isHandgemaaktPakket: gegevenstypen heeft een handgemaakte, canonieke datatype-registry die
 // codegen zou overschrijven. Alleen een expliciete lijst (of alle_domeinen) genereert het uit het

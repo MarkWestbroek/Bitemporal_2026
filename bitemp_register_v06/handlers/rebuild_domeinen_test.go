@@ -182,6 +182,43 @@ func TestLaatDomeinenWegEnVerwijzingen(t *testing.T) {
 	}
 }
 
+// meldingen hoort bij het standaardpakket (08-12-2026): een `precies`-lijst zonder meldingen laat
+// het domein staan, en de startup-rebuild genereert het niet uit het model zolang het niet
+// expliciet gegenereerd is. Zonder dit verloor common-ground het domein bij elke start.
+func TestMeldingenIsStandaardpakket(t *testing.T) {
+	dir := t.TempDir()
+	schrijfDomein(t, dir, "meldingen", "Meldingen", "meldingen", "\tMetaRegistry[\"Melding\"] = TypeMeta{Tabelnaam: \"melding\"}\n")
+	schrijfDomein(t, dir, "rijksict", "Rijksict", "rijksict", "\tMetaRegistry[\"IctProject\"] = TypeMeta{Tabelnaam: \"ictproject\"}\n")
+	schrijfDomein(t, dir, "inrichting", "Inrichting", "inrichting", "\tMetaRegistry[\"Component\"] = TypeMeta{Tabelnaam: \"component\"}\n")
+	plumbing := "package model\n\nfunc init() {\n\tinitMeldingenMetaRegistry()\n\tinitMeldingenEnumRegistry()\n\tinitRijksictMetaRegistry()\n\tinitInrichtingMetaRegistry()\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "metaregistry_plumbing.go"), []byte(plumbing), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	w, err := laatDomeinenWeg(dir, []string{"inrichting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(w.prefixen, []string{"rijksict"}) {
+		t.Fatalf("weggelaten = %v, want alleen rijksict", w.prefixen)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "meldingen_metaregistry.go")); err != nil {
+		t.Errorf("meldingen_metaregistry.go hoort te blijven: %v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "metaregistry_plumbing.go"))
+	if !strings.Contains(string(b), "initMeldingenMetaRegistry()") || !strings.Contains(string(b), "initMeldingenEnumRegistry()") || strings.Contains(string(b), "initRijksict") {
+		t.Fatalf("plumbing:\n%s", b)
+	}
+
+	// Startup-rebuild: meldingen staat in het model en op de lijst, maar is niet gegenereerd.
+	modelRuns := []RebuildDomeinSpec{{Domein: "inrichting", Prefix: "inrichting"}, {Domein: "meldingen", Prefix: "meldingen"}}
+	gebouwd := markeerGegenereerd([]model.GebouwdDomein{{Domein: "inrichting", Prefix: "inrichting"}, {Domein: "meldingen", Prefix: "meldingen"}},
+		[]RebuildDomeinSpec{{Prefix: "inrichting"}})
+	if got := runPrefixen(startupRuns(modelRuns, gebouwd)); !reflect.DeepEqual(got, []string{"inrichting"}) {
+		t.Fatalf("startupRuns = %v, want [inrichting] (meldingen blijft zoals het image het heeft)", got)
+	}
+}
+
 // Wees-kandidaten: alleen tabellen uit gegenereerde registerbestanden die de code niet kent.
 func TestWeesKandidaten(t *testing.T) {
 	image := t.TempDir()

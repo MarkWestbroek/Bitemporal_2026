@@ -8,6 +8,26 @@
 
 ---
 
+## api 0.42.1 / devloop 0.45.1 (2026-12-11): meldingen op een register met domeinenlijst
+
+Mark 11-12: "breng de meldingen-fix uit als 0.42.1". Vraag van Mark via FUNDAMENT (08-12): melden
+en het meldingenoverzicht werkten niet op common-ground.
+
+Schemawijziging: **ja, alleen op een devloop met domeinenlijst** (common-ground): de tabellen van
+het domein `meldingen` komen bij de eerstvolgende start. App en pf (vaste binary) hebben ze al;
+voor hen verandert er niets. Rebuild uit het Studio-project: **nee**. Andere stap: **nee**.
+
+- **`meldingen` hoort bij het standaardpakket** (`standaardDomeinPrefixen` in
+  `handlers/rebuild_domeinen.go`). Het handgeschreven package `meldingen` en de routes
+  `/api/meldingen` zitten in elke image, maar het domein stond niet op de lijst. Op een register
+  met domeinenlijst haalde de startup-rebuild het daardoor weg ("Precies: … weggelaten: …,
+  meldingen, …"): geen registry, geen tabellen. Nu blijft het staan zoals het image het meebrengt;
+  net als de andere systeemdomeinen wordt het niet vanzelf uit een Studio-project gegenereerd.
+  Test: `TestMeldingenIsStandaardpakket`. Docs: DEVLOOP.md §"Domeinen van het register", CODEGEN.md §12.
+- Rooktest na uitrol op common-ground: de startup-regel noemt `meldingen` niet meer bij
+  "weggelaten", er zijn tabellen `melding%`, en `POST /api/meldingen` slaagt.
+- Devloop 0.45.1 bouwt de frontend uit de bron op deze stand: studio 0.62.0 / render 0.6.10.
+
 ## studio 0.62.0 / render 0.6.10 (2026-12-11)
 
 Mark 11-12: "Ja, C&M ... Daarna graag releasen en de render versie uitbrengen", met de bibliotheek
