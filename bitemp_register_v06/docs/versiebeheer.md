@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.63.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.64.0`**
+  (2026-12-12: Schakeling 1.17.0 t/m 1.21.0 (IEEE naar KiCad met het voedingsdeel, aarde en voeding los bij elk pootje, meer ruimte tussen de lijnen, draden van een selectie samen opnieuw, onderdelen uit elkaar schuiven), de assistent ziet de onderdelen van een groot schema, M3 `ctx.selectie` voor handelingen; met api 0.43.1 en render 0.6.12.)
   (2026-12-11: gebruikte projecten fase 4 (versies uitbrengen, pinnen, bijwerken; met api 0.43.0), de projectboom voor de assistent en de MCP, Schakeling 1.10.0 t/m 1.16.0 (schema met bladen, vastleggen in de bibliotheek, binnenwerk, meerdelige onderdelen, vormen), M3-profiel 1.11.0; samen met render 0.6.11 en api 0.43.0), na `studio/v0.62.0`
   (2026-12-11: gebruikte projecten (verwijzen naar een ander project, ook op het diagram), handelingen van een taal voor de assistent en de MCP, ElementActie opgegaan in ActionType (M3-profiel 1.9.0), Schakeling 1.4.1 t/m 1.9.1 met de rondreis naar KiCad en de bibliotheek van onderdeeldefinities; samen met render 0.6.10, api blijft 0.42.0), na `studio/v0.61.0`
   (2026-12-09: tekenen van schakelingen in de motor (hooks, handelingen, plaatsen met een klik, lijn tekenen met hoeken, vast raster, vaste lijn; M3-profiel 1.7.0), Schakeling 1.4.0, taakformulieren en import van form.io, Alles openen/sluiten in de boom, BPMN-gateways recht; samen met render 0.6.9, api blijft 0.42.0), na `studio/v0.60.0`
@@ -198,7 +199,7 @@ dat, en forceert `git branch -D` het (met opzet).
   **`studio/v0.14.0`** (2026-10-07: project op de server, operatielaag, projectboom-fixes) en
   **`studio/v0.13.0`** (2026-10-07: canvas-bediening — inline hernoemen, verbind-modus, kaders,
   taakbalken op een rij); zie `web/vite/CHANGELOG.md`.
-- Backend: **`api/v0.43.0`** (2026-12-11: uitgaven van een modelproject (gebruikte projecten fase 4): een versielijn per project, index en elementen op id, leesrecht via het bronproject; schemawijziging bij de opstart; geen devloop-image), na **`api/v0.42.1`** (2026-12-11: `meldingen` in het standaardpakket van de rebuild, zodat melden werkt
+- Backend: **`api/v0.43.1`** (2026-12-12: alleen `APIVersion` in `handlers/openapi_generator.go` van 0.42.1 naar 0.43.1; in 0.43.0 vergeten, waardoor de API zich als 0.42.1 meldde.) Daarvoor **`api/v0.43.0`** (2026-12-11: uitgaven van een modelproject (gebruikte projecten fase 4): een versielijn per project, index en elementen op id, leesrecht via het bronproject; schemawijziging bij de opstart; geen devloop-image), na **`api/v0.42.1`** (2026-12-11: `meldingen` in het standaardpakket van de rebuild, zodat melden werkt
   op een register met domeinenlijst; devloop-image 0.45.1 met studio 0.62.0), na **`api/v0.42.0`** (2026-12-08: AI-proxy met meer diensten, modelkeuze en `GET /ai/v1/models`;
   geen schemawijziging; devloop-image 0.45.0 met studio 0.59.0), na **`api/v0.41.0`** (2026-12-04: dashboardtegel met kruistabel, gestapeld en kengetal met vergelijking
   (twee kolommen vanzelf bij de opstart); demodomein `rijksict`; devloop-image 0.44.0 met studio 0.57.0),

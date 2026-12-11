@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.64.0] — 2026-12-12
 ### Toegevoegd
 - **Schakeling: onderdelen uit elkaar schuiven** (12-12, Mark; profiel 1.21.0). Op het hele
   diagram of een selectie: onderdelen die over elkaar heen liggen schuiven naar de dichtstbijzijnde
