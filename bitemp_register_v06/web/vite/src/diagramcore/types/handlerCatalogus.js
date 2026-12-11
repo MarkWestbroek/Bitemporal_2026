@@ -158,7 +158,7 @@ registreerHandlerInfo("hook", "magVerbinden", {
 registreerHandlerInfo("hook", "neerzettenAls", {
   naam: "Neerzetten als",
   beschrijving:
-    "Een element van dit type uit de boom op het canvas zetten maakt een nieuw element: (element, {elements, diagramTypeId}) → {elementType, data?, naam?} of null (dan komt het element zelf). Bv. Schakeling: een onderdeeldefinitie (NE555) wordt een onderdeel dat ernaar verwijst.",
+    "Een element van dit type uit de boom op het canvas zetten maakt een nieuw element: (element, {elements, diagramTypeId, projectId}) → {elementType, data?, naam?} of null; `projectId` is gezet als het element uit een gebruikt project komt (dan zijn `elements` die van dat project) (dan komt het element zelf). Bv. Schakeling: een onderdeeldefinitie (NE555) wordt een onderdeel dat ernaar verwijst.",
 });
 registreerHandlerInfo("hook", "ontvangtDrop", {
   naam: "Ontvangt drop",

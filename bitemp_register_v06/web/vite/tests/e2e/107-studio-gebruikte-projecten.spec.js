@@ -8,7 +8,7 @@
 //  3. De regel staat in het werkbestand (structuur.gebruikt); niet meer gebruiken haalt haar weg
 //     en de verwijzing lost dan niet meer op.
 import { test, expect } from "@playwright/test";
-import { openStudio, zetModel, inStore, inModelleren, node, wachtOpNode } from "./helpers/studio.js";
+import { openStudio, zetModel, inStore, inModelleren, node, wachtOpNode, sleepNaar } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -69,7 +69,7 @@ test("een project uit een bestand gebruiken, ernaar verwijzen in een eigenschap,
   // De boom van het gebruikte project: de map, en daarin het element en het diagram; Adres hangt los.
   await wortel.click();
   await expect(sectie.getByTestId("gebruikt-element")).toHaveCount(1);
-  await expect(sectie.getByTestId("gebruikt-element")).toHaveAttribute("data-verwijzing", "basis-proef::diagram05::e_adres");
+  await expect(sectie.getByTestId("gebruikt-element")).toHaveAttribute("data-verwijzing", "@basis-proef::diagram05::e_adres");
   await sectie.getByTestId("gebruikt-map").click();
   await expect(sectie.getByTestId("gebruikt-element")).toHaveCount(2);
   await expect(sectie.getByTestId("gebruikt-diagram")).toContainText("Basis");
@@ -105,4 +105,71 @@ test("een project uit een bestand gebruiken, ernaar verwijzen in een eigenschap,
   // De kiezer toont het project dan als niet geladen.
   await node(page, "do1").click({ position: { x: 24, y: 14 } });
   await expect(page.getByTestId("element-verwijzing-project-type").locator("option:checked")).toContainText("niet geladen");
+});
+
+// Fase 3 (11-12): een element uit een gebruikt project op een eigen diagram, als verwijzing.
+test("een element uit een gebruikt project naar een eigen diagram slepen: verwijzing, alleen-lezen, relatie ernaartoe", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openStudio(page);
+  await zetModel(page, { profielId: "diagram05", diagramId: "d_eigen", diagramNaam: "Parkeren", elementen: [
+    { id: "e_aanvraag", naam: "Aanvraag", type: "entiteit", pos: { x: 120, y: 360 } },
+  ] });
+  await wachtOpNode(page, "e_aanvraag");
+
+  await openBeheer(page);
+  const dialoog = page.locator(".studio-dialoog");
+  await dialoog.locator("select").selectOption("bestand");
+  const chooser = page.waitForEvent("filechooser");
+  await dialoog.getByRole("button", { name: "Verder", exact: true }).click();
+  await (await chooser).setFiles({ name: "basis.studio-project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(BASIS), "utf8") });
+  const sectie = page.getByTestId("gebruikte-projecten");
+  await sectie.getByTestId("gebruikt-project").click();
+  await sectie.getByTestId("gebruikt-map").click();
+  const persoon = sectie.locator('[data-verwijzing="@basis-proef::diagram05::e_persoon"]');
+  await expect(persoon).toBeVisible();
+
+  // Slepen naar het canvas: een knoop met de verwijzing als id, getekend als entiteit, met het slotje.
+  await sleepNaar(page, persoon, page.locator(".react-flow__pane"), { x: 520, y: 420 });
+  const VID = "@basis-proef::diagram05::e_persoon";
+  const knoop = page.locator(`.react-flow__node[data-id="${VID}"]`);
+  await expect(knoop).toBeVisible();
+  await expect(knoop).toContainText("Persoon");
+  await expect(knoop.getByTestId("node-vreemd")).toContainText("🔒 Basisdomein");
+  // In het werkproject staat alleen de verwijzing op het diagram; het element is niet gekopieerd.
+  expect(await inStore(page, "diagram05", "return Object.keys(store.getState().elements);")).toEqual(["e_aanvraag"]);
+  expect(await inStore(page, "diagram05", "return store.getState().diagrams.d_eigen.nodes.map((n) => n.elementId);")).toEqual(["e_aanvraag", VID]);
+
+  // De inspector: alleen-lezen, met het project.
+  const paneel = page.getByTestId("gebruikt-element-paneel");
+  await expect(paneel).toBeVisible();
+  await expect(paneel).toContainText("Persoon");
+  await expect(paneel).toContainText("Basisdomein");
+  await expect(paneel).toContainText("Je kunt het hier niet wijzigen");
+
+  // Nog een keer slepen zet het er niet dubbel op.
+  await sleepNaar(page, persoon, page.locator(".react-flow__pane"), { x: 700, y: 520 });
+  expect(await inStore(page, "diagram05", "return store.getState().diagrams.d_eigen.nodes.length;")).toBe(2);
+
+  // Een relatie tekenen van een eigen element naar het gebruikte element: ze is van het
+  // werkproject, met de verwijzing als uiteinde. De verbindingsregels van de taal gelden gewoon.
+  const eigen = await node(page, "e_aanvraag").boundingBox();
+  await page.mouse.click(eigen.x + 30, eigen.y + 12);
+  const greep = await node(page, "e_aanvraag").locator('.react-flow__handle[data-handleid="source-right"]').boundingBox();
+  const doel = await knoop.boundingBox();
+  await page.mouse.move(greep.x + greep.width / 2, greep.y + greep.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(doel.x + doel.width / 2, doel.y + doel.height / 2, { steps: 14 });
+  await page.mouse.up();
+  // De taal biedt haar eigen relatietypen aan (hier: Relatie of Generalisatie).
+  await expect(page.getByText("Aanvraag → Persoon")).toBeVisible();
+  await page.locator(".dc-contextmenu").getByRole("button", { name: "REL Relatie" }).click();
+  const relaties = () => inStore(page, "diagram05", "return Object.values(store.getState().elements).filter((e) => e.source).map((e) => [e.elementType, e.source, e.target]);");
+  await expect.poll(relaties).toEqual([["relatie", "e_aanvraag", VID]]);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+
+  // Haal van dit diagram: de knoop is weg, het gebruikte project is onaangeroerd.
+  await knoop.click({ position: { x: 20, y: 10 } });
+  await page.getByTestId("gebruikt-van-diagram").click();
+  await expect(knoop).toHaveCount(0);
+  await expect(sectie.getByTestId("gebruikt-element")).toHaveCount(2);
 });

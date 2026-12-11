@@ -17,7 +17,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   staat in het werkbestand (`structuur.gebruikt`) en reist mee in de projectsync. Een project kan zichzelf niet
   gebruiken en een kring kan niet. Nog niet: versies en pinnen, een index van de server, verwijzen op een diagram of
   in een relatie, het gegevenstype van een veld, en render/MCP; zie §15 van het plan. e2e
-  `105-studio-gebruikte-projecten.spec.js`.
+  `107-studio-gebruikte-projecten.spec.js`.
+- **Gebruikte projecten op het diagram** (11-12, Mark; fase 3 van hetzelfde plan). Sleep een element uit de sectie
+  *Gebruikte projecten* naar een diagram: het staat er als verwijzing, met een slotje en de naam van het project, en
+  is alleen-lezen (de inspector toont een leespaneel). In de taal van het diagram zelf gelden notatie en
+  verbindingsregels gewoon en teken je er een relatie naartoe; die relatie is van jouw project. Het element wordt
+  niet gekopieerd. De tekstvorm van een verwijzing is `@<project>::<taal>::<element>`. De hook `neerzettenAls`
+  krijgt `projectId` mee. Nog niet: de SVG-tekenaar en de render-API, exports, validatie, MCP en assistent kennen
+  zo'n verwijzing niet; zie §15 van het plan.
 - **Schakeling: een onderdeel uit KiCad draaien en spiegelen** (10-12, Mark). *Kwartslag rechts/links* (R, Shift+R) en
   *Spiegelen* (X) werken nu ook op een geïmporteerd onderdeel: het symbool wordt opnieuw getekend uit het bronbestand
   van het blad, precies zoals KiCad het zou doen, en de export schrijft de stand terug. Een label of aarde-/voedingssymbool
