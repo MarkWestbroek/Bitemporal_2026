@@ -248,7 +248,10 @@ houdt daarbij zijn draad. Definities komen uit KiCad via *Schakeling → Importe
 KiCad*: ingelezen uit de installatie of de schema's van de gebruiker, niet meegeleverd
 (licentie, besluit Mark 10-12). Ze staan in de projectboom in de map *Bibliotheek*; een
 definitie daaruit op de schakeling slepen plaatst een onderdeel dat ernaar verwijst (1.9.0,
-M3-hook `neerzettenAls`). Zie `bibliotheek/README.md`.
+M3-hook `neerzettenAls`); de knoppen Onderdeel en IC bieden ze aan (1.12.0, `keuzeBijPlaatsen`), en
+"Vastleggen in de bibliotheek" maakt van een getekend onderdeel een definitie. Een definitie kan een
+binnenkant hebben (1.13.0) en uit delen bestaan (1.14.0: behuizing U1 met delen U1A, U1B). Zie
+`bibliotheek/README.md`.
 
 ## Schema met bladen (sinds 1.10.0)
 

@@ -69,7 +69,9 @@ export const profielOntwerpKern = {
   // `toets` heet `shortcut`.
   // 1.10.0 (11-12): ElementType.indexFields — velden uit data in de index van een uitgebracht
   // project (plan Gebruikte projecten, fase 4).
-  versie: "1.10.0",
+  // 1.11.0 (11-12): ActionType.withoutDiagram — een elementhandeling die ook zonder voorkomen op
+  // een diagram werkt (projectboom, MCP); naam afgestemd met M3-MOF.
+  versie: "1.11.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],

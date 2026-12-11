@@ -1753,6 +1753,9 @@ fase 2 een **bewerkbare sandbox**:
     de hele selectie; de instelbare sneltoetsen van de Studio winnen. `doe` is code
     op id (`<profiel>:<elementtype>.acties.<actie>`, `codeRegister.js`), zodat de
     handelingen meereizen in het Profiel-ontwerp en het sidecar-project;
+    Sinds 11-12 staan ze ook in het rechtsklikmenu van een element in de **projectboom**
+    (*Handelingen*), voor een element dat op geen diagram staat (bv. "Binnenkant maken" op een
+    onderdeeldefinitie); ze draaien daar op het actieve diagram van de taal, of zonder diagram;
   - `DiagramType.acties` (10-12, M3-profiel 1.8.0) — handelingen op een **heel diagram**
     (`ActionType` met `doe({ s, diagramId })`, bv. alle draden opnieuw leggen): een regel in
     het rechtsklikmenu van het lege canvas (onder *Diagram*) en in het menu van het profiel,
@@ -1778,6 +1781,15 @@ fase 2 een **bewerkbare sandbox**:
     undo-stap, met zijn midden op de losplek (`zetNeerAls` in `maakDiagramActiviteit.jsx`).
     Schakeling 1.9.0: een onderdeeldefinitie (NE555) uit de map Bibliotheek wordt een onderdeel
     dat ernaar verwijst, met symbool en pootjes;
+  - hook `naHernoemen` op een elementtype (11-12) — na het hernoemen (`hernoemElement`, ook de
+    pure `elementenNaHernoeming`) mag het type andere elementen meenemen, in dezelfde stap:
+    `(element, {elements, oudeNaam}) → Record<id, element> | null`. Schakeling 1.14.0: een
+    behuizing U3 hernoemt haar delen U3A, U3B;
+  - hook `keuzeBijPlaatsen` op een elementtype (11-12) — een knop van **Maken** vraagt eerst een
+    keuze uit een (zoekbare) lijst: `(elementTypeId, {elements}) → null | {titel, label, zonder?,
+    opties, naarElement(waarde) → {elementType, data?}}`. `zonder` staat bovenaan en geeft het
+    gewone element; annuleren plaatst niets (`plaatsNieuwElement`). Schakeling 1.12.0: Onderdeel
+    en IC bieden de onderdeeldefinities uit de bibliotheek aan;
   - `ElementType.vanDiagram: "nietMetLijnen"` — Delete laat het voorkomen staan
     zolang er lijnen aan hangen, met een melding;
   - `DiagramType.lijnTekenen: "hoeken"` — klik op een aansluitpunt begint een lijn,

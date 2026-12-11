@@ -287,7 +287,7 @@ export const M3_KLASSEN = [
     pakket: "Definitie",
     soort: "klasse",
     typedef: true,
-    eigenschappen: [e("id", "string", "1"), e("label", "string", "1"), e("icoon", "string"), e("shortcut", "string"), e("omschrijving", "string"), e("doe", "ActionHook", "0..1")],
+    eigenschappen: [e("id", "string", "1"), e("label", "string", "1"), e("icoon", "string"), e("shortcut", "string"), e("omschrijving", "string"), e("withoutDiagram", "boolean", "0..1", { uitleg: "Standaard false. De elementhandeling werkt ook zonder voorkomen op een diagram (niet: alleen zonder): ook in het menu van de projectboom en via de MCP op een element dat op geen diagram staat; nodeId is dan null en diagramId mag null zijn. Alleen op ElementType.acties; op een handeling van een DiagramType genegeerd." }), e("doe", "ActionHook", "0..1")],
   },
   {
     naam: "TaskbarType",

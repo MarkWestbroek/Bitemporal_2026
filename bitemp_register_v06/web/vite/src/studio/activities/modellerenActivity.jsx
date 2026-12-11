@@ -100,6 +100,7 @@ import { zetWerkprojectBron } from "../projectContext.js";
 import { houdGebruiktBij, beheerGebruikteProjecten, gebruiktOverzicht, zetWerkstores } from "../gebruikt/gebruiktActies.js";
 import { GebruikteProjectenSectie } from "../gebruikt/GebruikteProjectenSectie.jsx";
 import { zetToolVersie, noteerGebruikt, soortVan, vergelijkGebruikt, gebruiktMelding, geladen, beschrijf, afhankelijkVan, SOORT_MODEL } from "../projectGebruik.js";
+import { inEenUndoStap } from "../../diagramcore/model/createDiagramStore.js";
 
 // "Uit de code" = deze Studio-versie (projectGebruik.js; release en de centrale projecten gaan samen).
 zetToolVersie(typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev");
@@ -2209,6 +2210,19 @@ function ElementRegel({ profiel, elementId, sleutel, diepte = 0 }) {
       // Waar staat dit element? (Mark, 06-11; klikken springt niet meer zelf naar een diagram.)
       ...(element?.source ? [] : [{ label: `Toon gebruik (${gebruikInHetProject(profiel.id, elementId).length})`, items: toonGebruikItems() }]),
       { label: "Hernoemen", onClick: () => setBewerk(true) },
+      // De handelingen van het type die geen voorkomen op een diagram nodig hebben (M3
+      // `ActionType.withoutDiagram`, 11-12), bv. "Binnenkant maken" op een onderdeeldefinitie
+      // (Schakeling). In één undo-stap, op het actieve diagram van deze taal als er een is.
+      ...(() => {
+        const acties = (et?.acties || []).filter((a) => a?.id && typeof a.doe === "function" && a.withoutDiagram);
+        if (!acties.length || !profiel.useStore) return [];
+        const doe = (a) =>
+          inEenUndoStap(profiel.useStore, () => {
+            const s = profiel.useStore.getState();
+            if (s.elements[elementId]) a.doe(s.elements[elementId], { s, diagramId: s.actiefDiagramId || null, nodeId: null });
+          });
+        return [{ label: "Handelingen", items: acties.map((a) => ({ label: a.label || a.id, title: a.omschrijving, onClick: () => doe(a) })) }];
+      })(),
       // Een diagram starten met dit element en zijn kinderen, of met de Ctrl-selectie (06-11).
       ...(() => {
         if (element?.source || profiel.klassiek || profiel.vasteDocumenten) return [];

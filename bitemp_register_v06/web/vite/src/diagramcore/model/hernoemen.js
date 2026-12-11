@@ -35,6 +35,17 @@ function kaal(waarde) {
  * @param {string} nieuweNaam
  */
 export function elementenNaHernoeming(elements, descriptor, elementId, nieuweNaam) {
+  const volgende = hernoemKern(elements, descriptor, elementId, nieuweNaam);
+  if (volgende === elements) return elements;
+  // M3-hook `naHernoemen` (11-12): het type mag andere elementen meenemen, in dezelfde stap (bv.
+  // Schakeling: de delen U3A, U3B van een hernoemde behuizing U3).
+  const el = volgende[elementId];
+  const type = (descriptor?.elementTypes || []).find((t) => t.id === el?.elementType);
+  const extra = type?.hooks?.naHernoemen?.(el, { elements: volgende, oudeNaam: elements[elementId]?.naam || "" });
+  return extra && Object.keys(extra).length ? { ...volgende, ...extra } : volgende;
+}
+
+function hernoemKern(elements, descriptor, elementId, nieuweNaam) {
   const el = elements?.[elementId];
   if (!el) return elements;
   const oudeNaam = (el.naam || "").trim();

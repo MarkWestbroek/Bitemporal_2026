@@ -26,6 +26,9 @@ import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
 import { maakSchemaVoorDiagram } from "./schema.js";
 import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie } from "./bibliotheek/definitie.js";
 import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderdeelTegenDefinitie } from "./bibliotheek/bijwerken.js";
+import { vastleggen } from "./bibliotheek/vastleggen.js";
+import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
+import { alsDeelVanNieuweBehuizing, plaatsVolgendDeel, controleerBehuizing, hernoemDelen } from "./bibliotheek/delen.js";
 import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, pasToe } from "./bedraad.js";
 
 /**
@@ -49,17 +52,44 @@ function werkBijEnLeg(el, s, diagramId) {
   return w ? metLeggen(w, s, diagramId, [el.id]) : null;
 }
 
-function plaatsOnderdeel(el, { s, diagramId, positie, klik }) {
+/**
+ * Hook `keuzeBijPlaatsen` (1.12.0): bij de knop Onderdeel of IC in de taakbalk een zoekbare lijst
+ * van de onderdeeldefinities in het model, met bovenaan een leeg onderdeel. De andere soorten
+ * (weerstand, condensator) plaatsen meteen: dat teken je snel achter elkaar.
+ */
+function kiesDefinitieBijPlaatsen(elementTypeId, { elements }) {
+  if (elementTypeId !== "onderdeel" && elementTypeId !== "ic") return null;
+  const defs = Object.values(elements || {}).filter((e) => e?.elementType === DEFINITIE_TYPE);
+  if (!defs.length) return null;
+  const opties = defs
+    .map((d) => ({ waarde: d.id, label: [d.naam || d.id, d.data?.bibliotheek && d.data.bibliotheek !== d.naam ? d.data.bibliotheek : null, d.data?.omschrijving].filter(Boolean).join(" — ") }))
+    .sort((a, b) => a.label.localeCompare(b.label, "nl", { numeric: true }));
+  return {
+    titel: "Onderdeel plaatsen",
+    label: `Kies uit de bibliotheek (${defs.length}; typ om te zoeken), of een leeg onderdeel.`,
+    zonder: elementTypeId === "ic" ? "(leeg IC, zonder definitie)" : "(leeg onderdeel, zonder definitie)",
+    opties,
+    naarElement: (waarde) => onderdeelVoorDefinitie(elements[waarde], { soorten: ONDERDEEL_SOORTEN }),
+  };
+}
+
+function plaatsOnderdeel(nieuw, { s, diagramId, positie, klik }) {
   const d = s.diagrams?.[diagramId];
-  const eerst = onderdeelMetDelen(el, positie, s.elements);
+  // Een meerdelige definitie (1.14.0, bibliotheek/delen.js): het geplaatste onderdeel wordt deel A
+  // van een nieuwe behuizing (U1A in U1); de behuizing komt in het model, niet op het diagram.
+  const meer = alsDeelVanNieuweBehuizing(nieuw, s.elements);
+  const el = meer ? meer.deel : nieuw;
+  const extra = meer ? { [meer.behuizing.id]: meer.behuizing } : {};
+  const elements = { ...s.elements, ...extra, [el.id]: el };
+  const eerst = onderdeelMetDelen(el, positie, elements);
   if (!eerst || !d) return;
   // Met een klik gekozen (plaatsen: "klik", of het eind van een draad): het midden van het symbool
   // komt op de klik. Anders is `positie` de hoek, zoals de motor hem koos.
-  const uit = klik ? onderdeelMetDelen(el, { x: klik.x - eerst.maat.width / 2, y: klik.y - eerst.maat.height / 2 }, s.elements) : eerst;
+  const uit = klik ? onderdeelMetDelen(el, { x: klik.x - eerst.maat.width / 2, y: klik.y - eerst.maat.height / 2 }, elements) : eerst;
   const nodes = d.nodes
     .map((n) => (n.elementId === el.id ? { ...n, position: uit.positie, size: uit.maat } : n))
     .concat(uit.pootjes.map((p) => ({ elementId: p.element.id, position: p.positie, size: p.maat })));
-  pasToe(s, { zet: { [el.id]: uit.element, ...Object.fromEntries(uit.pootjes.map((p) => [p.element.id, p.element])) }, diagrammen: { [d.id]: { ...d, nodes } } });
+  pasToe(s, { zet: { ...extra, [el.id]: uit.element, ...Object.fromEntries(uit.pootjes.map((p) => [p.element.id, p.element])) }, diagrammen: { [d.id]: { ...d, nodes } } });
 }
 
 export const SCHAKELING_ID = "schakeling";
@@ -77,6 +107,9 @@ const ONDERDEEL_EIGENSCHAPPEN = [
   // De onderdeeldefinitie uit de bibliotheek (een NE555): daaruit komen pootjes en symbool, met
   // de handeling "Bijwerken uit de bibliotheek" (sinds 1.8.0, bibliotheek/).
   { key: "definitie", label: "definitie (bibliotheek)", datatype: "element-verwijzing", elementTypes: [DEFINITIE_TYPE] },
+  // De binnenkant van zijn definitie (1.13.0, bibliotheek/binnenwerk.js): plaatsen en bijwerken
+  // nemen haar over, dubbelklik opent haar (doorklik via betekenis "verwijzing").
+  { key: "gedragDiagramId", label: "binnenkant", datatype: "diagram-verwijzing", betekenis: "verwijzing" },
 ];
 
 /**
@@ -166,9 +199,28 @@ export const elementTypes = [
         omschrijving: "Geeft het onderdeel de pootjes en het symbool van zijn gekozen definitie (eigenschap definitie): de eerste keer, en opnieuw als de definitie veranderde. Een pootje houdt zijn draad; een pootje dat niet meer in de definitie staat maar nog een draad heeft blijft staan en wordt gemeld.",
         doe: (el, { s, diagramId }) => pasToe(s, werkBijEnLeg(el, s, diagramId)),
       },
+      {
+        id: "vastleggen-in-bibliotheek",
+        label: "Vastleggen in de bibliotheek",
+        omschrijving: "Maakt van dit onderdeel een onderdeeldefinitie in de bibliotheek, met zijn pootjes (nummer, naam, soort, functie) en zijn tekening; het onderdeel verwijst er daarna naar. Komt het uit KiCad, dan komt de definitie uit het symbool in het bronbestand, of verwijst het naar de definitie met hetzelfde lib_id als die er al is. Doet niets bij een onderdeel dat al een definitie heeft.",
+        withoutDiagram: true,
+        doe: (el, { s }) => pasToe(s, vastleggen(el, s)),
+      },
+      {
+        id: "volgend-deel",
+        label: "Volgend deel plaatsen",
+        omschrijving: "Bij een meerdelig onderdeel (bv. een 74LS00 met vier poorten en een voedingsdeel): zet het eerste deel van dezelfde behuizing dat nog niet op het schema staat ernaast, met zijn pootjes (U1B naast U1A). Doet niets als alle delen er zijn.",
+        doe: (el, { s, diagramId }) => pasToe(s, plaatsVolgendDeel(el, s, diagramId)),
+      },
     ],
     hooks: {
-      valideer: controleerOnderdeelTegenDefinitie,
+      // De controle van de definitie, en bij een behuizing die van haar delen (1.14.0).
+      valideer: (el, ctx) => [...controleerOnderdeelTegenDefinitie(el, ctx), ...controleerBehuizing(el, ctx)],
+      // Een behuizing hernoemen: de delen heten mee (U3 → U3A, U3B; 1.14.0).
+      naHernoemen: hernoemDelen,
+      // Kiezen bij plaatsen vanuit de taakbalk (1.12.0): de knoppen Onderdeel en IC bieden de
+      // definities uit de bibliotheek aan, of een leeg onderdeel.
+      keuzeBijPlaatsen: kiesDefinitieBijPlaatsen,
       naPlaatsen: plaatsOnderdeel,
       /** Een onderdeel neemt zijn pootjes mee, en een naamloos net waar daarna niets meer aan hangt. */
       naVerwijderen: (el, { s }) => {
@@ -409,11 +461,21 @@ export const elementTypes = [
       { key: "versie", label: "versie", datatype: "string" },
     ],
     compartments: [{ id: POOTJES_COMPARTIMENT, label: "pootjes", fieldType: POOTJE_VELDTYPE }],
+    // Het binnenwerk (1.13.0): een schakeling op een eigen diagram, met de pootjes als poorten.
+    acties: [
+      {
+        id: "binnenkant-maken",
+        label: "Binnenkant maken of bijwerken",
+        omschrijving: "Maakt het diagram met wat er in dit onderdeel zit (de binnenkant), met elk pootje van de lijst als poort; bestaat het al, dan komen ontbrekende poorten erbij en krijgen ze de naam en soort uit de lijst. Een geplaatst onderdeel neemt de binnenkant over bij bijwerken; dubbelklik opent haar.",
+        withoutDiagram: true,
+        doe: (el, { s }) => pasToe(s, maakBinnenkant(el, s)),
+      },
+    ],
     hooks: {
       valideer: controleerDefinitie,
       // Uit de boom op een schakeling slepen = een onderdeel plaatsen dat naar deze definitie
       // verwijst (kiezen bij plaatsen, 1.9.0); de definitie zelf komt niet op de schakeling.
-      neerzettenAls: (def, { diagramTypeId }) => (diagramTypeId && diagramTypeId !== SCHAKELING_ID ? null : onderdeelVoorDefinitie(def, { soorten: ONDERDEEL_SOORTEN })),
+      neerzettenAls: (def, { diagramTypeId, projectId }) => (diagramTypeId && diagramTypeId !== SCHAKELING_ID ? null : onderdeelVoorDefinitie(def, { soorten: ONDERDEEL_SOORTEN, projectId })),
     },
   },
 ];
@@ -425,6 +487,18 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.14.0 (11-12): meerdelige onderdelen (bibliotheek/delen.js; velden afgesproken met
+  // M2-ELECTRONICA). Een behuizing (U1, op geen diagram) met delen (U1A, `data.behuizing`,
+  // `data.eenheid`) die de pootjes hebben; gedeelde pootjes (eenheid 0) op elk deel; "Volgend deel
+  // plaatsen"; hernoemen van de behuizing hernoemt de delen (M3-hook naHernoemen).
+  // 1.13.0 (11-12): binnenwerk. Een onderdeeldefinitie krijgt met "Binnenkant maken" een schakeling
+  // op een eigen diagram met haar pootjes als poorten (bibliotheek/binnenwerk.js); een geplaatst
+  // onderdeel neemt de verwijzing over (eigenschap binnenkant), dubbelklik opent haar. Voorbeelden:
+  // NE555 en 7805 (bibliotheek/voorbeelden.js).
+  // 1.12.0 (11-12): "Vastleggen in de bibliotheek" maakt van een getekend onderdeel een definitie
+  // (bibliotheek/vastleggen.js); de knoppen Onderdeel en IC bieden de definities aan (M3-hook
+  // keuzeBijPlaatsen); bijwerken laat de tekening van een onderdeel uit KiCad staan. Een definitie
+  // uit een gebruikt project: de verwijzing noemt het project ({projectId, profielId, elementId}).
   // 1.11.0 (11-12): een schema met titelblok voor een hier getekend diagram (handeling "Schema en
   // titelblok"); het blad staat als titelblok op het diagram.
   // 1.10.1 (11-12): naar KiCad staan naam en waarde van een gespiegeld of gedraaid onderdeel
@@ -460,7 +534,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.11.0",
+  versie: "1.14.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

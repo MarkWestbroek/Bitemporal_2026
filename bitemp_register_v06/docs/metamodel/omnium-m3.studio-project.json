@@ -1361,6 +1361,15 @@
                     "kardinaliteit": "0..1",
                     "beschrijving": "wat de handeling doet, in één zin; voor de assistent en de talenlijst van de MCP"
                   }
+                },
+                {
+                  "naam": "withoutDiagram",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "boolean",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Standaard false. De elementhandeling werkt ook zonder voorkomen op een diagram (niet: alleen zonder): ook in het menu van de projectboom en via de MCP op een element dat op geen diagram staat; nodeId is dan null en diagramId mag null zijn. Alleen op ElementType.acties; op een handeling van een DiagramType genegeerd."
+                  }
                 }
               ]
             },
@@ -4024,10 +4033,24 @@
                   }
                 },
                 {
+                  "naam": "naHernoemen",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Na hernoemen (op ElementType). Na het hernoemen van een element van dit type: (element met de nieuwe naam, {elements, oudeNaam}) → de elementen die meeveranderen (id → element) of null, in dezelfde stap. Bv. Schakeling: een behuizing U3 hernoemt haar delen U3A, U3B."
+                  }
+                },
+                {
                   "naam": "neerzettenAls",
                   "fieldType": "literal",
                   "data": {
                     "beschrijving": "Neerzetten als (op ElementType). Een element van dit type uit de boom op het canvas zetten maakt een nieuw element: (element, {elements, diagramTypeId, projectId}) → {elementType, data?, naam?} of null; `projectId` is gezet als het element uit een gebruikt project komt (dan zijn `elements` die van dat project) (dan komt het element zelf). Bv. Schakeling: een onderdeeldefinitie (NE555) wordt een onderdeel dat ernaar verwijst."
+                  }
+                },
+                {
+                  "naam": "keuzeBijPlaatsen",
+                  "fieldType": "literal",
+                  "data": {
+                    "beschrijving": "Keuze bij plaatsen (op ElementType). Een knop van Maken (taakbalk) vraagt eerst een keuze: (elementTypeId, {elements}) → null of {titel, label, zonder?, opties: [{waarde, label}], naarElement(waarde) → {elementType, data?}}. Bv. Schakeling: Onderdeel biedt de onderdeeldefinities uit de bibliotheek aan; zonder = een leeg onderdeel."
                   }
                 },
                 {
@@ -4712,7 +4735,7 @@
             "doelRolNaam": "doe",
             "doelKardinaliteit": "0..1",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het diagram. `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar zonder browser (`diagramcore/types/handelingen.js`), een …"
+            "beschrijving": "de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het diagram (null bij een handeling met `withoutDiagram` buiten een diagram). `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar …"
           }
         },
         "as__TaskbarType__acties": {
@@ -5578,7 +5601,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 119
+                "height": 135
               }
             },
             {
@@ -6463,7 +6486,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 388
+                "height": 420
               }
             },
             {

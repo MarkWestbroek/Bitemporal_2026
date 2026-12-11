@@ -155,10 +155,20 @@ registreerHandlerInfo("hook", "magVerbinden", {
   beschrijving:
     "Connector: (bron, doel) → false als deze verbinding niet mag, bovenop de verbindingsregels (bv. canoniek «gebruikt»: alleen naar een ref.lijst-item).",
 });
+registreerHandlerInfo("hook", "naHernoemen", {
+  naam: "Na hernoemen",
+  beschrijving:
+    "Na het hernoemen van een element van dit type: (element met de nieuwe naam, {elements, oudeNaam}) → de elementen die meeveranderen (id → element) of null, in dezelfde stap. Bv. Schakeling: een behuizing U3 hernoemt haar delen U3A, U3B.",
+});
 registreerHandlerInfo("hook", "neerzettenAls", {
   naam: "Neerzetten als",
   beschrijving:
     "Een element van dit type uit de boom op het canvas zetten maakt een nieuw element: (element, {elements, diagramTypeId, projectId}) → {elementType, data?, naam?} of null; `projectId` is gezet als het element uit een gebruikt project komt (dan zijn `elements` die van dat project) (dan komt het element zelf). Bv. Schakeling: een onderdeeldefinitie (NE555) wordt een onderdeel dat ernaar verwijst.",
+});
+registreerHandlerInfo("hook", "keuzeBijPlaatsen", {
+  naam: "Keuze bij plaatsen",
+  beschrijving:
+    "Een knop van Maken (taakbalk) vraagt eerst een keuze: (elementTypeId, {elements}) → null of {titel, label, zonder?, opties: [{waarde, label}], naarElement(waarde) → {elementType, data?}}. Bv. Schakeling: Onderdeel biedt de onderdeeldefinities uit de bibliotheek aan; zonder = een leeg onderdeel.",
 });
 registreerHandlerInfo("hook", "ontvangtDrop", {
   naam: "Ontvangt drop",

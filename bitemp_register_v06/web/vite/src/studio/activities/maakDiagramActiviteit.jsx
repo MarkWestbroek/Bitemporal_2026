@@ -1095,6 +1095,24 @@ export function maakDiagramActiviteit(opties) {
     // `opPunt` (flow-coördinaten): het midden van het nieuwe element, gekozen met een klik op het
     // canvas (M3 `DiagramType.plaatsen: "klik"`, 09-12). Zonder punt: een vrije plek in beeld.
     const plaatsNieuwElement = useCallback(async (elementTypeId, beginData = null, opPunt = null) => {
+      // Een keuze bij het plaatsen (M3-hook `keuzeBijPlaatsen`, 11-12): het type biedt een zoekbare
+      // lijst aan (Schakeling: de onderdeeldefinities in de bibliotheek). Bovenaan "zonder" = het
+      // gewone element; een keuze geeft het type en de beginwaarden; annuleren = niet plaatsen.
+      const keuzeHook = beginData ? null : descriptor.elementTypes.find((t) => t.id === elementTypeId)?.hooks?.keuzeBijPlaatsen;
+      const keuzeSpec = keuzeHook?.(elementTypeId, { elements: useStore.getState().elements });
+      if (keuzeSpec?.opties?.length) {
+        const ZONDER = "__zonder__";
+        const opties = [...(keuzeSpec.zonder ? [{ waarde: ZONDER, label: keuzeSpec.zonder }] : []), ...keuzeSpec.opties];
+        const keuze = await vraagKeuze({ titel: keuzeSpec.titel || "Plaatsen", label: keuzeSpec.label || "Kies", opties, zoekbaar: opties.length > 8, bevestig: "Plaatsen" });
+        if (!keuze) return;
+        if (keuze !== ZONDER) {
+          const spec = keuzeSpec.naarElement?.(keuze);
+          if (spec?.elementType) {
+            elementTypeId = spec.elementType;
+            beginData = spec.data || null;
+          }
+        }
+      }
       const el = maakElement(elementTypeId);
       if (!el) return;
       // Beginwaarden van een elementsubtype (de knop van een elementsubtype in de taakbalk).

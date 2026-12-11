@@ -11700,7 +11700,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11716,6 +11717,7 @@
       "datasheet",
       "nietPlaatsen",
       "definitie",
+      "gedragDiagramId",
       "tolerantie",
       "reeks",
       "vermogen",
@@ -11735,6 +11737,7 @@
       "datasheet",
       "nietPlaatsen",
       "definitie",
+      "gedragDiagramId",
       "tolerantie",
       "verloop",
       "vermogen"
@@ -11753,6 +11756,7 @@
       "datasheet",
       "nietPlaatsen",
       "definitie",
+      "gedragDiagramId",
       "tolerantie",
       "reeks",
       "maxSpanning",
@@ -11772,6 +11776,7 @@
       "datasheet",
       "nietPlaatsen",
       "definitie",
+      "gedragDiagramId",
       "tolerantie",
       "maxStroom",
       "serieweerstand"
@@ -11789,7 +11794,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11804,7 +11810,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11819,7 +11826,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11834,7 +11842,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11849,7 +11858,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11864,7 +11874,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11879,7 +11890,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11894,7 +11906,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11909,7 +11922,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11924,7 +11938,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11939,7 +11954,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11954,7 +11970,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -11969,7 +11986,8 @@
       "footprint",
       "datasheet",
       "nietPlaatsen",
-      "definitie"
+      "definitie",
+      "gedragDiagramId"
      ]
     },
     {
@@ -12335,6 +12353,58 @@
      ]
     },
     {
+     "id": "vastleggen-in-bibliotheek",
+     "label": "Vastleggen in de bibliotheek",
+     "omschrijving": "Maakt van dit onderdeel een onderdeeldefinitie in de bibliotheek, met zijn pootjes (nummer, naam, soort, functie) en zijn tekening; het onderdeel verwijst er daarna naar. Komt het uit KiCad, dan komt de definitie uit het symbool in het bronbestand, of verwijst het naar de definitie met hetzelfde lib_id als die er al is. Doet niets bij een onderdeel dat al een definitie heeft.",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
+     "id": "volgend-deel",
+     "label": "Volgend deel plaatsen",
+     "omschrijving": "Bij een meerdelig onderdeel (bv. een 74LS00 met vier poorten en een voedingsdeel): zet het eerste deel van dezelfde behuizing dat nog niet op het schema staat ernaast, met zijn pootjes (U1B naast U1A). Doet niets als alle delen er zijn.",
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
      "id": "label",
      "label": "Label erbij (zelfde net)",
      "omschrijving": "Zet hetzelfde net nog een keer op het diagram als label met de naam van het net, zodat je er elders op kunt aansluiten zonder een lange draad. Een naamloos net krijgt een naam (N1, N2).",
@@ -12342,6 +12412,14 @@
       "net",
       "aarde",
       "voeding"
+     ]
+    },
+    {
+     "id": "binnenkant-maken",
+     "label": "Binnenkant maken of bijwerken",
+     "omschrijving": "Maakt het diagram met wat er in dit onderdeel zit (de binnenkant), met elk pootje van de lijst als poort; bestaat het al, dan komen ontbrekende poorten erbij en krijgen ze de naam en soort uit de lijst. Een geplaatst onderdeel neemt de binnenkant over bij bijwerken; dubbelklik opent haar.",
+     "typen": [
+      "onderdeeldefinitie"
      ]
     }
    ],

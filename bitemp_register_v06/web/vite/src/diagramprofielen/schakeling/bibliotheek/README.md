@@ -82,7 +82,7 @@ licentiebestanden mee). Besluit: **inlezen uit de installatie van de gebruiker, 
 meeleveren.** Er staat dus geen inhoud uit KiCad in de repo; de tests gebruiken eigen symbolen in
 het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Mark).
 
-## In de Studio (profiel 1.8.0, kiezen bij plaatsen 1.9.0)
+## In de Studio (profiel 1.8.0, kiezen bij plaatsen 1.9.0, vastleggen 1.12.0)
 
 1. **Schakeling → Importeer onderdelen uit KiCad (.kicad_sym, .kicad_sch)…** Kies een of meer
    bibliotheken uit je eigen installatie (`C:\Program Files\KiCad\10.0\share\kicad\symbols\`) of
@@ -99,6 +99,9 @@ het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Ma
    De definitie zelf komt niet op de schakeling. Eén undo-stap. Dit gaat via de M3-hook
    `neerzettenAls` op het elementtype (`onderdeelVoorDefinitie` in `definitie.js`): de motor maakt
    het nieuwe element en laat `naPlaatsen` het afmaken, zoals bij een knop in de taakbalk.
+   Of klik de knop **Onderdeel** of **IC** in de taakbalk (1.12.0): als het model definities heeft,
+   vraagt de Studio eerst welke (zoekbare lijst, bovenaan een leeg onderdeel), via de M3-hook
+   `keuzeBijPlaatsen`. De andere soorten (weerstand, condensator) plaatsen meteen.
    Of **kies de definitie** bij een onderdeel dat er al staat: eigenschap *definitie (bibliotheek)*
    in de inspector (element-verwijzing, alleen `onderdeeldefinitie`). De controle meldt dan dat
    bijwerken nog moet.
@@ -109,6 +112,33 @@ het formaat van KiCad. Aanvullen mag met de onderdelen uit de eigen schema's (Ma
    de definitie verdween gaat weg, of blijft staan als er nog een draad aan hangt en wordt dan
    gemeld (niet stil weghalen). Het midden van het symbool blijft waar het was; de draden leggen
    zich opnieuw. Eén undo-stap.
+
+4. **Vastleggen in de bibliotheek** (rechtsklikmenu van een onderdeel, 1.12.0; `vastleggen.js`):
+   een getekend onderdeel wordt een definitie en verwijst er daarna naar, meteen bij. Hier
+   getekend: de pootjes (nummer, naam, soort, functie) van het onderdeel, de tekening het
+   standaardsymbool van zijn soort met die namen (zonder standaardsymbool met dezelfde nummers: een
+   doos uit de lijst). Uit KiCad: de definitie uit het symbool in het bronbestand (echte tekening,
+   soorten, ruwe tekst voor de export); bestaat die met hetzelfde lib_id al, dan alleen de
+   verwijzing. Doet niets bij een onderdeel dat al een definitie heeft.
+
+Een nieuwe definitie komt vanzelf in de map Bibliotheek (`volgNieuweDefinities` in
+`schakelingActivity.jsx`, zoals boomregel BOOM-1): uit de import, uit Vastleggen of van de
+assistent, alleen bij een eigen wijziging.
+
+**Een bibliotheek als eigen project** (1.12.0, plan *Gebruikte projecten* van OMNIUM-UI, fase 3):
+gebruikt het werkproject een bibliotheekproject, dan staat dat alleen-lezen in de boom. Een
+definitie daaruit op de schakeling slepen geeft een onderdeel met de verwijzing
+`{projectId, profielId, elementId}`; de definitie wordt niet gekopieerd. Het profiel vindt haar via
+een definitiebron (`zetDefinitieBron` in `definitie.js`); de Studio meldt daar `elementVan` uit
+`studio/projectContext.js` aan. Plaatsen, symbool, export en bijwerken werken zo ook met een
+definitie in een ander project. Is dat project niet geladen (of draait de handeling in de MCP),
+dan meldt de controle dat (info, niet "verdwenen"), en maakt Vastleggen geen eigen kopie.
+
+**Een onderdeel uit KiCad bijwerken** (1.12.0, afspraak M2-ELECTRONICA): zolang het in zijn
+KiCad-stand staat (`data.kicadStand`, geen `data.stand`) komt zijn tekening uit het bronbestand.
+Bijwerken houdt dan tekening, stand en plekken, en koppelt alleen: elk pootje krijgt veld, naam en
+soort uit de definitie, het onderdeel versie en stempel. Ontbrekende of extra pootjes meldt de
+controle.
 
 Bij een onderdeel dat er al staat zijn kiezen en bijwerken twee stappen, omdat een handeling alleen de store raakt (geen dialoog:
 de assistent en de MCP draaien haar zonder browser) en de motor geen hook kent op het wijzigen
@@ -122,25 +152,74 @@ Plaatsen en draaien (`plaats.js`, `symboolVoor`): een onderdeel met een definiti
 zijn symbool en pootjes; zonder definitie blijft het standaardsymbool van de soort. Een onderdeel
 uit KiCad zonder `data.stand` draait nog steeds via `kicad/draaiKicad.js`.
 
+## Binnenwerk (profiel 1.13.0, `binnenwerk.js`, `voorbeelden.js`)
+
+Wat er ín een onderdeel zit, als schakeling op een eigen diagram (KiCad kent dit niet). Op een
+definitie: rechtsklik in de boom → *Handelingen* → **Binnenkant maken of bijwerken**. Dat maakt
+het diagram `<definitie>:binnen` met elk zichtbaar pootje van de lijst als **poort**: een
+pootje-element met `randVan` = de definitie en `definitieVeld` = de uuid van het veld (id
+`<definitie>:poort:<uuid>`). Opnieuw kiezen voegt ontbrekende poorten toe en neemt naam en soort
+over; een poort waarvan het veld weg is blijft staan. De definitie wijst met
+`data.gedragDiagramId` naar het diagram; het komt in de map van de definitie.
+
+Het binnenwerk is van het **type**: elke geplaatste NE555 deelt het. Een geplaatst onderdeel
+neemt de verwijzing over bij plaatsen en bijwerken (eigenschap *binnenkant*, betekenis
+`verwijzing`), dus dubbelklik op U1 opent de binnenkant. De binnenkant telt alleen mee in de
+stempel als ze er is: bestaande definities houden hun stempel.
+
+Voorbeelden (`binnenwerkVoorbeelden()`, zelf getekend naar het bekende blokschema):
+- **NE555**: deler van 3 × 5k (CTRL op 2/3 VCC), twee comparators, SR-flipflop, ontlaadtransistor,
+  uitgangstrap.
+- **7805**: serietransistor, meetweerstand met stroombegrenzing, foutversterker met referentie
+  (zener) en deler.
+
+## Meerdelige onderdelen (profiel 1.14.0, `delen.js`)
+
+Een 74LS00 is één behuizing met vijf delen. De velden zijn afgesproken met M2-ELECTRONICA (11-12),
+die de export en import erop aansluit:
+
+- **Definitie**: elk pootje-veld heeft `data.eenheid` (1, 2, …; **0 = gedeeld**: het staat op elk
+  deel en is één fysiek pootje). `data.eenheden` = het aantal delen; `data.delen` =
+  `[{eenheid, naam, symbool, symboolDeMorgan?, voeding?}]`, per deel een tekening (uit KiCad: de
+  vormen en pootjes van die eenheid plus de gedeelde). `kicadSymbool` blijft het hele symbool.
+- **Behuizing** (U1): een onderdeel met `data.definitie`, zonder pootjes en op geen diagram. Ze
+  staat in de boom, in de map van het diagram van haar eerste deel. Haar naam is de bron.
+- **Deel** (U1A): een onderdeel met `data.behuizing`, `data.eenheid` en `data.referentie`; het heeft
+  de pootjes (van zijn eenheid en de gedeelde) en géén eigen `data.definitie`: `definitieVan`
+  volgt de behuizing. De Morgan per deel: `data.stijl = 2`.
+- **Plaatsen**: een meerdelige definitie uit de boom of de taakbalk geeft behuizing U1 en deel
+  U1A (hook `naPlaatsen`); **Volgend deel plaatsen** (rechtsklik op een deel) zet het eerste
+  ontbrekende deel ernaast.
+- **Hernoemen**: de behuizing hernoemen (boom of inspector) hernoemt de delen mee, U3 → U3A, U3B
+  (M3-hook `naHernoemen`, in dezelfde stap).
+- **Controle** op de behuizing: een deel dat twee keer staat (fout), een gedeeld pootje dat op de
+  delen aan verschillende netten hangt (fout), delen die nog niet geplaatst zijn (info). Nummers
+  zijn uniek binnen de behuizing, behalve de gedeelde.
+- `symboolVoorOnderdeel(deel)` geeft het symbool van dat deel en het veld `eenheid`.
+
+Nog niet: de De Morgan-tekening uit KiCad lezen (`symboolDeMorgan`; de lezer van M2-ELECTRONICA
+slaat stijl 2 nu over) en een keuze voor de stijl op het deel.
+
 ## Nog te doen
 
 - Een apart, gebruikt bibliotheekproject (plan OMNIUM-UI *Gebruikte projecten*, 10-12, §7 en
   §13): de verwijzing wordt dan `<projectId>::<profielId>::<elementId>` (alleen `definitieId()`
   aanpassen), de controle loopt op de index (versie en stempel als indexvelden), en `isBij()`
   vergelijkt versies zodra de versie gepind is (fase 4); tot dan de stempel.
-- Kiezen bij plaatsen kan nu door te slepen uit de boom; nog niet vanuit de taakbalk (een zoekbare
-  lijst bij de knop *Onderdeel*), en niet vanuit de assistent of de MCP (die plaatsen geen
-  pootjes, zie de README van het profiel). Een eigen zoekvenster dat ook de gekozen map van de
-  installatie onthoudt.
+- Kiezen bij plaatsen kan door te slepen uit de boom en met de knoppen Onderdeel en IC; nog niet
+  vanuit de assistent of de MCP (die plaatsen geen pootjes, zie de README van het profiel). Een
+  eigen zoekvenster dat ook de gekozen map van de installatie onthoudt.
+- De lijst bij de knoppen Onderdeel en IC toont alleen de definities in het werkproject, nog niet
+  die in gebruikte projecten (slepen uit hun boom kan wel).
 - Verborgen voedingspootjes (KiCad) krijgen nog geen pootje; in KiCad hangen ze aan het globale
   net met hun naam.
-- Meerdelige onderdelen (stap 6), footprint (stap 7).
+- Footprint (stap 7).
 - De import (`naarCoreModel.js`, M2-ELECTRONICA) laat een onderdeel met `data.bibliotheek` naar
   de definitie met hetzelfde lib_id verwijzen; de export gebruikt `symboolVoorOnderdeel`.
 - `onderdeeltype` zet het elementtype bij slepen uit de boom (1.9.0), niet als je de definitie
   later in de inspector kiest of bijwerkt.
 
 Tests: `definitie.test.js`, `leesKicadSym.test.js`, `bijwerken.test.js`, `importeer.test.js`,
-`mappen.test.js`, en
+`mappen.test.js`, `vastleggen.test.js`, `projectverwijzing.test.js`, `binnenwerk.test.js`, `delen.test.js`, en
 `tests/e2e/105-studio-schakeling-bibliotheek.spec.js` (import via het menu, de map in de boom,
 bijwerken via het rechtsklikmenu).

@@ -37,10 +37,17 @@
  *   van de Studio winnen altijd
  * @property {string} [omschrijving] - wat de handeling doet, in één zin; voor de assistent en de
  *   talenlijst van de MCP
+ * @property {boolean} [withoutDiagram] - (11-12, standaard false) de elementhandeling werkt **ook**
+ *   zonder voorkomen op een diagram (niet: alleen zonder). Ze blijft in het rechtsklikmenu op het
+ *   canvas staan (met `nodeId` en `diagramId`), staat daarnaast in het menu van de projectboom
+ *   (*Handelingen*), en de MCP voert haar ook uit op een element dat op geen diagram staat; dan is
+ *   `ctx.nodeId` null en mag `ctx.diagramId` null zijn, dus `doe` gaat zelf met null om. Alleen
+ *   zinvol op `ElementType.acties`; op een handeling van een DiagramType wordt het genegeerd (die
+ *   heeft altijd een diagram). Bv. "Binnenkant maken" op een onderdeeldefinitie (Schakeling)
  * @property {((ctx: {s: Object, diagramId: string}) => void) | ((el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void)} [doe]
  *   - de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een
  *   elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het
- *   diagram. `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store**
+ *   diagram (null bij een handeling met `withoutDiagram` buiten een diagram). `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store**
  *   (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar zonder browser
  *   (`diagramcore/types/handelingen.js`), een elementhandeling per voorkomen op het diagram
  */
@@ -474,6 +481,11 @@
  *   afmaken, bv. met zijn delen; 09-12), neerzettenAls ((element, {elements, diagramTypeId}) →
  *   {elementType, data?, naam?} | null: dit element uit de boom op het canvas zetten maakt een nieuw
  *   element van dat type, bv. een onderdeeldefinitie wordt een onderdeel dat ernaar verwijst; 10-12),
+ *   keuzeBijPlaatsen ((elementTypeId, {elements}) → null | {titel, label, zonder?, opties: [{waarde,
+ *   label}], naarElement(waarde) → {elementType, data?}}: een knop van Maken vraagt eerst een keuze
+ *   uit een zoekbare lijst, bv. een onderdeeldefinitie; `zonder` = het gewone element; 11-12),
+ *   naHernoemen ((element, {elements, oudeNaam}) → Record<id, element> | null: na het hernoemen
+ *   andere elementen meenemen in dezelfde stap, bv. de delen van een behuizing; 11-12),
  *   naVerbinden, magVerbinden (connector: (bron, doel) → false = niet, verder dan
  *   de verbindingsregels; 06-11), verschuifConnector, edgePresentatie (connector →
  *   presentatie-overrides o.b.v. data, bv. richting → pijl), … (functies;

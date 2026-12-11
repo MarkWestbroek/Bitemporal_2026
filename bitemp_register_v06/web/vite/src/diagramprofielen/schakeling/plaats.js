@@ -11,7 +11,8 @@
 import { tekenSymbool } from "./kicad/naarCoreModel.js";
 import { SYMBOLEN, icSymbool } from "./voorbeelden/symbolen.js";
 import { POOTJE_MAAT } from "./vormen.js";
-import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, versieVan, stempel } from "./bibliotheek/definitie.js";
+import { definitieVan, symboolVanDefinitie, pootjesUitDefinitie, versieVan, stempel, eenheidVan, deelLetter } from "./bibliotheek/definitie.js";
+import { binnenkantVoorOnderdeel } from "./bibliotheek/binnenwerk.js";
 
 /** Eén rastereenheid in mm: de maat van de tekenfunctie van de KiCad-lezer. */
 export const MM = 1.27;
@@ -125,7 +126,7 @@ export function standaardSymbool(elementType) {
  */
 export function symboolVoor(element, elements) {
   const d = definitieVan(element, elements || {});
-  return (d && symboolVanDefinitie(d)) || standaardSymbool(element?.elementType);
+  return (d && symboolVanDefinitie(d, eenheidVan(element, d))) || standaardSymbool(element?.elementType);
 }
 
 /** De letters van de referentie per soort (R1, C2, T3). */
@@ -151,6 +152,17 @@ export function volgendeReferentie(elementType, elements, behalve = "") {
 }
 
 /**
+ * De naam van een nieuw onderdeel: de volgende vrije referentie (R7), of bij een deel van een
+ * meerdelig onderdeel de naam van zijn behuizing met de letter van het deel (U1A; stap 6).
+ * @param {any} element @param {Record<string, any>} elements
+ */
+function naamVoor(element, elements) {
+  const behuizing = element?.data?.behuizing ? elements?.[element.data.behuizing] : null;
+  if (behuizing?.naam) return `${behuizing.naam}${deelLetter(element.data.eenheid)}`;
+  return volgendeReferentie(element.elementType, elements, element.id);
+}
+
+/**
  * Wat er bij het plaatsen van een nieuw onderdeel ontstaat.
  * @param {{id: string, elementType: string, naam?: string, data?: any}} element - het geplaatste element
  * @param {{x: number, y: number}} positie - de linkerbovenhoek van zijn voorkomen op het diagram
@@ -167,12 +179,12 @@ export function onderdeelMetDelen(element, positie, elements) {
   const stand = { rot: 0, spiegel: false };
   // Met een definitie: naam, soort en de binding aan het veld komen daaruit (bibliotheek/definitie.js).
   const definitie = definitieVan(element, elements || {});
-  const uitDefinitie = new Map((definitie ? pootjesUitDefinitie(definitie, element.id) : []).map((p) => [p.data.nummer, p]));
+  const uitDefinitie = new Map((definitie ? pootjesUitDefinitie(definitie, element.id, eenheidVan(element, definitie)) : []).map((p) => [p.data.nummer, p]));
   const { t, pennen } = tekenOnderdeel(symbool, 0, 0, stand);
   // Het midden van het symbool op het raster; de hoek volgt daaruit.
   const hoek = { x: Math.round((positie.x - t.positie.x) / PX) * PX + t.positie.x, y: Math.round((positie.y - t.positie.y) / PX) * PX + t.positie.y };
   return {
-    element: { ...element, naam: volgendeReferentie(element.elementType, elements, element.id), data: { ...(element.data || {}), symbool: t.symbool, stand, ...(definitie ? { definitieVersie: versieVan(definitie), definitieStempel: stempel(definitie) } : {}) } },
+    element: { ...element, naam: naamVoor(element, elements), data: { ...(element.data || {}), symbool: t.symbool, stand, ...(definitie ? { definitieVersie: versieVan(definitie), definitieStempel: stempel(definitie), ...binnenkantVoorOnderdeel(definitie) } : {}) } },
     positie: hoek,
     maat: { width: t.w, height: t.h },
     pootjes: pennen.map((pen) => {

@@ -228,10 +228,31 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         nummer: p.nummer,
         soort: SOORT[p.soort] || "onbepaald",
         ...(p.volgorde ? { kant: p.kant, plek: p.volgorde } : {}),
-        ...(meerdelig && p.eenheid ? { eenheid: p.eenheid } : {}),
+        // Meerdelig: de eenheid van het pootje; 0 = gedeeld (staat op elk deel, één fysiek pootje).
+        ...(meerdelig ? { eenheid: p.eenheid } : {}),
         ...(p.verborgen ? { verborgen: true } : {}),
       },
     }));
+
+    // Meerdelig (stap 6): per eenheid een eigen tekening, met de gedeelde vormen en pootjes
+    // (eenheid 0) erbij; `voeding` als alle pootjes van het deel voedingspootjes zijn.
+    const tekening = (n) => {
+      const vormen = [0, n].flatMap((e) => sym.eenheden.get(e)?.vormen || []).map(vormNaarOns);
+      const zichtbaar = lijst.filter((p) => !p.verborgen && (p.eenheid === n || p.eenheid === 0));
+      return {
+        toonNamen: !sym.pinNamenVerborgen,
+        toonNummers: !sym.pinNummersVerborgen,
+        vormen,
+        pennen: zichtbaar.map((p) => [p.naam || p.nummer, p.nummer, p.plek[0], p.plek[1], p.richting[0], p.richting[1], r(p.lengte)]),
+      };
+    };
+    const delen = meerdelig
+      ? eenheden.map((n) => {
+          const eigen = lijst.filter((p) => p.eenheid === n);
+          const voeding = eigen.length > 0 && eigen.every((p) => /^power_(in|out)$/.test(String(p.soort)));
+          return { eenheid: n, naam: String.fromCharCode(64 + n), symbool: tekening(n), ...(voeding ? { voeding: true } : {}) };
+        })
+      : null;
 
     // De tekening, bij één eenheid: de gedeelde vormen (eenheid 0) en die van eenheid 1.
     let symbool = null;
@@ -262,7 +283,7 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         ...(leeg(e.ki_keywords) ? { trefwoorden: e.ki_keywords } : {}),
         ...(leeg(e.Footprint) ? { footprint: e.Footprint } : {}),
         ...(leeg(e.ki_fp_filters) ? { footprintFilters: e.ki_fp_filters } : {}),
-        ...(meerdelig ? { eenheden: eenheden.length } : {}),
+        ...(meerdelig ? { eenheden: eenheden.length, delen } : {}),
         ...(symbool ? { symbool } : {}),
         ...(() => {
           const t = letterlijk(ruwOpNaam, naam, libId);

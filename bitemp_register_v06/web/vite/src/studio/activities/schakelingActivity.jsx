@@ -14,7 +14,10 @@ import { maakZip } from "../../diagramprofielen/schakeling/kicad/zip.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/schakeling/bibliotheek/leesKicadSym.js";
 import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
-import { bibliotheekPlan, BIBLIOTHEEK_MAP } from "../../diagramprofielen/schakeling/bibliotheek/mappen.js";
+import { bibliotheekPlan, binnenkantPlan, behuizingPlan, BIBLIOTHEEK_MAP } from "../../diagramprofielen/schakeling/bibliotheek/mappen.js";
+import { DEFINITIE_TYPE, zetDefinitieBron } from "../../diagramprofielen/schakeling/bibliotheek/definitie.js";
+import { elementVan } from "../projectContext.js";
+import { isStil } from "../sync/operaties.js";
 import { getProfieltype } from "../profieltypeRegistry";
 import { vraagKeuze, toonMelding } from "../naamDialog.jsx";
 import { maakDiagramActiviteit } from "./maakDiagramActiviteit.jsx";
@@ -114,9 +117,8 @@ async function importeerBibliotheek(useStore) {
   const s = useStore.getState();
   const uit = voegDefinitiesToe(s.elements, gekozen);
   if (Object.keys(uit.zet).length) s.patchElementen({ zet: uit.zet, wis: [] });
-  const inMap = await zetInBibliotheekMap(useStore);
   const delen = [uit.nieuw.length && `${uit.nieuw.length} toegevoegd`, uit.bijgewerkt.length && `${uit.bijgewerkt.length} bijgewerkt`, uit.ongewijzigd.length && `${uit.ongewijzigd.length} ongewijzigd`].filter(Boolean);
-  toonMelding({ titel: "Onderdelen uit KiCad", tekst: `${delen.join(", ")}${inMap ? `, in de map ${BIBLIOTHEEK_MAP}` : ""}. Kies bij een onderdeel de eigenschap "definitie" en daarna "Bijwerken uit de bibliotheek".${fouten.length ? ` Niet gelezen: ${fouten.join(" ")}` : ""}` });
+  toonMelding({ titel: "Onderdelen uit KiCad", tekst: `${delen.join(", ")}${uit.nieuw.length ? `, in de map ${BIBLIOTHEEK_MAP}` : ""}. Kies bij een onderdeel de eigenschap "definitie" en daarna "Bijwerken uit de bibliotheek".${fouten.length ? ` Niet gelezen: ${fouten.join(" ")}` : ""}` });
 }
 
 /** Een map-id zoals de Studio ze maakt (modellerenActivity.jsx). */
@@ -134,9 +136,17 @@ async function zetInBibliotheekMap(useStore) {
   const { useModellerenStore } = await import("./modellerenActivity.jsx");
   const ms = useModellerenStore.getState();
   const plan = bibliotheekPlan({ mappen: ms.mappen, plaatsing: ms.plaatsing, profielId: "schakeling05", elements: useStore.getState().elements, maakId: nieuwBibMapId });
-  if (!plan.geplaatst) return 0;
-  if (plan.nieuweMappen.length) ms.nieuweMappen(plan.nieuweMappen);
-  useModellerenStore.getState().plaatsPerMap(plan.keysPerMap);
+  if (plan.geplaatst) {
+    if (plan.nieuweMappen.length) ms.nieuweMappen(plan.nieuweMappen);
+    useModellerenStore.getState().plaatsPerMap(plan.keysPerMap);
+  }
+  // De binnenkant van een definitie in de map van die definitie.
+  const st = useStore.getState();
+  const binnen = binnenkantPlan({ plaatsing: useModellerenStore.getState().plaatsing, profielId: "schakeling05", elements: st.elements, diagrams: st.diagrams });
+  if (Object.keys(binnen).length) useModellerenStore.getState().plaatsPerMap(binnen);
+  // Een behuizing (1.14.0) in de map van het diagram van haar eerste deel.
+  const beh = behuizingPlan({ plaatsing: useModellerenStore.getState().plaatsing, profielId: "schakeling05", elements: st.elements, diagrams: st.diagrams });
+  if (Object.keys(beh).length) useModellerenStore.getState().plaatsPerMap(beh);
   return plan.geplaatst;
 }
 
@@ -174,9 +184,45 @@ function exporteerSchemaNaarKicad(useStore) {
   toonMelding({ titel: uit.diagnostiek.length ? "Schema naar KiCad, met opmerkingen" : "Schema naar KiCad", tekst: [samenvatting, ...uit.diagnostiek.map((d) => d.tekst)].join(" ") });
 }
 
-registreerSchakeling();
+/**
+ * Boomregel van de bibliotheek (1.12.0): een nieuwe onderdeeldefinitie, uit de import, uit
+ * "Vastleggen in de bibliotheek" of van de assistent, komt vanzelf in de map Bibliotheek. Zoals
+ * BOOM-1 in modellerenActivity: alleen bij een eigen wijziging (niet bij andermans operaties of
+ * het laden van een project, `isStil`), na de lopende actie, en één tegelijk (anders maken twee
+ * snelle wijzigingen elk een map Bibliotheek).
+ */
+function volgNieuweDefinities() {
+  const store = getProfieltype("schakeling05")?.useStore;
+  if (!store?.subscribe) return;
+  let vorige = store.getState().elements;
+  let vorigeDiagrammen = store.getState().diagrams;
+  let rij = Promise.resolve();
+  store.subscribe((s) => {
+    const na = s.elements;
+    const naD = s.diagrams;
+    if (na === vorige && naD === vorigeDiagrammen) return;
+    const voor = vorige;
+    const voorD = vorigeDiagrammen;
+    vorige = na;
+    vorigeDiagrammen = naD;
+    if (isStil() || !na) return;
+    // Een nieuwe definitie of een nieuwe behuizing (een element waar een deel naar wijst).
+    // Let op: een deel krijgt zijn behuizing pas na het plaatsen (hook naPlaatsen), dus kijk naar elk
+    // gewijzigd element, niet alleen naar nieuwe.
+    const nieuweDefinitie = na !== voor && Object.keys(na).some((id) => na[id] !== voor?.[id] && ((!voor?.[id] && na[id]?.elementType === DEFINITIE_TYPE) || (na[id]?.data?.behuizing && !voor?.[na[id].data.behuizing])));
+    // Een nieuwe binnenkant (1.13.0) komt bij haar definitie.
+    const nieuwDiagram = naD !== voorD && Object.keys(naD || {}).some((id) => !voorD?.[id]);
+    if (!nieuweDefinitie && !nieuwDiagram) return;
+    rij = rij.then(() => zetInBibliotheekMap(store)).catch(() => {});
+  });
+}
 
-export default maakDiagramActiviteit({
+registreerSchakeling();
+// Een definitie uit een gebruikt project (plan Gebruikte projecten, fase 3): het profiel vindt
+// haar via de stand van dat project (alleen-lezen).
+zetDefinitieBron(elementVan);
+
+const activiteit = maakDiagramActiviteit({
   id: "schakeling05",
   label: "Schakeling",
   icon: <IconSchakeling05 />,
@@ -217,3 +263,7 @@ export default maakDiagramActiviteit({
     },
   },
 });
+
+volgNieuweDefinities();
+
+export default activiteit;

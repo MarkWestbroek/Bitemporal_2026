@@ -72,7 +72,8 @@ export function handelingenOverzicht(descriptor) {
  *
  * Zonder `elementIds`: de handeling van het diagramtype. Met: de handeling van het type van elk
  * element, op **elk voorkomen** van dat element op het diagram (`ctx.nodeId`); een element dat
- * niet op het diagram staat of waarvan het type de handeling niet kent, komt in `overgeslagen`.
+ * niet op het diagram staat of waarvan het type de handeling niet kent, komt in `overgeslagen`,
+ * behalve bij een handeling met `withoutDiagram`: die draait dan één keer met `nodeId` null.
  *
  * @param {any} descriptor
  * @param {string} actieId
@@ -95,6 +96,12 @@ export function voerHandelingUit(descriptor, actieId, { elements, diagrams, diag
         const el = store.getState().elements[elementId];
         const actie = el && handelingenVanType(descriptor, el.elementType).find((a) => a.id === actieId);
         const voorkomens = (store.getState().diagrams[diagramId]?.nodes || []).filter((n) => n?.elementId === elementId).map(voorkomenId);
+        // Een handeling met `withoutDiagram` werkt ook op een element zonder voorkomen (één keer, nodeId null).
+        if (actie?.withoutDiagram && !voorkomens.length) {
+          actie.doe(el, { s: store.getState(), diagramId, nodeId: null });
+          uit.uitgevoerd += 1;
+          continue;
+        }
         if (!actie || !voorkomens.length) { uit.overgeslagen.push(elementId); continue; }
         for (const nodeId of voorkomens) {
           const s = store.getState();
