@@ -216,8 +216,14 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
 - De lezer verbindt zoals KiCad: punten vallen samen op 0,0001 mm.
 - KiCad spiegelt ná het draaien, op het blad (`maakAfbeelding` in `leesKicad.js`); bij een
   kwartslag maakt die volgorde uit. Getoetst met `kicad-cli`.
-- Nog niet: een onderdeel zonder standaardsymbool (een chip met een eigen aantal pootjes, een
-  subschakeling).
+- **Met een onderdeeldefinitie** (sinds 1.9.1): het symbool komt uit de definitie
+  (`symboolVoor` in `plaats.js`, `symboolVoorOnderdeel` in `bibliotheek/definitie.js`). Komt de
+  definitie uit KiCad, dan staat in `lib_symbols` het echte symbool, letterlijk zoals de
+  definitie het bewaarde (`data.kicadSymbool`), onder zijn eigen lib_id (`Timer:NE555P`); een
+  eigen definitie wordt getekend zoals hier en heet `Omnium:def_<naam>`. Het symbool mag meer
+  pootjes hebben dan het onderdeel (verborgen voedingspootjes).
+- Nog niet: een onderdeel uit meer delen (een chip met vier poorten) vanuit Omnium, en een
+  subschakeling.
 
 Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;
 gedraaid en gespiegeld) leest KiCad 10 met de juiste netlijst en de netnamen +5V en GND.
@@ -253,8 +259,7 @@ M3-hook `neerzettenAls`). Zie `bibliotheek/README.md`.
   een onderdeeldefinitie (1.8.0) komt het symbool uit de definitie, maar elk onderdeel draagt nog
   een eigen kopie van de tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
-- Naar KiCad: een chip met een eigen aantal pootjes en een subschakeling (zie *Terug naar KiCad*
-  hierboven).
+- Naar KiCad: een onderdeel uit meer delen en een subschakeling (zie *Terug naar KiCad* hierboven).
 
 ## Tests
 

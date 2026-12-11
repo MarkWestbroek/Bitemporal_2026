@@ -378,6 +378,8 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.9.1 (11-12): naar KiCad gaat een onderdeel met een definitie als het echte KiCad-symbool
+  // (of, bij een eigen definitie, onder haar eigen naam); ook een chip met een eigen aantal pootjes.
   // 1.9.0 (10-12): kiezen bij plaatsen. Een onderdeeldefinitie uit de boom op de schakeling slepen
   // plaatst een onderdeel dat ernaar verwijst (M3-hook neerzettenAls), van de soort uit de
   // definitie, met symbool en pootjes.
@@ -405,7 +407,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.9.0",
+  versie: "1.9.1",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
