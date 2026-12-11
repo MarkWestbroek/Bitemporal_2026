@@ -13,6 +13,8 @@
  *    route uit KiCad als knikpunten in `diagram.lijnen`.
  *
  *  - Per blad een `bronbestand`: de tekst van het KiCad-bestand, voor de weg terug.
+ *  - Het `schema` als geheel (verwijst naar het hoofdblad) en per blad een `blad` met zijn
+ *    titelblok, papierformaat en paginanummer (verwijst naar zijn diagram en naar het schema).
  *
  * Schaal: 1,27 mm (het raster van KiCad) = 10 px.
  */
@@ -516,6 +518,27 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
       nodes.push({ elementId: id, position: { x: px(tk.x), y: n1(px(tk.y) - hoog) }, size: { width: Math.round(breed), height: hoog } });
     });
 
+    // Het blad als element: titelblok, papier en paginanummer, met een doorklik naar zijn diagram.
+    const tb = blad.titelblok || {};
+    elements[`${pre}:pagina:${blad.nr}`] = {
+      id: `${pre}:pagina:${blad.nr}`,
+      naam: meerBladen && blad.nr > 0 ? blad.naam : schema.titel || stam,
+      elementType: "blad",
+      compartimenten: [],
+      data: {
+        schema: { profielId: "schakeling05", elementId: `${pre}:schema` },
+        gedragDiagramId: diagramId,
+        bestand: blad.bestand,
+        ...(blad.pagina ? { pagina: blad.pagina } : {}),
+        ...(blad.papier ? { papier: blad.papier } : {}),
+        ...(tb.titel ? { titel: tb.titel } : {}),
+        ...(tb.datum ? { datum: tb.datum } : {}),
+        ...(tb.revisie ? { revisie: tb.revisie } : {}),
+        ...(tb.bedrijf ? { bedrijf: tb.bedrijf } : {}),
+        ...(tb.opmerkingen?.length ? { opmerkingen: tb.opmerkingen.join("\n") } : {}),
+      },
+    };
+
     // Het bestand waar dit blad uit komt, ongewijzigd: de export schrijft daarin alleen wat in
     // Omnium veranderd is, zodat alles wat wij niet lezen (bussen, tekstvelden, het titelblok)
     // de rondreis overleeft. Zie naarKicad.js.
@@ -535,6 +558,15 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
       ...(Object.keys(lijnen).length ? { lijnen } : {}),
     };
   }
+
+  // Het schema als geheel: zijn naam, het hoofdbestand en een doorklik naar het hoofdblad.
+  elements[`${pre}:schema`] = {
+    id: `${pre}:schema`,
+    naam: schema.titel || stam,
+    elementType: "schema",
+    compartimenten: [],
+    data: { gedragDiagramId: `${pre}:blad:0`, hoofdbestand: schema.bestandsnaam, bladen: schema.bladen.length },
+  };
 
   const tel = (type) => Object.values(elements).filter((e) => e.elementType === type).length;
   return {

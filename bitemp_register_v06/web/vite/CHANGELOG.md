@@ -7,6 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Schakeling: schema met bladen** (11-12, Mark). Een KiCad-schema komt binnen als een *Schema* (verwijst naar het
+  hoofdblad) en per blad een *Blad* met zijn titelblok (titel, datum, revisie, bedrijf, opmerkingen), papierformaat
+  en paginanummer; de bladen zelf blijven diagrammen, een onderliggend blad staat erboven als subschakeling. Wat je
+  in het blad wijzigt schrijft de export terug, het paginanummer van een onderliggend blad bij zijn bladsymbool in het
+  bestand erboven. *Schakeling → Exporteer schema naar KiCad (alle bladen, .zip)* levert alle bestanden in één keer.
+  Een schema van vóór deze versie importeer je één keer opnieuw. Profiel 1.10.0.
 
 ## [studio/v0.62.0] — 2026-12-11
 ### Toegevoegd

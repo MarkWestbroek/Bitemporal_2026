@@ -110,6 +110,16 @@ test("een KiCad-schema opnieuw importeren werkt het model bij", async ({ page })
   const tekst = fs.readFileSync(await bestand.path(), "utf8");
   expect(tekst.startsWith("(kicad_sch")).toBe(true);
   expect(tekst).toContain('"22k"');
+
+  // Het schema met bladen (1.10.0): het hele schema als zip, met het hoofdbestand erin.
+  const zipDownload = page.waitForEvent("download");
+  await page.locator(".studio-menubar").getByText("Schakeling", { exact: true }).click();
+  await page.getByText("Exporteer schema naar KiCad (alle bladen, .zip)…", { exact: true }).click();
+  const zip = await zipDownload;
+  expect(zip.suggestedFilename()).toBe("voorbeeld.zip");
+  const bytes = fs.readFileSync(await zip.path());
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  expect(bytes.includes(Buffer.from("voorbeeld.kicad_sch"))).toBe(true);
 });
 
 // Tekenen (09-12, op de motor-hooks naPlaatsen en naVerbindenMetLijn van OMNIUM-UI): een
