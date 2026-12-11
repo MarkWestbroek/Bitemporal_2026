@@ -30,7 +30,17 @@ import { vastleggen } from "./bibliotheek/vastleggen.js";
 import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
 import { alsDeelVanNieuweBehuizing, plaatsVolgendDeel, controleerBehuizing, hernoemDelen } from "./bibliotheek/delen.js";
 import { andereVorm } from "./bibliotheek/vormen.js";
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
+
+/**
+ * "Draden opnieuw leggen" op een onderdeel of net. Bij een selectie (M3 ctx.selectie, 12-12)
+ * doet het eerste element het werk voor allemaal samen en slaan de andere over; anders alleen
+ * dit element.
+ */
+function legOpnieuw(el, { s, diagramId, selectie }, enkel) {
+  if (selectie && selectie.length > 1) return selectie[0] === el.id ? pasToe(s, legSelectieOpnieuw(selectie, s, diagramId)) : undefined;
+  return pasToe(s, enkel());
+}
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, legSelectieOpnieuw, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -193,7 +203,7 @@ export const elementTypes = [
       { id: "draai-links", label: "Kwartslag links", shortcut: "Shift+R", omschrijving: "Draait het onderdeel een kwartslag tegen de klok in om zijn midden; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { kwartslag: -1 }, s, diagramId)) },
       { id: "spiegel", label: "Spiegelen", shortcut: "X", omschrijving: "Spiegelt het onderdeel links-rechts; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
-      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId)) },
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Bij een selectie van onderdelen en netten gaan hun draden samen opnieuw, met een schone lei. Alleen de tekening verandert, de schakeling niet.", doe: (el, ctx) => legOpnieuw(el, ctx, () => legDradenOpnieuw(el, ctx.s, ctx.diagramId)) },
       {
         id: "bijwerken-uit-bibliotheek",
         label: "Bijwerken uit de bibliotheek",
@@ -319,7 +329,7 @@ export const elementTypes = [
     // erven ze: daar is het label een tweede symbool.
     acties: [
       { id: "label", label: "Label erbij (zelfde net)", shortcut: "L", omschrijving: "Zet hetzelfde net nog een keer op het diagram als label met de naam van het net, zodat je er elders op kunt aansluiten zonder een lange draad. Een naamloos net krijgt een naam (N1, N2).", doe: (el, { s, diagramId, nodeId }) => pasToe(s, labelErbij(el, s, diagramId, nodeId)) },
-      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden van dit net opnieuw: haaks, om onderdelen heen; het punt van het net mag naar de eerste aftakking verhuizen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId, nodeId }) => pasToe(s, legDradenOpnieuw(el, s, diagramId, nodeId)) },
+      { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden van dit net opnieuw: haaks, om onderdelen heen; het punt van het net mag naar de eerste aftakking verhuizen. Bij een selectie gaan de draden van alles wat geselecteerd is samen opnieuw. Alleen de tekening verandert, de schakeling niet.", doe: (el, ctx) => legOpnieuw(el, ctx, () => legDradenOpnieuw(el, ctx.s, ctx.diagramId, ctx.nodeId)) },
     ],
     hooks: { valideer: controleerNet },
   },
@@ -507,6 +517,9 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.20.0 (12-12): draden van een selectie samen opnieuw leggen. "Draden opnieuw leggen" op een
+  // selectie van onderdelen en netten legt hun netten in één ronde opnieuw, met een schone lei en
+  // van klein naar groot (bedraad.js `legSelectieOpnieuw`, via M3 ctx.selectie).
   // 1.19.0 (11-12): ruimte tussen de lijnen. "Draden opnieuw leggen (heel diagram)" zet eerst
   // pootjes en netpunten op het raster (een gegenereerd KiCad-schema lag er 1,1 naast, en dan zag
   // de router die draden niet); de router houdt liever twee cellen afstand van een ander net
@@ -571,7 +584,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.19.0",
+  versie: "1.20.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

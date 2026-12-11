@@ -92,6 +92,11 @@ export function voerHandelingUit(descriptor, actieId, { elements, diagrams, diag
       actie.doe({ s: store.getState(), diagramId });
       uit.uitgevoerd = 1;
     } else {
+      // Alle elementen in deze ronde die de handeling kennen (M3 `ActionType.doe`, ctx.selectie).
+      const selectie = elementIds.filter((id) => {
+        const el = store.getState().elements[id];
+        return el && handelingenVanType(descriptor, el.elementType).some((a) => a.id === actieId);
+      });
       for (const elementId of elementIds) {
         const el = store.getState().elements[elementId];
         const actie = el && handelingenVanType(descriptor, el.elementType).find((a) => a.id === actieId);
@@ -106,7 +111,7 @@ export function voerHandelingUit(descriptor, actieId, { elements, diagrams, diag
         for (const nodeId of voorkomens) {
           const s = store.getState();
           // Een eerdere stap kan het element hebben weggehaald.
-          if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId });
+          if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId, selectie });
         }
         uit.uitgevoerd += 1;
       }

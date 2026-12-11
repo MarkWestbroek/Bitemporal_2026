@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: draden van een selectie samen opnieuw leggen** (12-12, Mark; profiel 1.20.0).
+  *Draden opnieuw leggen* op een selectie legt de netten van alle geselecteerde onderdelen en netten
+  in één ronde opnieuw; de rest blijft liggen. Handelingen krijgen daarvoor `ctx.selectie` (M3).
 - **Schakeling: meer ruimte tussen de lijnen** (11-12, Mark; profiel 1.19.0). "Draden opnieuw leggen (heel diagram)"
   zet eerst pootjes en netpunten op het raster en de router houdt liever afstand van draden van een ander net. Op
   zeven MusicBrain-bladen: hoeken 2293 → 71, kruisingen 54 → 12.

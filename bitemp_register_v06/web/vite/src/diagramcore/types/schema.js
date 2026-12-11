@@ -44,7 +44,11 @@
  *   `ctx.nodeId` null en mag `ctx.diagramId` null zijn, dus `doe` gaat zelf met null om. Alleen
  *   zinvol op `ElementType.acties`; op een handeling van een DiagramType wordt het genegeerd (die
  *   heeft altijd een diagram). Bv. "Binnenkant maken" op een onderdeeldefinitie (Schakeling)
- * @property {((ctx: {s: Object, diagramId: string}) => void) | ((el: Object, ctx: {s: Object, diagramId: string, nodeId: string}) => void)} [doe]
+ * @property {((ctx: {s: Object, diagramId: string}) => void) | ((el: Object, ctx: {s: Object, diagramId: string, nodeId: string, selectie?: string[]}) => void)} [doe]
+ *   Een elementhandeling op een selectie draait per element, in één undo-stap; `ctx.selectie`
+ *   (12-12) noemt dan de ids van alle elementen in die ronde die deze handeling kennen, in
+ *   volgorde. Zo kan een handeling het werk één keer voor de hele selectie doen (bij het eerste
+ *   element) en de rest overslaan, bv. de draden van een groep onderdelen samen opnieuw leggen.
  *   - de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een
  *   elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het
  *   diagram (null bij een handeling met `withoutDiagram` buiten een diagram). `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store**

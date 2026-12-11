@@ -12332,7 +12332,7 @@
     {
      "id": "leg-opnieuw",
      "label": "Draden opnieuw leggen",
-     "omschrijving": "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Alleen de tekening verandert, de schakeling niet.",
+     "omschrijving": "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Bij een selectie van onderdelen en netten gaan hun draden samen opnieuw, met een schone lei. Alleen de tekening verandert, de schakeling niet.",
      "typen": [
       "onderdeel",
       "weerstand",

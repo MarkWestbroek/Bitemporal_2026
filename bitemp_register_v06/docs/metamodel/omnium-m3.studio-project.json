@@ -4735,7 +4735,7 @@
             "doelRolNaam": "doe",
             "doelKardinaliteit": "0..1",
             "doelNavigeerbaar": "ja",
-            "beschrijving": "de ActionHook van een handeling van een profiel. Op een diagramtype: `doe(ctx)`. Op een elementtype: `doe(el, ctx)`, per geselecteerd element, met `nodeId` het voorkomen op het diagram (null bij een handeling met `withoutDiagram` buiten een diagram). `s` is de store; alles samen één undo-stap. De code gebruikt **alleen de store** (geen canvas, DOM of dialoog): de assistent en de MCP draaien haar …"
+            "beschrijving": "Een elementhandeling op een selectie draait per element, in één undo-stap; `ctx.selectie` (12-12) noemt dan de ids van alle elementen in die ronde die deze handeling kennen, in volgorde. Zo kan een handeling het werk één keer voor de hele selectie doen (bij het eerste element) en de rest overslaan, bv. de draden van een groep onderdelen samen opnieuw leggen. - de ActionHook van een handeling van …"
           }
         },
         "as__TaskbarType__acties": {

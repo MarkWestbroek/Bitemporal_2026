@@ -630,3 +630,25 @@ test("alle draden opnieuw: eerst de pootjes en de punten van netten op het raste
   assert.deepEqual([(net.position.x + 4) % 10, (net.position.y + 4) % 10].map((v) => Math.round(v * 10) / 10), [0, 0], "het punt van het net ook");
   assert.deepEqual(netlijst(), lijst);
 });
+
+test("draden opnieuw op een selectie: samen, en alleen de netten van de selectie", async () => {
+  const { voerHandelingUit } = await import("../../diagramcore/types/handelingen.js");
+  const { st, store, plaats, trek, pootje, netlijst } = tafel();
+  const [r1, r2, r3, r4] = [plaats("weerstand", 100, 100), plaats("weerstand", 300, 200), plaats("weerstand", 100, 400), plaats("weerstand", 300, 500)];
+  trek(pootje(r1, 2), pootje(r2, 1));
+  trek(pootje(r3, 2), pootje(r4, 1));
+  const draadVan = (r) => Object.values(st().elements).find((e) => e.elementType === "draad" && st().elements[e.source]?.data?.randVan === r);
+  const [a, b] = [draadVan(r1), draadVan(r3)];
+  // Een rare omweg op beide draden.
+  const omweg = [{ x: 700, y: 50 }, { x: 700, y: 700 }];
+  const d = st().diagrams[D];
+  store.getState().patchDiagrammen({ zet: { [D]: { ...d, lijnen: { ...(d.lijnen || {}), [a.id]: { knikken: omweg }, [b.id]: { knikken: omweg } } } } });
+  const lijst = netlijst();
+  const uit = voerHandelingUit(schakelingDiagramType, "leg-opnieuw", { elements: st().elements, diagrams: st().diagrams, diagramId: D, elementIds: [r2, r1] });
+  assert.equal(uit.fout, undefined);
+  const na = uit.diagrams[D];
+  assert.notDeepEqual(na.lijnen?.[a.id]?.knikken, omweg, "de draad van de selectie gaat opnieuw");
+  assert.deepEqual(na.lijnen?.[b.id]?.knikken, omweg, "een draad buiten de selectie blijft");
+  store.getState().patchDiagrammen({ zet: { [D]: na } });
+  assert.deepEqual(netlijst(), lijst);
+});
