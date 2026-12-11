@@ -623,32 +623,65 @@ export function metLeggen(wijziging, { elements, diagrams }, diagramId, elementI
  * getekende hoeken) vervalt. Korte netten eerst, aarde en voeding als laatste; zo krijgen de
  * korte verbindingen de rechte weg en lopen de lange eromheen.
  */
-export function legAlleDraden({ elements, diagrams }, diagramId) {
+export function legAlleDraden(stand, diagramId) {
+  return legNettenOpnieuw(stand, diagramId, null);
+}
+
+/**
+ * De draden van een **selectie** samen opnieuw leggen (12-12): zoals `legAlleDraden`, maar alleen
+ * voor de onderdelen en netten in `elementIds`. Een onderdeel neemt de netten aan zijn pootjes
+ * mee; een net (of een pootje) zichzelf. Die netten krijgen een schone lei en gaan van klein naar
+ * groot, zodat de volgorde van selecteren niet uitmaakt.
+ * @param {string[]} elementIds
+ */
+export function legSelectieOpnieuw(elementIds, stand, diagramId) {
+  const { elements } = stand;
+  const netIds = new Set();
+  const onderdelen = new Set();
+  for (const id of elementIds) {
+    const el = elements[id];
+    if (!el) continue;
+    if (isNet(el)) { netIds.add(id); continue; }
+    const gastheer = isPootje(el) ? el.data?.randVan : id;
+    if (gastheer) onderdelen.add(gastheer);
+    const pootjes = new Set(isPootje(el) ? [id] : Object.values(elements).filter((e) => e?.data?.randVan === id).map((e) => e.id));
+    for (const e of Object.values(elements)) if (e?.elementType === "draad" && pootjes.has(e.source) && isNet(elements[e.target])) netIds.add(e.target);
+  }
+  if (!netIds.size) return null;
+  return legNettenOpnieuw(stand, diagramId, { onderdelen: [...onderdelen], netIds });
+}
+
+/**
+ * Gemeen deel van `legAlleDraden` en `legSelectieOpnieuw`; `keuze` null = het hele diagram.
+ * @param {null|{onderdelen: string[], netIds: Set<string>}} keuze
+ */
+function legNettenOpnieuw({ elements, diagrams }, diagramId, keuze) {
   const dBegin = diagramId ? diagrams[diagramId] : null;
   if (!dBegin) return null;
   // Eerst alles op het raster: de pootjes (het onderdeel schuift hooguit een halve stap) en de
   // punten en labels van netten. Een draad die niet op het raster ligt ziet de router niet, en
   // dan legt hij er een ander net vlak naast (Mark 11-12, stem1 van VCF8: de bron uit KiCad lag
   // overal 1,1 eenheid naast het raster).
-  const onderdelen = [...new Set(dBegin.nodes.map((n) => elements[n.elementId]?.data?.randVan).filter(Boolean))];
+  const onderdelen = keuze ? keuze.onderdelen : [...new Set(dBegin.nodes.map((n) => elements[n.elementId]?.data?.randVan).filter(Boolean))];
+  const doetMee = (netId) => !keuze || keuze.netIds.has(netId);
   const opRasterGezet = pootjesOpRaster(onderdelen, { elements, diagrams }, diagramId);
   const dPen = opRasterGezet ? opRasterGezet.diagrammen[diagramId] : dBegin;
   const d0 = {
     ...dPen,
     nodes: dPen.nodes.map((n) => {
       const el = elements[n.elementId];
-      if (!isNet(el)) return n;
+      if (!isNet(el) || !doetMee(el.id)) return n;
       const c = middenVanNet(n, el.elementType);
       const [dx, dy] = [opRaster(c.x) - c.x, opRaster(c.y) - c.y];
       return Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05 ? n : { ...n, position: { x: Math.round(((n.position?.x || 0) + dx) * 10) / 10, y: Math.round(((n.position?.y || 0) + dy) * 10) / 10 } };
     }),
   };
-  const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter(isNet);
+  const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter((el) => isNet(el) && doetMee(el.id));
   if (!netten.length) return null;
   // De schone lei: geen knikken meer op de draden van dit diagram.
   const lijnen = { ...(d0.lijnen || {}) };
   for (const e of Object.values(elements)) {
-    if (e?.elementType !== "draad" || !lijnen[e.id]) continue;
+    if (e?.elementType !== "draad" || !lijnen[e.id] || !doetMee(e.target)) continue;
     const { knikken: _weg, ...rest } = lijnen[e.id];
     if (Object.keys(rest).length) lijnen[e.id] = rest;
     else delete lijnen[e.id];

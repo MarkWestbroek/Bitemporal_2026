@@ -98,10 +98,19 @@ code bij **dezelfde versie** als het WASM-artefact (§5.1). Model en gedrag hore
   init(config)               eenmalig; patch of instellingen
   tick(n)                    n stappen op de eigen klok (bv. 1 kHz)
   bericht_in(poort, bytes)   bv. MIDI, of een control-wijziging uit de editor
-  berichten_uit() → lijst    bv. SPI-frames per chip-select, gates; met tijdstempel
+  berichten_uit() → lijst    bv. SPI- of I2C-frames per chip/adres, gates; met tijdstempel
   ```
 
-  De beschrijving (JSON) noemt per poort: naam, richting, soort (bericht, frame, gate), klok.
+  De beschrijving (JSON) noemt per poort: naam, richting, soort en klok. De soorten (Mark 12-12)
+  vallen in twee groepen:
+
+  | Groep | Soorten | Wat telt |
+  |---|---|---|
+  | signaal | audio, cv, gate, trigger | een waarde in de tijd; bij een **gate** de duur, bij een **trigger** alleen de flank |
+  | bericht | midi, spi, i2c | losse berichten met een tijdstempel |
+
+  Gate en trigger zijn verschillende soorten, ook al maakt de MusicBrain-firmware dat onderscheid
+  nu niet (`gate` en `trig` worden allebei `PortKind::Gate`; een bevinding voor dat project).
   Daarmee koppelt Omnium een levenslijn-bericht aan de juiste functie, zonder te gissen.
 - Firmware die al een hardware-abstractielaag heeft (een host-HAL en een virtuele SPI-bus, zoals
   MusicBrain) is hier vrijwel klaar voor: dezelfde naad die de pc-build mogelijk maakt.
@@ -117,8 +126,10 @@ hoort bij de **onderdeeldefinitie** in de bibliotheek, naast het symbool en de p
   Z en Yn).
 - **analoog → digitaal** (later): drempel, bemonstering.
 
-De simulatie zet zo een stroom SPI-frames om in een tijdreeks per pootje (PWL-bron op het net),
-of in een schakelaarstand per tijdvak.
+De simulatie zet zo een stroom SPI- of I2C-frames om in een tijdreeks per pootje (PWL-bron op het
+net), of in een schakelaarstand per tijdvak. **I2C** is net als SPI een berichtgrens naar een
+chipmodel (de kaartbus gebruikt allebei); het chipmodel kent dan een adres in plaats van een
+chip-select.
 
 ### 5.3 Twee passen of samen stappen
 

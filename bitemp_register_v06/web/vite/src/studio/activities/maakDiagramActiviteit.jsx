@@ -491,11 +491,13 @@ export function maakDiagramActiviteit(opties) {
       .map((v) => ({ ...v, actie: handelingenVan(v.elementId).find((a) => a.id === actieId) }))
       .filter((v) => v.actie);
     if (!werk.length) return false;
+    // Alle elementen in deze ronde (M3 `ActionType.doe`, ctx.selectie).
+    const selectie = [...new Set(werk.map((v) => v.elementId))];
     inEenUndoStap(useStore, () => {
       for (const { nodeId, elementId, actie } of werk) {
         const s = useStore.getState();
         // Een eerdere handeling in dezelfde stap kan het element hebben weggehaald.
-        if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId });
+        if (s.elements[elementId]) actie.doe(s.elements[elementId], { s, diagramId, nodeId, selectie });
       }
     });
     return true;

@@ -87,6 +87,11 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   erboven; bij een pootje dat opzij wijst met één knik), en de lange draad die alles verbond
   verdwijnt. Staat er al iets, dan schuift het symbool verder naar buiten. Alleen de tekening
   verandert; zo tekent KiCad aarde en voeding ook.
+- **Draden van een selectie opnieuw** (1.20.0): selecteer onderdelen en/of netten, rechtsklik,
+  *Draden opnieuw leggen*. De netten aan die onderdelen gaan in één ronde opnieuw, met een schone
+  lei en van klein naar groot, zoals bij het hele diagram; de rest van het diagram blijft liggen
+  (`legSelectieOpnieuw`, via het M3-veld `ctx.selectie`). Onderdelen die over elkaar heen liggen
+  (zoals op stem1 van VCF8 uit de import) haalt dit niet uit elkaar: dat blijft opstellen.
 - **Ruimte tussen de lijnen** (1.19.0): "Draden opnieuw leggen (heel diagram)" zet eerst de
   pootjes (het onderdeel schuift hooguit een halve rasterstap) en de punten en labels van netten op
   het raster. Een draad die naast het raster ligt telt voor de router niet mee, en dan legt hij er

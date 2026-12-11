@@ -395,6 +395,12 @@ te wijzigen.
 > registry; MCP uit de profielmodule of, bij JSX, uit `profielen.json`: `leesvolgorde` +
 > `layoutTypen`) en geeft `nietUitgevoerd` terug.
 >
+> **Handeling op een selectie (2026-12-12):** een elementhandeling op een selectie draait nog
+> steeds per element in één undo-stap, maar krijgt nu `ctx.selectie` mee: de ids van alle
+> elementen in die ronde die de handeling kennen (M3 `ActionType.doe`; Studio
+> `doeHandeling`, MCP `voerHandelingUit`). Zo kan een handeling het werk één keer voor de hele
+> selectie doen, zoals *Draden opnieuw leggen* in Schakeling 1.20.0.
+
 > **Rand-elementen en voorrang (2026-12-11):** `bestaandTekst` zet een rand-element (M3
 > `randElement`, `data.randVan`; bv. een pootje) niet als los element in de lijst, maar op de
 > regel van zijn gastheer met waar het aan vastzit (`— rand: 1→GND, 2→CAP21`); relaties van
