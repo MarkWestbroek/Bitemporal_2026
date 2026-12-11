@@ -220,9 +220,17 @@ init-aanroepen in `metaregistry_plumbing.go`. Dat is hetzelfde mechanisme als
 `scripts/bouw-domeinen.ps1`. Zonder `precies` blijft het additief: de rest blijft staan.
 
 Het **standaardpakket** gaat altijd mee: `register`, `ide_bestanden` (allebei compile-time nodig),
-`configuratie`, `beheer`, `financieel` en `gegevenstypen` (`standaardDomeinPrefixen`). Komt er een
-nieuw systeemdomein bij, zet het dan in dezelfde release in die lijst. Anders haalt de
+`configuratie`, `beheer`, `financieel`, `meldingen` en `gegevenstypen` (`standaardDomeinPrefixen`).
+Komt er een nieuw systeemdomein bij, zet het dan in dezelfde release in die lijst. Anders haalt de
 startup-rebuild het weg op een container waarvan de actieve versie een oudere lijst heeft.
+
+`meldingen` staat er pas sinds 08-12-2026 in. Het domein hoort bij het handgeschreven package
+`meldingen` (`/api/meldingen`, de knop Melden in de Studio), maar ontbrak op de lijst. Op een
+register met domeinenlijst (common-ground) haalde de startup-rebuild het daardoor weg: geen
+registry, geen tabellen, en melden werkte er niet. Met een image vanaf die datum blijft het staan
+zoals het image het meebrengt; de tabellen komen bij de eerstvolgende start, zonder rebuild. Net
+als de andere systeemdomeinen wordt het niet vanzelf uit een Studio-project gegenereerd: noem het
+in `domeinen` als je dat wilt.
 
 Na de codegen controleert `precies` of een overgebleven domein naar een weggelaten type verwijst.
 Het kijkt naar relatie-doelen, onderliggende elementen, secundaire relatiekolommen en
