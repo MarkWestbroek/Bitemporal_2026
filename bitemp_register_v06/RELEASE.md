@@ -8,6 +8,35 @@
 
 ---
 
+## api 0.43.1 / studio 0.64.0 / render 0.6.12 / devloop 0.46.0 (2026-12-12)
+
+Mark 12-12: "ja, breng 0.43.1 uit (incl backend dingen idd)". API, frontend en render op app;
+devloop 0.46.0 met deze api bouwt BACKEND, FUNDAMENT rolt uit op common-ground (het cluster draait;
+in de vorige release stond ten onrechte dat het uit stond).
+
+Schemawijziging: **nee** ten opzichte van api 0.43.0. Wie van een devloop met api 0.42.x komt
+(common-ground): **ja, vanzelf bij de opstart** — de tabellen van 0.43.0 (zie hieronder). Rebuild
+uit het Studio-project: **nee**. Andere stap (compose, `.env`, script): **nee**. Wie de MCP-server
+lokaal draait: `/mcp` → opnieuw verbinden.
+
+- **api 0.43.1: versienummer hersteld.** `APIVersion` in `handlers/openapi_generator.go` stond in
+  0.43.0 nog op 0.42.1, zodat de OpenAPI-beschrijving en de header `API-Version` 0.42.1 meldden.
+  Verder geen backendwijziging.
+- **Schakeling 1.17.0 t/m 1.21.0** (M2-ELECTRONICA): IEEE-vorm naar KiCad met het voedingsdeel,
+  aarde en voeding los bij elk pootje, meer ruimte tussen de lijnen, draden van een selectie samen
+  opnieuw leggen, onderdelen uit elkaar schuiven.
+- **De assistent ziet de onderdelen van een groot schema**: rand-elementen onder hun onderdeel, het
+  open diagram eerst.
+- **M3**: een handeling (`ActionType.doe`) krijgt de selectie mee als `ctx.selectie`; ook in de MCP.
+- Plannen (alleen docs): simulatie van software en hardware; C++ als UML (CODE-PR).
+- render 0.6.12: de code van studio 0.64.0 (descriptor Schakeling 1.21.0).
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-go-api:0.43.1`, `bitemp-viz-frontend:0.64.0` en `bitemp-render-svc:0.6.12`.
+- devloop 0.46.0 (Fundament): bouwen door BACKEND, uitrol door FUNDAMENT. pf: niet in deze release.
+
 ## api 0.43.0 / studio 0.63.0 / render 0.6.11 (2026-12-11)
 
 Mark 11-12: "als M2-el en bieb klaar zijn mag je wel releasen". API, frontend en render op app;
