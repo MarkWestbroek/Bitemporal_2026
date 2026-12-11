@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: naar KiCad met het echte symbool** (11-12, Mark). Een onderdeel met een onderdeeldefinitie uit KiCad
+  gaat in de export terug als het symbool uit de bibliotheek (`Timer:NE555P`), letterlijk zoals de definitie het
+  bewaarde; een eigen definitie komt onder haar eigen naam (`Omnium:def_…`), getekend zoals hier. Daarmee gaat ook
+  een chip met een eigen aantal pootjes mee. Een onderdeel uit meer delen kan nog niet vanuit Omnium. Profiel 1.9.1.
 - **Gebruikte projecten: verwijzen naar een element in een ander project, zonder kopiëren** (10-12, Mark; plan
   `docs/plans/2026-12-10 Gebruikte projecten …`, fase 0 t/m 2). *Project → Gebruikte projecten…* laat een project
   een ander project gebruiken, van de server of uit een bestand. Het gebruikte project staat in de boom als eigen
