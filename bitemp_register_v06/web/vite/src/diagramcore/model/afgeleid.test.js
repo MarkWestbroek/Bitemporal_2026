@@ -42,9 +42,21 @@ test("veldAanvulling: UML-notatie volgens de betekenis van de properties", () =>
   };
   assert.deepEqual(
     veldAanvulling({ kardinaliteit: "0..*", standaardwaarde: "5", zichtbaarheid: "Private", geordend: true, alleenLezen: true, identificerend: true }, type),
-    { zichtbaarheid: "-", kardinaliteit: "0..*", standaardwaarde: "5", eigenschappen: ["ordered", "readOnly", "id"] }
+    { zichtbaarheid: "-", kardinaliteit: "0..*", standaardwaarde: "5", eigenschappen: ["ordered", "readOnly", "id"], statisch: false, abstract: false }
   );
   // Zonder betekenis: niets (bestaande profielen veranderen niet).
-  assert.deepEqual(veldAanvulling({ kardinaliteit: "1" }, { properties: [{ key: "kardinaliteit" }] }), { zichtbaarheid: "", kardinaliteit: "", standaardwaarde: "", eigenschappen: [] });
+  assert.deepEqual(veldAanvulling({ kardinaliteit: "1" }, { properties: [{ key: "kardinaliteit" }] }), { zichtbaarheid: "", kardinaliteit: "", standaardwaarde: "", eigenschappen: [], statisch: false, abstract: false });
   assert.deepEqual(veldAanvulling(null, type).eigenschappen, []);
+});
+
+test("veldAanvulling: statisch, abstract en query (UML Feature/Operation, 12-12)", () => {
+  const type = { properties: [{ key: "s", betekenis: "statisch" }, { key: "a", betekenis: "abstract" }, { key: "q", betekenis: "query" }] };
+  const uit = veldAanvulling({ s: true, a: true, q: true }, type);
+  assert.equal(uit.statisch, true);
+  assert.equal(uit.abstract, true);
+  assert.deepEqual(uit.eigenschappen, ["query"]);
+  // Zonder betekenis telt de sleutel niet.
+  const kaal = veldAanvulling({ statisch: true, abstract: true }, { properties: [{ key: "statisch" }, { key: "abstract" }] });
+  assert.equal(kaal.statisch, false);
+  assert.equal(kaal.abstract, false);
 });

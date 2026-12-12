@@ -189,7 +189,7 @@
   },
   "kruisverbanden": [],
   "profielVersies": {
-    "puurUml05": "3.0.0"
+    "puurUml05": "3.1.0"
   },
   "profielen": {
     "puurUml05": {
@@ -3362,12 +3362,27 @@
                   "naam": "verwijzing",
                   "fieldType": "literal",
                   "data": {}
+                },
+                {
+                  "naam": "statisch",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "abstract",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "query",
+                  "fieldType": "literal",
+                  "data": {}
                 }
               ]
             }
           ],
           "data": {
-            "beschrijving": "Wat een PropertyType betekent voor de motor, los van zijn naam (UML 2.5.1 Property)."
+            "beschrijving": "Wat een PropertyType betekent voor de motor, los van zijn naam (UML 2.5.1 Property, Feature, Operation)."
           }
         },
         "m__SuperprofielType": {
@@ -5755,7 +5770,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 212
+                "height": 260
               }
             },
             {

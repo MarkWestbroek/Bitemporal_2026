@@ -40,6 +40,7 @@ const EIGENSCHAPPEN = [
   ["nietUniek", "nonunique"],
   ["alleenLezen", "readOnly"],
   ["id", "id"],
+  ["query", "query"],
 ];
 
 /**
@@ -49,10 +50,12 @@ const EIGENSCHAPPEN = [
  *
  * @param {Record<string, any>|null|undefined} data
  * @param {{properties?: Array<{key?: string, betekenis?: string}>}|null|undefined} type
- * @returns {{zichtbaarheid: string, kardinaliteit: string, standaardwaarde: string, eigenschappen: string[]}}
+ * `statisch` (onderstreept) en `abstract` (cursief) zijn tekenwijzen van de hele regel (UML 2.5.1
+ * §9.4.4, §9.6.4), geen tekst; de tekenaar past ze toe (tekenaar/inhoud.js).
+ * @returns {{zichtbaarheid: string, kardinaliteit: string, standaardwaarde: string, eigenschappen: string[], statisch: boolean, abstract: boolean}}
  */
 export function veldAanvulling(data, type) {
-  const uit = { zichtbaarheid: "", kardinaliteit: "", standaardwaarde: "", eigenschappen: [] };
+  const uit = { zichtbaarheid: "", kardinaliteit: "", standaardwaarde: "", eigenschappen: [], statisch: false, abstract: false };
   if (!data) return uit;
   const waardeVan = (betekenis) => {
     const p = (type?.properties || []).find((x) => x?.betekenis === betekenis && x.key);
@@ -65,6 +68,8 @@ export function veldAanvulling(data, type) {
   const s = waardeVan("standaardwaarde");
   if (s !== undefined && s !== null && String(s).trim()) uit.standaardwaarde = String(s).trim();
   for (const [betekenis, tekst] of EIGENSCHAPPEN) if (waardeVan(betekenis) === true) uit.eigenschappen.push(tekst);
+  uit.statisch = waardeVan("statisch") === true;
+  uit.abstract = waardeVan("abstract") === true;
   return uit;
 }
 

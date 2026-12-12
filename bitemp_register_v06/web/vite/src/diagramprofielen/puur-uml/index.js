@@ -14,7 +14,7 @@
  * property, auto-layout-strategie, eigen StyleType-tokens (§8.5b).
  */
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
-import { AFGELEID, AFLEIDINGSREGEL, ATTRIBUUT_KERNSET, uiteinde, navigatiePresentatie, uiteindeLabels } from "../umlEigenschappen.js";
+import { AFGELEID, AFLEIDINGSREGEL, ATTRIBUUT_KERNSET, OPERATIE_KERNSET, STATISCH, uiteinde, navigatiePresentatie, uiteindeLabels } from "../umlEigenschappen.js";
 import { migreerGeheelDeel, nieuwGeheelDeel, AGGREGATIE_WAARDE, valideerAssociatie } from "./geheelDeel.js";
 
 export const PUUR_UML_ID = "puur-uml";
@@ -38,6 +38,8 @@ const fieldTypes = [
       // UML 2.5.1 Property-kernset: [kardinaliteit], = standaard, zichtbaarheid,
       // {ordered, nonunique, readOnly, id}, afgeleid (/).
       ...ATTRIBUUT_KERNSET,
+      // isStatic (3.1.0): C++ `static`/`static constexpr`; onderstreept.
+      STATISCH,
     ],
   },
   {
@@ -46,6 +48,9 @@ const fieldTypes = [
     properties: [
       { key: "naam", label: "signatuur", datatype: "string", verplicht: true },
       { key: "typeLabel", label: "retourtype", referenceTypes: TYPE_REFS },
+      // 3.1.0 (plan C++ als UML, gat 2): zichtbaarheid, statisch (onderstreept), abstract (cursief;
+      // C++ `= 0`), query (`{query}`; C++ `const`). Parameters blijven in de signatuur.
+      ...OPERATIE_KERNSET,
     ],
   },
   {
@@ -56,6 +61,51 @@ const fieldTypes = [
 ];
 
 const KLEUR_VELD = { key: "kleur", datatype: "colour" };
+
+/**
+ * Eigen stereotype op een classifier (3.1.0, plan C++ als UML gat 1): «struct», «utility»,
+ * «variant», «concept», «callback», … Getoond boven de naam, naast het stereotype van het type
+ * («interface, concept»). Met of zonder « », meer dan één met komma's.
+ */
+const STEREOTYPE = { key: "stereotype", label: "stereotype", datatype: "string", placeholder: "bijv. struct, utility, concept" };
+/**
+ * Templateparameters (3.1.0, gat 3; UML 2.5.1 §7.3 TemplateSignature): "T", "Kernel, AudioIns: int".
+ * Getoond achter de naam tussen < >; de binding is een dependency «bind».
+ */
+const TEMPLATEPARAMETERS = { key: "templateparameters", label: "templateparameters", datatype: "string", placeholder: "bijv. T, N: int" };
+
+/** Stereotypes als lijst zonder « »: "«a», b" → ["a", "b"]. */
+export function stereotypeLijst(tekst) {
+  return String(tekst || "")
+    .split(/[,»]/)
+    .map((s) => s.replace(/[«»]/g, "").trim())
+    .filter(Boolean);
+}
+
+/** Het stereotype van een classifier: dat van het type plus de eigen, samen tussen « ». */
+export function classifierStereotype(element, typeStereotype) {
+  const eigen = stereotypeLijst(element?.data?.stereotype);
+  if (!eigen.length) return undefined;
+  const alle = [...stereotypeLijst(typeStereotype), ...eigen];
+  return `«${[...new Set(alle)].join(", ")}»`;
+}
+
+/** De naam met templateparameters: "KernelStream<Kernel, AudioIns: int>"; undefined = gewone naam. */
+export function templateNaam(element) {
+  const p = String(element?.data?.templateparameters || "").trim().replace(/^<|>$/g, "").trim();
+  return p ? `${element?.naam || ""}<${p}>` : undefined;
+}
+
+/** Soorten dependency (3.1.0, gat 4; UML 2.5.1 §7.7, standaardprofiel §22). Leeg = «use». */
+const DEPENDENCY_SOORTEN = [
+  { waarde: "", label: "«use» (gebruikt)" },
+  { waarde: "bind", label: "«bind» (template ingevuld)" },
+  { waarde: "instantiate", label: "«instantiate» (maakt instanties)" },
+  { waarde: "call", label: "«call» (roept aan)" },
+  { waarde: "create", label: "«create» (maakt aan)" },
+  { waarde: "import", label: "«import» (package)" },
+  { waarde: "trace", label: "«trace» (komt voort uit)" },
+];
 const KLASSIFIERS = ["klasse", "interface", "enumeratie"];
 // De uiteinden van een associatie: de klassifiers, en een associatie(klasse) zelf.
 const MET_ASSOCIATIE = [...KLASSIFIERS, "associatie"];
@@ -70,6 +120,8 @@ const AGGREGATIE = {
     { waarde: AGGREGATIE_WAARDE.compositie, label: "samengesteld — compositie (dichte ruit)" },
   ],
 };
+/** Het vaste stereotype per type (voor het samenvoegen met een eigen stereotype). */
+const TYPE_STEREOTYPE = { interface: "«interface»", enumeratie: "«enumeration»", datatype: "«dataType»" };
 const RUIT = { [AGGREGATIE_WAARDE.aggregatie]: "ruit-open", [AGGREGATIE_WAARDE.compositie]: "ruit" };
 // Generalisatie/dependency mogen ook tussen/naar «dataType»s (associatie
 // niet: een datatype heeft geen identiteit — daar is het attribuuttype voor).
@@ -86,7 +138,12 @@ const elementTypes = [
     omschrijving: "Abstract: wat klasse, interface, enumeratie en datatype delen (UML Classifier).",
     isAbstract: true,
     shape: "class-box",
-    properties: [KLEUR_VELD, { key: "abstract", label: "abstract", datatype: "boolean" }],
+    properties: [KLEUR_VELD, { key: "abstract", label: "abstract", datatype: "boolean" }, STEREOTYPE, TEMPLATEPARAMETERS],
+    // Erven mee naar klasse, interface, enumeratie, datatype en associatie(klasse) (types/erfenis.js).
+    hooks: {
+      stereotype: (el) => classifierStereotype(el, TYPE_STEREOTYPE[el?.elementType]),
+      naamWeergave: (el) => templateNaam(el),
+    },
   },
   {
     id: "klasse",
@@ -304,7 +361,13 @@ const elementTypes = [
       vorm: "hoekig",
       kleur: "#64748b",
       markerEnd: "pijl-open",
-      labels: [{ zijde: "midden", delen: [{ tekst: "«use»", soort: "constraint", kleur: "#7c3aed" }] }],
+    },
+    // 3.1.0: de soort kiest het label; leeg = «use» (zoals vóór 3.1.0).
+    properties: [{ key: "soort", label: "soort", datatype: "keuze", opties: DEPENDENCY_SOORTEN }],
+    hooks: {
+      edgeLabels: (conn) => ({
+        kaal: [{ zijde: "midden", delen: [{ tekst: `«${conn?.data?.soort || "use"}»`, soort: "constraint", kleur: "#7c3aed" }] }],
+      }),
     },
   },
   {
@@ -382,7 +445,10 @@ export const puurUmlDiagramType = {
   // `aggregatie` van de associatie (elementsubtypen); een ruit mag ook tussen interfaces en
   // enumeraties. Bestaande modellen worden omgezet bij het laden (geheelDeel.js). Major: twee
   // elementtypen vervallen.
-  versie: "3.0.0",
+  // 3.1.0 (12-12, plan C++ als UML gaten 1–4): eigen stereotype en templateparameters op de
+  // classifier, zichtbaarheid/statisch/abstract/query op de operatie, statisch op het attribuut,
+  // soort van de dependency (use, bind, instantiate, …). Minor: alleen eigenschappen erbij.
+  versie: "3.1.0",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],

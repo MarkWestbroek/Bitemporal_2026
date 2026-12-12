@@ -105,7 +105,7 @@
  *   is ook een kruisverband van deze soort (bv. "traceert naar"), afgeleid en niet los bewaard.
  *   Zie diagramcore/model/afgeleideKoppelingen.js.
  * @property {string[]} [referenceTypes]   - ReferenceType-ids; kandidaten via resolvers
- * @property {"afgeleid"|"kardinaliteit"|"standaardwaarde"|"geordend"|"nietUniek"|"alleenLezen"|"id"|"zichtbaarheid"|"beschrijving"|"verwijzing"} [betekenis]
+ * @property {"afgeleid"|"kardinaliteit"|"standaardwaarde"|"geordend"|"nietUniek"|"alleenLezen"|"id"|"zichtbaarheid"|"beschrijving"|"verwijzing"|"statisch"|"abstract"|"query"} [betekenis]
  *   ("verwijzing", 2026-10-20: deze diagram-verwijzing ís de doorklik van het element — de
  *   gedragsverwijzing; de motor zet dan geen vaste `verwijstNaar` erbij, zie model/verwijstNaar.js)
  *   - wat deze eigenschap *betekent* voor de motor, los van haar naam
@@ -117,6 +117,8 @@
  *   `"geordend"`/`"nietUniek"`/`"alleenLezen"`/`"id"` (boolean) →
  *   `{ordered}`/`{nonunique}`/`{readOnly}`/`{id}` achter het type.
  *   Een veld toont zo `+/naam : Type [0..*] = 5 {ordered, readOnly}`.
+ *   `"statisch"` (boolean, 12-12) → de regel onderstreept (UML isStatic), `"abstract"` (boolean) →
+ *   cursief (isAbstract van een operatie), `"query"` (boolean) → `{query}` (isQuery; C++ `const`).
  *   `"beschrijving"` (2026-10-12): deze eigenschap ís de beschrijving van het
  *   element (MIM `definitie`); de motor voegt dan geen eigen beschrijving toe
  *   (zie diagramcore/model/beschrijving.js).

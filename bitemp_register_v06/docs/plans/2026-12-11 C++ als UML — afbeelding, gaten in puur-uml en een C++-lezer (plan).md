@@ -98,7 +98,7 @@ en connectors) of als objectdiagram. Hij komt niet uit de code: hij komt uit de 
 
 ## 3. Gaten in puur-uml en een voorstel per gat
 
-Alle voorstellen zijn M2: een eigenschap of keuze in de descriptor, geen motorwerk.
+Alle voorstellen zijn M2: een eigenschap of keuze in de descriptor, geen motorwerk. (Bij het bouwen bleek gat 2 toch drie waarden in de M3-opsomming `Betekenis` te vragen; zie §6.)
 
 | # | Gat | Voorstel | Waar |
 |---|---|---|---|
@@ -202,7 +202,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 
 | Stap | Wat | Waar |
 |---|---|---|
-| 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml | puur-uml, `umlEigenschappen.js` |
+| 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml. **Gedaan 12-12: puur-uml 3.1.0** (zie STUDIO.md). Afwijkend van §3: statisch, abstract en query vroegen drie nieuwe waarden in de M3-opsomming `Betekenis`, omdat de motor ze tekent (onderstreept, cursief, `{query}`). Het gestippelde vakje van een template staat nog open (motorwerk); de naam toont `Naam<T>` | puur-uml, `umlEigenschappen.js` |
 | 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort | component & deployment, sequence |
 | 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py` | repo modeller, `syntax/` + `lezers/` |
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls) | repo modeller, `herkenners/` + `catalogus/` |

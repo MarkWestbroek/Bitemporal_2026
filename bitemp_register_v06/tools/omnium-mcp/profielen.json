@@ -9604,7 +9604,9 @@
      "id": "klasse",
      "label": "Klasse",
      "eigenschappen": [
-      "abstract"
+      "abstract",
+      "stereotype",
+      "templateparameters"
      ],
      "velden": [
       {
@@ -9623,7 +9625,9 @@
      "id": "interface",
      "label": "Interface",
      "eigenschappen": [
-      "abstract"
+      "abstract",
+      "stereotype",
+      "templateparameters"
      ],
      "velden": [
       {
@@ -9637,7 +9641,9 @@
      "id": "enumeratie",
      "label": "Enumeratie",
      "eigenschappen": [
-      "abstract"
+      "abstract",
+      "stereotype",
+      "templateparameters"
      ],
      "velden": [
       {
@@ -9651,7 +9657,9 @@
      "id": "datatype",
      "label": "Datatype",
      "eigenschappen": [
-      "abstract"
+      "abstract",
+      "stereotype",
+      "templateparameters"
      ],
      "velden": [
       {
@@ -9714,6 +9722,8 @@
      ],
      "eigenschappen": [
       "abstract",
+      "stereotype",
+      "templateparameters",
       "bronRolNaam",
       "bronKardinaliteit",
       "bronNavigeerbaar",
@@ -9808,6 +9818,9 @@
         "datatype"
        ]
       }
+     ],
+     "eigenschappen": [
+      "soort"
      ]
     },
     {

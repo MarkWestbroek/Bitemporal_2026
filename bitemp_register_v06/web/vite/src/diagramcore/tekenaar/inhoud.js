@@ -79,7 +79,9 @@ function veldBlok(veld, fieldType, sleutel, typePrefix = "") {
     mark: d._mark || "",
     type: type ? `${typePrefix}${type}` : "",
     vet: !!d.verplicht,
-    cursief: !!d.cursief,
+    cursief: !!d.cursief || uml.abstract,
+    // UML isStatic: de hele regel onderstreept (betekenis "statisch").
+    onderstreept: uml.statisch,
     sleutel,
     h: RIJ,
   };
@@ -317,6 +319,7 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
       const attrs = { "font-size": VELD, fill: kleuren.inkt };
       if (b.vet) attrs["font-weight"] = 700;
       if (b.cursief) attrs["font-style"] = "italic";
+      if (b.onderstreept) attrs["text-decoration"] = "underline";
       if (b.sleutel) attrs["data-dc-veld"] = b.sleutel;
       kinderen.push(...metTitel(b.titel, [tekst(links + (b.inspring || 0), y + 12, b.naam, attrs)]));
       let naamEind = links + (b.inspring || 0) + tekstBreedte(b.naam, VELD, { vet: b.vet });
@@ -332,7 +335,7 @@ export function tekenInhoud(vak, plan, kleuren, opties = {}) {
         const ruimte = rechts - naamEind - 12;
         const kort = ruimte >= 14 ? kapAf(b.type, TYPE, ruimte) : "";
         if (kort) {
-          const typeTekst = tekst(rechts, y + 12, kort, { "text-anchor": "end", "font-size": TYPE, fill: kleuren.gedempt });
+          const typeTekst = tekst(rechts, y + 12, kort, { "text-anchor": "end", "font-size": TYPE, fill: kleuren.gedempt, ...(b.onderstreept ? { "text-decoration": "underline" } : {}) });
           kinderen.push(...metTitel(kort !== b.type ? b.type : null, [typeTekst]));
         }
       }
