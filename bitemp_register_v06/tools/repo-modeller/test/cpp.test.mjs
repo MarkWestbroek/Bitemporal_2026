@@ -116,7 +116,7 @@ test("bouweenheden: dezelfde klasse in twee eenheden is een variant; de basis ko
 
 test("inventaris: C en C++ tellen als code", () => {
   const talen = k("repo:repo").talen;
-  assert.equal(talen["C++"].bestanden, 2);
+  assert.equal(talen["C++"].bestanden, 4);
   assert.equal(talen["C/C++-header"].bestanden, 8);
   assert.equal(talen.C.bestanden, 1);
 });
@@ -153,8 +153,8 @@ test("herkenner, catalogus: moduletypen (niet het abstracte), typeId, poorten me
     { naam: "gate", richting: "in", soort: "gate" },
     { naam: "trig", richting: "in", soort: "trigger" },
     { naam: "out", richting: "uit", soort: "cv" },
-    { naam: "rate", richting: "in", soort: null },
-    { naam: "rate_cv", richting: "in", soort: null },
+    { naam: "rate", richting: "in", soort: null, aliassen: ["rate_cv"] },
+    { naam: "rate_cv", richting: "in", soort: null, aliassen: ["rate"] },
   ], "gate uit inputPortKind en writeCvPort samengevoegd; trig fijner dan de code; rate via de hulpfunctie");
   assert.ok(f.meldingen.some((x) => x.lezer === "cpp-catalogus" && /Hulpfunctie anders .* niet in de catalogus/.test(x.tekst)));
   assert.deepEqual(env.controls, ["attack", "release"], "uit de definitie buiten de klasse");
@@ -262,4 +262,14 @@ test("bouweenheden: groepen op naam (drie of meer met hetzelfde voorvoegsel)", a
   assert.deepEqual([...g], [["mi", ["lib/mi-a", "lib/mi-b", "x/lib/mi-c"]]]);
   // in de proefrepo is geen familie: geen groep, gewone lijnen
   assert.ok(!Object.values(CDm.elements).some((e) => /-\* \(/.test(e.naam || "")));
+});
+
+test("tweede bron (stap 7): de tabellen van de wasm naast de poorten uit de code, aliassen tellen mee", () => {
+  assert.deepEqual(k("moduletype:tp_env").wasm.poorten.map((p) => `${p.richting}:${p.naam}:${p.soort}`), ["in:gate:gate", "in:trig:gate", "in:rate_cv:cv", "uit:out:cv", "uit:eoc:gate"]);
+  const m = f.meldingen.filter((x) => x.lezer === "cpp-wasm").map((x) => x.tekst).sort();
+  assert.deepEqual(m, [
+    "tp_env: poorten alleen in de wasm: uit:eoc; controls alleen in de wasm: curve.",
+    "tp_los heeft een wasm-module (wasm/los_wasm.cc), maar geen moduletype in de code.",
+  ], "rate is gedekt door zijn alias rate_cv; trig is trigger in het model en gate in de wasm: geen verschil");
+  assert.deepEqual([k("tweedeBron:wasm/*_wasm.cc").modules, k("tweedeBron:wasm/*_wasm.cc").verschillen], [2, 2]);
 });

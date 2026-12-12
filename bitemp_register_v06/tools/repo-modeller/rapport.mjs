@@ -50,9 +50,10 @@ function moduletypenDeel(feiten) {
   const term = mt[0].term || "moduletype";
   const lijst = (m, r) => m.poorten.filter((p) => p.richting === r).map((p) => (p.soort ? `${p.naam} (${p.soort})` : p.naam)).join(", ");
   const contract = feiten.soort("contract")[0];
+  const tweede = feiten.soort("tweedeBron")[0];
   const rijen = mt.slice(0, 40).map((m) => [m.typeId || "", m.naam, lijst(m, "in"), lijst(m, "uit"), m.controls.length, bronTekst(m.bron)]);
   return `\n### Herkend met de catalogus: ${mt.length} keer ${term}\n\n${tabel([term, "Klasse", "Poorten in", "Poorten uit", "Controls", "Bron"], rijen)}${mt.length > 40 ? `\n\nEn nog ${mt.length - 40}.` : ""}
-${contract ? `\nContract \`${contract.sleutel}\`: ${contract.moduletypen} in het contract, ${contract.herkend} herkend, ${contract.verschillen} verschil(len); zie de meldingen (cpp-contract).\n` : ""}`;
+${tweede ? `\nTweede bron \`${tweede.sleutel}\` (bv. de wasm-wrappers): ${tweede.modules} modules, ${tweede.verschillen} met een verschil in poorten of controls; zie de meldingen (cpp-wasm). Aliassen (\`in\`/\`in_l\`, \`rate\`/\`rate_cv\`) tellen als gelijk.\n` : ""}${contract ? `\nContract \`${contract.sleutel}\`: ${contract.moduletypen} in het contract, ${contract.herkend} herkend, ${contract.verschillen} verschil(len); zie de meldingen (cpp-contract).\n` : ""}`;
 }
 
 /** Wat uit de C/C++-code is gelezen (plan "C++ als UML", stap 3): namespaces en de grootste hiërarchieën. */

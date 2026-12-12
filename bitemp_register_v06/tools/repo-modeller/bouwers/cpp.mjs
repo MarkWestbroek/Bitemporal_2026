@@ -382,7 +382,9 @@ async function bouwComponenten(project, feiten, cpp, herkend, { ouder, map }, re
             posities.push({ diagram: dia, element: s(`wasm:${naamC}`), x: px + B + 110, y });
             m.push({ naam: an, type: "artifact", x: px + B + 110, y, w: 150, h: 64 });
             connectoren.push({ type: "manifest", bron: s(`wasm:${naamC}`), doel: s(`mt:${naamC}`) });
-            gegevens.push({ naam: an, type: "artifact", data: { beschrijving: `De wasm-module van ${naamC}; vastgepind op commit ${repo.commit || "?"} van de repo.` } });
+            const wt = x.wasm ? `\n\nPoorten in de wasm (${x.wasm.bestand}): ${x.wasm.poorten.map((p) => `${p.naam} (${p.richting}${p.soort ? `, ${p.soort}` : ""})`).join(", ") || "geen"}. Controls: ${x.wasm.controls.join(", ") || "geen"}.` : "";
+            const verschil = feiten.meldingen.find((mm) => mm.lezer === "cpp-wasm" && mm.tekst.startsWith(`${x.typeId}:`));
+            gegevens.push({ naam: an, type: "artifact", data: { beschrijving: `De wasm-module van ${naamC}; vastgepind op commit ${repo.commit || "?"} van de repo.${wt}${verschil ? `\n\nVerschil met de firmware: ${verschil.tekst.slice(x.typeId.length + 2)}` : ""}` } });
           }
         });
         maten.set(titel, m);

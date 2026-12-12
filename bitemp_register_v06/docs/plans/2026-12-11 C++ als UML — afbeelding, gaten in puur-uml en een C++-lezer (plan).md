@@ -208,7 +208,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls). **Gedaan 12-12** (zie §6.3) | repo modeller, `herkenners/` + `catalogus/` |
 | 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol. **Gedaan 12-12** (zie §6.4) | repo modeller, `bouwers/` |
 | 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie. **Gedaan 13-12** (zie §6.5): map 9 naast de handproef in map 8 | project MusicBrain |
-| 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |
+| 7 | Optie clang voor macro's en het oplossen van typen. **Anders gedaan 13-12** (zie §6.6): clang bleek niet nodig; wel een tweede bron voor de poorten | repo modeller |
 
 ### 6.1 Stap 2: wat er nu is (12-12)
 
@@ -364,3 +364,27 @@ elementen, 121 kruisverbanden, in 15 operaties (1,4 MB).
 **Geschreven 13-12** (na studio 0.65.0 op app, commit 4243fff4; Marks akkoord): map *9 Firmware (uit de
 code)* in project MusicBrain, uit een run op MusicBrain-commit 6f3eb6ce. Op de server gecontroleerd: drie
 submappen, 37 diagrammen, 532 + 1213 elementen, 121 kruisverbanden. Map 8 (de handproef) staat er nog.
+
+### 6.6 Stap 7: geen clang, wel een tweede bron (13-12)
+
+**Clang bleek voor MusicBrain niet nodig.** Tree-sitter mist in de eigen code alleen kleine stukken in 6
+bestanden (`#if __has_include(…)`, regels met `MMB_EXPORT(…)`, wat JUCE); geen klasse of poort komt uit
+een macro, en sinds de bouweenheden vindt de lezer de juiste basisklasse. Typen exact oplossen vraagt per
+bestand de hele AST, met include-paden en stubs voor de Teensy- en Arduino-headers: veel werk zonder
+winst. Besluit Mark (13-12): niet bouwen.
+
+**Wel gebouwd: een tweede bron voor de poorten.** De 114 wasm-wrappers (`tools/mmb-wasm/*_wasm.cc`)
+zetten hun poorten en controls in tabellen (`MmbPort MMB_INPUTS[] = { { "gate", MMB_GATE, … } }`). De
+syntax bewaart een initialisatielijst nu als gegevens; de catalogus noemt bestanden, variabelen en de
+namen van de soorten (`wasm`). De herkenner legt per moduletype de poorten en controls uit de firmware
+naast die uit de wasm. Aliassen tellen als gelijk: wat één hulpfunctie dekt (rate en rate_cv), en in een
+audiomethode met `aliassen: true` namen in dezelfde voorwaarde (`in_l || in`); in een soort-methode
+niet, want daar hebben verschillende poorten hetzelfde gevolg. Trigger in het model en gate in de wasm
+is geen verschil.
+
+Op MusicBrain: 114 wasm-modules, 34 met een verschil (zonder aliassen leken het er 66). Bijvoorbeeld
+`eoc` (alleen in de wasm van Ahdsr), `trig` (alleen in de firmware van onder meer Plaits, Peaks en
+Tides), genummerde poorten van de meerstemmige modules (alleen in de wasm: de firmware ontleedt ze letter
+voor letter), en vier wasm-modules zonder moduletype in de firmware. Dit is de controle "één bron voor
+de poorten" uit het simulatieplan; de verschillen staan bij de bevindingen voor MusicBrain. Het
+wasm-artifact in het model noemt zijn eigen poorten en het verschil met de firmware.
