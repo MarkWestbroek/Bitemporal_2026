@@ -10,6 +10,7 @@ import { createDiagramStore } from "../../diagramcore/model/createDiagramStore.j
 import { normaliseerErfenis, kopieVoorNormalisatie } from "../../diagramcore/types/erfenis.js";
 import { schakelingDiagramType } from "./descriptor.js";
 import { onderdeelMetDelen, volgendeReferentie, standaardSymbool, draaiOnderdeel } from "./plaats.js";
+import { symboolPerGroepje } from "./bedraad.js";
 import { verbindAansluiting, sluitAanOpLijn, voegNettenSamen, netVan, pasToe, legDradenOpnieuw, legDraden, legAlleDraden, labelErbij, volgendeNetnaam, symboolPerPootje, symbolenPerPootje } from "./bedraad.js";
 import { netlijstVan, controleerPootje } from "./controle.js";
 import { routeTussen, puntOpRoute, knikNaarPunt } from "./route.js";
@@ -578,7 +579,7 @@ test("los symbool bij elk pootje: aarde onder elk pootje, de lange draad weg, de
   const voor = JSON.stringify(st().elements);
   assert.equal(st().diagrams[D].nodes.filter((n) => n.elementId === gnd).length, 1);
   // De handeling staat op aarde en voeding (naast die van het net) en op het diagram.
-  assert.deepEqual(type("aarde").acties.map((a) => a.id), ["label", "leg-opnieuw", "symbool-per-pootje"]);
+  assert.deepEqual(type("aarde").acties.map((a) => a.id), ["label", "leg-opnieuw", "symbool-per-groepje", "symbool-per-pootje"]);
   assert.ok(type("voeding").acties.some((a) => a.id === "symbool-per-pootje"));
   assert.ok(!type("net").acties.some((a) => a.id === "symbool-per-pootje"), "een gewoon net heeft geen symbool");
   assert.ok(schakelingDiagramType.acties.some((h) => h.id === "symbolen-per-pootje"));
@@ -682,4 +683,25 @@ test("uit elkaar schuiven op een selectie: alleen de geselecteerde wijken", asyn
   assert.ok(pasToe(st(), schuifUitElkaar([r1], st(), D)));
   assert.deepEqual(plek(r2), p2, "r2 hoorde niet bij de selectie");
   assert.notDeepEqual(plek(r1), p2, "r1 is weggeschoven");
+});
+
+test("los symbool per groepje: pootjes dicht bij elkaar delen één aarde, ver weg een eigen", () => {
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  // Twee weerstanden naast elkaar, één ver weg.
+  const [r1, r2, r3] = [plaats("weerstand", 100, 100), plaats("weerstand", 100, 140), plaats("weerstand", 700, 100)];
+  const gnd = plaats("aarde", 400, 400);
+  for (const r of [r1, r2, r3]) trek(pootje(r, 2), gnd);
+  const lijst = netlijst();
+  assert.ok(schakelingDiagramType.acties.some((h) => h.id === "symbolen-per-groepje"));
+  assert.ok(pasToe(st(), symboolPerGroepje(st().elements[gnd], st(), D)));
+  const d = st().diagrams[D];
+  const vk = d.nodes.filter((n) => n.elementId === gnd);
+  assert.equal(vk.length, 2, "twee groepjes, twee symbolen; het oude punt is weg");
+  const doelVan = (r) => {
+    const e = Object.values(st().elements).find((x) => x.elementType === "draad" && x.target === gnd && st().elements[x.source].data.randVan === r);
+    return d.connectorVoorkomens[e.id].doelNodeId;
+  };
+  assert.equal(doelVan(r1), doelVan(r2), "r1 en r2 delen een symbool");
+  assert.notEqual(doelVan(r1), doelVan(r3), "r3 heeft een eigen");
+  assert.deepEqual(netlijst(), lijst);
 });

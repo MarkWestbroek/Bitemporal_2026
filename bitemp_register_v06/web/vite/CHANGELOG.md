@@ -7,6 +7,10 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Schakeling: aarde en voeding per groepje** (12-12, Mark; profiel 1.22.0). Pootjes die dicht bij
+  elkaar liggen delen één aarde- of voedingssymbool; de lange draden tussen de groepjes vervallen.
+  Op het net en op het hele diagram.
 
 ## [studio/v0.64.0] — 2026-12-12
 ### Toegevoegd

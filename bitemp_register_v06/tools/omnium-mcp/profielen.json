@@ -12246,6 +12246,12 @@
      ]
     },
     {
+     "id": "symbolen-per-groepje",
+     "label": "Aarde en voeding per groepje (heel diagram)",
+     "omschrijving": "Knipt op het hele diagram aarde en voeding los: pootjes die dicht bij elkaar liggen krijgen samen één eigen symbool (aarde eronder, voeding erboven), en de lange draden tussen de groepjes vervallen. Alleen de tekening verandert, de schakeling niet.",
+     "diagram": true
+    },
+    {
      "id": "symbolen-per-pootje",
      "label": "Aarde en voeding los bij elk pootje (heel diagram)",
      "omschrijving": "Geeft op het hele diagram elk pootje aan aarde of voeding een eigen symbool er vlak naast (aarde eronder, voeding erboven) en haalt de lange aarde- en voedingsdraden weg. Alleen de tekening verandert, de schakeling niet.",
@@ -12469,6 +12475,15 @@
      "omschrijving": "Zet hetzelfde net nog een keer op het diagram als label met de naam van het net, zodat je er elders op kunt aansluiten zonder een lange draad. Een naamloos net krijgt een naam (N1, N2).",
      "typen": [
       "net",
+      "aarde",
+      "voeding"
+     ]
+    },
+    {
+     "id": "symbool-per-groepje",
+     "label": "Los symbool per groepje",
+     "omschrijving": "Knipt dit net los: pootjes die dicht bij elkaar liggen vormen een groepje en krijgen samen één eigen symbool eronder; de lange draden tussen de groepjes vervallen. Alleen de tekening verandert, de schakeling niet.",
+     "typen": [
       "aarde",
       "voeding"
      ]

@@ -839,6 +839,90 @@ export function symbolenPerPootje({ elements, diagrams }, diagramId) {
 }
 
 /**
+ * Aarde of voeding **per groepje** (12-12, Mark: "de aarde losknippen en bij elk groepje los
+ * zetten; dat scheelt lijnen"). De pootjes op dit net die dicht bij elkaar liggen (binnen
+ * `afstand`, ketting na ketting) vormen een groepje; elk groepje krijgt één eigen symbool, onder
+ * het groepje (aarde) of erboven (voeding), op de eerste vrije plek. De draden van het groepje gaan
+ * daarna opnieuw, naar dat symbool. Een eenzaam pootje is een groepje van één. De schakeling blijft
+ * gelijk: het blijft hetzelfde net, alleen met meer voorkomens.
+ * @param {number} [afstand] - in eenheden; standaard 100 (vijf keer de steek van de pootjes)
+ */
+export function symboolPerGroepje(net, stand, diagramId, { afstand = 100 } = {}) {
+  const { elements, diagrams } = stand;
+  const d = diagramId ? diagrams[diagramId] : null;
+  if (!d || !net || (net.elementType !== "aarde" && net.elementType !== "voeding")) return null;
+  const oud = d.nodes.filter((n) => n.elementId === net.id);
+  if (!oud.length) return null;
+  const draden = Object.values(elements)
+    .filter((e) => e?.elementType === "draad" && e.target === net.id && isPootje(elements[e.source]) && middenVan(d, elements, e.source))
+    .map((e) => ({ e, pen: /** @type {{x: number, y: number}} */ (middenVan(d, elements, e.source)) }));
+  if (!draden.length) return null;
+  // Groepjes: wie binnen `afstand` van een ander pootje van het groepje ligt, hoort erbij.
+  const groep = draden.map((_, i) => i);
+  const wortel = (i) => (groep[i] === i ? i : (groep[i] = wortel(groep[i])));
+  for (let i = 0; i < draden.length; i++) for (let j = i + 1; j < draden.length; j++) {
+    const [a, b] = [draden[i].pen, draden[j].pen];
+    if (Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= afstand) groep[wortel(i)] = wortel(j);
+  }
+  const groepjes = new Map();
+  draden.forEach((x, i) => { const w = wortel(i); if (!groepjes.has(w)) groepjes.set(w, []); groepjes.get(w).push(x); });
+  const omhoog = net.elementType === "voeding";
+  const m = maatVan(net.elementType);
+  const vak = (c) => ({ x0: c.x - m.w / 2 - RASTER, y0: c.y - m.h / 2 - RASTER, x1: c.x + m.w / 2 + RASTER, y1: c.y + m.h / 2 + RASTER });
+  const bezet = d.nodes
+    .filter((n) => n.elementId !== net.id && !elements[n.elementId]?.data?.randVan && elements[n.elementId]?.elementType !== "draad")
+    .map((n) => ({ x0: n.position?.x || 0, y0: n.position?.y || 0, x1: (n.position?.x || 0) + (n.size?.width ?? NET_MAAT), y1: (n.position?.y || 0) + (n.size?.height ?? NET_MAAT) }));
+  const botst = (c) => { const a = vak(c); return bezet.some((b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1); };
+  const paren = { ...(d.connectorVoorkomens || {}) };
+  const lijnen = { ...(d.lijnen || {}) };
+  const nieuw = [];
+  for (const leden of groepjes.values()) {
+    // Onder het laagste pootje (aarde) of boven het hoogste (voeding), onder het midden van het groepje.
+    const xs = leden.map((l) => l.pen.x).sort((a, b) => a - b);
+    const x = opRaster(xs[Math.floor((xs.length - 1) / 2)]);
+    const rand = omhoog ? Math.min(...leden.map((l) => l.pen.y)) : Math.max(...leden.map((l) => l.pen.y));
+    const teken = omhoog ? -1 : 1;
+    let plek = null;
+    for (let stap = 3; stap <= 15 && !plek; stap++) for (const dx of [0, -2, 2, -4, 4, -6, 6]) {
+      const c = { x: x + dx * RASTER, y: opRaster(rand + teken * stap * RASTER) };
+      if (!botst(c)) { plek = c; break; }
+    }
+    plek ??= { x, y: opRaster(rand + teken * 3 * RASTER) };
+    bezet.push(vak(plek));
+    const node = netNode(net.id, net.elementType, plek, `${net.id}__groep_${leden[0].e.source}`);
+    nieuw.push(node);
+    for (const { e } of leden) {
+      const bron = d.nodes.find((n) => n.elementId === e.source);
+      paren[e.id] = { bronNodeId: idVan(bron), doelNodeId: idVan(node) };
+      const { knikken: _weg, ...rest } = lijnen[e.id] || {};
+      if (Object.keys(rest).length) lijnen[e.id] = rest;
+      else delete lijnen[e.id];
+    }
+  }
+  // De oude voorkomens van dit net verdwijnen: elke draad hangt nu aan het symbool van zijn groepje.
+  const nodes = [...d.nodes.filter((n) => n.elementId !== net.id), ...nieuw];
+  const verschoven = { ...d, nodes, connectorVoorkomens: paren, lijnen };
+  const st2 = { elements, diagrams: { ...diagrams, [d.id]: verschoven } };
+  const gelegd = legSelectieOpnieuw([net.id], st2, diagramId);
+  const uit = gelegd ? gelegd.diagrammen[d.id] : verschoven;
+  return JSON.stringify(uit) === JSON.stringify(d) ? null : { zet: {}, wis: [], diagrammen: { [d.id]: uit } };
+}
+
+/** Alle aarde- en voedingsnetten van een diagram met een eigen symbool per groepje (zie `symboolPerGroepje`). */
+export function symbolenPerGroepje({ elements, diagrams }, diagramId) {
+  const d0 = diagramId ? diagrams[diagramId] : null;
+  if (!d0) return null;
+  const netten = [...new Set(d0.nodes.map((n) => n.elementId))].map((id) => elements[id]).filter((e) => e?.elementType === "aarde" || e?.elementType === "voeding");
+  let stand = { elements, diagrams };
+  let iets = false;
+  for (const net of netten) {
+    const w = symboolPerGroepje(net, stand, diagramId);
+    if (w) { stand = { elements, diagrams: { ...stand.diagrams, ...w.diagrammen } }; iets = true; }
+  }
+  return iets ? { zet: {}, wis: [], diagrammen: { [d0.id]: stand.diagrams[d0.id] } } : null;
+}
+
+/**
  * Wat er met een onderdeel mee uit het model gaat (hook `naVerwijderen`): zijn pootjes, en een
  * naamloos net waar daarna niets meer aan hangt. Een net met een naam, aarde en voeding blijven:
  * die zijn zelf iets in het model. De aansluitingen van de pootjes neemt de store mee.
