@@ -691,7 +691,7 @@ export const M3_ENUMERATIES = [
     uitleg: "De betekenis van een type (M3, 18-10): voor een element " + AARD_ELEMENT.join(", ") + "; voor een connector " + AARD_CONNECTOR.join(", ") + ".",
     bron: "diagramcore/types/layoutStijl.js (AARD_ELEMENT, AARD_CONNECTOR)",
   },
-  { naam: "Betekenis", pakket: "Definitie", waarden: ["afgeleid", "kardinaliteit", "standaardwaarde", "geordend", "nietUniek", "alleenLezen", "id", "zichtbaarheid", "beschrijving", "verwijzing"], uitleg: "Wat een PropertyType betekent voor de motor, los van zijn naam (UML 2.5.1 Property)." },
+  { naam: "Betekenis", pakket: "Definitie", waarden: ["afgeleid", "kardinaliteit", "standaardwaarde", "geordend", "nietUniek", "alleenLezen", "id", "zichtbaarheid", "beschrijving", "verwijzing", "statisch", "abstract", "query"], uitleg: "Wat een PropertyType betekent voor de motor, los van zijn naam (UML 2.5.1 Property, Feature, Operation)." },
   { naam: "SuperprofielType", pakket: "Definitie", waarden: [...SUPERPROFIEL_IDS], uitleg: "De typen van het superprofiel, die elk profiel erft.", bron: "diagramcore/types/superprofiel.js (SUPERPROFIEL_IDS)" },
   { naam: "Lidwoord", pakket: "Definitie", waarden: ["de", "het"], uitleg: "Lidwoord bij het label; bepaalt de startnaam van een nieuw element." },
   { naam: "NaamLabel", pakket: "Definitie", waarden: ["binnen", "buiten", "geen"], uitleg: "Waar de naam van een element staat." },

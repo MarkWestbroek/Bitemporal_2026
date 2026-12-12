@@ -94,3 +94,71 @@ test("uiteindeLabels: rolnaam, kardinaliteit en {ordered, nonunique, readOnly} p
   const { kaal } = uiteindeLabels({ data: { doelRolNaam: "adres", doelKardinaliteit: "0..*", doelGeordend: true, doelAlleenLezen: true } });
   assert.deepEqual(kaal, [{ zijde: "doel", delen: [{ tekst: "adres", soort: "rolnaam" }, { tekst: "0..*", soort: "kardinaliteit" }, { tekst: "{ordered, readOnly}", soort: "constraint" }] }]);
 });
+
+// ── 3.1.0 (12-12, plan C++ als UML gaten 1–4) ─────────────────────────────────
+import { planInhoud } from "../../diagramcore/tekenaar/inhoud.js";
+import { naamWeergaveVan } from "../../diagramcore/types/shapeType.js";
+import { stereotypeLijst, classifierStereotype, templateNaam } from "./index.js";
+
+const geregistreerd = () => {
+  registreerPuurUml();
+  const dt = getDiagramType(PUUR_UML_ID);
+  return { dt, et: Object.fromEntries(dt.elementTypes.map((e) => [e.id, e])), ft: Object.fromEntries(dt.fieldTypes.map((f) => [f.id, f])) };
+};
+
+test("puur-uml 3.1.0: eigen stereotype naast dat van het type, ook geërfd", () => {
+  assert.deepEqual(stereotypeLijst("«struct», utility"), ["struct", "utility"]);
+  assert.equal(classifierStereotype({ data: { stereotype: "concept" } }, "«interface»"), "«interface, concept»");
+  assert.equal(classifierStereotype({ data: {} }, "«interface»"), undefined, "zonder eigen stereotype: dat van het type");
+  const { et } = geregistreerd();
+  for (const id of ["klasse", "interface", "datatype", "enumeratie"]) {
+    assert.equal(typeof et[id].hooks?.stereotype, "function", `${id} erft de stereotype-hook`);
+    assert.ok(et[id].properties.some((p) => p.key === "stereotype"), `${id} heeft de eigenschap stereotype`);
+  }
+  assert.equal(et.datatype.hooks.stereotype({ elementType: "datatype", data: { stereotype: "variant" } }), "«dataType, variant»");
+  assert.equal(et.klasse.hooks.stereotype({ elementType: "klasse", data: { stereotype: "«struct»" } }), "«struct»");
+});
+
+test("puur-uml 3.1.0: templateparameters achter de naam", () => {
+  assert.equal(templateNaam({ naam: "KernelStream", data: { templateparameters: "Kernel, AudioIns: int" } }), "KernelStream<Kernel, AudioIns: int>");
+  assert.equal(templateNaam({ naam: "X", data: { templateparameters: "<T>" } }), "X<T>");
+  assert.equal(templateNaam({ naam: "X", data: {} }), undefined);
+  const { et } = geregistreerd();
+  assert.equal(naamWeergaveVan(et.klasse, { naam: "ManualCvModule", data: { templateparameters: "Bipolar: bool" } }), "ManualCvModule<Bipolar: bool>");
+  assert.equal(naamWeergaveVan(et.klasse, { naam: "Module", data: {} }), undefined);
+});
+
+test("puur-uml 3.1.0: statische en abstracte operaties, query, statisch attribuut", () => {
+  const { et, ft } = geregistreerd();
+  const sleutels = (id) => ft[id].properties.map((p) => p.key);
+  assert.ok(["zichtbaarheid", "statisch", "abstract", "query"].every((k) => sleutels("operatie").includes(k)));
+  assert.ok(sleutels("attribuut").includes("statisch"));
+  const element = {
+    id: "k", naam: "Registry", elementType: "klasse", data: {},
+    compartimenten: [
+      { compartmentType: "attributen", velden: [{ naam: "kTypeId", fieldType: "attribuut", data: { typeLabel: "const char*", statisch: true, alleenLezen: true } }] },
+      { compartmentType: "operaties", velden: [
+        { naam: "global()", fieldType: "operatie", data: { typeLabel: "Registry&", statisch: true } },
+        { naam: "tick()", fieldType: "operatie", data: { abstract: true } },
+        { naam: "has(typeId: string_view)", fieldType: "operatie", data: { typeLabel: "bool", query: true, zichtbaarheid: "Public" } },
+      ] },
+    ],
+  };
+  const plan = planInhoud({ element, elementType: et.klasse, breedte: 260, fieldTypesById: ft, compartmentTypesById: {} });
+  const velden = plan.blokken.filter((b) => b.soort === "veld");
+  const per = Object.fromEntries(velden.map((b) => [b.naam, b]));
+  assert.equal(per.kTypeId.onderstreept, true);
+  assert.match(per.kTypeId.type, /\{readOnly\}/);
+  assert.equal(per["global()"].onderstreept, true);
+  assert.equal(per["tick()"].cursief, true);
+  assert.match(per["+has(typeId: string_view)"].type, /bool \{query\}/);
+});
+
+test("puur-uml 3.1.0: de soort van een dependency kiest het label", () => {
+  const { et } = geregistreerd();
+  const tekst = (data) => et.dependency.hooks.edgeLabels({ data }).kaal[0].delen[0].tekst;
+  assert.equal(tekst({}), "«use»", "leeg = «use», zoals vóór 3.1.0");
+  assert.equal(tekst({ soort: "bind" }), "«bind»");
+  assert.equal(tekst({ soort: "instantiate" }), "«instantiate»");
+  assert.ok(!et.dependency.edgePresentatie.labels, "geen vast label meer naast de hook");
+});

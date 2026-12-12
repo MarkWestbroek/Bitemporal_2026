@@ -52,6 +52,19 @@ export const ZICHTBAARHEID = {
   ],
 };
 
+/**
+ * isStatic (UML 2.5.1 §9.4.3 Feature): hoort bij de klasse, niet bij een instantie; onderstreept.
+ * Voor attributen én operaties (C++ `static`, `static constexpr`; plan C++ als UML, 12-12).
+ */
+export const STATISCH = { key: "statisch", label: "statisch (onderstreept)", datatype: "boolean", betekenis: "statisch" };
+/** isAbstract op een operatie (UML 2.5.1 §9.6.3): geen implementatie hier; cursief. C++ `= 0`. */
+export const ABSTRACTE_OPERATIE = { key: "abstract", label: "abstract (cursief)", datatype: "boolean", betekenis: "abstract" };
+/** isQuery op een operatie (UML 2.5.1 §9.6.3): verandert niets aan het object; {query}. C++ `const`. */
+export const QUERY = { key: "query", label: "query {query}", datatype: "boolean", betekenis: "query" };
+
+/** De eigenschappen van een operatie (signatuur en retourtype staan in het profiel zelf). */
+export const OPERATIE_KERNSET = [ZICHTBAARHEID, STATISCH, ABSTRACTE_OPERATIE, QUERY];
+
 /** De volledige set voor een attribuut (naam en type staan in het profiel zelf). */
 export const ATTRIBUUT_KERNSET = [KARDINALITEIT, STANDAARDWAARDE, ZICHTBAARHEID, GEORDEND, NIET_UNIEK, ALLEEN_LEZEN, IS_ID, AFGELEID];
 

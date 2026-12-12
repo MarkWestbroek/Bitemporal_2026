@@ -122,7 +122,7 @@ test("descriptor: de ruit is een elementsubtype van de associatie; de compositie
   // De voorwaarde is afgeleid: leesbaar voor de boom, maar niet opsombaar, dus niet in een geschreven profiel.
   assert.deepEqual(dt.hierarchie[1].waar, { aggregatie: "samengesteld" });
   assert.ok(!JSON.stringify(dt.hierarchie).includes("waar"));
-  assert.equal(dt.versie, "3.0.0");
+  assert.equal(dt.versie, "3.1.0");
   // De leesvolgorde leest een associatie met een ruit van geheel naar deel, de kale van bron naar doel.
   const regels = regelsVoorStijl(dt);
   assert.ok(regels.omgekeerd.includes("associatie#compositie") && regels.omgekeerd.includes("associatie#aggregatie"));

@@ -2960,6 +2960,22 @@ soort klasse met een bron en een doel: met attributen of operaties is het de ass
 van een lijn zijn. Een connector waar een lijn aan vastzit, toont altijd als vak. Bestaande modellen worden bij het
 laden omgezet. Plan: `docs/plans/2026-12-09 Elementsubtype en de associatie in puur-uml (plan).md`.
 
+**Puur-uml 3.1.0: wat code nodig heeft (12-12).** Stap 1 van het plan *C++ als UML* (gaten 1–4), alleen
+eigenschappen erbij:
+
+- **Stereotype op de classifier** (`data.stereotype`): «struct», «utility», «variant», «concept» … Het
+  staat boven de naam, samen met dat van het type («interface, concept»). De hook `stereotype` op de
+  abstracte `classifier` erft mee naar klasse, interface, enumeratie, datatype en associatie.
+- **Templateparameters** (`data.templateparameters`): de naam toont als `KernelStream<Kernel, AudioIns: int>`
+  (hook `naamWeergave`). Het gestippelde vakje rechtsboven uit UML is er nog niet. De binding is een
+  dependency «bind», met de invulling als naam van de lijn.
+- **Operatie**: zichtbaarheid, statisch (onderstreept), abstract (cursief; C++ `= 0`) en query (`{query}`;
+  C++ `const`). **Attribuut**: statisch. Daarvoor kreeg de M3-opsomming `Betekenis` drie waarden erbij:
+  `statisch`, `abstract` en `query`. De tekenaar onderstreept of cursiveert de hele regel
+  (`model/afgeleid.js` `veldAanvulling`, `tekenaar/inhoud.js`).
+- **Soort dependency** (`data.soort`): use (leeg, zoals vóór 3.1.0), bind, instantiate, call, create,
+  import, trace. Het label op de lijn volgt de soort.
+
 ## Het M3 als gegevens (2026-11-16)
 
 Stap 1 van het plan *M3 en projectmetamodel als modellen in Omnium* (docs/plans/2026-11-15;

@@ -10,6 +10,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [studio/v0.64.0] — 2026-12-12
 ### Toegevoegd
+- **UML: wat code nodig heeft** (12-12, Mark; puur-uml 3.1.0, plan *C++ als UML* gaten 1–4).
+  - Een klasse, interface, datatype of enumeratie kan een eigen stereotype hebben («struct», «concept»), en templateparameters (`KernelStream<Kernel>`).
+  - Een operatie kan statisch (onderstreept), abstract (cursief) of query (`{query}`) zijn en heeft een zichtbaarheid. Een attribuut kan statisch zijn.
+  - Een dependency heeft een soort: «use», «bind», «instantiate», «call», «create», «import» of «trace».
+  - M3: de opsomming `Betekenis` kreeg `statisch`, `abstract` en `query` erbij.
 - **Schakeling: onderdelen uit elkaar schuiven** (12-12, Mark; profiel 1.21.0). Op het hele
   diagram of een selectie: onderdelen die over elkaar heen liggen schuiven naar de dichtstbijzijnde
   vrije plek, met hun labels; daarna gaan de draden opnieuw.
