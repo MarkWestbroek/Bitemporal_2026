@@ -8,6 +8,7 @@ import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/t
 import { registreerUml2Iconen } from "../uml2Iconen.jsx";
 import { maakElementFabriek } from "../uml2Basis.js";
 import { COMPONENT_DEPLOYMENT_ID, componentDeploymentDiagramType, elementTypes } from "./descriptor.js";
+export { operatiesVan, POORTSOORTEN, poortGroep } from "./descriptor.js";
 import "./vormen.js"; // de ShapeTypes (één tekenaar, stap 4): cd-node + sysml-poort; canvas, documenten en render-svc
 
 export { COMPONENT_DEPLOYMENT_ID, componentDeploymentDiagramType };

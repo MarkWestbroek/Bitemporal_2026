@@ -7748,7 +7748,9 @@
      "vast": true,
      "eigenschappen": [
       "typeLabel",
-      "richting"
+      "richting",
+      "soort",
+      "klok"
      ]
     },
     {
@@ -7756,7 +7758,10 @@
      "label": "Artifact",
      "omschrijving": "Fysiek stuk informatie (jar, dll, script, document) dat gedeployd wordt.",
      "eigenschappen": [
-      "bestandsnaam"
+      "bestandsnaam",
+      "repo",
+      "versie",
+      "pad"
      ],
      "velden": [
       {
@@ -7772,6 +7777,9 @@
      "omschrijving": "Artifact met de deploy-parameters (UML «deployment spec»).",
      "eigenschappen": [
       "bestandsnaam",
+      "repo",
+      "versie",
+      "pad",
       "executionLocation",
       "deploymentLocation"
      ],

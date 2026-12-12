@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Component & deployment: poortsoort, klok en pin** (12-12, Mark; profiel 1.1.0, plan *C++ als UML* gat 7).
+  - Een poort heeft een soort (signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c) en een klok.
+  - Een artifact heeft een pin: repo, versie (commit of tag) en pad.
+  - In een sequence biedt een component zijn poorten aan als berichten, zoals een klasse haar operaties.
 - **Projectmetamodel: Stempel** (12-12, besluiten Mark; ontwerp M3-MOF met OMNIUM-UI). Het
   werkbestand beschrijft nu wie iets maakte en wie het het laatst inhoudelijk wijzigde:
   `aangemaakt` en `gewijzigd` (datatype Stempel: `door`, `namens`, `via`, `tijdstip`) op Element,
