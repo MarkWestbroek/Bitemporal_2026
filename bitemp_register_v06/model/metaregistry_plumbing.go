@@ -603,6 +603,11 @@ func init() {
 	initRijksictDatatypeRegistry()
 	initRijksictMetaRegistry()
 
+	// simulatie — domein-specifieke uitbreiding
+	initSimulatieEnumRegistry()
+	initSimulatieDatatypeRegistry()
+	initSimulatieMetaRegistry()
+
 	propageerDomeinNaarOnderliggende()
 }
 

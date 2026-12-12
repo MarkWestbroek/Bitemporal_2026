@@ -58,6 +58,7 @@ Het model is opgedeeld in **domeinen**. Elk domein heeft een eigen set gegeneree
 | `org-geo` | `org_geo_` | Afdeling, Medewerker, Gemeentedeel (demo-model, zie `docs/demo-model-np-loc-org-geo.md`) |
 | `beheer` | `beheer_` | Gebruiker (identiteit, status, roltoewijzing) — gebruikersbeheer; alleen voor admins, niet in GraphQL. Model: `docs/plans/gebruikersbeheer/` |
 | `meldingen` | `meldingen_` | Melding (inhoud, context, bijlage, status, prioriteit, reactie; melder en behandelaar → Gebruiker) — bugs en wensen melden; via de generieke routes alleen voor beheerders, niet in GraphQL; melders via `/api/meldingen` (package meldingen). Model: `docs/plans/meldingen/` |
+| `simulatie` | `simulatie_` | SimulatieRun (materieel: kenmerk met project, verloop, vastgezet, verwachting, invoer, stappen, bestanden; deel van, uitgevoerd door → Gebruiker, draaide op → modeldeel) en SimulatieModeldeel (stand met `hash` `uniek=entiteit`) — simulaties bewaren; standaardpakket sinds 12-12-2026. Model: `docs/plans/simulatie/` |
 
 (Plus de domeinen die los van dit document zijn gegroeid: `abuvwxy`, `CG`,
 `configuratie`, `financieel`, `ide-bestanden`, `kennis2`, `gegevenstypen`. De
@@ -1212,6 +1213,7 @@ gebruikers en meldingen, `extra`-datatypes), gaat altijd mee.
   | `np-loc` | `org-geo` | `Gebiedsligging` → `Gemeentedeel` |
   | `org-geo` | `CG` | relaties naar `Organisatie` en `Gemeente` |
   | `meldingen` | `beheer` | melder/behandelaar → `Gebruiker` |
+  | `simulatie` | `beheer` | `SimulatieRunUitgevoerdDoor` → `Gebruiker` (met de gebruikersnaam als tekst erbij) |
 
   Het script meldt deze; met `-Forceer` bouwt het toch, en die relatie of dat `$ref`-veld werkt
   dan niet. Wil je zonder np-loc, dan werkt de referentielijst *Adellijke titels* niet, tenzij

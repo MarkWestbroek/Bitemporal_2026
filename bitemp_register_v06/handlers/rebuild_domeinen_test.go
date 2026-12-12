@@ -290,3 +290,25 @@ func TestWeesTabellenOpruimen(t *testing.T) {
 		t.Fatalf("na opruimen %d wtproef-tabellen, verwacht 1 (live)", n)
 	}
 }
+
+// TestSimulatieIsStandaardpakket: simulatie blijft staan bij een rebuild met precies (besluit
+// Mark 12-12-2026), net als meldingen.
+func TestSimulatieIsStandaardpakket(t *testing.T) {
+	dir := t.TempDir()
+	schrijfDomein(t, dir, "simulatie", "Simulatie", "simulatie", "\tMetaRegistry[\"SimulatieRun\"] = TypeMeta{Tabelnaam: \"simulatierun\"}\n")
+	schrijfDomein(t, dir, "rijksict", "Rijksict", "rijksict", "\tMetaRegistry[\"IctProject\"] = TypeMeta{Tabelnaam: \"ictproject\"}\n")
+	plumbing := "package model\n\nfunc init() {\n\tinitSimulatieMetaRegistry()\n\tinitRijksictMetaRegistry()\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "metaregistry_plumbing.go"), []byte(plumbing), 0644); err != nil {
+		t.Fatal(err)
+	}
+	w, err := laatDomeinenWeg(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(w.prefixen, []string{"rijksict"}) {
+		t.Fatalf("weggelaten = %v, want alleen rijksict", w.prefixen)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "simulatie_metaregistry.go")); err != nil {
+		t.Errorf("simulatie_metaregistry.go hoort te blijven: %v", err)
+	}
+}
