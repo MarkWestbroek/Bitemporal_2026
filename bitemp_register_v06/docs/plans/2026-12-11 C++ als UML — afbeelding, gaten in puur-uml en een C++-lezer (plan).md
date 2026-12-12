@@ -344,3 +344,15 @@ niveau is al acht lang):
 - **Nog open:** de plaat met bouweenheden is druk (Cortex gebruikt veertien eenheden); de opstelling
   op betekenis (AI-stap G of regels 14–17 in de bouwer) en routes om blokken heen zoals bij het
   gegevensmodel. Stap 6 (de handproef op app vervangen door de afgeleide versie) en 7 (clang).
+
+### 6.5 Stap 6: naar project MusicBrain (12-12, voorbereid)
+
+Besluiten Mark (12-12): het afgeleide model komt in een **nieuwe map "9 Firmware (uit de code)"** in
+project MusicBrain op app; de handproef in map 8 blijft staan (Mark haalt hem weg als hij wil). Eerst
+een studio-release met puur-uml 3.1.0 en component & deployment 1.2.0, dan pas schrijven.
+
+`tools/repo-modeller/naar-project.mjs` zet de diagrammen onder *3 Structuur* uit een run als nieuwe
+map in een bestaand project, langs de operaties van de projectsync. Het raakt niets wat er al staat,
+geeft alle id's een voorvoegsel, en doet niets als de map al bestaat of een id botst. De proef tegen
+app (`--proef`, alleen lezen) slaagt: 21 klassendiagrammen met 532 elementen, 16 diagrammen met 1211
+elementen, 121 kruisverbanden, in 15 operaties (1,4 MB).

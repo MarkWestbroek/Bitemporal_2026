@@ -231,3 +231,27 @@ test("bouwer, uitrol: borden uit platformio.ini met de firmware als artifact", (
   assert.ok(el(CDm, "firmware a (a)", "artifact"));
   assert.equal(el(CDm, "firmware a (a)", "artifact").data.pad, "apps/a/.pio/build/a/firmware.hex");
 });
+
+// ── naar een bestaand project (stap 6) ────────────────────────────────────────────────────────
+import { deelVoorMap, operaties } from "../naar-project.mjs";
+
+test("naar-project: de submappen van 3 Structuur als nieuwe map, met nieuwe id's die naar elkaar blijven wijzen", () => {
+  const deel = deelVoorMap(w, { mapNaam: "9 Firmware" });
+  assert.deepEqual(deel.mappen.map((m) => m.naam).sort(), ["9 Firmware", "Componenten", "Klassen", "Uitrol"]);
+  for (const [pid, m] of Object.entries(deel.profielen)) {
+    for (const [id, e] of Object.entries(m.elements)) {
+      assert.ok(id.startsWith("rm_9_firmware_") && e.id === id, id);
+      if (e.source) assert.ok(m.elements[e.source] && m.elements[e.target], `${pid} ${id}`);
+      if (e.data?.randVan) assert.ok(m.elements[e.data.randVan], `rand ${id}`);
+    }
+    for (const d of Object.values(m.diagrams)) {
+      assert.ok(d.nodes.every((n) => m.elements[n.elementId]), d.naam);
+      assert.ok(deel.mappen.some((x) => x.id === deel.plaatsing[`${pid}::${d.id}`]), `plaats ${d.naam}`);
+    }
+  }
+  assert.ok(deel.links.length >= 2 && deel.links.every((k) => deel.profielen[k.rij.profielId].elements[k.rij.elementId] && deel.profielen[k.kolom.profielId].elements[k.kolom.elementId]));
+  assert.equal(deel.profielen.archimate05, undefined, "het overzicht in ArchiMate gaat niet mee");
+  const ops = operaties(deel);
+  assert.equal(ops[0].op, "nieuweMap");
+  assert.ok(ops.some((o) => o.op === "patchStructuur") && ops.some((o) => o.op === "patchLinks"));
+});
