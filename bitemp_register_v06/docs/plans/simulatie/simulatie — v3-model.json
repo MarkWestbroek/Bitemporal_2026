@@ -653,7 +653,8 @@
        "type": "string",
        "datatype": "KorteTekst",
        "verplicht": true,
-       "description": "sha256 over de inhoud (een model: over de JCS-vorm; een bestand: over het bestand zelf). Een ander bestand onder hetzelfde versienummer geeft een andere hash en dus een ander modeldeel."
+       "description": "sha256 over de inhoud (een model: over de JCS-vorm; een bestand: over het bestand zelf). Een ander bestand onder hetzelfde versienummer geeft een andere hash en dus een ander modeldeel.",
+       "uniek": "entiteit"
       },
       {
        "naam": "onderwerp",
