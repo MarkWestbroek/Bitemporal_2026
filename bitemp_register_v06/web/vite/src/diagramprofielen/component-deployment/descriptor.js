@@ -77,19 +77,33 @@ export function poortGroep(soort) {
  * naar buiten gaan) en zijn operaties als keuze, net zoals een klasse haar operaties aanbiedt.
  * @param {any} element
  * @param {Record<string, any>} [elements]
- * @returns {{id: string, naam: string, retour: string|null, soort?: string|null}[]}
+ * @returns {{id: string, naam: string, retour: string|null, soort?: string|null, klok?: string|null}[]}
  */
 export function operatiesVan(element, elements = {}) {
   if (!element) return [];
   const poorten = Object.values(elements || {})
     .filter((p) => p?.elementType === "poort" && p?.data?.randVan === element.id && p.naam && p.data?.richting !== "uit")
     .sort((a, b) => String(a.naam).localeCompare(String(b.naam)))
-    .map((p) => ({ id: `${element.id}:poort:${p.id}`, naam: p.naam, retour: null, soort: p.data?.soort || null }));
+    .map((p) => ({ id: `${element.id}:poort:${p.id}`, naam: p.naam, retour: null, soort: p.data?.soort || null, klok: klokVan(p, elements) }));
   const comp = (element.compartimenten || []).find((c) => c?.compartmentType === "operaties");
   const operaties = (comp?.velden || [])
     .filter((v) => v?.naam)
     .map((v, i) => ({ id: `${element.id}:op:${i}`, naam: v.naam, retour: v.typeLabel || null }));
   return [...poorten, ...operaties];
+}
+
+/**
+ * De klok van een poort (1.2.0): zijn eigen klok, anders die van de component of node waar hij op
+ * zit (`data.randVan`). Null als geen van beide er een heeft.
+ * @param {any} poort
+ * @param {Record<string, any>} [elements]
+ * @returns {string|null}
+ */
+export function klokVan(poort, elements = {}) {
+  const eigen = String(poort?.data?.klok || "").trim();
+  if (eigen) return eigen;
+  const gastheer = poort?.data?.randVan ? elements?.[poort.data.randVan] : null;
+  return String(gastheer?.data?.klok || "").trim() || null;
 }
 
 /** Wat op/in een node gedeployd kan worden. */
@@ -119,7 +133,12 @@ export const elementTypes = [
     icoon: "cd-component",
     kleur: "#dbeafe",
     containerVoor: "bevat",
-    properties: [{ key: "abstract", label: "abstract", datatype: "boolean" }],
+    properties: [
+      { key: "abstract", label: "abstract", datatype: "boolean" },
+      // 1.2.0 (12-12, besluit Mark via M2-ELECTRONICA): de klok hoort bij de component (zoals een
+      // wasm-module één samplerate en blokgrootte heeft); een poort zonder eigen klok erft hem.
+      { key: "klok", label: "klok", datatype: "string", placeholder: "bijv. 44,1 kHz / 128 of 1 kHz" },
+    ],
   },
   {
     id: "interface",
@@ -164,7 +183,9 @@ export const elementTypes = [
       // gaat en in welk tempo. Een signaal is een waarde in de tijd, een bericht een gebeurtenis;
       // op een berichtpoort zit de grens naar het chipmodel (simulatieplan §5.1/§5.2).
       { key: "soort", label: "soort", datatype: "keuze", opties: POORTSOORTEN },
-      { key: "klok", label: "klok", datatype: "string", placeholder: "bijv. 44,1 kHz / 128, 1 kHz, bij bericht" },
+      // Leeg = de klok van de component waar de poort op zit (1.2.0, `klokVan`); alleen invullen als
+      // deze poort afwijkt (bv. een MIDI-poort "bij bericht" op een audiomodule).
+      { key: "klok", label: "klok (leeg = van de component)", datatype: "string", placeholder: "bijv. bij bericht" },
     ],
   },
   {
@@ -396,7 +417,8 @@ export const componentDeploymentDiagramType = {
   label: "Component & deployment",
   // 1.1.0 (12-12, plan "C++ als UML" gat 7): poort met soort en klok, artifact met pin (repo,
   // versie, pad); een component biedt zijn poorten in een sequence aan als berichten.
-  versie: "1.1.0",
+  // 1.2.0 (12-12): klok op de component; een poort zonder eigen klok erft hem (`klokVan`).
+  versie: "1.2.0",
   // Vóór 2026-10-12 stond de beschrijving onder "toelichting" (en uit EA onder
   // "notes"); bij het laden migreert die naar data.beschrijving (M3).
   oudeBeschrijvingSleutels: ["toelichting", "notes"],

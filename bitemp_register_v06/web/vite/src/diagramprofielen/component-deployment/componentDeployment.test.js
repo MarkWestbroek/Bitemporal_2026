@@ -81,7 +81,7 @@ test("elk profiel heeft notitie + notitie-lijn (EA tekent overal Notes)", () => 
 });
 
 // ── 1.1.0 (12-12, plan "C++ als UML" gat 7) ─────────────────────────────────────────────────
-import { POORTSOORTEN, poortGroep, operatiesVan } from "./descriptor.js";
+import { POORTSOORTEN, poortGroep, operatiesVan, klokVan } from "./descriptor.js";
 
 test("1.1.0: poort heeft soort (signaal/bericht) en klok; artifact heeft een pin", () => {
   const dt = genormaliseerd();
@@ -94,7 +94,7 @@ test("1.1.0: poort heeft soort (signaal/bericht) en klok; artifact heeft een pin
   for (const k of ["bestandsnaam", "repo", "versie", "pad"]) assert.ok(artifact.properties.some((p) => p.key === k), k);
   // deploymentspec erft de pin mee van artifact
   assert.ok(et(dt, "deploymentspec").properties.some((p) => p.key === "versie"));
-  assert.equal(componentDeploymentDiagramType.versie, "1.1.0");
+  assert.equal(componentDeploymentDiagramType.versie, "1.2.0");
 });
 
 test("1.1.0: poortGroep", () => {
@@ -119,7 +119,26 @@ test("1.1.0: een component biedt zijn poorten aan als berichten (niet de uitgaan
   assert.deepEqual(ops.map((o) => o.naam), ["gate", "trig"]);
   assert.equal(ops[0].soort, "gate");
   assert.equal(ops[0].id, "c1:poort:p1");
+  assert.equal(ops[0].klok, null);
   const iface = { id: "i1", elementType: "interface", compartimenten: [{ compartmentType: "operaties", velden: [{ naam: "render(n: int)", typeLabel: "void" }] }] };
   assert.deepEqual(operatiesVan(iface, {}), [{ id: "i1:op:0", naam: "render(n: int)", retour: "void" }]);
   assert.deepEqual(operatiesVan(null, elements), []);
+});
+
+test("1.2.0: de klok hoort bij de component; een poort zonder eigen klok erft hem", () => {
+  const dt = genormaliseerd();
+  assert.ok(et(dt, "component").properties.some((p) => p.key === "klok"));
+  const elements = {
+    c1: { id: "c1", elementType: "component", naam: "Vcf", data: { klok: "44,1 kHz / 32" } },
+    p1: { id: "p1", elementType: "poort", naam: "in", data: { randVan: "c1", richting: "in", soort: "audio" } },
+    p2: { id: "p2", elementType: "poort", naam: "midi", data: { randVan: "c1", richting: "in", soort: "midi", klok: "bij bericht" } },
+    p3: { id: "p3", elementType: "poort", naam: "los", data: {} },
+    c2: { id: "c2", elementType: "component", naam: "Zonder", data: {} },
+    p4: { id: "p4", elementType: "poort", naam: "x", data: { randVan: "c2", klok: "  " } },
+  };
+  assert.equal(klokVan(elements.p1, elements), "44,1 kHz / 32");
+  assert.equal(klokVan(elements.p2, elements), "bij bericht");
+  assert.equal(klokVan(elements.p3, elements), null);
+  assert.equal(klokVan(elements.p4, elements), null);
+  assert.deepEqual(operatiesVan(elements.c1, elements).map((o) => [o.naam, o.klok]), [["in", "44,1 kHz / 32"], ["midi", "bij bericht"]]);
 });

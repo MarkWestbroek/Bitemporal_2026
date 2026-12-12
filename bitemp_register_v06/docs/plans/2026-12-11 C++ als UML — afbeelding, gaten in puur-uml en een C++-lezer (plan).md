@@ -245,8 +245,8 @@ adres, bytes), gevoed door de virtuele SPI-bus van de host-HAL. Het chipmodel bl
 (profiel Schakeling). Tot die uitbreiding er is, loopt de keten alleen tot en met de software. Van het
 bestaande ABI neemt Omnium over:
 
-- **De klok hoort bij de component; de poort erft hem.** Nu staat `klok` alleen op de poort; een
-  `klok` op de component, met de poort als uitzondering, is nog te bouwen.
+- **De klok hoort bij de component; de poort erft hem.** Gebouwd in component & deployment 1.2.0
+  (12-12): `klok` op de component, op de poort alleen als hij afwijkt (`klokVan`).
 - **De pin is de git-commit** van het bestand.
 - **Trigger blijft een soort in het model**; MusicBrain gebruikt hem niet.
 - **MIDI in zonder tijdstempel**, geldig vanaf het volgende blok, is goed genoeg.

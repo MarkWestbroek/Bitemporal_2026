@@ -12,6 +12,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - Een poort heeft een soort (signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c) en een klok.
   - Een artifact heeft een pin: repo, versie (commit of tag) en pad.
   - In een sequence biedt een component zijn poorten aan als berichten, zoals een klasse haar operaties.
+  - 1.2.0: de klok hoort bij de component; een poort zonder eigen klok erft hem (besluit Mark 12-12).
 - **Projectmetamodel: Stempel** (12-12, besluiten Mark; ontwerp M3-MOF met OMNIUM-UI). Het
   werkbestand beschrijft nu wie iets maakte en wie het het laatst inhoudelijk wijzigde:
   `aangemaakt` en `gewijzigd` (datatype Stempel: `door`, `namens`, `via`, `tijdstip`) op Element,

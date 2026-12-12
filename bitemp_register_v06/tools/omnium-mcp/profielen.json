@@ -7704,7 +7704,8 @@
      "omschrijving": "Modulair, vervangbaar deel met duidelijke interfaces; sleep poorten op de rand en delen erin.",
      "container": "bevat",
      "eigenschappen": [
-      "abstract"
+      "abstract",
+      "klok"
      ],
      "velden": [
       {
