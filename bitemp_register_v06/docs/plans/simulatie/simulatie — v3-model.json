@@ -1,0 +1,698 @@
+{
+ "versie": "v3",
+ "naam": "simulatie — Run en Modeldeel",
+ "beschrijving": "Simulaties bewaren in het register (plan 2026-12-12, docs/plans). Een run is één keer rekenen aan één scenario; een modeldeel is één stand van iets waar een run op draaide (model, schema, bibliotheek, firmware, invoerbestand), gedeeld tussen runs en herkend aan zijn hash. Eén domein voor alle projecten en alle soorten simulatie (BPMN/DMN, schakeling, keten). Wanneer geregistreerd is: de registratie; wanneer gerekend is: de materiële aanvang van de run.",
+ "datatypes": [
+  {
+   "naam": "KorteTekst",
+   "description": "Alfanumerieke tekst, max 255 tekens (MIM: AN255).",
+   "basistype": "string",
+   "domein": "gegevenstypen",
+   "positie": {
+    "x": 1700,
+    "y": 0
+   },
+   "validatie": {
+    "maxLength": 255
+   },
+   "weergave": {}
+  },
+  {
+   "naam": "LangeTekst",
+   "description": "Onbeperkte tekst, meerdere regels (MIM: CharacterString).",
+   "basistype": "string",
+   "domein": "gegevenstypen",
+   "positie": {
+    "x": 1700,
+    "y": 120
+   },
+   "validatie": {},
+   "weergave": {}
+  },
+  {
+   "naam": "Versie",
+   "description": "Versienummer in semver-achtig formaat: m.n (verplicht), optioneel m.n.o of m.n.o.p.",
+   "basistype": "string",
+   "format": "versie",
+   "domein": "configuratie",
+   "positie": {
+    "x": 1700,
+    "y": 600
+   },
+   "validatie": {
+    "pattern": "^\\d+\\.\\d+(\\.\\d+)?(\\.\\d+)?$",
+    "foutmelding": "Voer een geldig versienummer in (bijv. 1.0, 2.1.3 of 1.0.0.1)"
+   },
+   "weergave": {
+    "placeholder": "bijv. 1.0 of 2.1.3"
+   }
+  },
+  {
+   "naam": "Geheel",
+   "description": "Geheel getal (MIM: Integer).",
+   "basistype": "integer",
+   "domein": "gegevenstypen",
+   "positie": {
+    "x": 1700,
+    "y": 240
+   },
+   "validatie": {},
+   "weergave": {}
+  },
+  {
+   "naam": "JaNee",
+   "description": "Ja/Nee keuze (MIM: Boolean).",
+   "basistype": "boolean",
+   "domein": "gegevenstypen",
+   "positie": {
+    "x": 1700,
+    "y": 360
+   },
+   "validatie": {},
+   "weergave": {}
+  },
+  {
+   "naam": "Bestand",
+   "description": "Verwijzing naar een bestand in de filestore als UUID; het bestand zelf staat in de filestore (/bestanden-API).",
+   "basistype": "string",
+   "domein": "gegevenstypen",
+   "positie": {
+    "x": 1700,
+    "y": 480
+   },
+   "validatie": {},
+   "weergave": {}
+  }
+ ],
+ "enums": [
+  {
+   "goType": "SimulatieRunSoort",
+   "baseType": "string",
+   "domein": "simulatie",
+   "positie": {
+    "x": -420,
+    "y": 250
+   },
+   "waarden": [
+    {
+     "constNaam": "SimulatieRunSoortBpmnDmn",
+     "waarde": "bpmn-dmn"
+    },
+    {
+     "constNaam": "SimulatieRunSoortSchakeling",
+     "waarde": "schakeling"
+    },
+    {
+     "constNaam": "SimulatieRunSoortKeten",
+     "waarde": "keten"
+    }
+   ]
+  },
+  {
+   "goType": "SimulatieRunEinde",
+   "baseType": "string",
+   "domein": "simulatie",
+   "positie": {
+    "x": -420,
+    "y": 430
+   },
+   "waarden": [
+    {
+     "constNaam": "SimulatieRunEindeZakelijkeUitkomst",
+     "waarde": "zakelijke-uitkomst"
+    },
+    {
+     "constNaam": "SimulatieRunEindeUitzondering",
+     "waarde": "uitzondering"
+    },
+    {
+     "constNaam": "SimulatieRunEindeVastgelopen",
+     "waarde": "vastgelopen"
+    },
+    {
+     "constNaam": "SimulatieRunEindeAfgebroken",
+     "waarde": "afgebroken"
+    }
+   ]
+  },
+  {
+   "goType": "SimulatieInvoerSoort",
+   "baseType": "string",
+   "domein": "simulatie",
+   "positie": {
+    "x": -420,
+    "y": 640
+   },
+   "waarden": [
+    {
+     "constNaam": "SimulatieInvoerSoortSinus",
+     "waarde": "sinus"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortBlok",
+     "waarde": "blok"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortRuisWit",
+     "waarde": "ruis-wit"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortRuisRoze",
+     "waarde": "ruis-roze"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortConstanteSpanning",
+     "waarde": "constante-spanning"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortAudiobestand",
+     "waarde": "audiobestand"
+    },
+    {
+     "constNaam": "SimulatieInvoerSoortMidibestand",
+     "waarde": "midibestand"
+    }
+   ]
+  },
+  {
+   "goType": "SimulatieBestandSoort",
+   "baseType": "string",
+   "domein": "simulatie",
+   "positie": {
+    "x": -420,
+    "y": 900
+   },
+   "waarden": [
+    {
+     "constNaam": "SimulatieBestandSoortInvoer",
+     "waarde": "invoer"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortNetlijst",
+     "waarde": "netlijst"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortGolfvorm",
+     "waarde": "golfvorm"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortAudio",
+     "waarde": "audio"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortLog",
+     "waarde": "log"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortAfbeelding",
+     "waarde": "afbeelding"
+    },
+    {
+     "constNaam": "SimulatieBestandSoortOverig",
+     "waarde": "overig"
+    }
+   ]
+  },
+  {
+   "goType": "SimulatieModeldeelRol",
+   "baseType": "string",
+   "domein": "simulatie",
+   "positie": {
+    "x": 1300,
+    "y": 420
+   },
+   "waarden": [
+    {
+     "constNaam": "SimulatieModeldeelRolScenario",
+     "waarde": "scenario"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolCm",
+     "waarde": "cm"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolProces",
+     "waarde": "proces"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolBeslissingen",
+     "waarde": "beslissingen"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolEdienst",
+     "waarde": "edienst"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolSchakeling",
+     "waarde": "schakeling"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolOnderdeeldefinitie",
+     "waarde": "onderdeeldefinitie"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolFirmware",
+     "waarde": "firmware"
+    },
+    {
+     "constNaam": "SimulatieModeldeelRolInvoer",
+     "waarde": "invoer"
+    }
+   ]
+  }
+ ],
+ "referentielijstInstanties": [],
+ "entiteiten": [
+  {
+   "typenaam": "SimulatieRun",
+   "description": "Eén keer rekenen aan één scenario. Een run is een log van een berekening en dus in principe altijd goed: corrigeren als hij verkeerd is weggeschreven, ongedaan maken als de registratie niet had mogen gebeuren. Materieel: de aanvang is het moment waarop het rekenen begon; beëindigen (afvoeren) is er voor een deelrun die over moet, de overkoepelende run blijft dan geldig.",
+   "domein": "simulatie",
+   "isMaterieel": true,
+   "tijdprecisie": "tijdstip",
+   "kleur": "#c7d2fe",
+   "meervoud": "simulatie_runs",
+   "positie": {
+    "x": 450,
+    "y": 0
+   },
+   "gegevenselementen": [
+    {
+     "naam": "SimulatieRunKenmerk",
+     "description": "Wat er gedraaid is: welk scenario, in welk project, met welke motor. Ligt vast bij het bewaren.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_kenmerken",
+     "momentvoorkomen": "enkelvoudig",
+     "positie": {
+      "x": -60,
+      "y": 250
+     },
+     "velden": [
+      {
+       "naam": "soort",
+       "goType": "SimulatieRunSoort",
+       "type": "string",
+       "enum": "SimulatieRunSoort",
+       "verplicht": true,
+       "description": "Welke motor of motoren: BPMN met DMN, een schakeling (SPICE), of een keten over profielen heen."
+      },
+      {
+       "naam": "project",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Id van het Studio-project waarin het scenario staat. Hierop volgen de rechten: wie het project mag lezen ziet de run, wie mag schrijven mag runs bewaren."
+      },
+      {
+       "naam": "projectversie",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "Versie",
+       "description": "De vastgelegde versie van het project, als de run daarop draaide. Leeg bij een run op de werkstand; het subject ligt dan vast in de modeldelen."
+      },
+      {
+       "naam": "scenario",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Uuid van het scenario-element in dat project."
+      },
+      {
+       "naam": "scenarionaam",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Naam van het scenario, om te lezen zonder het project te openen."
+      },
+      {
+       "naam": "motor",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Naam en versie van wat rekende, bv. simulatie-kern 0.1 of ngspice 45."
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunVerloop",
+     "description": "Hoe de run liep en eindigde.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_verlopen",
+     "momentvoorkomen": "enkelvoudig",
+     "positie": {
+      "x": 220,
+      "y": 250
+     },
+     "velden": [
+      {
+       "naam": "duur",
+       "goType": "float64",
+       "type": "number",
+       "verplicht": true,
+       "description": "Rekentijd in seconden."
+      },
+      {
+       "naam": "simulatietijd",
+       "goType": "*float64",
+       "type": "number",
+       "description": "Opgetelde relatieve tijd van het scenario, in seconden."
+      },
+      {
+       "naam": "einde",
+       "goType": "SimulatieRunEinde",
+       "type": "string",
+       "enum": "SimulatieRunEinde",
+       "verplicht": true,
+       "description": "Zakelijke uitkomst, uitzondering of vastgelopen (BPMN-ontwerp §2.2), of afgebroken door de gebruiker."
+      },
+      {
+       "naam": "eindtoestand",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "LangeTekst",
+       "description": "JSON: de stand aan het einde (simulatie.stand()); voor SPICE de meetwaarden."
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunVastgezet",
+     "description": "Een vastgezette run blijft bewaard: de opruimtaak slaat hem over. Los van de rest, omdat het later verandert.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_vastgezet",
+     "momentvoorkomen": "enkelvoudig",
+     "positie": {
+      "x": 500,
+      "y": 250
+     },
+     "velden": [
+      {
+       "naam": "vastgezet",
+       "goType": "bool",
+       "type": "boolean",
+       "datatype": "JaNee",
+       "verplicht": true
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunVerwachting",
+     "description": "Per verwachting uit het scenario: wat verwacht werd en of het gehaald is.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_verwachtingen",
+     "momentvoorkomen": "meervoudig",
+     "positie": {
+      "x": -60,
+      "y": 520
+     },
+     "velden": [
+      {
+       "naam": "tekst",
+       "goType": "LangeTekst",
+       "type": "string",
+       "datatype": "LangeTekst",
+       "verplicht": true,
+       "description": "De verwachting zoals ze in het scenario staat."
+      },
+      {
+       "naam": "gehaald",
+       "goType": "bool",
+       "type": "boolean",
+       "datatype": "JaNee",
+       "verplicht": true
+      },
+      {
+       "naam": "gemeten",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "description": "De gemeten waarde, bv. 1,02 kHz."
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunInvoer",
+     "description": "De invoer die de run in ging: een preconditie uit het scenario (op de ingang staat ruis, dit audiobestand speelt af).",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_invoeren",
+     "momentvoorkomen": "meervoudig",
+     "positie": {
+      "x": 220,
+      "y": 520
+     },
+     "velden": [
+      {
+       "naam": "plek",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Het element waarop de invoer aangrijpt: net, poort, bericht of levenslijn (id in het model)."
+      },
+      {
+       "naam": "soort",
+       "goType": "SimulatieInvoerSoort",
+       "type": "string",
+       "enum": "SimulatieInvoerSoort",
+       "verplicht": true
+      },
+      {
+       "naam": "gegevens",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "LangeTekst",
+       "description": "JSON met de gegevens per soort: frequentie, niveau, zaadje van de ruis, aantal keer of herhalen."
+      },
+      {
+       "naam": "bestandshash",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "description": "sha256 van het invoerbestand, bij audiobestand of midibestand. Het bestand zelf staat bij de run als bestand van soort invoer."
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunStap",
+     "description": "Een regel uit het log van de run. Alleen voor een kort log; een lang log gaat als bestand van soort log.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_stappen",
+     "momentvoorkomen": "meervoudig",
+     "positie": {
+      "x": 500,
+      "y": 520
+     },
+     "velden": [
+      {
+       "naam": "volgnummer",
+       "goType": "int",
+       "type": "integer",
+       "datatype": "Geheel",
+       "verplicht": true
+      },
+      {
+       "naam": "tijd",
+       "goType": "float64",
+       "type": "number",
+       "verplicht": true,
+       "description": "Seconden vanaf de start van het scenario (relatief)."
+      },
+      {
+       "naam": "plek",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "description": "Id van het element in het model: BPMN-taak, onderdeel, bericht in het sequentiediagram."
+      },
+      {
+       "naam": "mutaties",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "LangeTekst",
+       "description": "JSON: de mutaties van deze stap (BPMN-ontwerp §3.1)."
+      }
+     ]
+    },
+    {
+     "naam": "SimulatieRunBestand",
+     "description": "Wat een run oplevert of in ging en niet in een tabel past: netlijst, golfvorm, audio, log, afbeelding, invoerbestand.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_bestanden",
+     "momentvoorkomen": "meervoudig",
+     "positie": {
+      "x": 780,
+      "y": 520
+     },
+     "velden": [
+      {
+       "naam": "soort",
+       "goType": "SimulatieBestandSoort",
+       "type": "string",
+       "enum": "SimulatieBestandSoort",
+       "verplicht": true
+      },
+      {
+       "naam": "naam",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Bestandsnaam."
+      },
+      {
+       "naam": "hash",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "sha256 van de inhoud."
+      },
+      {
+       "naam": "grootte",
+       "goType": "int",
+       "type": "integer",
+       "datatype": "Geheel",
+       "verplicht": true,
+       "description": "Grootte in bytes."
+      },
+      {
+       "naam": "inhoud",
+       "goType": "Bestand",
+       "type": "string",
+       "datatype": "Bestand",
+       "verplicht": true,
+       "description": "Het bestand in de filestore (klein inline, groot in de bucket)."
+      }
+     ]
+    }
+   ],
+   "relaties": [
+    {
+     "naam": "SimulatieRunDeelVan",
+     "description": "De overkoepelende run waar deze run een deelrun van is. Een deel dat over moet voer je af en draai je opnieuw als nieuwe deelrun onder dezelfde ouder.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_delen_van",
+     "momentvoorkomen": "enkelvoudig",
+     "doelEntiteit": "SimulatieRun",
+     "positie": {
+      "x": 450,
+      "y": -220
+     },
+     "velden": []
+    },
+    {
+     "naam": "SimulatieRunUitgevoerdDoor",
+     "description": "Wie de run deed. Informatie; geeft geen rechten (die volgen het project).",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_uitgevoerd_door",
+     "momentvoorkomen": "enkelvoudig",
+     "doelEntiteit": "Gebruiker",
+     "positie": {
+      "x": 900,
+      "y": -120
+     },
+     "velden": []
+    },
+    {
+     "naam": "SimulatieRunDraaideOp",
+     "description": "Het subject van de run: de standen van model, schema, bibliotheek, firmware en invoer waarop gerekend is. Twee runs vergelijken is hun modeldelen vergelijken.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_run_draaide_op",
+     "momentvoorkomen": "meervoudig",
+     "doelEntiteit": "SimulatieModeldeel",
+     "positie": {
+      "x": 900,
+      "y": 60
+     },
+     "velden": []
+    }
+   ]
+  },
+  {
+   "typenaam": "SimulatieModeldeel",
+   "description": "Eén stand van iets waar een run op draaide: een model of schema uit het project, onderdeeldefinities uit een gebruikt project, een extern component (bv. firmware als WASM) of een invoerbestand. De hash is de identiteit: dezelfde stand wordt één keer vastgelegd en gedeeld door alle runs die erop draaiden. Je mag een modeldeel zien als je één van zijn runs mag zien.",
+   "domein": "simulatie",
+   "isMaterieel": false,
+   "kleur": "#a5f3fc",
+   "meervoud": "simulatie_modeldelen",
+   "positie": {
+    "x": 1300,
+    "y": 60
+   },
+   "gegevenselementen": [
+    {
+     "naam": "SimulatieModeldeelStand",
+     "description": "Wat het is en welke stand.",
+     "domein": "simulatie",
+     "meervoud": "simulatie_modeldeel_standen",
+     "momentvoorkomen": "enkelvoudig",
+     "positie": {
+      "x": 1300,
+      "y": 250
+     },
+     "velden": [
+      {
+       "naam": "rol",
+       "goType": "SimulatieModeldeelRol",
+       "type": "string",
+       "enum": "SimulatieModeldeelRol",
+       "verplicht": true
+      },
+      {
+       "naam": "naam",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true
+      },
+      {
+       "naam": "hash",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "sha256 over de inhoud (een model: over de JCS-vorm; een bestand: over het bestand zelf). Een ander bestand onder hetzelfde versienummer geeft een andere hash en dus een ander modeldeel."
+      },
+      {
+       "naam": "bron",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "description": "Waar het vandaan komt: project met diagram of element (uuid); voor code de repo met commit; voor een artefact de naam."
+      },
+      {
+       "naam": "versienummer",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "description": "Voor een model: de projectversie, leeg bij de werkstand. Voor een extern component verplicht: het versienummer, of de commit als het component geen eigen nummer heeft. Daarom vrije tekst en niet het gegevenstype Versie."
+      },
+      {
+       "naam": "inhoud",
+       "goType": "*string",
+       "type": "string",
+       "datatype": "Bestand",
+       "description": "Momentopname van deze stand (het model als JSON, het WASM-bestand, het invoerbestand), zodat de run te herleiden en opnieuw te draaien is."
+      }
+     ]
+    }
+   ],
+   "relaties": []
+  },
+  {
+   "typenaam": "Gebruiker",
+   "description": "Uit domein beheer (docs/plans/gebruikersbeheer/); hier alleen als doel van de relatie.",
+   "domein": "beheer",
+   "isMaterieel": true,
+   "kleur": "#bae6fd",
+   "meervoud": "gebruikers",
+   "positie": {
+    "x": 1300,
+    "y": -160
+   },
+   "gegevenselementen": []
+  }
+ ]
+}

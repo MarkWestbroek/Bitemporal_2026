@@ -33,6 +33,26 @@ Vier objecttypen. Een run is een feit over een berekening, een soort log: hij wo
 geregistreerd en is in principe altijd goed. De materiële tijd is het moment van rekenen.
 Wanneer je toch corrigeert, ongedaan maakt of afvoert: §2.6.
 
+> **Stand 12-12: het model staat er als V3-JSON**, `docs/plans/simulatie/simulatie — v3-model.json`
+> (stap 1). Getoetst met een proefrun van de codegen (`--mode additive --domein simulatie
+> --prefix simulatie`): het genereert zonder waarschuwingen, `go build ./...` slaagt en de tests
+> van `model` en `cmd/codegen` slagen. De gegenereerde code is **niet** bewaard; codegen en
+> rebuild zijn stap 2. Waar het model afwijkt van de tabellen hieronder:
+>
+> | Afwijking | Waarom |
+> |---|---|
+> | Twee entiteiten in plaats van vier: `SimulatieRun` en `SimulatieModeldeel`. **Stap en Bestand zijn meervoudige gegevenselementen van de run** (zoals de bijlagen van een Melding) | Ze horen bij precies één run. Zo volgen ze vanzelf de rechten van de run en vervalt voor hen de relatiesprong in de policy (§4c, punt 7); die blijft alleen voor het gedeelde Modeldeel |
+> | Namen met voorvoegsel `Simulatie` | Typenamen zijn uniek over alle domeinen; `Bestand` bestaat al als gegevenstype |
+> | Geen veld *gestart* | De run is materieel met precisie tijdstip: de **aanvang** is het moment waarop het rekenen begon. Afvoeren van een deelrun (§2.6) is het materiële einde |
+> | Geen veld *artefacten* | Een artefact (bv. het WASM-bestand) is een modeldeel met rol `firmware`, met versienummer, hash en momentopname (§2.2); een tweede lijst zou hetzelfde dubbel vastleggen |
+> | `versie` van het modeldeel heet `versienummer`, als vrije tekst | De veldnaam `versie` is gereserveerd (een systeemkolom in elke `_Data`-tabel, CODEGEN §10). Het gegevenstype **Versie** (domein `configuratie`, m.n tot m.n.o.p) is hergebruikt voor *projectversie* op de run; voor het modeldeel past het niet, omdat een extern component ook op een commit gepind kan zijn (MusicBrain) |
+> | *eindtoestand*, *mutaties* en de gegevens van een invoer zijn JSON in een lange tekst | Het V3-model kent geen JSON-type |
+> | *vastgezet* is een eigen gegevenselement | Het verandert later, los van de rest van de run |
+>
+> Nog niet in het model: de eigen bucket `simulatie` (het veld gebruikt het gegevenstype
+> `Bestand`; de bucket is backendwerk, stap 2a) en het tekenen in de Studio (het model
+> importeren als V3 in een project).
+
 ### 2.1 Run
 
 Eén keer rekenen aan één scenario.
@@ -364,7 +384,7 @@ de schrijfhandelingen in de API, want die dwingt alleen bekijken af.
 
 | Stap | Wat | Wie |
 |---|---|---|
-| 1 | Dit model als canoniek M1-model in Studio tekenen (EYODF), domein `simulatie` | Mark of BACKEND |
+| 1 | ~~Dit model als canoniek M1-model, domein `simulatie`~~ Klaar als V3-JSON (12-12, `docs/plans/simulatie/`, §2); in de Studio importeren kan daarna | M2-ELECTRONICA |
 | 1a | Scenario-profiel: elementtype *preconditie* en veld *bewaarbeleid* (M2); de auteur komt uit de Stempel (§4a) | OMNIUM-UI / simulatie |
 | 2 | Codegen (`--mode additive --domein simulatie --prefix simulatie`) en backend-rebuild | BACKEND |
 | 2a | Toegang via policy (§4b: a–c, e; §4c 2–5, 7); bucket `simulatie`; opruimtaak volgens het bewaarbeleid (§6) | BACKEND |
