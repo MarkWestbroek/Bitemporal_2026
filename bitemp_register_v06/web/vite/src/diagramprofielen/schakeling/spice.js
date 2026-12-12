@@ -11,7 +11,9 @@
  *     modeltekst (`data.simModel`: een `.subckt` of `.model`, bv. een gedragsmodel uit de datasheet);
  *  3. zonder velden een ingebouwd model voor de eenvoudige soorten: weerstand, condensator, spoel,
  *     potmeter (loper in het midden), diode en led (standaarddiode), transistor (standaard NPN/PNP)
- *     en opamp (ideaal, per deel);
+ *     en opamp (ideaal, per deel); en voor een paar gangbare chips een gedragsmodel op typenaam
+ *     (`chipmodellen.js`: multiplexer 4051, comparator LM311, referentie ADR42x, DAC-uitgangen
+ *     als stuurbare bron);
  *  4. anders slaat de vertaler het onderdeel over en zegt waarom.
  *
  * Aarde (het net van soort aarde, of een net met de naam GND) is knoop 0. Een bibliotheek van
@@ -20,6 +22,7 @@
  */
 import { definitieVan } from "./bibliotheek/definitie.js";
 import { netVanPootje } from "./controle.js";
+import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
 
 /** De velden van KiCad en onze sleutels in `data.sim`. */
 export const SIM_VELDEN = { "Sim.Device": "device", "Sim.Type": "type", "Sim.Pins": "pins", "Sim.Params": "params", "Sim.Library": "library", "Sim.Name": "name", "Sim.Enable": "enable" };
@@ -121,11 +124,14 @@ const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"])
 /**
  * De schakeling als SPICE-netlijst.
  * @param {Record<string, any>} elements
- * @param {{titel?: string, onderdelen?: Iterable<string>}} [opties] `onderdelen`: alleen deze (ids;
- *   bv. die op één diagram); anders alle
- * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[]}}
+ * @param {{titel?: string, onderdelen?: Iterable<string>, stuur?: Record<string, number|string>}} [opties]
+ *   `onderdelen`: alleen deze (ids; bv. die op één diagram); anders alle. `stuur`: de waarde van
+ *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
+ *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
+ * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
+ *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[]}}
  */
-export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
+export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = {} } = {}) {
   const knopen = knopenVan(elements);
   const alle = Object.values(elements || {});
   /** @type {Map<string, any[]>} onderdeel-id → pootjes */
@@ -141,6 +147,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
   const kaart = [];
   /** @type {{naam: string, reden: string}[]} */
   const overgeslagen = [];
+  /** @type {{sleutel: string, onderdeel: string, pootje: string, knoop: string}[]} */
+  const stuurbaar = [];
 
   // Een meerdelig onderdeel (U21A…D) is één onderdeel: zijn behuizing.
   /** @type {Map<string, {id: string, naam: string, element: any, pootjes: any[], delen: any[]}>} */
@@ -295,6 +303,40 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
       else overgeslagen.push({ naam, reden: "opamp zonder herkenbare + − en uitgang" });
     };
 
+    // ── Ingebouwd gedragsmodel voor een gangbare chip (chipmodellen.js) ──
+    const chip = () => {
+      const c = chipmodelVoor(e);
+      if (!c) return false;
+      if (c.soort === "bronnen") {
+        // Een DAC: elke uitgang een bron; de waarde komt van buiten (de grens met de software).
+        const uit = u.pootjes.filter((p) => c.uitgang.test(kaleNaam(p.naam)) && knopen.get(p.id));
+        if (!uit.length) {
+          overgeslagen.push({ naam, reden: "geen aangesloten uitgang (VOUT…) gevonden" });
+          return true;
+        }
+        for (const p of uit.sort((a, b) => kaleNaam(a.naam).localeCompare(kaleNaam(b.naam)))) {
+          const pin = kaleNaam(p.naam);
+          const sleutel = `${naam}.${pin}`;
+          const w = stuur[sleutel] ?? params[pin.toLowerCase()] ?? 0;
+          const k = /** @type {string} */ (knopen.get(p.id));
+          regels.push(`V${ref}_${knoopNaam(pin)} ${k} 0 ${typeof w === "number" || /^[-+]?[\d.]/.test(String(w)) ? `DC ${w}` : w}`);
+          stuurbaar.push({ sleutel, onderdeel: naam, pootje: pin, knoop: k });
+        }
+        kaart.push(`${naam}: ${c.uitleg} (${uit.length}×; waarde via stuur of Sim.Params)`);
+        return true;
+      }
+      const bij = pootjesBijPinnen(c.pinnen, u.pootjes);
+      const mist = c.pinnen.filter((x) => x.nodig && !knopen.get(bij.get(x.pin)?.id)).map((x) => x.pin);
+      if (mist.length) {
+        overgeslagen.push({ naam, reden: `ingebouwd model ${c.naam}: pootje ${mist.join(", ")} niet gevonden of niet aangesloten` });
+        return true;
+      }
+      voegModel(`chip:${c.naam}`, c.tekst);
+      regels.push(`X${ref} ${c.pinnen.map((x) => knopen.get(bij.get(x.pin)?.id) || `NC_${ref}_${x.pin}`).join(" ")} ${c.naam}`);
+      kaart.push(`${naam}: ${c.uitleg}`);
+      return true;
+    };
+
     if (device === "R" && (sim.type || "").toUpperCase() === "POT") potmeter();
     else if (device === "R") tweePool("R", "r");
     else if (device === "C") tweePool("C", "c");
@@ -308,6 +350,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
     else if (device === "SPICE") letterlijk();
     else if (device) overgeslagen.push({ naam, reden: `Sim.Device ${device} nog niet` });
     else if (model) subckt();
+    else if (chip()) { /* ingebouwd gedragsmodel */ }
     else if (soort === "weerstand") tweePool("R", "r");
     else if (soort === "condensator") tweePool("C", "c");
     else if (soort === "spoel") tweePool("L", "l");
@@ -325,7 +368,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
     ".end",
     "",
   ].join("\n");
-  return { tekst, kaart, overgeslagen };
+  return { tekst, kaart, overgeslagen, stuurbaar };
 }
 
 /**

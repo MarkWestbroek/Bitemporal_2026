@@ -141,6 +141,20 @@ blokkeert de codegen. Vijf punten:
 | 4 | `simulatie` is geen standaarddomein | Op een instantie met `precies` (DEVLOOP.md) moet het via de rebuild uit het Studio-project of in `gebouwde_domeinen` komen, anders haalt de opstart-rebuild de tabellen weer weg. **Besluit Mark 12-12:** het domein hoort bij de rebuild van app, pf en common-ground. Voorstel BACKEND: in het standaardpakket, net als meldingen (gegenereerde `model/`-bestanden in de repo, `simulatie` in `standaardDomeinPrefixen`) |
 | 5 | De bucket staat niet in het model | Het gegevenstype `Bestand` is alleen een UUID naar de filestore. Voor stap 2a maakt BACKEND een koppeling domein/veld → bucket in de backend; het model verandert daar niet voor |
 
+**Stand van stap 2 (melding BACKEND 12-12; op zijn branches, nog niet op main).** De codegen is
+gedraaid van het model op main: 26 tabellen, de routes werken, een run met kenmerk, *draaide op*
+en aanvang komt terug via `/full`. Wat de Studio (stap 3) moet weten:
+
+- **Voorlopig alleen voor beheerders** (besluit Mark 12-12), net als meldingen: lezen en
+  schrijven vraagt de rol admin, en het domein staat niet in GraphQL. Dat gaat eruit zodra de
+  regel "rechten volgen het project" er is (§4b). Moet een gewone gebruiker eerder runs kunnen
+  bewaren, dan is een eigen route nodig, zoals `/api/meldingen`.
+- **Bewaar in de platte vorm** (`{"simulatie_modeldeel_standen":[{rol, naam, hash, …}]}` of via
+  `/registratie/`). In de geneste vorm met `data` slaat de uniekheidscontrole op de hash over;
+  dat gat bestond al en geldt voor elk uniek veld.
+- **De client geeft de id's mee.**
+- Een tweede modeldeel met dezelfde hash geeft 422 met code `uniek` en het id van het bestaande.
+
 ### 2.3 Stap
 
 Een regel uit het log van een run, voor runs met een kort log. Hoort bij precies één run.

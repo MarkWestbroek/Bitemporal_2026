@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling: chipmodellen in de SPICE-netlijst** (12-12, Mark; profiel 1.26.0). Een gangbare
+  chip zonder eigen simulatiemodel valt niet meer uit de netlijst: multiplexer 4051, comparator
+  LM311 en referentie ADR42x krijgen een gedragsmodel, en de uitgangen van een DAC (AD57x4,
+  DACxx8S085) worden spanningsbronnen die je per uitgang een waarde geeft (`Sim.Params`, bv.
+  `VOUTA=2.5`). De melding na het exporteren noemt die uitgangen.
 - **Stempels: wie maakte en wie wijzigde** (12-12, besluiten Mark; Studio-deel bij het
   projectmetamodel van M3-MOF en de serverkant van BACKEND).
   - Een element, diagram, map of kruisverband krijgt `aangemaakt` bij het maken en `gewijzigd` bij

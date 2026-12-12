@@ -186,6 +186,32 @@ De modeltekst vul je in bij de definitie (eigenschap *simulatiemodel (SPICE)*). 
 terugschrijven bij een onderdeel dat hier getekend is (een geïmporteerd onderdeel houdt ze al via
 het bronbestand).
 
+### 5.8 Chipmodellen (stap 4, profiel 1.26.0)
+
+`chipmodellen.js` is een catalogus van eigen gedragsmodellen op typenaam, voor een chip zonder
+`Sim.*`-velden en zonder modeltekst in zijn definitie (die gaan voor). Stand 12-12:
+
+| Chip | Model | Nagerekend met ngspice (werkpunt) |
+|---|---|---|
+| 4051 (74HC4051, CD4051) | acht schakelaars, keuze op S0–S2, uit op E; aan-weerstand 70 Ω | kanaal 0, 5, 6 en 7 komen door; met E hoog staat alles uit |
+| LM311 | open collector: de uitgang trekt naar EMIT als IN− boven IN+ ligt | hoog en laag met een optrekweerstand |
+| ADR420/421/423/425 | bron op de nominale spanning, valt weg bij te lage ingang | 2,5 V bij 12 V in; 1,5 V bij 2 V in |
+| AD5724/34/54, DAC088/108/128S085 | **grens**: elke aangesloten uitgang een spanningsbron, sleutel `U31.VOUTA` | vaste waarde en PWL |
+
+- Pootjes gaan **op naam** naar het model, niet op nummer: bibliotheken noemen ze verschillend.
+- De DAC-uitgangen zijn de naad met de software: `naarSpice(…, { stuur })` zet per sleutel een
+  spanning of een verloop (PWL); het resultaat noemt ze als `stuurbaar`. Zonder `stuur` geldt
+  `Sim.Params` van het onderdeel, anders 0 V.
+- **VCF8-kern:** 401 onderdelen in de netlijst (was 387); over zijn de acht SSI2140's. ngspice
+  leest de netlijst, maar vindt **geen werkpunt**: de knopen rond de ontbrekende filterchip
+  zweven. De hele kaart rekent dus pas door met een model van de SSI2140.
+- **Nog niet:** (1) een bericht over SPI of I2C omzetten naar de spanning op een uitgang
+  (frame-indeling, codering, bereik per chip, §5.2): dat volgt als de firmware de uitgaande
+  berichten levert (open vraag 5), met de datasheet en de driver in de firmware als bron;
+  (2) de SSI2140: een chip van één project, het model hoort in de MusicBrain-bibliotheek
+  (besluit 9); (3) de catalogus toepassen bij het bouwen van een bibliotheek, zodat het model
+  ook in de definitie zichtbaar is.
+
 ### 5.5 SPICE lokaal of via een dienst
 
 - **Lokaal**: ngspice als WASM in een Web Worker. Geen gegevens naar buiten; standaard.
@@ -225,7 +251,7 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 | 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | uitgewerkt in `2026-12-11 C++ als UML — afbeelding, gaten in puur-uml en een C++-lezer (plan).md`; proef met de hand in project MusicBrain |
 | 2 | Use cases *Kies patch* en *Speel en bedien patch*, activiteit met fork, één testscenario als sequentiediagram | project MusicBrain op app |
 | 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling — **gebouwd in 1.25.0** (12-12, `spice.js`; zie §5.7) |
-| 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | bibliotheek |
+| 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | profiel Schakeling — **eerste deel gebouwd in 1.26.0** (12-12, `chipmodellen.js`; zie §5.8). Open: berichten → spanning, SSI2140 |
 | 5 | WASM-contract (§5.1) voorstellen aan het bouwende project; een eerste artefact | MusicBrain |
 | 6 | De keten als handeling in Omnium: scenario → WASM → chipmodel → netlijst → SPICE → audio, twee passen | Studio, simulatieraamwerk |
 | 7 | ngspice lokaal in de browser; daarna samen stappen bij terugkoppeling | Studio |
