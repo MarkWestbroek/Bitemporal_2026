@@ -81,6 +81,17 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **Patronen** (1.23.0; *Patronen netjes zetten (heel diagram)*, of *In patroon zetten* op een
+  onderdeel of selectie; `patronen.js`). Mark 12-12: veelvoorkomende stukjes steeds hetzelfde
+  tekenen. Herkend aan de netlijst, voor onderdelen met twee pootjes:
+  1. naar aarde of voeding: staand, aarde onder (voeding boven);
+  2. ingangsweerstand (één pootje hangt alleen aan een label): liggend, het label aan de kant weg
+     van waar het andere net heen gaat;
+  3. condensator tussen twee pootjes van dezelfde chip: staand, de hoogste chippoot boven. Een
+     weerstand tussen twee chippoten (R106 van OUT2 naar IN2) blijft zoals hij ligt.
+  Wat al goed staat blijft staan; een gedraaid onderdeel dat dan over een ander ligt schuift opzij,
+  en de draden gaan opnieuw. Op stem1 van VCF8: tien weerstanden en condensatoren naar aarde staan
+  nu staand met de aarde eronder.
 - **Los symbool per groepje** (1.22.0; op aarde en voeding, en "Aarde en voeding per groepje
   (heel diagram)"): Mark 12-12, "de aarde losknippen en bij elk groepje los zetten; dat scheelt
   lijnen". Pootjes op hetzelfde net binnen vijf keer de steek van elkaar (ketting na ketting)

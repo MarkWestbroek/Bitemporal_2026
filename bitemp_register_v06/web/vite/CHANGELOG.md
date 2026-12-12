@@ -13,6 +13,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - Een operatie kan statisch (onderstreept), abstract (cursief) of query (`{query}`) zijn en heeft een zichtbaarheid. Een attribuut kan statisch zijn.
   - Een dependency heeft een soort: «use», «bind», «instantiate», «call», «create», «import» of «trace».
   - M3: de opsomming `Betekenis` kreeg `statisch`, `abstract` en `query` erbij.
+- **Schakeling: patronen netjes zetten** (12-12, Mark; profiel 1.23.0). Onderdelen met twee
+  pootjes staan zoals hun patroon in de netlijst zegt: naar aarde of voeding staand (aarde onder),
+  ingangsweerstand liggend met het label buiten, condensator tussen twee chippoten staand. Op het
+  diagram en op een selectie.
 - **Schakeling: aarde en voeding per groepje** (12-12, Mark; profiel 1.22.0). Pootjes die dicht bij
   elkaar liggen delen één aarde- of voedingssymbool; de lange draden tussen de groepjes vervallen.
   Op het net en op het hele diagram.

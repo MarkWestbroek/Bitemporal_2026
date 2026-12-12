@@ -22,6 +22,7 @@ import { NOTITIE, BOUNDARY, notitielijn } from "../uml2Basis.js";
 import { controleerNet, controleerPootje } from "./controle.js";
 import { DRAADKLEUR } from "./vormen.js";
 import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
+import { zetInPatroon } from "./patronen.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
 import { maakSchemaVoorDiagram } from "./schema.js";
 import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie } from "./bibliotheek/definitie.js";
@@ -204,6 +205,12 @@ export const elementTypes = [
       { id: "spiegel", label: "Spiegelen", shortcut: "X", omschrijving: "Spiegelt het onderdeel links-rechts; de pootjes gaan mee en de draden leggen zich opnieuw.", doe: (el, { s, diagramId }) => pasToe(s, draai(el, { spiegel: true }, s, diagramId)) },
       // Alleen weergave: de knikken van de draden aan dit onderdeel gaan weg.
       { id: "leg-opnieuw", label: "Draden opnieuw leggen", omschrijving: "Legt de draden aan de pootjes van dit onderdeel opnieuw: haaks, om andere onderdelen heen. Bij een selectie van onderdelen en netten gaan hun draden samen opnieuw, met een schone lei. Alleen de tekening verandert, de schakeling niet.", doe: (el, ctx) => legOpnieuw(el, ctx, () => legDradenOpnieuw(el, ctx.s, ctx.diagramId)) },
+      {
+        id: "in-patroon",
+        label: "In patroon zetten",
+        omschrijving: "Zet dit onderdeel (of de geselecteerde) zoals het patroon zegt: naar aarde of voeding staand met aarde onder en voeding boven; een ingangsweerstand liggend met het label aan de buitenkant; een condensator tussen twee chippoten staand. Wat al goed staat blijft staan; een gedraaid onderdeel dat dan over een ander ligt schuift opzij, en de draden gaan opnieuw. Alleen de tekening verandert, de schakeling niet.",
+        doe: (el, { s, diagramId, selectie }) => (selectie && selectie.length > 1 && selectie[0] !== el.id ? undefined : pasToe(s, zetInPatroon(selectie && selectie.length > 1 ? selectie : [el.id], s, diagramId))),
+      },
       {
         id: "uit-elkaar",
         label: "Uit elkaar schuiven",
@@ -525,6 +532,10 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.23.0 (12-12): patronen (patronen.js `zetInPatroon`): een onderdeel met twee pootjes staat
+  // zoals zijn patroon in de netlijst zegt. Naar aarde/voeding staand (aarde onder), ingangsweerstand
+  // liggend met het label buiten, condensator tussen twee chippoten staand. Op het diagram en op een
+  // selectie; wat daarna over een ander ligt schuift opzij.
   // 1.22.0 (12-12): aarde en voeding per groepje (bedraad.js `symboolPerGroepje`, Mark: "de
   // aarde losknippen en bij elk groepje los zetten; dat scheelt lijnen"). Pootjes binnen vijf keer
   // de steek van elkaar delen één symbool; op het net en op het hele diagram.
@@ -599,7 +610,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.22.0",
+  versie: "1.23.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -642,6 +653,12 @@ export const schakelingDiagramType = {
       label: "Draden opnieuw leggen (heel diagram)",
       omschrijving: "Zet eerst de pootjes en de punten van netten op het raster (een onderdeel schuift hooguit een halve stap) en legt dan alle draden van het diagram opnieuw vanaf een schone lei: haaks, om onderdelen heen, korte netten eerst en aarde en voeding als laatste. Zelf getekende hoeken vervallen. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, legAlleDraden(s, diagramId)),
+    },
+    {
+      id: "in-patroon",
+      label: "Patronen netjes zetten (heel diagram)",
+      omschrijving: "Zet alle onderdelen met twee pootjes zoals hun patroon zegt (naar aarde of voeding staand, ingangsweerstand liggend met het label buiten, condensator tussen twee chippoten staand), schuift wat dan over een ander ligt opzij en legt de draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
+      doe: ({ s, diagramId }) => pasToe(s, zetInPatroon(null, s, diagramId)),
     },
     {
       id: "uit-elkaar",

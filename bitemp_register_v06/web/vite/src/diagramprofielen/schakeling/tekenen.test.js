@@ -705,3 +705,39 @@ test("los symbool per groepje: pootjes dicht bij elkaar delen één aarde, ver w
   assert.notEqual(doelVan(r1), doelVan(r3), "r3 heeft een eigen");
   assert.deepEqual(netlijst(), lijst);
 });
+
+test("patronen: naar aarde staand met de aarde onder; een ingangsweerstand met het label buiten", async () => {
+  const { zetInPatroon, patroonVan } = await import("./patronen.js");
+  const { st, plaats, trek, pootje, netlijst } = tafel();
+  // R1 ligt, pootje 2 aan aarde.
+  const r1 = plaats("weerstand", 100, 100);
+  const gnd = plaats("aarde", 300, 300);
+  trek(pootje(r1, 2), gnd);
+  // R2 ligt, pootje 1 aan een label dat verder nergens aan zit; pootje 2 aan R3, die links ervan staat.
+  const r2 = plaats("weerstand", 500, 100);
+  const r3 = plaats("weerstand", 200, 400);
+  const lab = plaats("net", 650, 60, { naam: "IN" });
+  trek(pootje(r2, 1), lab);
+  trek(pootje(r2, 2), pootje(r3, 1));
+  trek(pootje(r1, 1), pootje(r3, 2));
+  const lijst = netlijst();
+  const d0 = st().diagrams[D];
+  assert.equal(patroonVan(st().elements[r1], d0, st().elements)?.patroon, "naar-aarde");
+  assert.equal(patroonVan(st().elements[r2], d0, st().elements)?.patroon, "ingang");
+  const w = zetInPatroon(null, st(), D);
+  assert.ok(w && pasToe(st(), w));
+  assert.deepEqual(Object.keys(w.patronen).sort(), [r1, r2].sort());
+  const d = st().diagrams[D];
+  const midden = (p) => {
+    const pen = d.nodes.find((n) => n.elementId === p);
+    const g = d.nodes.find((n) => n.elementId === st().elements[p].data.randVan);
+    return { x: g.position.x + pen.position.x + 3, y: g.position.y + pen.position.y + 3 };
+  };
+  const [a1, a2] = [midden(pootje(r1, 1)), midden(pootje(r1, 2))];
+  assert.ok(a1.x === a2.x && a2.y > a1.y, "R1 staat, het pootje aan aarde onder");
+  const [b1, b2] = [midden(pootje(r2, 1)), midden(pootje(r2, 2))];
+  assert.ok(b1.y === b2.y && b1.x > b2.x, "R2 ligt, het label-pootje aan de kant weg van R3");
+  assert.deepEqual(netlijst(), lijst);
+  // Nog een keer: alles staat al goed.
+  assert.equal(zetInPatroon(null, st(), D), null);
+});

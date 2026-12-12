@@ -12232,6 +12232,33 @@
      "diagram": true
     },
     {
+     "id": "in-patroon",
+     "label": "Patronen netjes zetten (heel diagram)",
+     "omschrijving": "Zet alle onderdelen met twee pootjes zoals hun patroon zegt (naar aarde of voeding staand, ingangsweerstand liggend met het label buiten, condensator tussen twee chippoten staand), schuift wat dan over een ander ligt opzij en legt de draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
+     "diagram": true,
+     "typen": [
+      "onderdeel",
+      "weerstand",
+      "potmeter",
+      "condensator",
+      "spoel",
+      "diode",
+      "led",
+      "transistor",
+      "buis",
+      "trafo",
+      "opamp",
+      "regelaar",
+      "ic",
+      "schakelaar",
+      "kristal",
+      "zekering",
+      "relais",
+      "stekker",
+      "subschakeling"
+     ]
+    },
+    {
      "id": "uit-elkaar",
      "label": "Onderdelen uit elkaar (heel diagram)",
      "omschrijving": "Schuift onderdelen die over elkaar heen liggen naar de dichtstbijzijnde vrije plek (het grootste blijft staan, de kleinere wijken, in stappen van de steek van de pootjes), met de labels aan hun pootjes, en legt dan alle draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
