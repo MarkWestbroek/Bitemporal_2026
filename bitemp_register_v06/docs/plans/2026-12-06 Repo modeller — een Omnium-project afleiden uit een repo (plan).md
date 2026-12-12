@@ -670,3 +670,25 @@ Op open-organisatie staan nu bij beide sets aanwijzingen Team, FunctieTeam en Fu
 elkaar, FunctieType rechts naast Functie, Medewerker links en OrganisatorischeEenheid rechts als hoge
 kolom, en de losse blokken onderaan; geen kruising. Wat schuurt: de lus rechtsboven op Functie ligt
 waar ook de lijn van OrganisatorischeEenheidFunctie aankomt.
+
+### 15.6 Klassendiagram van code (Mark, 12-12)
+
+Uit Marks eigen uitlijning van de handproef mb::runtime (plan *C++ als UML*, §5; project MusicBrain). Een
+codebasis is vooral een overervingsboom met hulpklassen eromheen; daarvoor vier regels erbij in de
+modelleerstijl. Ze worden in de loop van de tijd aangescherpt.
+
+14. **De overervingsboom van boven naar onder.** De abstracte basis (Module) staat boven in het
+    midden, de abstracte tussenlagen (CvModule, CvBreakout, Envelope) eronder, de concrete klassen
+    onderaan. Elke deelboom staat in een eigen kolom recht onder zijn ouder; de lijnen vormen een boom
+    met één gedeelde stam. Dit is regel 1 toegepast op overerving.
+15. **Wat bij de basis hoort, staat ernaast op dezelfde hoogte.** De maker of fabriek (Registry, met
+    Registry::Factory eronder) links, met een rechte «use»-lijn naar de basis; de datatypes en
+    opsommingen die de basis gebruikt (ControlValue, PortKind) rechts.
+16. **Typen bij hun eigenaar.** Geneste typen (Ahdsr::Phase, Ahdsr::Curve) staan direct onder hun
+    eigenaar; een interface staat pal naast de klasse die hem gebruikt (BreakoutSink naast CvBreakout).
+    Vergelijk regel 10: daar gaat een blad naast zijn eigenaar, hier eronder.
+17. **Een klasse zonder relaties gaat naar een hoek** (CvBus rechtsboven), weg van de boom.
+
+**Nog open:** de regels zitten nog niet in `bouwers/opstelling.mjs`. Regel 17 wijkt af van wat de bouwer nu
+doet met losse blokken (een rij onderaan, `zetLosse`): kiezen of dat per diagramsoort verschilt. En in
+de plaat zelf: de lijn van Seq16 naar CvModule loopt nog door MidiInModule (regel 3).
