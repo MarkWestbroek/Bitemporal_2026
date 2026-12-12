@@ -89,6 +89,18 @@ export function definitieRef(waarde) {
 }
 
 /**
+ * De verwijzing naar de definitie van een geplaatst onderdeel, via zijn behuizing als het een deel
+ * is (U1A → U1), of null. `projectId` is gezet als de definitie uit een gebruikt project komt.
+ * @param {any} onderdeel
+ * @param {Record<string, any>} [elements]
+ */
+export function definitieRefVan(onderdeel, elements) {
+  const behuizing = onderdeel?.data?.behuizing ? elements?.[onderdeel.data.behuizing] : null;
+  if (behuizing && behuizing !== onderdeel) return definitieRefVan(behuizing, elements);
+  return definitieRef(onderdeel?.data?.definitie);
+}
+
+/**
  * Hoe een definitie in een **ander project** gevonden wordt (`(ref) => element | null`). De
  * Studio meldt hier `elementVan` uit studio/projectContext.js aan (schakelingActivity.jsx); het
  * profiel zelf kent alleen het model dat het meekrijgt. Zonder bron (MCP, tests) is een definitie

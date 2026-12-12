@@ -67,3 +67,21 @@ test("zonder bron (project niet geladen, of de MCP): melden, niet 'verdwenen', e
   const els = { U1, U1_p1: { id: "U1_p1", elementType: "pootje", naam: "1", data: { randVan: "U1", nummer: "1" } } };
   assert.equal(vastleggen(U1, { elements: els }), null);
 });
+
+test("binnenkant uit een gebruikt project: het onderdeel wijst naar het diagram mét het project (1.24.0)", () => {
+  const MET = { ...DEF, data: { ...DEF.data, gedragDiagramId: "kicad_Timer_NE555P:binnen" } };
+  const bronMet = (ref) => (ref.projectId === "bib" && ref.elementId === DEF.id ? MET : null);
+  zetDefinitieBron(bronMet);
+  try {
+    const verwijzing = { projectId: "bib", profielId: "schakeling05", elementId: DEF.id };
+    const g = /** @type {any} */ (onderdeelMetDelen({ id: "U1", elementType: "ic", data: { definitie: verwijzing } }, { x: 0, y: 0 }, {}));
+    const verwacht = { projectId: "bib", profielId: "schakeling05", diagramId: "kicad_Timer_NE555P:binnen" };
+    assert.deepEqual(g.element.data.gedragDiagramId, verwacht);
+    // Bijwerken zet een oude kale id om naar de verwijzing met project.
+    const elements = { U1: { ...g.element, data: { ...g.element.data, gedragDiagramId: "kicad_Timer_NE555P:binnen" } }, ...Object.fromEntries(g.pootjes.map((p) => [p.element.id, p.element])) };
+    const w = /** @type {any} */ (werkBij(elements.U1, { elements, diagrams: {} }));
+    assert.deepEqual(w.zet.U1.data.gedragDiagramId, verwacht);
+  } finally {
+    zetDefinitieBron(null);
+  }
+});

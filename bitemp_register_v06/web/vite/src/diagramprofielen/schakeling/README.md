@@ -81,6 +81,10 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
+  krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`
+  (`binnenkantVoorOnderdeel`); een oude kale id wordt bij *Bijwerken* omgezet. De Studio opent dat
+  diagram alleen-lezen (OMNIUM-UI, `openVerwijzing` in studio/doorklik.js).
 - **Patronen** (1.23.0; *Patronen netjes zetten (heel diagram)*, of *In patroon zetten* op een
   onderdeel of selectie; `patronen.js`). Mark 12-12: veelvoorkomende stukjes steeds hetzelfde
   tekenen. Herkend aan de netlijst, voor onderdelen met twee pootjes:
