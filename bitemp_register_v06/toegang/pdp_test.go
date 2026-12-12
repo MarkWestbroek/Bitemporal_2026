@@ -168,3 +168,7 @@ func BenchmarkBeslisVeld(b *testing.B) {
 		bundel.Beslis(v, paden[i%len(paden)])
 	}
 }
+
+// "Een van <kenmerk van de aanvrager>" en de handeling "ongedaan maken" (Mark 12-12) lopen via
+// TestVectoren op testdata/toegang/simulatie.bundel.json: die bundel komt uit de compiler, niet uit
+// een met de hand geschreven kopie.

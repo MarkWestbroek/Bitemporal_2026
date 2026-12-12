@@ -13,7 +13,8 @@
 // canoniek   : naam in het canonieke model
 // odrl       : ODRL-operator (kern) of geprefixte profielterm
 // unair      : geen rechterterm ("… is bekend")
-// lijst      : rechterterm is een opsomming tussen haakjes ("is een van (…)")
+// lijst      : rechterterm is een opsomming tussen haakjes ("is een van (…)"), of één verwijzing
+//              naar een gegeven met meer waarden ("is een van de leesprojecten van de aanvrager")
 // tussen     : twee rechtertermen ("ligt tussen … en …")
 // typen      : waardetypen waarop de vergelijking past (weggelaten = alle);
 //              gebruikt door de metamodel-typebewaking (metamodel.js)
@@ -72,7 +73,13 @@ export function vindOperator(canoniek) {
 }
 
 // ── Acties (handelingen) ─────────────────────────────────────────────────────
-// De infinitief in de kernzin; nlgov = de Action-term in het NLGov-profiel.
+// De infinitief in de kernzin; nlgov = de Action-term in het NLGov-profiel. Een handeling mag uit
+// meer woorden bestaan ("ongedaan maken": scheidbaar werkwoord, de infinitief blijft aaneen aan het
+// einde van de zin). Als term (ODRL, bestandsnamen) wordt dat lowerCamel: zie `actieTerm`.
+//
+// De registratiehandelingen volgen het register: registreren (iets nieuws vastleggen), corrigeren
+// (het was verkeerd vastgelegd) en ongedaan maken (het had niet vastgelegd mogen worden). Afvoeren
+// gaat over de geldigheid: het gegeven houdt op te gelden, de registratie blijft terecht.
 const KERN_ACTIES = [
   { woord: "bekijken", nlgov: "nlgov:view" },
   { woord: "opvoeren", nlgov: "nlgov:create" },
@@ -80,6 +87,7 @@ const KERN_ACTIES = [
   { woord: "corrigeren", nlgov: "nlgov:corrigeer" },
   { woord: "afvoeren", nlgov: "nlgov:delete" },
   { woord: "registreren", nlgov: "nlgov:registreer" },
+  { woord: "ongedaan maken", nlgov: "nlgov:maakOngedaan" },
   { woord: "exporteren", nlgov: "nlgov:export" },
 ];
 
@@ -95,8 +103,14 @@ export function geefActies() {
   return acties;
 }
 
+/** De handeling bij dit woord — of bij de term ervan ("ongedaanMaken"), zoals die uit ODRL terugkomt. */
 export function vindActie(woord) {
-  return acties.find((a) => a.woord === woord) || null;
+  return acties.find((a) => a.woord === woord) || acties.find((a) => actieTerm(a.woord) === woord) || null;
+}
+
+/** "ongedaan maken" → "ongedaanMaken": de handeling als term (één woord blijft zoals het is). */
+export function actieTerm(woord) {
+  return String(woord).trim().split(/\s+/).map((w, i) => (i === 0 ? w : w.charAt(0).toUpperCase() + w.slice(1))).join("");
 }
 
 // ── Plichten ─────────────────────────────────────────────────────────────────

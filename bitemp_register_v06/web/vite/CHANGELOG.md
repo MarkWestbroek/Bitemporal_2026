@@ -14,6 +14,19 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Diagram, Map en Kruisverband; niet op lijnen en voorkomens. Alleen het model
   (`studio/projectMetamodel.js`, `docs/metamodel`); het bijhouden in de Studio (OMNIUM-UI) en op de
   server (BACKEND) volgt. Geen M3-wijziging: het gaat over instanties, niet over typen.
+- **Toegangsspraak: "een van" met een verwijzing, en de handeling "ongedaan maken"** (12-12, Mark;
+  de taal moet geldig Nederlands zijn).
+  - "… als het project van de betrokkene een van de leesprojecten van de aanvrager is": na
+    "is een van" mag naast een opsomming tussen haakjes ook één gegeven met meer waarden staan.
+    "Eén van" met accenten wordt gelezen en als "een van" geschreven.
+  - Een handeling mag uit meer woorden bestaan. Nieuw in de kern: **ongedaan maken**, naast
+    registreren en corrigeren (REG, COR, ONG).
+  - ODRL-export en -import, de beleidsbundel en de PDP volgen: `odrl:isAnyOf` met
+    `odrl:rightOperandReference`, `ts:ongedaanMaken`, heen en terug gelijk.
+  - Contracttest van tekst tot beslissing: `testdata/toegang/simulatie.toegangsspraak` (het beleid
+    "Simulatie volgt het project") wordt door de compiler een bundel, en de PDP beslist daarop met
+    negen vectoren. De veldenlijst `simulatie-velden.json` is een proefopstelling; het domein
+    Simulatie bestaat nog niet.
 - **Een diagram uit een gebruikt project bekijken** (12-12; vraag van M2-ELECTRONICA met akkoord
   van Mark: de binnenkant van een onderdeel uit de bibliotheek zien). Klik op een diagram in de
   sectie *Gebruikte projecten*, kies het in een diagramverwijzing (de keuzelijst toont nu ook de

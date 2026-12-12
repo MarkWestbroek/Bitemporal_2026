@@ -1,0 +1,7 @@
+[
+ { "veldpad": "Run.uitvoering.project", "type": "string", "format": "", "enum": [] },
+ { "veldpad": "Run.uitvoering.scenarionaam", "type": "string", "format": "", "enum": [] },
+ { "veldpad": "Run.uitvoering.soort", "type": "string", "format": "", "enum": ["bpmn-dmn", "schakeling", "keten"] },
+ { "veldpad": "Run.uitvoering.gestart", "type": "string", "format": "date-time", "enum": [] },
+ { "veldpad": "Run.uitvoering.einde", "type": "string", "format": "", "enum": ["zakelijke-uitkomst", "uitzondering", "vastgelopen", "afgebroken"] }
+]

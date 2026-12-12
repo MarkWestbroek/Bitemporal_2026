@@ -331,7 +331,8 @@ export function planNaarBeleid(plan, opties = {}) {
     if (op.unair) return v;
     if (s.verwijzing) {
       const ander = operandUit(s.verwijzing);
-      if (!ander || op.lijst || op.tussen) {
+      // "is een van" met een verwijzing mag: een gegeven met meer waarden ("… een van de projecten van de aanvrager").
+      if (!ander || op.tussen) {
         mis(`de voorwaarde "${naam}" vergelijkt met "${s.verwijzing}" (odrl:rightOperandReference), en dat is geen gegeven dat Toegangsspraak kent`);
         return null;
       }
@@ -553,11 +554,14 @@ export function planNaarBeleid(plan, opties = {}) {
     const woorden = [];
     const onbekend = [];
     for (const b of bronnen) {
-      const gevonden = b.woord ? { ...(woordVoorHandeling(b.iri) || { exact: true }), woord: b.woord, naam: b.iri } : woordVan(b.iri);
-      if (!gevonden || !vindActie(gevonden.woord)) {
+      let gevonden = b.woord ? { ...(woordVoorHandeling(b.iri) || { exact: true }), woord: b.woord, naam: b.iri } : woordVan(b.iri);
+      const bekendeActie = gevonden && vindActie(gevonden.woord);
+      if (!bekendeActie) {
         onbekend.push(el.get(b.iri)?.naam || b.iri || "zonder naam");
         continue;
       }
+      // Een handeling van meer woorden komt als term terug (ts:ongedaanMaken); de taal schrijft het woord.
+      if (bekendeActie.woord !== gevonden.woord) gevonden = { ...gevonden, woord: bekendeActie.woord };
       if (gevonden.smaller) mis(`de handeling "${gevonden.naam}" is een bijzondere vorm van ${gevonden.boven}; Toegangsspraak kent daarvoor alleen het bredere "${gevonden.woord}"`);
       else if (gevonden.ruim && verbod) {
         // Een verbod op elk gebruik: uitgeschreven voor elke handeling die de taal kent, zodat het niet ruimer wordt.

@@ -362,3 +362,66 @@ test("wie zonder begripsdefinitie wordt een impliciete rol in ODRL", () => {
   assert.deepEqual(kenmerk["odrl:leftOperand"], { "@id": "apnl:rolAanvrager" });
   assert.deepEqual(g["b:handeling-corrigeren-met-verantwoording"]["rdf:value"], { "@id": "ts:corrigeren" });
 });
+
+// ── "een van" met een verwijzing, en een handeling van meer woorden (Mark 12-12) ──
+const BELEID_PROJECTRECHT = `Beleid "Simulatie volgt het project".
+
+  Regel "runs zien".
+    Iedereen mag alle gegevens van een run bekijken
+    als het project van de betrokkene een van de leesprojecten van de aanvrager is.
+
+  Regel "run corrigeren".
+    Iedereen mag alle gegevens van een run corrigeren
+    als aan ten minste één van de volgende voorwaarden is voldaan:
+      - de uitvoerder van de betrokkene is de gebruikersnaam van de aanvrager;
+      - het project van de betrokkene is een van de beheerprojecten van de aanvrager.
+
+  Regel "run ongedaan maken".
+    Iedereen mag alle gegevens van een run ongedaan maken
+    als het project van de betrokkene een van de beheerprojecten van de aanvrager is.
+
+  Regel "gast niet".
+    Iemand met rol "gast" mag alle gegevens van een run niet ongedaan maken.
+`;
+
+test('"een van" met een verwijzing: een gegeven met meer waarden, in beide woordvolgordes', () => {
+  const r = parseBeleid(BELEID_PROJECTRECHT);
+  assert.deepEqual(r.fouten, []);
+  const [zien, corrigeren] = r.beleid.regels;
+  assert.equal(zien.voorwaarden.operator, "isAnyOf");
+  assert.equal(zien.voorwaarden.lijst, null);
+  assert.equal(zien.voorwaarden.rechts.basis.anker, "aanvrager");
+  assert.deepEqual(zien.voorwaarden.rechts.keten[0].woorden, ["leesprojecten"]);
+  assert.equal(corrigeren.voorwaarden.items[1].operator, "isAnyOf", "ook in de stellingsvorm van een opsomming");
+  // De canonieke vorm is de invoer; "één van" (met accenten) mag ook en wordt "een van".
+  assert.equal(renderBeleid(r.beleid), BELEID_PROJECTRECHT);
+  const metAccent = parseBeleid(BELEID_PROJECTRECHT.replace(/betrokkene een van/g, "betrokkene één van").replace("is een van", "is één van"));
+  assert.deepEqual(metAccent.fouten, []);
+  assert.equal(renderBeleid(metAccent.beleid), BELEID_PROJECTRECHT);
+  // De opsomming tussen haakjes blijft bestaan; een losse waarde na "een van" is een fout.
+  const lijstvorm = parseBeleid('Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een run bekijken\n    als de status van de betrokkene een van ("klaar", "mislukt") is.\n');
+  assert.equal(lijstvorm.beleid.regels[0].voorwaarden.lijst.length, 2);
+  assert.equal(parseBeleid('Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een run bekijken\n    als de status van de betrokkene een van "klaar" is.\n').ok, false);
+});
+
+test('de handeling "ongedaan maken": twee woorden, ook in een verbod; in ODRL één term', () => {
+  const r = parseBeleid(BELEID_PROJECTRECHT);
+  const [, , ongedaan, gast] = r.beleid.regels;
+  assert.equal(ongedaan.actie, "ongedaan maken");
+  assert.equal(ongedaan.verbod, false);
+  assert.equal(gast.actie, "ongedaan maken");
+  assert.equal(gast.verbod, true);
+  assert.equal(gast.wat.soort, "alle", '"niet ongedaan maken" hoort niet bij de gegevens');
+  const fout = parseBeleid('Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een run ongedaan.\n');
+  assert.match(fout.fouten[0].bericht, /Onbekende handeling "ongedaan".*ongedaan maken/);
+
+  const odrl = toegangsspraakNaarOdrl(r.beleid);
+  assert.deepEqual(odrl.diagnostics, []);
+  assert.equal(odrl.trace.filter((s) => s.actie === "geen-regel" || s.actie === "overgeslagen").length, 0);
+  const knopen = odrlKnopen(r.beleid);
+  assert.deepEqual(knopen["b:handeling-run-ongedaan-maken"]["rdf:value"], { "@id": "ts:ongedaanMaken" });
+  assert.equal(knopen["ts:ongedaanMaken"]["rdfs:label"]["@value"] ?? knopen["ts:ongedaanMaken"]["rdfs:label"], "ongedaan maken");
+  const vw = knopen["b:vw-het-project-van-de-betrokkene-is-een-van-de-leesprojecten-van-de-aanvrager"];
+  assert.deepEqual(vw["odrl:operator"], { "@id": "odrl:isAnyOf" });
+  assert.deepEqual(vw["odrl:rightOperandReference"], { "@id": "ts:aanvrager.leesprojecten" });
+});

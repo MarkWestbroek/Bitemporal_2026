@@ -23,6 +23,6 @@ export {
 export { bepaalSuggesties } from "./editorSuggesties.js";
 export {
   registreerOperatoren, resetOperatoren, geefOperatoren, GEO_OPERATOREN,
-  registreerActies, geefActies, registreerPlichten, geefPlichten,
+  registreerActies, geefActies, actieTerm, registreerPlichten, geefPlichten,
 } from "./operatoren.js";
 export { VOORBEELD_BELEID, VOORBEELD_STUDIO } from "./voorbeeld.js";

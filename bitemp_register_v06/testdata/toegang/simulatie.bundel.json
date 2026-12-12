@@ -1,0 +1,144 @@
+{
+  "formaat": "omnium-toegangsbundel/1",
+  "beleid": {
+    "naam": "Simulatie volgt het project",
+    "geldigVanaf": null,
+    "geldigTot": null,
+    "grondslag": null,
+    "doel": null
+  },
+  "standaard": "weigeren",
+  "conflict": "verbod-wint",
+  "regels": [
+    {
+      "id": "runs-zien",
+      "naam": "runs zien",
+      "effect": "toestaan",
+      "handeling": "bekijken",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "Run"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "Run.uitvoering.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "leesprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "run-registreren",
+      "naam": "run registreren",
+      "effect": "toestaan",
+      "handeling": "registreren",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "Run"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "Run.uitvoering.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "run-corrigeren",
+      "naam": "run corrigeren",
+      "effect": "toestaan",
+      "handeling": "corrigeren",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "Run"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "Run.uitvoering.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "run-ongedaan-maken",
+      "naam": "run ongedaan maken",
+      "effect": "toestaan",
+      "handeling": "ongedaan maken",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "Run"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "Run.uitvoering.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "deelrun-afvoeren",
+      "naam": "deelrun afvoeren",
+      "effect": "toestaan",
+      "handeling": "afvoeren",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "Run"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "Run.uitvoering.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    }
+  ]
+}
