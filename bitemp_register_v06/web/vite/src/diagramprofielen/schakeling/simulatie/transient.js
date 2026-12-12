@@ -1,0 +1,135 @@
+// @ts-check
+/**
+ * simulatie/transient — een schakeling in de tijd doorrekenen en zien wat ze doet (profiel
+ * Schakeling; plan "Simulatie van software en hardware" §5.9: het schema als subject, de uitkomst
+ * op het schema). Pure functies: de netlijst met haar analyse, en wat een zichtbaar onderdeel (nu
+ * de led) op elk tijdstip laat zien. Het rekenen zelf gebeurt in een Web Worker (spiceMotor.js).
+ */
+import { naarSpice } from "../spice.js";
+
+/**
+ * De spanning van een voedingsnet uit zijn naam: `+9V` → 9, `-12V` → -12, `+3V3` → 3.3,
+ * `VCC` → null (onbekend).
+ * @param {string} naam
+ * @returns {number|null}
+ */
+export function voedingsSpanning(naam) {
+  const m = /^\s*([+\-−])?\s*(\d+)(?:[.,](\d+))?\s*V(\d+)?\s*[A-Za-z]*\s*$/.exec(String(naam || ""));
+  if (!m) return null;
+  const getal = Number(`${m[2]}.${m[3] || m[4] || "0"}`);
+  return m[1] === "-" || m[1] === "−" ? -getal : getal;
+}
+
+/**
+ * De netlijst voor een simulatie in de tijd: de schakeling (naarSpice), een bron op elk
+ * voedingsnet waarvan de naam een spanning noemt, de analyse en wat er bewaard wordt.
+ * @param {Record<string, any>} elements
+ * @param {{titel?: string, onderdelen?: Iterable<string>, duur?: number, stap?: number,
+ *   stuur?: Record<string, number|string>, voeding?: Record<string, number>}} [opties]
+ *   `duur` en `stap` in seconden; `voeding`: de spanning van een voedingsnet op naam, als die
+ *   niet uit de naam volgt (of anders moet)
+ * @returns {{tekst: string, duur: number, stap: number,
+ *   zichtbaar: {id: string, naam: string, soort: string, bewaar: string, vector: string}[],
+ *   voedingen: {naam: string, knoop: string, volt: number|null}[],
+ *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
+ */
+export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {} } = {}) {
+  const uit = naarSpice(elements, { titel, onderdelen, stuur });
+  const dt = stap || duur / 600;
+  const voedingen = uit.voedingen.map((v) => ({ ...v, volt: voeding[v.naam] ?? voedingsSpanning(v.naam) }));
+  const zichtbaar = uit.apparaten.filter((a) => a.soort === "led").map((a) => {
+    // `bewaar` is wat de analyse vastlegt, `vector` de naam waaronder de motor het teruggeeft.
+    const bewaar = `@${a.spice.toLowerCase()}[id]`;
+    return { id: a.id, naam: a.naam, soort: a.soort, bewaar, vector: `i(${bewaar})` };
+  });
+  const extra = [
+    ...voedingen.filter((v) => v.volt != null).map((v) => `Vvoed_${v.knoop} ${v.knoop} 0 DC ${v.volt}`),
+    // Alle knopen, plus de stroom door elk zichtbaar onderdeel.
+    `.save all ${zichtbaar.map((z) => z.bewaar).join(" ")}`.trim(),
+    `.tran ${dt} ${duur} 0 ${dt}`,
+  ];
+  return {
+    // Alleen ASCII: de motor (ngspice als WASM) loopt vast op een streepje of µ in een regel.
+    tekst: uit.tekst.replace(/\.end\n$/, `${extra.join("\n")}\n.end\n`).replace(/[^\x09\x0a\x20-\x7e]/g, "-"),
+    duur,
+    stap: dt,
+    zichtbaar,
+    voedingen,
+    overgeslagen: uit.overgeslagen,
+    kaart: uit.kaart,
+  };
+}
+
+/**
+ * De uitkomst van de motor als tijdas met vectoren op naam (kleine letters).
+ * @param {{data?: {name: string, values: ArrayLike<number|{real: number}>}[]}} resultaat
+ * @returns {{tijd: number[], vectoren: Record<string, number[]>}}
+ */
+export function leesUitkomst(resultaat) {
+  /** @type {Record<string, number[]>} */
+  const vectoren = {};
+  for (const d of resultaat?.data || []) {
+    vectoren[String(d.name).toLowerCase()] = Array.from(d.values, (v) => (typeof v === "number" ? v : Number(/** @type {any} */ (v)?.real ?? 0)));
+  }
+  const tijd = vectoren.time || [];
+  delete vectoren.time;
+  return { tijd, vectoren };
+}
+
+/**
+ * De uitkomst op een gelijkmatige tijdas van `stap` seconden (de motor rekent met wisselende,
+ * soms heel kleine stappen: een knipperlicht van drie seconden geeft ruim honderdduizend punten).
+ * Per stap de laatste waarde op of vóór dat tijdstip.
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} uitkomst
+ * @param {number} stap
+ * @param {number} [duur] standaard tot het laatste tijdstip
+ * @returns {{tijd: number[], vectoren: Record<string, number[]>}}
+ */
+export function opVasteStap(uitkomst, stap, duur) {
+  const eind = duur ?? uitkomst.tijd[uitkomst.tijd.length - 1] ?? 0;
+  const n = Math.max(1, Math.round(eind / stap) + 1);
+  const tijd = Array.from({ length: n }, (_, i) => i * stap);
+  const index = [];
+  let j = 0;
+  for (const t of tijd) {
+    while (j + 1 < uitkomst.tijd.length && uitkomst.tijd[j + 1] <= t) j++;
+    index.push(j);
+  }
+  /** @type {Record<string, number[]>} */
+  const vectoren = {};
+  for (const [naam, w] of Object.entries(uitkomst.vectoren)) vectoren[naam] = index.map((i) => w[i] ?? 0);
+  return { tijd, vectoren };
+}
+
+/**
+ * Hoe fel elk zichtbaar onderdeel op elk tijdstip is: 0 (uit) tot 1 (vol), naar de stroom erdoor.
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} uitkomst
+ * @param {{id: string, vector: string}[]} zichtbaar
+ * @param {{volStroom?: number}} [opties] de stroom waarbij een led vol brandt (standaard 5 mA)
+ * @returns {Record<string, number[]>} element-id → sterkte per tijdstip
+ */
+export function sterkteVan(uitkomst, zichtbaar, { volStroom = 5e-3 } = {}) {
+  /** @type {Record<string, number[]>} */
+  const uit = {};
+  for (const z of zichtbaar) {
+    const stroom = uitkomst.vectoren[z.vector.toLowerCase()];
+    if (stroom) uit[z.id] = stroom.map((i) => Math.max(0, Math.min(1, i / volStroom)));
+  }
+  return uit;
+}
+
+/**
+ * De index van het laatste tijdstip op of vóór `t` (de tijdas is oplopend, niet gelijkmatig).
+ * @param {number[]} tijd
+ * @param {number} t
+ */
+export function indexOpTijd(tijd, t) {
+  let lo = 0, hi = tijd.length - 1;
+  if (hi < 0 || t <= tijd[0]) return 0;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (tijd[mid] <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}

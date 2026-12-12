@@ -17,7 +17,8 @@
  * het canvas: je bewerkt het proces in Modelleren. Het token staat daar alleen
  * als je "ook op het modeldiagram" aanzet (Mark 14-11); het model verandert nooit.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSimulatieSubject, SubjectKeuze } from "../simulatieSubject.jsx";
 import { IconSimulatie } from "../icons";
 import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
@@ -1171,15 +1172,36 @@ function Inspector() {
   );
 }
 
+/**
+ * Het subject van de simulatie (13-12): een proces, zoals het was, of een schakeling. Bij
+ * "schakeling" komen Sidebar, Main en Inspector uit simulatieSchakeling.jsx, pas geladen als
+ * iemand dat kiest; de proces-kant hierboven blijft ongemoeid. De keuze staat boven de zijbalk.
+ */
+const schakeling = (deel) => lazy(() => import("./simulatieSchakeling.jsx").then((m) => ({ default: m[deel] })));
+const SCHAKELING = { Sidebar: schakeling("Sidebar"), Main: schakeling("Main"), Inspector: schakeling("Inspector") };
+const wissel = (deel, Proces) =>
+  function Gewisseld(props) {
+    const subject = useSimulatieSubject((s) => s.subject);
+    const Deel = subject === "schakeling" ? SCHAKELING[deel] : Proces;
+    return (
+      <>
+        {deel === "Sidebar" && <SubjectKeuze />}
+        <Suspense fallback={null}>
+          <Deel {...props} />
+        </Suspense>
+      </>
+    );
+  };
+
 export default {
   id: "simulatie",
   label: "Simulatie",
   icon: <IconSimulatie />,
   groep: "modelleren",
   status: "preview",
-  Sidebar,
-  Main,
-  Inspector,
+  Sidebar: wissel("Sidebar", Sidebar),
+  Main: wissel("Main", Main),
+  Inspector: wissel("Inspector", Inspector),
   sidebarLabel: "Scenario en bronnen",
   inspectorLabel: "Objecten",
 };

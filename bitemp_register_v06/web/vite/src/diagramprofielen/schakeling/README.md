@@ -105,6 +105,21 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   symbool dat hier getekend is nummert anders (transistor 1=B 2=C 3=E, led 1=A 2=K). Nog niet:
   het omzetten van SPI- of I2C-berichten naar die spanningen (wacht op de berichten uit de
   firmware), en chips van één project (bv. de SSI2140: die hoort in de bibliotheek van dat project).
+- **Zichtbare simulatie** (1.27.0; activiteit *Simulatie* → *Schakeling*). Kies een schema en een
+  duur en druk op *Simuleer*: de schakeling wordt in de tijd doorgerekend en elke **led licht op**
+  in de tekening, naar de stroom erdoor (vol vanaf 5 mA), met een tijdbalk en afspelen; rechts de
+  leds en de spanningen op het gekozen tijdstip. Onder de motorkap:
+  - `simulatie/transient.js` (puur): de netlijst uit `naarSpice` met een bron op elk voedingsnet
+    waarvan de naam een spanning noemt (`+9V`, `-12V`, `+3V3`), `.tran` en de stroom door elke
+    led; de uitkomst op een vaste tijdstap; de sterkte per led.
+  - `simulatie/spiceMotor.js` en `spiceWorker.js`: ngspice als WASM (pakket `eecircuit-engine`,
+    MIT) in een Web Worker. Het pakket is 20 MB en wordt pas geladen bij de eerste run; alleen
+    het scherm (`studio/activities/simulatieSchakeling.jsx`) importeert het, dus het komt niet
+    in de bundel van de render-service.
+  - De motor leest alleen ASCII: de netlijst gaat zonder streepjes en µ naar de worker.
+  Nog niet: stimuli in de tijd (een schakelaar, een potmeter), andere zichtbare onderdelen dan
+  de led, een scenario als bron, en het bewaren van een run. Plan: *Simulatie van software en
+  hardware* §5.9.
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
   krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`
   (`binnenkantVoorOnderdeel`); een oude kale id wordt bij *Bijwerken* omgezet. De Studio opent dat

@@ -7,6 +7,14 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Een schakeling simuleren, zichtbaar op het schema** (13-12, Mark; Schakeling 1.27.0). In de
+  activiteit *Simulatie* kies je boven de zijbalk *Proces* of *Schakeling*. Bij een schakeling
+  kies je een schema en een duur; na *Simuleer* lichten de leds op in de tekening, met een
+  tijdbalk en afspelen, en staan rechts de spanningen op het gekozen tijdstip. Het rekenen doet
+  ngspice in de browser (pakket `eecircuit-engine`, 20 MB, pas geladen bij de eerste run).
+  Probeer het met de astabiele multivibrator uit het voorbeeldproject Schematics.
+
 ### Hersteld
 - **Schakeling: transistor en led goed om in de SPICE-netlijst** (13-12; profiel 1.26.2). Bij een
   onderdeel dat in Omnium getekend is (niet uit KiCad) stonden collector en basis verwisseld en

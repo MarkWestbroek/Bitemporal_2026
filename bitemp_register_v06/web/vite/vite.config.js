@@ -149,6 +149,10 @@ function studio05Map(sub) {
 }
 
 export default defineConfig({
+  // ngspice als WASM (20 MB, alleen in een Web Worker, pas geladen bij het simuleren van een
+  // schakeling): niet vooraf bundelen. Anders ontdekt de dev-server het pakket bij de eerste run
+  // en herlaadt hij de pagina, waardoor de run verdwijnt.
+  optimizeDeps: { exclude: ["eecircuit-engine"] },
   plugins: [react(), normalizeBuildLineEndings(), versieBestand(), studio05Map("profielen"), studio05Map("vormen"), studio05Map("iconen")],
   base: "/viz/react/",
   define: {
