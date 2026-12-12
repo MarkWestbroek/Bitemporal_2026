@@ -3000,6 +3000,13 @@ eigenschappen erbij:
 - **Soort dependency** (`data.soort`): use (leeg, zoals vóór 3.1.0), bind, instantiate, call, create,
   import, trace. Het label op de lijn volgt de soort.
 
+**Component & deployment 1.1.0: poortsoort, klok en pin (12-12).** Stap 2 van het plan *C++ als UML* (gat 7).
+Een poort heeft `soort` (signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c; `poortGroep`) en `klok`;
+een artifact heeft de pin `repo`, `versie` en `pad`. `operatiesVan` van het profiel laat een component in een
+sequence zijn poorten (niet de uitgaande) en daarna zijn operaties aanbieden als bericht: de levenslijn die
+instantie is van een component, kiest zo een poort (doordrillen, simulatieplan). De soort is nog niet zichtbaar
+op het diagram.
+
 ## Het M3 als gegevens (2026-11-16)
 
 Stap 1 van het plan *M3 en projectmetamodel als modellen in Omnium* (docs/plans/2026-11-15;

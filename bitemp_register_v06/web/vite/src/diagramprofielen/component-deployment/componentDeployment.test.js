@@ -79,3 +79,47 @@ test("elk profiel heeft notitie + notitie-lijn (EA tekent overal Notes)", () => 
   assert.deepEqual(et(dt, "notitielijn").bron.elementTypes, ["notitie"]);
   assert.ok(et(dt, "notitielijn").doel.elementTypes.includes("device"));
 });
+
+// ── 1.1.0 (12-12, plan "C++ als UML" gat 7) ─────────────────────────────────────────────────
+import { POORTSOORTEN, poortGroep, operatiesVan } from "./descriptor.js";
+
+test("1.1.0: poort heeft soort (signaal/bericht) en klok; artifact heeft een pin", () => {
+  const dt = genormaliseerd();
+  const poort = et(dt, "poort");
+  const soort = poort.properties.find((p) => p.key === "soort");
+  assert.equal(soort.datatype, "keuze");
+  assert.deepEqual(soort.opties.map((o) => o.waarde), ["", "audio", "cv", "gate", "trigger", "midi", "spi", "i2c"]);
+  assert.ok(poort.properties.some((p) => p.key === "klok"));
+  const artifact = et(dt, "artifact");
+  for (const k of ["bestandsnaam", "repo", "versie", "pad"]) assert.ok(artifact.properties.some((p) => p.key === k), k);
+  // deploymentspec erft de pin mee van artifact
+  assert.ok(et(dt, "deploymentspec").properties.some((p) => p.key === "versie"));
+  assert.equal(componentDeploymentDiagramType.versie, "1.1.0");
+});
+
+test("1.1.0: poortGroep", () => {
+  assert.equal(poortGroep("gate"), "signaal");
+  assert.equal(poortGroep("trigger"), "signaal");
+  assert.equal(poortGroep("i2c"), "bericht");
+  assert.equal(poortGroep(""), null);
+  assert.equal(poortGroep("onbekend"), null);
+  assert.equal(POORTSOORTEN[0].waarde, "");
+});
+
+test("1.1.0: een component biedt zijn poorten aan als berichten (niet de uitgaande), dan zijn operaties", () => {
+  const comp = { id: "c1", elementType: "component", naam: "Ahdsr" };
+  const elements = {
+    c1: comp,
+    p1: { id: "p1", elementType: "poort", naam: "gate", data: { randVan: "c1", richting: "in", soort: "gate" } },
+    p2: { id: "p2", elementType: "poort", naam: "cv_out", data: { randVan: "c1", richting: "uit", soort: "cv" } },
+    p3: { id: "p3", elementType: "poort", naam: "trig", data: { randVan: "c1", soort: "trigger" } },
+    p4: { id: "p4", elementType: "poort", naam: "elders", data: { randVan: "c2", richting: "in" } },
+  };
+  const ops = operatiesVan(comp, elements);
+  assert.deepEqual(ops.map((o) => o.naam), ["gate", "trig"]);
+  assert.equal(ops[0].soort, "gate");
+  assert.equal(ops[0].id, "c1:poort:p1");
+  const iface = { id: "i1", elementType: "interface", compartimenten: [{ compartmentType: "operaties", velden: [{ naam: "render(n: int)", typeLabel: "void" }] }] };
+  assert.deepEqual(operatiesVan(iface, {}), [{ id: "i1:op:0", naam: "render(n: int)", retour: "void" }]);
+  assert.deepEqual(operatiesVan(null, elements), []);
+});

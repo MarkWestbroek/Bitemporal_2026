@@ -203,9 +203,38 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 | Stap | Wat | Waar |
 |---|---|---|
 | 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml. **Gedaan 12-12: puur-uml 3.1.0** (zie STUDIO.md). Afwijkend van §3: statisch, abstract en query vroegen drie nieuwe waarden in de M3-opsomming `Betekenis`, omdat de motor ze tekent (onderstreept, cursief, `{query}`). Het gestippelde vakje van een template staat nog open (motorwerk); de naam toont `Naam<T>` | puur-uml, `umlEigenschappen.js` |
-| 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort | component & deployment, sequence |
+| 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort. **Gedaan 12-12: component & deployment 1.1.0** (zie §6.1) | component & deployment, sequence |
 | 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py` | repo modeller, `syntax/` + `lezers/` |
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls) | repo modeller, `herkenners/` + `catalogus/` |
 | 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol | repo modeller, `bouwers/` |
 | 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
 | 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |
+
+### 6.1 Stap 2: wat er nu is (12-12)
+
+Component & deployment 1.1.0:
+
+- **Poort:** `soort` (keuze; signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c) en `klok`
+  (vrije tekst: "44,1 kHz / 128", "1 kHz", "bij bericht"). `poortGroep(soort)` geeft signaal of bericht.
+- **Artifact:** naast `bestandsnaam` de pin `repo`, `versie` (commit of tag) en `pad`. Deployment
+  specification erft ze mee.
+- **Doordrillen:** een component biedt in een sequence zijn poorten aan als berichten (niet de
+  uitgaande), daarna zijn operaties (`operatiesVan`). Een levenslijn die instantie is van een
+  component, kiest zo een poort als bericht.
+- Nog niet: de soort is niet zichtbaar op het diagram (alleen in de inspector).
+
+Wat de WASM-kant van MusicBrain nu doet (FW-WASM, 12-12), en wat dat voor het model betekent:
+
+- **Klok per module, niet per poort.** Op de hardware zijn er twee: het audioblok (128 samples op
+  44,1 kHz) en een CV-tick van 1 kHz. In wasm heeft elke module een eigen rate en blokgrootte
+  (`mmb_native_rate`, `mmb_block`; sommige instelbaar); MIDI is event-gedreven. Het model zet de klok
+  per poort; de lezer vult hem uit de module. Dat is fijner dan de code, en mag.
+- **Geen versie per wasm.** Geen manifest of hash; de pin is de git-commit van het bestand, of de
+  firmware-tag. De editor haalt in de praktijk "wat er op de server staat". Een hash van het bestand
+  zou de lezer zelf moeten berekenen.
+- **Trigger bestaat in het ABI niet** (drie soorten: audio, cv, gate; de wrapper doet zelf
+  flankdetectie). Het model is fijner; de lezer haalt trigger uit de catalogus of de poortnaam.
+- **Berichten:** `bericht_in`/`berichten_uit` met tijdstempel (simulatieplan §5.2) bestaan niet en zijn
+  niet gepland. Er is een optionele export voor één MIDI-bericht zonder tijdstempel (geldt vanaf het
+  volgende blok), en exports voor telemetrie en sampledata. SPI- en I2C-frames komen in het ABI niet
+  voor. Voor de simulatie is dat een open punt voor M2-ELECTRONICA en MusicBrain.

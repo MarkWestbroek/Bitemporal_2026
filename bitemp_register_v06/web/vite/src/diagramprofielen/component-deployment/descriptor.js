@@ -49,6 +49,49 @@ export const fieldTypes = [
   },
 ];
 
+/**
+ * Soorten poort (1.1.0, 12-12): twee groepen. Signaal = een waarde in de tijd (gate is een niveau
+ * waarvan de duur telt, trigger een puls waarvan alleen de flank telt); bericht = een gebeurtenis
+ * met inhoud. De groep staat in het label (keuzelijsten kennen geen kopjes) en in `poortGroep`.
+ */
+export const POORTSOORTEN = [
+  { waarde: "", label: "(geen soort)" },
+  { waarde: "audio", label: "signaal · audio" },
+  { waarde: "cv", label: "signaal · cv" },
+  { waarde: "gate", label: "signaal · gate" },
+  { waarde: "trigger", label: "signaal · trigger" },
+  { waarde: "midi", label: "bericht · midi" },
+  { waarde: "spi", label: "bericht · spi" },
+  { waarde: "i2c", label: "bericht · i2c" },
+];
+
+/** "signaal", "bericht" of null, voor een poortsoort. */
+export function poortGroep(soort) {
+  const optie = POORTSOORTEN.find((o) => o.waarde && o.waarde === soort);
+  return optie ? optie.label.split(" · ")[0] : null;
+}
+
+/**
+ * OperatieResolver (1.1.0, gat 7, "doordrillen"): wat een component in een sequence aanbiedt als
+ * bericht. Een levenslijn die instantie is van een component krijgt zo zijn poorten (behalve die
+ * naar buiten gaan) en zijn operaties als keuze, net zoals een klasse haar operaties aanbiedt.
+ * @param {any} element
+ * @param {Record<string, any>} [elements]
+ * @returns {{id: string, naam: string, retour: string|null, soort?: string|null}[]}
+ */
+export function operatiesVan(element, elements = {}) {
+  if (!element) return [];
+  const poorten = Object.values(elements || {})
+    .filter((p) => p?.elementType === "poort" && p?.data?.randVan === element.id && p.naam && p.data?.richting !== "uit")
+    .sort((a, b) => String(a.naam).localeCompare(String(b.naam)))
+    .map((p) => ({ id: `${element.id}:poort:${p.id}`, naam: p.naam, retour: null, soort: p.data?.soort || null }));
+  const comp = (element.compartimenten || []).find((c) => c?.compartmentType === "operaties");
+  const operaties = (comp?.velden || [])
+    .filter((v) => v?.naam)
+    .map((v, i) => ({ id: `${element.id}:op:${i}`, naam: v.naam, retour: v.typeLabel || null }));
+  return [...poorten, ...operaties];
+}
+
 /** Wat op/in een node gedeployd kan worden. */
 const DEPLOYBAAR = ["artifact", "deploymentspec", "component"];
 /** Containers met lidmaatschap. */
@@ -117,6 +160,11 @@ export const elementTypes = [
           { waarde: "uit", label: "uit" },
         ],
       },
+      // 1.1.0 (12-12, plan "C++ als UML" gat 7, afgestemd met M2-ELECTRONICA): wat er over de poort
+      // gaat en in welk tempo. Een signaal is een waarde in de tijd, een bericht een gebeurtenis;
+      // op een berichtpoort zit de grens naar het chipmodel (simulatieplan §5.1/§5.2).
+      { key: "soort", label: "soort", datatype: "keuze", opties: POORTSOORTEN },
+      { key: "klok", label: "klok", datatype: "string", placeholder: "bijv. 44,1 kHz / 128, 1 kHz, bij bericht" },
     ],
   },
   {
@@ -128,7 +176,15 @@ export const elementTypes = [
     stereotype: "«artifact»",
     icoon: "cd-artifact",
     kleur: "#fef3c7",
-    properties: [{ key: "bestandsnaam", label: "bestandsnaam", datatype: "string" }],
+    properties: [
+      { key: "bestandsnaam", label: "bestandsnaam", datatype: "string" },
+      // 1.1.0 (12-12, gat 7): de pin — waar het artifact vandaan komt, zoals het pinnen bij
+      // gebruikte projecten. Een wasm-module die een component «manifest»eert, wijst zo naar
+      // precies één gebouwde versie.
+      { key: "repo", label: "repo", datatype: "string", placeholder: "bijv. github.com/org/firmware" },
+      { key: "versie", label: "versie (commit of tag)", datatype: "string", placeholder: "bijv. 3f2a9c1 of v1.4.0" },
+      { key: "pad", label: "pad in de repo", datatype: "string", placeholder: "bijv. public/wasm/vcf.wasm" },
+    ],
   },
   {
     id: "deploymentspec",
@@ -338,6 +394,9 @@ export const elementTypes = [
 export const componentDeploymentDiagramType = {
   id: COMPONENT_DEPLOYMENT_ID,
   label: "Component & deployment",
+  // 1.1.0 (12-12, plan "C++ als UML" gat 7): poort met soort en klok, artifact met pin (repo,
+  // versie, pad); een component biedt zijn poorten in een sequence aan als berichten.
+  versie: "1.1.0",
   // Vóór 2026-10-12 stond de beschrijving onder "toelichting" (en uit EA onder
   // "notes"); bij het laden migreert die naar data.beschrijving (M3).
   oudeBeschrijvingSleutels: ["toelichting", "notes"],
