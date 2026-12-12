@@ -238,3 +238,15 @@ Wat de WASM-kant van MusicBrain nu doet (FW-WASM, 12-12), en wat dat voor het mo
   niet gepland. Er is een optionele export voor één MIDI-bericht zonder tijdstempel (geldt vanaf het
   volgende blok), en exports voor telemetrie en sampledata. SPI- en I2C-frames komen in het ABI niet
   voor. Voor de simulatie is dat een open punt voor M2-ELECTRONICA en MusicBrain.
+
+**Besluit Mark (12-12, via M2-ELECTRONICA; simulatieplan §5.1 en §8 open vraag 5):** MusicBrain breidt het
+WASM-ABI uit met **uitgaande SPI- en I2C-frames per blok**: per blok een lijst frames (bus, chip-select of
+adres, bytes), gevoed door de virtuele SPI-bus van de host-HAL. Het chipmodel blijft in de bibliotheek
+(profiel Schakeling). Tot die uitbreiding er is, loopt de keten alleen tot en met de software. Van het
+bestaande ABI neemt Omnium over:
+
+- **De klok hoort bij de component; de poort erft hem.** Nu staat `klok` alleen op de poort; een
+  `klok` op de component, met de poort als uitzondering, is nog te bouwen.
+- **De pin is de git-commit** van het bestand.
+- **Trigger blijft een soort in het model**; MusicBrain gebruikt hem niet.
+- **MIDI in zonder tijdstempel**, geldig vanaf het volgende blok, is goed genoeg.
