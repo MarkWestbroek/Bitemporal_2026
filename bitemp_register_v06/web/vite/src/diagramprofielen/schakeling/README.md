@@ -100,7 +100,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   nagerekend; het is gedrag op hoofdlijnen. Een model in de definitie gaat altijd voor. Sinds
   1.26.1 schakelen de multiplexer en de comparator met een gestuurde geleiding (een SW-schakelaar
   stond in een AC-analyse niet aan), en krijgt elke netlijst `.options rshunt=1e12`: een open
-  ingang breekt het werkpunt dan niet. Nog niet:
+  ingang breekt het werkpunt dan niet. Sinds 1.26.2 volgen de ingebouwde modellen voor transistor,
+  diode en led de **naam** van het pootje (B, C, E; A, K) en pas daarna het nummer van KiCad: een
+  symbool dat hier getekend is nummert anders (transistor 1=B 2=C 3=E, led 1=A 2=K). Nog niet:
   het omzetten van SPI- of I2C-berichten naar die spanningen (wacht op de berichten uit de
   firmware), en chips van één project (bv. de SSI2140: die hoort in de bibliotheek van dat project).
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan

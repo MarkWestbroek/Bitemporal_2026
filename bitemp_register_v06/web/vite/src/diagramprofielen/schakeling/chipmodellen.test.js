@@ -131,3 +131,19 @@ test("pootjesBijPinnen gebruikt elk pootje hooguit één keer", () => {
   assert.equal(bij.get("s0"), ps[0]);
   assert.equal(bij.has("dubbel"), false);
 });
+
+test("ingebouwde modellen volgen de naam van het pootje (B C E, A K), niet alleen het nummer", () => {
+  // Een symbool dat in Omnium getekend is: transistor 1=B 2=C 3=E, led 1=A 2=K (KiCad nummert anders).
+  const E = model([
+    ["T1", "transistor", "BC547", {}, { 1: ["B", "BASIS"], 2: ["C", "COL"], 3: ["E", "GND"] }],
+    ["D1", "led", "rood", {}, { 1: ["A", "PLUS"], 2: ["K", "COL"] }],
+    // Zonder herkenbare namen gelden de nummers van KiCad (1=C 2=B 3=E; 1=K 2=A).
+    ["T2", "transistor", "BC547", {}, { 1: ["1", "COL"], 2: ["2", "BASIS"], 3: ["3", "GND"] }],
+    ["D2", "diode", "1N4148", {}, { 1: ["1", "COL"], 2: ["2", "PLUS"] }],
+  ], ["GND", "BASIS", "COL", "PLUS"]);
+  const { tekst } = naarSpice(E);
+  assert.match(tekst, /^QT1 COL BASIS 0 QNPN$/m);
+  assert.match(tekst, /^DD1 PLUS COL DSTANDAARD$/m);
+  assert.match(tekst, /^QT2 COL BASIS 0 QNPN$/m);
+  assert.match(tekst, /^DD2 PLUS COL DSTANDAARD$/m);
+});
