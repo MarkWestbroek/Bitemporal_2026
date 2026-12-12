@@ -656,11 +656,19 @@
        "description": "sha256 over de inhoud (een model: over de JCS-vorm; een bestand: over het bestand zelf). Een ander bestand onder hetzelfde versienummer geeft een andere hash en dus een ander modeldeel."
       },
       {
-       "naam": "bron",
+       "naam": "onderwerp",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "De stabiele sleutel van het ding waarvan dit een stand is: de uuid van het diagram of element in het project; voor een extern component de repo met het pad; voor een invoerbestand de naam. Alle standen van hetzelfde ding hebben hetzelfde onderwerp; daarop vergelijk je twee runs."
+      },
+      {
+       "naam": "herkomst",
        "goType": "*string",
        "type": "string",
        "datatype": "KorteTekst",
-       "description": "Waar het vandaan komt: project met diagram of element (uuid); voor code de repo met commit; voor een artefact de naam."
+       "description": "Leesbare toelichting bij het onderwerp: de projectnaam, voor code de commit waaruit het gebouwd is."
       },
       {
        "naam": "versienummer",

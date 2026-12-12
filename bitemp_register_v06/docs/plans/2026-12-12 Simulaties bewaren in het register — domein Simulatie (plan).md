@@ -89,9 +89,16 @@ Waar de run op draaide, het **subject**, moet dus per run vastliggen. Dat is de 
 | rol | enum `scenario`, `cm`, `proces`, `beslissingen`, `edienst`, `schakeling`, `onderdeeldefinitie`, `firmware`, `invoer` | |
 | naam | tekst | |
 | hash | tekst | sha256 over de inhoud (modellen: over JCS, `transformatie/jcs.js`, net als bij de inrichtingsartefacten). De hash **is** de identiteit van deze stand |
-| bron | tekst | Waar het vandaan komt: project + diagram of element (uuid); voor code de repo + commit; voor een artefact (WASM) de naam + versie |
+| onderwerp | tekst (verplicht) | De **stabiele sleutel** van het ding waarvan dit een stand is: de uuid van het diagram of element in het project; voor een extern component de repo met het pad; voor een invoerbestand de naam. Alle standen van hetzelfde ding hebben hetzelfde onderwerp |
+| herkomst | tekst | Leesbare toelichting: de projectnaam, voor code de commit waaruit het gebouwd is |
 | versie | tekst | Voor een model: de projectversie als de run op een vastgelegde versie draaide; leeg = de werkstand van dat moment. Voor een **extern component** (bv. C++ als WASM) **verplicht**: het versienummer van het component |
 | inhoud | bestand (optioneel) | Een momentopname van deze stand, bewaard in de bucket onder zijn hash |
+
+**Geen relatie tussen modeldelen** (besluit Mark 12-12). Wat in één run bij elkaar hoort, legt
+de run vast (*draaide op*, met per modeldeel zijn rol); hoe de delen inhoudelijk samenhangen
+staat in het model zelf en gaat mee in de momentopname. Twee standen van hetzelfde ding vind
+je op hun gelijke **onderwerp**; de volgorde volgt uit de runs. Een relatie *volgt op* zou
+niet altijd kloppen: je kunt terug naar een oudere stand.
 
 **Besluit Mark 12-12: een modeldeel is gedeeld, niet van één run, met een momentopname.** Een stand
 met dezelfde hash wordt één keer vastgelegd; runs verwijzen ernaar (Run *draaide op*
@@ -259,10 +266,10 @@ erg.
   overleeft de compactie, gaat mee in export en git, en werkt ook voor een project dat alleen
   lokaal staat. Aandachtspunten: *gewijzigd* geeft ruis in git-diffs en kan bij een merge
   botsen (de nieuwste wint); een element uit een gebruikt project houdt zijn eigen stempels.
-- **Wie de Stempel bouwt** (buiten dit plan): M3-MOF werkt het projectmetamodel uit, BACKEND
-  ontwerpt het stempelen op de server, OMNIUM-UI bouwt daarna het Studio-deel (stempelen,
-  inspector, exporteren zonder bewerkers). Dit plan hangt er niet van af: zonder Stempel is
-  er alleen nog geen filter op auteur.
+- **De Stempel bestaat** (buiten dit plan gebouwd; melding OMNIUM-UI 12-12): het Studio-deel
+  staat op main (merge af370c1e) en de inspector toont *aangemaakt* en *gewijzigd*. Op een
+  gedeeld project werkt het pas na de volgende uitrol van api en Studio samen. Dit plan hangt
+  er niet van af: zonder Stempel is er alleen geen filter op auteur.
 - ***Uitgevoerd door* blijft een eigen veld op de run.** De `Registratie` in het register
   heeft een tijdstip en een bron, maar geen gebruiker (`model/model_plumbing.go`); komt die er
   via het stempelen op de server wel, dan kan het veld vervallen.
