@@ -25,8 +25,9 @@ repo (plan).md`, `2026-12-09 Elektronische schakeling als M2 — profiel en KiCa
 | 5 | **Kleine use cases als kapstok voor testscenario's.** Bv. *Kies patch* en *Speel en bedien patch*; de laatste met twee parallelle stromen (noten en controls). Hoe die bediend worden, laat de use case open; een scenario vult het concreet in. |
 | 6 | Niet realtime, maar ook geen uren rekenen. |
 | 7 | **Tijd in een scenario is relatief** (12-12): "de gebruiker verhoogt de filterfrequentie met 100 Hz, na 10 keer stopt hij". Een test van een sequentie kan de opgetelde tijd tonen. |
-| 8 | **Een simulatie wordt bewaard in het register** (12-12): als simulatie in een eigen tabel; bestanden (audio, sporen) via S3, dat kan het register al. |
+| 8 | **Een simulatie wordt bewaard in het register** (12-12): als simulatie in een eigen domein `simulatie` (EYODF: canoniek M1-model, codegen, rebuild); bestanden (audio, sporen) via S3, dat kan het register al. Uitgewerkt in `2026-12-12 Simulaties bewaren in het register — domein Simulatie (plan).md`. |
 | 9 | **Gedragsmodellen die we voor een MusicBrain-module maken, horen in de MusicBrain-bibliotheek** (12-12), niet in de basisbibliotheek. |
+| 10 | **Invoer als preconditie in het scenario** (12-12): "op de ingang staat ruis", "dit audiobestand speelt 3× af". Houdt de testopstelling schoon; een oscillator als onderdeel blijft mogelijk. Uitgewerkt in `2026-12-12 Simulaties bewaren in het register — domein Simulatie (plan).md` §2.5. |
 
 ## 2. Hoe het voelt
 

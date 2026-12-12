@@ -1,0 +1,394 @@
+# Simulaties bewaren in het register — domein Simulatie (plan, 2026-12-12)
+
+**Status:** plan, keuzes van Mark verwerkt (12-12, §6); nog niet gebouwd.
+**Aanleiding:** besluit 8 in
+`2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan).md`
+(een simulatie bewaren in het register, bestanden via S3) en uitgangspunt 11 in
+`2026-11-12 Simulatie van BPMN en DMN met cm-objecten (ontwerp).md` (het formaat
+voorbereiden, nog niet bewaren).
+
+## 1. Waarom en hoe
+
+Een simulatie levert nu alleen iets op zolang de Studio openstaat. De scenario's zijn al
+modelelementen en staan dus in het project. Wat een scenario oplevert, de **run**, gaat
+verloren:
+
+- de BPMN-, cm- en DMN-simulatie maakt met `web/vite/src/simulatie/formaat.js` een
+  M1-set, een scenario en een run als losse JSON, maar bewaart die niet;
+- de Schakeling exporteert sinds 1.25.0 een SPICE-netlijst (`.cir`). Een run is er nog
+  niet; die komt met stap 6 van het plan van 11-12.
+
+Mark wil runs in het register bewaren, **eat your own dogfood**: Omnium breidt zichzelf uit met
+Omnium. We maken een canoniek M1-model in een eigen domein, genereren de code (CODEGEN §6)
+en bouwen de backend opnieuw. Zo komen er vanzelf tabellen, een API en GraphQL bij, met
+bitemporele registratie zoals overal.
+
+**Eigen domein `simulatie`.** Het hoort niet bij Inrichten of een ander bestaand domein: runs
+van BPMN, Schakeling en straks de hele keten (MIDI → firmware → hardware → audio) komen
+hier samen.
+
+## 2. Het model (voorstel)
+
+Vier objecttypen. Een run is een feit over een berekening, een soort log: hij wordt eenmaal
+geregistreerd en is in principe altijd goed. De materiële tijd is het moment van rekenen.
+Wanneer je toch corrigeert, ongedaan maakt of afvoert: §2.6.
+
+### 2.1 Run
+
+Eén keer rekenen aan één scenario.
+
+| Gegeven | Type | Toelichting |
+|---|---|---|
+| soort | enum `bpmn-dmn`, `schakeling`, `keten` | Welke motor(en) |
+| deel van | relatie → Run (optioneel) | De overkoepelende run waar deze run een deelrun van is (§2.6) |
+| project | tekst (projectId) | Het Studio-project waarin het scenario staat |
+| projectversie | tekst (optioneel) | De vastgelegde versie van het project, als de run daarop draaide. Tijdens het testen is die er meestal niet; dan ligt het subject vast in de modeldelen (§2.2) |
+| scenario | tekst (uuid) | Het scenario-element in dat project |
+| scenarionaam | tekst | Om te lezen zonder het project te openen |
+| uitgevoerd door | relatie → Gebruiker (domein `beheer`) | Wie de run deed. Informatie, geeft geen rechten (§4a). Een registratie legt dat zelf niet vast, daarom een eigen veld, zoals melder bij een Melding |
+| motor | tekst | Bv. `simulatie-kern 0.1`, `ngspice 45`, `Circuit Studio` |
+| artefacten | tekst, meervoudig | Gebruikte artefacten op versie, bv. het WASM-bestand van de MusicBrain-firmware |
+| gestart | tijdstip | Wanneer het rekenen begon |
+| duur | getal (s) | Rekentijd |
+| simulatietijd | getal (s) | Opgetelde relatieve tijd van het scenario (besluit 7 van 11-12) |
+| einde | enum `zakelijke-uitkomst`, `uitzondering`, `vastgelopen`, `afgebroken` | De drie soorten einde uit het BPMN-ontwerp (§2.2), plus `afgebroken` voor een gebruiker die stopt |
+| vastgezet | ja/nee | De opruimtaak slaat een vastgezette run over (§6, besluit 3) |
+| verwachtingen | samengesteld, meervoudig | Per verwachting uit het scenario: tekst, gehaald ja/nee, gemeten waarde |
+| eindtoestand | JSON | `simulatie.stand()`; voor SPICE de meetwaarden |
+| invoer | samengesteld, meervoudig | De invoer die gebruikt is (§2.5), met de hash van een invoerbestand |
+
+### 2.2 Modeldeel: het subject van een run
+
+Het scenario blijft gelijk terwijl alles eronder verandert: je test een functie droog, vindt
+een fout, past het schema, het model of de code aan en draait hetzelfde scenario nog eens.
+Waar de run op draaide, het **subject**, moet dus per run vastliggen. Dat is de M1-set uit
+`formaat.js` (`beschrijfM1Set`): per model, schema of stuk code één **modeldeel**.
+
+| Gegeven | Type | Toelichting |
+|---|---|---|
+| rol | enum `scenario`, `cm`, `proces`, `beslissingen`, `edienst`, `schakeling`, `onderdeeldefinitie`, `firmware`, `invoer` | |
+| naam | tekst | |
+| hash | tekst | sha256 over de inhoud (modellen: over JCS, `transformatie/jcs.js`, net als bij de inrichtingsartefacten). De hash **is** de identiteit van deze stand |
+| bron | tekst | Waar het vandaan komt: project + diagram of element (uuid); voor code de repo + commit; voor een artefact (WASM) de naam + versie |
+| versie | tekst | Voor een model: de projectversie als de run op een vastgelegde versie draaide; leeg = de werkstand van dat moment. Voor een **extern component** (bv. C++ als WASM) **verplicht**: het versienummer van het component |
+| inhoud | bestand (optioneel) | Een momentopname van deze stand, bewaard in de bucket onder zijn hash |
+
+**Besluit Mark 12-12: een modeldeel is gedeeld, niet van één run, met een momentopname.** Een stand
+met dezelfde hash wordt één keer vastgelegd; runs verwijzen ernaar (Run *draaide op*
+Modeldeel, veel-op-veel). Dat geeft drie dingen:
+
+1. **Zien wat er veranderd is.** Twee runs van hetzelfde scenario vergelijken = hun
+   modeldelen vergelijken (`verschilM1Set`): "zelfde scenario, schakeling gewijzigd,
+   firmware gelijk; verwachting 2 nu wel gehaald". Het scenario is zelf ook een modeldeel
+   (rol `scenario`), zodat ook een gewijzigd scenario zichtbaar wordt.
+2. **Terug kunnen naar hoe het was.** Alleen een hash zegt *dat* iets veranderd is, niet
+   *wat het was*. Tijdens het testen leg je niet bij elke wijziging een projectversie vast.
+   Daarom de momentopname: bij het bewaren van een run gaat van elk modeldeel waarvan de
+   hash nog niet bekend is de inhoud mee. Ongewijzigde delen kosten niets extra; een
+   reeks van tien runs met één gewijzigd schema bewaart dat schema tien keer niet, maar de
+   twee standen elk één keer.
+3. **Runs groeperen op subject.** Runs met dezelfde set hashes draaiden op hetzelfde
+   subject. Bij een scenario toont de Studio dan: stand A (runs 1–3), stand B (runs 4–5),
+   met per overgang wat er wijzigde.
+
+Per soort subject:
+
+| Subject | Hoe de stand vastligt |
+|---|---|
+| Model of schema in het project (ook het hardwareschema) | Hash + momentopname van het diagram of de modelset; de projectversie erbij als die er is |
+| Onderdeeldefinities uit een gebruikt project (bibliotheek) | De vastgezette versie van het gebruikte project + hash |
+| Extern component (code, bv. de firmware in C++) | Versienummer van het component (verplicht) + hash over het WASM-bestand + de commit waaruit het gebouwd is. De hash gaat over het bestand zelf, niet over het versienummer: een ander bestand onder hetzelfde nummer geeft een andere hash en dus een ander modeldeel. **Het WASM-bestand wordt als momentopname bewaard** (besluit Mark 12-12), zodat de hele stand op elk moment te herleiden en opnieuw te draaien is. De broncode blijft in de repo |
+| Invoerbestand (audio, MIDI) | Hash + het bestand (§2.5) |
+
+De opruimtaak (§6) ruimt een momentopname pas op als geen bewaarde run er meer naar
+verwijst.
+
+### 2.3 Stap
+
+Een regel uit het log van een run, voor runs met een kort log. Hoort bij precies één run.
+
+| Gegeven | Type | Toelichting |
+|---|---|---|
+| volgnummer | geheel getal | |
+| tijd | getal (s) | Relatief, vanaf de start van het scenario |
+| plek | tekst | Element-id in het model (BPMN-taak, onderdeel, bericht in het sequentiediagram) |
+| mutaties | JSON | De mutaties van deze stap (BPMN-ontwerp §3.1) |
+
+Het BPMN-ontwerp (§3.4) laat een stap al lijken op een registratie en een mutatie op een
+wijziging; dat blijft zo. **Een lang log gaat niet in Stap maar als bestand** (`log.jsonl`);
+de grens is een keuze bij het bouwen (voorstel: meer dan 1000 stappen = bestand).
+
+### 2.4 Bestand
+
+Wat een run oplevert en niet in een tabel past. Hoort bij precies één run.
+
+| Gegeven | Type | Toelichting |
+|---|---|---|
+| soort | enum `invoer`, `netlijst`, `golfvorm`, `audio`, `log`, `afbeelding`, `overig` | `invoer` = een audio- of MIDI-bestand dat de run in ging (§2.5); verder `.cir`, `.raw`/`.csv`, `.wav`, `.jsonl`, `.png`/`.svg` |
+| naam | tekst | |
+| hash | tekst | sha256 van de inhoud |
+| grootte | geheel getal | bytes |
+| inhoud | bestand in de eigen bucket `simulatie` | Zie §3 |
+
+### 2.5 Invoer: precondities in het scenario
+
+Tot nu toe is het model de enige invoer. Een testopstelling wordt schoner als de invoer
+**in het scenario** staat in plaats van als extra onderdeel in de schakeling: een
+**preconditie** van de use case of het scenario (besluit Mark 12-12). Bijvoorbeeld:
+
+- "op de ingang staat witte ruis, −20 dBFS";
+- "op de ingang staat een sinus van 1 kHz, 1 V";
+- "dit audiobestand speelt af, 3× / herhaald";
+- "dit MIDI-bestand speelt af".
+
+Een oscillator of ruisgenerator als onderdeel blijft mogelijk; dat is dan een keuze van de
+ontwerper, niet van de test.
+
+Een preconditie heeft: **plek** (het element waarop ze aangrijpt: een net, poort of
+subschakelingpoort in de Schakeling, een bericht of lifeline in het sequentiediagram),
+**soort** (sinus, blok, ruis wit/roze, constante spanning, audiobestand, MIDI-bestand) en de
+gegevens per soort (frequentie en niveau; of het bestand met aantal keer / herhalen).
+
+Waar het leeft:
+
+| Niveau | Wat |
+|---|---|
+| M2 | Het scenario-profiel (simulatiemodel) krijgt het elementtype *preconditie* met deze velden; een audio- of MIDI-bestand is een verwijzing naar een bestand (§3) |
+| M1 | De precondities van een concreet scenario, in het project |
+| SPICE | Een bron op het net: `V… SIN(…)`, ruis als PWL met vast zaadje, een audiobestand als PWL-bestand (ngspice `filesource` of PWL uit de samples) |
+| M0 | De run legt vast welke invoer gebruikt is (§2.1 *invoer*), het bestand met hash als Bestand van soort `invoer` |
+
+Ruis krijgt een **zaadje** in het scenario (zoals de vulwijze bij BPMN), zodat dezelfde run
+dezelfde ruis geeft en twee runs te vergelijken zijn.
+
+### 2.6 Corrigeren, ongedaan maken, afvoeren en opnieuw draaien
+
+Besluit Mark 12-12. Een run is een log van een berekening en dus in principe altijd goed.
+De drie soorten registratie van het register (REG, COR, ONG) en het afvoeren krijgen bij
+runs deze betekenis:
+
+| Wat | Wanneer | Voorbeeld |
+|---|---|---|
+| **Corrigeren** (COR) | De run is verkeerd weggeschreven | Een fout in de simulatorcode schreef een verkeerde eindtoestand of verkeerde stappen weg; de berekening zelf liep wel |
+| **Ongedaan maken** (ONG) | De registratie had niet mogen gebeuren | De code schreef een run weg die helemaal niet gelopen heeft, of die niet bewaard had mogen worden |
+| **Afvoeren** (einde geldigheid) | Een deel van een grote run moet over | Een grote simulatie bestaat uit deelruns. Het meeste ging goed, een stukje moet over: je voert die deelrun af en draait dat deel opnieuw (*rerun*). De overkoepelende run blijft geldig, de oude deelrun niet meer |
+
+Een hele run afvoeren heeft weinig zin; afvoeren is er voor deelruns. Daarom heeft een run
+een optionele relatie **deel van** naar een overkoepelende run (§2.1). Een rerun is een nieuwe
+deelrun onder dezelfde ouder; de Studio toont per deel de geldige deelrun, en de afgevoerde
+in de geschiedenis.
+
+## 3. Bestanden: aansluiten op wat er is
+
+Het register kan al bestanden aan (`handlers/bestanden_handlers.go`, domein `ide-bestanden`):
+tot 1 MB inline in de database, groter in MinIO (S3), via `POST /api/bestanden/upload` en
+`GET /api/bestanden/:id/download`. Besluit Mark 12-12: **Bestand** krijgt een eigen
+bestandsveld met hetzelfde mechanisme, in **een eigen bucket** `simulatie` (niet via
+`IdeBestand`). Zo zijn simulatiebestanden apart te beheren en op te ruimen.
+
+## 4. Hoe de Studio het gebruikt
+
+1. Na een run vraagt de Studio "bewaren?". Met de standaard *fire and forget* (BPMN-ontwerp
+   §3.4) verandert er niets aan hoe je nu werkt.
+2. Bewaren = één registratie: de run met zijn modeldelen, stappen en bestanden.
+3. Bij een scenario toont de Studio de bewaarde runs: datum, einde, gehaalde verwachtingen,
+   en of het model sindsdien is veranderd (hashes).
+4. Een run opnieuw bekijken: het log afspelen (terugspoelen werkt al op het log), de
+   golfvorm tonen, de audio afspelen.
+5. Twee runs naast elkaar: welke verwachtingen verschillen er, welke modeldelen zijn anders.
+
+Hoe de registratiesoorten op runs werken staat in §2.6.
+
+## 4a. Wie mag wat
+
+Besluit Mark 12-12: **rechten op het project geven rechten op zijn scenario's, en dus op
+hun runs.** Er is nog geen uitgebreide autorisatie op register of project; dat is nu niet
+erg.
+
+- De projectrechten staan in dezelfde database (`studio_project_toegang`, regels in
+  `handlers/studio_project_toegang.go`: beheerder en eigenaar beheren, verder lezen of
+  schrijven per gebruiker of iedereen). Een run verwijst naar zijn project, dus dezelfde
+  regel is op runs toe te passen.
+- **Lezen** op het project = runs zien; **schrijven** = runs bewaren.
+- **Geen aparte route, maar een policy op het domein** (Mark 12-12): de generieke
+  registerroutes en GraphQL blijven werken; de toegang op beleid (PxP) past de rechten van
+  het project toe. Zie §4b voor hoe en wat er nog voor nodig is.
+- **Wie de run uitvoerde geeft geen rechten** (besluit Mark 12-12). Simuleren is een
+  groepsinspanning en een run starten is op een knop drukken; *uitgevoerd door* (§2.1) is
+  informatie. **Corrigeren, ongedaan maken en afvoeren mag iedereen met schrijfrecht op het
+  project.**
+- **De auteur van een scenario is wie het maakte** (besluit Mark 12-12, doorgegeven door
+  OMNIUM-UI). Er komt **geen eigen veld *auteur*** in het scenario-profiel. In plaats daarvan
+  krijgt elk element, diagram, map en kruisverband in het projectmetamodel twee optionele
+  velden, *aangemaakt* en *gewijzigd*, beide van het datatype **Stempel**:
+
+  | Veld | Betekenis |
+  |---|---|
+  | door | het account dat schreef; op een gedeeld project vult de server dit in |
+  | namens | voor wie een serviceaccount werkte |
+  | via | het werktuig, bv. "assistent · DeepSeek Flash" of "Claude Code (MCP)" |
+  | tijdstip | wanneer |
+
+  Alleen inhoudelijke handelingen tellen; schuiven, kleur en automatische afleidingen niet.
+  De auteur van een scenario is dus *aangemaakt.door* (scenario A is van Jan, B van Petra).
+  Elkaars scenario's zien en gebruiken mag; de auteur is informatie en een filter ("mijn
+  scenario's"), geen slot.
+- **Waarom niet uit het logboek.** `studio_project_ops` legt per bewerking wel gebruiker, tijd
+  en soort vast, maar is een synchronisatiemiddel, geen archief: de compactie draait sinds
+  07-10 en verwijdert bewerkingen zodra het log 200 voorbij de snapshot staat. De Stempel
+  overleeft de compactie, gaat mee in export en git, en werkt ook voor een project dat alleen
+  lokaal staat. Aandachtspunten: *gewijzigd* geeft ruis in git-diffs en kan bij een merge
+  botsen (de nieuwste wint); een element uit een gebruikt project houdt zijn eigen stempels.
+- **Wie de Stempel bouwt** (buiten dit plan): M3-MOF werkt het projectmetamodel uit, BACKEND
+  ontwerpt het stempelen op de server, OMNIUM-UI bouwt daarna het Studio-deel (stempelen,
+  inspector, exporteren zonder bewerkers). Dit plan hangt er niet van af: zonder Stempel is
+  er alleen nog geen filter op auteur.
+- ***Uitgevoerd door* blijft een eigen veld op de run.** De `Registratie` in het register
+  heeft een tijdstip en een bron, maar geen gebruiker (`model/model_plumbing.go`); komt die er
+  via het stempelen op de server wel, dan kan het veld vervallen.
+
+## 4b. De policy: projectrecht als kenmerk van de aanvrager
+
+Antwoord BACKEND (12-12; kosten zijn schattingen, niets gebouwd of gemeten):
+
+**Vorm van de regel.** Geen opzoeking per object (een PIP-vraag "Bestaat" in de bundel;
+daar is nog geen PIP voor, de PDP geeft dan "onbepaald" en dat wordt geweigerd), maar de
+projectrechten vooraf als **kenmerk van de aanvrager**: *leesprojecten*, *schrijfprojecten*
+en *beheerprojecten* (namen van ODRL: een kenmerknaam is in Toegangsspraak één samengesteld
+woord; bundel en opzoeking gebruiken dezelfde naam). Dat zijn lijsten met
+projectId's uit `studio_project_toegang` plus eigenaarschap, per verzoek opgezocht en kort
+gecachet (zoals `GebruikerStand` in `middleware/gebruiker_stand.go`). De regel luidt dan:
+
+> lezen van Run als `Run.project` een van de leesprojecten van de aanvrager is
+
+Dat past bij het besluit van 07-11 over het residu: in fase 1 gaan scalaire vergelijkingen
+en "is een van" naar SQL (`project IN (…)`), "Bestaat" niet. Modeldeel, Stap en Bestand
+volgen hun run met een EXISTS-keten door de relaties.
+
+**Wat er nog niet is:**
+
+| | Wat | Schatting |
+|---|---|---|
+| a | Branch `feat/toegang-verzoekzijde` (residu → SQL, beslissen vóór de database, reikwijdte per bundel) mergen en de hele suite draaien; vermoedelijk conflicten in dynql | 1–2 dagen |
+| b | De kenmerken lees-, schrijf- en beheerprojecten van de aanvrager (opzoeking + cache) | ½ dag |
+| c | Schrijfpad: een vooraf-toets in de registratie-engine (403 als `Run.project` niet in de schrijfprojecten; corrigeren, ongedaan maken en afvoeren met dezelfde toets). Minimaal voor dit domein; het algemene fase 2 is veel groter | 1 dag |
+| e | `TOEGANG_BUNDEL` per instantie aanzetten (uitrolbesluit) plus een E2E-test | — |
+
+Samen ongeveer 4 dagen (het taalstuk dat BACKEND eerst als d noemde is niet nodig, zie
+§4c). **Reikwijdte is nodig:** zonder reikwijdte geldt "standaard:
+weigeren" voor alle typen en zit de rest van het register ook dicht (gemeten 23-11).
+Projecten die met iedereen gedeeld zijn maken de lijst groot; die vragen een eigen kenmerk
+of regel (uit te zoeken).
+
+**Tussenstap** als het eerder nodig is: dezelfde kenmerken (b) met een vaste toets in code
+op het domein `simulatie`, zoals `IsBeheerdomein` meldingen afschermt, maar met een filter
+in plaats van "alleen beheerder". Ook dan geen aparte route. Later gaat de toets naar de
+bundel. Voor het lijstfilter blijft (a) het aanknopingspunt, dus (a) staat hoe dan ook
+vooraan.
+
+**Te beslissen door Mark:** of `feat/toegang-verzoekzijde` gemerged wordt en of
+`TOEGANG_BUNDEL` aan gaat. BACKEND begint niet zonder dat woord.
+
+## 4c. De regel in Toegangsspraak
+
+Antwoord ODRL (12-12), uitgeprobeerd met de parser, de bundel, de ODRL-export en de PDP op
+`feat/toegang-verzoekzijde`; niets gebouwd. **De regel is nu al te schrijven**; wat mist zit
+aan de uitvoerkant.
+
+```
+Beleid "Simulatie volgt het project".
+  Standaard: weigeren.
+
+  Regel "runs zien".
+    Iedereen mag alle gegevens van een run bekijken
+    als het project van de betrokkene een van de leesprojecten van de aanvrager is.
+
+  Regel "runs registreren".
+    Iedereen mag alle gegevens van een run registreren
+    als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
+
+  Regel "run corrigeren".
+    Iedereen mag alle gegevens van een run corrigeren
+    als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
+
+  Regel "run ongedaan maken" en Regel "deelrun afvoeren".
+    (zelfde vorm, met "ongedaan maken" en "afvoeren")
+```
+
+Correctie ODRL (12-12, na reactie van Mark); dit vervangt de eerste versie van dit antwoord.
+De voorwaarde bij corrigeren, ongedaan maken en afvoeren is daarna door Mark vereenvoudigd tot
+schrijfrecht (§4a). ODRL heeft ook die vorm geprobeerd (tekst heen en terug gelijk, bundel
+met `isAnyOf` per regel, ODRL-export en -import zonder verlies). Een gedeeld modeldeel: de
+PDP vergelijkt bij meer waarden op "ten minste één komt overeen", dus de zin betekent al
+"als je één van zijn runs mag zien" (in de code gelezen, niet gedraaid). Niet geprobeerd:
+de schrijfhandelingen in de API, want die dwingt alleen bekijken af.
+
+- **"een van"**: "… een van de leesprojecten van de aanvrager is". ODRL heeft de taal
+  daarvoor uitgebreid: na *is een van* mag naast een opsomming tussen haakjes ook één
+  gegeven met meer waarden staan. In ODRL `odrl:isAnyOf` met
+  `odrl:rightOperandReference ts:aanvrager.leesprojecten`; het lijstfilter wordt
+  `project IN (…)`. De PDP voert het uit (getest).
+- **De handelingen volgen het register** (§2.6): *registreren* (vervangt *opvoeren*; vraagt
+  schrijfrecht op het project), *corrigeren*, *ongedaan maken* (nieuw in de taal, twee
+  woorden; in ODRL `ts:ongedaanMaken`) en *afvoeren* (voor een deelrun).
+- Het beleid parseert; bundel en ODRL geven geen meldingen, ODRL heen en terug is gelijk.
+- De uitbreiding van de taal staat in worktree `Bitemporal_2026_tstaal`, branch
+  `feat/ts-een-van-ongedaan-maken` (ongecommit, wacht op Mark).
+- Modeldeel, Stap en Bestand: "als het project van de run van de betrokkene een van de
+  leesprojecten van de aanvrager is" (pad `run.project`). De reikwijdte wordt vanzelf Run,
+  Modeldeel, Stap en Bestand; de rest van het register blijft open.
+- **PDP-proef:** Jan met leesprojecten p1, p2 en beheer op p2 leest runs van p1, niet van
+  p3; anoniem of zonder projecten: geweigerd. Eigen run afvoeren: ja; die van een ander in
+  p1: nee; in p2 (beheert hij): ja. Residu voor de lijst: `Run.project in [p1 p2]` als
+  WHERE, dus telling en paginering kloppen.
+- **ODRL-export** zonder verlies: elke voorwaarde wordt een `odrl:Constraint` met
+  `odrl:rightOperandReference ts:aanvrager.leesprojecten`. De verwijzing naar de projectrechten zit in de
+  betekenis van de profielterm, ingevuld door de runtime; een constraint die zelf door een
+  ander register navigeert kent ODRL niet. (De variant "als er een leesrecht op het project
+  is" wordt een PIP-vraag *bestaat*, die de PDP nog weigert.)
+- **Eigenaar = voorwaarde, geen partij:** "wie deze run uitvoerde" hangt af van het object.
+
+**Nog te regelen:**
+
+| | Wat | Wie |
+|---|---|---|
+| 1 | ~~Wie mag corrigeren, ongedaan maken en afvoeren~~ Besluit Mark 12-12: iedereen met schrijfrecht op het project. De regels voor corrigeren, ongedaan maken en afvoeren krijgen dus dezelfde voorwaarde als registreren (schrijfprojecten); de voorwaarde op *uitgevoerd door* vervalt, en daarmee ook punt 2 | ODRL |
+| 2 | **Uitgevoerd door = id of naam.** Als relatie naar Gebruiker staat er waarschijnlijk een id in het record; dan klopt "de gebruikersnaam van de aanvrager" niet. Of de aanvrager krijgt een kenmerk met dezelfde sleutel (bv. gebruikerId), of de zin loopt door de relatie (vraagt een relatiesprong in het residu) | BACKEND |
+| 3 | Schrijven wordt nog niet afgedwongen (de PEP toetst alleen bekijken): §4b c | BACKEND |
+| 4 | De PDP onthoudt beslissingen per subjectprofiel; met projectlijsten krijgt elke gebruiker een eigen profiel en loopt de cache (maxSubschemas) sneller vol | BACKEND |
+| 5 | Projecten gedeeld met iedereen (`*`): in de lijst, of een apart kenmerk | BACKEND |
+| 6 | De bundel compileren met de veldindex van het domein `simulatie` (anders relatieve paden) | ODRL / BACKEND |
+| 7 | De relatiesprong in het residu voor Modeldeel, Stap en Bestand (EXISTS-keten) is niet getest. Wordt een modeldeel gedeeld tussen runs (§2.2), dan mag je het zien als je één van zijn runs mag zien | BACKEND |
+
+## 5. Stappen
+
+| Stap | Wat | Wie |
+|---|---|---|
+| 1 | Dit model als canoniek M1-model in Studio tekenen (EYODF), domein `simulatie` | Mark of BACKEND |
+| 1a | Scenario-profiel: elementtype *preconditie* en veld *bewaarbeleid* (M2); de auteur komt uit de Stempel (§4a) | OMNIUM-UI / simulatie |
+| 2 | Codegen (`--mode additive --domein simulatie --prefix simulatie`) en backend-rebuild | BACKEND |
+| 2a | Toegang via policy (§4b: a–c, e; §4c 2–5, 7); bucket `simulatie`; opruimtaak volgens het bewaarbeleid (§6) | BACKEND |
+| 2b | De bundel met de regel van §4c, gecompileerd met de veldindex van `simulatie` | ODRL |
+| 3 | `formaat.js` uitbreiden: een run als registratie aanbieden aan de API | OMNIUM-UI / simulatie |
+| 4 | De BPMN-simulatie: knop "bewaren" en de lijst runs bij een scenario | OMNIUM-UI / simulatie |
+| 5 | De Schakeling: precondities als bron in de netlijst; een SPICE-run bewaren, met netlijst, golfvorm en audio als bestand | M2-ELECTRONICA (na stap 6 van het plan van 11-12) |
+| 6 | Ketenruns: één run met modeldelen uit meerdere talen en de firmware als artefact | Na stap 6 van het plan van 11-12 |
+
+## 6. Besluiten van Mark (12-12)
+
+1. **Wie mag runs zien:** rechten op het project gelden voor zijn scenario's en runs (§4a),
+   als policy op het domein, niet via een aparte route (§4b).
+2. **Bestand:** een eigen bestandsveld met **een eigen bucket** voor simulaties, niet via
+   `IdeBestand`. Het mechanisme (klein inline, groot in MinIO) blijft hetzelfde als bij de
+   bestaande bestanden.
+3. **Bewaartermijn:** een opruimtaak ruimt oude runs op. Het beleid stel je **niet bij elke
+   run** in, maar één keer, tussen scenario en run: als instelling bij het scenario, met de
+   instelling van het project als standaard. Voorstel voor de keuzes: *alles bewaren*,
+   *laatste n runs*, *runs ouder dan n dagen weg*. Een run die je wilt houden zet je
+   **vast** (een vinkje op de run); de opruimtaak slaat die over.
+4. **Eén domein voor alle projecten.** Een run moet over profielen heen kunnen: in het
+   uiterste geval van een BPMN-proces via C++ tot SPICE. Voor MusicBrain is BPMN minder van
+   toepassing, maar in het klassieke UML-voorbeeld van de geldautomaat (ATM, jaren negentig)
+   loop je van het bedrijfsproces naar de ATM-applicatie naar de elektronica van de machine.
+   Eén run, met modeldelen uit drie talen (§2.2): de M1-set kent daarom elke rol, en een
+   run verwijst naar één scenario, niet naar één taal.
