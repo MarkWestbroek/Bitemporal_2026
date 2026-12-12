@@ -49,17 +49,19 @@ export function metVerwijstNaar(properties, type) {
 
 /**
  * Maak van een opgeslagen waarde het object; een kale string is een diagram in
- * het eigen profiel.
+ * het eigen profiel. Een verwijzing naar een diagram in een **gebruikt project** (plan
+ * "2026-12-10 Gebruikte projecten", 12-12) heeft ook `projectId`; die blijft staan. Zonder
+ * `projectId` is het hetzelfde project als het element.
  * @param {unknown} waarde
  * @param {string|null} [eigenProfielId]
- * @returns {{profielId: string|null, diagramId: string}|null}
+ * @returns {{projectId?: string, profielId: string|null, diagramId: string}|null}
  */
 export function normaliseerVerwijzing(waarde, eigenProfielId = null) {
   if (!waarde) return null;
   if (typeof waarde === "string") return { profielId: eigenProfielId, diagramId: waarde };
   if (typeof waarde === "object" && /** @type {any} */ (waarde).diagramId) {
     const w = /** @type {any} */ (waarde);
-    return { profielId: w.profielId || eigenProfielId, diagramId: w.diagramId };
+    return { ...(w.projectId ? { projectId: w.projectId } : {}), profielId: w.profielId || eigenProfielId, diagramId: w.diagramId };
   }
   return null;
 }

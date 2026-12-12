@@ -188,15 +188,31 @@ function DiagramVerwijzingEditor({ regel, waarde, onChange, context }) {
   const groepen = context?.alleDiagrammen?.length
     ? context.alleDiagrammen
     : [{ profielId: eigen, label: "", diagrams: Object.values(context?.diagrams || {}).map((d) => ({ id: d.id, naam: d.naam })) }];
-  const huidig = typeof waarde === "object" && waarde ? { profielId: waarde.profielId || eigen, diagramId: waarde.diagramId } : waarde ? { profielId: eigen, diagramId: waarde } : null;
-  const sleutel = (p, d) => `${p || ""}::${d}`;
-  const gekozen = huidig ? sleutel(huidig.profielId, huidig.diagramId) : "";
-  const bestaat = !huidig || groepen.some((g) => (g.profielId || null) === (huidig.profielId || null) && g.diagrams.some((d) => d.id === huidig.diagramId));
+  // Een groep of waarde met `projectId` is een diagram in een gebruikt project (12-12).
+  const huidig =
+    typeof waarde === "object" && waarde
+      ? { projectId: waarde.projectId || null, profielId: waarde.profielId || eigen, diagramId: waarde.diagramId }
+      : waarde
+        ? { projectId: null, profielId: eigen, diagramId: waarde }
+        : null;
+  const sleutel = (proj, p, d) => `${proj ? `@${proj}::` : ""}${p || ""}::${d}`;
+  const gekozen = huidig ? sleutel(huidig.projectId, huidig.profielId, huidig.diagramId) : "";
+  const bestaat =
+    !huidig ||
+    groepen.some((g) => (g.projectId || null) === huidig.projectId && (g.profielId || null) === (huidig.profielId || null) && g.diagrams.some((d) => d.id === huidig.diagramId));
   const kies = (v) => {
     if (!v) return onChange(null);
-    const [p, ...rest] = v.split("::");
-    const d = rest.join("::");
+    let projectId = null;
+    let rest = v;
+    if (rest.startsWith("@")) {
+      const i = rest.indexOf("::");
+      projectId = rest.slice(1, i);
+      rest = rest.slice(i + 2);
+    }
+    const [p, ...deel] = rest.split("::");
+    const d = deel.join("::");
     const profielId = p || eigen;
+    if (projectId) return onChange({ projectId, profielId, diagramId: d });
     // Gedragsverwijzing in het eigen profiel: kale id (achterwaarts); anders het object.
     onChange(regel.key !== "verwijstNaar" && profielId === eigen ? d : { profielId, diagramId: d });
   };
@@ -205,7 +221,7 @@ function DiagramVerwijzingEditor({ regel, waarde, onChange, context }) {
   const kandidaten = useMemo(
     () => [
       ...(huidig && !bestaat ? [{ waarde: gekozen, label: `(verwijderd diagram: ${huidig.diagramId})`, groep: "" }] : []),
-      ...groepen.flatMap((g) => g.diagrams.map((d) => ({ waarde: sleutel(g.profielId, d.id), label: d.naam || d.id, groep: groepen.length > 1 || g.label ? g.label || g.profielId : "" }))),
+      ...groepen.flatMap((g) => g.diagrams.map((d) => ({ waarde: sleutel(g.projectId, g.profielId, d.id), label: d.naam || d.id, groep: groepen.length > 1 || g.label ? g.label || g.profielId : "" }))),
     ],
     [groepen, gekozen, bestaat]
   );

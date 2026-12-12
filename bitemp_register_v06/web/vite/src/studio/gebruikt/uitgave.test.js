@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { standUitWerkbestand, uitgaveIndex, standUitIndex, indexAlsLijst, metElementen, nogOpTeHalen, indexVerschil, nieuwsteVersie, nieuwereVersie, regelVoorVersie, verwijzingenNaar, INDEX_FORMAAT } from "./gebruiktProject.js";
-import { useGebruikteProjecten, laadGepind, vraagElementen, synchroniseerGebruikt, standVanGebruikt } from "./gebruikteProjectenStore.js";
+import { useGebruikteProjecten, laadGepind, vraagElementen, synchroniseerGebruikt, standVanGebruikt, laadVolledig } from "./gebruikteProjectenStore.js";
 
 const werkbestand = {
   formaat: "studio-project",
@@ -112,4 +112,32 @@ test("verwijzingen van het werkproject naar een gebruikt project vinden", () => 
     { elements: { a: { id: "a", data: { definitie: { projectId: "bib", profielId: "schakeling05", elementId: "def_555" } } }, r: { id: "r", source: "a", target: "@bib::schakeling05::def_741" } }, diagrams: { d: { nodes: [{ elementId: "@bib::schakeling05::def_741" }, { elementId: "@ander::x::y" }] } } },
   ];
   assert.deepEqual([...verwijzingenNaar("bib", standen)].sort(), ["schakeling05::def_555", "schakeling05::def_741"]);
+});
+
+test("laadVolledig: een gepinde versie in zijn geheel, voor de inhoud van een diagram (12-12)", async () => {
+  useGebruikteProjecten.getState().leeg();
+  const regel = { id: "bib", naam: "Bibliotheek", lijn: "bib", versie: "1.0.0" };
+  await laadGepind(regel, { modelIndex: async () => index });
+  // Uit de index: het diagram alleen bij naam.
+  assert.deepEqual(standVanGebruikt("bib").profielen.schakeling05.diagrams.d1.nodes, []);
+  const inhoud = structuredClone(werkbestand);
+  inhoud.profielen.schakeling05.diagrams.d1.nodes = [{ elementId: "def_555", position: { x: 10, y: 20 } }];
+  let verzoeken = 0;
+  const api = { modelUitgave: async (lijn, versie) => { verzoeken += 1; assert.equal(`${lijn}@${versie}`, "bib@1.0.0"); return { versie, inhoud: JSON.stringify(inhoud), index }; } };
+  const [a, b] = await Promise.all([laadVolledig("bib", api), laadVolledig("bib", api)]);
+  assert.equal(verzoeken, 1, "één verzoek tegelijk");
+  assert.equal(a, b);
+  const p = useGebruikteProjecten.getState().projecten.bib;
+  assert.equal(p.volledig, true);
+  assert.equal(p.stand.project.id, "bib");
+  assert.equal(p.stand.profielen.schakeling05.diagrams.d1.nodes.length, 1);
+  assert.equal(p.stand.profielen.schakeling05.elements.def_555.data.groot.length, 50, "alle elementen erbij");
+  await laadVolledig("bib", api);
+  assert.equal(verzoeken, 1, "al volledig: geen nieuw verzoek");
+  // Een fout blijft bij het project staan; het project blijft geladen (met de index).
+  useGebruikteProjecten.getState().leeg();
+  await laadGepind(regel, { modelIndex: async () => index });
+  assert.equal(await laadVolledig("bib", { modelUitgave: async () => ({ versie: "1.0.0" }) }), null);
+  assert.match(useGebruikteProjecten.getState().projecten.bib.fout, /^Uitgave niet op te halen/);
+  assert.equal(useGebruikteProjecten.getState().projecten.bib.status, "geladen");
 });

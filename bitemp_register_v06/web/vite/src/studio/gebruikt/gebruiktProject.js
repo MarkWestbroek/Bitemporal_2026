@@ -320,6 +320,27 @@ export function nieuwereVersie(regel, versies) {
   return n && vergelijkVersie(n, regel.versie) > 0 ? n : null;
 }
 
+/**
+ * De diagrammen van een gebruikt project per taal, voor de keuzelijst van een diagramverwijzing
+ * (12-12): `[{projectId, profielId, label, diagrams: [{id, naam}]}]`, alleen talen met diagrammen,
+ * op naam gesorteerd. `taalLabel` geeft de naam van een taal.
+ * @param {GebruikteStand|null|undefined} stand
+ * @param {(profielId: string) => string} [taalLabel]
+ */
+export function diagrammenVanStand(stand, taalLabel = (pid) => pid) {
+  if (!stand?.project?.id) return [];
+  return Object.entries(stand.profielen || {})
+    .map(([profielId, p]) => ({
+      projectId: stand.project.id,
+      profielId,
+      label: `${stand.project.naam || stand.project.id} · ${taalLabel(profielId)}`,
+      diagrams: Object.values(p?.diagrams || {})
+        .map((d) => ({ id: d.id, naam: d.naam || d.id }))
+        .sort((a, b) => String(a.naam).localeCompare(String(b.naam))),
+    }))
+    .filter((g) => g.diagrams.length);
+}
+
 /** De verwijzingen van het werkproject naar een gebruikt project: "<profielId>::<id>". */
 export function verwijzingenNaar(projectId, standen = []) {
   const uit = new Set();

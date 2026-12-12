@@ -450,3 +450,27 @@ Gebouwd tegen de koppeling van §16, op Marks woord (11-12: "1 eenvoudig, 2 a").
 - Tests: `studio_centraal_model_test.go` (index, sleutel, vastgelegd recht; uitbrengen, lezen,
   toegang, verwijderen, onderhoud, hoofdproject). Hele suite groen op de bekende
   `TestEaImportPakkettenLezerMetNode` na.
+
+## 19. Een diagram uit een gebruikt project bekijken (gebouwd 12-12)
+
+Vraag van M2-ELECTRONICA, met akkoord van Mark: de binnenkant van een onderdeeldefinitie in de
+bibliotheek (`data.gedragDiagramId`) was niet te zien. Een diagram van een gebruikt project openen
+kon niet, de keuzelijst van een diagramverwijzing kende alleen het werkproject, en een
+diagramverwijzing over projecten heen bestond niet.
+
+- **Diagramverwijzing over projecten heen:** `{projectId, profielId, diagramId}`, naar het
+  voorbeeld van de elementverwijzing. Zonder `projectId` wijst hij binnen het project van het
+  element; een kale id blijft een diagram in de eigen taal.
+- **Alleen-lezen bekijken, niet bewerken:** het diagram opent in een venster, getekend met de ene
+  tekenaar (`diagramSvg`), niet op het canvas. Bewerken in een tweede project blijft fase 6.
+  Klikken op een element met een doorklik opent die (binnen het gebruikte project), ← gaat terug;
+  een doorklik naar het werkproject opent daar een tab.
+- **Vastgezette versie:** de index heeft de diagrammen alleen bij naam. Wie er een opent, laat de
+  Studio eenmaal de hele uitgave ophalen (`GET /api/studio/centraal/model/:lijn/:versie`, bestond
+  al sinds api 0.43.0); daarna heeft het project de volledige stand. Geen serverwijziging.
+- **Waar het opent:** de sectie *Gebruikte projecten*, ↗ naast een diagramverwijzing, de knop in de
+  inspector van een gebruikt element, en dubbelklik op een element met zo'n doorklik.
+- **Daarna (M2-ELECTRONICA):** `binnenkantVoorOnderdeel` en *Bijwerken uit de bibliotheek* nemen de
+  binnenkant over als verwijzing met `projectId` als de definitie uit een gebruikt project komt.
+- Tests: `gebruiktDiagram.test.js`, `uitgave.test.js` (`laadVolledig`), `verwijstNaar.test.js`,
+  e2e `107-studio-gebruikte-projecten` (vierde test).

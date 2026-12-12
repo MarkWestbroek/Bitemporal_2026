@@ -34,6 +34,7 @@ import { useKruisStore } from "./koppelingenActivity.jsx";
 import TransformatiePaneel, { useTransformStore } from "./TransformatiePaneel.jsx";
 import ProjectServerDialoog, { useProjectServerStore } from "./ProjectServerDialoog.jsx";
 import VerschilMetMainDialoog, { useVerschilMetMainStore } from "../takken/VerschilMetMainDialoog.jsx";
+import GebruiktDiagramVenster from "../gebruikt/GebruiktDiagramVenster.jsx";
 import { herkomstRegel, isBranch, projectKop } from "../takken/herkomst.js";
 import { bestaandeBranch, standaardBranchNaam, waaromGeenBranch } from "../takken/branchMaken.js";
 import { koppelStore, zonderVastleggen, rebaseStand, herschikOpVolgorde, structuurNet, STRUCTUUR_OPS, STRUCTUUR_VELDEN, isStil } from "../sync/operaties.js";
@@ -3591,6 +3592,7 @@ function Main() {
       <ProjectServerDialoog />
       <VerschilMetMainDialoog />
       <VersieGraafDialoog />
+      <GebruiktDiagramVenster />
     </div>
   );
 }

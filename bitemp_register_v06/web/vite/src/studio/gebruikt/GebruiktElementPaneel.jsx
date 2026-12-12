@@ -7,6 +7,8 @@ import React from "react";
 import { getProfieltype } from "../profieltypeRegistry.js";
 import { standVan } from "../projectContext.js";
 import { useGebruikteProjecten } from "./gebruikteProjectenStore.js";
+import { openVerwijzing, naamVanVerwijzing } from "../doorklik.js";
+import { normaliseerVerwijzing } from "../../diagramcore/model/verwijstNaar.js";
 
 /**
  * @param {{verwijzing: {projectId: string, profielId: string, elementId: string}, onVanDiagram?: (() => void)|null}} props
@@ -18,6 +20,16 @@ export function GebruiktElementPaneel({ verwijzing, onVanDiagram = null }) {
   const element = stand?.elements?.[verwijzing.elementId] || null;
   const profiel = getProfieltype(verwijzing.profielId);
   const type = (profiel?.descriptor?.elementTypes || []).find((t) => t.id === element?.elementType);
+  // Diagramverwijzingen van het element (een binnenkant, `verwijst naar`; 12-12): zonder
+  // projectId wijzen ze binnen het gebruikte project.
+  const diagramVerwijzingen = (type?.properties || [])
+    .filter((p) => p?.datatype === "diagram-verwijzing" && element?.data?.[p.key])
+    .map((p) => {
+      const v = normaliseerVerwijzing(element.data[p.key], verwijzing.profielId);
+      const verw = v ? { ...v, projectId: v.projectId || verwijzing.projectId } : null;
+      return verw ? { label: p.label || p.key, verw, naam: naamVanVerwijzing(verw) || verw.diagramId } : null;
+    })
+    .filter(Boolean);
   const velden = (element?.compartimenten || []).flatMap((c) => (c.velden || []).map((v) => `${v.naam || ""}${v.type ? ` : ${v.type}` : ""}`)).filter(Boolean);
   const rij = (label, waarde) => (
     <div style={{ display: "flex", gap: 8, fontSize: 12 }}>
@@ -38,6 +50,16 @@ export function GebruiktElementPaneel({ verwijzing, onVanDiagram = null }) {
       {element && rij("type", type?.label || element.elementType)}
       {element?.data?.beschrijving && rij("beschrijving", element.data.beschrijving)}
       {velden.length > 0 && rij("velden", velden.join(", "))}
+      {diagramVerwijzingen.map((d) => (
+        <React.Fragment key={d.label}>
+          {rij(
+            d.label,
+            <button type="button" className="studio-knop" data-testid="gebruikt-open-diagram" title="Bekijk dit diagram (alleen-lezen)" onClick={() => openVerwijzing(d.verw)}>
+              ↗ {d.naam}
+            </button>
+          )}
+        </React.Fragment>
+      ))}
       {onVanDiagram && (
         <button type="button" className="studio-knop" style={{ alignSelf: "flex-start", marginTop: 6 }} data-testid="gebruikt-van-diagram" onClick={onVanDiagram}>
           Haal van dit diagram
