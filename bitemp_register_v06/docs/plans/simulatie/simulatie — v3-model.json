@@ -593,7 +593,16 @@
       "x": 900,
       "y": -120
      },
-     "velden": []
+     "velden": [
+      {
+       "naam": "gebruikersnaam",
+       "goType": "KorteTekst",
+       "type": "string",
+       "datatype": "KorteTekst",
+       "verplicht": true,
+       "description": "Gebruikersnaam van wie de run deed, zodat een lezer van de run de naam ziet zonder de Gebruiker in het beheerdomein te hoeven lezen."
+      }
+     ]
     },
     {
      "naam": "SimulatieRunDraaideOp",
