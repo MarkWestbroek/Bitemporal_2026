@@ -37,7 +37,7 @@ geworden zijn.
 | 8 | (12-11) Gegevens blijven in cm-taal; de M0-store komt erbij. |
 | 9 | (12-11) Het formulier bij een gat is rudimentair, naar het type. Noemt de user task een formulier, dan gebruikt het gat dat formulier. Een form.io-weergave mag, hoeft niet. Zie vraag 9 in §8. |
 | 10 | (12-11) Op elke plek waar gegevens in moeten staat een stub: willekeurig of uit een fixture. De vulwijze is per gat of per run in te stellen, zodat een run zonder stoppen doorloopt. Een bericht naar een pool zonder proces (ketenpartner) is ook een gat met een stub. |
-| 11 | (12-11) Simulaties bewaren op het niveau van een M1-set en een M0-set: niet in de eerste versie, wel het formaat voorbereiden (§3.5). |
+| 11 | (12-11) Simulaties bewaren op het niveau van een M1-set en een M0-set: niet in de eerste versie, wel het formaat voorbereiden (§3.5). Het bewaren zelf: `2026-12-12 Simulaties bewaren in het register — domein Simulatie (plan).md`. |
 | 12 | (12-11, besluit) **CEL is de expressietaal in het model**, ook voor de condities in een proces en de expressies in een beslistabel. JUEL en FEEL zijn uitvoer: een transformatie schrijft ze bij de export naar de engine. Reden: CEL staat al centraal in het cm, in de afgeleide velden en in de GraphQL-resolvers daarvan, en leest natuurlijker zonder `${}`. Zie §3.6. |
 
 Uitgangspunt 12 scherpt 3 en 4 aan: FEEL hoeft de simulatie niet te lezen,
