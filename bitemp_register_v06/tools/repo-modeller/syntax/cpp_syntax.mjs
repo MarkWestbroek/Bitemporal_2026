@@ -139,6 +139,18 @@ function vergelijkingen(lijf, paramNamen) {
     if (p === null) continue;
     uit.push({ parameter: p, waarde: w, regel: regel(b), ontkend: op === "!=" || undefined, gevolg: op === "==" ? gevolg(b) : null });
   }
+  // Een hulpfunctie die de parameter met een tekst vergelijkt: `cvPortIs(portId, "rate")`. Wat die
+  // functie precies accepteert (rate én rate_cv?) weet alleen de catalogus van de codebasis.
+  for (const c of lijf.descendantsOfType("call_expression")) {
+    const f = veld(c, "function")?.text || "";
+    if (/(^|::)(strcmp|strcasecmp)$/.test(f) || /\.compare$/.test(f)) continue;
+    const args = veld(c, "arguments")?.namedChildren || [];
+    const p = args.find((a) => paramNamen.includes(a.text))?.text;
+    const teksten = args.map(str).filter((x) => x !== null);
+    if (!p || !teksten.length) continue;
+    if (c.parent?.type === "binary_expression" && ["==", "!="].includes(veld(c.parent, "operator")?.text)) continue; // al geteld
+    for (const w of teksten) uit.push({ parameter: p, waarde: w, regel: regel(c), functie: kap(f), gevolg: gevolg(c) });
+  }
   return uit;
 }
 

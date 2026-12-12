@@ -1,0 +1,23 @@
+{
+  "uitleg": "Catalogus voor de proefrepo cppmini (test van herkenners/cpp.mjs). Een catalogus is gegevens: welke klassen moduletypen zijn en waar hun poorten en controls staan.",
+  "naam": "cppmini",
+  "taal": "cpp",
+  "moduletypen": [
+    {
+      "naam": "moduletype",
+      "basis": "synth::runtime::Module",
+      "alleenConcreet": true,
+      "typeId": { "attribuut": "kTypeId", "verplicht": true },
+      "poorten": [
+        { "methode": "inputPortKind", "richting": "in", "soortUitGevolg": { "PortKind::Gate": "gate", "PortKind::Cv": "cv", "PortKind::Audio": "audio" } },
+        { "methode": "outputPortKind", "richting": "uit", "soortUitGevolg": { "PortKind::Gate": "gate", "PortKind::Cv": "cv", "PortKind::Audio": "audio" } },
+        { "methode": "writeCvPort", "richting": "in" }
+      ],
+      "soortOpNaam": { "^trig": { "soort": "trigger", "alleenAls": "gate" } },
+      "hulpfuncties": { "isCv": ["{w}", "{w}_cv"] },
+      "controls": [ { "methode": "setControl" } ],
+      "registratie": { "methode": "registerFactory" }
+    }
+  ],
+  "contract": { "bestand": "contract/types.json", "pad": "modules", "typeId": "typeId", "poorten": "ports", "controls": "controls" }
+}

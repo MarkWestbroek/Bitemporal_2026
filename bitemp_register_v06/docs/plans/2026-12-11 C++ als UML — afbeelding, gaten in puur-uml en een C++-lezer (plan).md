@@ -205,7 +205,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 | 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml. **Gedaan 12-12: puur-uml 3.1.0** (zie STUDIO.md). Afwijkend van §3: statisch, abstract en query vroegen drie nieuwe waarden in de M3-opsomming `Betekenis`, omdat de motor ze tekent (onderstreept, cursief, `{query}`). Het gestippelde vakje van een template staat nog open (motorwerk); de naam toont `Naam<T>` | puur-uml, `umlEigenschappen.js` |
 | 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort. **Gedaan 12-12: component & deployment 1.1.0** (zie §6.1) | component & deployment, sequence |
 | 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py`. **Gedaan 12-12** (zie §6.2) | repo modeller, `syntax/` + `lezers/` |
-| 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls) | repo modeller, `herkenners/` + `catalogus/` |
+| 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls). **Gedaan 12-12** (zie §6.3) | repo modeller, `herkenners/` + `catalogus/` |
 | 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol | repo modeller, `bouwers/` |
 | 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
 | 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |
@@ -291,3 +291,28 @@ gebouwd: `ignore-scripts=true`).
   stukken die tree-sitter niet herkent, vooral macro-zware bibliotheekcode en `.c`-bestanden met
   footprintgegevens.
 
+### 6.3 Stap 4: herkenner en catalogus (12-12)
+
+`herkenners/cpp.mjs` in de repo modeller.
+
+- **Algemene regels**, voor elke C++-repo: de rol van een klasse (interface: alleen pure virtuele
+  methoden; datatype: alleen publieke velden; abstract; klasse), verbanden uit de leden (`bevat` bij
+  een waarde, `unique_ptr`, array of vector van een bekende klasse; `verwijstNaar` bij een pointer,
+  verwijzing of `shared_ptr`), en per namespace de vrije functies («utility»).
+- **Catalogus per codebasis** (JSON, met `--catalogus`): een moduletype is een niet-abstracte
+  afstammeling van een basisklasse, met zijn typeId uit een attribuut. Per methode staat erbij of ze
+  poorten (richting; soort uit het gevolg, zoals `PortKind::Cv` → cv) of controls geeft. Een klasse
+  zonder eigen methode erft die van de dichtstbijzijnde voorouder. `soortOpNaam` maakt het model fijner
+  dan de code (trig → trigger); `hulpfuncties` zegt welke namen een hulpfunctie dekt
+  (`cvPortIs(p, "rate")` → rate en rate_cv). Noemt de catalogus een contract, dan worden de verschillen
+  gemeld.
+- **Waar de catalogus staat:** een catalogus met namen uit een besloten codebasis blijft buiten deze
+  publieke repo. Die van MusicBrain staat naast de briefing (`Omnium-musicbrain/repo-modeller/`); in
+  de repo staat alleen die van de proefrepo.
+- **Op MusicBrain:** 121 van de 123 moduletypen uit het contract herkend, met 795 poorten (richting
+  en soort) en 898 controls. Verschillen met het contract: 66 zonder en 36 met de hulpfunctie
+  `cvPortIs` in de catalogus. Wat overblijft zijn vooral genummerde poorten en controls (`in1`..`in16`,
+  `gate_1`..`gate_12`, `vol1`..), die de code met eigen hulpfuncties of letter voor letter ontleedt;
+  een vorm voor genummerde namen in de catalogus is een vervolg. Verder meldt het rapport echte
+  verschillen tussen code en contract (een moduletype dat alleen in de code staat, controls die alleen
+  in de code staan); die staan bij de bevindingen voor MusicBrain.

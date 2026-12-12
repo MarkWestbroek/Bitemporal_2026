@@ -1,0 +1,5 @@
+{ "modules": {
+  "tp_env": { "typeId": "tp_env", "ports": ["gate", "trig", "out"], "controls": ["attack", "release"] },
+  "tp_adsr": { "typeId": "tp_adsr", "ports": ["gate", "out"], "controls": ["attack", "release", "sustain"] },
+  "tp_weg": { "typeId": "tp_weg", "ports": [], "controls": [] }
+} }

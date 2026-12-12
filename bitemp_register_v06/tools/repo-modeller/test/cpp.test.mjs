@@ -51,7 +51,7 @@ test("syntax: klasse met zichtbaarheid, virtual, abstract (= 0), const (query), 
 
 test("syntax: twee declaratoren op één regel, brace-init, #ifdef, geneste struct, template", () => {
   const env = klasse("include/synth/Envelope.h", "Envelope");
-  assert.deepEqual(env.attributen.map((a) => a.naam), ["kTypeId", "lus_", "level_", "rate_"], "lus_ uit #ifdef telt mee; geen naam uit een initializer");
+  assert.deepEqual(env.attributen.map((a) => a.naam), ["kTypeId", "lus_", "level_", "rate_", "bron_"], "lus_ uit #ifdef telt mee; geen naam uit een initializer");
   assert.equal(env.attributen.find((a) => a.naam === "rate_").waarde, "{1.0f}");
   assert.equal(env.binnen[0].naam, "Stap");
   assert.equal(env.binnen[0].zichtbaarheid, "private");
@@ -81,7 +81,7 @@ test("feiten: bronbestanden, includes (relatief en op pad), namespaces, klassen 
   assert.deepEqual(f.vanuit("cppKlasse:synth::runtime::Envelope", "erft").map((v) => v.naar), ["cppKlasse:synth::runtime::Module"]);
   assert.equal(k("cppKlasse:synth::runtime::Module").abstract, true);
   assert.equal(k("cppKlasse:synth::runtime::Envelope::Stap").binnen, "Envelope");
-  assert.deepEqual([k("namespace:synth::runtime").klassen, k("namespace:synth::runtime").bestanden], [4, 3]);
+  assert.deepEqual([k("namespace:synth::runtime").klassen, k("namespace:synth::runtime").bestanden], [6, 3]);
   assert.equal(k("cppKlasse:Punt").aard, "struct", "typedef struct { … } Punt;");
   assert.equal(k("cppKlasse:Punt").soort, "cppKlasse");
   assert.equal(cpp.zoekKlasse("Module", "synth::runtime::sub"), "synth::runtime::Module");
@@ -125,4 +125,55 @@ test("macro's breken niet alles: wat niet te ontleden is telt als fout, de rest 
   await laadParser();
   const r = samenvat("namespace a {\nMMB_EXPORT(class) X : public Y { int z; };\nclass W { public: void f(); };\n}\n");
   assert.ok(r.klassen.some((x) => x.naam === "W"));
+});
+
+// ── herkenner (stap 4) ────────────────────────────────────────────────────────────────────────
+import { herkenCpp, lidType } from "../herkenners/cpp.mjs";
+const CATALOGUS = fileURLToPath(new URL("./fixture/cppmini.catalogus.json", import.meta.url));
+const h = herkenCpp(repo, f, cpp, { catalogi: [CATALOGUS] });
+
+test("herkenner, algemeen: rol van een klasse, compositie en associatie uit de leden, utility", () => {
+  assert.equal(k("cppKlasse:synth::runtime::IKlok").rol, "interface");
+  assert.equal(k("cppKlasse:synth::runtime::Module").rol, "abstract");
+  assert.equal(k("cppKlasse:synth::runtime::Envelope").rol, "klasse");
+  assert.equal(k("cppKlasse:synth::runtime::Envelope::Stap").rol, "datatype");
+  assert.deepEqual(f.vanuit("cppKlasse:synth::runtime::Adsr", "bevat").map((v) => [v.naar, v.naam]), [["cppKlasse:synth::runtime::Buffer", "buf_"]]);
+  assert.deepEqual(f.vanuit("cppKlasse:synth::runtime::Envelope", "verwijstNaar").map((v) => [v.naar, v.naam]), [["cppKlasse:synth::runtime::Module", "bron_"]]);
+  assert.deepEqual(k("namespace:synth::runtime").vrijeFuncties, ["anders", "gelijk", "isCv"]);
+  assert.deepEqual(lidType("const std::unique_ptr<Foo>&"), { naam: "Foo", bezit: false, veel: false });
+  assert.deepEqual(lidType("std::vector<Bar>"), { naam: "Bar", bezit: true, veel: true });
+  assert.deepEqual(lidType("std::shared_ptr<Baz>"), { naam: "Baz", bezit: false, veel: false });
+});
+
+test("herkenner, catalogus: moduletypen (niet het abstracte), typeId, poorten met richting en soort, controls", () => {
+  assert.deepEqual(f.soort("moduletype").map((m) => m.sleutel).sort(), ["tp_adsr", "tp_env"]);
+  const env = k("moduletype:tp_env");
+  assert.equal(env.klasse, "cppKlasse:synth::runtime::Envelope");
+  assert.deepEqual(env.poorten, [
+    { naam: "gate", richting: "in", soort: "gate" },
+    { naam: "trig", richting: "in", soort: "trigger" },
+    { naam: "out", richting: "uit", soort: "cv" },
+    { naam: "rate", richting: "in", soort: null },
+    { naam: "rate_cv", richting: "in", soort: null },
+  ], "gate uit inputPortKind en writeCvPort samengevoegd; trig fijner dan de code; rate via de hulpfunctie");
+  assert.ok(f.meldingen.some((x) => x.lezer === "cpp-catalogus" && /Hulpfunctie anders .* niet in de catalogus/.test(x.tekst)));
+  assert.deepEqual(env.controls, ["attack", "release"], "uit de definitie buiten de klasse");
+  assert.equal(env.registreert, true);
+  assert.deepEqual(k("moduletype:tp_adsr").poorten.map((p) => p.naam), ["gate", "trig", "out", "rate", "rate_cv"], "geërfd van Envelope");
+  assert.equal(k("moduletype:tp_adsr").registreert, false);
+  assert.equal(k("poort:tp_env/in/gate").bron.bestand, "include/synth/Envelope.h");
+  assert.deepEqual(f.vanuit("cppKlasse:synth::runtime::Envelope", "realiseert").map((v) => v.naar), ["moduletype:tp_env"]);
+  assert.equal(f.vanuit("moduletype:tp_env", "heeftControl").length, 2);
+  assert.equal(h.moduletypen.length, 2);
+});
+
+test("herkenner, contract: verschillen tussen code en contract worden gemeld", () => {
+  const m = f.meldingen.filter((x) => x.lezer === "cpp-contract").map((x) => x.tekst);
+  assert.deepEqual(m.sort(), [
+    "tp_adsr: controls alleen in het contract: sustain.",
+    "tp_adsr: poorten alleen in de code: trig, rate, rate_cv.",
+    "tp_env: poorten alleen in de code: rate, rate_cv.",
+    "tp_weg staat in het contract, niet als herkend moduletype in de code.",
+  ]);
+  assert.deepEqual([k("contract:contract/types.json").moduletypen, k("contract:contract/types.json").herkend, k("contract:contract/types.json").verschillen], [3, 2, 4]);
 });

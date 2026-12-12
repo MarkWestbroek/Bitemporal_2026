@@ -43,6 +43,18 @@ ${anders.length ? `### Gebruikt, maar niet zelf gevraagd\n\nDeze pakketten impor
 `;
 }
 
+/** Wat de catalogus herkende: moduletypen met poorten en controls, en de vergelijking met het contract. */
+function moduletypenDeel(feiten) {
+  const mt = feiten.soort("moduletype").sort((a, b) => String(a.typeId || a.naam).localeCompare(String(b.typeId || b.naam)));
+  if (!mt.length) return "";
+  const term = mt[0].term || "moduletype";
+  const lijst = (m, r) => m.poorten.filter((p) => p.richting === r).map((p) => (p.soort ? `${p.naam} (${p.soort})` : p.naam)).join(", ");
+  const contract = feiten.soort("contract")[0];
+  const rijen = mt.slice(0, 40).map((m) => [m.typeId || "", m.naam, lijst(m, "in"), lijst(m, "uit"), m.controls.length, bronTekst(m.bron)]);
+  return `\n### Herkend met de catalogus: ${mt.length} keer ${term}\n\n${tabel([term, "Klasse", "Poorten in", "Poorten uit", "Controls", "Bron"], rijen)}${mt.length > 40 ? `\n\nEn nog ${mt.length - 40}.` : ""}
+${contract ? `\nContract \`${contract.sleutel}\`: ${contract.moduletypen} in het contract, ${contract.herkend} herkend, ${contract.verschillen} verschil(len); zie de meldingen (cpp-contract).\n` : ""}`;
+}
+
 /** Wat uit de C/C++-code is gelezen (plan "C++ als UML", stap 3): namespaces en de grootste hiërarchieën. */
 function cppDeel(feiten) {
   const bestanden = feiten.soort("bronbestand");
@@ -70,6 +82,7 @@ ${tabel(["Namespace", "Klassen", "Bestanden"], namespaces.slice(0, 12).map((n) =
 Basisklassen met de meeste afstammelingen:
 
 ${tabel(["Basisklasse", "Directe afstammelingen", "Bron"], basissen)}
+${moduletypenDeel(feiten)}
 ${extern.size ? `\nBasisklassen buiten de repo: ${[...extern].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([n, x]) => `\`${n}\` (${x})`).join(", ")}.` : ""}
 `;
 }
