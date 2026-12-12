@@ -613,6 +613,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.27.0 (13-12): een schakeling in de tijd doorrekenen (simulatie/transient.js: netlijst met
+  // analyse, bron op elk voedingsnet, de stroom door elke led) voor de zichtbare simulatie in de
+  // activiteit Simulatie; naarSpice geeft daarvoor `apparaten` en `voedingen` terug. De motor
+  // (ngspice als WASM, simulatie/spiceMotor.js) wordt alleen door de Studio geladen.
   // 1.26.2 (13-12): de ingebouwde modellen (transistor, diode, led) volgen de naam van het pootje
   // (B C E, A K) vóór het nummer: een hier getekend symbool nummert anders dan KiCad, waardoor
   // collector en basis verwisseld en een led omgekeerd in de netlijst kwamen.
@@ -627,7 +631,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.26.2",
+  versie: "1.27.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

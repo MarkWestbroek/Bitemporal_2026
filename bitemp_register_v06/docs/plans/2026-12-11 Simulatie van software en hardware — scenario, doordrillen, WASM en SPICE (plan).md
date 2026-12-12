@@ -245,6 +245,27 @@ buiten Omnium. Wat er voor de zichtbare simulatie bij moet:
 | 3 | De uitkomst op het canvas | een led licht op naar zijn stroom, een net toont zijn spanning; een tijdbalk om af te spelen |
 | 4 | Meer zichtbare onderdelen | zevensegmentdisplay, later de displays van MusicBrain; een schakelaar of potmeter die je tijdens het afspelen bedient |
 
+**Gebouwd (13-12, Schakeling 1.27.0): rij 1, 2 en 3 in een eerste vorm.** In de activiteit
+Simulatie kies je boven de zijbalk *Proces* of *Schakeling* (`studio/simulatieSubject.jsx`); het
+scherm voor de schakeling staat in `studio/activities/simulatieSchakeling.jsx` met een eigen
+run-store, de proces-simulatie is ongemoeid (afgestemd met de sessies SIMULATIE en OMNIUM-UI).
+Het schema wordt doorgerekend door ngspice als WASM in een Web Worker; een led licht op naar zijn
+stroom, met tijdbalk en afspelen. Gemeten in Chromium: de multivibrator, 2 s, in 4,6 s
+(34.000 tijdstappen van de motor, teruggebracht tot een vaste stap voor het afspelen).
+
+Afspraken met SIMULATIE voor het vervolg:
+
+- **Van scenario naar schakeling** loopt via het simulatiemodel (profiel `simulatiemodel05`): een
+  simulatiesubject kan met `verwijstNaar` naar een Schakeling-diagram wijzen; het subject van het
+  gekozen scenario bepaalt dan de motor. "Gewoon een schema" blijft de keuze met de hand.
+- **Een scenario voor een schakeling**: start = begintoestand en instellingen (potmeterstanden);
+  stubs = stimuli in de tijd (een schakelaar op 0,3 s); verwachting = metingen, met
+  `simulatie/voorwaarde.js` (bv. stroom door D1 boven 5 mA, periode tussen 0,6 en 0,7 s).
+- **Eén recordvorm voor een bewaarde run** (domein `simulatie`): elke soort houdt zijn eigen
+  store, maar levert Kenmerk, Verloop, Verwachting, Invoer, Stap en *draaide op* in dezelfde vorm.
+  Stappen alleen bij een gebeurtenis (led aan of uit, een stimulus), niet per rekenstap; de
+  golfvormen als bestand zodra de bucket er is.
+
 Eerste proef: de **astabiele multivibrator** in het voorbeeldproject Schematics, sinds 13-12 met
 een led in elke collectorleiding. Met ngspice 46 nagerekend uit de netlijst van Omnium: de leds
 gaan om en om aan en een ronde duurt 0,65 s. Een

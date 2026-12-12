@@ -1,0 +1,88 @@
+// Studio — een schakeling simuleren in de activiteit Simulatie (13-12; plan "Simulatie van
+// software en hardware" §5.9). Het subject is een schema: de astabiele multivibrator met een led
+// in elke collectorleiding. ngspice rekent in een Web Worker (pas geladen bij Simuleer), en de
+// leds lichten om en om op in de tekening van het schema.
+import { test, expect } from "@playwright/test";
+import { openStudio, laadModule } from "./helpers/studio.js";
+
+test.use({ viewport: { width: 1500, height: 950 } });
+
+const VOORBEELDEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/schakelingen.js";
+const REGISTER = "/viz/react/src/studio/profieltypeRegistry.js";
+const naar = (page, activiteit) => page.locator(`.studio-activitybar [title^='${activiteit}']`).first().click();
+
+test("de multivibrator knippert: twee leds lichten om en om op in het schema", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  const diagramId = await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "multivibrator");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      return v.diagram.id;
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+
+  await naar(page, "Simulatie");
+  // De keuze van het subject staat boven de zijbalk; de proces-simulatie is de standaard.
+  await expect(page.getByTestId("simulatie-subject-proces")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await expect(page.getByTestId("simulatie-schakeling-diagram")).toHaveValue(diagramId);
+  // Het schema staat er al vóór het rekenen, nog zonder licht.
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  await expect(schema.locator('g.dc-voorkomen[data-element-id="vb:multivibrator:D1"]')).toBeVisible();
+  await expect(schema.locator(".sim-licht")).toHaveCount(0);
+
+  // De duur typ je vrij: een tussenstand als "0." blijft staan, een duur onder 1 s kan.
+  const duur = page.getByTestId("simulatie-schakeling-duur");
+  await duur.fill("0.");
+  await expect(duur).toHaveValue("0.");
+  await duur.fill("0.5");
+  await duur.press("Enter");
+  await expect(duur).toHaveValue("0.5");
+  await duur.fill("niks");
+  await duur.blur();
+  await expect(duur).toHaveValue("0.5"); // ongeldig: terug naar wat er stond
+  await duur.fill("2");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  await expect(page.getByTestId("simulatie-schakeling-zijbalk")).toContainText("+9V: 9 V");
+  await expect(schema.locator(".sim-licht")).toHaveCount(2);
+
+  // Loop de tijdbalk af en lees per tijdstip hoe fel elke led is.
+  await page.getByTestId("simulatie-schakeling-speel").click(); // pauze: het afspelen start vanzelf
+  const tijd = page.getByTestId("simulatie-schakeling-tijd");
+  // De schuif op een tijdstip zetten zoals een gebruiker dat doet (fill weigert een waarde buiten de stap).
+  const zetTijd = (t) =>
+    tijd.evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, String(t));
+  const standen = [];
+  for (let t = 0.4; t <= 1.95; t += 0.05) {
+    await zetTijd(t.toFixed(2));
+    standen.push(
+      await schema.locator(".sim-licht").evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.getAttribute("data-licht-van").split(":").pop(), Number(c.getAttribute("data-sterkte"))])))
+    );
+  }
+  const alleenD1 = standen.filter((s) => s.D1 > 0.5 && s.D2 < 0.1).length;
+  const alleenD2 = standen.filter((s) => s.D2 > 0.5 && s.D1 < 0.1).length;
+  expect(alleenD1, `tijdstippen met alleen D1 aan: ${JSON.stringify(standen)}`).toBeGreaterThan(2);
+  expect(alleenD2, `tijdstippen met alleen D2 aan: ${JSON.stringify(standen)}`).toBeGreaterThan(2);
+  // De inspector noemt de leds en de spanningen op dit tijdstip.
+  await expect(page.getByTestId("simulatie-schakeling-inspector")).toContainText("D1:");
+  await expect(page.getByTestId("simulatie-schakeling-inspector")).toContainText("P9V");
+
+  // Terug naar het proces: de oude simulatie staat er weer.
+  await page.getByTestId("simulatie-subject-proces").click();
+  await expect(page.getByTestId("sim-paneel")).toBeVisible();
+  if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) {
+    await page.getByTestId("simulatie-subject-schakeling").click();
+    await zetTijd("1.00");
+    await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-schakeling.png` });
+  }
+});

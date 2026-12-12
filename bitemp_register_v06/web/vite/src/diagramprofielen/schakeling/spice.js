@@ -129,7 +129,11 @@ const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"])
  *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
  *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
- *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[]}}
+ *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
+ *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
+ *   voedingen: {naam: string, knoop: string}[]}}
+ *   `apparaten`: welk SPICE-element bij welk onderdeel hoort (nu diode en led; voor de
+ *   simulatie, die de stroom erdoor opvraagt). `voedingen`: de voedingsnetten met hun knoop.
  */
 export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = {} } = {}) {
   const knopen = knopenVan(elements);
@@ -149,6 +153,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
   const overgeslagen = [];
   /** @type {{sleutel: string, onderdeel: string, pootje: string, knoop: string}[]} */
   const stuurbaar = [];
+  /** @type {{id: string, naam: string, soort: string, spice: string}[]} */
+  const apparaten = [];
 
   // Een meerdelig onderdeel (U21A…D) is één onderdeel: zijn behuizing.
   /** @type {Map<string, {id: string, naam: string, element: any, pootjes: any[], delen: any[]}>} */
@@ -235,6 +241,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       if (!m) return overgeslagen.push({ naam, reden: "bibliotheek zonder modelnaam (Sim.Name)" });
       if (m === "DSTANDAARD") voegModel("DSTANDAARD", ".model DSTANDAARD D");
       regels.push(`D${ref} ${k[0]} ${k[1]} ${m}`);
+      apparaten.push({ id: e.id, naam, soort, spice: `D${ref}` });
       kaart.push(`${naam}: diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`);
     };
     // ── Transistor ──
@@ -382,7 +389,16 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     ".end",
     "",
   ].join("\n");
-  return { tekst, kaart, overgeslagen, stuurbaar };
+  // De voedingsnetten (+9V, -12V) met hun knoop: de simulatie zet er een bron op.
+  const netten = netVanPootje(elements);
+  /** @type {Map<string, {naam: string, knoop: string}>} */
+  const voedingen = new Map();
+  for (const [pootje, net] of netten) {
+    const n = elements[net];
+    const k = knopen.get(pootje);
+    if (n?.elementType === "voeding" && k && k !== "0" && !voedingen.has(k)) voedingen.set(k, { naam: n.naam || k, knoop: k });
+  }
+  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, voedingen: [...voedingen.values()] };
 }
 
 /**
