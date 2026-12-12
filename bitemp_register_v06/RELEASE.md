@@ -8,6 +8,43 @@
 
 ---
 
+## api 0.44.0 / studio 0.65.0 / render 0.6.13 / devloop 0.47.0 (2026-12-12)
+
+Mark 12-12: "ja, breng 0.44.0 samen uit". API en Studio gaan **samen** uit: de stempels hebben
+beide nodig. Op app de api eerst of tegelijk, nooit de Studio eerst. Anders zet een nieuwe Studio
+voorlopige stempels die de oude api laat staan, en keurt de nieuwe api die later goed.
+
+Schemawijziging: **ja, vanzelf bij de opstart.** Kolom `studio_project_ops.via` en de tabellen van
+het domein `simulatie` (`simulatierun*`, `simulatiemodeldeel*`). Rebuild uit het Studio-project:
+**nee**. `simulatie` zit in het standaardpakket, dus ook een register met `precies`
+(common-ground) houdt het. Andere stap (compose, `.env`, script): **nee**.
+
+Backend:
+- **Stempels op een gedeeld project** (besluiten Mark 12-12; `handlers/studio_stempel.go`).
+  - Op het operatielog: optioneel batchveld `via` (het werktuig, niet gecontroleerd, max 80
+    tekens), in een nieuwe kolom. De `201` van `POST …/ops` geeft de kop terug: `{tijd, actor,
+    namens, via}`. De tijd van een op is servertijd in UTC op milliseconden, ook bij samenvoegen.
+  - Bij een snapshot-`PUT` laat de server elke stempel (`aangemaakt`/`gewijzigd`) weg die niet al
+    in de vorige stand stond en niet de kop is van een op in het log. Het antwoord meldt
+    `stempelsWeggelaten`. Een nieuw project of een import houdt zijn stempels.
+- **Domein `simulatie`** (plan *Simulaties bewaren in het register*, model van M2-ELECTRONICA):
+  SimulatieRun (materieel) en SimulatieModeldeel (hash `uniek=entiteit`), gegenereerd en in het
+  standaardpakket van de rebuild. **Voorlopig alleen voor beheerders**, zoals meldingen: generieke
+  routes en `/registratie/` vragen admin, en het domein staat niet in GraphQL. Dat blijft zo tot
+  de regel "rechten volgen het project" er is. Nog niet: de eigen bucket voor bestanden (stap 2a).
+  Afspraak: de Studio bewaart tot dan geen bestanden bij runs.
+- Toegang: alleen tests en voorbeelden (contractbundel "Simulatie volgt het project", "een van"
+  met een gegeven). Het gedrag verandert niet.
+
+Bekend, bestond al: de uniekheidscontrole slaat de geneste `{data:[…]}`-vorm en een rechtstreekse
+`_Data`-opvoer over. De platte vorm, die de Studio en formulieren gebruiken, wordt wel gecontroleerd.
+
+Getest op de releasebranch: zie de commit.
+
+Uitrol:
+- App: `bitemp-go-api:0.44.0` (+ frontend en render, zie hieronder).
+- devloop 0.47.0 (Fundament): bouwen door BACKEND (pushen op Marks woord), uitrol door FUNDAMENT.
+
 ## api 0.43.1 / studio 0.64.0 / render 0.6.12 / devloop 0.46.0 (2026-12-12)
 
 Mark 12-12: "ja, breng 0.43.1 uit (incl backend dingen idd)". API, frontend en render op app;
