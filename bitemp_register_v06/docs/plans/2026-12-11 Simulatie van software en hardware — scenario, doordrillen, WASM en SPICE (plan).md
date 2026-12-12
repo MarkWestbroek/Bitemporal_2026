@@ -193,6 +193,10 @@ het bronbestand).
   elke simulatie stuurt de netlijst naar die dienst. Alleen als de gebruiker het aanzet, per
   project.
 
+Voors en tegens van Circuit Studio tegenover SPICE, de moeite van nabouwen en de vraag of realtime
+nodig is: zie de notitie
+[Circuit Studio of SPICE](<2026-12-12 Circuit Studio of SPICE — voors en tegens (notitie).md>).
+
 ### 5.6 Wat we niet doen
 
 - Omnium compileert geen code van anderen en voert geen repo-code uit buiten de WASM-sandbox van
