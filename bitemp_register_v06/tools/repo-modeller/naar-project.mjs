@@ -15,6 +15,10 @@
 // elementen, diagrammen en kruisverbanden komen erbij. Niets wordt verwijderd; wat de run niet meer kent,
 // wordt alleen geteld.
 //
+// --opstelling <oud werkbestand> (bij --bijwerken, 13-12): neem ook de plaats en maat van de blokken uit de
+// nieuwe run over, maar alleen op een diagram waarvan de blokken op de server nog precies zo staan als in
+// het oude werkbestand (de run die eerder geschreven werd). Wat iemand verschoof, blijft staan.
+//
 // <token-env>: de NAAM van de omgevingsvariabele met een API-token (omt_…), nooit het token zelf.
 // <project>: id of naam. Bestaat <nieuwe map> al op het hoogste niveau, dan doet het script niets.
 // Alle id's krijgen een voorvoegsel (`rm_<map>_`), zodat ze niet botsen met wat er al staat; een
@@ -90,9 +94,10 @@ export function deelVoorMap(werk, { mapNaam, talen = ["puurUml05", "componentDep
  * nieuwe run en de stand van de server.
  * @returns {{ops: any[], telling: Record<string, number>}}
  */
-export function bijwerkOperaties(deel, server, mapNaam) {
-  const ops = [], telling = { gegevens: 0, nieuweElementen: 0, lijnen: 0, nieuweBlokken: 0, nieuweDiagrammen: 0, nieuweVerbanden: 0, alleenOpServer: 0 };
+export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
+  const ops = [], telling = { gegevens: 0, nieuweElementen: 0, lijnen: 0, nieuweBlokken: 0, nieuweDiagrammen: 0, nieuweVerbanden: 0, alleenOpServer: 0, opstelling: 0, metDeHand: 0 };
   const mappen = server.mappen || {};
+  const oudDeel = oud;
   const wortel = Object.values(mappen).find((m) => !m.ouderId && m.naam === mapNaam);
   if (!wortel) throw new Error(`Map "${mapNaam}" staat niet in het project; gebruik het script zonder --bijwerken.`);
   // submappen uit de run → bestaande op naam, anders nieuw
@@ -108,13 +113,19 @@ export function bijwerkOperaties(deel, server, mapNaam) {
   for (const [pid, m] of Object.entries(deel.profielen)) {
     const sm = server.profielen?.[pid] || { elements: {}, diagrams: {} };
     const zetEl = {}, zetDia = {};
+    // Een relatie die al op de server staat met een ander id (bv. eerst tussen twee platen, nu op één):
+    // niet nog een keer. Gelijk = zelfde soort, bron, doel en ruit.
+    const relSleutel = (e) => `${e.elementType}|${e.source}|${e.target}|${e.data?.aggregatie || ""}`;
+    const opServer = new Set(Object.values(sm.elements).filter((e) => e.source).map(relSleutel));
     for (const [id, e] of Object.entries(m.elements)) {
       const oud = sm.elements[id];
+      if (!oud && e.source && opServer.has(relSleutel(e))) { telling.alAanwezig = (telling.alAanwezig || 0) + 1; continue; }
       if (!oud) { zetEl[id] = e; telling.nieuweElementen++; continue; }
       const data = { ...(oud.data || {}), ...(e.data || {}) };
       if (JSON.stringify(data) !== JSON.stringify(oud.data || {})) { zetEl[id] = { ...oud, data }; telling.gegevens++; }
     }
-    for (const id of Object.keys(sm.elements)) if (id.startsWith(voorvoegsel) && voorvoegsel && !m.elements[id]) telling.alleenOpServer++;
+    const nieuwRel = new Set(Object.values(m.elements).filter((e) => e.source).map(relSleutel));
+    for (const [id, e] of Object.entries(sm.elements)) if (id.startsWith(voorvoegsel) && voorvoegsel && !m.elements[id] && !(e.source && nieuwRel.has(relSleutel(e)))) telling.alleenOpServer++;
     for (const [id, d] of Object.entries(m.diagrams)) {
       const oud = sm.diagrams[id];
       if (!oud) { zetDia[id] = d; telling.nieuweDiagrammen++; plaatsing[`${pid}::${id}`] = opId.get(deel.plaatsing[`${pid}::${id}`]) || wortel.id; continue; }
@@ -123,6 +134,20 @@ export function bijwerkOperaties(deel, server, mapNaam) {
       for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[lid]) { lijnen[lid] = l; n++; }
       const op = new Set((oud.nodes || []).map((x) => x.elementId));
       const erbij = (d.nodes || []).filter((x) => !op.has(x.elementId));
+      // Nieuwe opstelling alleen als de server nog de oude run toont (niemand heeft geschoven).
+      const vorige = oudDeel?.profielen?.[pid]?.diagrams?.[id];
+      if (vorige) {
+        const was = new Map((vorige.nodes || []).map((x) => [x.elementId, x]));
+        const zelfde = (x) => { const v = was.get(x.elementId); return !v || (v.position?.x === x.position?.x && v.position?.y === x.position?.y && v.size?.width === x.size?.width && v.size?.height === x.size?.height); };
+        if ((oud.nodes || []).every(zelfde)) {
+          const nieuwOp = new Set((d.nodes || []).map((x) => x.elementId));
+          const nodes = [...(d.nodes || []), ...(oud.nodes || []).filter((x) => !nieuwOp.has(x.elementId))];
+          const kaal = (l) => JSON.stringify(l.map((x) => [x.elementId, x.position, x.size]).sort());
+          if (n || kaal(nodes) !== kaal(oud.nodes || [])) { zetDia[id] = { ...oud, lijnen, nodes }; telling.opstelling++; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
+          continue;
+        }
+        telling.metDeHand++;
+      }
       if (n || erbij.length) { zetDia[id] = { ...oud, lijnen, nodes: [...(oud.nodes || []), ...erbij] }; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
     }
     const ids = Object.keys(zetEl);
@@ -158,6 +183,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
   const optie = (naam) => { const i = args.indexOf(naam); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const talen = (optie("--talen") || "puurUml05,componentDeployment05").split(",").map((x) => x.trim()).filter(Boolean);
   const uit = optie("--uit") || "3 Structuur";
+  const oudBestand = optie("--opstelling");
   const proef = args.includes("--proef"), bijwerken = args.includes("--bijwerken");
   const [bestand, basis, tokenEnv, project, mapNaam] = args.filter((a) => a !== "--proef" && a !== "--bijwerken");
   const token = process.env[tokenEnv || ""] || "";
@@ -178,8 +204,9 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
   if (!["schrijven", "beheren", "eigenaar"].includes(p.recht)) console.log(`let op: recht op "${p.naam}" is ${p.recht || "onbekend"}.`);
   const server = await leesProject(api, p.id);
   if (bijwerken) {
-    const { ops: bOps, telling: t } = bijwerkOperaties(deel, server, mapNaam);
-    console.log(`bijwerken: ${t.gegevens} elementen met nieuwe gegevens, ${t.nieuweElementen} nieuwe elementen, ${t.lijnen} lijnstijlen, ${t.nieuweBlokken} nieuwe blokken, ${t.nieuweDiagrammen} nieuwe diagrammen, ${t.nieuweVerbanden} nieuwe kruisverbanden; ${t.alleenOpServer} elementen alleen op de server (blijven staan). ${bOps.length} operaties (${Math.round(JSON.stringify(bOps).length / 1024)} kB).`);
+    const oudDeel = oudBestand ? deelVoorMap(JSON.parse(fs.readFileSync(oudBestand, "utf8")), { mapNaam, talen, uit }) : null;
+    const { ops: bOps, telling: t } = bijwerkOperaties(deel, server, mapNaam, oudDeel);
+    console.log(`bijwerken: ${t.gegevens} elementen met nieuwe gegevens, ${t.nieuweElementen} nieuwe elementen, ${t.lijnen} lijnstijlen, ${t.nieuweBlokken} nieuwe blokken, ${t.nieuweDiagrammen} nieuwe diagrammen, ${t.nieuweVerbanden} nieuwe kruisverbanden; ${t.alAanwezig || 0} relaties stonden er al (ander id); ${t.alleenOpServer} elementen alleen op de server (blijven staan)${oudBestand ? `; nieuwe opstelling op ${t.opstelling} diagrammen, ${t.metDeHand} met de hand veranderd (blijven staan)` : ""}. ${bOps.length} operaties (${Math.round(JSON.stringify(bOps).length / 1024)} kB).`);
     if (proef) { console.log(`proef: niets naar "${p.naam}" geschreven.`); process.exit(0); }
     for (const o of bOps) await api.post(`/api/studio/projecten/${p.id}/ops`, { clientId: "repo-modeller", ops: [o] });
     console.log(`bijgewerkt: map "${mapNaam}" in "${p.naam}".`);

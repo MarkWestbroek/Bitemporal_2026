@@ -394,3 +394,26 @@ eigen poorten en het verschil met de firmware (stap 7), en de overerving op de k
 boomstijl (ouder boven, één gedeelde stam; 42 lijnen). Op de plaat met bouweenheden bleek de boomstijl
 niet te werken: gebruikers in dezelfde rij krijgen hun stam op dezelfde hoogte, de stammen vallen samen.
 Daar blijven de lijnen haaks.
+
+### 6.7 Opstelling op betekenis voor de klassendiagrammen (13-12)
+
+Zonder AI, met de regels 14–17 uit het repo-modellerplan (§15.6), in `opstellingOpBetekenis`:
+
+- **14** de overervingsboom (al zo), met de lijnen als boom;
+- **15** een klasse die met een klasse uit de boom verbonden is maar er zelf niet in zit, staat ernaast:
+  wie haar gebruikt links (zoals een maker naast de basis), wat zij gebruikt rechts. Ze gaat mee naar de
+  plaat van haar partner;
+- **16** geneste typen en enums onder hun eigenaar; heeft de eigenaar afstammelingen (daar loopt de stam),
+  dan rechts ernaast (Module::PortKind naast Module);
+- **17** een klasse zonder relaties naar de hoek rechtsboven.
+
+Daarbij twee verbeteringen: enums staan nu als enumeratie met hun waarden in het model (16 op MusicBrain;
+ze ontbraken), en een plaat zonder overerving is liggend in plaats van een lange kolom. Een groepje zonder
+overerving (een klasse met haar enum) krijgt geen eigen plaat.
+
+Map 9 op app is bijgewerkt met `naar-project.mjs --bijwerken --opstelling <oud werkbestand>`: de nieuwe
+plaats alleen op diagrammen die nog precies zo stonden als na het schrijven (alle 37; niemand had
+geschoven), 16 enums erbij, en vier relaties die nu een ander id hebben niet dubbel.
+
+**Nog open:** op een plaat zonder overerving houdt het raster nog geen rekening met partners (UsbMidi staat
+niet naast MidiEffect); lijnen om blokken heen op de componentplaten.

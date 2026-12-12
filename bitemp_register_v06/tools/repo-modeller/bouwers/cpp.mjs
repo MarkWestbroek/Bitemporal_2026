@@ -82,7 +82,10 @@ function boomOpstelling(ids, ouderVan, maat, { TX = 60, TY = 90, X0 = 40, Y0 = 6
   };
   let x = X0;
   for (const w of bomen) { zet(w, x); x += breedte.get(w) + 2 * TX; }
-  const breedBomen = Math.max(x - 2 * TX, X0 + 600);
+  // Zonder bomen (of naast smalle bomen) een liggend blok: ongeveer twee keer zo breed als hoog
+  // (Mark 06-12: een scherm is breder dan hoog).
+  const oppervlak = los.reduce((n, i) => n + (maat(i).w + TX) * (maat(i).h + TY), 0);
+  const breedBomen = Math.max(x - 2 * TX, X0 + 600, X0 + Math.sqrt(2 * oppervlak));
   let y = bomen.length ? yVan(rijHoog.length) : Y0, lx = X0, rij = 0;
   for (const i of los) {
     const m = maat(i);
@@ -93,14 +96,59 @@ function boomOpstelling(ids, ouderVan, maat, { TX = 60, TY = 90, X0 = 40, Y0 = 6
   return plek;
 }
 
+/**
+ * Opstelling op betekenis voor een klassendiagram (modelleerstijl, plan repo modeller §15.6):
+ *   14 de overervingsboom: basis boven, afstammelingen eronder (boomOpstelling);
+ *   15 wat bij een klasse uit de boom hoort ernaast: wie haar gebruikt links, wat zij gebruikt rechts;
+ *   16 geneste typen (en enums) direct onder hun eigenaar;
+ *   17 een klasse zonder relaties naar de hoek rechtsboven.
+ * `partnerVan(id)` → {id, kant: "links" | "rechts" | "onder"} of null. Zonder boom op de plaat: een raster.
+ */
+export function opstellingOpBetekenis(ids, ouderVan, maat, partnerVan, { TX = 60, TY = 90, X0 = 40, Y0 = 40 } = {}) {
+  const set = new Set(ids);
+  const inBoom = new Set(ids.filter((i) => (ouderVan(i) && set.has(ouderVan(i))) || ids.some((j) => j !== i && ouderVan(j) === i)));
+  if (!inBoom.size) return boomOpstelling(ids, ouderVan, maat, { TX, TY, X0, Y0 });
+  const plek = boomOpstelling([...inBoom], ouderVan, maat, { TX, TY, X0, Y0 });
+  const overlapt = (a) => [...plek.values()].some((b) => a.x < b.x + b.w + 20 && b.x < a.x + a.w + 20 && a.y < b.y + b.h + 20 && b.y < a.y + a.h + 20);
+  const rest = ids.filter((i) => !inBoom.has(i));
+  // eerst wie een partner heeft (in volgorde: onder, links, rechts), dan de partners van partners
+  const hoek = [];
+  for (let ronde = 0; ronde < 3 && rest.length; ronde++) {
+    for (const i of [...rest]) {
+      let p = partnerVan(i);
+      // Onder een eigenaar met afstammelingen loopt de stam: dan rechts ernaast (zoals PortKind naast Module).
+      if (p?.kant === "onder" && ids.some((j) => j !== p.id && inBoom.has(j) && ouderVan(j) === p.id)) p = { ...p, kant: "rechts" };
+      const doel = p && plek.get(p.id);
+      if (!doel) { if (ronde === 2) hoek.push(i); continue; }
+      const m = maat(i);
+      let x = p.kant === "links" ? doel.x - m.w - TX : p.kant === "rechts" ? doel.x + doel.w + TX : doel.x;
+      let y = p.kant === "onder" ? doel.y + doel.h + 40 : doel.y;
+      for (let n = 0; n < 200 && overlapt({ x, y, ...m }); n++) {
+        if (p.kant === "onder") y += 30; else if (n % 2) x += p.kant === "links" ? -30 : 30; else y += 30;
+      }
+      plek.set(i, { x: Math.round(x), y: Math.round(y), ...m });
+      rest.splice(rest.indexOf(i), 1);
+    }
+  }
+  hoek.push(...rest.filter((i) => !hoek.includes(i)));
+  // de hoek rechtsboven, onder elkaar
+  let hx = Math.max(...[...plek.values()].map((b) => b.x + b.w)) + 2 * TX, hy = Y0;
+  for (const i of hoek) { const m = maat(i); plek.set(i, { x: hx, y: hy, ...m }); hy += m.h + 40; }
+  // wat links buiten de plaat valt, schuift alles op
+  const minX = Math.min(...[...plek.values()].map((b) => b.x));
+  if (minX < X0) for (const b of plek.values()) b.x += X0 - minX;
+  return plek;
+}
+
 /** Verdeelt een lijst bomen (elk een lijst ids, wortel eerst) over platen van hooguit `max`. */
-function verdeel(bomen, max) {
+function verdeel(bomen, max, isBoom = (b) => b.length > 1) {
   const platen = [];
-  for (const boom of [...bomen].sort((a, b) => b.length - a.length)) {
+  for (const boom of [...bomen].sort((a, b) => Number(isBoom(b)) - Number(isBoom(a)) || b.length - a.length)) {
     if (boom.length > max) { for (let i = 0; i < boom.length; i += max) platen.push({ ids: boom.slice(i, i + max), boom: boom[0], deel: i / max + 1 }); continue; }
-    const plaat = platen.find((p) => !p.vol && p.ids.length + boom.length <= max && !p.boom);
+    // Een groepje zonder overerving (een klasse met haar enums) mag bij de overige klassen.
+    const plaat = !isBoom(boom) && platen.find((p) => p.ids.length + boom.length <= max && !p.boom);
     if (plaat) plaat.ids.push(...boom);
-    else platen.push({ ids: [...boom], boom: boom.length > 1 ? boom[0] : null });
+    else platen.push({ ids: [...boom], boom: isBoom(boom) ? boom[0] : null });
   }
   return platen;
 }
@@ -159,9 +207,47 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
     const attr = typeVan(d) === "interface" ? [] : attributen(d), ops = typeVan(d) === "datatype" ? [] : operaties(d);
     // Breedte uit de langste regel (naam + type), hoogte uit het aantal regels: geen afgekapt vak.
     const langste = Math.max(d.naam.length + 6, ...attr.map((a) => a.naam.length + String(a.type || "").length + 4), ...ops.map((m) => signatuur(m).length + String(m.terug || "").length + 4));
-    return { w: Math.round(Math.min(560, Math.max(240, 30 + 5.4 * langste))), h: 56 + 15 * Math.max(1, attr.length + ops.length) + (attr.length && ops.length ? 12 : 0) };
+    return { w: Math.round(Math.min(560, Math.max(240, 30 + 5.4 * langste))), h: 60 + 16 * Math.max(1, attr.length + ops.length) + (attr.length && ops.length ? 14 : 0) };
   };
   const signatuur = (m) => `${m.naam}(${(m.parameters || []).map((p) => (p.naam ? `${p.naam}: ${p.type}` : p.type)).join(", ")})`;
+
+  // Enums (regel 16): geneste enums onder hun klasse, enums in een namespace bij de klasse die ze als type
+  // van een attribuut gebruikt. Sleutel `enum:<volle naam>`; elementtype enumeratie met de waarden.
+  const enums = new Map();
+  for (const d of gekozen) for (const e of d.k.enums || []) if (e.naam) enums.set(`enum:${d.vol}::${e.naam}`, { e, ns: d.ns, eigenaar: d.sleutel, kort: `${naam.get(d.sleutel)}::${e.naam}` });
+  for (const [b, sx] of Object.entries(cpp.syntax)) {
+    if (isExtern(b) || isTest(b)) continue;
+    for (const e of sx.enums || []) if (e.naam && past(patronen, e.namespace || "(geen)")) {
+      const vol = [e.namespace, e.naam].filter(Boolean).join("::");
+      if (!enums.has(`enum:${vol}`)) enums.set(`enum:${vol}`, { e, ns: e.namespace || "(geen namespace)", eigenaar: null, kort: e.naam, bestand: b });
+    }
+  }
+  const enumTel = new Map(); for (const x of enums.values()) enumTel.set(x.kort, (enumTel.get(x.kort) || 0) + 1);
+  for (const [k, x] of enums) if (enumTel.get(x.kort) > 1) x.kort = k.slice(5);
+  // wie gebruikt een enum uit een namespace (attribuuttype)?
+  const typeNaam = (t) => String(t || "").replace(/\b(const|static|constexpr|volatile)\b|[*&]/g, "").replace(/<.*$/, "").trim().split("::").pop();
+  for (const x of enums.values()) if (!x.eigenaar) {
+    const gebruiker = gekozen.find((d) => (d.ns || "(geen namespace)") === x.ns && d.k.attributen.some((a) => typeNaam(a.type) === x.e.naam));
+    if (gebruiker) x.gebruiker = gebruiker.sleutel;
+  }
+  const isEnum = (id) => String(id).startsWith("enum:");
+  // Partner van een klasse of enum die niet in een boom zit (regels 15 en 16).
+  const nestEigenaar = (d) => (d.binnen ? gekozen.find((o) => o.vol === [d.ns, d.binnen].filter(Boolean).join("::"))?.sleutel : null);
+  const partnerVan = (id) => {
+    if (isEnum(id)) { const x = enums.get(id); return x.eigenaar ? { id: x.eigenaar, kant: "onder" } : x.gebruiker ? { id: x.gebruiker, kant: "rechts" } : null; }
+    const d = opSleutel.get(id);
+    if (!d) return null;
+    const eig = nestEigenaar(d);
+    if (eig) return { id: eig, kant: "onder" };
+    const uit = [...feiten.vanuit(`cppKlasse:${id}`, "bevat"), ...feiten.vanuit(`cppKlasse:${id}`, "verwijstNaar")].map((v) => v.naar.replace(/^cppKlasse:/, "")).find((x) => opSleutel.has(x) && x !== id);
+    if (uit) return { id: uit, kant: "links" };
+    const in_ = feiten.verbanden.find((v) => (v.soort === "bevat" || v.soort === "verwijstNaar") && v.naar === `cppKlasse:${id}` && opSleutel.has(v.van.replace(/^cppKlasse:/, "")) && v.van !== `cppKlasse:${id}`);
+    if (in_) return { id: in_.van.replace(/^cppKlasse:/, ""), kant: "rechts" };
+    const typeGebruiker = gekozen.find((o) => o !== d && (o.ns || "") === (d.ns || "") && o.k.attributen.some((a) => typeNaam(a.type) === d.naam));
+    return typeGebruiker ? { id: typeGebruiker.sleutel, kant: "rechts" } : null;
+  };
+  const maatEnum = (id) => { const x = enums.get(id); const n = x.e.waarden.length; return { w: Math.round(Math.min(420, Math.max(200, 30 + 6 * Math.max(x.kort.length + 4, ...x.e.waarden.map((w) => w.naam.length + (w.waarde ? w.waarde.length + 3 : 0)))))), h: 56 + 15 * Math.max(1, n) }; };
+  const maatAlles = (id) => (isEnum(id) ? maatEnum(id) : maat(id));
 
   const elementen = [], connectoren = [], posities = [], diagrammen = [], maten = new Map(), gegevens = [];
   const plaatVan = new Map(); // klasse → diagramsleutel
@@ -188,15 +274,34 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
     for (const d of lijst) { const o = ouderVan(d.sleutel); if (o && inNs.has(o)) (kinderen.get(o) || kinderen.set(o, []).get(o)).push(d.sleutel); }
     const boomVan = (w) => { const uit = [w]; for (let i = 0; i < uit.length; i++) uit.push(...(kinderen.get(uit[i]) || [])); return uit; };
     const wortels = lijst.filter((d) => { const o = ouderVan(d.sleutel); return !o || !inNs.has(o); }).map((d) => d.sleutel);
-    const platen = verdeel(wortels.map(boomVan), PER_DIAGRAM);
+    // Losse klassen en enums met een partner in een boom gaan mee naar de plaat van die boom (regel 15/16).
+    const bomen = wortels.map(boomVan);
+    const boomMet = (id) => bomen.find((b) => b.length > 1 && b.includes(id));
+    const losse = bomen.filter((b) => b.length === 1).map((b) => b[0]);
+    const nsEnums = [...enums.keys()].filter((k) => (enums.get(k).ns || "(geen namespace)") === ns);
+    for (const id of [...losse, ...nsEnums]) {
+      let p = partnerVan(id), stap = 0;
+      while (p && !boomMet(p.id) && stap++ < 3) p = partnerVan(p.id);
+      const b = p && boomMet(p.id);
+      if (b && b.length < PER_DIAGRAM) { b.push(id); if (!isEnum(id)) bomen.splice(bomen.findIndex((x) => x.length === 1 && x[0] === id), 1); }
+      else if (isEnum(id)) { const eig = enums.get(id).eigenaar || enums.get(id).gebruiker; const bij = bomen.find((x) => x.includes(eig)); (bij || bomen[0]).push(id); }
+    }
+    const platen = verdeel(bomen, PER_DIAGRAM, (b) => b.length > 1 && (kinderen.get(b[0]) || []).length > 0);
     platen.forEach((plaat, i) => {
       const dia = `dKl${nr++}`;
       const wortel = plaat.boom ? naam.get(plaat.boom).replace(new RegExp(`^${ns.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}::`), "") : "";
       const titel = platen.length === 1 ? `${ns} — klassen` : plaat.boom ? `${ns} — ${wortel} en afstammelingen${plaat.deel ? ` (${plaat.deel})` : ""}` : `${ns} — overige klassen${platen.filter((p) => !p.boom).length > 1 ? ` (${i + 1})` : ""}`;
       diagrammen.push({ sleutel: dia, taal: UML, naam: titel, map });
-      const plek = boomOpstelling(plaat.ids, ouderVan, maat, { Y0: 40 });
+      const plek = opstellingOpBetekenis(plaat.ids, (i) => (isEnum(i) ? null : ouderVan(i)), maatAlles, partnerVan, { Y0: 40 });
       const m = [];
-      for (const sleutel of plaat.ids) {
+      for (const id of plaat.ids.filter(isEnum)) {
+        const x = enums.get(id), p = plek.get(id);
+        elementen.push({ sleutel: s(id), type: "enumeratie", naam: x.kort, diagram: dia, velden: x.e.waarden.map((w) => ({ naam: w.waarde ? `${w.naam} = ${w.waarde}` : w.naam })) });
+        posities.push({ diagram: dia, element: s(id), x: p.x, y: p.y });
+        m.push({ naam: x.kort, type: "enumeratie", x: p.x, y: p.y, w: p.w, h: p.h });
+        gegevens.push({ naam: x.kort, type: "enumeratie", data: { beschrijving: [x.e.doc, `enum${x.e.scoped ? " class" : ""} \`${id.slice(5)}\`${x.e.basis ? ` : ${x.e.basis}` : ""}.`, x.eigenaar ? `Genest in ${naam.get(x.eigenaar)}.` : ""].filter(Boolean).join("\n\n") } });
+      }
+      for (const sleutel of plaat.ids.filter((i) => !isEnum(i))) {
         const d = opSleutel.get(sleutel), t = typeVan(d), p = plek.get(sleutel), n = naam.get(sleutel);
         const eig = {};
         if (d.k.template) eig.templateparameters = d.k.template;
