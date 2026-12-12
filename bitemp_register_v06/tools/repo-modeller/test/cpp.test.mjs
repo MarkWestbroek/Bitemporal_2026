@@ -255,3 +255,11 @@ test("naar-project: de submappen van 3 Structuur als nieuwe map, met nieuwe id's
   assert.equal(ops[0].op, "nieuweMap");
   assert.ok(ops.some((o) => o.op === "patchStructuur") && ops.some((o) => o.op === "patchLinks"));
 });
+
+test("bouweenheden: groepen op naam (drie of meer met hetzelfde voorvoegsel)", async () => {
+  const { naamGroepen } = await import("../bouwers/cpp.mjs");
+  const g = naamGroepen(["lib/mi-a", "lib/mi-b", "x/lib/mi-c", "lib/stk", "lib/mmb-dsp", "lib/ab-1", "lib/ab-2"]);
+  assert.deepEqual([...g], [["mi", ["lib/mi-a", "lib/mi-b", "x/lib/mi-c"]]]);
+  // in de proefrepo is geen familie: geen groep, gewone lijnen
+  assert.ok(!Object.values(CDm.elements).some((e) => /-\* \(/.test(e.naam || "")));
+});
