@@ -220,7 +220,7 @@ init-aanroepen in `metaregistry_plumbing.go`. Dat is hetzelfde mechanisme als
 `scripts/bouw-domeinen.ps1`. Zonder `precies` blijft het additief: de rest blijft staan.
 
 Het **standaardpakket** gaat altijd mee: `register`, `ide_bestanden` (allebei compile-time nodig),
-`configuratie`, `beheer`, `financieel`, `meldingen` en `gegevenstypen` (`standaardDomeinPrefixen`).
+`configuratie`, `beheer`, `financieel`, `meldingen`, `simulatie` en `gegevenstypen` (`standaardDomeinPrefixen`).
 Komt er een nieuw systeemdomein bij, zet het dan in dezelfde release in die lijst. Anders haalt de
 startup-rebuild het weg op een container waarvan de actieve versie een oudere lijst heeft.
 
@@ -231,6 +231,11 @@ registry, geen tabellen, en melden werkte er niet. Met een image vanaf die datum
 zoals het image het meebrengt; de tabellen komen bij de eerstvolgende start, zonder rebuild. Net
 als de andere systeemdomeinen wordt het niet vanzelf uit een Studio-project gegenereerd: noem het
 in `domeinen` als je dat wilt.
+
+`simulatie` hoort er sinds 12-12-2026 bij (besluit Mark: "simulatie hoort bij de rebuild"): runs en
+modeldelen van simulaties, op elke instantie (plan *2026-12-12 Simulaties bewaren in het register*).
+Het model staat in `docs/plans/simulatie/`; de gegenereerde `model/simulatie_*.go` zitten in elke
+image, zoals bij meldingen.
 
 Na de codegen controleert `precies` of een overgebleven domein naar een weggelaten type verwijst.
 Het kijkt naar relatie-doelen, onderliggende elementen, secundaire relatiekolommen en

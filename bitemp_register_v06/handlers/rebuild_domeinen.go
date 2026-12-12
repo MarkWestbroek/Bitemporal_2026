@@ -48,7 +48,11 @@ import (
 // de knop Melden in de Studio) zitten in elke image, maar het domein stond niet op deze lijst.
 // Een register met domeinenlijst (common-ground) verloor daardoor bij de startup-rebuild de
 // registry en de tabellen van meldingen, en melden werkte er niet.
-var standaardDomeinPrefixen = []string{"beheer", "configuratie", "financieel", "gegevenstypen", "ide_bestanden", "meldingen", "register"}
+//
+// simulatie (12-12-2026, besluit Mark: "simulatie hoort bij de rebuild"): runs en modeldelen
+// van simulaties (plan 2026-12-12 Simulaties bewaren in het register) horen op elke instantie;
+// het domein zit gegenereerd in elke image, zoals meldingen.
+var standaardDomeinPrefixen = []string{"beheer", "configuratie", "financieel", "gegevenstypen", "ide_bestanden", "meldingen", "register", "simulatie"}
 
 // isHandgemaaktPakket: gegevenstypen heeft een handgemaakte, canonieke datatype-registry die
 // codegen zou overschrijven. Alleen een expliciete lijst (of alle_domeinen) genereert het uit het
