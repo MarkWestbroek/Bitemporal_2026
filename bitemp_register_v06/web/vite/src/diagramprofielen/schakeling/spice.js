@@ -1,0 +1,365 @@
+// @ts-check
+/**
+ * spice — de schakeling als SPICE-netlijst (profiel Schakeling 1.25.0, 12-12; stap 3 van het plan
+ * "Simulatie van software en hardware"). Een M2 → M2-afbeelding: van het model (onderdelen,
+ * pootjes, netten) naar een netlijst die ngspice, Circuit Studio of KiCad zelf kan doorrekenen.
+ *
+ * Het simulatiemodel van een onderdeel volgt de velden van KiCad (`Sim.Device`, `Sim.Type`,
+ * `Sim.Pins`, `Sim.Params`, `Sim.Library`, `Sim.Name`, `Sim.Enable`), zodat het de rondreis meemaakt:
+ *  1. de velden op het geplaatste onderdeel (`data.sim`, uit een KiCad-schema), anders
+ *  2. die van zijn onderdeeldefinitie in de bibliotheek (`data.sim`), met eventueel een eigen
+ *     modeltekst (`data.simModel`: een `.subckt` of `.model`, bv. een gedragsmodel uit de datasheet);
+ *  3. zonder velden een ingebouwd model voor de eenvoudige soorten: weerstand, condensator, spoel,
+ *     potmeter (loper in het midden), diode en led (standaarddiode), transistor (standaard NPN/PNP)
+ *     en opamp (ideaal, per deel);
+ *  4. anders slaat de vertaler het onderdeel over en zegt waarom.
+ *
+ * Aarde (het net van soort aarde, of een net met de naam GND) is knoop 0. Een bibliotheek van
+ * KiCad (`Sim.Library`) wordt een `.include`; het pad moet de simulator zelf kunnen vinden.
+ * Analyses (`.tran`, `.ac`) voegt de gebruiker of de simulatieketen toe.
+ */
+import { definitieVan } from "./bibliotheek/definitie.js";
+import { netVanPootje } from "./controle.js";
+
+/** De velden van KiCad en onze sleutels in `data.sim`. */
+export const SIM_VELDEN = { "Sim.Device": "device", "Sim.Type": "type", "Sim.Pins": "pins", "Sim.Params": "params", "Sim.Library": "library", "Sim.Name": "name", "Sim.Enable": "enable" };
+
+/**
+ * De `Sim.*`-velden van KiCad als `data.sim`, of null als er geen zijn.
+ * @param {Record<string, any>} velden naam → tekst (of {tekst})
+ */
+export function simUitVelden(velden) {
+  /** @type {Record<string, string>} */
+  const sim = {};
+  for (const [veld, sleutel] of Object.entries(SIM_VELDEN)) {
+    const v = velden?.[veld];
+    const tekst = typeof v === "object" && v ? v.tekst : v;
+    if (tekst != null && tekst !== "" && tekst !== "~") sim[sleutel] = String(tekst);
+  }
+  return Object.keys(sim).length ? sim : null;
+}
+
+/**
+ * Het simulatiemodel van een onderdeel: de velden van de definitie, aangevuld en overschreven door
+ * die van het onderdeel zelf; plus de modeltekst van de definitie.
+ * @param {any} onderdeel
+ * @param {Record<string, any>} elements
+ * @returns {{sim: Record<string, string>, model: string|null}}
+ */
+export function simVan(onderdeel, elements) {
+  const def = definitieVan(onderdeel, elements);
+  const behuizing = onderdeel?.data?.behuizing ? elements?.[onderdeel.data.behuizing] : null;
+  return {
+    sim: { ...(def?.data?.sim || {}), ...(behuizing?.data?.sim || {}), ...(onderdeel?.data?.sim || {}) },
+    model: def?.data?.simModel || null,
+  };
+}
+
+/** `1=K 2=A` → [["1","K"],["2","A"]], in de volgorde van het veld. */
+export function leesPins(tekst) {
+  return String(tekst || "").trim().split(/\s+/).filter(Boolean).map((p) => {
+    const i = p.indexOf("=");
+    return i > 0 ? [p.slice(0, i), p.slice(i + 1)] : [p, p];
+  });
+}
+
+/** `r=10k pos=0.3 type="Q" model="x y"` → {r: "10k", pos: "0.3", type: "Q", model: "x y"}. */
+export function leesParams(tekst) {
+  /** @type {Record<string, string>} */
+  const uit = {};
+  const re = /([A-Za-z_][\w.]*)\s*=\s*("([^"]*)"|\S+)/g;
+  let m;
+  while ((m = re.exec(String(tekst || "")))) uit[m[1].toLowerCase()] = m[3] ?? m[2];
+  return uit;
+}
+
+/**
+ * Een waarde zoals op een schema (`4k7`, `10R`, `1M`, `100nF`, `2µ2`) als SPICE-getal. Let op: in
+ * SPICE is `M` milli; een weerstand van 1M is `1Meg`.
+ * @param {string} w
+ */
+export function spiceWaarde(w) {
+  let s = String(w || "").trim().replace(/\s+/g, "").replace(/[Ωω]|ohms?$/i, "").replace(/µ|μ/g, "u");
+  s = s.replace(/^([\d.]+)([kKmMuUnNpPgGrR])(\d+)$/, (_, a, e, b) => `${a}.${b}${/[rR]/.test(e) ? "" : e}`);
+  s = s.replace(/[FH]$/, "").replace(/[rR]$/, "");
+  s = s.replace(/^([\d.]+)M$/, "$1Meg").replace(/^([\d.]+)K$/, "$1k");
+  return s;
+}
+
+/** Een knoopnaam die elke simulator slikt: `+12V` → `P12V`, `-12V` → `M12V`, `IN1-` → `IN1M`. */
+const knoopNaam = (n) => String(n).replace(/\+/g, "P").replace(/[-−]/g, "M").replace(/[^A-Za-z0-9_]/g, "_").replace(/^(\d)/, "N$1");
+
+/**
+ * De knopen: per net een naam; aarde is 0, een naamloos net krijgt N1, N2, …
+ * @param {Record<string, any>} elements
+ * @returns {Map<string, string>} pootje-id → knoop
+ */
+export function knopenVan(elements) {
+  const perPootje = netVanPootje(elements);
+  /** @type {Map<string, string>} */
+  const vanNet = new Map();
+  const bezet = new Set(["0"]);
+  let naamloos = 0;
+  for (const net of new Set(perPootje.values())) {
+    const e = elements[net];
+    const naam = e?.naam || "";
+    if (e?.elementType === "aarde" || /^(GND|0|AGND|GNDA)$/i.test(naam)) {
+      vanNet.set(net, "0");
+      continue;
+    }
+    let k = naam ? knoopNaam(naam) : `N${++naamloos}`;
+    for (let i = 2; bezet.has(k); i++) k = naam ? `${knoopNaam(naam)}_${i}` : `N${++naamloos}`;
+    bezet.add(k);
+    vanNet.set(net, k);
+  }
+  return new Map([...perPootje].map(([p, net]) => [p, /** @type {string} */ (vanNet.get(net))]));
+}
+
+/** Soorten zonder simulatiegedrag: die laten we stil weg. */
+const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"]);
+
+/**
+ * De schakeling als SPICE-netlijst.
+ * @param {Record<string, any>} elements
+ * @param {{titel?: string, onderdelen?: Iterable<string>}} [opties] `onderdelen`: alleen deze (ids;
+ *   bv. die op één diagram); anders alle
+ * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[]}}
+ */
+export function naarSpice(elements, { titel = "Schakeling", onderdelen } = {}) {
+  const knopen = knopenVan(elements);
+  const alle = Object.values(elements || {});
+  /** @type {Map<string, any[]>} onderdeel-id → pootjes */
+  const pootjesVan = new Map();
+  for (const p of alle) {
+    if (p?.elementType !== "pootje" || !p.data?.randVan) continue;
+    if (!pootjesVan.has(p.data.randVan)) pootjesVan.set(p.data.randVan, []);
+    pootjesVan.get(p.data.randVan).push(p);
+  }
+  const gekozen = onderdelen ? new Set(onderdelen) : null;
+  const regels = [];
+  const modellen = new Map(); // naam/tekst → regel(s), één keer
+  const kaart = [];
+  /** @type {{naam: string, reden: string}[]} */
+  const overgeslagen = [];
+
+  // Een meerdelig onderdeel (U21A…D) is één onderdeel: zijn behuizing.
+  /** @type {Map<string, {id: string, naam: string, element: any, pootjes: any[], delen: any[]}>} */
+  const eenheden = new Map();
+  for (const [id, pootjes] of pootjesVan) {
+    const e = elements[id];
+    if (!e || e.elementType === "subschakeling" || e.elementType === "onderdeeldefinitie") continue;
+    if (gekozen && !gekozen.has(id)) continue;
+    const sleutel = e.data?.behuizing || id;
+    const naam = e.data?.referentie || e.naam || id;
+    if (!eenheden.has(sleutel)) eenheden.set(sleutel, { id: sleutel, naam, element: e, pootjes: [], delen: [] });
+    const u = /** @type {any} */ (eenheden.get(sleutel));
+    u.pootjes.push(...pootjes);
+    u.delen.push({ element: e, pootjes });
+  }
+
+  for (const u of [...eenheden.values()].sort((a, b) => a.naam.localeCompare(b.naam, "nl", { numeric: true }))) {
+    const { element: e, naam } = u;
+    const soort = e.elementType;
+    if (e.data?.nietSimuleren) continue;
+    const { sim, model } = simVan(e, elements);
+    if (sim.enable === "0" || /^(false|nee|no)$/i.test(sim.enable || "")) {
+      overgeslagen.push({ naam, reden: "uitgezet voor simulatie (Sim.Enable)" });
+      continue;
+    }
+    /** nummer → knoop */
+    const opNummer = new Map(u.pootjes.map((p) => [String(p.data?.nummer ?? p.naam), knopen.get(p.id)]));
+    const knoop = (nr) => opNummer.get(String(nr)) || null;
+    /** De pootjesnummers op volgorde (een gedeeld pootje van een meerdelig onderdeel één keer). */
+    const nummers = () => [...opNummer.keys()].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    const ref = knoopNaam(naam);
+    const params = leesParams(sim.params);
+    const pins = sim.pins ? leesPins(sim.pins) : null;
+    /** De knopen in de volgorde van de modelpinnen `namen`; null als er een niet aangesloten is. */
+    const opModelpin = (namen, standaard) => {
+      const paren = pins || standaard;
+      const vanPin = new Map(paren.map(([nr, mp]) => [String(mp).toUpperCase(), nr]));
+      const k = namen.map((n) => knoop(vanPin.get(n.toUpperCase())));
+      return k.every(Boolean) ? k : null;
+    };
+    const voegModel = (sleutel, tekst) => {
+      if (tekst && !modellen.has(sleutel)) modellen.set(sleutel, tekst);
+    };
+    if (sim.library) voegModel(`lib:${sim.library}`, `.include "${sim.library}"`);
+    if (model) voegModel(`def:${model}`, model.trim());
+    const waarde = e.data?.waarde || "";
+    const device = (sim.device || "").toUpperCase();
+    const nietAan = () => overgeslagen.push({ naam, reden: "niet alle pootjes aangesloten" });
+
+    // ── Twee-polen: R, C, L ──
+    const tweePool = (letter, sleutel) => {
+      const k = opModelpin(["+", "-"], [["1", "+"], ["2", "-"]]);
+      const w = params[sleutel] || spiceWaarde(waarde);
+      if (!k) return nietAan();
+      if (!w) return overgeslagen.push({ naam, reden: "geen waarde" });
+      regels.push(`${letter}${ref} ${k[0]} ${k[1]} ${w}`);
+      kaart.push(`${naam}: ${letter} ${w}`);
+    };
+    // ── Potmeter: twee weerstanden, de loper op pos (0..1) ──
+    const potmeter = () => {
+      const k = opModelpin(["r0", "wiper", "r1"], [["1", "r0"], ["2", "wiper"], ["3", "r1"]]);
+      if (!k) return nietAan();
+      const r = Number(spiceWaarde(params.r || waarde).replace(/Meg$/, "e6").replace(/k$/, "e3")) || 10e3;
+      const pos = Math.min(0.999, Math.max(0.001, Number(params.pos ?? 0.5)));
+      regels.push(`R${ref}_a ${k[0]} ${k[1]} ${+(r * pos).toPrecision(4)}`, `R${ref}_b ${k[1]} ${k[2]} ${+(r * (1 - pos)).toPrecision(4)}`);
+      kaart.push(`${naam}: potmeter ${waarde || r}, loper op ${pos}`);
+    };
+    // ── Diode ──
+    const diode = () => {
+      const k = opModelpin(["A", "K"], [["1", "K"], ["2", "A"]]);
+      if (!k) return nietAan();
+      const m = sim.name || (sim.library ? "" : "DSTANDAARD");
+      if (!m) return overgeslagen.push({ naam, reden: "bibliotheek zonder modelnaam (Sim.Name)" });
+      if (m === "DSTANDAARD") voegModel("DSTANDAARD", ".model DSTANDAARD D");
+      regels.push(`D${ref} ${k[0]} ${k[1]} ${m}`);
+      kaart.push(`${naam}: diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`);
+    };
+    // ── Transistor ──
+    const transistor = (pnp) => {
+      const k = opModelpin(["C", "B", "E"], [["1", "C"], ["2", "B"], ["3", "E"]]);
+      if (!k) return nietAan();
+      const std = pnp ? "QPNP" : "QNPN";
+      const m = sim.name || std;
+      if (m === std) voegModel(std, `.model ${std} ${pnp ? "PNP" : "NPN"}(bf=200)`);
+      regels.push(`Q${ref} ${k[0]} ${k[1]} ${k[2]} ${m}`);
+      kaart.push(`${naam}: ${pnp ? "PNP" : "NPN"} ${m === std ? "(standaardmodel)" : m}`);
+    };
+    // ── FET ──
+    const fet = (letter, vier) => {
+      const k = opModelpin(vier ? ["D", "G", "S", "B"] : ["D", "G", "S"], [["1", "D"], ["2", "G"], ["3", "S"]]) || (vier ? opModelpin(["D", "G", "S", "S"], [["1", "D"], ["2", "G"], ["3", "S"]]) : null);
+      if (!k) return nietAan();
+      if (!sim.name) return overgeslagen.push({ naam, reden: "geen modelnaam (Sim.Name)" });
+      regels.push(`${letter}${ref} ${k.join(" ")} ${sim.name}`);
+      kaart.push(`${naam}: ${device} ${sim.name}`);
+    };
+    // ── Bron (V, I): DC, SIN, PULSE, PWL ──
+    const bron = (letter) => {
+      const k = opModelpin(["+", "-"], [["1", "+"], ["2", "-"]]);
+      if (!k) return nietAan();
+      const t = (sim.type || "DC").toUpperCase();
+      const p = (n, s = "0") => params[n] ?? s;
+      const vorm = t === "DC" ? `DC ${p("dc", spiceWaarde(waarde) || "0")}`
+        : t === "SIN" ? `DC ${p("dc")} SIN(${p("dc")} ${p("ampl", "1")} ${p("f", "1k")})`
+        : t === "PULSE" ? `PULSE(${p("y1")} ${p("y2", "1")} ${p("td")} ${p("tr", "1n")} ${p("tf", "1n")} ${p("tw", "1m")} ${p("per", "2m")})`
+        : t === "PWL" ? `PWL(${String(params.pwl || "").replace(/[()]/g, "")})`
+        : null;
+      if (!vorm) return overgeslagen.push({ naam, reden: `brontype ${t} nog niet` });
+      regels.push(`${letter}${ref} ${k[0]} ${k[1]} ${vorm}`);
+      kaart.push(`${naam}: bron ${t}`);
+    };
+    // ── Subcircuit uit een bibliotheek of de eigen modeltekst ──
+    const subckt = () => {
+      const subNaam = sim.name || /\.subckt\s+(\S+)/i.exec(model || "")?.[1];
+      if (!subNaam) return overgeslagen.push({ naam, reden: "subcircuit zonder naam (Sim.Name)" });
+      const paren = pins || nummers().map((nr) => [nr, nr]);
+      const k = paren.map(([nr]) => knoop(nr) || `NC_${ref}_${knoopNaam(nr)}`);
+      regels.push(`X${ref} ${k.join(" ")} ${subNaam}`);
+      kaart.push(`${naam}: subcircuit ${subNaam}${model ? " (model in de definitie)" : sim.library ? ` uit ${sim.library}` : ""}`);
+      if (!model && !sim.library) overgeslagen.push({ naam, reden: `het subcircuit ${subNaam} staat nergens (geen Sim.Library of modeltekst)` });
+    };
+    // ── Letterlijk SPICE-element (Sim.Device = SPICE) ──
+    const letterlijk = () => {
+      const type = params.type || "X";
+      const k = (pins || nummers().map((nr) => [nr, nr])).map(([nr]) => knoop(nr) || `NC_${ref}_${knoopNaam(nr)}`);
+      regels.push(`${type}${ref} ${k.join(" ")} ${params.model || sim.name || ""}`.trim());
+      kaart.push(`${naam}: SPICE ${type}`);
+    };
+    // ── Ideale opamp, per deel (geen model in definitie of schema) ──
+    const opamp = () => {
+      voegModel("OPAMP_IDEAAL", [".subckt OPAMP_IDEAAL inp inn out", "E1 int 0 inp inn 2e5", "R1 int out 50", ".ends OPAMP_IDEAAL"].join("\n"));
+      let n = 0;
+      for (const d of u.delen) {
+        // Eén symbool met meer opamps (IN1+ IN1- OUT1 … OUT4): per cijfer een opamp.
+        const signaal = d.pootjes.filter((p) => !/^V[+-]|^V(CC|EE|DD|SS)/i.test(String(p.naam || "")));
+        const groepen = new Map();
+        for (const p of signaal) {
+          const g = /(\d+)/.exec(String(p.naam || ""))?.[1] ?? "";
+          if (!groepen.has(g)) groepen.set(g, []);
+          groepen.get(g).push(p);
+        }
+        for (const [g, ps] of groepen) {
+          const vind = (re) => ps.find((p) => re.test(String(p.naam || "")));
+          const plus = vind(/\+/), min = vind(/-|−/), uit = vind(/OUT|UIT|^~$/i) || ps.find((p) => p.data?.soort === "uitgang");
+          if (!plus || !min || !uit) continue;
+          const k = [plus, min, uit].map((p) => knopen.get(p.id));
+          if (!k.every(Boolean)) continue;
+          regels.push(`X${knoopNaam(d.element.naam || naam)}${groepen.size > 1 && g ? `_${g}` : ""} ${k.join(" ")} OPAMP_IDEAAL`);
+          n++;
+        }
+      }
+      if (n) kaart.push(`${naam}: ${n}× ideale opamp`);
+      else overgeslagen.push({ naam, reden: "opamp zonder herkenbare + − en uitgang" });
+    };
+
+    if (device === "R" && (sim.type || "").toUpperCase() === "POT") potmeter();
+    else if (device === "R") tweePool("R", "r");
+    else if (device === "C") tweePool("C", "c");
+    else if (device === "L") tweePool("L", "l");
+    else if (device === "D") diode();
+    else if (device === "NPN" || device === "PNP") transistor(device === "PNP");
+    else if (/^[NP]MOS$/.test(device)) fet("M", true);
+    else if (/^[NP]JFET$/.test(device)) fet("J", false);
+    else if (device === "V" || device === "I") bron(device);
+    else if (device === "SUBCKT") subckt();
+    else if (device === "SPICE") letterlijk();
+    else if (device) overgeslagen.push({ naam, reden: `Sim.Device ${device} nog niet` });
+    else if (model) subckt();
+    else if (soort === "weerstand") tweePool("R", "r");
+    else if (soort === "condensator") tweePool("C", "c");
+    else if (soort === "spoel") tweePool("L", "l");
+    else if (soort === "potmeter") potmeter();
+    else if (soort === "diode" || soort === "led") diode();
+    else if (soort === "transistor") transistor(/PNP|^BC5[56]\d|^2N3906/i.test(`${e.data?.bibliotheek || ""} ${waarde}`));
+    else if (soort === "opamp") opamp();
+    else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
+  }
+
+  const tekst = [
+    `* ${titel} — uit Omnium (profiel Schakeling)`,
+    ...[...modellen.values()],
+    ...regels,
+    ".end",
+    "",
+  ].join("\n");
+  return { tekst, kaart, overgeslagen };
+}
+
+/**
+ * Wat er van het open diagram gesimuleerd wordt: alle bladen van zijn schema (als het bij een
+ * schema hoort), anders het diagram met de binnenkant van zijn subschakelingen, diep.
+ * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} staat
+ * @param {string} diagramId
+ * @returns {{titel: string, onderdelen: Set<string>}}
+ */
+export function spiceBereik({ elements, diagrams }, diagramId) {
+  const schema = Object.values(elements || {}).find((e) => e?.elementType === "schema" && e.data?.gedragDiagramId === diagramId)
+    || (() => {
+      const blad = Object.values(elements || {}).find((e) => e?.elementType === "blad" && e.data?.gedragDiagramId === diagramId);
+      const id = blad?.data?.schema?.elementId || blad?.data?.schema;
+      return id ? elements[id] : null;
+    })();
+  /** @type {string[]} */
+  const start = schema
+    ? [schema.data?.gedragDiagramId, ...Object.values(elements).filter((e) => e?.elementType === "blad" && (e.data?.schema?.elementId || e.data?.schema) === schema.id).map((b) => b.data?.gedragDiagramId)].filter(Boolean)
+    : [diagramId];
+  const gezien = new Set();
+  const onderdelen = new Set();
+  const rij = [...start];
+  while (rij.length) {
+    const id = /** @type {string} */ (rij.shift());
+    if (gezien.has(id) || !diagrams?.[id]) continue;
+    gezien.add(id);
+    for (const n of diagrams[id].nodes || []) {
+      const e = elements[n.elementId];
+      if (!e) continue;
+      onderdelen.add(e.id);
+      const binnen = e.data?.gedragDiagramId;
+      if (e.elementType === "subschakeling" && typeof binnen === "string") rij.push(binnen);
+    }
+  }
+  return { titel: schema?.naam || diagrams?.[diagramId]?.naam || "Schakeling", onderdelen };
+}

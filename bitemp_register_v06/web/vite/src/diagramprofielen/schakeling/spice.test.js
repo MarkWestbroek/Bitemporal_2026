@@ -1,0 +1,118 @@
+// spice.test.js — de schakeling als SPICE-netlijst (profiel Schakeling 1.25.0).
+// Run: node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/spice.test.js
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { naarSpice, spiceWaarde, leesPins, leesParams, simUitVelden } from "./spice.js";
+import { leesKicad } from "./kicad/leesKicad.js";
+import { kicadNaarCoreModel } from "./kicad/naarCoreModel.js";
+import { VOORBEELD_HOOFD, VOORBEELD_FILTER } from "./kicad/voorbeeld.js";
+
+/** Een klein model: onderdelen [id, soort, waarde, data, {nummer: net}] en netten [id, naam, soort]. */
+function model(onderdelen, netten) {
+  /** @type {Record<string, any>} */
+  const E = {};
+  for (const [id, naam, soort] of netten) E[id] = { id, naam, elementType: soort || "net", data: {} };
+  for (const [id, soort, waarde, data, aan] of onderdelen) {
+    E[id] = { id, naam: id, elementType: soort, data: { waarde, ...data } };
+    for (const [nummer, net] of Object.entries(aan)) {
+      const p = `${id}_p${nummer}`;
+      E[p] = { id: p, naam: nummer, elementType: "pootje", data: { randVan: id, nummer } };
+      if (net) E[`${p}_d`] = { id: `${p}_d`, elementType: "draad", source: p, target: net };
+    }
+  }
+  return E;
+}
+
+test("waarden zoals op een schema worden SPICE-getallen (1M is Meg, niet milli)", () => {
+  assert.equal(spiceWaarde("4k7"), "4.7k");
+  assert.equal(spiceWaarde("10R"), "10");
+  assert.equal(spiceWaarde("4R7"), "4.7");
+  assert.equal(spiceWaarde("1M"), "1Meg");
+  assert.equal(spiceWaarde("100nF"), "100n");
+  assert.equal(spiceWaarde("2µ2"), "2.2u");
+  assert.equal(spiceWaarde("10 kΩ"), "10k");
+  assert.deepEqual(leesPins("1=K 2=A"), [["1", "K"], ["2", "A"]]);
+  assert.deepEqual(leesParams('type="Q" model="x y" r=10k'), { type: "Q", model: "x y", r: "10k" });
+  assert.deepEqual(simUitVelden({ "Sim.Device": { tekst: "D" }, "Sim.Pins": "1=K 2=A", Value: "1N4148" }), { device: "D", pins: "1=K 2=A" });
+});
+
+test("ingebouwde modellen: RC-laagdoorlaat met diode, aarde is 0", () => {
+  const E = model(
+    [
+      ["R1", "weerstand", "10k", {}, { 1: "IN", 2: "UIT" }],
+      ["C1", "condensator", "100n", {}, { 1: "UIT", 2: "GND" }],
+      ["D1", "diode", "1N4148", {}, { 1: "UIT", 2: "GND" }], // KiCad: 1=K 2=A
+      ["J1", "stekker", "", {}, { 1: "IN" }],
+    ],
+    [["IN", "IN"], ["UIT", "UIT"], ["GND", "GND", "aarde"]],
+  );
+  const { tekst, overgeslagen } = naarSpice(E, { titel: "RC" });
+  assert.match(tekst, /^RR1 IN UIT 10k$/m);
+  assert.match(tekst, /^CC1 UIT 0 100n$/m);
+  assert.match(tekst, /^DD1 0 UIT DSTANDAARD$/m); // anode, kathode
+  assert.match(tekst, /^\.model DSTANDAARD D$/m);
+  assert.match(tekst, /\.end\n$/);
+  assert.deepEqual(overgeslagen, []); // de stekker zwijgt
+});
+
+test("Sim-velden winnen van het ingebouwde model; Sim.Enable=0 slaat over; potmeter met loper", () => {
+  const E = model(
+    [
+      ["Q1", "transistor", "BC547", { sim: { device: "NPN", name: "BC547B", library: "bjt.lib", pins: "1=C 2=B 3=E" } }, { 1: "A", 2: "B", 3: "GND" }],
+      ["R2", "weerstand", "1k", { sim: { enable: "0" } }, { 1: "A", 2: "B" }],
+      ["RV1", "potmeter", "100k", { sim: { device: "R", type: "POT", params: "r=100k pos=0.25" } }, { 1: "A", 2: "B", 3: "GND" }],
+    ],
+    [["A", "A"], ["B", "B"], ["GND", "GND", "aarde"]],
+  );
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.match(tekst, /^QQ1 A B 0 BC547B$/m);
+  assert.match(tekst, /^\.include "bjt\.lib"$/m);
+  assert.doesNotMatch(tekst, /^RR2 /m);
+  assert.equal(overgeslagen[0].naam, "R2");
+  assert.match(tekst, /^RRV1_a A B 25000$/m);
+  assert.match(tekst, /^RRV1_b B 0 75000$/m);
+});
+
+test("een chip met een modeltekst in de definitie wordt een subcircuit, pootjes op nummer", () => {
+  const def = { id: "def1", elementType: "onderdeeldefinitie", naam: "MIJNCHIP", data: { simModel: ".subckt MIJNCHIP a b c\nR1 a b 1k\n.ends", sim: { device: "SUBCKT", pins: "3=a 1=b 2=c" } }, compartimenten: [] };
+  const E = { ...model([["U1", "ic", "MIJNCHIP", { definitie: { elementId: "def1" } }, { 1: "X", 2: "Y", 3: "GND" }]], [["X", "X"], ["Y", "Y"], ["GND", "GND", "aarde"]]), def1: def };
+  const { tekst, kaart } = naarSpice(E);
+  assert.match(tekst, /^\.subckt MIJNCHIP a b c$/m);
+  assert.match(tekst, /^XU1 0 X Y MIJNCHIP$/m);
+  assert.match(kaart.join(" "), /model in de definitie/);
+});
+
+test("een chip zonder model wordt overgeslagen, met de reden", () => {
+  const E = model([["U2", "ic", "SSI2140", {}, { 1: "X" }]], [["X", "X"]]);
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.doesNotMatch(tekst, /U2/);
+  assert.equal(overgeslagen[0].naam, "U2");
+  assert.match(overgeslagen[0].reden, /geen simulatiemodel/);
+});
+
+test("uit een KiCad-schema: netten over de bladpen heen zijn één knoop, aarde is 0", () => {
+  const schema = leesKicad(VOORBEELD_HOOFD, { bestandsnaam: "voorbeeld.kicad_sch", leesBlad: () => VOORBEELD_FILTER });
+  const { elements } = kicadNaarCoreModel(schema);
+  const { tekst } = naarSpice(elements);
+  // R1 in het blad "filter": pootje 2 aan GND, pootje 1 via de bladpen IN aan UIT.
+  assert.match(tekst, /^RR1 UIT 0 \S+$/m);
+  assert.match(tekst, /^RR4 0 UIT \S+$/m);
+});
+
+test("een opamp met vier eenheden in één symbool wordt vier ideale opamps; voeding telt niet mee", () => {
+  const aan = {};
+  const pootjes = [];
+  for (const k of [1, 2]) pootjes.push([`IN${k}+`, `P${k}`], [`IN${k}-`, `M${k}`], [`OUT${k}`, `U${k}`]);
+  pootjes.push(["V+", "VP"], ["V-", "VM"]);
+  const E = model([["U5", "opamp", "TL072", {}, aan]], [...pootjes.map(([, n]) => [n, n])]);
+  pootjes.forEach(([naam, net], i) => {
+    const p = `U5_q${i}`;
+    E[p] = { id: p, naam, elementType: "pootje", data: { randVan: "U5", nummer: String(i + 1) } };
+    E[`${p}_d`] = { id: `${p}_d`, elementType: "draad", source: p, target: net };
+  });
+  const { tekst } = naarSpice(E);
+  assert.match(tekst, /^XU5_1 P1 M1 U1 OPAMP_IDEAAL$/m);
+  assert.match(tekst, /^XU5_2 P2 M2 U2 OPAMP_IDEAAL$/m);
+});

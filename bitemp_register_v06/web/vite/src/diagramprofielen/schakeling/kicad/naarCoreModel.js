@@ -19,6 +19,7 @@
  * Schaal: 1,27 mm (het raster van KiCad) = 10 px.
  */
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
+import { simUitVelden } from "../spice.js";
 import { SCHAKELING_ID } from "../descriptor.js";
 
 /** px per mm. */
@@ -448,6 +449,8 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
           ...(veld("Footprint") ? { footprint: veld("Footprint") } : {}),
           ...(veld("Datasheet") ? { datasheet: veld("Datasheet") } : {}),
           ...(sym.nietPlaatsen ? { nietPlaatsen: true } : {}),
+          // Het simulatiemodel (KiCad Sim.*-velden; spice.js, 1.25.0).
+          ...(simUitVelden(sym.velden) ? { sim: simUitVelden(sym.velden) } : {}),
           // De tweede tekenstijl van KiCad (De Morgan): afspraak ONDERDEELBIEB 11-12.
           ...(sym.stijl === 2 ? { stijl: "demorgan" } : {}),
           symbool: t.symbool,

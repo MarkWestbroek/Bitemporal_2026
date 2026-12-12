@@ -81,6 +81,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **SPICE-netlijst** (1.25.0; menu *Exporteer als SPICE-netlijst (.cir)*, `spice.js`). Het hele
+  schema van het open diagram als netlijst voor ngspice, Circuit Studio of KiCad. Per onderdeel het
+  model uit KiCads `Sim.*`-velden (`data.sim` op het onderdeel of de definitie; de import bewaart
+  ze), de modeltekst van de definitie (eigenschap *simulatiemodel*, een `.subckt`), of een
+  ingebouwd model (R, C, L, potmeter, diode, led, transistor, ideale opamp per eenheid). Wat geen
+  model heeft wordt overgeslagen en genoemd. Aarde is knoop 0. Plan: *Simulatie van software en
+  hardware* §5.7.
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
   krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`
   (`binnenkantVoorOnderdeel`); een oude kale id wordt bij *Bijwerken* omgezet. De Studio opent dat

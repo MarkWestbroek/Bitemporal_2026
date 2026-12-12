@@ -28,6 +28,7 @@
  * geeft dezelfde uuid's, zodat bijwerken uit de bibliotheek de geplaatste pootjes terugvindt.
  */
 import { leesSexpr, tak, takken } from "../kicad/sexpr.js";
+import { simUitVelden } from "../spice.js";
 import { leesRuw, schrijfRuw, takRuw, takkenRuw, str, Tekst } from "../kicad/sexprRuw.js";
 import { leesBibliotheek } from "../kicad/leesKicad.js";
 import { typeVan } from "../kicad/naarCoreModel.js";
@@ -321,6 +322,8 @@ export function leesKicadSym(tekst, { bibliotheek = "" } = {}) {
         ...(leeg(e.ki_keywords) ? { trefwoorden: e.ki_keywords } : {}),
         ...(leeg(e.Footprint) ? { footprint: e.Footprint } : {}),
         ...(leeg(e.ki_fp_filters) ? { footprintFilters: e.ki_fp_filters } : {}),
+        // Het simulatiemodel (KiCad Sim.*-velden; spice.js, profiel 1.25.0).
+        ...(simUitVelden(e) ? { sim: simUitVelden(e) } : {}),
         ...(meerdelig ? { eenheden: eenheden.length, delen } : {}),
         ...(symbool ? { symbool } : {}),
         ...(() => {
