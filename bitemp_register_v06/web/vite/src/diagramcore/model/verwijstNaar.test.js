@@ -28,6 +28,8 @@ test("waarde: object over profielen heen; een kale string is het eigen profiel",
   assert.deepEqual(normaliseerVerwijzing("d1", "uml"), { profielId: "uml", diagramId: "d1" });
   assert.deepEqual(normaliseerVerwijzing({ profielId: "archimate05", diagramId: "d2" }, "uml"), { profielId: "archimate05", diagramId: "d2" });
   assert.deepEqual(normaliseerVerwijzing({ diagramId: "d3" }, "uml"), { profielId: "uml", diagramId: "d3" });
+  // Een diagram in een gebruikt project (12-12): het projectId blijft staan.
+  assert.deepEqual(normaliseerVerwijzing({ projectId: "bieb", profielId: "schakeling05", diagramId: "d4" }, "uml"), { projectId: "bieb", profielId: "schakeling05", diagramId: "d4" });
   assert.equal(normaliseerVerwijzing(null), null);
   assert.equal(normaliseerVerwijzing({ profielId: "x" }), null);
 });

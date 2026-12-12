@@ -8,6 +8,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een diagram uit een gebruikt project bekijken** (12-12; vraag van M2-ELECTRONICA met akkoord
+  van Mark: de binnenkant van een onderdeel uit de bibliotheek zien). Klik op een diagram in de
+  sectie *Gebruikte projecten*, kies het in een diagramverwijzing (de keuzelijst toont nu ook de
+  diagrammen van gebruikte projecten, per project en taal), of klik ↗ / dubbelklik op een element
+  met zo'n verwijzing. Het diagram opent alleen-lezen in een venster, getekend met dezelfde
+  tekenaar als de documenten; klikken op een element met een binnenkant opent die, ← gaat terug.
+  Bij een vastgezette versie haalt het venster eerst de hele uitgave op (de index kent alleen de
+  namen). Een diagramverwijzing over projecten heen is `{projectId, profielId, diagramId}`.
 - **UML: wat code nodig heeft** (12-12, Mark; puur-uml 3.1.0, plan *C++ als UML* gaten 1–4).
   - Een klasse, interface, datatype of enumeratie kan een eigen stereotype hebben («struct», «concept»), en templateparameters (`KernelStream<Kernel>`).
   - Een operatie kan statisch (onderstreept), abstract (cursief) of query (`{query}`) zijn en heeft een zichtbaarheid. Een attribuut kan statisch zijn.

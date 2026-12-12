@@ -14,6 +14,7 @@ import { nieuwereVersieVan } from "./gebruiktActies.js";
 import { getProfieltype } from "../profieltypeRegistry.js";
 import { ELEMENT_REF_MIME } from "../../diagramcore/canvas/externDrop.js";
 import { verwijzingTekst } from "../../diagramcore/model/projectVerwijzing.js";
+import { openGebruiktDiagram } from "./gebruiktDiagram.js";
 
 const STATUS = { laden: "wordt geladen…", fout: "niet geladen", ontbreekt: "bestand niet geladen" };
 
@@ -61,8 +62,16 @@ function Inhoud({ project, mapId, diepte, open, wissel }) {
         );
       })}
       {diagrammen.map((d) => (
-        <Rij key={`${d.profielId}::${d.id}`} diepte={diepte} data-testid="gebruikt-diagram" title={`${d.naam} — diagram in ${project.naam}. Een diagram van een gebruikt project openen kan nog niet.`}>
-          <span style={{ opacity: 0.6 }}>◇ {d.naam}</span>
+        <Rij
+          key={`${d.profielId}::${d.id}`}
+          diepte={diepte}
+          data-testid="gebruikt-diagram"
+          data-diagram={d.id}
+          style={{ paddingLeft: 12 + diepte * 14, cursor: "pointer" }}
+          onClick={() => openGebruiktDiagram({ projectId: project.id, profielId: d.profielId, diagramId: d.id })}
+          title={`${d.naam} — diagram in ${project.naam}. Klik om het te bekijken (alleen-lezen).`}
+        >
+          <span>◇ {d.naam}</span>
         </Rij>
       ))}
       {elementen.map((e) => (

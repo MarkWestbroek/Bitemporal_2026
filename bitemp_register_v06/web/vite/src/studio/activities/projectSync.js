@@ -336,6 +336,13 @@ const modelPad = (lijn, versie = null) => `/api/studio/centraal/model/${encodeUR
 /** De versies van een lijn: `{lijn, naam, versies: [{versie, ouders, notitie, uitgebracht}]}`. 404 = geen lijn of geen leesrecht. */
 export const modelVersies = (lijn) => nieuweRoute(modelPad(lijn), "uitgebrachte versies van een project");
 
+/**
+ * Een uitgebrachte versie in zijn geheel: `{versie, inhoud, index, lijnNaam, …}`; `inhoud` is het
+ * werkbestand van het project zoals het werd uitgebracht. Voor wat de index niet heeft, zoals de
+ * inhoud van een diagram (alleen-lezen openen, 12-12).
+ */
+export const modelUitgave = (lijn, versie) => roep(modelPad(lijn, versie));
+
 /** De index van een uitgebrachte versie (`docs/api/studio-uitgave-index.schema.json`). */
 export const modelIndex = (lijn, versie) => roep(`${modelPad(lijn, versie)}/index`);
 

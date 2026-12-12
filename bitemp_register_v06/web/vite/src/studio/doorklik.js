@@ -10,15 +10,27 @@ import { getProfieltypen, getProfieltype } from "./profieltypeRegistry";
 import { menuBus } from "./menuBus";
 import { verwezenDoor } from "../diagramcore/model/verwezenDoor.js";
 import { stelDiagramNaamBronIn } from "../diagramcore/model/diagramNamen.js";
+import { isWerkproject, standVan } from "./projectContext.js";
+import { useGebruikteProjecten } from "./gebruikt/gebruikteProjectenStore.js";
+import { diagrammenVanStand } from "./gebruikt/gebruiktProject.js";
+import { openGebruiktDiagram } from "./gebruikt/gebruiktDiagram.js";
 
 export { verwezenDoor };
+
+/** Wijst deze verwijzing naar een diagram in een gebruikt project (niet het werkproject)? */
+const inGebruiktProject = (verw) => !!verw?.projectId && !isWerkproject(verw.projectId);
 
 /**
  * Open een diagram waar een element naar verwijst, ook in een ander profiel: zet het daar actief
  * en vraag Modelleren om een tab. Geeft false als het diagram niet (meer) bestaat.
- * @param {{profielId: string|null, diagramId: string}} verw
+ * Met `projectId` van een gebruikt project (12-12): het venster met dat diagram, alleen-lezen.
+ * @param {{projectId?: string|null, profielId: string|null, diagramId: string}} verw
  */
 export function openVerwijzing(verw) {
+  if (inGebruiktProject(verw)) {
+    if (!useGebruikteProjecten.getState().projecten[/** @type {string} */ (verw.projectId)]) return false;
+    return openGebruiktDiagram(verw);
+  }
   const p = verw?.profielId ? getProfieltype(verw.profielId) : null;
   const st = p?.useStore?.getState?.();
   if (!st?.diagrams?.[verw.diagramId]) return false;
@@ -27,9 +39,14 @@ export function openVerwijzing(verw) {
   return true;
 }
 
-/** Alle diagrammen per profiel, voor de kiezer van `verwijst naar` (alleen profielen met diagrammen). */
-export function alleDiagrammen() {
-  return getProfieltypen()
+/**
+ * Alle diagrammen per profiel, voor de kiezer van `verwijst naar` (alleen profielen met diagrammen).
+ * `metGebruikt` (12-12): daarna ook de diagrammen van de gebruikte projecten, per project en taal;
+ * die groepen hebben `projectId`.
+ * @param {{metGebruikt?: boolean}} [opties]
+ */
+export function alleDiagrammen({ metGebruikt = false } = {}) {
+  const eigen = getProfieltypen()
     .map((p) => ({
       profielId: p.id,
       label: p.label || p.descriptor?.label || p.id,
@@ -38,10 +55,20 @@ export function alleDiagrammen() {
         .sort((a, b) => String(a.naam).localeCompare(String(b.naam))),
     }))
     .filter((g) => g.diagrams.length);
+  if (!metGebruikt) return eigen;
+  const taalLabel = (pid) => getProfieltype(pid)?.label || getProfieltype(pid)?.descriptor?.label || pid;
+  const gebruikt = Object.values(useGebruikteProjecten.getState().projecten)
+    .filter((p) => p.status === "geladen" && p.stand && !isWerkproject(p.id))
+    .flatMap((p) => diagrammenVanStand(p.stand, taalLabel));
+  return [...eigen, ...gebruikt];
 }
 
 /** Naam van een diagram waar een verwijzing naar wijst (of null). */
 export function naamVanVerwijzing(verw) {
+  if (inGebruiktProject(verw)) {
+    const d = standVan(verw.projectId, verw.profielId)?.diagrams?.[verw.diagramId];
+    return d ? d.naam || d.id : null;
+  }
   const d = verw?.profielId ? getProfieltype(verw.profielId)?.useStore?.getState?.().diagrams?.[verw.diagramId] : null;
   return d ? d.naam || d.id : null;
 }
@@ -87,6 +114,8 @@ stelDiagramNaamBronIn({
     const af = getProfieltypen()
       .map((p) => p.useStore?.subscribe?.((s, v) => s.diagrams !== v.diagrams && cb()))
       .filter(Boolean);
+    // De namen van diagrammen in gebruikte projecten komen binnen zodra die geladen zijn.
+    af.push(useGebruikteProjecten.subscribe((s, v) => s.projecten !== v.projecten && cb()));
     return () => af.forEach((f) => f());
   },
 });

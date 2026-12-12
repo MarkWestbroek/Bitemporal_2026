@@ -6,15 +6,18 @@
  * `gebruikteProjectenStore.js`.
  */
 import { vraagKeuze, vraagBevestiging, toonMelding } from "../naamDialog.jsx";
-import { lijstProjecten, haalProjectOp, haalOpsOp, normaliseerProjectData, modelVersies, modelIndex, modelElementen } from "../activities/projectSync.js";
+import { lijstProjecten, haalProjectOp, haalOpsOp, normaliseerProjectData, modelVersies, modelIndex, modelElementen, modelUitgave } from "../activities/projectSync.js";
 import { magGebruiken, regelVoor, regelVoorVersie, beschrijfRegel, indexVerschil, nieuwereVersie, nieuwsteVersie, verwijzingenNaar } from "./gebruiktProject.js";
-import { useGebruikteProjecten, laadGebruiktProject, laadGepind, zetGebruiktUitBestand, standVanGebruikt, synchroniseerGebruikt, vraagElementen } from "./gebruikteProjectenStore.js";
+import { useGebruikteProjecten, laadGebruiktProject, laadGepind, zetGebruiktUitBestand, standVanGebruikt, synchroniseerGebruikt, vraagElementen, laadVolledig } from "./gebruikteProjectenStore.js";
 import { vergelijkVersie } from "../centraal.js";
 
 const api = { haalProject: haalProjectOp, haalOps: haalOpsOp, modelIndex };
 
 /** Haal elementen van een gepind gebruikt project op (de canvas en de kiezer vragen dit). */
 export const haalGebruikteElementen = (projectId, refs) => vraagElementen(projectId, refs, { modelElementen });
+
+/** Laad een gepind gebruikt project in zijn geheel (om een diagram ervan te openen). */
+export const haalGebruiktVolledig = (projectId) => laadVolledig(projectId, { modelUitgave });
 
 /** Nieuwere versies per gepind project: projectId → versie. Wordt bij het laden bijgewerkt. */
 const _nieuwer = new Map();

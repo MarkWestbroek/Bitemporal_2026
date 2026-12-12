@@ -951,7 +951,17 @@ te wijzigen.
 > `docs/api/studio-uitgave-index.schema.json`); een werkproject pint een versie
 > (`structuur.gebruikt[id] = {id, naam, lijn, versie, bron: "centraal"}`), laadt eerst alleen de
 > index en haalt elementen op verzoek (`laadGepind`, `vraagElementen`); bijwerken toont een
-> overzicht (`indexVerschil`). De serverroutes staan in §16 van het plan; ze zijn er nog niet.
+> overzicht (`indexVerschil`). De serverroutes staan in §16 van het plan (sinds api 0.43.0 op de
+> server). **Diagrammen bekijken (12-12):** een diagram van een gebruikt project opent alleen-lezen
+> in `GebruiktDiagramVenster.jsx` (stand in `gebruiktDiagram.js`), getekend met `diagramSvg` van de
+> ene tekenaar. Openen kan vanuit de sectie, met ↗ in een diagramverwijzing, met de knop in
+> `GebruiktElementPaneel`, en met dubbelklik op een element (ook op een geplaatst element uit een
+> gebruikt project) waarvan de doorklik naar zo'n diagram wijst. Een diagramverwijzing over
+> projecten heen is `{projectId, profielId, diagramId}` (`normaliseerVerwijzing` houdt `projectId`
+> vast; zonder `projectId` wijst hij binnen het project van het element). `alleDiagrammen({
+> metGebruikt: true })` geeft de keuzelijst van de inspector ook de groepen van gebruikte
+> projecten. Bij een vastgezette versie haalt `laadVolledig` (`GET …/model/:lijn/:versie`) eerst
+> de hele uitgave; daarna heeft het project de volledige stand (`volledig: true`).
 >
 > **Werkkopie per project (TAB-1, 11-11, Mark):** tot 11-11 had de browser één werkkopie
 > (modellen in IndexedDB onder `studio05-<profiel>`, projectlaag in localStorage onder

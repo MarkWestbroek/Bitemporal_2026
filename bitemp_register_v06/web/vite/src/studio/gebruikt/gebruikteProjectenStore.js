@@ -27,6 +27,7 @@ import { standUitWerkbestand, maakIndex, standUitIndex, indexAlsLijst, metElemen
  * @property {string} [versie] - gepind (fase 4): de uitgebrachte versie
  * @property {string} [lijn]
  * @property {import("./gebruiktProject.js").UitgaveIndex} [uitgave] - de volledige index van de uitgave
+ * @property {boolean} [volledig] - gepind en de hele uitgave is geladen (niet alleen de index)
  */
 
 export const useGebruikteProjecten = create((set) => ({
@@ -153,6 +154,43 @@ export async function vraagElementen(projectId, refs, { modelElementen }) {
   } finally {
     ids.forEach((s) => bezig.delete(s));
   }
+}
+
+/** Volledige uitgaven die al gevraagd zijn (per project): één verzoek tegelijk. */
+const _volledigBezig = new Map();
+
+/**
+ * Laad een gepinde versie in zijn geheel (12-12): de index heeft de diagrammen alleen bij naam,
+ * en wie een diagram van een gebruikt project opent, wil de inhoud. Een project dat al in zijn
+ * geheel geladen is (laatste stand, bestand, of eerder volledig) geeft meteen zijn stand.
+ * @param {string} projectId
+ * @param {{modelUitgave: (lijn: string, versie: string) => Promise<any>}} api
+ * @returns {Promise<import("./gebruiktProject.js").GebruikteStand|null>}
+ */
+export function laadVolledig(projectId, { modelUitgave }) {
+  const p = useGebruikteProjecten.getState().projecten[projectId];
+  if (p?.status !== "geladen") return Promise.resolve(null);
+  if (!p.uitgave || p.volledig) return Promise.resolve(p.stand || null);
+  if (_volledigBezig.has(projectId)) return _volledigBezig.get(projectId);
+  const belofte = (async () => {
+    try {
+      const u = await modelUitgave(/** @type {string} */ (p.lijn), /** @type {string} */ (p.versie));
+      const inhoud = typeof u?.inhoud === "string" ? JSON.parse(u.inhoud) : u?.inhoud;
+      if (!inhoud || typeof inhoud !== "object") throw new Error(`De uitgave ${p.versie} van ${p.naam} heeft geen inhoud.`);
+      const stand = standUitWerkbestand({ ...inhoud, project: { ...(inhoud.project || {}), id: projectId, naam: p.naam } }, []);
+      const nu = useGebruikteProjecten.getState().projecten[projectId];
+      if (nu?.status === "geladen" && nu.versie === p.versie) useGebruikteProjecten.getState().zet({ ...nu, stand, volledig: true, fout: undefined });
+      return stand;
+    } catch (e) {
+      const nu = useGebruikteProjecten.getState().projecten[projectId];
+      if (nu) useGebruikteProjecten.getState().zet({ ...nu, fout: `Uitgave niet op te halen: ${String(/** @type {any} */ (e)?.message || e)}` });
+      return null;
+    } finally {
+      _volledigBezig.delete(projectId);
+    }
+  })();
+  _volledigBezig.set(projectId, belofte);
+  return belofte;
 }
 
 /**

@@ -3955,8 +3955,15 @@ export function maakDiagramActiviteit(opties) {
                     // Een element uit een andere taal: dubbelklik zoekt het op in de projectboom
                     // (de inspector van die taal toont het al bij selectie).
                     const vreemd = element?.data?.vreemd;
-                    // Uit een gebruikt project: daar is (nog) niets te openen of te zoeken; niet hernoemen.
-                    if (vreemd?.projectId) return true;
+                    // Uit een gebruikt project: heeft het daar een doorklik (een binnenkant, `verwijst
+                    // naar`), dan opent dat diagram alleen-lezen (12-12). Nooit hernoemen.
+                    if (vreemd?.projectId) {
+                      const echt = standVan(vreemd.projectId, vreemd.profielId)?.elements?.[vreemd.elementId];
+                      const typeG = (getProfieltype(vreemd.profielId)?.descriptor?.elementTypes || []).find((t) => t.id === echt?.elementType);
+                      const verwG = echt ? doorklikVan(echt, typeG, vreemd.profielId) : null;
+                      if (verwG) openVerwijzing({ ...verwG, projectId: verwG.projectId || vreemd.projectId });
+                      return true;
+                    }
                     if (vreemd) {
                       menuBus.emit("studio:zoek-in-boom", { profielId: vreemd.profielId, elementId: vreemd.elementId });
                       return true;
@@ -4371,9 +4378,11 @@ export function maakDiagramActiviteit(opties) {
     // Kiezer over alle profielen (verwijst naar, 20-10) en ↗ om het gekozen diagram te openen.
     // toonUuids: beheer-voorkeur (uuidZichtbaar.js); de inspector toont dan de uuid's.
     const toonUuids = useToonUuids();
+    // Ook de diagrammen van gebruikte projecten (12-12); opnieuw zodra die geladen zijn.
+    const gebruikteProjecten = useGebruikteProjecten((s) => s.projecten);
     const editorContext = React.useMemo(
-      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen(), openDiagram: openVerwijzing, toonUuids }),
-      [elements, diagrams, toonUuids]
+      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen({ metGebruikt: true }), openDiagram: openVerwijzing, toonUuids }),
+      [elements, diagrams, toonUuids, gebruikteProjecten]
     );
 
     // Kandidaten via de ReferenceResolvers van het profiel (plan §4.5b).

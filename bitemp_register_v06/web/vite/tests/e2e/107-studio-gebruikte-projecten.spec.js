@@ -251,3 +251,64 @@ test("een uitgebrachte versie gebruiken: index eerst, elementen op verzoek, bijw
   // De nieuwe versie: opnieuw de index, en het element op het diagram opnieuw opgehaald.
   await expect.poll(() => verzoeken.slice(2)).toEqual(expect.arrayContaining(["index 1.1.0", "elementen diagram05::e_persoon"]));
 });
+
+test("een diagram uit een gebruikte versie bekijken: vanuit de boom en via een verwijzing (12-12)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const verzoeken = [];
+  await openStudio(page);
+  await page.route("**/api/studio/projecten", (r) => r.fulfill({ json: [{ id: "basis-proef", naam: "Basisdomein", recht: "lezen", versie: 3 }] }));
+  await page.route("**/api/studio/centraal/model/basis-proef", (r) => r.fulfill({ json: { lijn: "basis-proef", naam: "Basisdomein", versies: [{ versie: "1.0.0", notitie: "eerste" }] } }));
+  await page.route(/\/api\/studio\/centraal\/model\/basis-proef\/1\.0\.0\/index$/, (r) => {
+    verzoeken.push("index");
+    return r.fulfill({ json: {
+      formaat: 1, lijn: "basis-proef", versie: "1.0.0", naam: "Basisdomein", mappen: BASIS.structuur.mappen,
+      elementen: [{ profielId: "diagram05", id: "e_persoon", naam: "Persoon", elementType: "entiteit", mapId: "m1" }],
+      diagrammen: [{ profielId: "diagram05", id: "d_basis", naam: "Basis", mapId: "m1" }],
+    } });
+  });
+  // De hele uitgave: het werkbestand zoals het werd uitgebracht.
+  await page.route(/\/api\/studio\/centraal\/model\/basis-proef\/1\.0\.0$/, (r) => {
+    verzoeken.push("uitgave");
+    return r.fulfill({ json: { versie: "1.0.0", inhoud: BASIS, lijnNaam: "Basisdomein", index: {} } });
+  });
+  await zetModel(page, { profielId: "diagram05", diagramId: "d_eigen", diagramNaam: "Parkeren", elementen: [
+    { id: "e_aanvraag", naam: "Aanvraag", type: "entiteit", pos: { x: 120, y: 360 } },
+  ] });
+  await wachtOpNode(page, "e_aanvraag");
+
+  await openBeheer(page);
+  const dialoog = page.locator(".studio-dialoog");
+  await dialoog.locator("select").selectOption("versie");
+  await dialoog.getByRole("button", { name: "Verder", exact: true }).click();
+  await dialoog.locator("select").selectOption("basis-proef");
+  await dialoog.getByRole("button", { name: "Verder", exact: true }).click();
+  await dialoog.locator("select").selectOption("1.0.0");
+  await dialoog.getByRole("button", { name: "Gebruiken", exact: true }).click();
+  const sectie = page.getByTestId("gebruikte-projecten");
+  await expect(sectie.getByTestId("gebruikt-versie")).toHaveText(" 1.0.0");
+  expect(verzoeken).toEqual(["index"]);
+
+  // 1. Vanuit de boom: klikken opent het venster; de inhoud komt uit de hele uitgave.
+  await sectie.getByTestId("gebruikt-project").click();
+  await sectie.getByTestId("gebruikt-map").click();
+  await sectie.getByTestId("gebruikt-diagram").click();
+  const venster = page.getByTestId("gebruikt-diagram-venster");
+  await expect(venster).toBeVisible();
+  await expect(venster.getByTestId("gebruikt-diagram-naam")).toContainText("Basis");
+  await expect(venster).toContainText("Basisdomein 1.0.0");
+  await expect(venster.getByTestId("gebruikt-diagram-svg").locator("svg")).toContainText("Persoon");
+  expect(verzoeken).toEqual(["index", "uitgave"]);
+  await page.keyboard.press("Escape");
+  await expect(venster).toHaveCount(0);
+
+  // 2. Een verwijzing van een eigen element naar dat diagram: de keuzelijst kent het, ↗ opent het.
+  await node(page, "e_aanvraag").click();
+  const kiezer = page.getByTestId("diagram-verwijzing-verwijstNaar");
+  await kiezer.locator("select").selectOption("@basis-proef::diagram05::d_basis");
+  expect(await inStore(page, "diagram05", "return store.getState().elements.e_aanvraag.data.verwijstNaar;")).toEqual({ projectId: "basis-proef", profielId: "diagram05", diagramId: "d_basis" });
+  await kiezer.getByRole("button", { name: "↗" }).click();
+  await expect(venster.getByTestId("gebruikt-diagram-svg").locator("svg")).toContainText("Persoon");
+  expect(verzoeken).toEqual(["index", "uitgave"]);
+  await venster.getByTestId("gebruikt-diagram-sluit").click();
+  await expect(venster).toHaveCount(0);
+});
