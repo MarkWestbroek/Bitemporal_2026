@@ -4,6 +4,7 @@
 //   node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]     (vanuit bitemp_register_v06/)
 //        [--aanwijzingen <bestand>]   AI-stap G: aanwijzingen voor de opstelling uit een bestand (getoetst tegen de feiten)
 //        [--ai <naam-omgevingsvariabele>]   AI-stap G: vraag de aanwijzingen aan een AI-dienst; de variabele bevat de sleutel of toegangscode
+//        [--catalogus <bestand>]      C++: catalogus van de codebasis (moduletypen, poorten, controls, contract); mag vaker
 //
 // Uitvoer in <uit> (standaard ./repo-modeller-uit/<naam>):
 //   feiten.json                  wat uit de repo is gelezen, met bron per feit
@@ -27,6 +28,7 @@ import { bouwApi } from "./bouwers/api.mjs";
 import { bouwStructuur } from "./bouwers/structuur.mjs";
 import { leesPython } from "./lezers/python.mjs";
 import { leesCpp } from "./lezers/cpp.mjs";
+import { herkenCpp } from "./herkenners/cpp.mjs";
 import { herkenDjango } from "./herkenners/django.mjs";
 import { herkenMechanismen } from "./herkenners/mechanismen.mjs";
 import { bouwApps, bouwMechanismen, bouwGegevensmodel, vasteComposities } from "./bouwers/code.mjs";
@@ -54,7 +56,9 @@ export async function modelleer(bron, opties = {}) {
   // C en C++ (plan "C++ als UML", stap 3): syntax met tree-sitter, feiten over bestanden, namespaces,
   // klassen en overerving. De herkenners en bouwers voor C++ volgen (stap 4 en 5).
   const cpp = await leesCpp(repo, feiten);
-  if (cpp) feiten.meld("herkenners", `C++-code gelezen (${cpp.klassen.size} klassen); herkenners en bouwers voor C++ volgen nog (plan C++ als UML, stap 4 en 5).`);
+  const cppHerkend = herkenCpp(repo, feiten, cpp, { catalogi: opties.catalogi || [] });
+  if (cpp && !(opties.catalogi || []).length) feiten.meld("herkenners", `C++-code gelezen (${cpp.klassen.size} klassen) zonder catalogus: alleen de algemene regels. Een catalogus (--catalogus) zegt wat in deze code een moduletype, poort of control is.`);
+  if (cpp) feiten.meld("herkenners", "Bouwers voor C++ (mappen Structuur, Componenten, Uitrol) volgen nog (plan C++ als UML, stap 5).");
 
   let opdracht = null, aanwijzingen = null;
   const project = maakProject(projectId(repo.url || repo.naam), opties.naam || `${repo.naam} (uit de repo)`);
@@ -89,7 +93,7 @@ export async function modelleer(bron, opties = {}) {
   }
   project.stand = await project.lees();
   const rapport = maakRapport(feiten, { project, apiTelling, transitief, versie: VERSIE });
-  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen, cpp };
+  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen, cpp, cppHerkend };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -100,12 +104,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const awBestand = j >= 0 ? args.splice(j, 2)[1] : null;
   const k = args.indexOf("--ai");
   const aiSleutelEnv = k >= 0 ? args.splice(k, 2)[1] : null;
+  const catalogi = [];
+  for (let c = args.indexOf("--catalogus"); c >= 0; c = args.indexOf("--catalogus")) catalogi.push(path.resolve(args.splice(c, 2)[1]));
   const bron = args[0];
   if (!bron) {
     console.error("gebruik: node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]");
     process.exit(2);
   }
-  const { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen } = await modelleer(bron, { aanwijzingen: awBestand ? JSON.parse(fs.readFileSync(awBestand, "utf8")) : null, aiSleutelEnv });
+  const { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen } = await modelleer(bron, { aanwijzingen: awBestand ? JSON.parse(fs.readFileSync(awBestand, "utf8")) : null, aiSleutelEnv, catalogi });
   const uit = path.resolve(uitArg || path.join("repo-modeller-uit", repo.naam));
   fs.mkdirSync(uit, { recursive: true });
   fs.writeFileSync(path.join(uit, "feiten.json"), JSON.stringify(feiten, null, 1) + "\n");

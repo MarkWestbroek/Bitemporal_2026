@@ -7,6 +7,9 @@ namespace synth::runtime {
 
 using ControlValue = std::variant<float, bool, int>;
 
+/** Alleen pure virtuele methoden: een interface. */
+class IKlok { public: virtual int nu() const = 0; };
+
 /** @brief Abstracte basis. */
 class Module {
 public:

@@ -15,6 +15,7 @@ API-operaties aan hun handler gekoppeld, 12 gegevensklassen, 18 mechanismen) en 
 ```
 node tools/repo-modeller/repo-modeller.mjs <map-of-https-url> [--uit <map>]      (vanuit bitemp_register_v06/)
 node tools/repo-modeller/repo-modeller.mjs <map> --aanwijzingen <bestand.json>     AI-stap G uit een bestand
+node tools/repo-modeller/repo-modeller.mjs <map> --catalogus <catalogus.json>     C++: catalogus van de codebasis (mag vaker)
 node tools/repo-modeller/repo-modeller.mjs <map> --ai <NAAM_VAN_OMGEVINGSVARIABELE>   AI-stap G via een AI-dienst
 node --test tools/repo-modeller/test/repo-modeller.test.mjs tools/repo-modeller/test/opstelling.test.mjs
 node tools/repo-modeller/naar-server.mjs <werkbestand.json> <basis> <token-env> [schrijver …]
@@ -57,6 +58,7 @@ Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
 | `syntax/python_syntax.py` | syntaxsamenvatting per Python-bestand (klassen, basisklassen, attributen, methoden, imports, toekenningen). De vorm is taalonafhankelijk bedoeld: een lezer voor een andere taal kan dezelfde vorm leveren |
 | `syntax/cpp_syntax.mjs` | dezelfde soort samenvatting voor C en C++ (tree-sitter): namespaces, klassen met zichtbaarheid, virtual, `= 0`, static, const, override, templates, enums, aliassen, macro's, en per functie de stringconstanten waarmee een parameter vergeleken wordt (`portId == "gate"`) met wat er dan gebeurt |
 | `herkenners/django.mjs` | Django/DRF: apps, gegevensklassen, serializers, handlers, routes, en welke handler welke API-operatie afhandelt |
+| `herkenners/cpp.mjs` | C++: algemene regels (rol van een klasse: interface, datatype, abstract, klasse; `bevat` en `verwijstNaar` uit de leden; vrije functies per namespace) en een **catalogus per codebasis** (`--catalogus`, JSON): welke klassen moduletypen zijn (niet-abstracte afstammelingen van een basis, typeId uit een attribuut), welke methoden poorten (richting, soort uit het gevolg, fijner op naam) en controls geven, welke hulpfuncties namen vergelijken, en een contract om tegen te toetsen. Voorbeeld: `test/fixture/cppmini.catalogus.json`. Een catalogus met namen uit een besloten codebasis hoort niet in deze publieke repo |
 | `herkenners/mechanismen.mjs` + `catalogus/django.json` | mechanismen: kenmerk in de code → mechanisme. De catalogus is een gegevensbestand; aanvullen vraagt geen code |
 | `bouwers/` | per map van het project een bouwer die feiten omzet in een model |
 | `rapport.mjs` | het rapport |
