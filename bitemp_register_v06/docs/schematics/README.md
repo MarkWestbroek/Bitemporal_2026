@@ -23,3 +23,12 @@ werkbestand heen als er op app aan gewerkt is.
 Een nieuw voorbeeld toevoegen aan het project op app gaat nog niet met `model_wijzigen` van de
 MCP: die kan geen symbooltekening, maten of knikpunten zetten. Bouw het in `voorbeelden/` en
 importeer het in de Studio, of zet een kopie van het hele project onder een andere naam neer.
+
+## Wijzigingen op app na het neerzetten
+
+- **13-12-2026 — multivibrator met leds.** Het voorbeeld *Astabiele multivibrator (flipflop)* is op
+  app vervangen door de stand uit `voorbeelden/schakelingen.js` van die dag: een led in elke
+  collectorleiding (D1 rood, D2 groen), als eerste proef voor de zichtbare simulatie. Alleen de
+  elementen en het diagram van dit ene voorbeeld zijn gezet (projectsync, `patchElementen` en
+  `patchDiagrammen`); de rest van het project is ongemoeid. De symbolen van dit voorbeeld zijn
+  daarmee ook die van de huidige code; de andere voorbeelden hebben nog de tekening van 09-12.
