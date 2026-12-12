@@ -231,6 +231,74 @@ Een kleine proef die de vraag beantwoordt: stem 1 met de hand of met een klein s
 een toestandsmodel met vijf niet-lineaire onbekenden, hetzelfde scenario rekenen, en uitkomst en
 rekentijd naast ngspice leggen.
 
+## 5. Proef: stem 1 als toestandsmodel (12-12)
+
+De proef van §4.5 is gedaan. Een script (`afleiden.py`, ongeveer 300 regels Python zonder
+bibliotheken) leest de ngspice-netlijst van stem 1, stelt de knooppuntvergelijkingen op, lost de
+matrix één keer op voor een vaste stap, en schrijft een C++-kern met alleen de rijen die nodig
+zijn. De niet-lineaire uitdrukkingen uit de netlijst (tanh, exp) en hun afgeleiden komen er
+letterlijk in terecht.
+
+**Wat eruit komt:** 34 knopen en 42 onbekenden worden 6 toestanden (vier filtercondensatoren, twee
+opamp-polen) en een stelsel van 5 niet-lineaire onbekenden (vier OTA-cellen, de
+resonantieversterker). Newton heeft gemiddeld 2,5 rondes per monster nodig en convergeerde altijd.
+
+**Rekentijd** voor 3 s, hetzelfde scenario (zaagtand ±2,5 V), native, één kern:
+
+| | Rekentijd | Tegenover realtime |
+|---|---|---|
+| ngspice, stap 1/48 000 s | 1,09 s | 0,36 × |
+| toestandsmodel 48 kHz | 0,050 s | 60 keer sneller dan realtime |
+| toestandsmodel 96 kHz (2× overbemonsterd) | 0,095 s | 32 keer |
+| toestandsmodel 192 kHz (4×) | 0,180 s | 17 keer |
+
+Dat is ruim twintig keer sneller dan ngspice op dezelfde stap, met een kern die niet
+geoptimaliseerd is (elke Newton-ronde rekent exp en tanh meermaals opnieuw; de exp hangt alleen van
+de stuurspanning af en kan één keer per monster). De schatting van §4.5 (honderd tot duizend keer
+realtime) was dus te ruim voor een rechttoe-rechtaan-kern; met die optimalisaties komt het in de
+buurt.
+
+**Uitkomst naast ngspice.** Referentie: ngspice met een stap van 1/384 000 s.
+
+- *Eerste 1,5 s (filter volgt de zaagtand):* het verschil met de referentie is −46 dB op 48 kHz,
+  −64 tot −75 dB op 96 kHz en −76 tot −83 dB op 192 kHz. ngspice zelf zit op een stap van 1/48 000 s
+  op −65 tot −74 dB.
+- *Vanaf 2 s zingt het filter zelf* (de resonantie loopt op tot VQ = 2,47 V). Daar is de fase
+  willekeurig: ook ngspice op twee stapgroottes verschilt dan 0 dB van zichzelf. Niveau en
+  toonhoogte kloppen wel:
+
+  | Venster 2,25–2,5 s | Niveau | Toon |
+  |---|---|---|
+  | ngspice referentie | 3,61 V | 2968 Hz |
+  | ngspice, stap 1/48 000 s | 3,59 V | 2927 Hz |
+  | toestandsmodel 48 kHz | 3,61 V | 2927 Hz |
+  | toestandsmodel 192 kHz | 3,59 V | 2968 Hz |
+
+  Op 48 kHz zit de toon 1 tot 4% te laag, bij ngspice op dezelfde stap precies even veel: dat is de
+  trapeziumregel, niet de vereenvoudiging. Het niveau scheelt hooguit 0,02 V.
+
+**Wat tegenviel, en wat het leert:**
+
+1. **De opamp met een tanh in de lus werkt niet.** Een eenpolige opamp (pool op MHz) met het
+   trapezium blijft rinkelen; en een tanh binnen een lus met een versterking van 2·10⁵ laat Newton
+   heen en weer klappen tussen de twee verzadigingen. Oplossing in de proef: de opamp lineair, zijn
+   pool met achterwaarts Euler, en het vastlopen als harde klem op de uitgang. Dat is de regel
+   "eerst lineair oplossen, dan begrenzen" die ook de MusicBrain-filters volgen.
+2. **Vastlopen binnen de schakeling is daarmee niet gemodelleerd.** Met een zaagtand van ±5 V loopt
+   de uitgangstrap tegen de voeding; dat geval is niet vergeleken.
+3. **Zelfoscillatie is de gevoeligste toets** (tip van de MusicBrain-sessie MODULES): vergelijk
+   daar niveau en toon, niet de golfvorm.
+4. **Voor een Teensy is dit nog te duur:** 5 cellen met 2,5 rondes en 4× overbemonsteren zijn
+   tientallen tanh en exp per monster; daar horen een rationale benadering of een tabel met
+   interpolatie bij. Voor de simulatie op een pc of in de browser speelt dat niet.
+
+**Conclusie van de proef:** voor deze soort schakeling (opamps, OTA-cellen, RC) is de
+vereenvoudiging een klein, deterministisch programma, en de uitkomst is zo goed als ngspice op
+dezelfde stap. De moeite zit niet in de afleiding maar in de onderdeelmodellen en in de regels per
+soort onderdeel (zoals die voor de opamp hierboven).
+
+Scripts: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`, `vergelijk.py`, `toon.py`).
+
 ## Aanbeveling
 
 1. **Door met SPICE** zoals het plan zegt: stap 4 (chipmodellen op de grens) en stap 7 (ngspice
@@ -243,6 +311,9 @@ rekentijd naast ngspice leggen.
 4. **De maker vragen** naar licentie, voorwaarden en de lokale versie. Zonder dat antwoord is het
    geen onderdeel van het product, alleen een optie die de gebruiker zelf aanzet (plan §5.5).
 5. **Realtime in Omnium uitstellen** tot de keten (plan stap 6) werkt en de meting van punt 2 er is.
+6. **Het toestandsmodel als tweede rekenmotor overwegen** (§4, §5): voor onze onderdelen haalbaar en
+   in de proef zestig keer sneller dan realtime. Volgende stap als Mark dit wil: de regels per soort
+   onderdeel (schakelaar, DAC, VCA) en een tweede module als toets.
 
 ## Open punten
 
