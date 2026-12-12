@@ -207,7 +207,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 | 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py`. **Gedaan 12-12** (zie §6.2) | repo modeller, `syntax/` + `lezers/` |
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls). **Gedaan 12-12** (zie §6.3) | repo modeller, `herkenners/` + `catalogus/` |
 | 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol. **Gedaan 12-12** (zie §6.4) | repo modeller, `bouwers/` |
-| 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
+| 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie. **Gedaan 13-12** (zie §6.5): map 9 naast de handproef in map 8 | project MusicBrain |
 | 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |
 
 ### 6.1 Stap 2: wat er nu is (12-12)
@@ -349,7 +349,7 @@ niveau is al acht lang):
 - **Nog open:** routes om blokken heen zoals bij het gegevensmodel; de opstelling op betekenis
   (AI-stap G of regels 14–17 in de bouwer) voor de klassendiagrammen. Stap 6 (de handproef op app vervangen door de afgeleide versie) en 7 (clang).
 
-### 6.5 Stap 6: naar project MusicBrain (12-12, voorbereid)
+### 6.5 Stap 6: naar project MusicBrain (gedaan 13-12)
 
 Besluiten Mark (12-12): het afgeleide model komt in een **nieuwe map "9 Firmware (uit de code)"** in
 project MusicBrain op app; de handproef in map 8 blijft staan (Mark haalt hem weg als hij wil). Eerst
@@ -360,3 +360,7 @@ map in een bestaand project, langs de operaties van de projectsync. Het raakt ni
 geeft alle id's een voorvoegsel, en doet niets als de map al bestaat of een id botst. De proef tegen
 app (`--proef`, alleen lezen) slaagt: 21 klassendiagrammen met 532 elementen, 16 diagrammen met 1211
 elementen, 121 kruisverbanden, in 15 operaties (1,4 MB).
+
+**Geschreven 13-12** (na studio 0.65.0 op app, commit 4243fff4; Marks akkoord): map *9 Firmware (uit de
+code)* in project MusicBrain, uit een run op MusicBrain-commit 6f3eb6ce. Op de server gecontroleerd: drie
+submappen, 37 diagrammen, 532 + 1213 elementen, 121 kruisverbanden. Map 8 (de handproef) staat er nog.
