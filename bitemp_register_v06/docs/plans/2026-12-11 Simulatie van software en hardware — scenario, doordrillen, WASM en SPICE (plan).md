@@ -116,6 +116,21 @@ code bij **dezelfde versie** als het WASM-artefact (§5.1). Model en gedrag hore
   Gate en trigger zijn verschillende soorten, ook al maakt de MusicBrain-firmware dat onderscheid
   nu niet (`gate` en `trig` worden allebei `PortKind::Gate`; een bevinding voor dat project).
   Daarmee koppelt Omnium een levenslijn-bericht aan de juiste functie, zonder te gissen.
+- **Stand bij MusicBrain (12-12, opgave van de sessie FW-WASM, doorgegeven door CODE-PR; niet
+  zelf nagelopen).** Het bestaande ABI wijkt op vier punten af van het voorstel hierboven:
+
+  | Voorstel | Wat er is |
+  |---|---|
+  | klok per poort | klok per **module**: `mmb_native_rate` en `mmb_block` (bv. 44100/32 of 1000/1) |
+  | versie van het artefact | geen versie per wasm; de pin is de **git-commit** |
+  | soort *trigger* | bestaat niet in het ABI |
+  | `bericht_in` en `berichten_uit` met tijdstempel | bestaan niet en zijn niet gepland. Alleen een optionele `mmb_midi(status, d1, d2)` zonder tijdstempel; het bericht geldt vanaf het volgende blok. SPI- en I2C-frames zitten niet in het ABI |
+
+  De eerste drie volgt Omnium: de klok staat bij het component (de poort erft hem), de pin is
+  de commit, en *trigger* blijft een soort in het model die MusicBrain niet gebruikt. Het vierde
+  is een **gat in de keten**: zonder uitgaande SPI- of I2C-frames komt de firmware niet bij het
+  chipmodel (§5.2), en dus niet bij de schakeling. Tijd op blokgrens is voor MIDI in goed
+  genoeg (bij 1000/1 is dat 1 ms). Zie open vraag 5 en plan C++ als UML §6.1.
 - Firmware die al een hardware-abstractielaag heeft (een host-HAL en een virtuele SPI-bus, zoals
   MusicBrain) is hier vrijwel klaar voor: dezelfde naad die de pc-build mogelijk maakt.
 
@@ -219,3 +234,11 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 2. ~~Tijd in het sequentiediagram~~: relatief (besluit 7).
 3. ~~Waar landt het spoor~~: in het register, bestanden via S3 (besluit 8).
 4. ~~Wie beheert de gedragsmodellen~~: voor een MusicBrain-module de MusicBrain-bibliotheek (besluit 9).
+5. **Uitgaande frames uit de firmware** (12-12). Het MusicBrain-ABI geeft geen SPI- of
+   I2C-frames naar buiten (§5.1). Mogelijkheden: (a) MusicBrain breidt het ABI uit met een
+   uitgaande berichtenlijst per blok, gevoed door de virtuele SPI-bus van de host-HAL;
+   (b) de module levert de **uitgangen na het chipmodel** als signaalpoorten (cv per kanaal),
+   zodat het chipmodel in de firmware-build zit in plaats van in de bibliotheek; (c) eerst
+   alleen de pas software → audio, zonder hardware.
+   **Besluit Mark 12-12: (a).** Het chipmodel blijft in de bibliotheek; MusicBrain breidt het
+   ABI uit. Tot dat er is, kan de keten alleen tot en met de software lopen.
