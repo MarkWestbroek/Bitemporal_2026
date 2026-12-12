@@ -27,6 +27,7 @@
       "el::puurUml05::m__Project": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__DiagramRef": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__ElementRef": "map__Omnium_projectmetamodel",
+      "el::puurUml05::m__Stempel": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__KoppelStijl": "map__Omnium_projectmetamodel",
       "el::puurUml05::pkg__Model": "map__Omnium_projectmetamodel",
       "puurUml05::dg__Model": "el::puurUml05::pkg__Model",
@@ -67,6 +68,7 @@
       "el::puurUml05::m__Project",
       "el::puurUml05::m__DiagramRef",
       "el::puurUml05::m__ElementRef",
+      "el::puurUml05::m__Stempel",
       "el::puurUml05::m__KoppelStijl",
       "el::puurUml05::pkg__Model",
       "puurUml05::dg__Model",
@@ -361,6 +363,24 @@
                     "typeLabel": "string",
                     "kardinaliteit": "0..1"
                   }
+                },
+                {
+                  "naam": "aangemaakt",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het maakte en wanneer. Bij een import: wie importeerde."
+                  }
+                },
+                {
+                  "naam": "gewijzigd",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het het laatst inhoudelijk wijzigde en wanneer: naam, beschrijving en wat erin staat; niet de kleur of de volgorde."
+                  }
                 }
               ]
             },
@@ -490,6 +510,24 @@
                     "kardinaliteit": "0..1",
                     "beschrijving": "Richting kolom → rij."
                   }
+                },
+                {
+                  "naam": "aangemaakt",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het maakte en wanneer. Bij een import: wie importeerde."
+                  }
+                },
+                {
+                  "naam": "gewijzigd",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het het laatst inhoudelijk wijzigde en wanneer: soort en richting."
+                  }
                 }
               ]
             },
@@ -529,6 +567,55 @@
           ],
           "data": {
             "beschrijving": "Een element in een profiel."
+          }
+        },
+        "m__Stempel": {
+          "id": "m__Stempel",
+          "naam": "Stempel",
+          "elementType": "datatype",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "door",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "Het account dat schreef. Op een gedeeld project vult de server dit in uit het token; lokaal blijft het leeg of \"lokaal\"."
+                  }
+                },
+                {
+                  "naam": "namens",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "De eindgebruiker voor wie een serviceaccount werkt, volgens dezelfde regel als op het operatielog (OMNIUM_NAMENS_ACCOUNTS). Vult de server in."
+                  }
+                },
+                {
+                  "naam": "via",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Het werktuig, bv. \"assistent · DeepSeek Flash\" of \"Claude Code (MCP)\". Vult de client in; ter informatie, niet gecontroleerd."
+                  }
+                },
+                {
+                  "naam": "tijdstip",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "string",
+                    "beschrijving": "ISO. Op een gedeeld project vult de server dit in."
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Wie schreef, voor wie, met welk werktuig en wanneer (besluiten Mark 12-12-2026): de waarde van `aangemaakt` en `gewijzigd` op Element, Diagram, Map en Kruisverband. Op een gedeeld project vult de server `door`, `namens` en `tijdstip` in bij elke operatie die hij aanneemt (uit het token, zoals op het operatielog); de client vult ze alleen voor een lokaal project. Regels: (1) alleen een handeling van een gebruiker zet een stempel, op de plek waar de handeling ontstaat, niet in het diff-vangnet: migraties (migreerModel, hernoemdeTypen), de uuid-aanvulling en afgeleide elementen (afgeleide connectoren, SHACL- en Cedar-afleiding) raken hem niet, en een afgeleid element krijgt geen eigen stempel; (2) weergave telt niet (posities, maten, lijnen, en de weergavesleutels in ElementData); (3) een import zet `aangemaakt` op wie importeerde; (4) Exporteer project en de git-export kunnen zonder bewerkers (de repo is publiek: geen accountnamen), en de generatoren in de repo schrijven geen stempels; (5) bij een merge wint de stempel met het nieuwste tijdstip, als geheel; (6) een element uit een gebruikt project houdt zijn eigen stempels. Open: gooit een oudere Studio onbekende sleutels op een element weg bij het bewaren, dan moet PROJECT_FORMAAT_VERSIE omhoog."
           }
         },
         "m__Koppelsoort": {
@@ -653,6 +740,24 @@
                   "data": {
                     "typeLabel": "ElementData",
                     "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "aangemaakt",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het maakte en wanneer. Bij een import: wie importeerde."
+                  }
+                },
+                {
+                  "naam": "gewijzigd",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het het laatst inhoudelijk wijzigde en wanneer: naam, type, uiteinden, compartimenten en velden, en de eigenschappen in data; niet de weergavesleutels in data (kleur, achtergrondKleur, randStijl, zOrde)."
                   }
                 }
               ]
@@ -1012,6 +1117,24 @@
                   "data": {
                     "typeLabel": "string",
                     "kardinaliteit": "0..1"
+                  }
+                },
+                {
+                  "naam": "aangemaakt",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het maakte en wanneer. Bij een import: wie importeerde."
+                  }
+                },
+                {
+                  "naam": "gewijzigd",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Stempel",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Wie het het laatst inhoudelijk wijzigde en wanneer: naam, beschrijving en welke elementen erop staan; niet posities, maten of lijnroutes."
                   }
                 }
               ]
@@ -2034,6 +2157,15 @@
           "compartimenten": [],
           "data": {}
         },
+        "bv__Werkbestand__Stempel": {
+          "id": "bv__Werkbestand__Stempel",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Werkbestand",
+          "target": "m__Stempel",
+          "compartimenten": [],
+          "data": {}
+        },
         "bv__Werkbestand__Koppelsoort": {
           "id": "bv__Werkbestand__Koppelsoort",
           "naam": "",
@@ -2289,7 +2421,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 119
+                "height": 151
               }
             },
             {
@@ -2311,7 +2443,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 103
+                "height": 135
               }
             },
             {
@@ -2356,6 +2488,17 @@
               "size": {
                 "width": 180,
                 "height": 84
+              }
+            },
+            {
+              "elementId": "m__Stempel",
+              "position": {
+                "x": 40,
+                "y": 994
+              },
+              "size": {
+                "width": 180,
+                "height": 116
               }
             },
             {
@@ -2421,7 +2564,7 @@
               },
               "size": {
                 "width": 180,
-                "height": 119
+                "height": 151
               }
             },
             {
@@ -2454,7 +2597,7 @@
               },
               "size": {
                 "width": 311,
-                "height": 215
+                "height": 247
               }
             },
             {

@@ -23,3 +23,14 @@ Gegenereerde Studio-werkbestanden (puur-uml) die beschrijven hoe Omnium zelf in 
 Afbeelding naar puur-uml: een eigenschap tussen twee klassen is een associatie (rolnaam aan het
 doel, compositie bij samenstelling); naar een primitief, datatype of enumeratie een attribuut;
 code is een operatie. Op het diagram van een pakket staan de klassen uit een ander pakket als kop.
+
+## Stempel: wie maakte en wie wijzigde (12-12)
+
+Element, Diagram, Map en Kruisverband hebben in het projectmetamodel twee optionele eigenschappen,
+`aangemaakt` en `gewijzigd`, van het datatype **Stempel** (`door`, `namens`, `via`, `tijdstip`;
+besluiten Mark 12-12). Het hoort bij het projectmetamodel en niet bij het M3: het zegt iets over een
+concreet element (M1), niet over een type. Lijnen en voorkomens krijgen het niet; dat is weergave.
+De regels (alleen handelingen van een gebruiker, geen migraties of afleidingen, de server stempelt
+op een gedeeld project, export zonder bewerkers, merge op het nieuwste tijdstip) staan in de uitleg
+van Stempel in `web/vite/src/studio/projectMetamodel.js`. Het bijhouden zelf bouwen OMNIUM-UI
+(Studio) en BACKEND (server).

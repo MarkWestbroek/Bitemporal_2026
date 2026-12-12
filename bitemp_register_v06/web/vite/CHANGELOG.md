@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Projectmetamodel: Stempel** (12-12, besluiten Mark; ontwerp M3-MOF met OMNIUM-UI). Het
+  werkbestand beschrijft nu wie iets maakte en wie het het laatst inhoudelijk wijzigde:
+  `aangemaakt` en `gewijzigd` (datatype Stempel: `door`, `namens`, `via`, `tijdstip`) op Element,
+  Diagram, Map en Kruisverband; niet op lijnen en voorkomens. Alleen het model
+  (`studio/projectMetamodel.js`, `docs/metamodel`); het bijhouden in de Studio (OMNIUM-UI) en op de
+  server (BACKEND) volgt. Geen M3-wijziging: het gaat over instanties, niet over typen.
 - **Een diagram uit een gebruikt project bekijken** (12-12; vraag van M2-ELECTRONICA met akkoord
   van Mark: de binnenkant van een onderdeel uit de bibliotheek zien). Klik op een diagram in de
   sectie *Gebruikte projecten*, kies het in een diagramverwijzing (de keuzelijst toont nu ook de

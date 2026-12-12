@@ -24,6 +24,17 @@ import { UUID_SOORTEN } from "../diagramprofielen/canoniek-uml/uuids.js";
 const e = (naam, type, kard = "0..1", extra = {}) => ({ naam, type, kard, ...extra });
 const deel = (naam, type, kard = "*", extra = {}) => ({ naam, type, kard, samenstelling: true, ...extra });
 
+/**
+ * Wie iets maakte en wie het het laatst inhoudelijk wijzigde (besluiten Mark 12-12-2026): twee
+ * eigenschappen van het datatype Stempel op Element, Diagram, Map en Kruisverband. Niet op Lijn,
+ * DiagramNode of DiagramEdge: dat is weergave. De Studio houdt ze bij; de gebruiker vult ze niet in.
+ * @param {string} wat - wat "inhoudelijk gewijzigd" voor deze klasse betekent
+ */
+const stempels = (wat) => [
+  e("aangemaakt", "Stempel", "0..1", { uitleg: "Wie het maakte en wanneer. Bij een import: wie importeerde." }),
+  e("gewijzigd", "Stempel", "0..1", { uitleg: `Wie het het laatst inhoudelijk wijzigde en wanneer: ${wat}.` }),
+];
+
 export const PROJECT_PAKKETTEN = [
   { naam: "Werkbestand", uitleg: "Het project als geheel: identiteit, de boom (mappen en plaatsing), bundels, kruisverbanden en de profielversies. Eén JSONB-blob op de server, en het bestand van Exporteer project." },
   { naam: "Model", uitleg: "De inhoud per profiel (M1): elementen met compartimenten en velden, en diagrammen met hun voorkomens en lijnen." },
@@ -88,6 +99,7 @@ export const PROJECT_KLASSEN = [
       e("volgorde", "number", "1"),
       e("beschrijving", "string", "0..1", { uitleg: "Markdown, voor documenten." }),
       e("kleur", "string", "0..1"),
+      ...stempels("naam, beschrijving en wat erin staat; niet de kleur of de volgorde"),
     ],
   },
   {
@@ -115,6 +127,7 @@ export const PROJECT_KLASSEN = [
       e("kolom", "ElementRef", "1", { uitleg: "Het bovenliggende uiteinde." }),
       e("soort", "Koppelsoort", "1", { uitleg: "Op naam." }),
       e("omgekeerd", "boolean", "0..1", { uitleg: "Richting kolom → rij." }),
+      ...stempels("soort en richting"),
     ],
   },
   {
@@ -123,6 +136,29 @@ export const PROJECT_KLASSEN = [
     soort: "datatype",
     uitleg: "Een element in een profiel.",
     eigenschappen: [e("profielId", "string", "1"), e("elementId", "string", "1")],
+  },
+  {
+    naam: "Stempel",
+    pakket: "Werkbestand",
+    soort: "datatype",
+    uitleg:
+      "Wie schreef, voor wie, met welk werktuig en wanneer (besluiten Mark 12-12-2026): de waarde van `aangemaakt` en `gewijzigd` op " +
+      "Element, Diagram, Map en Kruisverband. Op een gedeeld project vult de server `door`, `namens` en `tijdstip` in bij elke " +
+      "operatie die hij aanneemt (uit het token, zoals op het operatielog); de client vult ze alleen voor een lokaal project. " +
+      "Regels: (1) alleen een handeling van een gebruiker zet een stempel, op de plek waar de handeling ontstaat, niet in het " +
+      "diff-vangnet: migraties (migreerModel, hernoemdeTypen), de uuid-aanvulling en afgeleide elementen (afgeleide connectoren, " +
+      "SHACL- en Cedar-afleiding) raken hem niet, en een afgeleid element krijgt geen eigen stempel; (2) weergave telt niet " +
+      "(posities, maten, lijnen, en de weergavesleutels in ElementData); (3) een import zet `aangemaakt` op wie importeerde; " +
+      "(4) Exporteer project en de git-export kunnen zonder bewerkers (de repo is publiek: geen accountnamen), en de generatoren " +
+      "in de repo schrijven geen stempels; (5) bij een merge wint de stempel met het nieuwste tijdstip, als geheel; " +
+      "(6) een element uit een gebruikt project houdt zijn eigen stempels. Open: gooit een oudere Studio onbekende sleutels op " +
+      "een element weg bij het bewaren, dan moet PROJECT_FORMAAT_VERSIE omhoog.",
+    eigenschappen: [
+      e("door", "string", "1", { uitleg: "Het account dat schreef. Op een gedeeld project vult de server dit in uit het token; lokaal blijft het leeg of \"lokaal\"." }),
+      e("namens", "string", "0..1", { uitleg: "De eindgebruiker voor wie een serviceaccount werkt, volgens dezelfde regel als op het operatielog (OMNIUM_NAMENS_ACCOUNTS). Vult de server in." }),
+      e("via", "string", "0..1", { uitleg: "Het werktuig, bv. \"assistent · DeepSeek Flash\" of \"Claude Code (MCP)\". Vult de client in; ter informatie, niet gecontroleerd." }),
+      e("tijdstip", "string", "1", { uitleg: "ISO. Op een gedeeld project vult de server dit in." }),
+    ],
   },
   {
     naam: "Koppelsoort",
@@ -160,6 +196,7 @@ export const PROJECT_KLASSEN = [
       e("target", "Element", "0..1", { uitleg: "Doel (connector)." }),
       e("geheelAanDoel", "boolean", "0..1", { uitleg: "Aggregatie/compositie in puur-uml (2.0.0, zoals EA): het deel is de bron, het geheel het doel. Zonder dit merkteken is hij van daarvóór en draait de migratie hem om (puur-uml/geheelDeel.js)." }),
       e("data", "ElementData", "0..1"),
+      ...stempels("naam, type, uiteinden, compartimenten en velden, en de eigenschappen in data; niet de weergavesleutels in data (kleur, achtergrondKleur, randStijl, zOrde)"),
     ],
   },
   {
@@ -231,6 +268,7 @@ export const PROJECT_KLASSEN = [
       e("shapeSetId", "string"),
       e("beschrijving", "string"),
       e("layoutStijl", "string"),
+      ...stempels("naam, beschrijving en welke elementen erop staan; niet posities, maten of lijnroutes"),
     ],
   },
   {
