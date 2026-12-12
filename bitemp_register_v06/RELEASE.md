@@ -45,6 +45,29 @@ Uitrol:
 - App: `bitemp-go-api:0.44.0` (+ frontend en render, zie hieronder).
 - devloop 0.47.0 (Fundament): bouwen door BACKEND (pushen op Marks woord), uitrol door FUNDAMENT.
 
+
+Studio 0.65.0 en render 0.6.13 (OMNIUM-UI):
+- **Stempels in de Studio**: element, diagram, map en kruisverband krijgen `aangemaakt` en
+  `gewijzigd` bij een inhoudelijke handeling; de inspector toont ze ("via" de assistent of de
+  MCP). Eigen handeling eerst voorlopig, na de `201` de kop van de server; van een ander uit de
+  kop. Exporteer project kan zonder bewerkers. Projectformaat blijft 4.
+- **Een diagram uit een gebruikt project bekijken** (alleen-lezen venster, ook via een
+  diagramverwijzing over projecten heen).
+- **puur-uml 3.1.0** (stereotype, templateparameters, statisch/abstract/query; m3Profiel05 1.12.0)
+  en **component & deployment 1.2.0** (poortsoort, klok, pin, poorten als berichten) van CODE-PR.
+- **Toegangsspraak**: "een van" met een verwijzing, de handeling "ongedaan maken".
+- **Schakeling 1.22.0 t/m 1.26.0** (M2-ELECTRONICA): aarde en voeding per groepje, patronen netjes
+  zetten, binnenkant uit de bibliotheek, SPICE-netlijst met chipmodellen.
+- render 0.6.13: de code van studio 0.65.0.
+
+Getest op de releasebranch: Studio-e2e 301/301; unit en render: zie de commit.
+
+Uitrol:
+- App: `bitemp-go-api:0.44.0`, `bitemp-viz-frontend:0.65.0` en `bitemp-render-svc:0.6.13`, in één
+  `update.sh` (api en Studio tegelijk).
+- devloop 0.47.0 (Fundament): bouwen en melden door BACKEND, uitrol door FUNDAMENT. pf: niet in
+  deze release.
+
 ## api 0.43.1 / studio 0.64.0 / render 0.6.12 / devloop 0.46.0 (2026-12-12)
 
 Mark 12-12: "ja, breng 0.43.1 uit (incl backend dingen idd)". API, frontend en render op app;

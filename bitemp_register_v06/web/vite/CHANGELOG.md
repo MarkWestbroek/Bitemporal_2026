@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.65.0] — 2026-12-12
 ### Toegevoegd
 - **Schakeling: chipmodellen in de SPICE-netlijst** (12-12, Mark; profiel 1.26.0). Een gangbare
   chip zonder eigen simulatiemodel valt niet meer uit de netlijst: multiplexer 4051, comparator
