@@ -235,7 +235,9 @@ in `domeinen` als je dat wilt.
 `simulatie` hoort er sinds 12-12-2026 bij (besluit Mark: "simulatie hoort bij de rebuild"): runs en
 modeldelen van simulaties, op elke instantie (plan *2026-12-12 Simulaties bewaren in het register*).
 Het model staat in `docs/plans/simulatie/`; de gegenereerde `model/simulatie_*.go` zitten in elke
-image, zoals bij meldingen.
+image, zoals bij meldingen. Net als meldingen is het voorlopig alleen voor beheerders (lezen en
+schrijven via de generieke routes en `/registratie/`, niet in GraphQL; besluit Mark 12-12), tot
+de regel "rechten volgen het project" als toegangsbeleid op het domein er is.
 
 Na de codegen controleert `precies` of een overgebleven domein naar een weggelaten type verwijst.
 Het kijkt naar relatie-doelen, onderliggende elementen, secundaire relatiekolommen en

@@ -71,3 +71,18 @@ func TestMagBeheren(t *testing.T) {
 		t.Error("met auth uit is alles open")
 	}
 }
+
+// TestIsBeheerdomein: beheer, meldingen en (voorlopig, besluit Mark 12-12-2026) simulatie zijn
+// alleen voor beheerders; andere domeinen niet.
+func TestIsBeheerdomein(t *testing.T) {
+	for _, d := range []string{"beheer", "meldingen", "simulatie"} {
+		if !IsBeheerdomein(d) {
+			t.Errorf("%s hoort een beheerdomein te zijn", d)
+		}
+	}
+	for _, d := range []string{"register", "configuratie", "np-loc", ""} {
+		if IsBeheerdomein(d) {
+			t.Errorf("%s hoort geen beheerdomein te zijn", d)
+		}
+	}
+}
