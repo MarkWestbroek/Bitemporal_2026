@@ -2,7 +2,8 @@
 
 - **Status**: Voorgesteld
 - **Datum**: 2026-12-13
-- **Besloten door**: nog niet besloten. Vraag en richting van Mark (12-12: "in hoeverre zou je deze
+- **Besloten door**: nog niet besloten. Mark gaf op 13-12 aan dat het werk aan het toestandsmodel
+  door mag gaan; het ADR zelf heeft hij niet aanvaard. Vraag en richting van Mark (12-12: "in hoeverre zou je deze
   onderdelen toch effectiever kunnen simuleren dan met SPICE?"); uitwerking en proef door Claude.
   Mark kiest of dit een vervolg krijgt.
 
@@ -53,7 +54,11 @@ Voorgesteld, nog niet besloten:
     niet), het vastlopen als begrenzing buiten de lus;
   - *OTA-cel en VCA*: de uitdrukking uit het gedragsmodel (tanh, exp), met de afgeleide symbolisch;
   - wat alleen van ingangen en toestanden afhangt (de exponentiële stuurwet) één keer per monster.
-  Nog te maken: schakelaar (matrix opnieuw oplossen bij een standwissel), omzetter, drempel.
+  - *schakelaar* (13-12): een weerstand die aan of uit staat; per stand een stel matrices, de
+    toestanden lopen door over de wissel. Voor veel schakelaars (de matrix van 8 × 16) moet de kern
+    bij een wissel opnieuw oplossen; dat is nog niet gemaakt.
+
+  Nog te maken: omzetter, drempel.
 - **Uitvoer in de vorm van `mmb-dsp`** (`Init`, `Prepare`, `Tick`; C++ of WASM), zodat de digitale
   tweeling van een hardwaremodule uit het schema kan komen.
 
@@ -65,7 +70,8 @@ Voorgesteld, nog niet besloten:
   6 kHz) en vervorming vouwt terug; overbemonsteren kost evenredig rekentijd (4× geeft 35 keer
   realtime in de proef).
 - Vastlopen binnen een schakeling (een opamp tegen de voeding, midden in een lus) is met de
-  opamp-regel niet gemodelleerd.
+  opamp-regel niet gemodelleerd. Vastlopen van de uitgangstrap wel: bij ±5 V gelijk aan ngspice.
+- Rond een wissel van een schakelaar zit een korte afwijking (−32 dB over 4 ms); nog uit te zoeken.
 - Voor een microcontroller is de kern nog te duur (tientallen tanh per monster); voor een pc of de
   browser niet. Een vast aantal Newton-rondes maakt de rekentijd per monster voorspelbaar: twee
   rondes kosten in de proef 0,6% toonhoogte en 0,05 V niveau bij zelfoscillatie.

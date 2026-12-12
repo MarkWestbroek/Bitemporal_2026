@@ -316,6 +316,29 @@ Op 96 kHz is de geoptimaliseerde kern 66 keer sneller dan realtime, op 192 kHz 3
    tientallen tanh en exp per monster; daar horen een rationale benadering of een tabel met
    interpolatie bij. Voor de simulatie op een pc of in de browser speelt dat niet.
 
+**Vervolg 13-12: vastlopen en schakelaars.**
+
+- *Zaagtand ±5 V (de uitgangstrap loopt vast).* Nu vergeleken: het verschil met ngspice is gelijk
+  aan dat bij ±2,5 V (−48 dB op 48 kHz, −82 dB op 192 kHz in de eerste seconde), en bij
+  zelfoscillatie kloppen niveau en toon (4,39 V en 2896 Hz tegen 4,40 V en 2891 Hz, op 192 kHz). De
+  uitgang zit 0,2% van de tijd tegen de voeding; de harde klem op de uitgang volstaat daarvoor.
+  Vastlopen midden in een lus komt in deze schakeling niet voor en is dus nog steeds niet beproefd.
+- *Schakelaars.* Het script kent nu de schakelaar uit SPICE (`S`, met `.model … SW`): een weerstand
+  die aan of uit staat, gestuurd door een ingang. Per stand van de schakelaars schrijft het een
+  eigen stel matrices (hooguit zes schakelaars, dus 64 standen); de kern kiest per monster de
+  stand, en de toestanden lopen door over een wissel heen. Toets: de multiplexer van stem 1 wisselt
+  op 0,6 s van de vierpolige uitgang naar de eenpolige en op 1,2 s terug.
+  - Rekentijd: 109 keer realtime op 48 kHz (zonder schakelaars 120).
+  - Buiten de wissels: −71 tot −84 dB tegenover ngspice (192 kHz). In de eenpolige stand zit 99% van
+    de fout bij de flank van de zaagtand (10 µs, korter dan een monster): dat is de bemonsterde
+    ingang, niet de schakelaar.
+  - Rond een wissel zit een korte afwijking (−32 dB over 4 ms). Oorzaak niet uitgezocht;
+    vermoedelijk het tijdstip van de wissel (op een heel monster) en de trapeziumregel over een
+    sprong (gangbaar: één stap achterwaarts Euler na een wissel).
+  - Een multiplexer met acht standen past zo (drie stuurlijnen of acht schakelaars waarvan er één
+    aan staat); de matrix van 8 × 16 uit de Matrix-kaart niet: daar moet de kern bij een wissel
+    opnieuw oplossen in plaats van uit een tabel kiezen.
+
 **Conclusie van de proef:** voor deze soort schakeling (opamps, OTA-cellen, RC) is de
 vereenvoudiging een klein, deterministisch programma, en de uitkomst is zo goed als ngspice op
 dezelfde stap. De moeite zit niet in de afleiding maar in de onderdeelmodellen en in de regels per
