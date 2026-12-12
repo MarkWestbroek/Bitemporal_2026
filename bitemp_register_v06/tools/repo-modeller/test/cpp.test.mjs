@@ -301,3 +301,17 @@ test("naar-project --bijwerken: gegevens erbij, handwerk en blokken blijven, nie
   assert.ok(!ops.some((o) => o.op === "nieuweMap"), "de submappen bestaan al");
   assert.equal(telling.nieuweVerbanden, deel.links.length);
 });
+
+test("naar-project --opstelling: nieuwe plaatsen alleen waar de server nog de oude run toont", () => {
+  const oud = deelVoorMap(w, { mapNaam: "9 Firmware" });
+  const nieuw = structuredClone(oud);
+  const [a, b] = Object.keys(nieuw.profielen.puurUml05.diagrams);
+  for (const id of [a, b]) for (const n of nieuw.profielen.puurUml05.diagrams[id].nodes) n.position = { x: n.position.x + 5, y: n.position.y };
+  const server = { mappen: Object.fromEntries(oud.mappen.map((m) => [m.id, m])), profielen: structuredClone(oud.profielen), links: [] };
+  server.profielen.puurUml05.diagrams[b].nodes[0].position = { x: 1, y: 1 }; // met de hand verschoven
+  const { ops, telling } = bijwerkOperaties(nieuw, server, "9 Firmware", oud);
+  const zet = Object.assign({}, ...ops.filter((o) => o.op === "patchDiagrammen").map((o) => o.args[0].zet));
+  assert.equal(zet[a].nodes[0].position.x, oud.profielen.puurUml05.diagrams[a].nodes[0].position.x + 5, "onveranderd diagram krijgt de nieuwe plaats");
+  assert.ok(!zet[b] || zet[b].nodes[0].position.x === 1, "met de hand verschoven: blijft");
+  assert.ok(telling.opstelling >= 1 && telling.metDeHand === 1);
+});
