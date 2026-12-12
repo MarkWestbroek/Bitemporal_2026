@@ -14,7 +14,7 @@
  *
  * Pure functies; de handeling in descriptor.js past de uitkomst toe.
  */
-import { DEFINITIE_TYPE, pootjesVan } from "./definitie.js";
+import { DEFINITIE_TYPE, pootjesVan, definitieRefVan } from "./definitie.js";
 import { POORT_MAAT } from "../vormen.js";
 
 const PX = 10;
@@ -75,10 +75,23 @@ export function maakBinnenkant(def, { elements, diagrams }) {
 /**
  * Wat een geplaatst onderdeel van het binnenwerk van zijn definitie overneemt: de verwijzing naar
  * het diagram (de doorklik), of niets.
+ *
+ * Komt de definitie uit een **gebruikt project** (de bibliotheek, alleen-lezen), dan is haar kale
+ * id daar thuis en niet in het werkproject. Het onderdeel krijgt dan een verwijzing met het
+ * project erbij, `{projectId, profielId, diagramId}` (1.24.0, 12-12; vorm van OMNIUM-UI, zie
+ * diagramcore/model/verwijstNaar.js): de Studio opent die alleen-lezen.
  * @param {any} def
- * @returns {{gedragDiagramId?: string}}
+ * @param {any} [onderdeel] het geplaatste onderdeel (voor het project van zijn definitie)
+ * @param {Record<string, any>} [elements]
+ * @returns {{gedragDiagramId?: any}}
  */
-export function binnenkantVoorOnderdeel(def) {
-  const id = def?.data?.gedragDiagramId;
-  return id ? { gedragDiagramId: id } : {};
+export function binnenkantVoorOnderdeel(def, onderdeel, elements) {
+  const binnen = def?.data?.gedragDiagramId;
+  if (!binnen) return {};
+  const ref = onderdeel ? definitieRefVan(onderdeel, elements) : null;
+  if (!ref?.projectId || (typeof binnen === "object" && binnen.projectId)) return { gedragDiagramId: binnen };
+  const diagramId = typeof binnen === "object" ? binnen.diagramId : binnen;
+  if (!diagramId) return {};
+  const profielId = (typeof binnen === "object" && binnen.profielId) || ref.profielId;
+  return { gedragDiagramId: { projectId: ref.projectId, profielId, diagramId } };
 }

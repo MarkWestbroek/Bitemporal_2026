@@ -190,7 +190,7 @@ export function onderdeelMetDelen(element, positie, elements) {
   // Het midden van het symbool op het raster; de hoek volgt daaruit.
   const hoek = { x: Math.round((positie.x - t.positie.x) / PX) * PX + t.positie.x, y: Math.round((positie.y - t.positie.y) / PX) * PX + t.positie.y };
   return {
-    element: { ...element, naam: naamVoor(element, elements), data: { ...(element.data || {}), symbool: t.symbool, stand, ...(definitie ? { definitieVersie: versieVan(definitie), definitieStempel: stempel(definitie), ...binnenkantVoorOnderdeel(definitie) } : {}) } },
+    element: { ...element, naam: naamVoor(element, elements), data: { ...(element.data || {}), symbool: t.symbool, stand, ...(definitie ? { definitieVersie: versieVan(definitie), definitieStempel: stempel(definitie), ...binnenkantVoorOnderdeel(definitie, element, elements || {}) } : {}) } },
     positie: hoek,
     maat: { width: t.w, height: t.h },
     pootjes: pennen.map((pen) => {

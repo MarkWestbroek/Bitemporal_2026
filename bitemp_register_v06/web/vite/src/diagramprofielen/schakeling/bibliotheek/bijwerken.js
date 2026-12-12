@@ -132,7 +132,7 @@ function koppelGeimporteerd(onderdeel, d, elements) {
     const element = { ...oud, naam: nieuw.naam, data: { ...oud.data, soort: nieuw.data.soort, ...(nieuw.data.definitieVeld ? { definitieVeld: nieuw.data.definitieVeld } : {}) } };
     if (JSON.stringify(oud) !== JSON.stringify(element)) zet[oud.id] = element;
   }
-  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d) } };
+  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d, onderdeel, elements) } };
   return { zet, wis: [], diagrammen: {} };
 }
 
@@ -177,7 +177,7 @@ export function werkBij(onderdeel, { elements, diagrams }) {
   // Een pootje zonder plek in de definitie: weg, of laten staan als er een draad aan hangt.
   for (const e of weg) if (!telling.get(e.id)) wis.push(e.id);
 
-  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, symbool: t.symbool, stand, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d) } };
+  zet[onderdeel.id] = { ...onderdeel, data: { ...onderdeel.data, symbool: t.symbool, stand, definitieVersie: versieVan(d), definitieStempel: stempel(d), ...binnenkantVoorOnderdeel(d, onderdeel, elements) } };
 
   /** @type {Record<string, any>} */
   const diagrammen = {};
