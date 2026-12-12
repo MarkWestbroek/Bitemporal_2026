@@ -26,9 +26,17 @@ const DomeinBeheer = "beheer"
 // voor beheerders; een melder werkt via package meldingen (eigen meldingen, als systeemaanroep).
 const DomeinMeldingen = "meldingen"
 
+// DomeinSimulatie: runs en modeldelen van simulaties (plan 2026-12-12 Simulaties bewaren in het
+// register). Voorlopig alleen voor beheerders (besluit Mark 12-12-2026): runs dragen een
+// project-id en een gebruikersnaam, en de regel "rechten volgen het project" (toegangsbeleid op
+// het domein) is er nog niet. Gaat eruit zodra die regel er is.
+const DomeinSimulatie = "simulatie"
+
 // IsBeheerdomein: domeinen die alleen een beheerder via de generieke routes, /registratie/ en
 // GraphQL mag lezen of wijzigen (en die niet in GraphQL staan).
-func IsBeheerdomein(domein string) bool { return domein == DomeinBeheer || domein == DomeinMeldingen }
+func IsBeheerdomein(domein string) bool {
+	return domein == DomeinBeheer || domein == DomeinMeldingen || domein == DomeinSimulatie
+}
 
 // StandCacheDuur is hoe lang een opgezochte stand wordt hergebruikt.
 const StandCacheDuur = 30 * time.Second
