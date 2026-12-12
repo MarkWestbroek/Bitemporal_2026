@@ -15,6 +15,39 @@ const s = (id) => String(id).replace(/[^A-Za-z0-9]/g, "_");
 const bron = (b) => `Bron: ${bronTekst(b)} (vast, uitgelezen).`;
 const ZICHT = { public: "Public", private: "Private", protected: "Protected" };
 
+/**
+ * Boomstijl voor de lijnen van een diagram (zoals de Studio, diagramcore/model/lijnvorm.js `boomLijn`):
+ * de ouder boven, één gedeelde stam naar de kinderen. `kies(relatie, bron, doel)` geeft "doel" als de
+ * ouder het doel is (generalisatie: kind → ouder), "bron" als de ouder de bron is («use» van boven naar
+ * onder), of null. Alleen relaties waarvan beide kanten op het diagram staan, en de ouder echt hoger.
+ */
+export async function zetBoomLijnen(project, profiel, titels, kies) {
+  const proj = await project.lees();
+  const m = proj.profielen[profiel];
+  const zet = {};
+  for (const titel of titels) {
+    const d = Object.values(m?.diagrams || {}).find((x) => x.naam === titel);
+    if (!d) continue;
+    const plek = new Map(d.nodes.map((n) => [n.elementId, n.position || { x: 0, y: 0 }]));
+    const lijnen = { ...(d.lijnen || {}) };
+    let n = 0;
+    for (const e of Object.values(m.elements)) {
+      if (!e.source || !plek.has(e.source) || !plek.has(e.target)) continue;
+      const ouder = kies(e, m.elements[e.source], m.elements[e.target]);
+      if (!ouder) continue;
+      const [o, k] = ouder === "doel" ? [e.target, e.source] : [e.source, e.target];
+      if (!(plek.get(o).y < plek.get(k).y)) continue; // alleen als de ouder echt boven staat
+      lijnen[e.id] = ouder === "doel"
+        ? { vorm: "boom", knikken: [], sourceHandle: "source-top", targetHandle: "target-bottom", boomOuder: "doel" }
+        : { vorm: "boom", knikken: [], sourceHandle: "source-bottom", targetHandle: "target-top", boomOuder: null };
+      n += 1;
+    }
+    if (n) zet[d.id] = { ...d, lijnen };
+  }
+  if (Object.keys(zet).length) await project.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet, wis: [] }] }]);
+  return Object.keys(zet).length;
+}
+
 /** Past een naam op een patroon met * (`mb::*`)? */
 const past = (patronen, naam) => !patronen?.length || patronen.some((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(naam || ""));
 
@@ -210,6 +243,8 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
   }
   await project.plan(ouder, { uitleg: "Klassen uit de C++-code.", diagrammen, elementen, connectoren: connectoren.map(({ bronSleutel, doelSleutel, ...c }) => c), posities });
   await project.voegRelatiesToe(UML, tussen);
+  // Overerving als boom: ouder boven, één stam (modelleerstijl, regel 14).
+  await zetBoomLijnen(project, UML, [...maten.keys()], (e) => (e.elementType === "generalisatie" || e.elementType === "realisatie" ? "doel" : null));
   // operaties in hun eigen vak (een plan zet velden per element in één vak)
   const proj = await project.lees();
   const els = Object.values(proj.profielen[UML]?.elements || {});
@@ -396,6 +431,8 @@ async function bouwComponenten(project, feiten, cpp, herkend, { ouder, map }, re
   await project.zetGegevens(CD, gegevens);
   for (const [titel, m] of maten) await project.zetMaten(CD, titel, m);
   if (eenhedenTeksten.length) await project.zetRelatieTeksten(CD, eenhedenTeksten);
+  // Geen boomstijl voor «use» (13-12 geprobeerd): gebruikers in dezelfde rij krijgen hun stam op dezelfde
+  // hoogte, de stammen vallen samen en je ziet niet meer wie wat gebruikt. Overerving (één ouder) wel.
   await zetPoorten(project, poortOps);
   return { componenten: elementen.filter((e) => e.type === "component").length, poorten: poortOps.reduce((n, p) => n + p.inP.length + p.uitP.length, 0), diagrammen: diagrammen.length };
 }

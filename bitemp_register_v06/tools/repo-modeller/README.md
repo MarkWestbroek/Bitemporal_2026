@@ -19,7 +19,7 @@ node tools/repo-modeller/repo-modeller.mjs <map> --catalogus <catalogus.json>   
 node tools/repo-modeller/repo-modeller.mjs <map> --ai <NAAM_VAN_OMGEVINGSVARIABELE>   AI-stap G via een AI-dienst
 node --test tools/repo-modeller/test/repo-modeller.test.mjs tools/repo-modeller/test/opstelling.test.mjs
 node tools/repo-modeller/naar-server.mjs <werkbestand.json> <basis> <token-env> [schrijver …]
-node tools/repo-modeller/naar-project.mjs <werkbestand.json> <basis> <token-env> <project> <nieuwe map> [--proef]
+node tools/repo-modeller/naar-project.mjs <werkbestand.json> <basis> <token-env> <project> <nieuwe map> [--bijwerken] [--proef]
 ```
 
 Eenmalig `npm install` in deze map (voor `yaml`, en `web-tree-sitter` + `tree-sitter-cpp` voor C en C++) en in `web/vite` (de modeltoets gebruikt de
@@ -39,7 +39,7 @@ Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
 
 `naar-project.mjs` zet de diagrammen onder *3 Structuur* (standaard; `--uit`) uit een run als **nieuwe map in een bestaand project**,
 langs de operaties van de projectsync: wat er al staat wordt niet geraakt, alle id's krijgen een voorvoegsel, kruisverbanden gaan
-mee als beide kanten meegaan. Bestaat de map al of botst een id, dan doet het niets; `--proef` schrijft niets.
+mee als beide kanten meegaan. Bestaat de map al of botst een id, dan doet het niets; `--proef` schrijft niets. Met `--bijwerken` werkt het een eerder geschreven map bij: gegevens van bestaande elementen erbij, lijnstijlen die de server nog niet heeft, nieuwe elementen en diagrammen; blokken en hun plaats, en lijnen die iemand met de hand legde, blijven staan; er verdwijnt niets.
 
 ## Veiligheid
 
