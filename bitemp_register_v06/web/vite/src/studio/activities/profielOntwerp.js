@@ -71,7 +71,9 @@ export const profielOntwerpKern = {
   // project (plan Gebruikte projecten, fase 4).
   // 1.11.0 (11-12): ActionType.withoutDiagram — een elementhandeling die ook zonder voorkomen op
   // een diagram werkt (projectboom, MCP); naam afgestemd met M3-MOF.
-  versie: "1.11.0",
+  // 1.12.0 (12-12): PropertyType.betekenis kent ook `statisch`, `abstract` en `query` (UML
+  // Feature/Operation; puur-uml 3.1.0, plan C++ als UML).
+  versie: "1.12.0",
   style: "uml-klassiek",
   // De boom: Profiel ∋ elementtype (bevat), elementtype ◆ compartimenttype ◆ veldtype.
   hierarchie: [BEVAT_TYPE, "compositie"],
