@@ -3006,6 +3006,8 @@ een artifact heeft de pin `repo`, `versie` en `pad`. `operatiesVan` van het prof
 sequence zijn poorten (niet de uitgaande) en daarna zijn operaties aanbieden als bericht: de levenslijn die
 instantie is van een component, kiest zo een poort (doordrillen, simulatieplan). De soort is nog niet zichtbaar
 op het diagram.
+1.2.0 (12-12, besluit Mark): de klok hoort bij de component; een poort vult alleen een klok in als hij
+afwijkt, anders erft hij die van zijn component of node (`klokVan`).
 
 ## Het M3 als gegevens (2026-11-16)
 
