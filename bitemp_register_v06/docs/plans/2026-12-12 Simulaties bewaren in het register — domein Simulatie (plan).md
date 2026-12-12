@@ -141,7 +141,7 @@ blokkeert de codegen. Vijf punten:
 | 4 | `simulatie` is geen standaarddomein | Op een instantie met `precies` (DEVLOOP.md) moet het via de rebuild uit het Studio-project of in `gebouwde_domeinen` komen, anders haalt de opstart-rebuild de tabellen weer weg. **Besluit Mark 12-12:** het domein hoort bij de rebuild van app, pf en common-ground. Voorstel BACKEND: in het standaardpakket, net als meldingen (gegenereerde `model/`-bestanden in de repo, `simulatie` in `standaardDomeinPrefixen`) |
 | 5 | De bucket staat niet in het model | Het gegevenstype `Bestand` is alleen een UUID naar de filestore. Voor stap 2a maakt BACKEND een koppeling domein/veld → bucket in de backend; het model verandert daar niet voor |
 
-**Stand van stap 2 (melding BACKEND 12-12; op zijn branches, nog niet op main).** De codegen is
+**Stand van stap 2 (melding BACKEND 12-12; op main en gepusht, nog niet uitgebracht).** De codegen is
 gedraaid van het model op main: 26 tabellen, de routes werken, een run met kenmerk, *draaide op*
 en aanvang komt terug via `/full`. Wat de Studio (stap 3) moet weten:
 
@@ -153,6 +153,12 @@ en aanvang komt terug via `/full`. Wat de Studio (stap 3) moet weten:
   `/registratie/`). In de geneste vorm met `data` slaat de uniekheidscontrole op de hash over;
   dat gat bestond al en geldt voor elk uniek veld.
 - **De client geeft de id's mee.**
+- **Geen bestanden bij een run zolang stap 2a er niet is** (afspraak op Marks woord, 12-12,
+  doorgegeven door BACKEND). Bestandsvelden (de momentopname van een modeldeel, een
+  WASM-bestand, een invoerbestand, golfvorm en audio) blijven leeg: ze zouden nu in de
+  algemene opslag komen, waar iedereen met de UUID een bestand kan ophalen. Runs en modeldelen
+  met alleen de hash mogen wel. Stap 2a (policy, eigen bucket, opruimtaak) komt na de
+  eerstvolgende release.
 - Een tweede modeldeel met dezelfde hash geeft 422 met code `uniek` en het id van het bestaande.
 
 ### 2.3 Stap

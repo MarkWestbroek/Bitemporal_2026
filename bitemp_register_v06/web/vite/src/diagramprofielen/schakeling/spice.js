@@ -363,6 +363,9 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
 
   const tekst = [
     `* ${titel} — uit Omnium (profiel Schakeling)`,
+    // Een open ingang (een net dat alleen aan een stekker hangt) zweeft, en dan vindt de simulator
+    // geen werkpunt. Een lek van 1 TΩ op elke knoop lost dat op en verandert verder niets.
+    ".options rshunt=1e12",
     ...[...modellen.values()],
     ...regels,
     ".end",

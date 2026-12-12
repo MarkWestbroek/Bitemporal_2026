@@ -97,7 +97,10 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   `naarSpice(…, { stuur })` (een getal of een bronvorm als `PWL(…)`), anders uit `Sim.Params` van
   het onderdeel (`VOUTA=2.5`), anders 0 V; `naarSpice` geeft de lijst terug als `stuurbaar`. De
   modellen zijn zelf geschreven uit het gedrag in de datasheet (geen fabrikantmodel) en met ngspice
-  nagerekend; het is gedrag op hoofdlijnen. Een model in de definitie gaat altijd voor. Nog niet:
+  nagerekend; het is gedrag op hoofdlijnen. Een model in de definitie gaat altijd voor. Sinds
+  1.26.1 schakelen de multiplexer en de comparator met een gestuurde geleiding (een SW-schakelaar
+  stond in een AC-analyse niet aan), en krijgt elke netlijst `.options rshunt=1e12`: een open
+  ingang breekt het werkpunt dan niet. Nog niet:
   het omzetten van SPI- of I2C-berichten naar die spanningen (wacht op de berichten uit de
   firmware), en chips van één project (bv. de SSI2140: die hoort in de bibliotheek van dat project).
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan

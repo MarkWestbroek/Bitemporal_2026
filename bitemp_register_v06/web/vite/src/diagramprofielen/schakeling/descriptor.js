@@ -613,6 +613,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.26.1 (12-12): de multiplexer en de comparator schakelen met een gestuurde geleiding in plaats
+  // van een SW-schakelaar (die stond in een AC-analyse niet aan); de netlijst krijgt een lek op
+  // elke knoop (.options rshunt), zodat een open ingang het werkpunt niet breekt.
   // 1.26.0 (12-12): ingebouwde gedragsmodellen voor gangbare chips in de SPICE-netlijst
   // (chipmodellen.js; stap 4 van het plan Simulatie): multiplexer 4051, comparator LM311,
   // referentie ADR42x, en de uitgangen van een DAC (AD57x4, DACxx8S085) als stuurbare bron.
@@ -621,7 +624,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.26.0",
+  versie: "1.26.1",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
