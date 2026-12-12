@@ -388,3 +388,9 @@ Tides), genummerde poorten van de meerstemmige modules (alleen in de wasm: de fi
 voor letter), en vier wasm-modules zonder moduletype in de firmware. Dit is de controle "één bron voor
 de poorten" uit het simulatieplan; de verschillen staan bij de bevindingen voor MusicBrain. Het
 wasm-artifact in het model noemt zijn eigen poorten en het verschil met de firmware.
+
+**Bijgewerkt 13-12** (`naar-project.mjs --bijwerken`): de 110 wasm-artifacts in map 9 noemen nu hun
+eigen poorten en het verschil met de firmware (stap 7), en de overerving op de klassendiagrammen staat in
+boomstijl (ouder boven, één gedeelde stam; 42 lijnen). Op de plaat met bouweenheden bleek de boomstijl
+niet te werken: gebruikers in dezelfde rij krijgen hun stam op dezelfde hoogte, de stammen vallen samen.
+Daar blijven de lijnen haaks.

@@ -6,6 +6,14 @@
 //        [--talen puurUml05,componentDeployment05]   welke talen uit het werkbestand (standaard die twee)
 //        [--uit <map in het werkbestand>]             alleen de diagrammen onder deze map (standaard "3 Structuur")
 //        [--proef]                                     laat zien wat er zou gebeuren, schrijf niets
+//        [--bijwerken]                                 de map bestaat al: werk bij in plaats van toe te voegen
+//
+// --bijwerken (13-12): voor een map die dit script eerder schreef. Een bestaand element krijgt de gegevens
+// uit de nieuwe run erbij (beschrijving, eigenschappen); naam, vakken en stempels blijven. Een bestaand
+// diagram houdt zijn blokken en hun plaats; het krijgt alleen lijnstijlen die het op de server nog niet heeft
+// (wat iemand met de hand legde, gaat voor) en blokken voor elementen die er nog niet op staan. Nieuwe
+// elementen, diagrammen en kruisverbanden komen erbij. Niets wordt verwijderd; wat de run niet meer kent,
+// wordt alleen geteld.
 //
 // <token-env>: de NAAM van de omgevingsvariabele met een API-token (omt_…), nooit het token zelf.
 // <project>: id of naam. Bestaat <nieuwe map> al op het hoogste niveau, dan doet het script niets.
@@ -77,6 +85,59 @@ export function deelVoorMap(werk, { mapNaam, talen = ["puurUml05", "componentDep
   return { mappen, plaatsing, profielen, links };
 }
 
+/**
+ * De operaties om een eerder geschreven map bij te werken (zie --bijwerken). Puur: krijgt het deel uit de
+ * nieuwe run en de stand van de server.
+ * @returns {{ops: any[], telling: Record<string, number>}}
+ */
+export function bijwerkOperaties(deel, server, mapNaam) {
+  const ops = [], telling = { gegevens: 0, nieuweElementen: 0, lijnen: 0, nieuweBlokken: 0, nieuweDiagrammen: 0, nieuweVerbanden: 0, alleenOpServer: 0 };
+  const mappen = server.mappen || {};
+  const wortel = Object.values(mappen).find((m) => !m.ouderId && m.naam === mapNaam);
+  if (!wortel) throw new Error(`Map "${mapNaam}" staat niet in het project; gebruik het script zonder --bijwerken.`);
+  // submappen uit de run → bestaande op naam, anders nieuw
+  const opId = new Map([[deel.mappen[0].id, wortel.id]]);
+  for (const m of deel.mappen.slice(1)) {
+    const ouder = opId.get(m.ouderId);
+    const al = Object.values(mappen).find((x) => x.ouderId === ouder && x.naam === m.naam);
+    if (al) opId.set(m.id, al.id);
+    else { opId.set(m.id, m.id); ops.push({ store: "structuur", op: "nieuweMap", args: [m.naam, ouder, m.id] }); }
+  }
+  const voorvoegsel = deel.mappen[1]?.id?.split("map_")[0] || "";
+  const plaatsing = {};
+  for (const [pid, m] of Object.entries(deel.profielen)) {
+    const sm = server.profielen?.[pid] || { elements: {}, diagrams: {} };
+    const zetEl = {}, zetDia = {};
+    for (const [id, e] of Object.entries(m.elements)) {
+      const oud = sm.elements[id];
+      if (!oud) { zetEl[id] = e; telling.nieuweElementen++; continue; }
+      const data = { ...(oud.data || {}), ...(e.data || {}) };
+      if (JSON.stringify(data) !== JSON.stringify(oud.data || {})) { zetEl[id] = { ...oud, data }; telling.gegevens++; }
+    }
+    for (const id of Object.keys(sm.elements)) if (id.startsWith(voorvoegsel) && voorvoegsel && !m.elements[id]) telling.alleenOpServer++;
+    for (const [id, d] of Object.entries(m.diagrams)) {
+      const oud = sm.diagrams[id];
+      if (!oud) { zetDia[id] = d; telling.nieuweDiagrammen++; plaatsing[`${pid}::${id}`] = opId.get(deel.plaatsing[`${pid}::${id}`]) || wortel.id; continue; }
+      const lijnen = { ...(oud.lijnen || {}) };
+      let n = 0;
+      for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[lid]) { lijnen[lid] = l; n++; }
+      const op = new Set((oud.nodes || []).map((x) => x.elementId));
+      const erbij = (d.nodes || []).filter((x) => !op.has(x.elementId));
+      if (n || erbij.length) { zetDia[id] = { ...oud, lijnen, nodes: [...(oud.nodes || []), ...erbij] }; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
+    }
+    const ids = Object.keys(zetEl);
+    for (let i = 0; i < ids.length; i += 400) ops.push({ store: `model:${pid}`, op: "patchElementen", args: [{ zet: Object.fromEntries(ids.slice(i, i + 400).map((x) => [x, zetEl[x]])), wis: [] }] });
+    const dids = Object.keys(zetDia);
+    for (let i = 0; i < dids.length; i += 20) ops.push({ store: `model:${pid}`, op: "patchDiagrammen", args: [{ zet: Object.fromEntries(dids.slice(i, i + 20).map((x) => [x, zetDia[x]])), wis: [] }] });
+  }
+  if (Object.keys(plaatsing).length) ops.push({ store: "structuur", op: "patchStructuur", args: [{ zetPlaatsing: plaatsing }] });
+  const bestaand = new Set((server.links || []).map((l) => l.id));
+  const nieuw = deel.links.filter((l) => !bestaand.has(l.id));
+  telling.nieuweVerbanden = nieuw.length;
+  if (nieuw.length) ops.push({ store: "kruis", op: "patchLinks", args: [{ zet: nieuw, wis: [] }] });
+  return { ops, telling };
+}
+
 /** De operaties voor de projectsync, in brokken (een verzoek mag niet te groot worden). */
 export function operaties(deel, { brok = 400 } = {}) {
   const ops = [];
@@ -97,8 +158,8 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
   const optie = (naam) => { const i = args.indexOf(naam); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const talen = (optie("--talen") || "puurUml05,componentDeployment05").split(",").map((x) => x.trim()).filter(Boolean);
   const uit = optie("--uit") || "3 Structuur";
-  const proef = args.includes("--proef");
-  const [bestand, basis, tokenEnv, project, mapNaam] = args.filter((a) => a !== "--proef");
+  const proef = args.includes("--proef"), bijwerken = args.includes("--bijwerken");
+  const [bestand, basis, tokenEnv, project, mapNaam] = args.filter((a) => a !== "--proef" && a !== "--bijwerken");
   const token = process.env[tokenEnv || ""] || "";
   if (!bestand || !basis || !tokenEnv || !project || !mapNaam) {
     console.error("gebruik: node naar-project.mjs <werkbestand.json> <basis> <token-env> <project> <nieuwe map> [--talen …] [--uit …] [--proef]");
@@ -116,6 +177,14 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
   if (!p) { console.error(`Project "${project}" niet gevonden op ${basis}.`); process.exit(1); }
   if (!["schrijven", "beheren", "eigenaar"].includes(p.recht)) console.log(`let op: recht op "${p.naam}" is ${p.recht || "onbekend"}.`);
   const server = await leesProject(api, p.id);
+  if (bijwerken) {
+    const { ops: bOps, telling: t } = bijwerkOperaties(deel, server, mapNaam);
+    console.log(`bijwerken: ${t.gegevens} elementen met nieuwe gegevens, ${t.nieuweElementen} nieuwe elementen, ${t.lijnen} lijnstijlen, ${t.nieuweBlokken} nieuwe blokken, ${t.nieuweDiagrammen} nieuwe diagrammen, ${t.nieuweVerbanden} nieuwe kruisverbanden; ${t.alleenOpServer} elementen alleen op de server (blijven staan). ${bOps.length} operaties (${Math.round(JSON.stringify(bOps).length / 1024)} kB).`);
+    if (proef) { console.log(`proef: niets naar "${p.naam}" geschreven.`); process.exit(0); }
+    for (const o of bOps) await api.post(`/api/studio/projecten/${p.id}/ops`, { clientId: "repo-modeller", ops: [o] });
+    console.log(`bijgewerkt: map "${mapNaam}" in "${p.naam}".`);
+    process.exit(0);
+  }
   const al = Object.values(server.mappen || {}).find((m) => !m.ouderId && m.naam === mapNaam);
   if (al) { console.error(`Map "${mapNaam}" bestaat al in "${p.naam}"; niets gedaan.`); process.exit(1); }
   const botst = Object.entries(deel.profielen).flatMap(([pid, m]) => Object.keys(m.elements).filter((id) => server.profielen[pid]?.elements[id]));

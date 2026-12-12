@@ -233,7 +233,7 @@ test("bouwer, uitrol: borden uit platformio.ini met de firmware als artifact", (
 });
 
 // ── naar een bestaand project (stap 6) ────────────────────────────────────────────────────────
-import { deelVoorMap, operaties } from "../naar-project.mjs";
+import { deelVoorMap, operaties, bijwerkOperaties } from "../naar-project.mjs";
 
 test("naar-project: de submappen van 3 Structuur als nieuwe map, met nieuwe id's die naar elkaar blijven wijzen", () => {
   const deel = deelVoorMap(w, { mapNaam: "9 Firmware" });
@@ -272,4 +272,32 @@ test("tweede bron (stap 7): de tabellen van de wasm naast de poorten uit de code
     "tp_los heeft een wasm-module (wasm/los_wasm.cc), maar geen moduletype in de code.",
   ], "rate is gedekt door zijn alias rate_cv; trig is trigger in het model en gate in de wasm: geen verschil");
   assert.deepEqual([k("tweedeBron:wasm/*_wasm.cc").modules, k("tweedeBron:wasm/*_wasm.cc").verschillen], [2, 2]);
+});
+
+test("naar-project --bijwerken: gegevens erbij, handwerk en blokken blijven, nieuwe dingen komen erbij", () => {
+  const deel = deelVoorMap(w, { mapNaam: "9 Firmware" });
+  // de server zoals het script de map eerder schreef, met handwerk erin
+  const server = { mappen: Object.fromEntries(deel.mappen.map((m) => [m.id, m])), profielen: structuredClone(deel.profielen), links: [] };
+  const U = server.profielen.puurUml05;
+  const [eId] = Object.keys(U.elements).filter((id) => !U.elements[id].source);
+  U.elements[eId].data = { beschrijving: "oud", eigen: "van Mark" };
+  const [dId] = Object.keys(U.diagrams);
+  const lijnId = Object.keys(deel.profielen.puurUml05.diagrams[dId].lijnen || {})[0];
+  U.diagrams[dId].lijnen = lijnId ? { [lijnId]: { vorm: "recht", knikken: [] } } : {};
+  U.diagrams[dId].nodes[0].position = { x: 999, y: 999 };
+  const weg = Object.keys(deel.profielen.componentDeployment05.diagrams)[0];
+  delete server.profielen.componentDeployment05.diagrams[weg];
+  const { ops, telling } = bijwerkOperaties(deel, server, "9 Firmware");
+  const zetEl = Object.assign({}, ...ops.filter((o) => o.op === "patchElementen" && o.store === "model:puurUml05").map((o) => o.args[0].zet));
+  assert.equal(zetEl[eId].data.eigen, "van Mark", "eigen gegevens blijven");
+  assert.notEqual(zetEl[eId].data.beschrijving, "oud", "de beschrijving uit de run komt erbij");
+  const zetDia = Object.assign({}, ...ops.filter((o) => o.op === "patchDiagrammen" && o.store === "model:puurUml05").map((o) => o.args[0].zet));
+  if (zetDia[dId]) {
+    if (lijnId) assert.equal(zetDia[dId].lijnen[lijnId].vorm, "recht", "een lijn met de hand gaat voor");
+    assert.deepEqual(zetDia[dId].nodes[0].position, { x: 999, y: 999 }, "blokken blijven staan");
+  }
+  assert.equal(telling.nieuweDiagrammen, 1);
+  assert.ok(ops.some((o) => o.op === "patchStructuur"), "het nieuwe diagram krijgt een plek in een bestaande submap");
+  assert.ok(!ops.some((o) => o.op === "nieuweMap"), "de submappen bestaan al");
+  assert.equal(telling.nieuweVerbanden, deel.links.length);
 });
