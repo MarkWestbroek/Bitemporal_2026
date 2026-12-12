@@ -695,6 +695,11 @@ versie op de server; dan wordt de inhoud vervangen, `versie` opgehoogd en `bijge
 gezet. → `200` met de nieuwe meta. `409 {error, server: {…meta}}` als de server verder is
 (de Studio vraagt dan "overschrijven?" en herhaalt met `server.versie`). `404` als het project
 niet (meer) bestaat.
+**Stempels (12-12-2026):** de server controleert elke stempel (`aangemaakt`/`gewijzigd` met
+`{door, namens?, via?, tijdstip}`) in de nieuwe inhoud. Een stempel blijft alleen staan als dezelfde
+(door, namens, tijdstip) al in de vorige stand stond of de kop is van een operatie die nog in het
+log staat; andere stempels worden weggelaten en het antwoord meldt `stempelsWeggelaten: n`
+(`handlers/studio_stempel.go`). `POST` (nieuw project, import) laat de stempels staan.
 
 ### `DELETE /api/studio/projecten/:id`
 Alleen de eigenaar of een `admin` (zonder auth: iedereen). → `204`. Verwijdert ook het operatielog.
@@ -722,6 +727,10 @@ serviceaccount schrijft (Imprint-werkplaats via `omnium-schrijver`). Alleen geac
 accounts in env `OMNIUM_NAMENS_ACCOUNTS` (komma-gescheiden); anders `403 {reden:
 "namens_niet_toegestaan"}`. `actor` blijft het serviceaccount; `namens` staat ernaast in
 `GET …/ops` en SSE. Zonder `AUTH_ENABLED` mag iedereen (`handlers/studio_namens.go`).
+Optioneel `via` (max 80 tekens, geen stuurtekens): het werktuig, bv. `"Claude Code (MCP)"`, voor
+`Stempel.via`; de server bewaart het in elke op en controleert het niet. De `201` geeft ook de kop
+van de batch: `{tijd, actor, namens, via}`. `tijd` is servertijd in UTC op milliseconden, gelijk in
+de 201, `GET …/ops` en SSE: de Studio leidt de stempel daaruit af (zie *Stempels* in `docs/STUDIO.md`).
 
 #### `GET /api/studio/projecten/:id/events`
 Ingelogd. **SSE-kanaal** (`text/event-stream`): elke bevestigde operatie als event `op`
@@ -748,7 +757,7 @@ override voor ontwikkeling: `localStorage["studio-sync-poll-ms"]`.
 
 #### `GET /api/studio/projecten/:id/ops?vanaf=N&limiet=M`
 Ingelogd. Operaties met `volgnummer > N` (standaard 0), oudste eerst, max `M` (standaard 1000,
-maximaal 5000). → `{ops: [{volgnummer, clientId, actor, lokaalNr, tijd, store, op, args}], laatste, meer}`;
+maximaal 5000). → `{ops: [{volgnummer, clientId, actor, namens?, via?, lokaalNr, tijd, store, op, args}], laatste, meer}`;
 `meer` = er zijn nog operaties na `laatste`. Ligt `N` vóór `tot_volgnummer` van het project
 (compactie heeft die operaties opgeruimd), dan komt `{ops: [], snapshotNodig: true, totVolgnummer}`:
 de client laadt de snapshot opnieuw en gaat verder vanaf die grens. Het SSE-kanaal stuurt in dat

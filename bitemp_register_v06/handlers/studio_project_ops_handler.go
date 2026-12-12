@@ -61,6 +61,9 @@ type studioOpsBatchInvoer struct {
 	// (bv. omnium-schrijver vanuit Imprint) schrijft. Alleen geaccepteerd van accounts in
 	// OMNIUM_NAMENS_ACCOUNTS (studio_namens.go); actor blijft het serviceaccount.
 	Namens string `json:"namens,omitempty"`
+	// Via (optioneel, Stempel 12-12-2026): het werktuig waarmee geschreven werd, bv.
+	// "Claude Code (MCP)". De server bewaart het in de kop van elke op en controleert het niet.
+	Via string `json:"via,omitempty"`
 }
 
 // StudioOpUit is de uitgaande vorm (GET en SSE): camelCase zoals de Studio hem kent.
@@ -69,6 +72,7 @@ type StudioOpUit struct {
 	ClientID   string          `json:"clientId"`
 	Actor      string          `json:"actor"`
 	Namens     string          `json:"namens,omitempty"` // eindgebruiker achter een serviceaccount
+	Via        string          `json:"via,omitempty"`    // werktuig volgens de client (Stempel.via)
 	LokaalNr   int64           `json:"lokaalNr,omitempty"`
 	Tijd       time.Time       `json:"tijd"`
 	Store      string          `json:"store"`
@@ -78,7 +82,7 @@ type StudioOpUit struct {
 
 func studioOpUit(o model.StudioProjectOp) StudioOpUit {
 	return StudioOpUit{
-		Volgnummer: o.Volgnummer, ClientID: o.ClientID, Actor: o.Actor, Namens: o.Namens, LokaalNr: o.LokaalNr,
+		Volgnummer: o.Volgnummer, ClientID: o.ClientID, Actor: o.Actor, Namens: o.Namens, Via: o.Via, LokaalNr: o.LokaalNr,
 		Tijd: o.Tijd, Store: o.Store, Op: o.Op, Args: o.Args,
 	}
 }
@@ -96,6 +100,9 @@ func valideerStudioOpsBatch(in *studioOpsBatchInvoer) string {
 	}
 	if n := strings.TrimSpace(in.Namens); n != "" && !namensPatroon.MatchString(n) {
 		return "Veld 'namens' is ongeldig (een gebruikersnaam of e-mailadres, max 128 tekens)."
+	}
+	if !geldigeVia(strings.TrimSpace(in.Via)) {
+		return "Veld 'via' is ongeldig (max 80 tekens, geen stuurtekens)."
 	}
 	if len(in.Ops) > studioOpsBatchMax {
 		return "Te veel operaties in één batch (max 500)."
@@ -173,12 +180,13 @@ func MaakStudioProjectOpsToevoegenHandler() gin.HandlerFunc {
 			})
 			return
 		}
-		nu := time.Now()
+		nu := opTijd() // de kop van de Stempel: op milliseconden (studio_stempel.go)
+		via := strings.TrimSpace(in.Via)
 		rijen := make([]model.StudioProjectOp, 0, len(in.Ops))
 		for i, o := range in.Ops {
 			rijen = append(rijen, model.StudioProjectOp{
 				ProjectID: id, Volgnummer: laatste + int64(i) + 1,
-				ClientID: in.ClientID, Actor: actor, Namens: namens, LokaalNr: o.LokaalNr, Tijd: nu,
+				ClientID: in.ClientID, Actor: actor, Namens: namens, Via: via, LokaalNr: o.LokaalNr, Tijd: nu,
 				Store: o.Store, Op: o.Op, Args: o.Args,
 			})
 		}
@@ -197,6 +205,12 @@ func MaakStudioProjectOpsToevoegenHandler() gin.HandlerFunc {
 			"van":             rijen[0].Volgnummer,
 			"tot":             rijen[len(rijen)-1].Volgnummer,
 			"laatsteLokaalNr": in.Ops[len(in.Ops)-1].LokaalNr,
+			// De kop van deze ops (Stempel): de schrijvende client krijgt zijn eigen ops niet via
+			// SSE terug en vervangt hiermee zijn voorlopige stempel.
+			"tijd":   nu,
+			"actor":  actor,
+			"namens": namens,
+			"via":    via,
 		})
 	}
 }

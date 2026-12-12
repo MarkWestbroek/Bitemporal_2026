@@ -28,6 +28,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -60,6 +61,8 @@ type StudioProjectMeta struct {
 	TotVolgnummer     int64     `json:"tot_volgnummer" bun:"tot_volgnummer"`         // snapshot geldt t/m dit volgnummer
 	LaatsteVolgnummer int64     `json:"laatste_volgnummer" bun:"laatste_volgnummer"` // hoogste volgnummer in het operatielog
 	Recht             string    `json:"recht,omitempty" bun:"-"`                     // jouw recht: lezen, schrijven of beheren
+	// PUT: aantal stempels dat de server uit de snapshot weglegde (studio_stempel.go).
+	StempelsWeggelaten int `json:"stempelsWeggelaten,omitempty" bun:"-"`
 	// Herkomst van een afgeleid project (studio_project_afsplitsen.go); nil = gewoon project.
 	Herkomst        *ProjectHerkomst `json:"herkomst,omitempty" bun:"-"`
 	OuderProjectID  string           `json:"-" bun:"ouder_project_id"`
@@ -377,8 +380,23 @@ func MaakStudioProjectOpslaanHandler() gin.HandlerFunc {
 			return
 		}
 		actor := studioActor(c)
+		// Stempels (studio_stempel.go): alleen wat al in de vorige stand stond of bij een
+		// operatie in het log hoort, blijft staan. Vóór het compacteren hieronder.
+		toegestaan, err := toegestaneStempels(ctx, tx, id, huidig.Inhoud)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Stempels controleren mislukt: " + err.Error()})
+			return
+		}
+		inhoud, weggelaten, err := zuiverStempels(in.Inhoud, toegestaan)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Inhoud is geen geldige JSON: " + err.Error()})
+			return
+		}
+		if weggelaten > 0 {
+			log.Printf("studio: project %s: %d onbekende stempel(s) uit de snapshot van %q weggelaten", id, weggelaten, actor)
+		}
 		huidig.Versie++
-		huidig.Inhoud = in.Inhoud
+		huidig.Inhoud = inhoud
 		huidig.Bijgewerkt = time.Now()
 		huidig.BijgewerktDoor = actor
 		if naam := strings.TrimSpace(in.Naam); naam != "" {
@@ -412,6 +430,7 @@ func MaakStudioProjectOpslaanHandler() gin.HandlerFunc {
 		}
 		meta := studioProjectMeta(huidig)
 		meta.LaatsteVolgnummer = laatsteVolgnummerVan(ctx, DB, huidig.ID)
+		meta.StempelsWeggelaten = weggelaten
 		c.JSON(http.StatusOK, meta)
 	}
 }

@@ -200,7 +200,7 @@ func MaakStudioProjectSamenvoegenHandler() gin.HandlerFunc {
 			}
 		}
 
-		nu := time.Now()
+		nu := opTijd() // zelfde kop als gewone ops (Stempel)
 		actor := studioActor(c)
 		rijenMain := opsRijen(d.ouder.ID, sv.OpsMain, d.mainLaatste, actor, nu)
 		rijenTak := opsRijen(d.tak.ID, sv.OpsTak, d.takLaatste, actor, nu)

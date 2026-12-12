@@ -773,6 +773,20 @@ te wijzigen.
 > bij "in gebruik" niet om te overschrijven maar meldt wie er bezig is, en laat de
 > stille compactie het later opnieuw proberen.
 >
+> **Stempels op een gedeeld project (2026-12-12, besluiten Mark; serverkant BACKEND).**
+> `aangemaakt`/`gewijzigd` (datatype Stempel in `projectMetamodel.js`) reizen niet mee in de
+> args van een operatie. De Studio leidt ze bij het toepassen af uit de kop die de server zet:
+> `door` = `actor` (token), `namens` (alleen `OMNIUM_NAMENS_ACCOUNTS`), `tijdstip` = `tijd`
+> (servertijd, UTC, op milliseconden), en `via` zoals de client die in de batch opgaf. Elke client
+> komt zo op dezelfde stempel uit. De schrijvende client krijgt zijn eigen ops niet via SSE terug
+> en vervangt zijn voorlopige stempel met de kop uit de `201`. Bij een snapshot-`PUT` laat de
+> server elke stempel weg die niet al in de vorige stand stond en niet de kop is van een op in het
+> log (keuze Mark: weglaten, geen 422; antwoord `stempelsWeggelaten`). Een nieuw project of import
+> (`POST`) houdt zijn stempels als lokale geschiedenis (keuze Mark: bewaren). Wat niet wordt
+> afgevangen: een echte stempel die naar een ander element verschuift (dat vraagt modelkennis).
+> Elementen uit een gebruikt project staan alleen als verwijzing in de blob, dus zonder stempels.
+> Code: `handlers/studio_stempel.go`.
+>
 > **Register bouwen (2026-11-07, besluit Mark 07-11: "het model is de bron voor het
 > genereren").** *Project → Register bouwen…* laat de server het register uit dit project
 > bouwen. Volgorde in `studio/registerBouwen.js`: snapshot bijzetten (`snapshotNu`; de server
