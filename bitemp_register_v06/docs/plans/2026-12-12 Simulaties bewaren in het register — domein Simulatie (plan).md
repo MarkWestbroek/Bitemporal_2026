@@ -130,6 +130,17 @@ Per soort subject:
 De opruimtaak (§6) ruimt een momentopname pas op als geen bewaarde run er meer naar
 verwijst.
 
+**Opmerkingen van BACKEND bij het model (12-12; alleen gelezen, niets gebouwd).** Niets
+blokkeert de codegen. Vijf punten:
+
+| # | Punt | Gevolg |
+|---|---|---|
+| 1 | *hash* op het modeldeel is **uniek** (`uniek: entiteit`, `docs/INDEXEN.md`) | Verwerkt in het model. Een tweede opvoer met dezelfde hash wordt geweigerd met `bezetDoor`, het id van het bestaande modeldeel. Zo vindt een schrijver het bestaande modeldeel zonder dat hij het hoeft te mogen lezen |
+| 2 | "Je mag een modeldeel zien als je één van zijn runs mag zien" loopt **tegen de relatie in** (de relatie *draaide op* staat op de run) | Of het residu-naar-SQL een omgekeerde relatie als EXISTS kan zetten is niet nagekeken: toetspunt bij §4c punt 7. Een modeldeel zonder run ziet alleen een beheerder. **Registreer de run en zijn nieuwe modeldelen dus in één registratie**, of de run eerst (stap 3) |
+| 3 | *Uitgevoerd door* wijst naar Gebruiker in het beheerdomein | Een gewone lezer ziet de relatie, maar kan de Gebruiker zelf niet lezen via de generieke routes en GraphQL. Moet de naam zichtbaar zijn, dan is dat een keuze voor de weergave of de policy: **open, voor Mark** |
+| 4 | `simulatie` is geen standaarddomein | Op een instantie met `precies` (DEVLOOP.md) moet het via de rebuild uit het Studio-project of in `gebouwde_domeinen` komen, anders haalt de opstart-rebuild de tabellen weer weg. **Vóór stap 2 beslissen** op welke instanties (app, pf, common-ground) het domein komt: voor Mark |
+| 5 | De bucket staat niet in het model | Het gegevenstype `Bestand` is alleen een UUID naar de filestore. Voor stap 2a maakt BACKEND een koppeling domein/veld → bucket in de backend; het model verandert daar niet voor |
+
 ### 2.3 Stap
 
 Een regel uit het log van een run, voor runs met een kort log. Hoort bij precies één run.
