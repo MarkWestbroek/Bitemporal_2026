@@ -204,7 +204,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 |---|---|---|
 | 1 | Gaten 1–4 dichten (stereotype, eigenschappen van operatie en attribuut, templates, soort dependency): één minor van puur-uml. **Gedaan 12-12: puur-uml 3.1.0** (zie STUDIO.md). Afwijkend van §3: statisch, abstract en query vroegen drie nieuwe waarden in de M3-opsomming `Betekenis`, omdat de motor ze tekent (onderstreept, cursief, `{query}`). Het gestippelde vakje van een template staat nog open (motorwerk); de naam toont `Naam<T>` | puur-uml, `umlEigenschappen.js` |
 | 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort. **Gedaan 12-12: component & deployment 1.1.0** (zie §6.1) | component & deployment, sequence |
-| 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py` | repo modeller, `syntax/` + `lezers/` |
+| 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py`. **Gedaan 12-12** (zie §6.2) | repo modeller, `syntax/` + `lezers/` |
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls) | repo modeller, `herkenners/` + `catalogus/` |
 | 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol | repo modeller, `bouwers/` |
 | 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
@@ -250,3 +250,44 @@ bestaande ABI neemt Omnium over:
 - **De pin is de git-commit** van het bestand.
 - **Trigger blijft een soort in het model**; MusicBrain gebruikt hem niet.
 - **MIDI in zonder tijdstempel**, geldig vanaf het volgende blok, is goed genoeg.
+
+**Gebouwd in MusicBrain (FW-WASM, 12-12, daar nog niet gecommit):** bus-frames, versie 1. Een module
+met `MMB_BUS` laat de kaartdrivers ongewijzigd draaien tegen een host-HAL; na elk blok staat er een
+bytestroom met per frame een kop (soort: SPI, I2C of strobe; bus; chip-select of adres; SPI-modus;
+lengte) en de bytes. Strobes (LDAC, CONVST) kwamen erbij: zonder LDAC weet een DAC-model niet wanneer
+zijn uitgang verandert. Alleen uitgaand; binnen een blok geen tijdstempel. De tests daar toetsen de
+bytes tegen de datasheets van een DAC (AD5754), een schuifregister (74HCT595) en een I/O-expander
+(MCP23017): goede voorbeelden voor de chipmodellen in de onderdeelbibliotheek.
+
+### 6.2 Stap 3: de C++-lezer (12-12)
+
+`syntax/cpp_syntax.mjs` en `lezers/cpp.mjs` in de repo modeller, met `web-tree-sitter` 0.25.10 en
+`tree-sitter-cpp` 0.23.4 (allebei MIT; alleen de WASM-grammatica, de native binding wordt niet
+gebouwd: `ignore-scripts=true`).
+
+- **Samenvatting per bestand:** includes, namespaces (ook `a::b` en genest), klassen met basis
+  (toegang, virtual), templateparameters, attributen en methoden (zichtbaarheid, static, virtual,
+  `= 0`, const, override, constexpr, standaardwaarde per declarator), geneste klassen en enums,
+  aliassen, macro's, vrije functies en definities buiten de klasse (`Ahdsr::setControl` in de .cpp).
+  Wat in `#if`/`#ifdef` staat, telt mee.
+- **Vergelijkingen:** per functie de stringconstanten waarmee een parameter vergeleken wordt, met
+  het gevolg: `portId == "gate"` → `PortKind::Gate`, `controlId == "attack"` → `attackTicks_ = …`.
+  Ook `"x" == p`, `strcmp(p, "x") == 0` en `p.compare("x") == 0`. Hieruit haalt de herkenner (stap
+  4) poorten en controls.
+- **Feiten:** `bronbestand`, `include`, `namespace`, `cppKlasse`, `erft`; meegeleverde code
+  (`third_party`, `vendor`, …) wordt gelezen, maar levert geen eigen klassen. De map `.pio`
+  (PlatformIO) slaat de repo modeller over.
+- **Bouweenheden** (Mark, 12-12): een repo met meer programma's en bibliotheken die elk hun eigen
+  kopie van code meenemen. Een eenheid is een map met een buildbestand (`platformio.ini`,
+  `CMakeLists.txt`, `library.json`) of een map onder `lib/`; wie wie gebruikt volgt uit de includes.
+  Een basisklasse wordt eerst in de eigen eenheid gezocht, dan in wat die gebruikt. Dezelfde klasse in
+  twee eenheden is een variant (sleutel `naam@eenheid`), geen fout.
+- **Op MusicBrain** (hele repo, 1003 bestanden): 6 s, 28 bouweenheden, 990 klassen in 33 namespaces,
+  207 keer overerving. Zonder eenheden leken 41 klassen dubbel; het waren vooral varianten: elke
+  bibliotheek van Mutable Instruments heeft een eigen stmlib, en Cortex (`app-modular-brain`) en
+  Elements (`app-elements`) hebben elk een eigen `AudioModule`. Nu staan 171 klassen als variant en
+  blijven 7 echte dubbelingen binnen één eenheid over (o.a. `mb::IDisplay`). De Cortex-modules erven
+  van hun eigen `AudioModule` (90), de Elements-modules van de andere (3). Een paar bestanden hebben
+  stukken die tree-sitter niet herkent, vooral macro-zware bibliotheekcode en `.c`-bestanden met
+  footprintgegevens.
+
