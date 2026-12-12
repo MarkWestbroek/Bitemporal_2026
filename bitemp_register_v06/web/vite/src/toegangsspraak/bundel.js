@@ -75,7 +75,8 @@ function voorwaarde(v, ctx = {}) {
   const uit = { links: term(v.links, ctx), op: v.operator };
   const op = vindOperator(v.operator);
   if (op?.unair) return uit;
-  if (op?.lijst) uit.lijst = (v.lijst || []).map((t) => term(t, ctx));
+  // "is een van <verwijzing>": een lijst met één term; de PDP neemt alle waarden van die term.
+  if (op?.lijst) uit.lijst = (v.lijst || [v.rechts]).filter(Boolean).map((t) => term(t, ctx));
   else if (op?.tussen) { uit.rechts = term(v.rechts, ctx); uit.rechts2 = term(v.rechts2, ctx); }
   else uit.rechts = term(v.rechts, ctx);
   return uit;

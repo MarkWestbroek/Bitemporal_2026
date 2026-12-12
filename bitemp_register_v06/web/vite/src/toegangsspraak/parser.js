@@ -190,7 +190,7 @@ class Parser {
     const w = t.waarde.toLowerCase();
     for (const op of geefOperatoren()) {
       const woorden = op.zin.split(" ");
-      if (woorden.length > 1 && woorden[1] === w) return true;
+      if (woorden.length > 1 && (woorden[1] === w || (woorden[1] === "een" && w === "één"))) return true;
     }
     return false;
   }
@@ -201,7 +201,9 @@ class Parser {
       const woorden = op.zin.split(" ");
       let ok = true;
       for (let n = 0; n < woorden.length; n++) {
-        if (!this.isWoord(this.kijk(n), woorden[n])) { ok = false; break; }
+        // "een" in een operator-zin is het telwoord: "één van" mag ook.
+        const past = woorden[n] === "een" ? this.isWoord(this.kijk(n), "een", "één") : this.isWoord(this.kijk(n), woorden[n]);
+        if (!past) { ok = false; break; }
       }
       if (ok) return op;
     }
@@ -407,14 +409,26 @@ class Parser {
     if (!watTokens.length) this.fout('Na "mag" horen de gegevens en een handeling, bijvoorbeeld: "de inkomensgegevens bekijken".');
     const actieToken = watTokens[watTokens.length - 1];
     if (actieToken.soort !== "woord") this.fout("De zin eindigt met de handeling (bijvoorbeeld: bekijken).", actieToken);
-    const actie = actieToken.waarde.toLowerCase();
-    if (!vindActie(actie)) {
-      const bekend = geefActies().map((a) => a.woord).join(", ");
-      this.fout(`Onbekende handeling "${actie}". Bekende handelingen: ${bekend}.`, actieToken);
+    // De handeling staat aan het einde en mag uit meer woorden bestaan ("ongedaan maken"): de
+    // langste bekende handeling waarop de zin eindigt.
+    let actie = null;
+    let actieLengte = 0;
+    for (const a of geefActies()) {
+      const woorden = a.woord.split(" ");
+      if (woorden.length <= actieLengte || woorden.length > watTokens.length) continue;
+      const staart = watTokens.slice(-woorden.length);
+      if (staart.every((t, n) => t.soort === "woord" && t.waarde.toLowerCase() === woorden[n])) {
+        actie = a.woord;
+        actieLengte = woorden.length;
+      }
     }
-    this.markeer("actie", actieToken, actieToken);
+    if (!actie) {
+      const bekend = geefActies().map((a) => a.woord).join(", ");
+      this.fout(`Onbekende handeling "${actieToken.waarde.toLowerCase()}". Bekende handelingen: ${bekend}.`, actieToken);
+    }
+    this.markeer("actie", watTokens[watTokens.length - actieLengte], actieToken);
     let verbod = false;
-    let watEinde = watTokens.length - 1;
+    let watEinde = watTokens.length - actieLengte;
     if (watEinde > 0 && watTokens[watEinde - 1].soort === "woord" && watTokens[watEinde - 1].waarde.toLowerCase() === "niet") {
       verbod = true;
       watEinde -= 1;
@@ -708,6 +722,16 @@ class Parser {
     this.i += opLengte;
     const voorwaarde = { soort: "voorwaarde", links, operator: op.canoniek, rechts: null, rechts2: null, lijst: null };
     if (op.unair) return voorwaarde;
+    if (op.lijst && !this.isTeken(this.kijk(), "(")) {
+      // "… is een van de leesprojecten van de aanvrager": geen opsomming maar één verwijzing naar
+      // een gegeven met meer waarden. Een losse waarde hoort hier niet ("is een van "a"" is "is "a"").
+      const t = this.kijk();
+      if (!t || t.soort === "string" || t.soort === "getal") {
+        this.fout(`Na "${op.zin}" hoort een lijst tussen haakjes, of een gegeven met meer waarden (bijvoorbeeld: de projecten van de aanvrager).`);
+      }
+      voorwaarde.rechts = this.parseTerm(stop);
+      return voorwaarde;
+    }
     if (op.lijst) {
       this.pakTeken("(", `Na "${op.zin}" hoort een lijst tussen haakjes.`);
       voorwaarde.lijst = [];

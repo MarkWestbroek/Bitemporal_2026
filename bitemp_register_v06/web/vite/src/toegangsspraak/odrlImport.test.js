@@ -432,3 +432,22 @@ test("randgevallen: een fout in de Turtle en ODRL zonder beleid komen als meldin
   const { graaf } = odrlBrongraaf(leesTurtle('@prefix ex: <https://example.org/> .\nex:a a ex:Iets .'));
   assert.deepEqual(pasRegelsToe(graaf, ODRL_AP_NL_NAAR_TOEGANGSSPRAAK).diagnostics.map((d) => d.code), ["TRF-GEEN-REGEL"]);
 });
+
+test('rondreis: "een van" met een verwijzing en de handeling "ongedaan maken"', () => {
+  const tekst = `Beleid "Simulatie volgt het project".
+
+  Regel "runs zien".
+    Iedereen mag alle gegevens van een run bekijken
+    als het project van de betrokkene een van de leesprojecten van de aanvrager is.
+
+  Regel "run ongedaan maken".
+    Iedereen mag alle gegevens van een run ongedaan maken
+    als het project van de betrokkene een van de beheerprojecten van de aanvrager is.
+`;
+  // Zonder de meegegeven klare taal: de import moet het uit de structuur opbouwen.
+  const turtle = toegangsspraakNaarOdrl(tekst).turtle.replace(/\n {4}ts:brontekst """[\s\S]*?""" ;/, "");
+  assert.doesNotMatch(turtle, /ts:brontekst/);
+  const terug = odrlNaarToegangsspraak(turtle);
+  assert.ok(terug.ok);
+  assert.equal(terug.tekst, tekst);
+});

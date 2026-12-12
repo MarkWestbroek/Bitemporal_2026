@@ -44,7 +44,7 @@
  */
 import { verwijzingNaarPad, verwijzingNaarGroepPad } from "./parser.js";
 import { renderBeleid, renderVerwijzing, renderVoorwaarde } from "./renderer.js";
-import { vindOperator } from "./operatoren.js";
+import { vindOperator, actieTerm } from "./operatoren.js";
 import { slug, woordenNaarVeldnaam, camelNaarWoorden, lidwoordVoor } from "./woorden.js";
 
 const NIVEAUS = ["entiteit", "gegevenselement", "veld"];
@@ -224,12 +224,14 @@ export function beleidNaarGraaf(beleid, opties = {}) {
     if (!kern) term(`ts:${v.operator}`, "operator", op?.zin || v.operator);
     let waarde;
     if (op?.unair) waarde = true;
-    else if (op?.lijst) waarde = v.lijst.map(getypeerd);
+    else if (op?.lijst && v.lijst) waarde = v.lijst.map(getypeerd);
+    else if (op?.lijst) waarde = undefined; // "is een van <verwijzing>": zie waardeVerwijzing
     else if (op?.tussen) waarde = [getypeerd(v.rechts), getypeerd(v.rechts2)];
     else if (v.rechts.soort === "literal") waarde = getypeerd(v.rechts);
     // Een verwijzing als rechterterm ("… is de afdeling van de aanvrager"): geen waarde maar een
     // verwijzing naar die operand (odrl:rightOperandReference).
-    const waardeVerwijzing = !op?.unair && !op?.lijst && !op?.tussen && v.rechts.soort !== "literal" ? operandTerm(operandVan(v.rechts)) : "";
+    // Ook "… is een van de leesprojecten van de aanvrager": odrl:isAnyOf met een verwijzing.
+    const waardeVerwijzing = !op?.unair && !(op?.lijst && v.lijst) && !op?.tussen && v.rechts.soort !== "literal" ? operandTerm(operandVan(v.rechts)) : "";
     return knoop(id, {
       aard: "voorwaarde",
       tekst: zin,
@@ -308,8 +310,9 @@ export function beleidNaarGraaf(beleid, opties = {}) {
     const regelId = knoop(`regel-${rs}`, { aard: "regel", tekst: regel.naam, zin: regelZin.get(regel.naam) || "", modaliteit, volgorde: nr + 1 });
     verbind("regel", "beleid", regelId, { modaliteit });
 
-    term(`ts:${regel.actie}`, "handeling", regel.actie);
-    const handeling = knoop(`handeling-${rs}`, { aard: "handeling", tekst: regel.actie, actie: regel.actie });
+    // `actie` is de handeling als term ("ongedaan maken" → ongedaanMaken); het woord blijft de tekst.
+    term(`ts:${actieTerm(regel.actie)}`, "handeling", regel.actie);
+    const handeling = knoop(`handeling-${rs}`, { aard: "handeling", tekst: regel.actie, actie: actieTerm(regel.actie) });
     verbind("doet", regelId, handeling);
 
     const w = wie(regel.wie);

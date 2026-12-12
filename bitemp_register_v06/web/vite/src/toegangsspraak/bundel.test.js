@@ -112,3 +112,20 @@ test("superpolicy: Standaard en Bij conflict — bundel, ODRL en round-trip", ()
   assert.equal(fout.ok, false);
   assert.match(fout.fouten[0].bericht, /Onbekende conflictregel/);
 });
+
+test('"een van" met een verwijzing: een lijst met één term; "ongedaan maken" als handeling', () => {
+  const p = parseBeleid(`Beleid "x".
+
+  Regel "r".
+    Iedereen mag alle gegevens van een run ongedaan maken
+    als het project van de betrokkene een van de beheerprojecten van de aanvrager is.
+`);
+  assert.ok(p.ok, JSON.stringify(p.fouten));
+  const { bundel } = compileerBundel(p.beleid);
+  assert.equal(bundel.regels[0].handeling, "ongedaan maken");
+  assert.deepEqual(bundel.regels[0].voorwaarden, {
+    links: { anker: "betrokkene", pad: "project" },
+    op: "isAnyOf",
+    lijst: [{ anker: "aanvrager", pad: "beheerprojecten" }],
+  });
+});

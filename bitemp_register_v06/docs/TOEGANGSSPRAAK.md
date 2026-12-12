@@ -133,6 +133,25 @@ geeft het doel van de aanvraag nog niet door, dus een voorwaarde erop zou nooit 
   programmeervorm (Cedar: `principal.functioneleRollen.contains("behandelaar")`). De vertaling
   naar Cedar (plan *Cedar als M2*, fase 2; TRANSFORMATIES.md §8.3, gebouwd) zet "is" op een meerwaardig kenmerk om in
   `.contains(…)` en terug.
+- **"Een van" met een gegeven met meer waarden** (Mark 12-12): "als het project van de betrokkene
+  een van de leesprojecten van de aanvrager is". Na "is een van" staat een opsomming tussen
+  haakjes ("een van ("klaar", "mislukt")") óf één verwijzing naar een gegeven dat meer waarden
+  heeft. Dat is de vorm om twee gegevens te vergelijken waarvan er één een lijst is; "is de
+  leesprojecten van de aanvrager" is geen Nederlands. "Eén van" met accenten mag ook; de
+  canonieke vorm schrijft "een van". In ODRL: `odrl:isAnyOf` met `odrl:rightOperandReference`;
+  in de beleidsbundel `isAnyOf` met een lijst van één term, waarvan de PDP alle waarden neemt.
+  Zo schrijf je "de rechten van het project gelden voor zijn runs": het projectrecht is een
+  kenmerk van de aanvrager (de lijst projecten waarop hij mag lezen), geen opzoeking per object.
+- **Handelingen van meer woorden** (Mark 12-12): "… mag alle gegevens van een run ongedaan maken",
+  en als verbod "… niet ongedaan maken". De handeling is de infinitief aan het einde van de zin;
+  een scheidbaar werkwoord blijft daar aaneen. Als term wordt het lowerCamel (`ts:ongedaanMaken`,
+  met het woord als label); de import leest de term terug als het woord.
+- **De registratiehandelingen** volgen het register: **registreren** (iets nieuws vastleggen),
+  **corrigeren** (het was verkeerd vastgelegd, bijvoorbeeld een run die door een fout in de
+  simulator verkeerd is weggeschreven) en **ongedaan maken** (het had niet vastgelegd mogen
+  worden: de run heeft niet gelopen). **Afvoeren** gaat over de geldigheid, niet over de
+  registratie: het gegeven houdt op te gelden (een deelrun die over moet: beëindigen en opnieuw
+  draaien; de overkoepelende run blijft geldig).
 - **Uitbreidbaar per domein**: vergelijkingen ("valt geheel binnen"),
   handelingen en plichten komen uit registers, niet uit de grammatica.
 

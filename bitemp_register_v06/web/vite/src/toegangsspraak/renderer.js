@@ -82,8 +82,9 @@ export function renderVoorwaarde(voorwaarde, vorm = "stelling") {
   const op = vindOperator(voorwaarde.operator);
   const zin = op ? op.zin : voorwaarde.operator;
   const links = renderTerm(voorwaarde.links);
+  // "is een van": een opsomming tussen haakjes, of één verwijzing naar een gegeven met meer waarden.
   const rechtsdelen = op?.lijst
-    ? `(${voorwaarde.lijst.map(renderTerm).join(", ")})`
+    ? voorwaarde.lijst ? `(${voorwaarde.lijst.map(renderTerm).join(", ")})` : renderTerm(voorwaarde.rechts)
     : op?.tussen
       ? `${renderTerm(voorwaarde.rechts)} en ${renderTerm(voorwaarde.rechts2)}`
       : op?.unair
