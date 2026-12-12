@@ -24,6 +24,9 @@ repo (plan).md`, `2026-12-09 Elektronische schakeling als M2 — profiel en KiCa
 | 4 | **De structuur van de code is model.** Niet elke letter, wel de structuur (klassen, pakketten, componenten) als UML; dat is de kracht van de tool. Een aparte sessie bekijkt hoe C++ in puur-uml past en wat er mist (§8). |
 | 5 | **Kleine use cases als kapstok voor testscenario's.** Bv. *Kies patch* en *Speel en bedien patch*; de laatste met twee parallelle stromen (noten en controls). Hoe die bediend worden, laat de use case open; een scenario vult het concreet in. |
 | 6 | Niet realtime, maar ook geen uren rekenen. |
+| 7 | **Tijd in een scenario is relatief** (12-12): "de gebruiker verhoogt de filterfrequentie met 100 Hz, na 10 keer stopt hij". Een test van een sequentie kan de opgetelde tijd tonen. |
+| 8 | **Een simulatie wordt bewaard in het register** (12-12): als simulatie in een eigen tabel; bestanden (audio, sporen) via S3, dat kan het register al. |
+| 9 | **Gedragsmodellen die we voor een MusicBrain-module maken, horen in de MusicBrain-bibliotheek** (12-12), niet in de basisbibliotheek. |
 
 ## 2. Hoe het voelt
 
@@ -147,6 +150,26 @@ chip-select.
 - Voor de rondreis met KiCad: KiCads velden `Sim.Device`, `Sim.Pins`, `Sim.Params`, `Sim.Library`
   lezen en schrijven, zodat een model uit KiCad meekomt en terug kan.
 
+### 5.7 De vertaler (stap 3, profiel 1.25.0)
+
+`spice.js` (`naarSpice`) maakt van het model een netlijst. Per onderdeel, in deze volgorde:
+
+1. de `Sim.*`-velden op het geplaatste onderdeel (`data.sim`, uit een KiCad-schema);
+2. die van de onderdeeldefinitie (`data.sim`, uit de KiCad-bibliotheek), met eventueel een eigen
+   modeltekst (`data.simModel`, een `.subckt`);
+3. zonder velden een ingebouwd model: R, C, L, potmeter (loper in het midden), diode en led
+   (standaarddiode), transistor (standaard NPN/PNP), opamp (ideaal, per eenheid);
+4. anders overgeslagen, met de reden.
+
+Aarde is knoop 0; `+12V` heet `P12V`, `-12V` `M12V`. Netten over een bladpen heen zijn één knoop.
+In de Studio: menu Schakeling, *Exporteer als SPICE-netlijst (.cir)*: het hele schema van het open
+diagram. Proef op de VCF8-kern: 387 onderdelen in de netlijst, overgeslagen de 22 chips zonder model
+(SSI2140, 74HC4051, AD5754, DAC128S085, ADR421, LM311): het werk van stap 4.
+
+De modeltekst vul je in bij de definitie (eigenschap *simulatiemodel (SPICE)*). Nog niet: `Sim.*`
+terugschrijven bij een onderdeel dat hier getekend is (een geïmporteerd onderdeel houdt ze al via
+het bronbestand).
+
 ### 5.5 SPICE lokaal of via een dienst
 
 - **Lokaal**: ngspice als WASM in een Web Worker. Geen gegevens naar buiten; standaard.
@@ -181,7 +204,7 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 |---|---|---|
 | 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | uitgewerkt in `2026-12-11 C++ als UML — afbeelding, gaten in puur-uml en een C++-lezer (plan).md`; proef met de hand in project MusicBrain |
 | 2 | Use cases *Kies patch* en *Speel en bedien patch*, activiteit met fork, één testscenario als sequentiediagram | project MusicBrain op app |
-| 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling |
+| 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling — **gebouwd in 1.25.0** (12-12, `spice.js`; zie §5.7) |
 | 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | bibliotheek |
 | 5 | WASM-contract (§5.1) voorstellen aan het bouwende project; een eerste artefact | MusicBrain |
 | 6 | De keten als handeling in Omnium: scenario → WASM → chipmodel → netlijst → SPICE → audio, twee passen | Studio, simulatieraamwerk |
@@ -192,8 +215,6 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 1. Hoe ziet de uitwerking van een component als WASM eruit in het model: een eigenschap van het
    component, of een eigen elementtype *uitvoerbaar artefact* (M3/M2)? Voorstel in het plan C++ als
    UML §3: het bestaande **artefact** (component & deployment) dat de component «manifest», met een pin.
-2. Tijd in het sequentiediagram: absolute tijden in het scenario, of relatieve (na 0,4 s)?
-3. Waar landt het spoor van een simulatie: tijdelijk in de Studio, of bewaard als M0-set (zoals
-   §3.5 van het BPMN-ontwerp voorbereidt)?
-4. Wie beheert de gedragsmodellen van chips zonder standaardmodel: de basisbibliotheek, of een
-   projectbibliotheek (zoals de MusicBrain-bibliotheek)?
+2. ~~Tijd in het sequentiediagram~~: relatief (besluit 7).
+3. ~~Waar landt het spoor~~: in het register, bestanden via S3 (besluit 8).
+4. ~~Wie beheert de gedragsmodellen~~: voor een MusicBrain-module de MusicBrain-bibliotheek (besluit 9).

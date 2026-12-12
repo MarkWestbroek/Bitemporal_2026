@@ -62,6 +62,26 @@ export function controleerPootje(element, { elements } = {}) {
  * @returns {{id: string, naam: string, soort: string, leden: string[]}[]}
  */
 export function netlijstVan(elements) {
+  const netVan = netVanPootje(elements);
+  const perNet = new Map();
+  for (const [pootjeId, net] of netVan) {
+    const pootje = elements[pootjeId];
+    const deel = elements[pootje.data?.randVan];
+    const lid = `${deel.data?.referentie || deel.naam}:${pootje.data?.nummer ?? pootje.naam}`;
+    if (!perNet.has(net)) perNet.set(net, new Set());
+    perNet.get(net).add(lid);
+  }
+  return [...perNet].map(([id, leden]) => ({ id, naam: elements[id]?.naam || "", soort: elements[id]?.elementType || "net", leden: [...leden].sort() }));
+}
+
+/**
+ * Bij elk aangesloten pootje van een onderdeel het net waar het aan hangt. Netten die elkaar in de
+ * poort van een subschakeling raken zijn elektrisch één net: dan het net dat ze samen vertegenwoordigt.
+ * (Ook voor de SPICE-netlijst, spice.js.)
+ * @param {Record<string, any>} elements
+ * @returns {Map<string, string>} pootje-id → net-id
+ */
+export function netVanPootje(elements) {
   // Netten die elkaar in de poort van een subschakeling raken zijn elektrisch één net.
   const ouder = new Map();
   const vind = (a) => {
@@ -77,17 +97,15 @@ export function netlijstVan(elements) {
     if (eerder === undefined) perPoort.set(e.source, e.target);
     else if (vind(eerder) !== vind(e.target)) ouder.set(vind(e.target), vind(eerder));
   }
-  const perNet = new Map();
+  /** @type {Map<string, string>} */
+  const uit = new Map();
   for (const e of draden) {
     const pootje = elements[e.source];
     const deel = pootje && elements[pootje.data?.randVan];
     if (!pootje || !deel || deel.elementType === "subschakeling") continue;
-    const lid = `${deel.data?.referentie || deel.naam}:${pootje.data?.nummer ?? pootje.naam}`;
-    const net = vind(e.target);
-    if (!perNet.has(net)) perNet.set(net, new Set());
-    perNet.get(net).add(lid);
+    uit.set(e.source, vind(e.target));
   }
-  return [...perNet].map(([id, leden]) => ({ id, naam: elements[id]?.naam || "", soort: elements[id]?.elementType || "net", leden: [...leden].sort() }));
+  return uit;
 }
 
 /** De netlijst als leesbare tekst: een regel per net, de benoemde netten eerst. */

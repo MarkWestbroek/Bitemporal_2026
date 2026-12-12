@@ -11,6 +11,7 @@ import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naar
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
 import { exporteerKicad, exporteerSchemaKicad, schemaVanDiagram } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
 import { maakZip } from "../../diagramprofielen/schakeling/kicad/zip.js";
+import { naarSpice, spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
 import { leesKicadSym, verzamel, bibliotheekNaam } from "../../diagramprofielen/schakeling/bibliotheek/leesKicadSym.js";
 import { voegDefinitiesToe, keuzelijst } from "../../diagramprofielen/schakeling/bibliotheek/importeer.js";
@@ -175,6 +176,20 @@ function geefBestand(inhoud, naam, type) {
 }
 
 /**
+ * Het open diagram als SPICE-netlijst (`.cir`, spice.js; profiel 1.25.0): het hele schema als het
+ * diagram bij een schema hoort, anders het diagram met zijn subschakelingen. Wat zonder
+ * simulatiemodel is overgeslagen staat in de melding; analyses (`.tran`, `.ac`) voeg je zelf toe.
+ */
+function exporteerSpice(useStore) {
+  const s = useStore.getState();
+  const { titel, onderdelen } = spiceBereik(s, s.actiefDiagramId);
+  const uit = naarSpice(s.elements, { titel, onderdelen });
+  geefBestand(uit.tekst, `${String(titel).replace(/[^\w.-]+/g, "_")}.cir`, "text/plain;charset=utf-8");
+  const over = uit.overgeslagen.map((o) => `${o.naam} (${o.reden})`);
+  toonMelding({ titel: over.length ? "SPICE-netlijst, met overgeslagen onderdelen" : "SPICE-netlijst", tekst: `${uit.kaart.length} onderdelen in de netlijst.${over.length ? ` Overgeslagen: ${over.join("; ")}.` : ""}` });
+}
+
+/**
  * Het hele schema van het open diagram naar KiCad: alle bladen in één zip (kicad/naarKicad.js,
  * `exporteerSchemaKicad`). Het open diagram mag elk blad van het schema zijn.
  */
@@ -250,6 +265,7 @@ const activiteit = maakDiagramActiviteit({
   hoofdmenuExtra: [
     { id: "export-kicad", label: "Exporteer diagram naar KiCad (.kicad_sch)…", run: exporteerNaarKicad },
     { id: "export-kicad-schema", label: "Exporteer schema naar KiCad (alle bladen, .zip)…", run: exporteerSchemaNaarKicad },
+    { id: "export-spice", label: "Exporteer als SPICE-netlijst (.cir)…", run: exporteerSpice },
     { id: "import-kicad-bibliotheek", label: "Importeer onderdelen uit KiCad (.kicad_sym, .kicad_sch)…", run: importeerBibliotheek },
   ],
   kleur: "#15803d",

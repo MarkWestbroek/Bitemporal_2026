@@ -15,7 +15,7 @@
 import { vergelijkMetStore, pasPlanToe, standaardKeuzes, overgeslagenTekst } from "../../ea/vergelijkImport.js";
 
 /** De gegevens die de lezer zet; al het andere op een element is van Omnium en blijft staan. */
-const VAN_KICAD = new Set(["waarde", "referentie", "eenheid", "bibliotheek", "footprint", "datasheet", "nietPlaatsen", "symbool", "randVan", "nummer", "soort", "uitwisselbaar", "nietAangesloten", "gedragDiagramId", "tekst"]);
+const VAN_KICAD = new Set(["waarde", "referentie", "eenheid", "bibliotheek", "footprint", "datasheet", "nietPlaatsen", "symbool", "randVan", "nummer", "soort", "uitwisselbaar", "nietAangesloten", "gedragDiagramId", "tekst", "sim"]);
 
 /**
  * Staat dit schema al in het model? Dan het plan van de verschillen, anders `null` (een eerste
