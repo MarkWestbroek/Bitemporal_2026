@@ -1,0 +1,256 @@
+# Circuit Studio of SPICE — voors en tegens (notitie, 2026-12-12)
+
+Vraag van Mark (via sessie CODE-PR): heeft Circuit Studio voor ons voordelen boven SPICE, hoe
+moeilijk is het na te bouwen, en hebben we realtime nodig? Hoort bij het plan
+[Simulatie van software en hardware](<2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan).md>) §5.5.
+
+## Kort
+
+- **SPICE (ngspice) blijft de basis.** Het sluit aan op KiCad (`Sim.*`-velden), op de modellen van
+  fabrikanten en op onze vertaler (`spice.js`, profiel Schakeling 1.25.0). Het is open en draait
+  lokaal.
+- **Circuit Studio is geen vervanger maar een aanvulling:** het laat een schakeling *horen en
+  bespelen*, en kan waarden zoeken bij een doel (`fit`, `optimize`). Het is een eigen rekenmotor
+  met een eigen netlijst-dialect, de bron is besloten, en licentie en voorwaarden zijn niet
+  gepubliceerd.
+- **Nabouwen: niet doen.** De kern is maanden werk, het product eromheen meer. Er bestaan open
+  alternatieven als we ooit realtime willen.
+- **Realtime is voor het scenario niet nodig.** "Bespelen" kan later, omdat de netlijst het
+  contract is en de rekenmotor daarachter verwisselbaar blijft.
+
+## 1. Voors en tegens
+
+Bronnen: de documentatie van Circuit Studio voor agents (`circuit.synthcity.org/agents/`,
+`/agents/netlist/reference.txt`, `llms.txt`, gelezen 12-12) en onze proef van 11-12 (VCF8-kern
+stem 1, in `Omnium-musicbrain/simulatie/`). Wat Circuit Studio niet zegt, staat hier als "niet
+gepubliceerd".
+
+| Onderwerp | SPICE (ngspice) | Circuit Studio |
+|---|---|---|
+| **Nauwkeurigheid** | De referentie: variabele tijdstap, foutbewaking per stap, volledige onderdeelmodellen. | Eigen motor (`circuit-runtime`) op een vaste bemonstering (48 kHz, tot 96 kHz). De makers claimen zelf geen gelijkheid met SPICE of met de hardware ("sample-identical output is not promised"). Hoe de motor rekent is niet gepubliceerd. |
+| **Onderdeelmodellen** | `.model` en `.subckt` van fabrikanten werken, met een compatibiliteitsstand voor PSpice- en LTspice-dialect. Versleutelde LTspice-modellen niet. | Eigen kaarten voor opamp (`A… OPAMP`) en OTA (`O… OTA`); D, Q, J, M met `.model`. Bibliotheken van fabrikanten uitdrukkelijk niet ("do not depend on … vendor libraries"); geen Laplace, `ddt()` of `VALUE=`. Gedragsbronnen (`B`) alleen met `sin`, `exp`, `tanh`. |
+| **Analyses** | `.tran`, `.ac`, `.dc`, `.op`, `.noise`, parameterloop; meetwaarden op elk knooppunt. | Geen analysekaarten; analyses zijn MCP-tools: `simulate` (audio, spectrum, cutoff, helling, piek), `ac`, `analyse`, `sensitivity`. Meer dan SPICE: `fit` op een opname en `optimize` naar een streefcurve (met exacte gradiënten). |
+| **Realtime** | Nee: rekent achteraf. Snelheid op onze schema's nog te meten (§3). | Ja: dat is het doel. Knoppen, één tot vier stemmen, toetsenbord in de app, export als plugin (WebCLAP, WASM). |
+| **Openheid en licentie** | Open bron (BSD-achtig), sinds jaren onderhouden, ook als WASM beschikbaar. KiCad levert het mee (`ngspice.dll` staat al op Marks pc). | Besloten: "The local door lives in a private repository." Licentie, prijs, voorwaarden en privacyverklaring niet gepubliceerd; ook niet voor geëxporteerde plugins. |
+| **Afhankelijkheid** | Geen: draait in de browser of lokaal, er gaat niets naar buiten. | Externe dienst zonder account. Grenzen: 10 s per simulatie, netlijst tot 256 KB, 100 iteraties, resultaten 24 uur als link. Elke aanroep stuurt de netlijst op. Een lokale versie bestaat, maar toegang is nog niet geregeld. |
+| **Aansluiting op KiCad en `spice.js`** | Rechtstreeks: KiCad simuleert zelf met ngspice, de `Sim.*`-velden zijn daarvoor bedoeld, en de rondreis blijft heel. | Een tweede schrijver nodig: opamp als `OPAMP`-kaart in plaats van een deelschakeling, potmeter als twee weerstanden, knoppen als `;@knob`, geen `.tran`. Op 11-12 met de hand gedaan (`naarCir.mjs`); modellen uit KiCad komen niet mee. |
+
+**Voor het scenario (MIDI → firmware → hardware → audio):**
+
+- Allebei krijgen de stuurspanningen uit de firmware als PWL-bron en leveren audio terug. Dat
+  werkte op 11-12 met Circuit Studio (PWL staat niet in hun documentatie, wel in de motor).
+- SPICE levert daarnaast elk knooppunt als meetreeks, zonder grens aan duur of aantal meetpunten.
+  Circuit Studio stopte in de proef bij veel meetpunten op 3 s.
+- Terugkoppeling van hardware naar firmware (*samen stappen*, plan §5.3) vraagt een motor die we
+  per tijdvak kunnen aansturen. Met ngspice lokaal kan dat (stoppen en hervatten); met een dienst
+  per aanroep niet.
+- Een simulatie die we in het register bewaren (plan *Simulaties bewaren*, Modeldeel met versie en
+  hash) moet herhaalbaar zijn. Met ngspice pinnen we de versie; van een dienst weten we niet welke
+  versie rekende.
+
+## 2. Hoe moeilijk is Circuit Studio na te bouwen?
+
+De documentatie zegt niet hoe de motor werkt. Uit wat hij kan (vaste bemonstering, exacte
+gradiënten, "linearised step map", WASM-plugin) volgt dat het een eigen motor in de lijn van
+de bekende realtime-technieken is (toestandsruimte uit de netlijst, niet-lineair deel per monster
+opgelost). De moeilijkheid zit, van zwaar naar licht:
+
+| Deel | Waarom moeilijk | Schatting |
+|---|---|---|
+| **Niet-lineair oplossen per monster** | Diodes, transistors en OTA's geven per monster een stelsel dat met Newton moet convergeren binnen een vaste tijd. Steile exponenten, verzadiging en klikkende opamps laten Newton ontsporen; daar zit het meeste ijkwerk (demping, startwaarden, begrenzing). | maanden |
+| **Netlijst vereenvoudigen** | Uit een willekeurige netlijst de toestanden en het kleinste niet-lineaire stelsel afleiden; ideale opamps, lussen van condensatoren, zwevende knopen en lussen zonder vertraging zijn elk een eigen geval. | weken tot maanden |
+| **Stabiliteit en klank** | Stijve schakelingen op een vaste stap, zelfoscillatie bij hoge resonantie, vouwvervorming (overbemonsteren). | weken, en nooit af |
+| **Knoppen in realtime** | Een potmeter verandert de matrices; herberekenen zonder tikken in het geluid. | weken |
+| **Gradiënten (`fit`, `optimize`)** | De motor moet afleidbaar zijn naar elke onderdeelwaarde. | weken, als het vanaf het begin zo is opgezet |
+| **Product eromheen** | Editor, galerij, stemmen, plugin-export, MCP. | maanden |
+
+Eerlijke inschatting: een motor die *onze* filterkern (opamps, OTA-cellen, RC) in realtime draait,
+is enkele weken werk. Een motor die een *willekeurige* netlijst betrouwbaar draait, is waar de maker
+zijn maanden in heeft zitten, en dat halen wij niet sneller. Er is open werk in dezelfde hoek
+(LiveSPICE, ACME.jl, golfdigitale filters zoals RT-WDF en chowdsp_wdf; licenties nog na te kijken),
+dus nabouwen vanaf nul is nergens voor nodig.
+
+## 3. Hebben we realtime nodig?
+
+Voor de simulatie van een scenario niet: het scenario ligt vooraf vast, en twee passen (eerst de
+firmware, dan de hardware) rekenen achteraf. Het plan zegt het al: realtime spelen is geen doel.
+
+"Een module simuleren en dan bespelen" is wel aantrekkelijk. De routes, van goedkoop naar duur:
+
+1. **Rekenen, dan luisteren.** Het scenario levert een wav; een knop anders zetten is opnieuw
+   rekenen. Komt vanzelf mee met ngspice in de browser (plan stap 7). Kost niets extra.
+2. **Eén module naar Circuit Studio.** Een tweede schrijver in `spice.js` voor hun dialect; de
+   gebruiker opent de schakeling daar en bespeelt hem. Kost dagen, maar maakt ons afhankelijk van
+   een besloten dienst, en alleen voor modules waarvan alle onderdelen daar een model hebben.
+3. **Een open realtime-motor inbouwen** (bv. LiveSPICE of een golfdigitaal model). Kost weken tot
+   maanden, plus een tweede set onderdeelmodellen naast de SPICE-modellen.
+4. **Zelf bouwen.** Zie §2: maanden.
+
+Wat realtime extra kost, los van de motor: een tweede waarheid. Elk onderdeel heeft dan een
+SPICE-model én een realtime-model, en die moeten tegen elkaar geijkt blijven. Daarom hoort SPICE de
+referentie te blijven, ook als er later een realtime-motor bij komt.
+
+Het kan later, zonder dat we nu iets dichtzetten, als we twee dingen vasthouden: de
+SPICE-netlijst is het contract (model in, meetreeksen en audio uit), en de rekenmotor zit achter
+één naad in het simulatieraamwerk (ngspice lokaal, een dienst, later een realtime-motor).
+
+**Gemeten (12-12): één stem rekent in ngspice sneller dan realtime, ook in de browser.** Stem 1
+van de VCF8-kern (69 regels netlijst: 47 weerstanden, 4 condensatoren, de SSI2140 als
+gedragsmodel, twee opamps als eenpolig model), het ketenscenario van 11-12 (3 s, stuurspanningen
+als PWL, zaagtand 110 Hz op ±5 V), op Marks pc, één kern:
+
+| Grootste tijdstap | Native (ngspice 46, DLL van KiCad 10) | WASM in Chromium 147 (ngspice 45.2, Web Worker) |
+|---|---|---|
+| 1/48 000 s | 1,65 s = 0,55 × realtime | 1,96 s = 0,65 × realtime |
+| 1/96 000 s | 3,12 s = 1,04 × | 3,67 s = 1,22 × |
+| vrij (tot 1 ms, alleen foutbewaking) | 0,43 s = 0,14 × (bij ±2,5 V) | 0,58 s = 0,19 × |
+
+Rekentijd voor 3 s audio; ongeveer 145 000 tijdstappen op 48 kHz. WASM is hier maar zo'n 20%
+trager dan native (in Node 1,86 s, tussen de twee in). Het laden van de WASM-module kost eenmalig
+0,27 s. Het pakket is `eecircuit-engine` 1.9.0 (MIT; ngspice zelf BSD-achtig). Met een zaagtand
+van ±2,5 V, waarbij de uitgangstrap niet vastloopt, rekent native 1,37 s op 48 kHz.
+
+Wat dit zegt en wat niet:
+
+- Route 1 is voor één stem al bijna bespelen, ook in de browser: op 48 kHz blijft een derde van
+  de tijd over. Rekenen in blokken met een korte vertraging is haalbaar; echt meespelen (enkele ms
+  vertraging, nooit een hapering) belooft ngspice niet, want de rekentijd per stap ligt niet vast.
+- De marge is klein. De chips zijn hier gedragsmodellen; met een transistormodel van de
+  fabrikant voor de TL074 en echte schakelaars wordt het zwaarder en zakt het in de browser
+  waarschijnlijk onder realtime.
+- De hele VCF8-kern (387 onderdelen, acht stemmen) is niet gemeten: 22 chips hebben nog geen model
+  (plan stap 4). Acht stemmen in één netlijst kosten minstens acht keer zoveel; apart gerekend en
+  over kernen verdeeld (een Web Worker per stem) blijft het per stem bij dit getal.
+- Het pakket rekent een netlijst in één keer door en geeft dan de uitkomst. Stoppen en hervatten
+  per tijdvak (nodig voor *samen stappen* en voor rekenen in blokken) biedt het niet; daarvoor is
+  een eigen bouw van ngspice als WASM nodig, of een netlijst per blok met begintoestand.
+
+Scripts en netlijst: `Omnium-musicbrain/simulatie/ngspice/` (`meet_ngspice.py` voor native,
+`node-run.mjs` en `browser-run.mjs` voor WASM).
+
+## 4. Kan het voor onze schakelingen effectiever dan met SPICE?
+
+Vraag van Mark (12-12): de MusicBrain-schakelingen zijn altijd audio en gebruiken steeds dezelfde
+soorten onderdelen. Rekent SPICE de schakeling niet terug tot een simpelste vorm, en kan dat voor
+ons wel?
+
+### 4.1 Wat SPICE doet
+
+1. **Vergelijkingen opstellen.** Per knoop geldt: de stromen tellen op tot nul. Elk onderdeel zet
+   zijn bijdrage in één grote matrix (per onderdeel een vast "stempel"). De onbekenden zijn de
+   spanningen op *alle* knopen.
+2. **Tijd in stapjes.** Een condensator is een differentiaalvergelijking. Met een integratieregel
+   (trapezium) wordt hij per tijdstap een weerstand plus een bron die van de vorige stap afhangt.
+3. **Niet-lineair: Newton.** Een diode of een tanh wordt rond een schatting vervangen door een
+   rechte lijn; oplossen, opnieuw schatten, tot het klopt. Dat zijn enkele matrixoplossingen per
+   tijdstap, en bij elke ronde worden alle onderdeelmodellen opnieuw uitgerekend.
+4. **Stapgrootte bewaken.** Bij snelle veranderingen neemt SPICE kleinere stappen.
+
+SPICE vereenvoudigt dus niet: het lost bij elke stap het hele stelsel numeriek op, voor elke
+netlijst op dezelfde manier. Dat is zijn kracht (alles kan, en het antwoord is betrouwbaar) en
+zijn prijs. Alle knoopspanningen krijg je erbij omdat het de onbekenden zijn; ze niet willen weten
+bespaart in SPICE niets. Bij de meting van §3 kostte een tijdstap ongeveer 11 µs voor zo'n vijftig
+onbekenden.
+
+### 4.2 Wat een realtime-motor anders doet
+
+Marks vermoeden klopt: het is voor het grootste deel een deterministische, wiskundige
+vereenvoudiging vooraf.
+
+- **Vaste tijdstap, dus een vaste matrix.** Het lineaire deel (weerstanden, condensatoren, ideale
+  opamps) wordt één keer opgelost, vóór het geluid begint.
+- **Alleen het geheugen blijft over.** De schakeling wordt een toestandsmodel: zoveel toestanden
+  als er condensatoren zijn, niet zoveel als er knopen zijn. Alle tussenknopen vallen algebraïsch
+  weg; dat is precies "alleen de uitgang willen weten". Stem 1: 4 condensatoren tegenover ongeveer
+  50 knopen.
+- **Een volledig lineaire schakeling** klapt in tot één overdrachtsfunctie (een breuk van twee
+  polynomen). Daar werkt het idee van polynomen die in elkaar schuiven letterlijk.
+- **Niet-lineair blijft een klein stelsel:** één onbekende per niet-lineair element (in stem 1 vijf:
+  vier OTA-cellen en de resonantieversterker), per monster op te lossen met een paar Newton-rondes
+  of een tabel. Hier houdt het in elkaar schuiven op: een tanh in een terugkoppellus met
+  condensatoren ertussen heeft geen gesloten formule, en polynomen in elkaar invullen laat de graad
+  exploderen. (Voor lichte vervorming bestaat het wel: Volterra-reeksen.)
+
+In de literatuur: knooppuntanalyse (MNA, waar SPICE op rust), de toestandsruimte- of DK-methode
+(Yeh; Holters en Zölzer), golfdigitale filters (Fettweis; Werner), en voor filters met de hand
+TPT/ZDF (Zavalishin, Simper, Pirkle).
+
+### 4.3 MusicBrain doet dit al, met de hand
+
+De filteremulaties in `MusicBrain/firmware/lib/mmb-dsp` zijn precies deze vereenvoudiging, per
+filter door een mens gedaan:
+
+| Emulatie | Wat het leert |
+|---|---|
+| `svf.h` (Simper) | TPT is de trapeziumregel van SPICE, met de lus één keer algebraïsch opgelost: "SPICE, vooraf uitgerekend". Een handvol vermenigvuldigingen per monster. |
+| `korg35.h` (MS-20, Pirkle) | De lus algebraïsch opgelost, de tanh erbinnen. De kosten zitten in de niet-lineaire functies, niet in de matrix: 2 tanh per monster, 64 per frame is een kwart tot de helft van een Teensy. |
+| `ladder.h` (Huovilainen) | Vier eenpolers met tanh. Vervorming vouwt terug (aliasing): 4× overbemonsteren en een begrenzer nodig. Een halve sample vertraging in de lus verstemt de resonantie. |
+| `sid.h` | Gemengd: het digitale deel exact als toestandsmachine op gehele getallen, het analoge filter als tweepolig model met gepaste krommen. Dezelfde splitsing als hieronder. |
+| `acid.h` | "Naar de schema-topologie, op het oor; geen component-voor-component simulatie": voor de klank volstaat vaak het karakter, niet elke weerstand. |
+
+Twee lessen die SPICE niet leert: aliasing is een eigen probleem van rekenen op 48 kHz (SPICE
+rekent tussen de monsters door), en de dure post is het aantal niet-lineaire functies per monster.
+
+### 4.4 Onze onderdelen, per soort
+
+Geteld in de KiCad-schema's van MusicBrain (`hardware/schematics`):
+
+| Soort | Voorbeelden | Vereenvoudiging |
+|---|---|---|
+| Passief en opamp | R, C, TL074, potmeters | Lineair toestandsmodel; een ideale opamp haalt knopen weg. Vastlopen tegen de voeding als begrenzer op de uitgang. |
+| Audiochips | SSI2140 (VCF), SSI2164 en THAT2181 (VCA) | Gedragsmodel met bekende vormen (tanh-cel, exponentiële stuurwet). Een VCA is een vermenigvuldiging zonder geheugen. |
+| Van getal naar spanning en terug | AD5754, DAC128S085, ADR421; MCP3208, AD7606 | Geen analoge simulatie: een bron die per bericht verspringt, of een bemonsteraar (het chipmodel van plan §5.2). |
+| Schakelaars | HC4051, ADG409, MT8816 (matrix 8×16), relais, schakelcontacten van jacks | Aan-weerstand of open. Niet per monster rekenen, maar de matrix opnieuw oplossen op het moment dat een stand verandert. |
+| Logica en drempels | 74AHCT595, 74LVC-buffers, LM311, H11L1, 6N138 | Gebeurtenissen; een drempel met hysterese. |
+| Voeding en bescherming | regelaars, ontkoppelcondensatoren, ferrieten, BAT54S-klemdiodes | Weglaten: ideale voedingslijnen; klemdiodes doen bij normaal gebruik niets. Dit is een groot deel van het aantal onderdelen. |
+| Transistors | drumstemmen | Klein niet-lineair stelsel; het klassieke terrein van de DK-methode (gitaarpedalen). |
+
+Nog twee dingen die opvallen: koppelcondensatoren (elco's) geven tijdconstanten van seconden naast
+audio, wat SPICE traag maakt en in een toestandsmodel niets kost; en een oscillator (VCO) heeft een
+harde sprong per periode, waar een handmodel met bandbegrenzing (polyBLEP) het wint van elke
+algemene methode.
+
+### 4.5 Wat het zou opleveren, en wat het kost
+
+- **Snelheid (schatting, niet gemeten):** stem 1 wordt per monster een toestandsstap van 4 tot 6
+  toestanden plus een stelsel van 5 onbekenden: honderd tot duizend keer sneller dan realtime op
+  een pc, tegen twee keer met ngspice. Dan is bespelen geen vraag meer, ook niet met acht stemmen.
+- **Waarom het voor ons haalbaarder is dan voor Circuit Studio:** wij kiezen de woordenschat. Zeven
+  soorten onderdelen, chips als gedragsmodel met bekende vormen, geen willekeurige
+  transistorschakelingen. De maanden van §2 zitten in "elke netlijst"; die eis hebben wij niet.
+- **Een tweede opbrengst:** de afleiding kan een kern in de stijl van `mmb-dsp` opleveren
+  (`Init`, `Prepare`, `Tick`; C++ of WASM). Dan komt de digitale tweeling van een hardwaremodule
+  uit het schema, in plaats van met de hand.
+- **ngspice blijft de scheidsrechter:** dezelfde netlijst en hetzelfde scenario door beide, en het
+  verschil meten. Zonder die controle is een snelle motor een tweede waarheid (§3).
+- **Eerlijk over de risico's:** hoge resonantie en zelfoscillatie vragen zorg (demping,
+  overbemonsteren); drumstemmen met transistors zijn lastiger dan filters; elk chipmodel moet
+  tegen de datasheet geijkt worden; en het is een eigen rekenmotor die onderhoud vraagt.
+
+Een kleine proef die de vraag beantwoordt: stem 1 met de hand of met een klein script omzetten naar
+een toestandsmodel met vijf niet-lineaire onbekenden, hetzelfde scenario rekenen, en uitkomst en
+rekentijd naast ngspice leggen.
+
+## Aanbeveling
+
+1. **Door met SPICE** zoals het plan zegt: stap 4 (chipmodellen op de grens) en stap 7 (ngspice
+   lokaal in de browser). ngspice is de referentie voor elke bewaarde simulatie.
+2. **Verder meten.** Stem 1 rekent op 48 kHz sneller dan realtime, native (0,55 ×) en als WASM in
+   de browser (0,65 ×) (§3). Nog te meten: de hele VCF8-kern zodra de chipmodellen er zijn.
+3. **Circuit Studio niet nabouwen en er niet op bouwen.** Wel houden als hulpmiddel bij het
+   ontwerpen: luisteren, en waarden zoeken met `fit` en `optimize`. Een schrijver voor hun dialect
+   pas maken als Mark een module echt wil bespelen (route 2).
+4. **De maker vragen** naar licentie, voorwaarden en de lokale versie. Zonder dat antwoord is het
+   geen onderdeel van het product, alleen een optie die de gebruiker zelf aanzet (plan §5.5).
+5. **Realtime in Omnium uitstellen** tot de keten (plan stap 6) werkt en de meting van punt 2 er is.
+
+## Open punten
+
+- Snelheid van ngspice op de hele VCF8-kern (punt 2).
+- Of ngspice als WASM per tijdvak kan stoppen en hervatten (het gemeten pakket kan dat niet).
+- De uitkomst van ngspice is niet naast die van Circuit Studio gelegd (zelfde scenario, andere
+  opamp-benadering); alleen de rekentijd is gemeten.
+- Licentie en lokale versie van Circuit Studio (punt 4).
+- De licenties van LiveSPICE, ACME.jl, RT-WDF en chowdsp_wdf zijn niet nagekeken.
+- De VCF8-proef in Circuit Studio is niet tegen ngspice of de datasheet geijkt (Q ≈ 60 bij
+  VQ ≈ 2 V lijkt te hoog); met ngspice als tweede motor kan dat wel.
