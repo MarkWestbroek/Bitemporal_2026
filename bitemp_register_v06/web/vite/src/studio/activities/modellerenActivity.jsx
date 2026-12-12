@@ -37,7 +37,9 @@ import VerschilMetMainDialoog, { useVerschilMetMainStore } from "../takken/Versc
 import GebruiktDiagramVenster from "../gebruikt/GebruiktDiagramVenster.jsx";
 import { herkomstRegel, isBranch, projectKop } from "../takken/herkomst.js";
 import { bestaandeBranch, standaardBranchNaam, waaromGeenBranch } from "../takken/branchMaken.js";
-import { koppelStore, zonderVastleggen, rebaseStand, herschikOpVolgorde, structuurNet, STRUCTUUR_OPS, STRUCTUUR_VELDEN, isStil } from "../sync/operaties.js";
+import { koppelStore, zonderVastleggen, rebaseStand, herschikOpVolgorde, structuurNet, STRUCTUUR_OPS, STRUCTUUR_VELDEN, isStil, genesteUndoPauze } from "../sync/operaties.js";
+import { structuurStempels, heeftStempels, zonderBewerkers } from "../sync/stempels.js";
+import StempelRegels from "../../diagramcore/inspector/StempelRegels.jsx";
 import { volgDiagram, bouwHierarchie } from "../boomRegels.js";
 import { mappenInZicht, inZicht } from "../boomZicht.js";
 import { brengVersieUitActie, toonCentraleVersiesActie, toonVersieGraafActie } from "./centraalActies.jsx";
@@ -1063,9 +1065,15 @@ koppelStore("structuur", useModellerenStore, {
   ops: STRUCTUUR_OPS,
   velden: STRUCTUUR_VELDEN,
   net: structuurNet,
-  undoPauze: (aan) => {
-    _structuurUndoUit = aan;
-  },
+  // Stempels op mappen (12-12-2026): naam, beschrijving en wat erin staat.
+  stempel: structuurStempels,
+  // Genest (12-12-2026): hervatten zet terug wat er was (een stempel binnen een gepauzeerde stap).
+  undoPauze: genesteUndoPauze(
+    () => !_structuurUndoUit,
+    (aan) => {
+      _structuurUndoUit = aan;
+    }
+  ),
   // Een eigen Ctrl+Z mag andermans map/plaatsing niet terugdraaien: verwerk
   // de remote wijziging in elke bewaarde stand (zie pasOperatieToe).
   naRemote: (voor, na) => {
@@ -3376,6 +3384,7 @@ function MapEigenschappen({ mapId }) {
           </button>
         )}
       </label>
+      <StempelRegels x={map} stijl={{ margin: "4px 0" }} />
       <label style={{ display: "flex", flexDirection: "column", gap: 4, padding: "6px 0", fontSize: 13 }}>
         <span style={{ color: "var(--s-fg-muted)" }}>beschrijving</span>
         <textarea
@@ -3642,6 +3651,7 @@ function DiagramEigenschappen({ profielId, diagramId }) {
           <span style={readonly}>{(diagram.nodes || []).length} element(en) op dit diagram</span>
         </div>
       )}
+      <StempelRegels x={diagram} stijl={{ margin: "4px 0" }} />
       {/* Beschrijving van het diagram (Mark, 13-10): komt in gegenereerde
           documenten onder de plaat ({{beschrijving}} in een diagram-lus). */}
       {typeof profiel.useStore?.getState?.().zetDiagram === "function" && (
@@ -3976,8 +3986,20 @@ function bouwProjectData() {
   };
 }
 
-function exporteerProject() {
-  const data = bouwProjectData();
+async function exporteerProject({ vraag = true } = {}) {
+  let data = bouwProjectData();
+  // Stempels (12-12-2026): wie maakte en wijzigde zijn accountnamen. Bij doorgeven of een publieke
+  // repo kun je ze weglaten; alleen gevraagd als het project ze heeft.
+  if (vraag && heeftStempels(data)) {
+    const keuze = await vraagBevestiging({
+      titel: "Exporteer project",
+      tekst: "Het project vermeldt wie elementen, diagrammen en mappen maakte en wijzigde (accountnamen).",
+      bevestig: "Exporteer",
+      opties: [{ sleutel: "bewerkers", label: "Met bewerkers (uitvinken voor een publieke repo of om door te geven)", aan: true }],
+    });
+    if (!keuze) return;
+    if (!keuze.opties?.bewerkers) data = zonderBewerkers(data);
+  }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -4174,7 +4196,8 @@ export async function openAlsProject(data) {
       bevestig: "Exporteren",
       annuleer: "Niet exporteren",
     });
-    if (bewaar) exporteerProject();
+    // Een reservekopie: alles erin, zonder extra vraag.
+    if (bewaar) exporteerProject({ vraag: false });
   }
   meldProfielVersies(data);
   pasProjectToe(data);
@@ -4349,7 +4372,8 @@ async function nieuwProject() {
       bevestig: "Exporteren",
       annuleer: "Niet exporteren",
     });
-    if (bewaar) exporteerProject();
+    // Een reservekopie: alles erin, zonder extra vraag.
+    if (bewaar) exporteerProject({ vraag: false });
     const leeg = await vraagBevestiging({
       titel: "Leeg beginnen",
       tekst: `Leeg beginnen? Alle lokale inhoud van "${project.naam}" wordt uit deze browser verwijderd.`,
@@ -4984,7 +5008,7 @@ function menus(ctx) {
         },
       },
       { type: "separator" },
-      { id: "proj-export", label: "Exporteer project (structuur + modellen)…", uitleg: "Het hele project als JSON-bestand (back-up, doorgeven).", onClick: exporteerProject },
+      { id: "proj-export", label: "Exporteer project (structuur + modellen)…", uitleg: "Het hele project als JSON-bestand (back-up, doorgeven).", onClick: () => exporteerProject() },
       { id: "proj-import", label: "Importeer project…", uitleg: "Een geëxporteerd project-bestand openen.", onClick: kiesEnImporteerProject },
       { type: "separator" },
       { id: "proj-transform", label: "Transformeren…", uitleg: "Importeren, omzetten tussen talen en exporteren.", onClick: () => useTransformStore.getState().openen(null) },

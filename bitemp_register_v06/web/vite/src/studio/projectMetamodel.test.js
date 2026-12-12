@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { PROJECT_KLASSEN, PROJECT_ENUMERATIES, PROJECT_PAKKETTEN } from "./projectMetamodel.js";
 import { PROJECT_FORMAAT, PROJECT_FORMAAT_VERSIE } from "./activities/projectSync.js";
 import { UUID_SOORTEN } from "../diagramprofielen/canoniek-uml/uuids.js";
+import { heeftStempels } from "./sync/stempels.js";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -132,4 +133,22 @@ test("formaat 4: UuidSoort = UUID_SOORTEN, en het voorbeeldbestand houdt zich aa
     }
   }
   assert.ok(geteld >= 4, "het voorbeeld heeft uuid's om te toetsen");
+});
+
+// Stempel, regel 4 (12-12-2026): de repo is publiek, dus de projectbestanden erin vermelden geen
+// bewerkers (accountnamen). Exporteer project kan "zonder bewerkers"; de generatoren schrijven ze niet.
+test("geen stempels in de projectbestanden van de repo", () => {
+  const bestanden = [];
+  const loop = (map) => {
+    for (const f of fs.readdirSync(map, { withFileTypes: true })) {
+      const p = path.join(map, f.name);
+      if (f.isDirectory()) loop(p);
+      else if (f.name.endsWith(".studio-project.json")) bestanden.push(p);
+    }
+  };
+  loop(path.join(REPO, "docs"));
+  bestanden.push(WERKBESTANDEN[0]);
+  assert.ok(bestanden.length >= 5, "de projectbestanden gevonden");
+  const met = bestanden.filter((f) => heeftStempels(JSON.parse(fs.readFileSync(f, "utf8"))));
+  assert.deepEqual(met.map((f) => path.relative(REPO, f)), [], "zet ze weg met zonderBewerkers (studio/sync/stempels.js) of Exporteer project zonder bewerkers");
 });

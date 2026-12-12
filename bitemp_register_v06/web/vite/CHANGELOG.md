@@ -8,6 +8,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Stempels: wie maakte en wie wijzigde** (12-12, besluiten Mark; Studio-deel bij het
+  projectmetamodel van M3-MOF en de serverkant van BACKEND).
+  - Een element, diagram, map of kruisverband krijgt `aangemaakt` bij het maken en `gewijzigd` bij
+    een inhoudelijke wijziging. Schuiven, maten, lijnen, kleur, migraties en afgeleide elementen
+    tellen niet.
+  - De inspector toont "Aangemaakt door … op …" en "Laatst gewijzigd door … op …", met "via …"
+    als de assistent of de MCP het deed. Ook in de eigenschappen van een diagram en een map.
+  - Op een gedeeld project komt de stempel uit wat de server bij elke bewerking vastlegt; eerst
+    staat er een voorlopige, die na het antwoord van de server wordt vervangen.
+  - Exporteer project vraagt of de bewerkers (accountnamen) mee moeten.
 - **Projectmetamodel: Stempel** (12-12, besluiten Mark; ontwerp M3-MOF met OMNIUM-UI). Het
   werkbestand beschrijft nu wie iets maakte en wie het het laatst inhoudelijk wijzigde:
   `aangemaakt` en `gewijzigd` (datatype Stempel: `door`, `namens`, `via`, `tijdstip`) op Element,

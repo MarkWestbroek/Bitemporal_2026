@@ -193,6 +193,18 @@ let lokaalNr = 0;
 const CLIENT_ID = `mcp-${process.pid}`;
 
 /**
+ * Het werktuig in de stempel (Stempel.via, 12-12-2026): OMNIUM_MCP_VIA, anders de naam van de
+ * MCP-client die zich meldde ("claude-code" → "Claude Code (MCP)"), anders "MCP".
+ */
+let via = process.env.OMNIUM_MCP_VIA || "MCP";
+export function zetMcpClient(naam) {
+  if (process.env.OMNIUM_MCP_VIA || !naam) return;
+  const mooi = { "claude-code": "Claude Code", "claude-ai": "Claude", "claude-desktop": "Claude Desktop" }[naam] || naam;
+  via = `${mooi} (MCP)`.slice(0, 80);
+}
+export const mcpVia = () => via;
+
+/**
  * Controleer een plan en maak de wijziging; met `toepassen` gaat ze naar de server.
  * @returns {Promise<{plan, wijziging, verstuurd: number}>}
  */
@@ -225,6 +237,7 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
       const basis = Date.now() * 10;
       await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/ops`, {
         clientId: CLIENT_ID,
+        via,
         ops: ops.map((o) => ({ ...o, lokaalNr: basis + (lokaalNr += 1) })),
       });
       verstuurd = ops.length;

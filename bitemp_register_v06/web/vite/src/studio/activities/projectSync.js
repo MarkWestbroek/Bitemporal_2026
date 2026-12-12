@@ -456,9 +456,12 @@ export const zetToegang = (id, toegang) =>
 
 // ── Operatielog (stap 2, onderdeel 3/4) ───────────────────────────────
 
-/** Batch naar het operatielog. → {van, tot, laatsteLokaalNr}; 404 als het project er niet is. */
-export const stuurOps = (id, { clientId, ops }) =>
-  roep(`/api/studio/projecten/${encodeURIComponent(id)}/ops`, { methode: "POST", body: { clientId, ops } });
+/**
+ * Batch naar het operatielog. → {van, tot, laatsteLokaalNr, tijd, actor, namens?, via?}; 404 als
+ * het project er niet is. `via` (Stempel, 12-12-2026): het werktuig van de hele batch.
+ */
+export const stuurOps = (id, { clientId, ops, via }) =>
+  roep(`/api/studio/projecten/${encodeURIComponent(id)}/ops`, { methode: "POST", body: { clientId, ops, ...(via ? { via } : {}) } });
 
 /**
  * Operaties ná `vanaf`. → {ops: [{volgnummer, clientId, actor, namens?, store, op, args, …}], laatste, meer}

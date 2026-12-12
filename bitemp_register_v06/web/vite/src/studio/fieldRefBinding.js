@@ -19,6 +19,7 @@ import { getProfieltypen, abonneerOpProfieltypen } from "./profieltypeRegistry.j
 import { exporteerV3 } from "../diagramprofielen/canoniek-uml/serialisatie.js";
 import { pickerTypesUitV3 } from "../modelpicker/pickerTypesUitV3.js";
 import { fieldRefsOpUuid, verversFieldRef } from "../modelpicker/modelTree.js";
+import { alsAfleiding } from "./sync/operaties.js";
 
 const CANONIEK_UML_ID = "canoniek-uml";
 
@@ -145,7 +146,8 @@ export function verversAlleFieldRefs() {
     const t = p.useStore.temporal?.getState?.();
     t?.pause?.();
     try {
-      p.useStore.getState().updateElementen(patches);
+      // Ook geen stempel: een kopie bijwerken is een afleiding (12-12-2026, sync/operaties.js).
+      alsAfleiding(() => p.useStore.getState().updateElementen(patches));
     } finally {
       t?.resume?.();
     }

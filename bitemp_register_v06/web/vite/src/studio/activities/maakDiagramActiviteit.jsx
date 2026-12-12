@@ -108,7 +108,7 @@ const leesExportOpties = () => {
   const s = useExportInstellingen.getState();
   return { achtergrondModus: s.achtergrond, schaal: s.schaal, marge: s.marge };
 };
-import { koppelModelStore } from "../sync/operaties.js";
+import { koppelModelStore, alsAfleiding } from "../sync/operaties.js";
 import { startUuidAanvulling } from "../uuidAanvulling.js";
 import { createDiagramStore, inEenUndoStap } from "../../diagramcore/model/createDiagramStore.js";
 import { UITLIJN_MODES } from "../../diagramcore/layout/uitlijnen.js";
@@ -318,7 +318,8 @@ export function maakDiagramActiviteit(opties) {
       if (!bijgewerkt) return;
       const temporal = useStore.temporal?.getState?.();
       temporal?.pause?.();
-      useStore.setState(bijgewerkt);
+      // Een migratie of afleiding is geen handeling: geen stempels (12-12-2026, sync/operaties.js).
+      alsAfleiding(() => useStore.setState(bijgewerkt));
       temporal?.resume?.();
     };
     migreer(useStore.getState());

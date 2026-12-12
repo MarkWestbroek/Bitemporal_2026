@@ -94,6 +94,8 @@ de server herstarten (in Claude Code: `/mcp` → herstarten, of een nieuwe sessi
    - Windows: `setx OMNIUM_TOKEN "omt_…"` (en eventueel `setx OMNIUM_URL "http://localhost:8082"`
      voor een lokale API; standaard `https://app.omnium-ide.nl`), daarna VS Code opnieuw starten.
    - macOS/Linux: `export OMNIUM_TOKEN=omt_…` in je shellprofiel.
+   - Optioneel `OMNIUM_MCP_VIA`: het werktuig in de stempel van wat de MCP maakt of wijzigt
+     (Stempel, 12-12-2026). Standaard de naam van de MCP-client, bv. "Claude Code (MCP)".
 4. **Claude Code:** de repo heeft een `.mcp.json` met de server `omnium`. Bij de eerste keer vraagt
    Claude Code of je die projectserver vertrouwt; `/mcp` toont de stand.
 

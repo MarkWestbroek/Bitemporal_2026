@@ -18,6 +18,8 @@ async function exporteer(page) {
   await page.locator('[data-tour="menu-project"]').first().click();
   const download = page.waitForEvent("download");
   await page.getByText("Exporteer project (structuur + modellen)…").first().click();
+  // Met stempels (12-12-2026) vraagt de Studio eerst of de bewerkers mee moeten.
+  await page.getByRole("button", { name: "Exporteer", exact: true }).click();
   return JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
 }
 

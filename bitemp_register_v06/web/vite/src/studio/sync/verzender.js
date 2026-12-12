@@ -24,7 +24,7 @@
  */
 import { create } from "zustand";
 import { useOutboxStore, clientId } from "./outbox.js";
-import { pasOperatieToe } from "./operaties.js";
+import { pasOperatieToe, vervangVoorlopig } from "./operaties.js";
 import { stuurOps as stuurOpsApi, haalOpsOp as haalOpsOpApi, eventsUrl as eventsUrlApi, centraleEventBron } from "../activities/projectSync.js";
 
 export const BATCH_GROOTTE = 200;
@@ -125,7 +125,11 @@ export async function verzend() {
   }
   if (bezig) return "bezig";
   const outbox = useOutboxStore.getState();
-  const ops = outbox.ops.slice(0, BATCH_GROOTTE);
+  // `via` (Stempel, 12-12-2026) hoort bij een hele batch: een batch stopt waar het werktuig wisselt.
+  const eerste = outbox.ops.slice(0, BATCH_GROOTTE);
+  const via = eerste[0]?.via || "";
+  const wissel = eerste.findIndex((o) => (o.via || "") !== via);
+  const ops = wissel > 0 ? eerste.slice(0, wissel) : eerste;
   zet({ teVerzenden: outbox.ops.length });
   if (!ops.length) {
     zet({ stand: "ok", fout: null, opnieuwOm: null });
@@ -136,9 +140,12 @@ export async function verzend() {
   try {
     const uit = await cfg.stuurOps(cfg.projectId(), {
       clientId,
+      ...(via ? { via } : {}),
       ops: ops.map(({ lokaalNr, store, op, args }) => ({ lokaalNr, store, op, args })),
     });
     useOutboxStore.getState().bevestig(ops[ops.length - 1].lokaalNr);
+    // De 201 geeft de kop (tijd, actor, namens, via): die vervangt de voorlopige stempels.
+    if (uit?.tijd) vervangVoorlopig(ops.map((o) => o.stempelSleutel).filter(Boolean), uit);
     // Het laatst bekende volgnummer NIET naar `uit.tot` zetten: tussen ons
     // vorige ophalen en deze batch kan de ander nummers hebben gekregen die
     // wij nog niet zagen; springen we daaroverheen, dan komen die nooit meer
@@ -184,7 +191,9 @@ export function verwerkOp(o, { inclusiefEigen = false } = {}) {
   if (typeof o?.volgnummer !== "number" || o.volgnummer <= cfg.laatsteVolgnummer()) return false;
   let toegepast = false;
   if (inclusiefEigen || o.clientId !== clientId) {
-    toegepast = pasOperatieToe({ store: o.store, op: o.op, args: o.args }).ok;
+    // De kop van de server: daaruit volgt de stempel van een handeling (12-12-2026).
+    const kop = { actor: o.actor, namens: o.namens, via: o.via, tijd: o.tijd };
+    toegepast = pasOperatieToe({ store: o.store, op: o.op, args: o.args, kop }).ok;
   }
   cfg.zetLaatsteVolgnummer(o.volgnummer);
   return toegepast;
