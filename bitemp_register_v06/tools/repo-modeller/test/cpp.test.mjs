@@ -177,3 +177,57 @@ test("herkenner, contract: verschillen tussen code en contract worden gemeld", (
   ]);
   assert.deepEqual([k("contract:contract/types.json").moduletypen, k("contract:contract/types.json").herkend, k("contract:contract/types.json").verschillen], [3, 2, 4]);
 });
+
+// ── bouwers (stap 5) ──────────────────────────────────────────────────────────────────────────
+import { modelleer } from "../repo-modeller.mjs";
+import { pioOmgevingen } from "../bouwers/cpp.mjs";
+const run = await modelleer(MAP, { catalogi: [CATALOGUS] });
+const w = run.werkbestand;
+const UMLm = w.profielen.puurUml05, CDm = w.profielen.componentDeployment05;
+const el = (m, naam, type) => Object.values(m.elements).find((e) => e.naam === naam && (!type || e.elementType === type));
+const pad = (id) => { const M = w.structuur.mappen; const m = M[id]; return m ? (m.ouderId ? `${pad(m.ouderId)}/` : "") + m.naam : ""; };
+const mapVan = (profiel, dia) => pad(w.structuur.plaatsing[`${profiel}::${dia.id}`]);
+
+test("bouwer: drie submappen onder 3 Structuur; geen diagram boven de 24 klassen; niets weggelaten", () => {
+  const mappen = new Set([...Object.values(UMLm.diagrams).map((d) => mapVan("puurUml05", d)), ...Object.values(CDm.diagrams).map((d) => mapVan("componentDeployment05", d))]);
+  assert.deepEqual([...mappen].sort(), ["3 Structuur/Componenten", "3 Structuur/Klassen", "3 Structuur/Uitrol"]);
+  for (const d of Object.values(UMLm.diagrams)) assert.ok(d.nodes.length <= 24, d.naam);
+  assert.deepEqual(run.project.weggelaten, []);
+});
+
+test("bouwer, klassen: type uit de rol, operaties in hun vak met abstract/query/statisch, relaties", () => {
+  assert.equal(el(UMLm, "IKlok").elementType, "interface");
+  assert.equal(el(UMLm, "Stap", "datatype")?.elementType ?? el(UMLm, "Envelope::Stap").elementType, "datatype");
+  const mod = el(UMLm, "Module", "klasse");
+  const ops = mod.compartimenten.find((c) => c.compartmentType === "operaties").velden;
+  const sc = ops.find((v) => v.naam.startsWith("setControl("));
+  assert.deepEqual([sc.data.abstract, sc.data.zichtbaarheid], [true, "Public"]);
+  assert.equal(ops.find((v) => v.naam === "id()").data.query, true);
+  const env = el(UMLm, "Envelope", "klasse");
+  assert.equal(env.compartimenten.find((c) => c.compartmentType === "attributen").velden.find((v) => v.naam === "kTypeId").data.statisch, true);
+  const rel = (type, bron, doel) => Object.values(UMLm.elements).some((e) => e.elementType === type && UMLm.elements[e.source]?.naam === bron && UMLm.elements[e.target]?.naam === doel);
+  assert.ok(rel("generalisatie", "Envelope", "Module"));
+  assert.ok(rel("generalisatie", "Adsr", "Envelope"));
+  assert.ok(rel("associatie", "Envelope", "Module"), "bron_ (pointer)");
+  assert.ok(!rel("associatie", "Buffer", "Adsr"), "een datatype blijft een attribuut");
+  assert.ok(el(UMLm, "synth::runtime", "package"));
+});
+
+test("bouwer, componenten: moduletype met poorten op de rand (in/uit, soort), controls, kruisverband", () => {
+  const env = el(CDm, "tp_env", "component");
+  assert.deepEqual(env.compartimenten[0].velden.map((v) => v.naam), ["attack", "release"]);
+  const poorten = Object.values(CDm.elements).filter((e) => e.data?.randVan === env.id).map((e) => `${e.naam}:${e.data.richting}:${e.data.soort || ""}`);
+  assert.deepEqual(poorten, ["gate:in:gate", "trig:in:trigger", "rate:in:", "rate_cv:in:", "out:uit:cv"]);
+  const dia = Object.values(CDm.diagrams).find((d) => d.nodes.some((n) => n.elementId === env.id));
+  const pn = dia.nodes.find((n) => CDm.elements[n.elementId]?.naam === "out" && CDm.elements[n.elementId]?.data?.randVan === env.id);
+  assert.ok(pn.position.x > 100, "uit staat rechts, ten opzichte van de component");
+  assert.ok(Object.values(CDm.elements).some((e) => e.elementType === "gebruikt" && CDm.elements[e.source]?.naam === "apps/a" && CDm.elements[e.target]?.naam === "lib/gedeeld"));
+  assert.ok(w.kruisverbanden.some((k) => k.soort === "realiseert" && k.kolom.elementId === env.id));
+});
+
+test("bouwer, uitrol: borden uit platformio.ini met de firmware als artifact", () => {
+  assert.deepEqual(pioOmgevingen("[platformio]\n[env:a]\nboard = teensy41 ; bord\nplatform = teensy\n[env:b]\nplatform = espressif32\n"), [{ naam: "a", board: "teensy41", platform: "teensy" }, { naam: "b", platform: "espressif32" }]);
+  assert.ok(el(CDm, "teensy", "device"), "geen board: het platform");
+  assert.ok(el(CDm, "firmware a (a)", "artifact"));
+  assert.equal(el(CDm, "firmware a (a)", "artifact").data.pad, "apps/a/.pio/build/a/firmware.hex");
+});

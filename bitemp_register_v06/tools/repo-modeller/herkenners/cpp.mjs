@@ -49,7 +49,10 @@ export function herkenCpp(repo, feiten, cpp, { catalogi = [] } = {}) {
   for (const d of eigen) {
     const { k } = d;
     const methoden = k.methoden.filter((m) => !["constructor", "destructor"].includes(m.soort));
-    const rol = methoden.length && methoden.every((m) => m.abstract) && !k.attributen.some((a) => !a.statisch)
+    // Interface: alleen pure virtuele methoden, geen velden, en geen basis die zelf iets uitvoert
+    // (Envelope : CvModule met alleen `= 0` is een abstracte klasse, geen interface).
+    const basisIsInterface = k.basis.every((b) => { const doel = zoekKlasse(b.naam, d.ns, d.bestand); const x = doel && klassen.get(doel); return x && x.k.methoden.filter((m) => !["constructor", "destructor"].includes(m.soort)).every((m) => m.abstract) && !x.k.attributen.some((a) => !a.statisch); });
+    const rol = methoden.length && methoden.every((m) => m.abstract) && !k.attributen.some((a) => !a.statisch) && basisIsInterface
       ? "interface"
       : !methoden.length && k.attributen.length && k.attributen.every((a) => a.zichtbaarheid === "public") && !k.basis.length
         ? "datatype"
@@ -78,6 +81,10 @@ export function herkenCpp(repo, feiten, cpp, { catalogi = [] } = {}) {
     try { cat = JSON.parse(fs.readFileSync(pad, "utf8")); } catch (e) { feiten.meld("cpp-catalogus", `Catalogus niet te lezen: ${pad} (${e.message})`); continue; }
     if (cat.taal && cat.taal !== "cpp") continue;
     feiten.meld("cpp-catalogus", `Catalogus "${cat.naam || pad}" toegepast.`);
+    // Keuzes voor de bouwers (stap 5): welke namespaces in de klassendiagrammen, waar de wasm staat, de klok.
+    if (cat.structuur) resultaat.structuur = { ...(resultaat.structuur || {}), ...cat.structuur };
+    if (cat.uitrol) resultaat.uitrol = { ...(resultaat.uitrol || {}), ...cat.uitrol };
+    if (cat.klok) resultaat.klok = { ...(resultaat.klok || {}), ...cat.klok };
     for (const regel of cat.moduletypen || []) resultaat.moduletypen.push(...pasModuletypenToe(regel, cat, { repo, feiten, cpp, eigen }));
   }
   return resultaat;

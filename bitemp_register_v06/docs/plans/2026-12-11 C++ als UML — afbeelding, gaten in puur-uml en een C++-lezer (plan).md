@@ -206,7 +206,7 @@ namespace, binnen het huidige puur-uml en via de Omnium-MCP.
 | 2 | Gat 7 met M2-ELECTRONICA: poort met soort en klok, artefact met pin, berichten naar een poort. **Gedaan 12-12: component & deployment 1.1.0** (zie §6.1) | component & deployment, sequence |
 | 3 | C++-syntaxsamenvatting met tree-sitter, in dezelfde vorm als `python_syntax.py`. **Gedaan 12-12** (zie §6.2) | repo modeller, `syntax/` + `lezers/` |
 | 4 | Herkenner C++ (algemene regels) + catalogus per codebasis (moduletypen, poorten, controls). **Gedaan 12-12** (zie §6.3) | repo modeller, `herkenners/` + `catalogus/` |
-| 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol | repo modeller, `bouwers/` |
+| 5 | Bouwers voor de mappen Structuur, Componenten en Uitrol. **Gedaan 12-12** (zie §6.4) | repo modeller, `bouwers/` |
 | 6 | Proef op de hele firmware; de handproef van §5 vervangen door de afgeleide versie | project MusicBrain |
 | 7 | Optie clang voor macro's en het oplossen van typen | repo modeller |
 
@@ -316,3 +316,31 @@ gebouwd: `ignore-scripts=true`).
   een vorm voor genummerde namen in de catalogus is een vervolg. Verder meldt het rapport echte
   verschillen tussen code en contract (een moduletype dat alleen in de code staat, controls die alleen
   in de code staan); die staan bij de bevindingen voor MusicBrain.
+
+### 6.4 Stap 5: de bouwers (12-12)
+
+`bouwers/cpp.mjs` maakt drie submappen van *3 Structuur* (de lijst met mappen op het hoogste
+niveau is al acht lang):
+
+- **Klassen** (Puur UML): per namespace een package op een overzicht *namespaces*. De klassen staan
+  per overervingsboom op een plaat van hooguit 24, opgesteld zoals de modelleerstijl van het
+  repo-modellerplan (§15.6, regel 14): basis boven, afstammelingen eronder, losse klassen in een rij
+  eronder. Interface en datatype komen uit de rol (stap 4). Operaties staan in hun eigen vak, met
+  zichtbaarheid, statisch, abstract en query (puur-uml 3.1.0). Een lid van een datatype is een
+  waarde en blijft een attribuut, zonder lijn. Een relatie tussen twee platen staat in het model,
+  maar zet het andere uiteinde niet op de plaat.
+- **Componenten** (Component & deployment 1.2.0): de bouweenheden met «use», in lagen, rijen van zes
+  en de losse eenheden apart onderaan. Per moduletype een component met de poorten op de rand (in
+  links, uit rechts, met soort), de controls als eigenschappen, de klok uit de catalogus, en de
+  wasm-module als artifact met pin (repo, commit, pad) en «manifest». Kruisverband: de klasse
+  realiseert de component.
+- **Uitrol:** per PlatformIO-omgeving het bord als device met de firmware als artifact; de browser
+  als uitvoeromgeving van de wasm.
+- Wat een plan niet kan, gaat er daarna als operatie bij: een poort op de rand (ten opzichte van
+  zijn gastheer), de vlaggen op een veld.
+- **Op MusicBrain** (catalogus met namespaces `mb`, `mb::*`, `mmb_link`): 21 klassendiagrammen met 532
+  elementen en 257 relaties; 16 diagrammen met componenten (26 bouweenheden, 121 moduletypen met 795
+  poorten, 111 wasm-artifacts) en de uitrol (4 borden, 6 firmwares); 121 kruisverbanden.
+- **Nog open:** de plaat met bouweenheden is druk (Cortex gebruikt veertien eenheden); de opstelling
+  op betekenis (AI-stap G of regels 14–17 in de bouwer) en routes om blokken heen zoals bij het
+  gegevensmodel. Stap 6 (de handproef op app vervangen door de afgeleide versie) en 7 (clang).

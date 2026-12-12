@@ -29,6 +29,7 @@ import { bouwStructuur } from "./bouwers/structuur.mjs";
 import { leesPython } from "./lezers/python.mjs";
 import { leesCpp } from "./lezers/cpp.mjs";
 import { herkenCpp } from "./herkenners/cpp.mjs";
+import { bouwCpp } from "./bouwers/cpp.mjs";
 import { herkenDjango } from "./herkenners/django.mjs";
 import { herkenMechanismen } from "./herkenners/mechanismen.mjs";
 import { bouwApps, bouwMechanismen, bouwGegevensmodel, vasteComposities } from "./bouwers/code.mjs";
@@ -58,7 +59,6 @@ export async function modelleer(bron, opties = {}) {
   const cpp = await leesCpp(repo, feiten);
   const cppHerkend = herkenCpp(repo, feiten, cpp, { catalogi: opties.catalogi || [] });
   if (cpp && !(opties.catalogi || []).length) feiten.meld("herkenners", `C++-code gelezen (${cpp.klassen.size} klassen) zonder catalogus: alleen de algemene regels. Een catalogus (--catalogus) zegt wat in deze code een moduletype, poort of control is.`);
-  if (cpp) feiten.meld("herkenners", "Bouwers voor C++ (mappen Structuur, Componenten, Uitrol) volgen nog (plan C++ als UML, stap 5).");
 
   let opdracht = null, aanwijzingen = null;
   const project = maakProject(projectId(repo.url || repo.naam), opties.naam || `${repo.naam} (uit de repo)`);
@@ -85,6 +85,8 @@ export async function modelleer(bron, opties = {}) {
     }
     await bouwGegevensmodel(project, feiten, "8 Logisch gegevensmodel", aanwijzingen ? { ...aanwijzingen.goed, bron: aanwijzingen.ruw.bron } : null);
   }
+  // C++ (plan "C++ als UML", stap 5): klassen, componenten en uitrol, in submappen van 3 Structuur.
+  const cppTelling = cpp ? await bouwCpp(project, feiten, cpp, cppHerkend, { mapOuder: "3 Structuur", repo }) : null;
   const werkbestand = await project.werkbestand();
   // Algemene trigger: een diagram met heel veel blokken is niet te lezen. Wat geen vaste regel
   // heeft om te splitsen, komt op de lijst voor revisie (AI-stap G).
@@ -93,7 +95,7 @@ export async function modelleer(bron, opties = {}) {
   }
   project.stand = await project.lees();
   const rapport = maakRapport(feiten, { project, apiTelling, transitief, versie: VERSIE });
-  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen, cpp, cppHerkend };
+  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen, cpp, cppHerkend, cppTelling };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
