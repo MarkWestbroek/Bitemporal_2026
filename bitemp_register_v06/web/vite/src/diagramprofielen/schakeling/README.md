@@ -88,6 +88,18 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ingebouwd model (R, C, L, potmeter, diode, led, transistor, ideale opamp per eenheid). Wat geen
   model heeft wordt overgeslagen en genoemd. Aarde is knoop 0. Plan: *Simulatie van software en
   hardware* §5.7.
+- **Chipmodellen in de netlijst** (1.26.0; `chipmodellen.js`). Een chip zonder `Sim.*`-velden en
+  zonder modeltekst krijgt, als zijn typenaam in de catalogus staat, een eigen gedragsmodel:
+  multiplexer 4051, comparator LM311 (open collector), spanningsreferentie ADR420/421/423/425. De
+  pootjes gaan **op naam** naar het model (`Y0`, `X0` of `CH0`; streepjes erboven tellen niet), niet
+  op nummer. Een **DAC** (AD5724/34/54, DAC088/108/128S085) staat op de grens met de software: elke
+  aangesloten uitgang wordt een spanningsbron met de sleutel `U31.VOUTA`. De waarde komt uit
+  `naarSpice(…, { stuur })` (een getal of een bronvorm als `PWL(…)`), anders uit `Sim.Params` van
+  het onderdeel (`VOUTA=2.5`), anders 0 V; `naarSpice` geeft de lijst terug als `stuurbaar`. De
+  modellen zijn zelf geschreven uit het gedrag in de datasheet (geen fabrikantmodel) en met ngspice
+  nagerekend; het is gedrag op hoofdlijnen. Een model in de definitie gaat altijd voor. Nog niet:
+  het omzetten van SPI- of I2C-berichten naar die spanningen (wacht op de berichten uit de
+  firmware), en chips van één project (bv. de SSI2140: die hoort in de bibliotheek van dat project).
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
   krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`
   (`binnenkantVoorOnderdeel`); een oude kale id wordt bij *Bijwerken* omgezet. De Studio opent dat
