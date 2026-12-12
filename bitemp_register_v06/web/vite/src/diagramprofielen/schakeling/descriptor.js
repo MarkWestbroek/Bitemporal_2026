@@ -40,7 +40,7 @@ function legOpnieuw(el, { s, diagramId, selectie }, enkel) {
   if (selectie && selectie.length > 1) return selectie[0] === el.id ? pasToe(s, legSelectieOpnieuw(selectie, s, diagramId)) : undefined;
   return pasToe(s, enkel());
 }
-import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, legSelectieOpnieuw, schuifUitElkaar, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, pasToe } from "./bedraad.js";
+import { verbindAansluiting, sluitAanOpLijn, meeMetOnderdeel, legDradenOpnieuw, legDraden, legAlleDraden, legSelectieOpnieuw, schuifUitElkaar, labelErbij, metLeggen, pootjesOpRaster, symboolPerPootje, symbolenPerPootje, symboolPerGroepje, symbolenPerGroepje, pasToe } from "./bedraad.js";
 
 /**
  * Een nieuw onderdeel is op het diagram gezet (hook `naPlaatsen`): geef het zijn symbool, zijn
@@ -352,6 +352,7 @@ export const elementTypes = [
     // Een eigen symbool bij elk pootje (1.18.0): de lange draad vervalt, zoals KiCad het tekent.
     // De handelingen van het net (label, draden opnieuw) erft het; deze komt erbij.
     acties: [
+      { id: "symbool-per-groepje", label: "Los symbool per groepje", omschrijving: "Knipt dit net los: pootjes die dicht bij elkaar liggen vormen een groepje en krijgen samen één eigen symbool eronder; de lange draden tussen de groepjes vervallen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerGroepje(el, s, diagramId)) },
       { id: "symbool-per-pootje", label: "Los symbool bij elk pootje", omschrijving: "Geeft elk pootje op dit net een eigen symbool er vlak onder, en haalt de lange draad weg die ze verbond. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerPootje(el, s, diagramId)) },
     ],
   },
@@ -368,6 +369,7 @@ export const elementTypes = [
     // Een eigen symbool bij elk pootje (1.18.0): de lange draad vervalt, zoals KiCad het tekent.
     // De handelingen van het net (label, draden opnieuw) erft het; deze komt erbij.
     acties: [
+      { id: "symbool-per-groepje", label: "Los symbool per groepje", omschrijving: "Knipt dit net los: pootjes die dicht bij elkaar liggen vormen een groepje en krijgen samen één eigen symbool erboven; de lange draden tussen de groepjes vervallen. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerGroepje(el, s, diagramId)) },
       { id: "symbool-per-pootje", label: "Los symbool bij elk pootje", omschrijving: "Geeft elk pootje op dit net een eigen symbool er vlak boven, en haalt de lange draad weg die ze verbond. Alleen de tekening verandert, de schakeling niet.", doe: (el, { s, diagramId }) => pasToe(s, symboolPerPootje(el, s, diagramId)) },
     ],
   },
@@ -523,6 +525,9 @@ const ONDERDEEL_SOORTEN = new Set(elementTypes.filter((et) => et.id === "onderde
 export const schakelingDiagramType = {
   id: SCHAKELING_ID,
   label: "Schakeling",
+  // 1.22.0 (12-12): aarde en voeding per groepje (bedraad.js `symboolPerGroepje`, Mark: "de
+  // aarde losknippen en bij elk groepje los zetten; dat scheelt lijnen"). Pootjes binnen vijf keer
+  // de steek van elkaar delen één symbool; op het net en op het hele diagram.
   // 1.21.0 (12-12): onderdelen uit elkaar schuiven (bedraad.js `schuifUitElkaar`): wat over een
   // ander onderdeel heen ligt (stem1 van VCF8: 10 van de 39) schuift naar de dichtstbijzijnde vrije
   // plek, met de labels aan zijn pootjes; daarna gaan de draden opnieuw. Op het diagram en op een
@@ -594,7 +599,7 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
-  versie: "1.21.0",
+  versie: "1.22.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -643,6 +648,12 @@ export const schakelingDiagramType = {
       label: "Onderdelen uit elkaar (heel diagram)",
       omschrijving: "Schuift onderdelen die over elkaar heen liggen naar de dichtstbijzijnde vrije plek (het grootste blijft staan, de kleinere wijken, in stappen van de steek van de pootjes), met de labels aan hun pootjes, en legt dan alle draden opnieuw. Alleen de tekening verandert, de schakeling niet.",
       doe: ({ s, diagramId }) => pasToe(s, schuifUitElkaar(null, s, diagramId)),
+    },
+    {
+      id: "symbolen-per-groepje",
+      label: "Aarde en voeding per groepje (heel diagram)",
+      omschrijving: "Knipt op het hele diagram aarde en voeding los: pootjes die dicht bij elkaar liggen krijgen samen één eigen symbool (aarde eronder, voeding erboven), en de lange draden tussen de groepjes vervallen. Alleen de tekening verandert, de schakeling niet.",
+      doe: ({ s, diagramId }) => pasToe(s, symbolenPerGroepje(s, diagramId)),
     },
     {
       id: "symbolen-per-pootje",

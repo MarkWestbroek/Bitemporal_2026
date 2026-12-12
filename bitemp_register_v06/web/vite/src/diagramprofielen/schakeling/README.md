@@ -81,6 +81,11 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ertussen (het label van KiCad). Een net zonder naam krijgt er een (N1, N2, …); bij aarde en
   voeding is het een tweede symbool. Een draad naar een label hoort bij dát voorkomen
   (`connectorVoorkomens`): het dichtstbijzijnde bij de plek waar je losliet.
+- **Los symbool per groepje** (1.22.0; op aarde en voeding, en "Aarde en voeding per groepje
+  (heel diagram)"): Mark 12-12, "de aarde losknippen en bij elk groepje los zetten; dat scheelt
+  lijnen". Pootjes op hetzelfde net binnen vijf keer de steek van elkaar (ketting na ketting)
+  vormen een groepje en delen één symbool, onder het groepje (aarde) of erboven (voeding), op de
+  eerste vrije plek; daarna gaan hun draden opnieuw (`symboolPerGroepje`). Het blijft één net.
 - **Los symbool bij elk pootje** (`acties` op aarde en voeding, en "Aarde en voeding los bij elk
   pootje (heel diagram)" in het menu Schakeling; `symboolPerPootje` in `bedraad.js`, 1.18.0): elk
   pootje op aarde of voeding krijgt een eigen symbool vlak naast zich (aarde eronder, voeding
