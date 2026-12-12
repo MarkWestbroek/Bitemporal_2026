@@ -65,4 +65,6 @@ var StudioProjectHerkomstDDL = []string{
 	`ALTER TABLE studio_projecten ADD COLUMN IF NOT EXISTS gearchiveerd BOOLEAN NOT NULL DEFAULT false`,
 	// namens op het operatielog (werkplaats-plan §4B; handlers/studio_namens.go)
 	`ALTER TABLE studio_project_ops ADD COLUMN IF NOT EXISTS namens VARCHAR`,
+	// via op het operatielog: het werktuig voor de Stempel (handlers/studio_stempel.go, 12-12-2026)
+	`ALTER TABLE studio_project_ops ADD COLUMN IF NOT EXISTS via VARCHAR`,
 }

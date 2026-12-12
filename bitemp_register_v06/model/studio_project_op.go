@@ -21,10 +21,11 @@ type StudioProjectOp struct {
 	bun.BaseModel `bun:"table:studio_project_ops"`
 	ProjectID     string          `json:"project_id" bun:"project_id,pk"`
 	Volgnummer    int64           `json:"volgnummer" bun:"volgnummer,pk"`
-	ClientID      string          `json:"client_id" bun:"client_id"` // browsertab die hem maakte (echo-filter)
-	Actor         string          `json:"actor" bun:"actor"`         // gebruikersnaam (leeg zonder auth)
+	ClientID      string          `json:"client_id" bun:"client_id"`              // browsertab die hem maakte (echo-filter)
+	Actor         string          `json:"actor" bun:"actor"`                      // gebruikersnaam (leeg zonder auth)
 	Namens        string          `json:"namens,omitempty" bun:"namens,nullzero"` // eindgebruiker achter een serviceaccount (OMNIUM_NAMENS_ACCOUNTS)
-	LokaalNr      int64           `json:"lokaal_nr" bun:"lokaal_nr"` // nummer in de outbox van de client (bevestiging)
+	Via           string          `json:"via,omitempty" bun:"via,nullzero"`       // werktuig volgens de client (Stempel.via; niet gecontroleerd)
+	LokaalNr      int64           `json:"lokaal_nr" bun:"lokaal_nr"`              // nummer in de outbox van de client (bevestiging)
 	Tijd          time.Time       `json:"tijd" bun:"tijd,default:current_timestamp"`
 	Store         string          `json:"store" bun:"store,notnull"`          // "model:<profielId>" | "structuur" | "kruis"
 	Op            string          `json:"op" bun:"op,notnull"`                // actienaam, bv. updateNodePosition
