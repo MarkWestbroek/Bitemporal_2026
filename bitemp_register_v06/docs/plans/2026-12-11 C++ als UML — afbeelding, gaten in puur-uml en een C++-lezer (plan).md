@@ -341,9 +341,13 @@ niveau is al acht lang):
 - **Op MusicBrain** (catalogus met namespaces `mb`, `mb::*`, `mmb_link`): 21 klassendiagrammen met 532
   elementen en 257 relaties; 16 diagrammen met componenten (26 bouweenheden, 121 moduletypen met 795
   poorten, 111 wasm-artifacts) en de uitrol (4 borden, 6 firmwares); 121 kruisverbanden.
-- **Nog open:** de plaat met bouweenheden is druk (Cortex gebruikt veertien eenheden); de opstelling
-  op betekenis (AI-stap G of regels 14–17 in de bouwer) en routes om blokken heen zoals bij het
-  gegevensmodel. Stap 6 (de handproef op app vervangen door de afgeleide versie) en 7 (clang).
+- **Plaat met bouweenheden** (Mark, 12-12): bibliotheken met hetzelfde voorvoegsel (drie of meer, zoals
+  `mi-*`) staan samen in een component (UML: een component bevat componenten); wie twee of meer leden
+  gebruikt, krijgt één «use» naar de groep, met de leden in de beschrijving. Programma's (`app-*`)
+  groeperen niet. Eenheden onder een andere hoofdmap (`tools/`) staan in een eigen blok rechts; losse
+  eenheden onderaan. Op MusicBrain: van 30 naar 21 lijnen.
+- **Nog open:** routes om blokken heen zoals bij het gegevensmodel; de opstelling op betekenis
+  (AI-stap G of regels 14–17 in de bouwer) voor de klassendiagrammen. Stap 6 (de handproef op app vervangen door de afgeleide versie) en 7 (clang).
 
 ### 6.5 Stap 6: naar project MusicBrain (12-12, voorbereid)
 

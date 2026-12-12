@@ -239,43 +239,110 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
   return { klassen: gekozen.length, diagrammen: diagrammen.length, naam };
 }
 
+// ── Bouweenheden ─────────────────────────────────────────────────────────────────────────────
+/** Groepen op naam: eenheden met hetzelfde voorvoegsel voor het eerste streepje (`mi-beads`, `mi-clouds`,
+ *  …), minstens drie. Geeft Map voorvoegsel → sleutels. */
+export function naamGroepen(sleutels, minimaal = 3) {
+  const per = Map.groupBy(sleutels.filter((k) => k.split("/").pop().includes("-")), (k) => k.split("/").pop().split("-")[0]);
+  return new Map([...per].filter(([, l]) => l.length >= minimaal));
+}
+
+/**
+ * De plaat met bouweenheden (Mark 12-12): eenheden met hetzelfde voorvoegsel samen in een component
+ * (UML: een component bevat componenten); wie twee of meer leden van een groep gebruikt, krijgt één
+ * «use» naar de groep, met de leden in de beschrijving. Eenheden onder een andere hoofdmap dan de
+ * meeste (zoals tools/) staan in een eigen blok rechts. Per blok: gebruiker boven, gebruikte eronder,
+ * losse eenheden onderaan (modelleerstijl, regels 14–17). Geeft de teksten voor de lijnen terug.
+ */
+function eenhedenPlaat(feiten, repo, { map, elementen, connectoren, posities, gegevens, maten, diagrammen }) {
+  const eenheden = feiten.soort("bouweenheid").filter((e) => !/(^|\/)tests?$/.test(e.sleutel));
+  if (!eenheden.length) return [];
+  const dia = "dEenheden", titel = `${repo.naam} — bouweenheden`;
+  diagrammen.push({ sleutel: dia, taal: CD, naam: titel, map });
+  const opSleutel = new Map(eenheden.map((e) => [e.sleutel, e]));
+  // Alleen bibliotheken vormen een familie op naam; programma's (app-*) blijven los.
+  const groepen = naamGroepen(eenheden.filter((e) => e.aard === "bibliotheek").map((e) => e.sleutel));
+  const groepVan = new Map([...groepen].flatMap(([g, l]) => l.map((k) => [k, g])));
+  const groepNaam = (g) => `${g}-* (${groepen.get(g).length})`;
+  const knoop = (k) => (groepVan.has(k) ? `groep:${groepVan.get(k)}` : k); // eenheid of groep
+  // gebruik tussen eenheden
+  const gebruik = [];
+  for (const e of eenheden) for (const v of feiten.vanuit(e.id, "gebruikt")) { const n = v.naar.replace(/^bouweenheid:/, ""); if (opSleutel.has(n)) gebruik.push([e.sleutel, n]); }
+  // lijnen: binnen een groep gewoon; naar een groep: één lijn als het twee of meer leden zijn
+  const lijnen = new Map(), teksten = [];
+  for (const [van, naar] of gebruik) {
+    const gv = groepVan.get(van), gn = groepVan.get(naar);
+    if (gn && gn !== gv) {
+      const sl = `${van}→groep:${gn}`;
+      (lijnen.get(sl) || lijnen.set(sl, { van, naar: `groep:${gn}`, leden: [] }).get(sl)).leden.push(naar);
+    } else lijnen.set(`${van}→${naar}`, { van, naar, leden: [naar] });
+  }
+  for (const [sl, l] of [...lijnen]) if (l.naar.startsWith("groep:") && l.leden.length === 1) { lijnen.delete(sl); lijnen.set(`${l.van}→${l.leden[0]}`, { van: l.van, naar: l.leden[0], leden: l.leden }); }
+  // blokken: de hoofdmap die de meeste eenheden heeft links, de andere rechts
+  const hoofd = (k) => k.split("/")[0];
+  const telHoofd = Map.groupBy(eenheden, (e) => hoofd(e.sleutel));
+  const volgorde = [...telHoofd.keys()].sort((a, b) => telHoofd.get(b).length - telHoofd.get(a).length);
+  const B = 230, H = 80, TX = 50, TY = 110, PER_RIJ = 7, RIJ_BREED = 2400, m = [];
+  const maatGroep = (g) => { const n = groepen.get(g).length, k = Math.min(3, n); return { w: k * (B + 30) + 30, h: 70 + Math.ceil(n / k) * (H + 30) }; };
+  const maat = (n) => (n.startsWith("groep:") ? maatGroep(n.slice(6)) : { w: B, h: H });
+  let x0 = 40;
+  for (const h of volgorde) {
+    const knopen = [...new Set(eenheden.filter((e) => hoofd(e.sleutel) === h).map((e) => knoop(e.sleutel)))];
+    const paren = new Map();
+    for (const l of lijnen.values()) { const a = knoop(l.van), b = l.naar.startsWith("groep:") ? l.naar : knoop(l.naar); if (a !== b && knopen.includes(a) && knopen.includes(b)) paren.set(`${a}→${b}`, 1); }
+    const laag = lagenVan(knopen, paren);
+    const verbonden = new Set([...lijnen.values()].flatMap((l) => [knoop(l.van), l.naar.startsWith("groep:") ? l.naar : knoop(l.naar)]));
+    for (const n of knopen) if (!verbonden.has(n)) laag.set(n, -1);
+    const hoogste = Math.max(0, ...laag.values());
+    let y = 40, breedst = 0;
+    for (let l = hoogste; l >= -1; l--) {
+      const rij = knopen.filter((n) => laag.get(n) === l).sort((a, b) => maat(b).w - maat(a).w || a.localeCompare(b));
+      if (!rij.length) continue;
+      if (l === -1) y += 60;
+      let x = x0, rijHoog = 0, inRij = 0;
+      for (const n of rij) {
+        const mt = maat(n);
+        if (inRij >= PER_RIJ || (inRij && x + mt.w > x0 + RIJ_BREED)) { x = x0; y += rijHoog + 40; rijHoog = 0; inRij = 0; }
+        if (n.startsWith("groep:")) {
+          const g = n.slice(6), naam = groepNaam(g), sl = s(`ehg:${g}`);
+          elementen.push({ sleutel: sl, type: "component", naam, diagram: dia });
+          posities.push({ diagram: dia, element: sl, x, y });
+          m.push({ naam, type: "component", x, y, w: mt.w, h: mt.h });
+          gegevens.push({ naam, type: "component", data: { beschrijving: `Groep op naam: ${groepen.get(g).length} eenheden waarvan de naam begint met \`${g}-\` (${groepen.get(g).map((k) => k.split("/").pop()).join(", ")}). Gegroepeerd door de bouwer, niet uit de code.` } });
+          groepen.get(g).forEach((k, i) => {
+            const e = opSleutel.get(k), kx = x + 30 + (i % 3) * (B + 30), ky = y + 60 + Math.floor(i / 3) * (H + 30);
+            elementen.push({ sleutel: s(`eh:${k}`), type: "component", naam: k, diagram: dia, in: sl });
+            posities.push({ diagram: dia, element: s(`eh:${k}`), x: kx, y: ky });
+            m.push({ naam: k, type: "component", x: kx, y: ky, w: B, h: H });
+            gegevens.push({ naam: k, type: "component", data: { beschrijving: `${e.aard}: ${e.bestanden} bronbestanden; buildbestand ${e.buildbestanden.join(", ") || "(map onder lib/)"}.\n\n${bron(e.bron)}` } });
+          });
+        } else {
+          const e = opSleutel.get(n);
+          elementen.push({ sleutel: s(`eh:${n}`), type: "component", naam: n, diagram: dia });
+          posities.push({ diagram: dia, element: s(`eh:${n}`), x, y });
+          m.push({ naam: n, type: "component", x, y, w: B, h: H });
+          gegevens.push({ naam: n, type: "component", data: { beschrijving: `${e.aard}: ${e.bestanden} bronbestanden; buildbestand ${e.buildbestanden.join(", ") || "(map onder lib/)"}.\n\n${bron(e.bron)}` } });
+        }
+        x += mt.w + TX; rijHoog = Math.max(rijHoog, mt.h); inRij += 1; breedst = Math.max(breedst, x - x0);
+      }
+      y += rijHoog + TY;
+    }
+    x0 += breedst + 120;
+  }
+  for (const l of lijnen.values()) {
+    const doel = l.naar.startsWith("groep:") ? s(`ehg:${l.naar.slice(6)}`) : s(`eh:${l.naar}`);
+    connectoren.push({ type: "gebruikt", bron: s(`eh:${l.van}`), doel });
+    if (l.naar.startsWith("groep:")) teksten.push({ type: "gebruikt", bron: l.van, doel: groepNaam(l.naar.slice(6)), tekst: `${l.van} gebruikt ${l.leden.length} eenheden uit deze groep: ${l.leden.map((k) => k.split("/").pop()).join(", ")} (uit de includes).` });
+  }
+  maten.set(titel, m);
+  return teksten;
+}
+
 // ── Componenten ──────────────────────────────────────────────────────────────────────────────
 async function bouwComponenten(project, feiten, cpp, herkend, { ouder, map }, repo) {
   const elementen = [], connectoren = [], posities = [], diagrammen = [], maten = new Map(), gegevens = [];
-  // bouweenheden met wie wie gebruikt, in lagen (wat niets gebruikt onderaan)
-  const eenheden = feiten.soort("bouweenheid").filter((e) => !/(^|\/)tests?$/.test(e.sleutel));
-  if (eenheden.length) {
-    const dia = "dEenheden", titel = `${repo.naam} — bouweenheden`;
-    diagrammen.push({ sleutel: dia, taal: CD, naam: titel, map });
-    const namen = new Map(eenheden.map((e) => [e.sleutel, e.sleutel]));
-    const gebruik = new Map();
-    for (const e of eenheden) for (const v of feiten.vanuit(e.id, "gebruikt")) if (namen.has(v.naar.replace(/^bouweenheid:/, ""))) gebruik.set(`${e.sleutel}→${v.naar.replace(/^bouweenheid:/, "")}`, 1);
-    const laag = lagenVan([...namen.keys()], gebruik);
-    // Wat niets gebruikt en door niemand gebruikt wordt, staat apart onderaan (modelleerstijl, regel 17).
-    const verbonden = new Set([...gebruik.keys()].flatMap((p) => p.split("→")));
-    const los = eenheden.filter((e) => !verbonden.has(e.sleutel));
-    for (const e of los) laag.set(e.sleutel, -1);
-    const hoogste = Math.max(0, ...laag.values());
-    const m = [], B = 230, H = 80, PER_RIJ = 6;
-    let y = 40;
-    for (let l = hoogste; l >= -1; l--) {
-      const rij = eenheden.filter((e) => laag.get(e.sleutel) === l).sort((a, b) => b.bestanden - a.bestanden);
-      if (!rij.length) continue;
-      if (l === -1) y += 60; // ruimte boven de losse eenheden
-      const rijen = Math.ceil(rij.length / PER_RIJ);
-      rij.forEach((e, i) => {
-        // een lange laag breekt af op zes; de rijen van één laag staan dicht op elkaar
-        const x = 40 + (i % PER_RIJ) * (B + 50), yy = y + Math.floor(i / PER_RIJ) * (H + 40);
-        elementen.push({ sleutel: s(`eh:${e.sleutel}`), type: "component", naam: e.sleutel, diagram: dia });
-        posities.push({ diagram: dia, element: s(`eh:${e.sleutel}`), x, y: yy });
-        m.push({ naam: e.sleutel, type: "component", x, y: yy, w: B, h: H });
-        gegevens.push({ naam: e.sleutel, type: "component", data: { beschrijving: `${e.aard}: ${e.bestanden} bronbestanden; buildbestand ${e.buildbestanden.join(", ") || "(map onder lib/)"}.\n\n${bron(e.bron)}` } });
-      });
-      y += rijen * (H + 40) + 70;
-    }
-    for (const paar of gebruik.keys()) { const [van, naar] = paar.split("→"); connectoren.push({ type: "gebruikt", bron: s(`eh:${van}`), doel: s(`eh:${naar}`) }); }
-    maten.set(titel, m);
-  }
+  // bouweenheden met wie wie gebruikt (eenhedenPlaat)
+  const eenhedenTeksten = eenhedenPlaat(feiten, repo, { map, elementen, connectoren, posities, gegevens, maten, diagrammen });
   // moduletypen: per groep (de directe basisklasse), hooguit PER_DIAGRAM per plaat
   const mt = feiten.soort("moduletype").sort((a, b) => String(a.typeId || a.naam).localeCompare(String(b.typeId || b.naam)));
   const wasm = herkend?.uitrol?.wasm || null;
@@ -326,6 +393,7 @@ async function bouwComponenten(project, feiten, cpp, herkend, { ouder, map }, re
   await project.plan(ouder, { uitleg: "Componenten uit de C++-code.", diagrammen, elementen, connectoren, posities });
   await project.zetGegevens(CD, gegevens);
   for (const [titel, m] of maten) await project.zetMaten(CD, titel, m);
+  if (eenhedenTeksten.length) await project.zetRelatieTeksten(CD, eenhedenTeksten);
   await zetPoorten(project, poortOps);
   return { componenten: elementen.filter((e) => e.type === "component").length, poorten: poortOps.reduce((n, p) => n + p.inP.length + p.uitP.length, 0), diagrammen: diagrammen.length };
 }
