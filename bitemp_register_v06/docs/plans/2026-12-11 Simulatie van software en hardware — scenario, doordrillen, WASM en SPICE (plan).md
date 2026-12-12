@@ -223,6 +223,34 @@ het bronbestand).
   (3) de catalogus toepassen bij het bouwen van een bibliotheek, zodat het model ook in de
   definitie zichtbaar is.
 
+### 5.9 Zichtbare simulatie: het schema als subject (Mark 13-12)
+
+Uitgangspunt van Mark (13-12): simuleren gebeurt **in Omnium, in de simulatie-activiteit** waar nu
+de BPMN- en DMN-simulatie staat. Het subject is een use case-realisatie (een scenario, §2), of
+dieper: **gewoon een schema**, zonder scenario erboven. Onderdelen die iets laten zien (een led,
+een display) zijn daarbij het zichtbare element: je ziet de schakeling werken op het diagram zelf.
+In MusicBrain zitten ze ook, als display-controls.
+
+Dat vult §2 aan op twee punten: daar begint een simulatie altijd bij een scenario en zie je de
+uitkomst in het sequentiediagram, als grafiek en als audio; hier kan ze ook bij een schema
+beginnen en verschijnt de uitkomst **op het schema**.
+
+Stand 13-12: de Studio kan een schema alleen als netlijst exporteren (§5.7); rekenen gebeurt nog
+buiten Omnium. Wat er voor de zichtbare simulatie bij moet:
+
+| # | Wat | Opmerking |
+|---|---|---|
+| 1 | ngspice in de browser (WASM, Web Worker) | stap 7; pakket `eecircuit-engine` (MIT), gemeten in de notitie Circuit Studio of SPICE: één stem sneller dan realtime. Een nieuwe afhankelijkheid van de Studio |
+| 2 | Het schema als subject in de simulatie-activiteit | netlijst uit `naarSpice`, een transiënte analyse, de uitkomst per tijdstap; later bewaard als run (domein `simulatie`) |
+| 3 | De uitkomst op het canvas | een led licht op naar zijn stroom, een net toont zijn spanning; een tijdbalk om af te spelen |
+| 4 | Meer zichtbare onderdelen | zevensegmentdisplay, later de displays van MusicBrain; een schakelaar of potmeter die je tijdens het afspelen bedient |
+
+Eerste proef: de **astabiele multivibrator** in het voorbeeldproject Schematics, sinds 13-12 met
+een led in elke collectorleiding. Met ngspice 46 nagerekend uit de netlijst van Omnium: de leds
+gaan om en om aan en een ronde duurt 0,65 s. Een
+oscillator start in SPICE niet vanzelf: de proef geeft een begintoestand mee (`.ic`); de
+simulatie in de Studio moet dat zelf doen (een kleine verstoring of `uic`).
+
 ### 5.5 SPICE lokaal of via een dienst
 
 - **Lokaal**: ngspice als WASM in een Web Worker. Geen gegevens naar buiten; standaard.

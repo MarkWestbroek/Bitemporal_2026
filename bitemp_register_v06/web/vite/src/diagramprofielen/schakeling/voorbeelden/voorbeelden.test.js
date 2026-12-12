@@ -80,7 +80,10 @@ test("de netlijsten kloppen met de schakeling", () => {
   // Multivibrator: kruislings gekoppeld — de collector van de een via een condensator naar de basis van de ander.
   assert.deepEqual(leden(vb("multivibrator"), "T2:1"), ["C1:2", "R2:2", "T2:1"]);
   assert.deepEqual(leden(vb("multivibrator"), "T1:1"), ["C2:2", "R3:2", "T1:1"]);
-  assert.deepEqual(leden(vb("multivibrator"), "T1:2"), ["C1:1", "R1:2", "T1:2"]);
+  // De led zit tussen de collectorweerstand en de collector: anode aan R1, kathode aan T1.
+  assert.deepEqual(leden(vb("multivibrator"), "T1:2"), ["C1:1", "D1:2", "T1:2"]);
+  assert.deepEqual(leden(vb("multivibrator"), "D1:1"), ["D1:1", "R1:2"]);
+  assert.deepEqual(leden(vb("multivibrator"), "D2:1"), ["D2:1", "R4:2"]);
   // Inverterende versterker: het virtuele aardpunt.
   assert.deepEqual(leden(vb("opamp-inverterend"), "U1:2"), ["R1:2", "R2:1", "U1:2"]);
   // Cascode: de kathode van de bovenste triode aan de anode van de onderste.
