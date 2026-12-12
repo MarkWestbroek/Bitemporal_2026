@@ -787,6 +787,39 @@ te wijzigen.
 > Elementen uit een gebruikt project staan alleen als verwijzing in de blob, dus zonder stempels.
 > Code: `handlers/studio_stempel.go`.
 >
+> **Stempels in de Studio (2026-12-12, OMNIUM-UI).** `studio/sync/stempels.js` zegt per soort wat
+> inhoud is: een element alles behalve de weergavesleutels in `data` (kleur, achtergrondKleur,
+> randStijl, zOrde) en `data.uuid`; een diagram naam, beschrijving en welke elementen erop staan
+> (niet posities, maten, lijnen); een map naam, beschrijving en wat erin staat (verhuist iets,
+> dan zijn oude en nieuwe map gewijzigd; niet kleur of volgorde); een kruisverband soort en
+> richting. Nieuw = `aangemaakt`, inhoudelijk anders = `gewijzigd`; weghalen stempelt niets.
+> `studio/sync/operaties.js` bepaalt wanneer:
+> - **Een handeling** is een omwikkelde actie, een `patch…`-operatie met `handeling: true` in haar
+>   eerste argument, of een vangnet-wijziging van een store met `netIsHandeling` (de
+>   kruisverbanden: die hebben geen omwikkelde acties). De assistent past zijn voorstel toe in
+>   `alsHandeling({via: "assistent · <model>"})`; de MCP markeert zijn patches in `naarOps` en
+>   stuurt `via` mee (de naam van de MCP-client, bv. "Claude Code (MCP)", of `OMNIUM_MCP_VIA`).
+>   Undo/redo en andere vangnet-patches zijn geen handeling: ze brengen de stempels mee die er waren.
+> - **Geen stempel:** wat binnen `alsAfleiding` gebeurt (migreerModel na elke wijziging, de
+>   afgeleide connectoren, SHACL/Cedar, het bijwerken van veldkopieën) en de uuid-aanvulling.
+> - **Zetten** gebeurt stil (`zetStil`): geen operatie, geen undo-stap, en `isStil()` is waar,
+>   zodat boomregels er niet op reageren.
+> - **Eigen handeling:** een voorlopige stempel (ingelogde gebruiker of leeg, eigen klok). De
+>   operatie krijgt een `stempelSleutel`; na de `201` vervangt `vervangVoorlopig` de stempels die
+>   er nog onveranderd staan door de kop van de server. De verzender splitst een batch waar `via`
+>   wisselt. **Van een ander:** `verwerkOp` geeft de kop door aan `pasOperatieToe`, dat de stempel
+>   zet vóór de undo-rebase. Een lokaal project houdt de voorlopige stempel.
+> - **Tonen:** `diagramcore/inspector/StempelRegels.jsx` onder de kop van een element, in de
+>   eigenschappen van een diagram en van een map ("Aangemaakt door … op …", "Laatst gewijzigd …").
+> - **Exporteer project** vraagt, als er stempels zijn, of de bewerkers mee moeten (vinkje, standaard
+>   aan); een reservekopie vóór het vervangen neemt alles mee. `projectMetamodel.test.js` bewaakt
+>   dat de `*.studio-project.json` in de repo geen stempels hebben (de repo is publiek).
+> - **Formaat:** elementen, diagrammen en mappen worden overal met spread gekopieerd, dus ook een
+>   oudere Studio houdt de stempels; alleen de kruisverbanden lieten ze bij het normaliseren vallen
+>   (nu niet meer). `PROJECT_FORMAAT_VERSIE` blijft 4.
+> Tests: `sync/stempels.test.js`, `sync/verzender.test.js` (batch per werktuig, vervangen na de
+> 201), e2e `108-studio-stempels.spec.js`.
+>
 > **Register bouwen (2026-11-07, besluit Mark 07-11: "het model is de bron voor het
 > genereren").** *Project → Register bouwen…* laat de server het register uit dit project
 > bouwen. Volgorde in `studio/registerBouwen.js`: snapshot bijzetten (`snapshotNu`; de server

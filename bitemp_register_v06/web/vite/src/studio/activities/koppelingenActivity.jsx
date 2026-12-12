@@ -24,6 +24,7 @@ import { metProfielkeuze } from "../beheerZichtRegels.js";
 import React, { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { koppelStore, kruisNet, KRUIS_VELDEN } from "../sync/operaties.js";
+import { kruisStempels } from "../sync/stempels.js";
 import {
   getProfieltypen,
   getProfieltype,
@@ -177,7 +178,9 @@ const cellKey = (rij, kolom) => `${refKey(rij)}##${refKey(kolom)}`;
 function normaliseerLink(l) {
   if (!l) return null;
   if (l.rij && l.kolom) {
-    return { id: l.id || cellKey(l.rij, l.kolom), rij: l.rij, kolom: l.kolom, soort: l.soort || "heeft te maken met", omgekeerd: !!l.omgekeerd };
+    // De stempels (12-12-2026) blijven staan: een patch van een ander draagt ze mee.
+    const stempels = Object.fromEntries(["aangemaakt", "gewijzigd"].filter((k) => l[k]).map((k) => [k, l[k]]));
+    return { id: l.id || cellKey(l.rij, l.kolom), rij: l.rij, kolom: l.kolom, soort: l.soort || "heeft te maken met", omgekeerd: !!l.omgekeerd, ...stempels };
   }
   if (l.van && l.naar) {
     return { id: cellKey(l.van, l.naar), rij: l.van, kolom: l.naar, soort: l.soort || "heeft te maken met", omgekeerd: false };
@@ -418,7 +421,8 @@ export const useKruisStore = create((set) => ({
 
 // Projectsync (plan 2026-10-07, stap 2): de netto wijziging van de links is de
 // operatie (toggleLink/zetSoort hangen van de actieve soort af).
-koppelStore("kruis", useKruisStore, { velden: KRUIS_VELDEN, net: kruisNet });
+// Stempels (12-12-2026): elke wijziging van een kruisverband is een handeling (geen omwikkelde acties).
+koppelStore("kruis", useKruisStore, { velden: KRUIS_VELDEN, net: kruisNet, stempel: kruisStempels, netIsHandeling: true });
 
 // ── Helpers ─────────────────────────────────────────────────────────
 /** Traceerbare profieltypen: eigen store met echte elementen. */

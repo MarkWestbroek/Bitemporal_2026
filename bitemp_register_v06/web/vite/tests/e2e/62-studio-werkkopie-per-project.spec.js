@@ -30,6 +30,8 @@ async function exporteer(page) {
   await page.locator('[data-tour="menu-project"]').first().click();
   const download = page.waitForEvent("download");
   await page.getByText("Exporteer project (structuur + modellen)…").first().click();
+  // Met stempels (12-12-2026) vraagt de Studio eerst of de bewerkers mee moeten.
+  await page.getByRole("button", { name: "Exporteer", exact: true }).click();
   const d = JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
   const namen = Object.values(d.profielen?.diagram05?.elements || {}).filter((e) => e.elementType === "entiteit").map((e) => e.naam).sort();
   return { ruw: d, kort: `${d.project.id}: ${namen.join(", ")}` };

@@ -151,8 +151,9 @@ export const PROJECT_KLASSEN = [
       "(posities, maten, lijnen, en de weergavesleutels in ElementData); (3) een import zet `aangemaakt` op wie importeerde; " +
       "(4) Exporteer project en de git-export kunnen zonder bewerkers (de repo is publiek: geen accountnamen), en de generatoren " +
       "in de repo schrijven geen stempels; (5) bij een merge wint de stempel met het nieuwste tijdstip, als geheel; " +
-      "(6) een element uit een gebruikt project houdt zijn eigen stempels. Open: gooit een oudere Studio onbekende sleutels op " +
-      "een element weg bij het bewaren, dan moet PROJECT_FORMAAT_VERSIE omhoog.",
+      "(6) een element uit een gebruikt project houdt zijn eigen stempels. Formaat: een oudere Studio kopieert elementen, " +
+      "diagrammen en mappen met spread en houdt de stempels dus; PROJECT_FORMAAT_VERSIE blijft 4 (OMNIUM-UI, 12-12). " +
+      "Het zetten: studio/sync/stempels.js en operaties.js.",
     eigenschappen: [
       e("door", "string", "1", { uitleg: "Het account dat schreef. Op een gedeeld project vult de server dit in uit het token; lokaal blijft het leeg of \"lokaal\"." }),
       e("namens", "string", "0..1", { uitleg: "De eindgebruiker voor wie een serviceaccount werkt, volgens dezelfde regel als op het operatielog (OMNIUM_NAMENS_ACCOUNTS). Vult de server in." }),

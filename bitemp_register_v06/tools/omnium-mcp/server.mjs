@@ -11,6 +11,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { maakApi } from "./api.mjs";
 import { TOOLS, voerUit } from "./tools.mjs";
+import { zetMcpClient } from "./model.mjs";
 
 const api = maakApi({ basis: process.env.OMNIUM_URL || "http://localhost:8082", token: process.env.OMNIUM_TOKEN || "" });
 
@@ -32,6 +33,9 @@ const server = new Server(
       "'NIET GEDAAN' staat.",
   },
 );
+
+// Stempel (12-12-2026): de naam van de client komt als `via` mee met elke wijziging.
+server.oninitialized = () => zetMcpClient(server.getClientVersion()?.name);
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),

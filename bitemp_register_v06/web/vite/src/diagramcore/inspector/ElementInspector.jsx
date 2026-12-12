@@ -24,6 +24,7 @@ import {
   VerwijzingsKiezer,
 } from "./propertyTypeEditors.jsx";
 import { metBeschrijving } from "../model/beschrijving.js";
+import StempelRegels from "./StempelRegels.jsx";
 import { metVerwijstNaar } from "../model/verwijstNaar.js";
 import { isZichtbaar } from "../model/zichtbaarAls.js";
 // Eigen opmaak, ook zonder open diagram: de stylesheet laadde alleen met de
@@ -273,6 +274,8 @@ export default function ElementInspector({
         {ondertitel ? ` · ${ondertitel}` : ""}
       </p>
       {editorContext?.toonUuids && <UuidRegel uuid={element.data?.uuid} />}
+      {/* Wie maakte en wie wijzigde (Stempel, 12-12-2026). */}
+      <StempelRegels x={element} />
       {/* Tussen welke elementen loopt deze verbinding? (Mark, 06-11: "ik kan op een REL niet
           zien wie A en B zijn"). Voor elke connector, in elke taal: bron → doel. */}
       {element.source && element.target && (

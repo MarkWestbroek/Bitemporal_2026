@@ -22,6 +22,7 @@ import {
   koppelStore,
 } from "./operaties.js";
 import { create } from "zustand";
+import { zonderBewerkers } from "./stempels.js";
 
 let teller = 0;
 
@@ -43,7 +44,9 @@ const model = () => ({
   elements: { A: el("A"), B: el("B") },
   diagrams: { d1: { id: "d1", naam: "Eén", diagramType: "test", nodes: [{ elementId: "A", position: { x: 0, y: 0 } }], edges: [] } },
 });
-const kern = (s) => ({ elements: s.elements, diagrams: s.diagrams });
+// Zonder stempels: die leidt elke client af (eigen: voorlopig; van de server: uit de kop), dus
+// een naspeling zonder kop heeft ze niet (zie stempels.test.js voor de stempels zelf).
+const kern = (s) => zonderBewerkers({ elements: s.elements, diagrams: s.diagrams });
 
 /** Speel operaties van A na op een verse, gekoppelde store B (met andere naam). */
 function speelNa(ops, doelProfielId) {
@@ -276,6 +279,8 @@ test("actie in een andere store tíjdens een actie: niet vastgelegd; als microta
   const afModel = g.store.subscribe((s, v) => {
     if (s.elements === v.elements) return;
     const perMap = { kaart: Object.keys(s.elements).filter((id) => !v.elements[id]).map((id) => `el::${g.profielId}::${id}`) };
+    // Alleen nieuwe elementen plaatsen (zoals plaatsBijDiagrammen): een stempel is geen nieuw element.
+    if (!perMap.kaart.length) return;
     if (uitstellen) queueMicrotask(() => structuur.getState().plaatsPerMap(perMap));
     else structuur.getState().plaatsPerMap(perMap);
   });

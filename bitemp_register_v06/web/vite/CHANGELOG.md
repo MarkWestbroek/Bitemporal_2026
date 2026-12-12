@@ -8,6 +8,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Stempels: wie maakte en wie wijzigde** (12-12, besluiten Mark; Studio-deel bij het
+  projectmetamodel van M3-MOF en de serverkant van BACKEND).
+  - Een element, diagram, map of kruisverband krijgt `aangemaakt` bij het maken en `gewijzigd` bij
+    een inhoudelijke wijziging. Schuiven, maten, lijnen, kleur, migraties en afgeleide elementen
+    tellen niet.
+  - De inspector toont "Aangemaakt door … op …" en "Laatst gewijzigd door … op …", met "via …"
+    als de assistent of de MCP het deed. Ook in de eigenschappen van een diagram en een map.
+  - Op een gedeeld project komt de stempel uit wat de server bij elke bewerking vastlegt; eerst
+    staat er een voorlopige, die na het antwoord van de server wordt vervangen.
+  - Exporteer project vraagt of de bewerkers (accountnamen) mee moeten.
 - **Component & deployment: poortsoort, klok en pin** (12-12, Mark; profiel 1.1.0, plan *C++ als UML* gat 7).
   - Een poort heeft een soort (signaal: audio, cv, gate, trigger; bericht: midi, spi, i2c) en een klok.
   - Een artifact heeft een pin: repo, versie (commit of tag) en pad.

@@ -31,6 +31,7 @@ import {
   leesAntwoord, vraagVoorVelden, veldenToepassing, veldCompartimenten,
 } from "./assistentKern.js";
 import { maakWijziging } from "./wijziging.js";
+import { alsHandeling } from "../sync/operaties.js";
 import "../../meldingen/meldingen.css";
 
 const LAATSTE_TALEN = "studio05-assistent-talen";
@@ -297,35 +298,38 @@ export default function AssistentHost() {
   async function pasToe() {
     setFout("");
     try {
+      // Stempel (12-12-2026): wat de assistent toepast, is een handeling van de gebruiker via het model.
+      const via = `assistent · ${aiProfiel?.model || aiProfiel?.label || "AI"}`;
       if (voorstel.soort === "velden") {
         if (!voorstel.nieuw.length) return;
-        veldProfiel.useStore.getState().updateElement(element.id, { compartimenten: voorstel.compartimenten });
+        alsHandeling({ via }, () => veldProfiel.useStore.getState().updateElement(element.id, { compartimenten: voorstel.compartimenten }));
         setLog((l) => [...l, { wie: "klaar", tekst: `${voorstel.nieuw.length} veld(en) toegevoegd aan ${element.naam || element.id}.` }]);
         setVoorstel(null);
         return;
       }
       const w = voorstel.wijziging;
       const { useModellerenStore } = await import("../activities/modellerenActivity.jsx");
-      const ms = useModellerenStore.getState();
-      for (const m of w.mappen) ms.nieuweMap(m.naam, m.ouderId, m.id);
-      // Mappen hernoemd of verschoven (boom): één structuurstap, die via de projectsync meegaat.
-      if (Object.keys(w.mapPatches || {}).length) ms.patchStructuur({ zetMappen: w.mapPatches });
-      for (const [profielId, p] of Object.entries(w.profielen)) {
-        if (!Object.keys(p.elements).length && !Object.keys(p.diagrams).length) continue;
-        getProfieltype(profielId)?.useStore.getState().pasWijzigingToe(p);
-      }
-      // Weghalen: eerst zijn de diagrammen al zonder de knopen gezet (hierboven), dan de elementen.
-      for (const [profielId, ids] of Object.entries(w.wis || {})) {
-        if (ids.length) getProfieltype(profielId)?.useStore.getState().patchElementen({ wis: ids });
-      }
-      if (w.plaatsingWis?.length) useModellerenStore.getState().plaatsPerMap({ null: w.plaatsingWis });
-      const perMap = {};
-      for (const [key, mapId] of Object.entries(w.plaatsing)) (perMap[mapId ?? "null"] ||= []).push(key);
-      if (Object.keys(perMap).length) useModellerenStore.getState().plaatsPerMap(perMap);
-      if (w.links.length) {
-        const { useKruisStore } = await import("../activities/koppelingenActivity.jsx");
-        useKruisStore.getState().patchLinks({ zet: w.links, wis: [] });
-      }
+      // Eerst laden, dan alles in één synchrone handeling (alsHandeling kan niet over een await heen).
+      const { useKruisStore } = w.links.length ? await import("../activities/koppelingenActivity.jsx") : {};
+      alsHandeling({ via }, () => {
+        const ms = useModellerenStore.getState();
+        for (const m of w.mappen) ms.nieuweMap(m.naam, m.ouderId, m.id);
+        // Mappen hernoemd of verschoven (boom): één structuurstap, die via de projectsync meegaat.
+        if (Object.keys(w.mapPatches || {}).length) ms.patchStructuur({ zetMappen: w.mapPatches });
+        for (const [profielId, p] of Object.entries(w.profielen)) {
+          if (!Object.keys(p.elements).length && !Object.keys(p.diagrams).length) continue;
+          getProfieltype(profielId)?.useStore.getState().pasWijzigingToe(p);
+        }
+        // Weghalen: eerst zijn de diagrammen al zonder de knopen gezet (hierboven), dan de elementen.
+        for (const [profielId, ids] of Object.entries(w.wis || {})) {
+          if (ids.length) getProfieltype(profielId)?.useStore.getState().patchElementen({ wis: ids });
+        }
+        if (w.plaatsingWis?.length) useModellerenStore.getState().plaatsPerMap({ null: w.plaatsingWis });
+        const perMap = {};
+        for (const [key, mapId] of Object.entries(w.plaatsing)) (perMap[mapId ?? "null"] ||= []).push(key);
+        if (Object.keys(perMap).length) useModellerenStore.getState().plaatsPerMap(perMap);
+        if (w.links.length) useKruisStore.getState().patchLinks({ zet: w.links, wis: [] });
+      });
       for (const o of w.openen) useModellerenStore.getState().openTab(o.profielId, o.diagramId);
       setLog((l) => [...l, { wie: "assistent", tekst: voorstel.plan.uitleg }, { wie: "klaar", tekst: `Toegepast: ${w.samenvatting} (Ctrl+Z maakt het ongedaan).${w.zonderDiagram.length ? ` ${w.zonderDiagram.length} relatie(s) staan op geen diagram.` : ""}` }]);
       setVoorstel(null);

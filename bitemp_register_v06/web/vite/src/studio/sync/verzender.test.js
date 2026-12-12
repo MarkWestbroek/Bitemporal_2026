@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createDiagramStore } from "../../diagramcore/model/createDiagramStore.js";
-import { koppelModelStore, ontkoppelStore, modelStoreNaam } from "./operaties.js";
+import { koppelModelStore, ontkoppelStore, modelStoreNaam, alsHandeling } from "./operaties.js";
 import { useOutboxStore, clientId } from "./outbox.js";
 import { configureer, verzend, haalBinnen, verwerkOp, overweegSnapshot, snapshotNu, useSyncStore, _resetVoorTest, SNAPSHOT_NA } from "./verzender.js";
 
@@ -283,4 +283,44 @@ test("snapshotNodig van de server: snapshot opnieuw laden in plaats van operatie
   const n = await haalBinnen();
   assert.equal(n, 0);
   assert.equal(herladen, 1);
+});
+
+// ── Stempels (12-12-2026) ─────────────────────────────────────────────
+
+test("stempels: een batch per werktuig met via, en de 201 vervangt de voorlopige stempel", async () => {
+  const store = createDiagramStore();
+  koppelModelStore("stempel-verz", store);
+  const gestuurd = [];
+  opzet({
+    stuurOps: async (_id, body) => {
+      gestuurd.push(body);
+      return { van: 1, tot: body.ops.length, laatsteLokaalNr: body.ops.at(-1).lokaalNr, tijd: "2026-12-12T15:00:00.123Z", actor: "mark", ...(body.via ? { via: body.via } : {}) };
+    },
+  });
+  try {
+    store.getState().addElement(el("A"));
+    alsHandeling({ via: "assistent · deepseek-chat" }, () => store.getState().pasWijzigingToe({ elements: { B: el("B") } }));
+    assert.equal(store.getState().elements.A.aangemaakt.tijdstip !== "2026-12-12T15:00:00.123Z", true, "eerst voorlopig");
+    await verzend();
+    assert.equal(gestuurd.length, 2, "het werktuig wisselt: twee batches");
+    assert.equal(gestuurd[0].via, undefined);
+    assert.equal(gestuurd[1].via, "assistent · deepseek-chat");
+    assert.deepEqual(store.getState().elements.A.aangemaakt, { door: "mark", tijdstip: "2026-12-12T15:00:00.123Z" });
+    assert.deepEqual(store.getState().elements.B.aangemaakt, { door: "mark", via: "assistent · deepseek-chat", tijdstip: "2026-12-12T15:00:00.123Z" });
+    assert.equal(useOutboxStore.getState().ops.length, 0, "vervangen maakt geen nieuwe operaties");
+  } finally {
+    ontkoppelStore(modelStoreNaam("stempel-verz"));
+  }
+});
+
+test("stempels: een operatie van een ander krijgt de stempel uit de kop", async () => {
+  const store = createDiagramStore();
+  koppelModelStore("stempel-kop", store);
+  opzet({});
+  try {
+    verwerkOp({ volgnummer: 1, clientId: "ander", actor: "jan", via: "Claude Code (MCP)", tijd: "2026-12-12T16:00:00.000Z", store: modelStoreNaam("stempel-kop"), op: "addElement", args: [el("X")] });
+    assert.deepEqual(store.getState().elements.X.aangemaakt, { door: "jan", via: "Claude Code (MCP)", tijdstip: "2026-12-12T16:00:00.000Z" });
+  } finally {
+    ontkoppelStore(modelStoreNaam("stempel-kop"));
+  }
 });

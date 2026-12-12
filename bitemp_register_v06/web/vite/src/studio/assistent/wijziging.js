@@ -829,6 +829,8 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
  * De wijziging als projectsync-operaties (zelfde vorm als de Studio ze verstuurt; zie
  * studio/sync/operaties.js). Alleen ops die hun ids meedragen, zodat elke client precies
  * hetzelfde toepast; patchElementen/patchDiagrammen gooien bij het naspelen nooit.
+ * Het is een handeling (Stempel, 12-12-2026): de patch-ops krijgen `handeling: true`, zodat
+ * elke Studio er de stempel uit de kop van de server bij zet.
  */
 export function naarOps(w) {
   const ops = [];
@@ -848,5 +850,5 @@ export function naarOps(w) {
   for (const key of w.plaatsingWis || []) (perMap["null"] ||= []).push(key);
   if (Object.keys(perMap).length) ops.push({ store: "structuur", op: "plaatsPerMap", args: [perMap] });
   if (w.links.length) ops.push({ store: "kruis", op: "patchLinks", args: [{ zet: w.links, wis: [] }] });
-  return ops;
+  return ops.map((o) => (o.op.startsWith("patch") ? { ...o, args: [{ ...o.args[0], handeling: true }, ...o.args.slice(1)] } : o));
 }
