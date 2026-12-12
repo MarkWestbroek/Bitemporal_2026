@@ -7,7 +7,8 @@ import { execFileSync } from "node:child_process";
 import { slug } from "./feiten.mjs";
 
 const MAX_BESTAND = 2 * 1024 * 1024; // grotere bestanden lezen we niet in
-const OVERSLAAN = /(^|\/)(\.git|node_modules|\.venv|venv|__pycache__|dist|build|\.tox|\.mypy_cache)(\/|$)/;
+// .pio: wat PlatformIO zelf ophaalt en bouwt (libdeps, build), soms per ongeluk in git.
+const OVERSLAAN = /(^|\/)(\.git|node_modules|\.venv|venv|__pycache__|dist|build|\.tox|\.mypy_cache|\.pio)(\/|$)/;
 
 const git = (map, ...args) => execFileSync("git", ["-C", map, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).trim();
 

@@ -20,9 +20,11 @@ node --test tools/repo-modeller/test/repo-modeller.test.mjs tools/repo-modeller/
 node tools/repo-modeller/naar-server.mjs <werkbestand.json> <basis> <token-env> [schrijver …]
 ```
 
-Eenmalig `npm install` in deze map (voor `yaml`) en in `web/vite` (de modeltoets gebruikt de
+Eenmalig `npm install` in deze map (voor `yaml`, en `web-tree-sitter` + `tree-sitter-cpp` voor C en C++) en in `web/vite` (de modeltoets gebruikt de
 Studio-code, net als `tools/omnium-mcp`). Voor Python-repo's moet `python` (3.9+) op het pad staan;
-zonder Python slaat de modeller de code over en meldt dat. Een https-URL wordt ondiep opgehaald naar de tijdelijke
+zonder Python slaat de modeller de code over en meldt dat. De `.npmrc` hier zet `ignore-scripts=true`:
+`tree-sitter-cpp` wil bij installeren een native binding bouwen, maar de modeller gebruikt alleen de
+meegeleverde WASM-grammatica. Een https-URL wordt ondiep opgehaald naar de tijdelijke
 map van het systeem.
 
 Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
@@ -37,7 +39,9 @@ Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
 
 - **De repo wordt alleen gelezen.** Geen install, geen build, geen scripts. Python-code wordt
   ontleed met `ast.parse` (tekst → boom); er wordt niets geïmporteerd of uitgevoerd, en het hulpscript
-  draait met `python -I`. Git wordt zonder shell
+  draait met `python -I`. C en C++ worden ontleed met tree-sitter (WASM, in Node): geen compiler,
+  geen `cmake` of `pio` (PlatformIO voert Python-scripts uit de repo uit), macro's niet uitgeklapt.
+  Git wordt zonder shell
   aangeroepen; paden buiten de repo en symbolische links worden geweigerd.
 - **Van omgevingsvariabelen bewaren we alleen de naam.** Een waarde in een compose-bestand kan een
   geheim zijn. Wel bewaard: naar welke andere dienst een waarde wijst.
@@ -51,6 +55,7 @@ Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
 | `lib/project.mjs` | het project in het geheugen, via `tools/omnium-mcp/model.mjs` (plan → toets → operaties) |
 | `lezers/` | per soort bestand een lezer die feiten toevoegt |
 | `syntax/python_syntax.py` | syntaxsamenvatting per Python-bestand (klassen, basisklassen, attributen, methoden, imports, toekenningen). De vorm is taalonafhankelijk bedoeld: een lezer voor een andere taal kan dezelfde vorm leveren |
+| `syntax/cpp_syntax.mjs` | dezelfde soort samenvatting voor C en C++ (tree-sitter): namespaces, klassen met zichtbaarheid, virtual, `= 0`, static, const, override, templates, enums, aliassen, macro's, en per functie de stringconstanten waarmee een parameter vergeleken wordt (`portId == "gate"`) met wat er dan gebeurt |
 | `herkenners/django.mjs` | Django/DRF: apps, gegevensklassen, serializers, handlers, routes, en welke handler welke API-operatie afhandelt |
 | `herkenners/mechanismen.mjs` + `catalogus/django.json` | mechanismen: kenmerk in de code → mechanisme. De catalogus is een gegevensbestand; aanvullen vraagt geen code |
 | `bouwers/` | per map van het project een bouwer die feiten omzet in een model |
@@ -67,6 +72,7 @@ Uitvoer (standaard in `repo-modeller-uit/<naam>/`, niet in git):
 | `documentatie` | `.md`, `.rst` | `document` met koppen en omvang; `diagrambron` |
 
 | `python` | alle `.py` (via `syntax/python_syntax.py`) | `module`, `importeert`; koppelt importnamen aan pakketten uit het manifest |
+| `cpp` | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.ino` … (via `syntax/cpp_syntax.mjs`) | `bronbestand` (taal, test, meegeleverd), `include` (relatief, anders op het eind van het pad), `namespace`, `bouweenheid` (map met `platformio.ini`, `CMakeLists.txt`, `library.json`/`.properties`, of een map onder `lib/`) met `gebruikt` uit de includes, `cppKlasse` (aard, eenheid, abstract, template, externe basis, varianten), `erft` (basis op naam: eigen namespace en de omliggende; eerst de eigen eenheid, dan wat die gebruikt, dan uniek). Dezelfde klasse in twee eenheden is een variant (sleutel `naam@eenheid`); twee keer binnen één eenheid geeft een melding. Een kale include (`<string.h>`) vindt alleen iets in de eigen eenheid, tussen aanhalingstekens ook in een bibliotheek. Herkenners en bouwers voor C++ volgen (plan *C++ als UML*, stap 4 en 5) |
 
 ### Herkenner Django/DRF
 
@@ -118,8 +124,8 @@ Elk element noemt in zijn beschrijving de bron (`Bron: requirements/base.in:9 (v
 - **De opstelling** van het gegevensmodel is een raster. Opstellen op betekenis (hoofdzaken, wat boven wat hoort) is een AI-stap; zie het plan §15. De apps en de API volgen vaste vormregels.
 - **Compositie is een aanname** over de bedoeling, afgeleid uit `CASCADE`. Aggregatie is uit de code niet af te leiden.
 - **Alleen Django/DRF.** Een andere stapel (Spring, Go) vraagt een eigen syntaxsamenvatting en
-  herkenner; het feitenmodel en de bouwers blijven gelijk. Voor C++ (tree-sitter, met clang als optie):
-  plan `docs/plans/2026-12-11 C++ als UML — …`.
+  herkenner; het feitenmodel en de bouwers blijven gelijk. C en C++ worden sinds 12-12 gelezen
+  (feiten en rapport), nog zonder herkenner en bouwer: plan `docs/plans/2026-12-11 C++ als UML — …`.
 
 - **Twee OAS-documenten in één project** delen de modeltaal OAS; de `meta` van het document
   (info, tags) gaat daarbij niet mee. Tekenen en lezen werkt; terugschrijven naar YAML per document

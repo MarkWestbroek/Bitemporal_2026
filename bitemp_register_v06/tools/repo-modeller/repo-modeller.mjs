@@ -26,6 +26,7 @@ import { leesDocumentatie } from "./lezers/documentatie.mjs";
 import { bouwApi } from "./bouwers/api.mjs";
 import { bouwStructuur } from "./bouwers/structuur.mjs";
 import { leesPython } from "./lezers/python.mjs";
+import { leesCpp } from "./lezers/cpp.mjs";
 import { herkenDjango } from "./herkenners/django.mjs";
 import { herkenMechanismen } from "./herkenners/mechanismen.mjs";
 import { bouwApps, bouwMechanismen, bouwGegevensmodel, vasteComposities } from "./bouwers/code.mjs";
@@ -50,6 +51,10 @@ export async function modelleer(bron, opties = {}) {
   const django = herkenDjango(repo, feiten, py);
   herkenMechanismen(feiten, django);
   if (py && !django) feiten.meld("herkenners", "Python-code gevonden, maar geen raamwerk waarvoor een herkenner bestaat (nu alleen Django/DRF).");
+  // C en C++ (plan "C++ als UML", stap 3): syntax met tree-sitter, feiten over bestanden, namespaces,
+  // klassen en overerving. De herkenners en bouwers voor C++ volgen (stap 4 en 5).
+  const cpp = await leesCpp(repo, feiten);
+  if (cpp) feiten.meld("herkenners", `C++-code gelezen (${cpp.klassen.size} klassen); herkenners en bouwers voor C++ volgen nog (plan C++ als UML, stap 4 en 5).`);
 
   let opdracht = null, aanwijzingen = null;
   const project = maakProject(projectId(repo.url || repo.naam), opties.naam || `${repo.naam} (uit de repo)`);
@@ -84,7 +89,7 @@ export async function modelleer(bron, opties = {}) {
   }
   project.stand = await project.lees();
   const rapport = maakRapport(feiten, { project, apiTelling, transitief, versie: VERSIE });
-  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen };
+  return { repo, feiten, project, werkbestand, rapport, opdracht, aanwijzingen, cpp };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

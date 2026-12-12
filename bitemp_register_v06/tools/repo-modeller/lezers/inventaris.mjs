@@ -1,6 +1,6 @@
 // inventaris.mjs — wat ligt er in de repo: talen, omvang, licentie, de kop van de README.
-const TALEN = { py: "Python", js: "JavaScript", mjs: "JavaScript", jsx: "JavaScript", ts: "TypeScript", tsx: "TypeScript", go: "Go", java: "Java", kt: "Kotlin", cs: "C#", php: "PHP", rb: "Ruby", rs: "Rust", sql: "SQL", html: "HTML", scss: "SCSS", css: "CSS", sh: "Shell", yaml: "YAML", yml: "YAML", json: "JSON", md: "Markdown", rst: "reStructuredText", toml: "TOML" };
-const CODE = new Set(["Python", "JavaScript", "TypeScript", "Go", "Java", "Kotlin", "C#", "PHP", "Ruby", "Rust", "SQL"]);
+const TALEN = { py: "Python", js: "JavaScript", mjs: "JavaScript", jsx: "JavaScript", ts: "TypeScript", tsx: "TypeScript", go: "Go", java: "Java", kt: "Kotlin", cs: "C#", php: "PHP", rb: "Ruby", rs: "Rust", sql: "SQL", html: "HTML", scss: "SCSS", css: "CSS", sh: "Shell", yaml: "YAML", yml: "YAML", json: "JSON", md: "Markdown", rst: "reStructuredText", toml: "TOML", c: "C", h: "C/C++-header", cc: "C++", cpp: "C++", cxx: "C++", hh: "C/C++-header", hpp: "C/C++-header", hxx: "C/C++-header", ino: "C++" };
+const CODE = new Set(["C", "C++", "C/C++-header", "Python", "JavaScript", "TypeScript", "Go", "Java", "Kotlin", "C#", "PHP", "Ruby", "Rust", "SQL"]);
 const LICENTIES = [[/European Union Public Licen[cs]e|EUPL/i, "EUPL"], [/MIT License/i, "MIT"], [/Apache License/i, "Apache-2.0"], [/GNU AFFERO/i, "AGPL"], [/GNU GENERAL PUBLIC/i, "GPL"], [/BSD/i, "BSD"]];
 
 export function leesInventaris(repo, feiten) {

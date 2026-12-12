@@ -43,6 +43,37 @@ ${anders.length ? `### Gebruikt, maar niet zelf gevraagd\n\nDeze pakketten impor
 `;
 }
 
+/** Wat uit de C/C++-code is gelezen (plan "C++ als UML", stap 3): namespaces en de grootste hiërarchieën. */
+function cppDeel(feiten) {
+  const bestanden = feiten.soort("bronbestand");
+  if (!bestanden.length) return "";
+  const klassen = feiten.soort("cppKlasse");
+  const erft = feiten.verbanden.filter((v) => v.soort === "erft");
+  const kinderen = new Map();
+  for (const v of erft) kinderen.set(v.naar, (kinderen.get(v.naar) || 0) + 1);
+  const basissen = [...kinderen].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([id, n]) => [id.replace(/^cppKlasse:/, ""), n, bronTekst(feiten.knopen.get(id)?.bron)]);
+  const extern = new Map();
+  for (const k of klassen) for (const b of k.externeBasis || []) extern.set(b, (extern.get(b) || 0) + 1);
+  const namespaces = feiten.soort("namespace").sort((a, b) => b.klassen - a.klassen);
+  const eenheden = feiten.soort("bouweenheid").sort((a, b) => b.bestanden - a.bestanden);
+  const dubbel = feiten.meldingen.filter((m) => m.lezer === "cpp" && m.tekst.includes("staat binnen")).length;
+  return `## C en C++
+
+${bestanden.length} bronbestanden (${bestanden.filter((b) => b.extern).length} meegeleverd, ${bestanden.filter((b) => b.test).length} test) · ${klassen.length} eigen klassen · ${erft.length} keer overerving · ${feiten.verbanden.filter((v) => v.soort === "include").length} includes binnen de repo. Gelezen met tree-sitter: macro's zijn niet uitgeklapt en typen op naam gevonden.
+
+Bouweenheden (map met een buildbestand, of een bibliotheek onder \`lib/\`); wie wie gebruikt volgt uit de includes. Dezelfde klasse in twee eenheden is een variant (${klassen.filter((k) => k.varianten).length} klassen), geen fout; ${dubbel} keer staat een klasse twee keer binnen één eenheid (zie de meldingen).
+
+${tabel(["Eenheid", "Soort", "Bestanden", "Gebruikt"], eenheden.slice(0, 12).map((e) => [e.sleutel, e.aard, e.bestanden, feiten.vanuit(e.id, "gebruikt").map((v) => v.naar.replace(/^bouweenheid:/, "")).join(", ")]))}${eenheden.length > 12 ? `\n\nEn nog ${eenheden.length - 12} eenheden.` : ""}
+
+${tabel(["Namespace", "Klassen", "Bestanden"], namespaces.slice(0, 12).map((n) => [n.sleutel, n.klassen, n.bestanden]))}${namespaces.length > 12 ? `\n\nEn nog ${namespaces.length - 12} namespaces.` : ""}
+
+Basisklassen met de meeste afstammelingen:
+
+${tabel(["Basisklasse", "Directe afstammelingen", "Bron"], basissen)}
+${extern.size ? `\nBasisklassen buiten de repo: ${[...extern].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([n, x]) => `\`${n}\` (${x})`).join(", ")}.` : ""}
+`;
+}
+
 export function maakRapport(feiten, { project, apiTelling, transitief, versie }) {
   const repo = feiten.knopen.get("repo:repo");
   const afh = feiten.soort("afhankelijkheid");
@@ -90,6 +121,7 @@ ${docs.length} documenten, ${docs.reduce((n, d) => n + d.woorden, 0)} woorden. D
 ${tabel(["Document", "Soort", "Titel", "Koppen", "Woorden"], docs.sort((a, b) => b.woorden - a.woorden).map((d) => [d.sleutel, d.aard, d.titel, d.koppen.length, d.woorden]))}
 ${feiten.soort("diagrambron").length ? `\nDiagrambronnen in de repo: ${feiten.soort("diagrambron").map((d) => `\`${d.sleutel}\``).join(", ")}` : ""}
 
+${cppDeel(feiten)}
 ## Wat in het project staat
 
 ${tabel(["Modeltaal", "Diagrammen", "Elementen", "Relaties"], perProfiel)}

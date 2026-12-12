@@ -19,7 +19,8 @@ export class Feiten {
   knoop(soort, sleutel, gegevens = {}, bron = null) {
     const id = `${soort}:${sleutel}`;
     const oud = this.knopen.get(id);
-    this.knopen.set(id, { ...(oud || {}), id, soort, sleutel, ...gegevens, bron: oud?.bron || bron, afleiding: "vast" });
+    // id, soort en sleutel staan ná de gegevens: een veld `soort` in de gegevens overschrijft ze niet.
+    this.knopen.set(id, { ...(oud || {}), ...gegevens, id, soort, sleutel, bron: oud?.bron || bron, afleiding: "vast" });
     return id;
   }
 

@@ -4,8 +4,16 @@
   "private": true,
   "description": "Leidt uit een repo een Omnium-project af: eerst feiten (deterministisch), dan AI-stappen, dan plannen per modeltaal.",
   "type": "module",
-  "bin": { "repo-modeller": "repo-modeller.mjs" },
-  "scripts": { "test": "node --test test/repo-modeller.test.mjs test/opstelling.test.mjs" },
-  "dependencies": { "yaml": "2.8.1" },
+  "bin": {
+    "repo-modeller": "repo-modeller.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/repo-modeller.test.mjs test/opstelling.test.mjs test/cpp.test.mjs"
+  },
+  "dependencies": {
+    "tree-sitter-cpp": "0.23.4",
+    "web-tree-sitter": "0.25.10",
+    "yaml": "2.8.1"
+  },
   "license": "EUPL-1.2"
 }
