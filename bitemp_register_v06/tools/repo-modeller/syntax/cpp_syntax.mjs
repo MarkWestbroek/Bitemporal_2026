@@ -166,6 +166,17 @@ function kenmerken(n) {
   return { statisch: woorden.has("static") || undefined, virtueel: woorden.has("virtual") || undefined, inline: woorden.has("inline") || undefined, constexpr: woorden.has("constexpr") || undefined, constant: woorden.has("const") || undefined };
 }
 
+/**
+ * Een initialisatielijst als gegevens: `{ { "gate", MMB_GATE, 0, {} }, … }` → [["gate", "MMB_GATE", "0", []], …].
+ * Teksten zonder aanhalingstekens, de rest als broncode. Voor tabellen van poorten en controls (stap 7).
+ */
+function lijstWaarde(n, diepte = 0) {
+  if (!n) return undefined;
+  if (n.type === "initializer_list") return diepte > 4 ? [] : n.namedChildren.filter((c) => c.type !== "comment").slice(0, 400).map((c) => lijstWaarde(c, diepte + 1));
+  if (n.type === "string_literal") return n.namedChildren.filter((c) => c.type === "string_content").map((c) => c.text).join("");
+  return kap(n.text.replace(/\s+/g, " ").trim());
+}
+
 /** Een functie of methode (definitie of alleen declaratie). */
 function functie(n, d, extra = {}) {
   const { naam, functie: fd, suffix } = pel(d);
@@ -339,7 +350,7 @@ export function samenvat(bron) {
             if (!d) continue;
             const { functie: fd, naam, suffix, waarde } = pel(d);
             if (fd) { const f = functie(decl, d, { namespace: ns || undefined, template: tmpl ?? undefined }); if (f) s.functies.push(f); }
-            else if (naam) s.variabelen.push({ naam, namespace: ns || undefined, regel: regel(decl), type: kap([...decl.children.filter((x) => x.type === "type_qualifier").map((x) => x.text), t?.text].filter(Boolean).join(" ") + suffix), ...kenmerken(decl), waarde: tekst(waarde) || undefined });
+            else if (naam) s.variabelen.push({ naam, namespace: ns || undefined, regel: regel(decl), type: kap([...decl.children.filter((x) => x.type === "type_qualifier").map((x) => x.text), t?.text].filter(Boolean).join(" ") + suffix), ...kenmerken(decl), waarde: tekst(waarde) || undefined, ...(waarde?.type === "initializer_list" || waarde?.type === "string_literal" ? { gegevens: lijstWaarde(waarde) } : {}) });
           }
           break;
         }

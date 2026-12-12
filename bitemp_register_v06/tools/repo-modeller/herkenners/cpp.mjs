@@ -145,7 +145,7 @@ function pasModuletypenToe(regel, cat, { repo, feiten, cpp, eigen }) {
         if ((p && v.parameter !== p) || v.ontkend) continue;
         if (!v.functie) { uit.push({ ...v, bestand: m.bestand }); continue; }
         const naam = v.functie.split(/::|\.|->/).pop();
-        if (hulp[naam]) for (const sjabloon of [].concat(hulp[naam])) uit.push({ ...v, waarde: sjabloon.replace(/\{w\}/g, v.waarde), bestand: m.bestand });
+        if (hulp[naam]) for (const sjabloon of [].concat(hulp[naam])) uit.push({ ...v, waarde: sjabloon.replace(/\{w\}/g, v.waarde), bestand: m.bestand, hulpVan: v.waarde });
         else onbekend.set(naam, (onbekend.get(naam) || 0) + 1);
       }
     }
@@ -174,16 +174,27 @@ function pasModuletypenToe(regel, cat, { repo, feiten, cpp, eigen }) {
 
     // poorten: per methode uit de catalogus, samengevoegd op (richting, naam)
     const poorten = new Map();
+    // Aliassen: wat één hulpfunctie dekt (`cvPortIs(portId, "rate")` → rate en rate_cv), en in een methode
+    // met `aliassen: true` in de catalogus namen in dezelfde voorwaarde met hetzelfde gevolg
+    // (`portId == "in_l" || portId == "in"` → dezelfde stroom). Niet in een soort-methode: daar hebben
+    // verschillende poorten hetzelfde gevolg (`PortKind::Cv`).
+    const aliasGroep = new Map();
     for (const pr of regel.poorten || []) {
       const m = vanKeten(d, pr.methode);
       if (!m) continue;
       for (const v of vergelijkingenVan(m.varianten, pr.parameter || 0)) {
         const sleutel = `${pr.richting || ""}:${v.waarde}`;
+        const groep = v.hulpVan !== undefined ? `${pr.richting || ""}|hulp|${v.bestand}|${v.regel}|${v.hulpVan}` : pr.aliassen ? `${pr.richting || ""}|${pr.methode}|${v.bestand}|${v.regel}|${v.gevolg ?? ""}` : null;
+        if (groep) (aliasGroep.get(groep) || aliasGroep.set(groep, new Set()).get(groep)).add(v.waarde);
         const oud = poorten.get(sleutel) || { naam: v.waarde, richting: pr.richting || null, soort: null, bron: { bestand: v.bestand, regel: v.regel }, methoden: [] };
         oud.soort ||= pr.soort || soortUit(v.gevolg, pr.soortUitGevolg);
         if (!oud.methoden.includes(pr.methode)) oud.methoden.push(pr.methode);
         poorten.set(sleutel, oud);
       }
+    }
+    for (const [groep, namen] of aliasGroep) if (namen.size > 1) {
+      const richting = groep.split("|")[0];
+      for (const n of namen) { const p = poorten.get(`${richting}:${n}`); if (p) p.aliassen = [...new Set([...(p.aliassen || []), ...[...namen].filter((x) => x !== n)])]; }
     }
     // fijner dan de code: soort op naam (bv. trig → trigger, waar de code alleen gate kent)
     for (const p of poorten.values()) {
@@ -200,7 +211,7 @@ function pasModuletypenToe(regel, cat, { repo, feiten, cpp, eigen }) {
 
     const mid = feiten.knoop("moduletype", typeId || d.sleutel, {
       naam: d.naam, term, typeId, klasse: `cppKlasse:${d.sleutel}`, eenheid: d.eenheid || null,
-      poorten: [...poorten.values()].map((p) => ({ naam: p.naam, richting: p.richting, soort: p.soort || null })),
+      poorten: [...poorten.values()].map((p) => ({ naam: p.naam, richting: p.richting, soort: p.soort || null, ...(p.aliassen?.length ? { aliassen: p.aliassen } : {}) })),
       controls: [...controls.keys()],
       registreert,
     }, { bestand: d.bestand, regel: d.k.regel });
@@ -216,6 +227,7 @@ function pasModuletypenToe(regel, cat, { repo, feiten, cpp, eigen }) {
     gevonden.push(mid);
   }
   for (const [naam, n] of onbekend) feiten.meld("cpp-catalogus", `Hulpfunctie ${naam} vergelijkt ${n} keer een poort- of controlnaam met een tekst, maar staat niet in de catalogus (hulpfuncties): die namen zijn niet meegeteld.`);
+  if (regel.wasm) vergelijkWasm(regel.wasm, cpp, feiten, gevonden);
   if (cat.contract && regel.contract !== false) vergelijkContract(cat.contract, repo, feiten, gevonden);
   return gevonden;
 }
@@ -251,4 +263,54 @@ function vergelijkContract(c, repo, feiten, gevonden) {
   }
   for (const [tid] of contract) if (!code.has(tid)) { feiten.meld("cpp-contract", `${tid} staat in het contract, niet als ${gevonden.length ? "herkend moduletype" : "moduletype"} in de code.`, bron); verschillen++; }
   feiten.knoop("contract", c.bestand, { moduletypen: contract.size, herkend: code.size, verschillen }, bron);
+}
+
+
+/** Past een pad op een patroon met * (`tools/mmb-wasm/*_wasm.cc`)? */
+const padPast = (patroon, pad) => new RegExp(`^${String(patroon).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*")}$`).test(pad);
+
+/**
+ * Tweede bron voor de poorten (plan "C++ als UML", stap 7): een tabel per module in een ander deel van de
+ * repo (bij MusicBrain de wasm-wrappers). De catalogus noemt de bestanden, de namen van de variabelen en
+ * hoe een soort heet. Per moduletype: de poorten en controls naast die uit de code, met een melding
+ * per verschil. Wat de tabel noemt zonder moduletype in de code, wordt ook gemeld.
+ */
+function vergelijkWasm(w, cpp, feiten, gevonden) {
+  const opTypeId = new Map(gevonden.map((id) => feiten.knopen.get(id)).filter((m) => m.typeId).map((m) => [m.typeId, m]));
+  const soort = w.soort || {};
+  const tabel = (vars, naam, richting) => {
+    const v = vars.find((x) => x.naam === naam);
+    return Array.isArray(v?.gegevens) ? v.gegevens.filter((r) => Array.isArray(r) && typeof r[0] === "string" && r[0]).map((r) => ({ naam: r[0], richting, soort: soort[r[1]] || null })) : [];
+  };
+  let modules = 0, verschillen = 0;
+  for (const [bestand, s] of Object.entries(cpp.syntax)) {
+    if (!padPast(w.bestanden, bestand)) continue;
+    const vars = s.variabelen || [];
+    const tid = vars.find((x) => x.naam === (w.typeId || "MMB_TYPE_ID"))?.gegevens;
+    if (typeof tid !== "string" || !tid) continue;
+    modules += 1;
+    const poorten = [...tabel(vars, w.ingangen || "MMB_INPUTS", "in"), ...tabel(vars, w.uitgangen || "MMB_OUTPUTS", "uit")];
+    const controls = (vars.find((x) => x.naam === (w.controls || "MMB_CONTROLS"))?.gegevens || []).filter((r) => Array.isArray(r) && typeof r[0] === "string").map((r) => r[0]);
+    const bron = { bestand, regel: vars.find((x) => x.naam === (w.typeId || "MMB_TYPE_ID"))?.regel };
+    const m = opTypeId.get(tid);
+    if (!m) { feiten.meld("cpp-wasm", `${tid} heeft een wasm-module (${bestand}), maar geen moduletype in de code.`, bron); verschillen++; continue; }
+    feiten.knoop("moduletype", m.sleutel, { wasm: { bestand, poorten, controls } });
+    const sleutel = (p) => `${p.richting}:${p.naam}`;
+    const inCode = new Map(m.poorten.map((p) => [sleutel(p), p])), inWasm = new Map(poorten.map((p) => [sleutel(p), p]));
+    // Een poort uit de code telt als aanwezig als hij of een alias in de wasm staat.
+    const gedekt = (k) => inWasm.has(k) || (inCode.get(k).aliassen || []).some((a) => inWasm.has(`${inCode.get(k).richting}:${a}`));
+    const alleenCode = [...inCode.keys()].filter((k) => !gedekt(k)), alleenWasm = [...inWasm.keys()].filter((k) => !inCode.has(k));
+    // Soort: het model mag fijner zijn (trigger is in de wasm een gate).
+    const anders = [...inCode.keys()].filter((k) => inWasm.has(k) && inCode.get(k).soort && inWasm.get(k).soort && inCode.get(k).soort !== inWasm.get(k).soort && !(inCode.get(k).soort === "trigger" && inWasm.get(k).soort === "gate"));
+    const cAlleenCode = m.controls.filter((c) => !controls.includes(c)), cAlleenWasm = controls.filter((c) => !m.controls.includes(c));
+    const delen = [
+      alleenWasm.length ? `poorten alleen in de wasm: ${alleenWasm.join(", ")}` : "",
+      alleenCode.length ? `poorten alleen in de code: ${alleenCode.join(", ")}` : "",
+      anders.length ? `andere soort: ${anders.map((k) => `${k} (${inCode.get(k).soort} / ${inWasm.get(k).soort})`).join(", ")}` : "",
+      cAlleenWasm.length ? `controls alleen in de wasm: ${cAlleenWasm.join(", ")}` : "",
+      cAlleenCode.length ? `controls alleen in de code: ${cAlleenCode.join(", ")}` : "",
+    ].filter(Boolean);
+    if (delen.length) { verschillen++; feiten.meld("cpp-wasm", `${tid}: ${delen.join("; ")}.`, bron); }
+  }
+  feiten.knoop("tweedeBron", w.bestanden, { modules, verschillen, herkend: opTypeId.size }, null);
 }
