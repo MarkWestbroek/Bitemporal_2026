@@ -202,15 +202,26 @@ het bronbestand).
 - De DAC-uitgangen zijn de naad met de software: `naarSpice(…, { stuur })` zet per sleutel een
   spanning of een verloop (PWL); het resultaat noemt ze als `stuurbaar`. Zonder `stuur` geldt
   `Sim.Params` van het onderdeel, anders 0 V.
-- **VCF8-kern:** 401 onderdelen in de netlijst (was 387); over zijn de acht SSI2140's. ngspice
-  leest de netlijst, maar vindt **geen werkpunt**: de knopen rond de ontbrekende filterchip
-  zweven. De hele kaart rekent dus pas door met een model van de SSI2140.
+- **Hersteld in 1.26.1:** de multiplexer en de comparator schakelen met een gestuurde geleiding.
+  De SW-schakelaar uit 1.26.0 gaf in het werkpunt de goede spanning, maar liet in een AC-analyse
+  geen signaal door. Elke netlijst krijgt `.options rshunt=1e12`: een open ingang (een net dat
+  alleen aan een stekker hangt) breekt het werkpunt dan niet.
+- **SSI2140** (12-12): een gedragsmodel uit de datasheet, buiten deze repo
+  (`Omnium-musicbrain/simulatie/modellen/ssi2140.lib`, met proeven en uitkomsten in de README
+  daar), bedoeld als *simulatiemodel* bij de definitie in de MusicBrain-bibliotheek (besluit 9).
+  De pinnen staan in de volgorde van de pootjesnummers, dus `Sim.Pins` is niet nodig.
+- **VCF8-kern rekent door** (ngspice 46, met dat model): 409 onderdelen in de netlijst, niets
+  overgeslagen. Stem 1 in de laagdoorlaatstand: doorlaat 0 dB, −3 dB op 192 Hz bij 0 V uit de DAC
+  voor de afsnijfrequentie; −1 V geeft 381 Hz, −3 V 1490 Hz, +2 V 49 Hz (ongeveer een octaaf per
+  volt). Met 3,3 V uit de DAC voor de resonantie oscilleert het filter zelf. Stem 2 blijft stil.
+  Alleen stem 1 en alleen de laagdoorlaatstand zijn bekeken; de andere standen van de
+  multiplexer niet.
 - **Nog niet:** (1) een bericht over SPI of I2C omzetten naar de spanning op een uitgang
   (frame-indeling, codering, bereik per chip, §5.2): dat volgt als de firmware de uitgaande
   berichten levert (open vraag 5), met de datasheet en de driver in de firmware als bron;
-  (2) de SSI2140: een chip van één project, het model hoort in de MusicBrain-bibliotheek
-  (besluit 9); (3) de catalogus toepassen bij het bouwen van een bibliotheek, zodat het model
-  ook in de definitie zichtbaar is.
+  (2) het SSI2140-model in de definitie op de server zetten (MusicBrain-bibliotheek op app);
+  (3) de catalogus toepassen bij het bouwen van een bibliotheek, zodat het model ook in de
+  definitie zichtbaar is.
 
 ### 5.5 SPICE lokaal of via een dienst
 
@@ -251,7 +262,7 @@ de simulatie blijft de ingang op berichtniveau, ook al staat de optocoupler in h
 | 1 | C++-structuur als UML; wat mist er in puur-uml; voorstel C++-lezer voor de repo modeller | uitgewerkt in `2026-12-11 C++ als UML — afbeelding, gaten in puur-uml en een C++-lezer (plan).md`; proef met de hand in project MusicBrain |
 | 2 | Use cases *Kies patch* en *Speel en bedien patch*, activiteit met fork, één testscenario als sequentiediagram | project MusicBrain op app |
 | 3 | Vertaler Schakeling → SPICE in het profiel (M2 → M2), simulatiemodel in de onderdeeldefinitie, `Sim.*` in de rondreis | profiel Schakeling — **gebouwd in 1.25.0** (12-12, `spice.js`; zie §5.7) |
-| 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | profiel Schakeling — **eerste deel gebouwd in 1.26.0** (12-12, `chipmodellen.js`; zie §5.8). Open: berichten → spanning, SSI2140 |
+| 4 | Chipmodel op de grens (§5.2) voor een DAC en een multiplexer | profiel Schakeling — **gebouwd in 1.26.0/1.26.1** (12-12, `chipmodellen.js`; zie §5.8); SSI2140-model bij MusicBrain. Open: berichten → spanning |
 | 5 | WASM-contract (§5.1) voorstellen aan het bouwende project; een eerste artefact | MusicBrain |
 | 6 | De keten als handeling in Omnium: scenario → WASM → chipmodel → netlijst → SPICE → audio, twee passen | Studio, simulatieraamwerk |
 | 7 | ngspice lokaal in de browser; daarna samen stappen bij terugkoppeling | Studio |

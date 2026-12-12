@@ -35,10 +35,11 @@ function mux4051() {
       ...["s0", "s1", "s2"].map((s, i) => `Bb${i} b${i} 0 V = ${drempel(`V(${s},vss)-V(vdd,vss)/2`)}`),
       `Ben en 0 V = 1-${drempel("V(e,vss)-V(vdd,vss)/2")}`,
       ...kanalen.map((n) => `Bc${n} c${n} 0 V = V(en)*${[0, 1, 2].map((i) => ((n >> i) & 1 ? `V(b${i})` : `(1-V(b${i}))`)).join("*")}`),
-      ...kanalen.map((n) => `S${n} z y${n} c${n} 0 SW4051`),
+      // Een geleiding die met het stuursignaal meeloopt, geen SW-schakelaar: die heeft een
+      // toestand met hysterese en staat in een AC-analyse niet betrouwbaar aan.
+      ...kanalen.map((n) => `Bs${n} z y${n} I = V(z,y${n})*(V(c${n})/70+1e-9)`),
       // Lek naar de voeding: een los pootje geeft dan geen zwevende knoop.
       ...["s0", "s1", "s2", "e", "z", "vee", "vdd", ...kanalen.map((n) => `y${n}`)].map((p) => `Rl_${p} ${p} vss 1G`),
-      ".model SW4051 SW(ron=70 roff=1G vt=0.5 vh=0.1)",
       ".ends MUX4051",
     ].join("\n"),
     pinnen: [
@@ -65,11 +66,10 @@ function comparator311() {
       ".subckt CMP311 inp inn out emit vp vm",
       "Rin inp inn 10Meg",
       `Bc c 0 V = ${drempel("V(inn,inp)", 2000)}`,
-      "S1 out emit c 0 SW311",
+      "Bs out emit I = V(out,emit)*(V(c)/20+1e-9)",
       "Rl_out out emit 1G",
       "Rl_vp vp emit 1G",
       "Rl_vm vm emit 1G",
-      ".model SW311 SW(ron=20 roff=1G vt=0.5 vh=0.1)",
       ".ends CMP311",
     ].join("\n"),
     pinnen: [

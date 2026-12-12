@@ -7,6 +7,11 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Hersteld
+- **Schakeling: multiplexer in de SPICE-netlijst** (12-12; profiel 1.26.1). Het model van de 4051
+  liet in een AC-analyse geen signaal door. Het schakelt nu met een gestuurde geleiding. De
+  netlijst krijgt ook een lek op elke knoop, zodat een schema met open ingangen een werkpunt vindt.
+
 ### Toegevoegd
 - **Schakeling: chipmodellen in de SPICE-netlijst** (12-12, Mark; profiel 1.26.0). Een gangbare
   chip zonder eigen simulatiemodel valt niet meer uit de netlijst: multiplexer 4051, comparator
