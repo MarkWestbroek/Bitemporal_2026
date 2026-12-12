@@ -234,7 +234,7 @@ rekentijd naast ngspice leggen.
 ## 5. Proef: stem 1 als toestandsmodel (12-12)
 
 De proef van §4.5 is gedaan. Een script (`afleiden.py`, ongeveer 300 regels Python zonder
-bibliotheken) leest de ngspice-netlijst van stem 1, stelt de knooppuntvergelijkingen op, lost de
+bibliotheken; met de optimalisatie van 13-12 ruim 400) leest de ngspice-netlijst van stem 1, stelt de knooppuntvergelijkingen op, lost de
 matrix één keer op voor een vaste stap, en schrijft een C++-kern met alleen de rijen die nodig
 zijn. De niet-lineaire uitdrukkingen uit de netlijst (tanh, exp) en hun afgeleiden komen er
 letterlijk in terecht.
@@ -252,11 +252,35 @@ resonantieversterker). Newton heeft gemiddeld 2,5 rondes per monster nodig en co
 | toestandsmodel 96 kHz (2× overbemonsterd) | 0,095 s | 32 keer |
 | toestandsmodel 192 kHz (4×) | 0,180 s | 17 keer |
 
-Dat is ruim twintig keer sneller dan ngspice op dezelfde stap, met een kern die niet
-geoptimaliseerd is (elke Newton-ronde rekent exp en tanh meermaals opnieuw; de exp hangt alleen van
-de stuurspanning af en kan één keer per monster). De schatting van §4.5 (honderd tot duizend keer
-realtime) was dus te ruim voor een rechttoe-rechtaan-kern; met die optimalisaties komt het in de
-buurt.
+Dat is ruim twintig keer sneller dan ngspice op dezelfde stap, met een kern die rechttoe rechtaan
+uit de netlijst komt.
+
+**Geoptimaliseerd (13-12).** Het script kan de kern nu ook zuiniger schrijven (variant
+`snel+voorspel`), zonder dat de uitkomst verandert (verschil met de eerste kern −300 dB, dus
+afronding):
+
+1. wat alleen van ingangen en toestanden afhangt één keer per monster (de exp van de stuurwet);
+2. elke tanh één keer per Newton-ronde, de afgeleide uit dezelfde waarde;
+3. alleen de termen die niet nul zijn;
+4. een startwaarde voor Newton uit de vorige twee monsters (2,3 in plaats van 2,5 rondes).
+
+| Kern, 48 kHz | Rekentijd voor 3 s | Tegenover realtime |
+|---|---|---|
+| eerste kern | 0,050 s | 60 keer sneller |
+| geoptimaliseerd | 0,025 s | 120 keer |
+| geoptimaliseerd, vast twee Newton-rondes | 0,021 s | 147 keer |
+| geoptimaliseerd, vast één ronde | 0,011 s | 264 keer |
+
+Op 96 kHz is de geoptimaliseerde kern 66 keer sneller dan realtime, op 192 kHz 35 keer.
+
+- **De winst is een factor twee, niet tien.** De eerdere schatting (drie tot tien keer) was te
+  ruim: de compiler deed een deel al, en wat overblijft zijn vijf tanh en een stelsel van vijf per
+  ronde. Een snellere tanh (Padé) en een ruimere tolerantie gaven samen nog 15%.
+- **Een vast aantal rondes maakt de rekentijd per monster voorspelbaar** (nodig voor echt meespelen).
+  Twee rondes: verschil −146 dB in het rustige deel en −107 dB bij hoge resonantie; bij
+  zelfoscillatie 0,6% lager en 0,05 V zachter. Eén ronde: −54 en −36 dB, hoorbaar anders.
+- **Honderden keren realtime per stem** vraagt iets anders: acht stemmen tegelijk in één
+  vectorbewerking (zelfde matrices, vast aantal rondes) en enkele precisie. Niet gedaan.
 
 **Uitkomst naast ngspice.** Referentie: ngspice met een stap van 1/384 000 s.
 
@@ -324,6 +348,9 @@ Script en netlijst: `Omnium-musicbrain/simulatie/ms20-circuit-studio/`.
 
 ## Aanbeveling
 
+Vastgelegd in ADR-0018 (de netlijst als contract, ngspice als referentie; aanvaard door Mark op 13-12)
+en ADR-0019 (het toestandsmodel; voorgesteld), in `docs/architectuur/adr/`.
+
 1. **Door met SPICE** zoals het plan zegt: stap 4 (chipmodellen op de grens) en stap 7 (ngspice
    lokaal in de browser). ngspice is de referentie voor elke bewaarde simulatie.
 2. **Verder meten.** Stem 1 rekent op 48 kHz sneller dan realtime, native (0,55 ×) en als WASM in
@@ -334,8 +361,8 @@ Script en netlijst: `Omnium-musicbrain/simulatie/ms20-circuit-studio/`.
 4. **De maker vragen** naar licentie, voorwaarden en de lokale versie. Zonder dat antwoord is het
    geen onderdeel van het product, alleen een optie die de gebruiker zelf aanzet (plan §5.5).
 5. **Realtime in Omnium uitstellen** tot de keten (plan stap 6) werkt en de meting van punt 2 er is.
-6. **Het toestandsmodel als tweede rekenmotor overwegen** (§4, §5): voor onze onderdelen haalbaar en
-   in de proef zestig keer sneller dan realtime. Volgende stap als Mark dit wil: de regels per soort
+6. **Het toestandsmodel als tweede rekenmotor overwegen** (§4, §5, ADR-0019): voor onze onderdelen
+   haalbaar en in de proef 60 tot 120 keer sneller dan realtime. Volgende stap als Mark dit wil: de regels per soort
    onderdeel (schakelaar, DAC, VCA) en een tweede module als toets.
 
 ## Open punten

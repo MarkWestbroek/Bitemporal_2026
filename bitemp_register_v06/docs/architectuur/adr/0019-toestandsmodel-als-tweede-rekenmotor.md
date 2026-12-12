@@ -1,0 +1,81 @@
+# ADR-0019: Een toestandsmodel, afgeleid uit de netlijst, als tweede rekenmotor naast ngspice
+
+- **Status**: Voorgesteld
+- **Datum**: 2026-12-13
+- **Besloten door**: nog niet besloten. Vraag en richting van Mark (12-12: "in hoeverre zou je deze
+  onderdelen toch effectiever kunnen simuleren dan met SPICE?"); uitwerking en proef door Claude.
+  Mark kiest of dit een vervolg krijgt.
+
+## Context
+
+De schakelingen van MusicBrain zijn altijd audio en gebruiken een klein aantal soorten onderdelen:
+passief en opamp, audiochips (VCF, VCA), omzetters tussen getal en spanning, schakelaars, logica en
+drempels, voeding en bescherming, en af en toe transistors (notitie §4.4).
+
+SPICE vereenvoudigt niet: het lost bij elke tijdstap het hele stelsel numeriek op, voor elke
+netlijst op dezelfde manier. Een realtime-motor doet vooraf een deterministische vereenvoudiging:
+op een vaste stap is het lineaire deel één keer op te lossen, en per monster blijft een klein
+niet-lineair stelsel over. De filteremulaties in `MusicBrain/firmware/lib/mmb-dsp` doen dat al,
+per filter met de hand.
+
+De proef van 12-12 (stem 1 van de VCF8-kern, script `afleiden.py`, ongeveer 400 regels Python zonder
+bibliotheken, uitvoer een C++-kern):
+
+- 42 onbekenden in de netlijst worden 6 toestanden en 5 niet-lineaire onbekenden.
+- Rekentijd op 48 kHz: 60 keer sneller dan realtime, na optimalisatie 120 keer; ngspice op dezelfde
+  stap 2,8 keer.
+- Verschil met ngspice op een fijne stap: −46 dB op 48 kHz, rond −80 dB op 192 kHz. Bij
+  zelfoscillatie zijn niveau en toon gelijk aan ngspice op dezelfde stap.
+- Een opamp met een tanh in de lus werkt niet: Newton klapt heen en weer tussen de twee
+  verzadigingen.
+
+## Overwogen opties
+
+1. **Alleen ngspice.** Eén waarheid, geen eigen rekenmotor; één stem haalt realtime net, bespelen
+   en meerdere stemmen niet.
+2. **Een toestandsmodel uit dezelfde netlijst, voor onze soorten onderdelen** (voorgesteld).
+3. **Een algemene realtime-motor** (elke netlijst, zoals Circuit Studio of LiveSPICE). Afgewezen in
+   ADR-0018: de maanden zitten in "elke netlijst", en die eis hebben wij niet.
+4. **Per module een handgeschreven emulatie**, zoals `mmb-dsp`. Het goedkoopst in rekentijd, maar
+   het model en het schema lopen dan los van elkaar.
+
+## Besluit
+
+Voorgesteld, nog niet besloten:
+
+- **Dezelfde netlijst, een tweede uitvoering.** Het toestandsmodel wordt afgeleid uit de
+  SPICE-netlijst van ADR-0018: knooppuntanalyse, trapeziumregel op een vaste stap, de matrix één
+  keer oplossen, alleen de rijen bewaren die nodig zijn (toestanden, stuurspanningen, uitgang).
+- **ngspice is de scheidsrechter.** Elke afgeleide kern wordt op hetzelfde scenario naast ngspice
+  gelegd; zelfoscillatie (niveau en toon) is de gevoeligste toets.
+- **Een vaste woordenschat, met een regel per soort onderdeel.** Wat de proef opleverde:
+  - *opamp*: lineair, zijn pool met achterwaarts Euler (het trapezium dempt een stijve toestand
+    niet), het vastlopen als begrenzing buiten de lus;
+  - *OTA-cel en VCA*: de uitdrukking uit het gedragsmodel (tanh, exp), met de afgeleide symbolisch;
+  - wat alleen van ingangen en toestanden afhangt (de exponentiële stuurwet) één keer per monster.
+  Nog te maken: schakelaar (matrix opnieuw oplossen bij een standwissel), omzetter, drempel.
+- **Uitvoer in de vorm van `mmb-dsp`** (`Init`, `Prepare`, `Tick`; C++ of WASM), zodat de digitale
+  tweeling van een hardwaremodule uit het schema kan komen.
+
+## Gevolgen
+
+- Een tweede waarheid: elk onderdeel heeft een SPICE-model en een regel in het toestandsmodel, en
+  die moeten tegen elkaar geijkt blijven. Daarom de scheidsrechter.
+- Op 48 kHz zit de toon bij hoge frequenties te laag (frequentieverbuiging: 1% bij 3 kHz, 4% bij
+  6 kHz) en vervorming vouwt terug; overbemonsteren kost evenredig rekentijd (4× geeft 35 keer
+  realtime in de proef).
+- Vastlopen binnen een schakeling (een opamp tegen de voeding, midden in een lus) is met de
+  opamp-regel niet gemodelleerd.
+- Voor een microcontroller is de kern nog te duur (tientallen tanh per monster); voor een pc of de
+  browser niet. Een vast aantal Newton-rondes maakt de rekentijd per monster voorspelbaar: twee
+  rondes kosten in de proef 0,6% toonhoogte en 0,05 V niveau bij zelfoscillatie.
+- Eén module is beproefd. Transistorschakelingen (drumstemmen) en schakelaars zijn dat niet.
+
+## Bronnen
+
+- `docs/plans/2026-12-12 Circuit Studio of SPICE — voors en tegens (notitie).md` (§4–5)
+- ADR-0018 (de netlijst als contract, ngspice als referentie)
+- Scripts buiten de repo: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`,
+  `vergelijk.py`, `toon.py`)
+- `MusicBrain/firmware/lib/mmb-dsp` (`svf.h`, `korg35.h`, `ladder.h`) en
+  `MusicBrain/doc/dsp-check-2026-10.md`
