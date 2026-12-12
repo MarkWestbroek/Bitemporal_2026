@@ -299,6 +299,29 @@ soort onderdeel (zoals die voor de opamp hierboven).
 
 Scripts: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`, `vergelijk.py`, `toon.py`).
 
+## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
+
+Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling
+*MS-20-style VCF* (de OTA-versie), resonantie op het maximum, een tik als start. Referentie:
+dezelfde schakeling als ngspice-export van Circuit Studio, lokaal in ngspice op een stap van
+1/1 536 000 s.
+
+| Biasstroom (ingestelde cutoff) | ngspice, fijne stap | Circuit Studio 96 kHz | Circuit Studio 48 kHz |
+|---|---|---|---|
+| 33 µA (993 Hz) | 926,6 Hz | 926,2 Hz | 925,4 Hz (−0,1%) |
+| 100 µA (3010 Hz) | 2783,6 Hz | 2774,9 Hz (−0,3%) | 2753,7 Hz (−1,1%) |
+| 200 µA (6020 Hz) | 5497,7 Hz | 5437,2 Hz (−1,1%) | 5284,7 Hz (−3,9%) |
+
+- **Ja, een beetje, en alleen in de hoogte.** De afwijking volgt precies de frequentieverbuiging van
+  de trapeziumregel; ngspice op dezelfde stap geeft vrijwel dezelfde getallen (2755 en 5323 Hz op
+  1/48 000 s). Circuit Studio corrigeert dus niet en overbemonstert op 48 kHz niet.
+- **Het niveau klopt:** 0,71 V effectief in beide, bij alle drie de instellingen.
+- **De schakeling zelf zingt 7 tot 9% onder de ingestelde cutoff**, ook in ngspice. Dat is een
+  eigenschap van het schema (de diodebegrenzing en de verzadigende OTA's), geen rekenfout.
+- De kwint te laag van de MusicBrain-emulatie (689 Hz bij 1 kHz) komt hier dus niet vandaan.
+
+Script en netlijst: `Omnium-musicbrain/simulatie/ms20-circuit-studio/`.
+
 ## Aanbeveling
 
 1. **Door met SPICE** zoals het plan zegt: stap 4 (chipmodellen op de grens) en stap 7 (ngspice
@@ -323,5 +346,8 @@ Scripts: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`, `vergelij
   opamp-benadering); alleen de rekentijd is gemeten.
 - Licentie en lokale versie van Circuit Studio (punt 4).
 - De licenties van LiveSPICE, ACME.jl, RT-WDF en chowdsp_wdf zijn niet nagekeken.
+- Meten aan echte apparaten (Mark, 2027): de MS-20, de Korg Prologue (soortgelijk filter) en de
+  SID's, als ijkpunt voor de emulaties en de modellen; tot dan is ngspice op een kloonschema de
+  enige referentie.
 - De VCF8-proef in Circuit Studio is niet tegen ngspice of de datasheet geijkt (Q ≈ 60 bij
   VQ ≈ 2 V lijkt te hoog); met ngspice als tweede motor kan dat wel.
