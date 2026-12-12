@@ -17,6 +17,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
     registreren en corrigeren (REG, COR, ONG).
   - ODRL-export en -import, de beleidsbundel en de PDP volgen: `odrl:isAnyOf` met
     `odrl:rightOperandReference`, `ts:ongedaanMaken`, heen en terug gelijk.
+  - Contracttest van tekst tot beslissing: `testdata/toegang/simulatie.toegangsspraak` (het beleid
+    "Simulatie volgt het project") wordt door de compiler een bundel, en de PDP beslist daarop met
+    negen vectoren. De veldenlijst `simulatie-velden.json` is een proefopstelling; het domein
+    Simulatie bestaat nog niet.
 - **Een diagram uit een gebruikt project bekijken** (12-12; vraag van M2-ELECTRONICA met akkoord
   van Mark: de binnenkant van een onderdeel uit de bibliotheek zien). Klik op een diagram in de
   sectie *Gebruikte projecten*, kies het in een diagramverwijzing (de keuzelijst toont nu ook de

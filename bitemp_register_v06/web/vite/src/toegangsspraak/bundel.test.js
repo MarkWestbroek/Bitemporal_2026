@@ -25,7 +25,12 @@ const MAP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..
 const laadIndex = (bestand) => maakVeldIndex(JSON.parse(readFileSync(path.join(MAP, bestand), "utf8")));
 const index = laadIndex("np-loc-velden.json");
 // Veldenfixture per beleid (standaard np-loc); uit verzamelVelden op het schema van app.
-const INDEX_PER_BELEID = { "cg-portfolio": laadIndex("cg-velden.json") };
+// simulatie-velden.json is een proefopstelling naar het plan voor het domein Simulatie (12-12); het
+// domein zelf bestaat nog niet, de groepsnaam "uitvoering" is dus voorlopig.
+const INDEX_PER_BELEID = {
+  "cg-portfolio": laadIndex("cg-velden.json"),
+  simulatie: laadIndex("simulatie-velden.json"),
+};
 
 function compileer(naam) {
   const idx = INDEX_PER_BELEID[naam] || index;
@@ -36,7 +41,7 @@ function compileer(naam) {
   return { ...compileerBundel(r.beleid, { index: idx }), beleid: r.beleid };
 }
 
-for (const naam of ["np-loc-demo", "openbaar", "open-tenzij", "toestemming-wint", "cg-portfolio"]) {
+for (const naam of ["np-loc-demo", "openbaar", "open-tenzij", "toestemming-wint", "cg-portfolio", "simulatie"]) {
   test(`bundel ${naam} = testdata/toegang/${naam}.bundel.json`, () => {
     const { bundel, meldingen } = compileer(naam);
     // Een beleid met Doel: krijgt alleen de melding dat de API het doel (een binding) nog niet toetst.

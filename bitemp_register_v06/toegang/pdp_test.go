@@ -169,41 +169,6 @@ func BenchmarkBeslisVeld(b *testing.B) {
 	}
 }
 
-// "Het project van de betrokkene is een van de leesprojecten van de aanvrager" (Mark 12-12): de
-// bundel schrijft isAnyOf met een lijst van één term; de PDP neemt alle waarden van dat kenmerk.
-func TestEenVanKenmerkVanDeAanvrager(t *testing.T) {
-	b, err := LaadBundel([]byte(`{"formaat":"omnium-toegangsbundel/1","beleid":{"naam":"sim"},"regels":[
-	 {"id":"runs-zien","effect":"toestaan","handeling":"bekijken","subject":null,"gegevens":[{"pad":"Run"}],
-	  "voorwaarden":{"links":{"anker":"betrokkene","pad":"Run.project"},"op":"isAnyOf","lijst":[{"anker":"aanvrager","pad":"leesprojecten"}]}},
-	 {"id":"ongedaan","effect":"toestaan","handeling":"ongedaan maken","subject":null,"gegevens":[{"pad":"Run"}],
-	  "voorwaarden":{"links":{"anker":"betrokkene","pad":"Run.project"},"op":"isAnyOf","lijst":[{"anker":"aanvrager","pad":"beheerprojecten"}]}}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	jan := Subject{Kenmerken: map[string][]string{"leesprojecten": {"p1", "p2"}, "beheerprojecten": {"p2"}}}
-	run := func(project string) func(string) (any, bool) {
-		return func(pad string) (any, bool) {
-			if pad == "Run.project" {
-				return []any{project}, true
-			}
-			return nil, false
-		}
-	}
-	for _, c := range []struct {
-		naam, handeling, project string
-		s                        Subject
-		wil                      bool
-	}{
-		{"leest een run van een leesproject", "bekijken", "p1", jan, true},
-		{"leest geen run van een ander project", "bekijken", "p3", jan, false},
-		{"zonder projecten niets", "bekijken", "p1", Subject{Kenmerken: map[string][]string{}}, false},
-		{"anoniem niets", "bekijken", "p1", Subject{Anoniem: true}, false},
-		{"maakt ongedaan in een beheerproject", "ongedaan maken", "p2", jan, true},
-		{"maakt niet ongedaan in een leesproject", "ongedaan maken", "p1", jan, false},
-	} {
-		v := Verzoek{Subject: c.s, Handeling: c.handeling, Peilmoment: time.Now(), Betrokkene: run(c.project)}
-		if got := b.Beslis(v, "Run.naam").Toegestaan; got != c.wil {
-			t.Errorf("%s: toegestaan=%v, verwacht %v", c.naam, got, c.wil)
-		}
-	}
-}
+// "Een van <kenmerk van de aanvrager>" en de handeling "ongedaan maken" (Mark 12-12) lopen via
+// TestVectoren op testdata/toegang/simulatie.bundel.json: die bundel komt uit de compiler, niet uit
+// een met de hand geschreven kopie.
