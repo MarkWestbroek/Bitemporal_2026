@@ -184,6 +184,17 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const pins = sim.pins ? leesPins(sim.pins) : null;
     /** De knopen in de volgorde van de modelpinnen `namen`; null als er een niet aangesloten is. */
     const opModelpin = (namen, standaard) => {
+      // Zonder Sim.Pins eerst op de naam van het pootje (B, C, E; A, K): een symbool dat hier
+      // getekend is nummert anders dan KiCad (transistor 1=B 2=C 3=E, led 1=A 2=K). Alleen als
+      // élke modelpin zo een pootje heeft; anders de nummers van KiCad (`standaard`).
+      if (!pins) {
+        const opNaam = new Map(u.pootjes.map((p) => [kaleNaam(p.naam).replace("−", "-"), p]));
+        const ps = namen.map((n) => opNaam.get(n.toUpperCase()));
+        if (ps.every(Boolean) && new Set(ps).size === namen.length) {
+          const k = ps.map((p) => knopen.get(p.id));
+          return k.every(Boolean) ? k : null;
+        }
+      }
       const paren = pins || standaard;
       const vanPin = new Map(paren.map(([nr, mp]) => [String(mp).toUpperCase(), nr]));
       const k = namen.map((n) => knoop(vanPin.get(n.toUpperCase())));

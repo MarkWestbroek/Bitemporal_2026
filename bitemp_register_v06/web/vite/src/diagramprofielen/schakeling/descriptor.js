@@ -613,6 +613,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.26.2 (13-12): de ingebouwde modellen (transistor, diode, led) volgen de naam van het pootje
+  // (B C E, A K) vóór het nummer: een hier getekend symbool nummert anders dan KiCad, waardoor
+  // collector en basis verwisseld en een led omgekeerd in de netlijst kwamen.
   // 1.26.1 (12-12): de multiplexer en de comparator schakelen met een gestuurde geleiding in plaats
   // van een SW-schakelaar (die stond in een AC-analyse niet aan); de netlijst krijgt een lek op
   // elke knoop (.options rshunt), zodat een open ingang het werkpunt niet breekt.
@@ -624,7 +627,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.26.1",
+  versie: "1.26.2",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
