@@ -8,6 +8,7 @@
 // (een poort op de rand, vlaggen op een veld) gaat er daarna als operatie bij.
 import { bronTekst } from "../lib/feiten.mjs";
 import { lagenVan } from "./code.mjs";
+import { routeTussenPackages } from "./opstelling.mjs";
 
 const UML = "puurUml05", CD = "componentDeployment05";
 const PER_DIAGRAM = 24; // hooguit zoveel klassen of componenten op één plaat (MAX_LEESBAAR is 30)
@@ -46,6 +47,46 @@ export async function zetBoomLijnen(project, profiel, titels, kies) {
   }
   if (Object.keys(zet).length) await project.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet, wis: [] }] }]);
   return Object.keys(zet).length;
+}
+
+/**
+ * Lijnen om blokken heen (13-12): voor de gekozen relaties op de genoemde diagrammen een haakse route die
+ * geen blok doorkruist (de router van het gegevensmodel, opstelling.mjs `routeTussenPackages`). Een blok
+ * dat een uiteinde bevat (een groep) is voor die lijn geen hindernis; randelementen (poorten) tellen niet.
+ * Een lijn die al een vorm heeft (een boom, of met de hand) blijft. `kies(relatie)` → true of false.
+ */
+const BANEN = [24, 48, 36, 60, 30, 54, 42, 66, 72];
+export async function zetRoutes(project, profiel, titels, kies) {
+  const proj = await project.lees();
+  const m = proj.profielen[profiel];
+  const zet = {};
+  let routes = 0;
+  for (const titel of titels) {
+    const d = Object.values(m?.diagrams || {}).find((x) => x.naam === titel);
+    if (!d) continue;
+    const rect = new Map();
+    for (const n of d.nodes) {
+      const e = m.elements[n.elementId];
+      if (!e || e.source || e.data?.randVan || !n.size) continue;
+      rect.set(n.elementId, { x: n.position.x, y: n.position.y, w: n.size.width, h: n.size.height });
+    }
+    const bevat = (a, b) => a !== b && a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+    const lijnen = { ...(d.lijnen || {}) };
+    let n = 0;
+    for (const e of Object.values(m.elements)) {
+      if (!e.source || !rect.has(e.source) || !rect.has(e.target) || e.source === e.target || lijnen[e.id] || !kies(e)) continue;
+      const ra = rect.get(e.source), rb = rect.get(e.target);
+      const blokken = new Map([...rect].filter(([, r]) => !bevat(r, ra) && !bevat(r, rb)));
+      // Elke lijn een eigen baan in de gangen (24..72 van de blokken), zodat lijnen niet samenvallen.
+      const route = routeTussenPackages(blokken, e.source, e.target, [], { GANG: BANEN[n % BANEN.length] });
+      if (!route) continue;
+      lijnen[e.id] = { vorm: "hoekig", knikken: route.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) };
+      n += 1;
+    }
+    if (n) { zet[d.id] = { ...d, lijnen }; routes += n; }
+  }
+  if (Object.keys(zet).length) await project.voegOpsToe([{ store: `model:${profiel}`, op: "patchDiagrammen", args: [{ zet, wis: [] }] }]);
+  return routes;
 }
 
 /** Past een naam op een patroon met * (`mb::*`)? */
@@ -348,8 +389,6 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
   }
   await project.plan(ouder, { uitleg: "Klassen uit de C++-code.", diagrammen, elementen, connectoren: connectoren.map(({ bronSleutel, doelSleutel, ...c }) => c), posities });
   await project.voegRelatiesToe(UML, tussen);
-  // Overerving als boom: ouder boven, één stam (modelleerstijl, regel 14).
-  await zetBoomLijnen(project, UML, [...maten.keys()], (e) => (e.elementType === "generalisatie" || e.elementType === "realisatie" ? "doel" : null));
   // operaties in hun eigen vak (een plan zet velden per element in één vak)
   const proj = await project.lees();
   const els = Object.values(proj.profielen[UML]?.elements || {});
@@ -364,6 +403,12 @@ async function bouwKlassen(project, feiten, cpp, herkend, { ouder, map }) {
   for (let i = 0; i < veldenBij.length; i += 40) await project.plan(`${ouder}/${map}`, { uitleg: "Operaties.", elementen: veldenBij.slice(i, i + 40) });
   await project.zetGegevens(UML, gegevens);
   for (const [titel, m] of maten) await project.zetMaten(UML, titel, m);
+  // Na de maten (de router heeft de echte blokken nodig):
+  // Overerving als boom: ouder boven, één stam (modelleerstijl, regel 14).
+  await zetBoomLijnen(project, UML, [...maten.keys()], (e) => (e.elementType === "generalisatie" || e.elementType === "realisatie" ? "doel" : null));
+  // De andere lijnen (associatie, compositie, ook overerving die geen boom werd) om de blokken heen.
+  await zetRoutes(project, UML, [...maten.keys()], () => true);
+
   // vlaggen op velden: zichtbaarheid, statisch, abstract (= 0), query (const)
   const na = await project.lees();
   const zet = {};
@@ -422,7 +467,7 @@ function eenhedenPlaat(feiten, repo, { map, elementen, connectoren, posities, ge
   const hoofd = (k) => k.split("/")[0];
   const telHoofd = Map.groupBy(eenheden, (e) => hoofd(e.sleutel));
   const volgorde = [...telHoofd.keys()].sort((a, b) => telHoofd.get(b).length - telHoofd.get(a).length);
-  const B = 230, H = 80, TX = 50, TY = 110, PER_RIJ = 7, RIJ_BREED = 2400, m = [];
+  const B = 230, H = 80, TX = 90, TY = 170, PER_RIJ = 7, RIJ_BREED = 2600, m = []; // ruim: banen voor de lijnen
   const maatGroep = (g) => { const n = groepen.get(g).length, k = Math.min(3, n); return { w: k * (B + 30) + 30, h: 70 + Math.ceil(n / k) * (H + 30) }; };
   const maat = (n) => (n.startsWith("groep:") ? maatGroep(n.slice(6)) : { w: B, h: H });
   let x0 = 40;
@@ -536,6 +581,7 @@ async function bouwComponenten(project, feiten, cpp, herkend, { ouder, map }, re
   await project.zetGegevens(CD, gegevens);
   for (const [titel, m] of maten) await project.zetMaten(CD, titel, m);
   if (eenhedenTeksten.length) await project.zetRelatieTeksten(CD, eenhedenTeksten);
+  await zetRoutes(project, CD, [`${repo.naam} — bouweenheden`], (e) => e.elementType === "gebruikt");
   // Geen boomstijl voor «use» (13-12 geprobeerd): gebruikers in dezelfde rij krijgen hun stam op dezelfde
   // hoogte, de stammen vallen samen en je ziet niet meer wie wat gebruikt. Overerving (één ouder) wel.
   await zetPoorten(project, poortOps);

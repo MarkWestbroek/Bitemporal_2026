@@ -415,5 +415,14 @@ Map 9 op app is bijgewerkt met `naar-project.mjs --bijwerken --opstelling <oud w
 plaats alleen op diagrammen die nog precies zo stonden als na het schrijven (alle 37; niemand had
 geschoven), 16 enums erbij, en vier relaties die nu een ander id hebben niet dubbel.
 
+**Lijnen om blokken heen (13-12):** `zetRoutes` legt voor de lijnen die geen boom zijn (associatie,
+compositie; «use» op de plaat met bouweenheden) een haakse route die geen blok doorkruist, met de router
+van het gegevensmodel (`opstelling.mjs` `routeTussenPackages`). Een blok dat een uiteinde bevat (de
+mi-groep) is voor die lijn geen hindernis. Elke lijn krijgt een eigen baan (24..72 van de blokken), zodat
+lijnen niet samenvallen; de plaat met bouweenheden kreeg daarvoor meer ruimte tussen de rijen. Een lijn met
+een vorm (boom, of met de hand) blijft. Op MusicBrain: 13 routes op de klassendiagrammen, 20 op de
+bouweenheden; map 9 op app bijgewerkt. Een fout onderweg: de router liep eerst vóór de maten van de blokken
+gezet waren en zag dus geen hindernissen.
+
 **Nog open:** op een plaat zonder overerving houdt het raster nog geen rekening met partners (UsbMidi staat
-niet naast MidiEffect); lijnen om blokken heen op de componentplaten.
+niet naast MidiEffect); de vier relaties die op app hun oude id houden, hebben nog geen route.
