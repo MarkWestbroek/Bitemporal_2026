@@ -81,3 +81,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   (`oscillator`), *VCA met een omhullende* (`vca`) en *Phaser met OTA's* (`phaser`) zijn met
   `voorbeeld-naar-server.mjs` toegevoegd onder *3 Opampschakelingen*, elk in een eigen map (sessie
   SIMSCH, op verzoek van Mark). Het project telt nu 30 diagrammen en ruim 2270 elementen.
+- **13-12-2026 — sequencer en phaser met JFET's.** *Sequencer met vier stappen* (`sequencer`, onder
+  *6 Digitale schakelingen*) en *Phaser met JFET's* (`phaser-jfet`, onder *2 Transistorschakelingen*)
+  toegevoegd met `voorbeeld-naar-server.mjs`. Met het eenmalige bijwerkscript zijn de oscillator
+  (R5 en C2 weg: 11 gewist) en de phaser (R55 en C52 weg uit de LFO: 6 gezet, 11 gewist)
+  bijgewerkt. Het project telt nu 32 diagrammen en 2824 elementen (sessie SIMSCH, op verzoek van
+  Mark).
