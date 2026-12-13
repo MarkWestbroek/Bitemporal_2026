@@ -138,8 +138,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   is, de naam van de variant uit `voorbeelden/symbolen.js` (`data.symboolVariant`: `elco`, `zener`,
   `pnp`, `ne555`, …). `symboolVoor` (plaats.js) neemt die variant; in KiCad heet het symbool dan
   `Omnium:sym_<variant>`. Daarmee kan zo'n onderdeel ook draaien en spiegelen. Alle voorbeelden
-  gaan zonder melding naar KiCad, behalve de buizenversterker: zijn blokken (subschakelingen)
-  gaan nog niet mee. Een voorbeeld dat al in een project staat, krijgt dit pas als het opnieuw
+  gaan zonder melding naar KiCad; de buizenversterker met zijn blokken als vier bestanden
+  (1.34.0, zie *Terug naar KiCad*). Een voorbeeld dat al in een project staat, krijgt dit pas als het opnieuw
   wordt neergezet.
 
   **Naar KiCad** (1.32.0, `kicad/simVelden.js`). Wat hier als model bij een onderdeel of zijn
@@ -409,7 +409,21 @@ kunnen en er aan beide kanten hetzelfde uitzien. Eerste stap (`kicad/naarKicad.j
   dan niet terug: de gedeelde pootjes blijven op de delen.
 - **Pootjesstijl**: `tekenSymbool` tekent bolletje (het pootje een eenheid korter), klok en
   IEEE-polariteit, voor een geïmporteerd onderdeel én een uit de bibliotheek.
-- Nog niet: een subschakeling naar KiCad.
+- **Blokken (1.34.0).** Een hier getekend diagram met subschakelingen gaat als meer bestanden
+  naar KiCad (`exporteerBlokkenKicad`; in de Studio dezelfde handeling *Exporteer diagram naar
+  KiCad*, die dan een zip geeft): het diagram als hoofdblad, de binnenkant van elk blok als eigen
+  bestand, ook de blokken daarbinnen. Het blok wordt een **bladsymbool** met zijn poorten als
+  pennen op de rand; binnen is de poort een **hiërarchisch label** met dezelfde naam. De
+  onderdelen binnen staan op het pad van hun blok; uuid's en `#PWR`-referenties zijn uniek over
+  de bladen. De controle aan het eind leest alle bladen terug en vergelijkt de netlijst over de
+  poorten heen. Getoetst met kicad-cli 10 op de buizenversterker: 18 van 18 netten gelijk.
+  - Nog niet: een blok toevoegen aan een schema dat uit KiCad kwam, en één binnenkant onder
+    twee blokken (KiCad wil dan per gebruik eigen namen; de export meldt het).
+- **Een symbool midden op een draad (1.34.0).** KiCad hangt een pen alleen aan een draadeinde.
+  Stond een aarde- of voedingssymbool, een label of een pootje midden op een doorgaande draad,
+  dan hing het in KiCad los. Binnen één blad viel dat niet op (de onderdelen zaten wel aan
+  elkaar), over bladen heen wel: de aarde van twee binnenkanten was niet dezelfde. De draad
+  wordt nu op die plek geknipt.
 
 Een hier getekend schema (chip, condensator, led, weerstand, transistor, opamp, aarde, voeding;
 gedraaid en gespiegeld) leest KiCad 10 met de juiste netlijst en de netnamen +5V en GND.
@@ -479,7 +493,7 @@ overgetrokken).
   een onderdeeldefinitie (1.8.0) komt het symbool uit de definitie, maar elk onderdeel draagt nog
   een eigen kopie van de tekening.
 - Een tweede tekenstijl (Amerikaans, of met de hand getekend), bussen, export naar SPICE.
-- Naar KiCad: een subschakeling (zie *Terug naar KiCad* hierboven).
+- Naar KiCad: een blok toevoegen aan een schema dat uit KiCad kwam (zie *Terug naar KiCad* hierboven).
 
 ## Tests
 

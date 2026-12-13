@@ -26,8 +26,12 @@
  * Een geïmporteerd onderdeel dat hier gedraaid of gespiegeld is (`data.kicadStand`,
  * draaiKicad.js) krijgt zijn nieuwe stand, met de tekstvelden meegedraaid.
  *
+ * Een hier getekend diagram met **blokken** (subschakelingen) gaat als meer bestanden
+ * (`exporteerBlokkenKicad`, 1.34.0): het blok als bladsymbool, zijn binnenkant als eigen bestand,
+ * de poort binnen als hiërarchisch label.
+ *
  * Wat nog niet kan (gemeld in de diagnostiek): een onderdeel zonder standaardsymbool (een chip
- * met een eigen aantal pootjes, een subschakeling).
+ * met een eigen aantal pootjes), en een blok toevoegen aan een schema dat uit KiCad kwam.
  *
  * Na het schrijven leest de export zijn eigen uitkomst terug en vergelijkt de netlijst met die
  * van het model; een verschil staat in de diagnostiek.
@@ -54,6 +58,13 @@ const stil = (dmm) => Math.abs(dmm) < 0.05 / SCHAAL;
 const gelijk = (a, b) => Math.abs(a - b) < 0.00005;
 const idVan = (n) => n?.nodeId ?? n?.elementId;
 const NETSOORTEN = new Set(["net", "aarde", "voeding"]);
+
+/** De bestandsnaam van een hier getekend diagram in KiCad. */
+const bestandsnaamVanDiagram = (d) => `${String(d?.naam || "schema").trim().replace(/[^\w.-]+/g, "_") || "schema"}.kicad_sch`;
+/** De soort van een poort in KiCad (omgekeerd aan SOORT_NL in naarCoreModel.js). */
+const SOORT_KICAD = { passief: "passive", ingang: "input", uitgang: "output", tweerichting: "bidirectional", driestanden: "tri_state" };
+/** De naam van een poort: op het bladsymbool en op het hiërarchische label binnen dezelfde. */
+const poortNaam = (pootje) => String(pootje?.naam || pootje?.data?.nummer || "");
 
 /** Een vaste, uuid-vormige sleutel uit een tekst: dezelfde export geeft hetzelfde bestand. */
 function vasteUuid(zaad) {
@@ -169,7 +180,12 @@ function stukkenEnKnooppunten(draden) {
     for (const [a, b] of samen) {
       const staand = gelijk(a[0], b[0]);
       const liggend = gelijk(a[1], b[1]);
-      const op = splitsingen
+      // Ook waar een draad van het model midden op dit stuk eindigt (een aarde- of voedingssymbool,
+      // een label of een pootje op een doorgaande draad): KiCad hangt een pen alleen aan een
+      // draadeinde, niet aan het midden van een draad (1.34.0).
+      const knippen = [...splitsingen];
+      for (const e of lijst.flat()) if (!knippen.some((q) => gelijk(q[0], e[0]) && gelijk(q[1], e[1]))) knippen.push(e);
+      const op = knippen
         .filter((p) => (staand ? gelijk(p[0], a[0]) && p[1] > Math.min(a[1], b[1]) + 0.0005 && p[1] < Math.max(a[1], b[1]) - 0.0005 : liggend ? gelijk(p[1], a[1]) && p[0] > Math.min(a[0], b[0]) + 0.0005 && p[0] < Math.max(a[0], b[0]) - 0.0005 : false))
         .sort((p, q) => (staand ? (p[1] - q[1]) * Math.sign(b[1] - a[1]) : (p[0] - q[0]) * Math.sign(b[0] - a[0])));
       const reeks = [a, ...op, b];
@@ -240,16 +256,19 @@ function zetPagina(lijst, pagina) {
  * Schrijf het blad van een diagram terug als KiCad-schema.
  * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} staat
  * @param {string} diagramId
+ * @param {{bestandsnaam?: string, project?: string, pad?: string, paginaVanBlok?: (blokId: string) => string, voedingVanaf?: number, zonderControle?: boolean}} [opties]
+ *   alleen voor een hier getekend schema met blokken (`exporteerBlokkenKicad`): de naam van dit
+ *   bestand, het project en het pad van dit blad in de hiërarchie, en de pagina van elk blok.
  * @returns {{bestandsnaam: string, tekst: string, gewijzigd: boolean, diagnostiek: {niveau: string, tekst: string}[]}}
  */
-export function exporteerKicad(staat, diagramId) {
+export function exporteerKicad(staat, diagramId, opties = {}) {
   const { elements, diagrams } = staat;
   const d = diagrams?.[diagramId];
   if (!d) throw new Error("Geen diagram om te exporteren.");
   const bron = bronVanDiagram(elements, diagramId);
   /** @type {{niveau: string, tekst: string}[]} */
   const diagnostiek = [];
-  const bestandsnaam = bron ? bron.naam : `${String(d.naam || "schema").trim().replace(/[^\w.-]+/g, "_") || "schema"}.kicad_sch`;
+  const bestandsnaam = bron ? bron.naam : opties.bestandsnaam || bestandsnaamVanDiagram(d);
   const { bladNr = 0, hoofdbestand = bestandsnaam, inhoud = "" } = bron?.data || {};
   // Het voorvoegsel van de element-id's van dit schema. Uit het id van het bronbestand, niet uit
   // zijn gegevens: een schema dat als kopie naast zichzelf is geïmporteerd heeft hernoemde id's.
@@ -434,8 +453,8 @@ export function exporteerKicad(staat, diagramId) {
   /** @type {any[]} */
   const erbijSymbolen = [];
   const eersteInstantie = takkenRuw(boom, "symbol").map((sy) => takkenRuw(takRuw(sy, "instances"), "project")[0]).find(Boolean);
-  const project = eersteInstantie ? str(eersteInstantie[1]) : hoofdbestand.replace(/\.kicad_sch$/i, "");
-  const pad = eersteInstantie && takRuw(eersteInstantie, "path") ? str(/** @type {any[]} */ (takRuw(eersteInstantie, "path"))[1]) : `/${str(takRuw(boom, "uuid")?.[1])}`;
+  const project = eersteInstantie ? str(eersteInstantie[1]) : opties.project || hoofdbestand.replace(/\.kicad_sch$/i, "");
+  const pad = eersteInstantie && takRuw(eersteInstantie, "path") ? str(/** @type {any[]} */ (takRuw(eersteInstantie, "path"))[1]) : opties.pad || `/${str(takRuw(boom, "uuid")?.[1])}`;
   const bibliotheek = () => {
     let lib = takRuw(boom, "lib_symbols");
     if (!lib) {
@@ -450,17 +469,61 @@ export function exporteerKicad(staat, diagramId) {
     if (!takkenRuw(lib, "symbol").some((sy) => str(sy[1]) === id)) lib.push(maak());
   };
   const rond = (v) => Number(getalRuw(v));
+  // Een voorkomen van een net heeft een id per diagram; binnen een hiërarchie maakt het diagram het uniek over de bladen.
+  const bladZaad = opties.pad ? `${diagramId}|` : "";
   const kanNiet = [];
+  const blokkenNiet = [];
   const meerdelig = [];
   /** Delen zonder IEEE-vorm in een behuizing in IEEE-vorm, en het eerste geplaatste IEEE-deel per behuizing. */
   const zonderIeee = [];
   /** @type {Map<string, {x: number, y: number, hoek: number, spiegel: string|null, kicadSymbool: string}>} */
   const ieeeGeplaatst = new Map();
-  let voedingNr = 900;
+  // Binnen een hiërarchie telt elk blad vanaf een eigen getal: een referentie is in KiCad uniek over alle bladen.
+  let voedingNr = opties.voedingVanaf || 900;
   for (const node of nieuw) {
     const el = elements[node.elementId];
     if (!el) continue;
     const pootjes = Object.values(elements).filter((e) => e?.elementType === "pootje" && e.data?.randVan === el.id);
+    if (el.elementType === "subschakeling") {
+      // Een blok: in KiCad een bladsymbool, met zijn poorten als pennen op de rand. De binnenkant
+      // is een eigen bestand (`exporteerBlokkenKicad` schrijft dat erbij).
+      const binnen = diagrams[el.data?.gedragDiagramId];
+      if (bron || !binnen) {
+        blokkenNiet.push(el.naam || "blok");
+        continue;
+      }
+      const [x, y] = opBlad(node.position || { x: 0, y: 0 }).map(rond);
+      const [w, h] = [rond(mm(node.size?.width || 80)), rond(mm(node.size?.height || 40))];
+      const pennen = [];
+      for (const pt of pootjes) {
+        const plekPen = d.nodes.find((n) => n.elementId === pt.id);
+        if (!plekPen) continue;
+        const [px, py] = opBlad(/** @type {any} */ (middenVan(d, elements, plekPen))).map(rond);
+        nieuwVast.push([px, py]);
+        // De kant van het blok waar de pen het dichtst bij ligt: daar wijst hij naar buiten.
+        const afstanden = [[180, Math.abs(px - x)], [0, Math.abs(px - (x + w))], [90, Math.abs(py - y)], [270, Math.abs(py - (y + h))]];
+        const hoek = afstanden.sort((a, b) => a[1] - b[1])[0][0];
+        pennen.push(["pin", T(poortNaam(pt)), SOORT_KICAD[pt.data?.soort] || "passive", ["at", getalRuw(px), getalRuw(py), String(hoek)], ["uuid", T(vasteUuid(`bladpen:${pt.id}`))], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", hoek === 0 ? "right" : "left"]]]);
+      }
+      const veld = (naam, tekst, vy, uitlijning) => ["property", T(naam), T(tekst), ["at", getalRuw(x), getalRuw(vy), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", uitlijning]]];
+      erbijSymbolen.push([
+        "sheet",
+        ["at", getalRuw(x), getalRuw(y)],
+        ["size", getalRuw(w), getalRuw(h)],
+        ["exclude_from_sim", "no"],
+        ["in_bom", "yes"],
+        ["on_board", "yes"],
+        ["dnp", "no"],
+        ["stroke", ["width", "0.1524"], ["type", "solid"]],
+        ["fill", ["color", "0", "0", "0", "0.0000"]],
+        ["uuid", T(vasteUuid(`blok:${el.id}`))],
+        veld("Sheetname", el.naam || "blok", rond(y - 0.7), "bottom"),
+        veld("Sheetfile", bestandsnaamVanDiagram(binnen), rond(y + h + 0.6), "top"),
+        ...pennen,
+        ["instances", ["project", T(project), ["path", T(pad), ["page", T(opties.paginaVanBlok?.(el.id) || "2")]]]],
+      ]);
+      continue;
+    }
     if (pootjes.length) {
       // Het symbool: uit de onderdeeldefinitie als het onderdeel die heeft (bibliotheek/), anders
       // het standaardsymbool van zijn soort. Een definitie uit KiCad geeft het echte symbool mee.
@@ -531,12 +594,12 @@ export function exporteerKicad(staat, diagramId) {
       zorgVoorSymbool(bibliotheekId(el.elementType), () => voedingSymbool(el.elementType));
       const referentie = `#PWR0${voedingNr++}`;
       const waarde = el.naam || (el.elementType === "aarde" ? "GND" : "VCC");
-      erbijSymbolen.push(geplaatstSymbool({ libId: bibliotheekId(el.elementType), x, y, uuid: vasteUuid(`sym:${idVan(node)}`), referentie, waarde, velden: [{ naam: "Value", x, y: y + (el.elementType === "aarde" ? 3.81 : -3.81) }], pennen: ["1"], project, pad, pinUuid: (nr) => vasteUuid(`pin:${idVan(node)}:${nr}`), voeding: true }));
+      erbijSymbolen.push(geplaatstSymbool({ libId: bibliotheekId(el.elementType), x, y, uuid: vasteUuid(`${bladZaad}sym:${idVan(node)}`), referentie, waarde, velden: [{ naam: "Value", x, y: y + (el.elementType === "aarde" ? 3.81 : -3.81) }], pennen: ["1"], project, pad, pinUuid: (nr) => vasteUuid(`${bladZaad}pin:${idVan(node)}:${nr}`), voeding: true }));
     } else if (el.elementType === "net" && el.naam) {
       // Een net met een naam: op elk voorkomen een label, zodat KiCad de naam en het verband kent.
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);
-      erbijSymbolen.push(["label", T(el.naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${idVan(node)}`))]]);
+      erbijSymbolen.push(["label", T(el.naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`${bladZaad}label:${idVan(node)}`))]]);
     }
   }
   // De draden van een deel zonder IEEE-vorm: een label op de plek van zijn pootje (waar de draad
@@ -566,6 +629,22 @@ export function exporteerKicad(staat, diagramId) {
       for (const [x, y] of [doel, bij]) erbijSymbolen.push(["label", T(naam), ["at", getalRuw(x), getalRuw(y), "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", "left", "bottom"]], ["uuid", T(vasteUuid(`label:${p.id}:${x},${y}`))]]);
     }
   }
+  // De poorten van een blok, hier aan de binnenkant: in KiCad een hiërarchisch label met de naam
+  // van de pen op het bladsymbool.
+  for (const node of d.nodes) {
+    const pt = elements[node.elementId];
+    const blok = pt?.elementType === "pootje" ? elements[pt.data?.randVan] : null;
+    if (bron || blok?.elementType !== "subschakeling" || d.nodes.some((n) => n.elementId === blok.id)) continue;
+    const [x, y] = opBlad(/** @type {any} */ (middenVan(d, elements, node))).map(rond);
+    nieuwVast.push([x, y]);
+    // De tekst wijst van de draad af: staat de draad rechts, dan staat de naam links.
+    const draad = dradenVan(d, elements).find((x) => elements[x.id]?.source === pt.id);
+    const [m, q] = [middenVan(d, elements, node), draad?.punten[1]];
+    const [dx, dy] = q && m ? [q.x - m.x, q.y - m.y] : [1, 0];
+    const hoek = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 0 : 180) : dy < 0 ? 270 : 90;
+    erbijSymbolen.push(["hierarchical_label", T(poortNaam(pt)), ["shape", SOORT_KICAD[pt.data?.soort] || "passive"], ["at", getalRuw(x), getalRuw(y), String(hoek)], ["effects", ["font", ["size", "1.27", "1.27"]], ["justify", hoek === 0 || hoek === 90 ? "left" : "right"]], ["uuid", T(vasteUuid(`poort:${diagramId}:${pt.id}`))]]);
+  }
+  if (blokkenNiet.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export: ${blokkenNiet.join(", ")}. Een blok gaat alleen mee uit een hier getekend schema, en als het een binnenkant heeft.` });
   if (meerdelig.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export: een deel van een onderdeel uit meer delen zonder behuizing: ${meerdelig.join(", ")}.` });
   if (kanNiet.length) diagnostiek.push({ niveau: "waarschuwing", tekst: `Niet in de export, omdat er geen standaardsymbool bij hoort: ${kanNiet.join(", ")}.` });
   if (erbijSymbolen.length) {
@@ -653,7 +732,7 @@ export function exporteerKicad(staat, diagramId) {
   const tekst = gewijzigd ? schrijfRuw(boom) : inhoud;
 
   // ── Controle: de eigen uitkomst teruglezen en de netlijst vergelijken ──
-  if (gewijzigd && bronnen.length <= 1) {
+  if (gewijzigd && bronnen.length <= 1 && !opties.zonderControle) {
     try {
       const terug = kicadNaarCoreModel(leesKicad(tekst, { bestandsnaam: hoofdbestand }), pre ? { prefix: pre } : {});
       const leden = (els) => netlijstVan(els).map((x) => [...x.leden].sort().join(" ")).filter((x) => x.includes(" ")).sort();
@@ -725,4 +804,79 @@ export function exporteerSchemaKicad(staat, schemaId) {
   }
   const naam = String(schema.data?.hoofdbestand || schema.naam || "schema").replace(/\.kicad_sch$/i, "").replace(/[^\w.-]+/g, "_");
   return { naam, bestanden, gewijzigd, diagnostiek };
+}
+
+/** De blokken met een binnenkant op een diagram: `[blok, diagram van de binnenkant]`. */
+function blokkenOp(staat, diagramId) {
+  const d = staat.diagrams?.[diagramId];
+  return (d?.nodes || [])
+    .map((n) => staat.elements[n.elementId])
+    .filter((e) => e?.elementType === "subschakeling" && staat.diagrams[e.data?.gedragDiagramId])
+    .map((e) => /** @type {[any, any]} */ ([e, staat.diagrams[e.data.gedragDiagramId]]));
+}
+
+/** Heeft dit hier getekende diagram blokken met een binnenkant? Dan gaat het als meer bestanden naar KiCad. */
+export function heeftBlokken(staat, diagramId) {
+  return !bronVanDiagram(staat.elements, diagramId) && blokkenOp(staat, diagramId).length > 0;
+}
+
+/**
+ * Een hier getekend schema met blokken naar KiCad: het diagram als hoofdblad en de binnenkant van
+ * elk blok als eigen bestand, ook de blokken daarbinnen. Een blok wordt een bladsymbool, zijn
+ * poort binnen een hiërarchisch label. Aan het eind leest de export het geheel terug en
+ * vergelijkt de netlijst met die van het model, over alle bladen heen.
+ * @param {{elements: Record<string, any>, diagrams: Record<string, any>}} staat
+ * @param {string} diagramId
+ * @returns {{naam: string, bestanden: {naam: string, tekst: string}[], gewijzigd: string[], diagnostiek: {niveau: string, tekst: string}[]}}
+ */
+export function exporteerBlokkenKicad(staat, diagramId) {
+  const wortel = staat.diagrams?.[diagramId];
+  if (!wortel) throw new Error("Geen diagram om te exporteren.");
+  const hoofdnaam = bestandsnaamVanDiagram(wortel);
+  const project = hoofdnaam.replace(/\.kicad_sch$/i, "");
+  /** @type {{niveau: string, tekst: string}[]} */
+  const diagnostiek = [];
+  // Eerst de boom: elk blad één keer, met zijn pad en zijn pagina.
+  /** @type {{id: string, pad: string}[]} */
+  const bladen = [{ id: diagramId, pad: `/${vasteUuid(`blad:${diagramId}`)}` }];
+  const pagina = new Map();
+  for (let i = 0; i < bladen.length; i++) {
+    for (const [blok, binnen] of blokkenOp(staat, bladen[i].id)) {
+      if (bladen.some((b) => b.id === binnen.id)) {
+        diagnostiek.push({ niveau: "waarschuwing", tekst: `${blok.naam}: de binnenkant "${binnen.naam}" hangt al onder een ander blok; in KiCad staat ze één keer, de onderdelen krijgen daar geen eigen namen per blok.` });
+        continue;
+      }
+      bladen.push({ id: binnen.id, pad: `${bladen[i].pad}/${vasteUuid(`blok:${blok.id}`)}` });
+      pagina.set(blok.id, String(bladen.length));
+    }
+  }
+  /** @type {{naam: string, tekst: string}[]} */
+  const bestanden = [];
+  bladen.forEach((b, i) => {
+    const d = staat.diagrams[b.id];
+    let naam = i === 0 ? hoofdnaam : bestandsnaamVanDiagram(d);
+    if (bestanden.some((x) => x.naam === naam)) diagnostiek.push({ niveau: "fout", tekst: `Twee bladen heten in KiCad "${naam}": geef de diagrammen een eigen naam.` });
+    const uit = exporteerKicad(staat, b.id, { bestandsnaam: naam, project, pad: b.pad, paginaVanBlok: (id) => pagina.get(id) || "", voedingVanaf: 900 + 1000 * i, zonderControle: true });
+    for (const x of uit.diagnostiek) diagnostiek.push({ niveau: x.niveau, tekst: `${d.naam || naam}: ${x.tekst}` });
+    bestanden.push({ naam, tekst: uit.tekst });
+    for (const bij of /** @type {any} */ (uit).bijlagen || []) if (!bestanden.some((x) => x.naam === bij.naam)) bestanden.push(bij);
+  });
+  // ── Controle over alle bladen: teruglezen en de netlijst vergelijken ──
+  try {
+    const perNaam = new Map(bestanden.map((b) => [b.naam, b.tekst]));
+    const terug = kicadNaarCoreModel(leesKicad(bestanden[0].tekst, { bestandsnaam: hoofdnaam, leesBlad: (n) => perNaam.get(n) ?? null }));
+    const leden = (els) => netlijstVan(els).map((x) => [...x.leden].sort().join(" ")).filter((x) => x.includes(" ")).sort();
+    const opBladIds = new Set(bladen.flatMap((b) => staat.diagrams[b.id].nodes.map((n) => n.elementId)));
+    const els = staat.elements;
+    const hier = Object.fromEntries(
+      Object.entries(els).filter(([id, e]) => (e?.elementType === "draad" ? opBladIds.has(e.source) : e?.elementType === "pootje" ? opBladIds.has(id) || opBladIds.has(e.data?.randVan) : opBladIds.has(id) || NETSOORTEN.has(e?.elementType))),
+    );
+    const [a, b] = [leden(terug.elements), leden(hier)];
+    const weg = b.filter((x) => !a.includes(x));
+    const extra = a.filter((x) => !b.includes(x));
+    if (weg.length || extra.length) diagnostiek.push({ niveau: "fout", tekst: `De netlijst van de export wijkt af van het model. In het model maar niet in de export: ${weg.join(" | ") || "–"}. In de export maar niet in het model: ${extra.join(" | ") || "–"}.` });
+  } catch (e) {
+    diagnostiek.push({ niveau: "fout", tekst: `De export is niet terug te lezen: ${/** @type {any} */ (e)?.message || e}` });
+  }
+  return { naam: project, bestanden, gewijzigd: bestanden.map((b) => b.naam), diagnostiek };
 }

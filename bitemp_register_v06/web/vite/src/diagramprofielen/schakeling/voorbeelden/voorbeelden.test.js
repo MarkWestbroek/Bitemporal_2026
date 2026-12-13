@@ -158,8 +158,9 @@ test("elk voorbeeld gaat naar KiCad: stand en symboolvariant staan op het onderd
   const { exporteerKicad } = await import("../kicad/naarKicad.js");
   for (const v of VOORBEELDEN) {
     const uit = exporteerKicad({ elements: v.elements, diagrams: { [v.diagram.id]: v.diagram } }, v.diagram.id);
-    // De buizenversterker bestaat uit blokken met een binnenkant op een ander diagram: die gaan
-    // (nog) niet mee. Al het andere zonder één melding, dus ook met dezelfde netlijst als het model.
+    // De buizenversterker bestaat uit blokken met een binnenkant op een ander diagram: zonder die
+    // diagrammen erbij gaan de blokken niet mee (met: zie de test hieronder). Al het andere zonder
+    // één melding, dus ook met dezelfde netlijst als het model.
     if (v.id === "buizenversterker") assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), /Voorversterker, Eindtrap, Voeding/);
     else assert.deepEqual(uit.diagnostiek, [], `${v.id}: ${JSON.stringify(uit.diagnostiek)}`);
   }
@@ -172,4 +173,44 @@ test("elk voorbeeld gaat naar KiCad: stand en symboolvariant staan op het onderd
   assert.ok((tekst("transistorversterker").match(/\(junction/g) || []).length >= 1);
   const c3 = vb("transistorversterker").elements["vb:transistorversterker:C3"];
   assert.deepEqual([c3.data.stand, c3.data.symboolVariant], [{ rot: 90, spiegel: false }, "elco"]);
+});
+
+test("blokken gaan naar KiCad: een bladsymbool per blok, de binnenkant als eigen bestand (1.34.0)", async () => {
+  const { exporteerBlokkenKicad, heeftBlokken } = await import("../kicad/naarKicad.js");
+  const { leesKicad } = await import("../kicad/leesKicad.js");
+  const m = voorbeeldModel();
+  const id = vb("buizenversterker").diagram.id;
+  assert.equal(heeftBlokken(m, id), true);
+  assert.equal(heeftBlokken(m, vb("triodetrap").diagram.id), false);
+  const uit = exporteerBlokkenKicad(m, id);
+  // Geen melding: ook de netlijst over alle bladen heen is die van het model.
+  assert.deepEqual(uit.diagnostiek, []);
+  assert.equal(uit.bestanden.length, 4);
+  const [hoofd, voor] = uit.bestanden;
+  assert.equal((hoofd.tekst.match(/\(sheet\b/g) || []).length, 3);
+  assert.match(hoofd.tekst, /"Sheetfile" "Voorversterker_binnenkant_\.kicad_sch"/);
+  assert.match(hoofd.tekst, /\(pin "UIT" passive/);
+  // Binnen is de poort een hiërarchisch label met dezelfde naam.
+  assert.match(voor.tekst, /\(hierarchical_label "IN"/);
+  assert.match(voor.tekst, /\(hierarchical_label "UIT"/);
+  // De onderdelen binnen staan op het pad van hun blok, en geen uuid of referentie komt twee keer voor.
+  const pad = /\(path "(\/[0-9a-f-]+\/[0-9a-f-]+)"/.exec(voor.tekst)?.[1];
+  assert.ok(pad && pad.startsWith(`/${/\(uuid "([^"]+)"/.exec(hoofd.tekst)?.[1]}/`));
+  const alle = (re) => uit.bestanden.flatMap((b) => b.tekst.match(re) || []);
+  for (const re of [/\(uuid "[^"]+"\)/g, /\(reference "[^"]+"\)/g]) assert.equal(new Set(alle(re)).size, alle(re).length);
+  // Terug te lezen als één schema met vier bladen.
+  const perNaam = new Map(uit.bestanden.map((b) => [b.naam, b.tekst]));
+  const terug = leesKicad(hoofd.tekst, { bestandsnaam: hoofd.naam, leesBlad: (n) => perNaam.get(n) ?? null });
+  assert.equal(terug.bladen.length, 4);
+});
+
+test("een aardesymbool midden op een draad krijgt een draadeinde: KiCad hangt een pen niet aan het midden (1.34.0)", async () => {
+  const { exporteerKicad } = await import("../kicad/naarKicad.js");
+  const v = vb("triodetrap");
+  const tekst = exporteerKicad({ elements: v.elements, diagrams: { [v.diagram.id]: v.diagram } }, v.diagram.id).tekst;
+  // Het aardesymbool staat op een doorgaande draad: op zijn plek eindigt nu een draadstuk.
+  const aarde = /\(lib_id "Omnium:aarde"\)\s*\(at ([\d.]+) ([\d.]+)/.exec(tekst);
+  assert.ok(aarde);
+  const einden = [...tekst.matchAll(/\(pts \(xy ([\d.]+) ([\d.]+)\) \(xy ([\d.]+) ([\d.]+)\)/g)].flatMap((x) => [`${x[1]},${x[2]}`, `${x[3]},${x[4]}`]);
+  assert.ok(einden.includes(`${aarde[1]},${aarde[2]}`));
 });

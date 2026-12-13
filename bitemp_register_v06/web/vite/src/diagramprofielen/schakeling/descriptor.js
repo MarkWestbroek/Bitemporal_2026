@@ -633,6 +633,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.34.0 (13-12): blokken naar KiCad (kicad/naarKicad.js, `exporteerBlokkenKicad`). Een hier
+  // getekend diagram met subschakelingen gaat als hoofdblad met de binnenkant van elk blok als
+  // eigen bestand: het blok als bladsymbool, de poort binnen als hiërarchisch label. Hersteld: een
+  // aarde- of voedingssymbool midden op een draad hing in KiCad los; de draad wordt daar geknipt.
   // 1.33.0 (13-12): grenswaarden (grenswaarden.js). De onderdeeldefinitie krijgt een compartiment
   // `grenswaarden` (veldtype `grenswaarde`): wat het onderdeel hooguit verdraagt, uit de datasheet
   // (VEBO 6 V van E naar B, IC 100 mA door C). `naarSpice` geeft ze terug als `grenzen`, in knopen
@@ -677,7 +681,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.33.0",
+  versie: "1.34.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
