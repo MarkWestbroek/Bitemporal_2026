@@ -277,6 +277,20 @@ een optionele relatie **deel van** naar een overkoepelende run (§2.1). Een reru
 deelrun onder dezelfde ouder; de Studio toont per deel de geldige deelrun, en de afgevoerde
 in de geschiedenis.
 
+**Proef tegen een echte api (13-12).** BACKEND zette een wegwerp-api op (eigen database en
+MinIO, het beleid "Simulatie volgt het project" aan). Vanuit de Studio twee runs van het
+dimmervoorbeeld bewaard als beheerder: de bestanden en de registratie kwamen goed aan, en bij de
+tweede run werd het schema op zijn hash herkend en niet opnieuw geüpload. Twee bevindingen:
+
+- Het beleid telt alleen projecten die **op de server** bestaan, ook voor een beheerder bij het
+  lezen. Een run bij een lokaal project-id is dus wel te schrijven maar door niemand terug te
+  lezen. De knop bewaart daarom alleen nog bij een project op de server
+  (`werkprojectIdOpServer` in `studio/projectContext.js`).
+- Een filter op project gaf 403 als de gebruiker geen enkel leesproject had; dat hoort een lege
+  lijst te zijn. BACKEND herstelt dat (branch `fix/filter-zonder-leesprojecten`).
+
+GraphQL staat op `/graphql/query`; de lijst van één run heet `simulatie_run_verlopen` (meervoud).
+
 ## 3. Bestanden: aansluiten op wat er is
 
 Het register kan al bestanden aan (`handlers/bestanden_handlers.go`, domein `ide-bestanden`):
