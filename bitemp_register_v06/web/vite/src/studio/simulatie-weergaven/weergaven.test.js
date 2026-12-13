@@ -97,3 +97,7 @@ test("taper: lin, log en exp heen en terug", () => {
   assert.equal(sleepwegPx(lin), 120);
   assert.equal(draaiStap(170, -170), 20);
 });
+
+test("een dubbele potmeter krijgt één draaiknop, zoals een potmeter", () => {
+  assert.equal(standaardWeergave({ elementType: "dubbelepotmeter", naam: "P1", data: {} })?.soort, "knob");
+});
