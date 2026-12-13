@@ -72,8 +72,10 @@ export function standaardWeergave(element) {
     case "schakelaar":
       return { soort: "toggle", label, aanTekst: "dicht", uitTekst: "open" };
     case "potmeter":
+    case "dubbelepotmeter":
       // De knop zet de stand van de loper (0..1); het verloop van de weerstand zelf zit in het
-      // simulatiemodel van de potmeter, niet in de knop.
+      // simulatiemodel van de potmeter, niet in de knop. Een dubbele potmeter (Schakeling 1.35.0)
+      // heeft één knop voor beide helften.
       return { soort: "knob", min: 0, max: 1, taper: "lin", label };
     default:
       return null;

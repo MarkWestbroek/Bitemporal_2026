@@ -274,6 +274,15 @@ SYMBOLEN.ota = icSymbool("ic", {
   breedte: 6,
 });
 
+// De comparator LM311 (DIP-8): het profiel kent zijn gedrag (chipmodellen.js), op de namen van de pootjes.
+SYMBOLEN.lm311 = icSymbool("ic", {
+  links: [["IN+", "2"], ["IN-", "3"]],
+  rechts: [null, ["OUT", "7"]],
+  boven: [["V+", "8"]],
+  onder: [["GND", "1"], ["V-", "4"]],
+  breedte: 6,
+});
+
 SYMBOLEN.attiny85 = icSymbool("ic", {
   links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
   rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],

@@ -686,6 +686,21 @@ function bouwFuzz() {
   });
 }
 
+/** Het eenvoudige OTA-model (de helft van een LM13700) dat het MS-20-filter en de VCA delen. */
+const OTA13700_MODEL = [
+  "* OTA als de helft van een LM13700, vereenvoudigd (Omnium): uitgangsstroom = Iabc * tanh(Vin / 2VT).",
+  "* IABC is een stroomingang 1,2 V boven V-; ingangen 1 Meg naar aarde; geen buffer, geen linearisatiediodes.",
+  ".subckt OTA13700 inp inn iabc vm out",
+  "Vq iabc ib 0",
+  "Vb ib vm DC 1.2",
+  "Bo 0 out I = max(0, I(Vq))*tanh(V(inp,inn)/0.0517)",
+  "Rip inp 0 1Meg",
+  "Rin inn 0 1Meg",
+  "Ro out 0 100Meg",
+  ".ends OTA13700",
+].join("\n");
+const OTA13700_UITLEG = "Operationele transconductantieversterker (de helft van een LM13700), eenvoudig gedragsmodel.";
+
 /**
  * Het filter van de Korg MS-20 (tweede versie, met OTA's): twee OTA-integrators in een
  * Sallen-Key-achtige opstelling, elk met een buffer, en een resonantieversterker met drie paar
@@ -772,23 +787,7 @@ function bouwMs20() {
     v.elements[did] = { id: did, naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving, sim: { device, name: naam }, simModel: model } };
     return did;
   };
-  const ota = def(
-    "OTA13700",
-    [
-      "* OTA als de helft van een LM13700, vereenvoudigd (Omnium): uitgangsstroom = Iabc * tanh(Vin / 2VT).",
-      "* IABC is een stroomingang 1,2 V boven V-; ingangen 1 Meg naar aarde; geen buffer, geen linearisatiediodes.",
-      ".subckt OTA13700 inp inn iabc vm out",
-      "Vq iabc ib 0",
-      "Vb ib vm DC 1.2",
-      "Bo 0 out I = max(0, I(Vq))*tanh(V(inp,inn)/0.0517)",
-      "Rip inp 0 1Meg",
-      "Rin inn 0 1Meg",
-      "Ro out 0 100Meg",
-      ".ends OTA13700",
-    ].join("\n"),
-    "SUBCKT",
-    "Operationele transconductantieversterker (de helft van een LM13700), eenvoudig gedragsmodel."
-  );
+  const ota = def("OTA13700", OTA13700_MODEL, "SUBCKT", OTA13700_UITLEG);
   v.elements[`${pre}:U1`].data.definitie = ota;
   v.elements[`${pre}:U2`].data.definitie = ota;
   const d4148 = def("D1N4148", ".model D1N4148 D(IS=2.52n N=1.752 RS=0.568)", "D", "Signaaldiode 1N4148.");
@@ -798,10 +797,12 @@ function bouwMs20() {
 
 /**
  * Een laagdoorlaatfilter van 12 dB per octaaf met één opamp (Sallen-Key, gelijke onderdelen): om
- * te horen hoe het verschilt van de 24 dB van de SSI2140. De afsnijfrequentie hangt van R1 + P1
- * én R2 + P2 af; het profiel kent nog geen dubbele potmeter, dus het zijn twee knoppen (zet ze
- * gelijk). P3 zet de versterking K = 1 + P3/R4 en daarmee de resonantie, Q = 1 / (3 − K): van 0,5
- * tot ongeveer 5,5. Een hogere Q laat de ideale opamp (zonder voedingsgrenzen) niet toe.
+ * te horen hoe het verschilt van de 24 dB van de SSI2140. De afsnijfrequentie hangt van R1 + P1A
+ * én R2 + P1B af: P1 is een dubbele potmeter (Schakeling 1.35.0), dus één knop. Elke helft is een
+ * regelbare weerstand (loper aan het buitenste pootje van die helft): rechtsom is minder
+ * weerstand, een hogere frequentie. P2 zet de versterking K = 1 + P2/R4 en daarmee de resonantie,
+ * Q = 1 / (3 − K): van 0,5 tot ongeveer 5,5. Een hogere Q laat de ideale opamp (zonder
+ * voedingsgrenzen) niet toe.
  */
 function bouwSallenKey() {
   const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
@@ -810,32 +811,271 @@ function bouwSallenKey() {
     naam: "Laagdoorlaatfilter 12 dB (Sallen-Key)",
     rubriek: "Opampschakelingen",
     beschrijving:
-      "Twee polen, 12 dB per octaaf, met één opamp. P1 en P2 zetten samen de afsnijfrequentie (zet ze gelijk: van ongeveer 150 Hz tot 3,4 kHz), P3 de resonantie. Zet een toon op IN en luister naar UIT; vergelijk met het filter met de SSI2140 (24 dB).",
+      "Twee polen, 12 dB per octaaf, met één opamp. P1 (een dubbele potmeter) zet de afsnijfrequentie, van ongeveer 150 Hz tot 3,4 kHz; P2 de resonantie. Zet een toon op IN en luister naar UIT; vergelijk met het filter met de SSI2140 (24 dB).",
     onderdelen: [
       ["IN", "aansluiting", "", 2, 18],
-      ["R1", "weerstand", "4.7k", 8, 18],
-      ["P1", "potmeter", "100k", 16, 18],
-      ["R2", "weerstand", "4.7k", 26, 18],
-      ["P2", "potmeter", "100k", 34, 18],
-      ["C1", "condensator", "10n", 22, 13, { rot: 90 }],
-      ["C2", "condensator", "10n", 40, 23, { rot: 90 }],
-      ["A1", "opamp", "", 47, 16],
-      ["UIT", "aansluiting", "", 62, 16, { rot: 180 }],
-      ["P3", "potmeter", "20k", 52, 28],
-      ["R4", "weerstand", "11k", 46, 33, { rot: 90 }],
+      ["R1", "weerstand", "4.7k", 9, 18],
+      ["P1", "dubbelepotmeter", "100k", 24, 18],
+      ["R2", "weerstand", "4.7k", 37, 18],
+      ["C1", "condensator", "10n", 24, 23, { rot: 90 }],
+      ["C2", "condensator", "10n", 43, 23, { rot: 90 }],
+      ["A1", "opamp", "", 50, 16],
+      ["UIT", "aansluiting", "", 64, 16, { rot: 180 }],
+      ["P2", "potmeter", "20k", 55, 28],
+      ["R4", "weerstand", "11k", 49, 33, { rot: 90 }],
     ],
     netten: [
       net("", [5, 18], "IN.1", "R1.1"),
-      net("", [12, 18], "R1.2", "P1.1", ["P1.loper", [16, 14], [12, 14]]),
-      net("", [22, 18], "P1.2", "R2.1", "C1.2"),
-      net("", [30, 18], "R2.2", "P2.1", ["P2.loper", [34, 14], [30, 14]]),
-      net("", [40, 18], "P2.2", "C2.1", "A1.+"),
-      lab("UIT", [[56, 16], "A1.uit", "UIT.1", ["C1.1", [22, 8], [56, 8]]], [[58, 28], "P3.2", ["P3.loper", [52, 24], [58, 24]]]),
-      lab("FB", [[41, 14], "A1.−"], [[46, 28], "P3.1", "R4.1"]),
+      net("", [14, 18], "R1.2", "P1.A1", ["P1.A-loper", [19, 14], [14, 14]]),
+      net("", [24, 18], "P1.A2", "P1.B1", "C1.1", ["P1.B-loper", [29, 14], [24, 14]]),
+      net("", [33, 18], "P1.B2", "R2.1"),
+      net("", [43, 18], "R2.2", "C2.1", "A1.+"),
+      lab("UIT", [[58, 16], "A1.uit", "UIT.1"], [[24, 28], "C1.2"], [[61, 28], "P2.2", ["P2.loper", [55, 24], [61, 24]]]),
+      lab("FB", [[44, 14], "A1.−"], [[49, 28], "P2.1", "R4.1"]),
       aarde("C2.2", "R4.2"),
     ],
-    notities: [[2, 26, 30, "P1 en P2 = afsnijfrequentie (zet ze gelijk), P3 = resonantie."]],
+    notities: [[2, 26, 18, "P1 = afsnijfrequentie, P2 = resonantie."]],
   });
+}
+
+/**
+ * Een oscillator met driehoek en blok: een integrator (A1) en een comparator met terugkoppeling
+ * (U2, LM311, een Schmitt-trigger). De comparator schakelt tussen ongeveer +15 en −15 V; de
+ * integrator maakt daar een driehoek van, en zodra die de drempel (±7,5 V, door R2 en R3) haalt,
+ * klapt de comparator om. f ≈ R3 / (4 · R2 · (R1 + P1) · C1): P1 (regelbaar) zet de toonhoogte,
+ * van ongeveer 95 Hz tot 1 kHz (met R1 = 22k; lager laat de live motor op 48 kHz bij de hoogste
+ * tonen ontsporen, met 4× overbemonsteren gaat 4,7k tot ruim 3 kHz). R5 en C2 (470 Ω, 10n) belasten de uitgang: zonder die blijft
+ * ngspice in rust staan of loopt het vast op de flank van de comparator. Een condensator recht
+ * op de uitgang helpt ngspice wel, maar laat de live motor ontsporen (20 ns tegen een stap van
+ * 21 µs); met R5 ervoor werken beide.
+ */
+function bouwOscillator() {
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  return bouwSchakeling({
+    id: "oscillator",
+    naam: "Oscillator met driehoek en blok",
+    rubriek: "Opampschakelingen",
+    beschrijving: "Een integrator en een comparator (LM311) die elkaar aansturen: een driehoek op DRIEHOEK en een blok op BLOK. P1 zet de toonhoogte, van ongeveer 95 Hz tot 1 kHz. Luister naar DRIEHOEK of BLOK.",
+    onderdelen: [
+      ["R1", "weerstand", "22k", 12, 14],
+      ["P1", "potmeter", "220k", 20, 14],
+      ["C1", "condensator", "22n", 30, 8],
+      ["A1", "opamp", "", 30, 16],
+      ["R2", "weerstand", "10k", 42, 16],
+      ["R3", "weerstand", "20k", 52, 6],
+      ["U2", "lm311", "LM311", 52, 17],
+      ["R4", "weerstand", "4.7k", 60, 13, { rot: 90 }],
+      ["DRIEHOEK", "aansluiting", "", 37, 22, { rot: 270 }],
+      ["R5", "weerstand", "470", 63, 23, { rot: 90 }],
+      ["C2", "condensator", "10n", 63, 29, { rot: 90 }],
+      ["BLOK", "aansluiting", "", 68, 18, { rot: 180 }],
+    ],
+    netten: [
+      net("", [16, 14], "R1.2", "P1.1", ["P1.loper", [20, 10], [16, 10]]),
+      net("", [24, 14], "P1.2", "A1.−", ["C1.1", [24, 8]]),
+      lab("DRIEHOEK", [[37, 16], "A1.uit", ["C1.2", [37, 8]], "R2.1", "DRIEHOEK.1"]),
+      net("", [46, 16], "R2.2", "U2.IN+", ["R3.1", [46, 6]]),
+      lab("BLOK", [[60, 18], "U2.OUT", "R4.2", ["R5.1", [63, 18]], "BLOK.1"], [[57, 6], "R3.2"], [[6, 14], "R1.1"]),
+      voeding("+15V", "R4.1", "U2.V+"),
+      voedingBij("-15V", [49, 23], "U2.GND"),
+      voedingBij("-15V", [56, 23], "U2.V-"),
+      aardeBij([45, 20], "U2.IN-"),
+      net("", [63, 26], "R5.2", "C2.1"),
+      aarde("A1.+", "C2.2"),
+    ],
+    notities: [[2, 24, 24, "P1 = toonhoogte. Luister naar DRIEHOEK of BLOK."]],
+  });
+}
+
+/**
+ * Een VCA met een OTA (de helft van een LM13700, hetzelfde eenvoudige model als het
+ * MS-20-filter) en een omhullende om hem te bespelen. Het signaal gaat via een deler (47k / 470)
+ * naar de OTA, zodat die in zijn lineaire stuk blijft; de uitgangsstroom wordt over R4 een
+ * spanning en A1 buffert die. De versterking volgt de stroom in IABC. Die komt van C1: S1 (een
+ * drukknop) laadt hem via R5 snel op naar +15 V, en via P1 en R7 loopt hij weer leeg naar −15 V.
+ * Rond −15 V is de stroom nul en de VCA dicht. P1 zet hoe lang de toon uitklinkt.
+ */
+function bouwVca() {
+  const pre = "vb:vca";
+  const v = bouwSchakeling({
+    id: "vca",
+    naam: "VCA met een omhullende",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Een spanningsgestuurde versterker met een OTA (zoals de LM13700). Zet een toon op IN en luister naar UIT: zolang niemand drukt is het stil. S1 opent de VCA (de toon zwelt aan), en na loslaten sterft hij uit; P1 zet hoe lang. De OTA is een eenvoudig model.",
+    onderdelen: [
+      ["IN", "aansluiting", "", 2, 16],
+      ["R1", "weerstand", "47k", 8, 16],
+      ["R2", "weerstand", "470", 13, 21, { rot: 90 }],
+      ["R3", "weerstand", "470", 16, 23, { rot: 90 }],
+      ["U1", "ota", "LM13700", 23, 17],
+      ["R4", "weerstand", "15k", 31, 23, { rot: 90 }],
+      ["A1", "opamp", "", 37, 16],
+      ["UIT", "aansluiting", "", 49, 16, { rot: 180 }],
+      ["S1", "schakelaar", "", 6, 34],
+      ["R5", "weerstand", "1k", 14, 34],
+      ["C1", "elco", "4.7µ", 20, 39, { rot: 90 }],
+      ["P1", "potmeter", "470k", 24, 39, { rot: 90 }],
+      ["R7", "weerstand", "10k", 24, 47, { rot: 90 }],
+      ["R6", "weerstand", "100k", 32, 34],
+    ],
+    netten: [
+      net("", [5, 16], "IN.1", "R1.1"),
+      net("", [13, 16], "R1.2", "R2.1", "U1.IN+"),
+      net("", [16, 18], "U1.IN-", "R3.1"),
+      net("", [31, 18], "U1.OUT", "R4.1", "A1.+"),
+      net("", [44, 16], "A1.uit", "UIT.1", ["A1.−", [32, 14], [32, 12], [44, 12]]),
+      { naam: "IABC", soort: "net", voorkomens: [{ op: [22, 24], aan: ["U1.IABC"] }, { op: [38, 34], aan: ["R6.2"] }] },
+      net("", [10, 34], "S1.2", "R5.1"),
+      net("", [20, 34], "R5.2", "C1.+", ["P1.1", [24, 34]], "R6.1"),
+      net("", [24, 43], "P1.2", ["P1.loper", [27, 39], [27, 43]], "R7.1"),
+      voeding("+15V", "S1.1"),
+      voedingBij("-15V", [28, 23], "U1.V-"),
+      voeding("-15V", "C1.-", "R7.2"),
+      aarde("R2.2", "R3.2", "R4.2"),
+    ],
+    notities: [[30, 40, 24, "Druk op S1: de toon zwelt aan. P1 = uitklinken."]],
+  });
+  const did = `${pre}:def:OTA13700`;
+  v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
+  v.elements[`${pre}:U1`].data.definitie = did;
+  v.elements[`${pre}:S1`].data.simWeergave = { soort: "button", label: "", vasthouden: true, maat: "medium" };
+  return v;
+}
+
+/**
+ * Een phaser met OTA's: vier allpass-trappen achter elkaar, en het resultaat gemengd met het
+ * droge signaal. Waar de faseverschuiving 180° is, doven ze elkaar uit (twee dalen in het
+ * spectrum); een langzame oscillator (LFO) laat die dalen heen en weer schuiven.
+ * Een trap: de opamp maakt uit = 2·P − in (Ri = Rf = 10k); P is een laagdoorlaat met de OTA als
+ * regelbare weerstand: de OTA vergelijkt in en P (elk via een deler 100k / 2,2k) en laadt C (10n).
+ * De weerstand is 1 / (gm · 2,2/102), gm = Iabc / 52 mV: bij 100 µA ongeveer 24k, 660 Hz.
+ * De LFO is de oscillator met driehoek en blok, langzaam (1µ, P1 = snelheid). A6 telt de driehoek
+ * en de stand van P2 (het midden) op tot de stuurspanning VC, die via 100k de vier IABC-ingangen
+ * voedt. Een phaser met JFET's (zoals de Phase 90) kan de live motor nog niet rekenen.
+ */
+function bouwPhaser() {
+  const pre = "vb:phaser";
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const onderdelen = [];
+  const netten = [];
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const aardes = [];
+  // Een allpass-trap met zijn linkerboven-hoek op (x, y); `van` is het net van de ingang.
+  const trap = (k, x, y, van) => {
+    onderdelen.push(
+      [`RI${k}`, "weerstand", "10k", x + 3, y],
+      [`RF${k}`, "weerstand", "10k", x + 13, y - 4],
+      [`A${k}`, "opamp", "", x + 13, y + 2],
+      [`RA${k}`, "weerstand", "100k", x, y + 10],
+      [`RB${k}`, "weerstand", "2.2k", x, y + 16, { rot: 90 }],
+      [`U${k}`, "ota", "LM13700", x + 10, y + 13],
+      [`C${k}`, "condensator", "10n", x + 17, y + 17, { rot: 90 }],
+      [`RC${k}`, "weerstand", "100k", x + 14, y + 23],
+      [`RD${k}`, "weerstand", "2.2k", x + 9, y + 26, { rot: 90 }],
+    );
+    netten.push(
+      net("", [x + 8, y], `RI${k}.2`, `A${k}.−`, [`RF${k}.1`, [x + 8, y - 4]]),
+      net("", [x + 3, y + 12], `RA${k}.2`, `U${k}.IN+`, [`RB${k}.1`, [x, y + 12]]),
+      voedingBij("-15V", [x + 13, y + 19], `U${k}.V-`),
+    );
+    label(van, [x - 2, y], `RI${k}.1`);
+    label(van, [x - 5, y + 10], `RA${k}.1`);
+    label(`F${k}`, [x + 20, y + 2], `A${k}.uit`, [`RF${k}.2`, [x + 20, y - 4]]);
+    label(`P${k}`, [x + 7, y + 4], `A${k}.+`);
+    label(`P${k}`, [x + 19, y + 14], `U${k}.OUT`, "C" + k + ".1");
+    label(`P${k}`, [x + 19, y + 23], `RC${k}.2`);
+    label(`B${k}`, [x + 3, y + 14], `U${k}.IN-`);
+    label(`B${k}`, [x + 9, y + 23], `RC${k}.1`, `RD${k}.1`);
+    label(`IABC${k}`, [x + 9, y + 18], `U${k}.IABC`);
+    aardes.push(`RB${k}.2`, `C${k}.2`, `RD${k}.2`);
+  };
+  trap(1, 8, 8, "IN");
+  trap(2, 40, 8, "F1");
+  trap(3, 8, 42, "F2");
+  trap(4, 40, 42, "F3");
+  // Menging: droog (IN) en nat (F4), elk via 10k.
+  onderdelen.push(["IN", "aansluiting", "", 72, 6], ["RM1", "weerstand", "10k", 80, 10], ["RM2", "weerstand", "10k", 80, 14], ["UIT", "aansluiting", "", 92, 12, { rot: 180 }]);
+  label("IN", [74, 6], "IN.1");
+  label("IN", [76, 10], "RM1.1");
+  label("F4", [76, 14], "RM2.1");
+  netten.push(net("", [86, 12], "RM1.2", "RM2.2", "UIT.1"));
+  // De LFO: integrator A5 en comparator U5 (zoals het voorbeeld oscillator, met 1µ).
+  const Y = 84;
+  onderdelen.push(
+    ["R51", "weerstand", "22k", 12, Y - 2],
+    ["P1", "potmeter", "1M", 20, Y - 2],
+    ["C51", "condensator", "1µ", 30, Y - 8],
+    ["A5", "opamp", "", 30, Y],
+    ["R52", "weerstand", "10k", 42, Y],
+    ["R53", "weerstand", "20k", 52, Y - 10],
+    ["U5", "lm311", "LM311", 52, Y + 1],
+    ["R54", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
+    ["R55", "weerstand", "470", 63, Y + 5, { rot: 90 }],
+    ["C52", "condensator", "10n", 63, Y + 11, { rot: 90 }],
+  );
+  netten.push(
+    net("", [16, Y - 2], "R51.2", "P1.1", ["P1.loper", [20, Y - 6], [16, Y - 6]]),
+    net("", [24, Y - 2], "P1.2", "A5.−", ["C51.1", [24, Y - 8]]),
+    net("", [46, Y], "R52.2", "U5.IN+", ["R53.1", [46, Y - 10]]),
+    net("", [63, Y + 8], "R55.2", "C52.1"),
+    voedingBij("-15V", [49, Y + 7], "U5.GND"),
+    voedingBij("-15V", [56, Y + 7], "U5.V-"),
+    voeding("+15V", "R54.1", "U5.V+"),
+    aardeBij([45, Y + 4], "U5.IN-"),
+  );
+  label("LFO", [37, Y], "A5.uit", ["C51.2", [37, Y - 8]], "R52.1");
+  label("SQ", [60, Y + 2], "U5.OUT", "R54.2", ["R55.1", [63, Y + 2]]);
+  label("SQ", [57, Y - 10], "R53.2");
+  label("SQ", [6, Y - 2], "R51.1");
+  aardes.push("A5.+", "C52.2");
+  // De stuurspanning: A6 telt de LFO en het midden (P2) op (inverterend, alles 22k), en VC voedt
+  // de vier IABC-ingangen via 100k: Iabc = (VC + 13,8 V) / 100k.
+  const X = 74;
+  onderdelen.push(
+    ["P2", "potmeter", "10k", X, Y + 8],
+    ["R61", "weerstand", "22k", X + 6, Y - 2],
+    ["R62", "weerstand", "22k", X + 6, Y + 2],
+    ["R63", "weerstand", "22k", X + 13, Y - 6],
+    ["A6", "opamp", "", X + 15, Y + 2],
+    ["R71", "weerstand", "100k", X + 27, Y - 4],
+    ["R72", "weerstand", "100k", X + 27, Y],
+    ["R73", "weerstand", "100k", X + 27, Y + 4],
+    ["R74", "weerstand", "100k", X + 27, Y + 8],
+  );
+  label("LFO", [X + 1, Y - 2], "R61.1");
+  netten.push(
+    net("", [X, Y + 2], "R62.1", ["P2.loper", [X, Y + 4]]),
+    net("", [X + 10, Y], "R61.2", "R62.2", "A6.−", ["R63.1", [X + 10, Y - 6]]),
+    voeding("+15V", "P2.2"),
+    voeding("-15V", "P2.1"),
+  );
+  label("VC", [X + 22, Y + 2], "A6.uit", ["R63.2", [X + 22, Y - 6]]);
+  label("VC", [X + 23, Y - 4], "R71.1");
+  label("VC", [X + 23, Y], "R72.1");
+  label("VC", [X + 23, Y + 4], "R73.1");
+  label("VC", [X + 23, Y + 8], "R74.1");
+  [1, 2, 3, 4].forEach((k) => label(`IABC${k}`, [X + 32, Y - 8 + 4 * k], `R7${k}.2`));
+  aardes.push("A6.+");
+  netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
+  const v = bouwSchakeling({
+    id: "phaser",
+    naam: "Phaser met OTA's",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Vier allpass-trappen met OTA's (zoals de LM13700) en een langzame oscillator die ze laat zwaaien; gemengd met het droge signaal geeft dat twee dalen die heen en weer schuiven. P1 zet de snelheid, P2 het midden. Zet een toon op IN (een zaagtand werkt goed) en luister naar UIT. De OTA is een eenvoudig model; een phaser met JFET's kan de live motor nog niet rekenen.",
+    onderdelen,
+    netten,
+    notities: [[72, 22, 24, "P1 = snelheid, P2 = midden. Toon op IN, luister naar UIT."]],
+  });
+  const did = `${pre}:def:OTA13700`;
+  v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
+  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:U${k}`].data.definitie = did;
+  return v;
 }
 
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
@@ -845,6 +1085,9 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwFuzz(),
   bouwMs20(),
   bouwSallenKey(),
+  bouwOscillator(),
+  bouwVca(),
+  bouwPhaser(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

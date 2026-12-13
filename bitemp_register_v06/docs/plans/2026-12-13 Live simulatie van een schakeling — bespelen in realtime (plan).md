@@ -578,14 +578,51 @@ tot ongeveer 290 µA), P2 (47k) de resonantie.
 
 *Laagdoorlaatfilter 12 dB (Sallen-Key)* (`sallen-key`), onder *Opampschakelingen*: gelijke
 onderdelen (4,7k + 100k regelbaar, 10n), versterking K = 1 + P3/11k, Q = 1 / (3 − K) van 0,5 tot
-ongeveer 5,5. De ideale opamp kent geen voedingsgrenzen; een hogere Q zou zonder grens oplopen.
+ongeveer 5,5 (P2). De ideale opamp kent geen voedingsgrenzen; een hogere Q zou zonder grens oplopen.
 
-- **Twee knoppen voor de frequentie.** Het profiel kent geen dubbele potmeter; P1 en P2 moeten
-  gelijk staan. Een dubbele (gekoppelde) potmeter in het profiel is werk voor M2-ELECTRONICA.
+- **Eén knop voor de frequentie.** Eerst twee losse potmeters; op Marks verzoek bouwde
+  M2-ELECTRONICA de dubbele potmeter (Schakeling 1.35.0), en P1 is er nu een: één bediening die
+  beide helften laat meedraaien. De simulatieweergaven geven haar een draaiknop; live werkt een
+  draai als elke andere bediening (één nieuwe afleiding).
 - **Live tegenover ngspice** (AC), P1 = P2 = 0,5 en P3 vol: +14,3 dB bij 200 Hz in beide, −20,4
   tegen −20,3 dB bij 1600 Hz, 12 dB per octaaf daarboven (`live.test.js`).
 - **Opname**: met een te hoog volume drukt de begrenzer achter de geluidsuitgang (−6 dB, 20:1) de
   sterke stukken terug; de opname is daarom op laag volume gemaakt en achteraf harder gezet.
+
+### 8.15 Oscillator en VCA (SIMSCH, 13-12)
+
+- **Oscillator met driehoek en blok** (`oscillator`): integrator (ideale opamp, 22n) en comparator
+  (LM311 uit `chipmodellen.js`) met hysterese (10k/20k). P1 (220k, regelbaar) met R1 22k: ongeveer
+  95 Hz tot 1 kHz. Live volgt de formule f = R3 / (4 R2 Rint C) binnen een paar procent
+  (`live.test.js`).
+  - *De twee motoren trekken hier verschillende kanten op.* Zonder belasting op de uitgang van de
+    comparator blijft ngspice in het werkpunt (een labiel evenwicht) staan, of loopt het met een
+    aanzet vast op de flank ("timestep too small"). Een condensator recht op de uitgang helpt
+    ngspice, maar laat de live motor ontsporen: met de aan-weerstand van de comparator (20 Ω) is
+    de tijdconstante 20 ns tegen een stap van 21 µs. Met 470 Ω + 10n werken beide; met R1 = 4,7k
+    ontspoorde live dan nog boven ongeveer 800 Hz (met 4× overbemonsteren niet), vandaar 22k.
+  - *ngspice blijft onbetrouwbaar*: met de grove stap van de Studio oscilleert hij, maar op 200 Hz
+    waar live en de formule 174 Hz geven; met een fijne stap blijft hij in rust. Het comparatormodel
+    (een tanh met steilheid 2000 en een schakelende geleiding) is in ngspice lastig; dat is een
+    punt voor M2-ELECTRONICA.
+- **VCA met een omhullende** (`vca`): OTA13700 met een deler voor de ingang en 15k als belasting,
+  een buffer erachter. IABC komt van C1 (4,7µ): S1 (drukknop) laadt hem via 1k naar +15 V, via P1
+  (470k) en 10k loopt hij leeg naar −15 V, waar de stroom nul is. Live: stil tot je drukt, 0,8 V
+  ingedrukt, na loslaten weg (`live.test.js`); geen monsters zonder oplossing.
+- **Opgenomen in de browser**, beide zonder gaten; de oscillator had rond de hoogste toon enkele
+  honderden monsters zonder oplossing (de flank van de comparator).
+
+### 8.16 Phaser met OTA's; sequencer en FET gevraagd (SIMSCH, 13-12)
+
+- **Phaser met OTA's** (`phaser`, 57 onderdelen): vier allpass-trappen (opamp met Ri = Rf = 10k;
+  P als laagdoorlaat met de OTA als regelbare weerstand achter delers 100k / 2,2k, C = 10n), de
+  LFO als de oscillator met 1µ (P1 = snelheid, rond 1 Hz in het midden), en A6 die LFO en P2 (het
+  midden) optelt tot VC; VC voedt de vier IABC-ingangen via 100k (ongeveer 60 tot 200 µA). Live
+  ongeveer 50 × realtime in Node; in de browser opgenomen, de dalen schuiven zichtbaar in het
+  spectrogram. Niet naast ngspice gelegd: de LFO heeft het probleem van §8.15.
+- **Gevraagd** (Mark 13-12): een gedragsmodel van de 4017 (en later meer digitaal) aan
+  M2-ELECTRONICA; een JFET en een vorm voor digitaal geheugen in de live motor aan CC-SPICE, met de
+  vraag aan beide om af te stemmen. De sequencer wacht daarop.
 
 ## 9. Open voor Mark
 
