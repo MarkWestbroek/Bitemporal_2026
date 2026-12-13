@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.66.0] — 2026-12-14
 ### Toegevoegd
 - **Schakeling 1.36.0: decadeteller 4017 in de simulatie** (13-12, Mark, voor een sequencer). Een
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
@@ -202,6 +204,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - De contractbundel `testdata/toegang/simulatie.*` volgt nu het gebouwde domein Simulatie
     (SimulatieRun, SimulatieModeldeel), met de regel voor modeldelen en twee vectoren erbij.
 ### Hersteld
+- **Gehele getallen in de inspector** (14-12). Een veld met datatype `integer` had geen eigen editor
+  en kwam als tekst ("5") in het werkbestand: het bewaaraantal van een scenario, en `minCount`,
+  `maxCount`, `minLength` en `maxLength` in SHACL. Nu een getalveld dat een getal opslaat; leeg haalt
+  het veld weg. Oude waarden als tekst worden gewoon getoond en bij de eerste wijziging een getal.
+  De opruimtaak op de server (api 0.45.0) leest beide.
 - **Schakeling 1.32.1: de voorbeeldschakelingen gaan naar KiCad.** Een onderdeel uit een voorbeeld onthoudt nu zijn stand en zijn symbool (een elco, een pnp-transistor, de NE555), en kan daarmee ook draaien en spiegelen. Een kruising van vier draden van hetzelfde net krijgt in KiCad een stip; die ontbrak, waardoor KiCad het net in tweeën zag. Alleen de buizenversterker met zijn blokken gaat nog niet mee.
 - **Bewaar run alleen bij een project op de server** (13-12). De knop stond ook aan bij een
   project dat alleen lokaal bestaat; zo'n run kon daarna niemand teruglezen, omdat het register

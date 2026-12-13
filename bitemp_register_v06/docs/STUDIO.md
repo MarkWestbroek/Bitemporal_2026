@@ -2831,6 +2831,9 @@ dag vervangen).
   meegaat (`patchStructuur` met `zetSimulatie`) en een snapshot van een andere tab het niet terugzet.
   Een scenario (profiel simulatie) met `data.bewaarbeleid` gaat voor, ook bij "alles"; leeg volgt het
   project. De opruimtaak van BACKEND zoekt het scenario op element-id of `data.uuid`.
+  `bewaarAantal` is sinds 14-12 een getal: de inspector heeft een editor voor datatype `integer`
+  (`diagramcore/inspector/geheelGetal.js`). Een ouder werkbestand kan nog tekst hebben ("5"); de
+  opruimtaak leest beide, en een ontbrekend of onleesbaar aantal betekent daar "alles".
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.

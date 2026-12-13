@@ -8,6 +8,70 @@
 
 ---
 
+## api 0.45.0 / studio 0.66.0 / render 0.6.14 / devloop 0.48.0 (2026-12-14)
+
+Mark 14-12: release samen met studio 0.66.0. Het simulatiedomein wordt bruikbaar voor wie een
+project mag lezen of schrijven, en runs krijgen bestanden en een bewaarbeleid.
+
+Schemawijziging: **ja, vanzelf bij de opstart.** Een nieuwe tabel `simulatie_bestand`
+(createtables, zoals `melding_bestand`). Rebuild uit het Studio-project: **nee**. Andere stap
+(compose, `.env`, script): **nee**. Alle nieuwe env-variabelen hebben een standaard:
+`SIMULATIE_BUCKET` (simulatie), `SIMULATIE_BESTAND_MAX_MB` (100), `SIMULATIE_OPRUIMEN` (6h, of
+`uit`), `SIMULATIE_OPRUIM_WACHT_UUR` (24). De bucket ontstaat bij de eerste upload groter dan 1 MB.
+
+Backend:
+- **Toegang aan de verzoekzijde** (plan *Toegang op beleid*, stappen A–E): één notatie voor
+  modelpaden (`modelpad`), de PEP beslist vóór de GraphQL- en REST-query, het residu van het beleid
+  gaat als WHERE op lijst, telling en detail, een subschema-cache per subjectprofiel, reikwijdte per
+  beleid en het doel van een aanvraag als header `X-Omnium-Doel`.
+- **Ingebouwd beleid "Simulatie volgt het project"** (`pep/standaardbeleid/`, alleen met
+  `AUTH_ENABLED`): runs en modeldelen zie en schrijf je als je het project mag lezen of schrijven.
+  Het telt alleen projecten die op de server bestaan, ook voor een beheerder. Een eigen
+  `TOEGANG_BUNDEL` werkt ernaast, elk voor zijn eigen typen. Nieuw in de taal: de weg terug over een
+  relatie (`gerelateerde_<relatie>`, "een van de …").
+- **Simulatie niet meer alleen voor beheerders.** Een modelleur mag `POST /registratie/` en
+  GraphQL-mutaties; de engine toetst per type de rol van het domein (simulatie: modelleur, verder
+  bouwer). `PATCH /registraties` blijft bouwer.
+- **Bestanden bij runs** (`/api/simulatie/bestanden`): ontdubbeld op sha256, tot 1 MB in de
+  database, groter in de eigen bucket. Lezen mag via een zichtbare run of een zichtbaar modeldeel,
+  of als uploader. `GET /api/simulatie/modeldelen/hash/:hash` hergebruikt een modeldeel, en
+  `/api/auth/me` geeft `gebruiker_id`.
+- **Opruimtaak** (`POST /api/simulatie/opruimen`, en elke `SIMULATIE_OPRUIMEN`): voert runs af
+  volgens het bewaarbeleid van het scenario of het project (stap 1a in de Studio), als
+  systeemregistratie. Vastgezette runs blijven staan. Wezen-bestanden gaan na de wachttijd weg.
+  `bewaarAantal` mag getal of tekst zijn; bij twijfel blijft alles staan (nooit "laatste 0").
+- Een filter op een voorwaardelijk veld geeft een lege lijst in plaats van een 403 als je van het
+  type niets mag zien.
+
+Studio 0.66.0 / render 0.6.14:
+- **Een schakeling simuleren in de Studio** (SIMSCH, M2-ELECTRONICA): doorlopend rekenen en een live
+  motor (toestandsmodel met blokken, deelstappen en glijden), geluid uit de simulatie, meters op een
+  draad of pootje (maat S/M/L, weghalen, benoemd naar hun plek), zoomen en verschuiven. Het rekenen
+  doet ngspice in de browser (pakket `eecircuit-engine` 1.9.0, 20 MB, pas geladen bij de eerste run).
+- **Runs bewaren in het register** (*Bewaar run*), alleen bij een project dat op de server staat.
+- **Schakeling 1.26.2 t/m 1.36.1**: ledmodel per kleur, doorslag van transistors, dubbele potmeter,
+  LM311 met reactietijd, FET's, decadeteller 4017, eenmalige pulsen; voorbeelden SSI2140-filter,
+  CR-78 basdrum en tom, fuzz, MS-20-filter, 12 dB-filter, oscillator, VCA, phaser, sequencer.
+- **Bewaarbeleid van simulaties** (stap 1a): op het project (*Project → Bewaarbeleid van
+  simulaties…*) en per scenario (Simulatiemodel 1.1.0). Hiermee kan de opruimtaak van api 0.45.0
+  op app voor het eerst echt runs afvoeren; bij twijfel (geen of een onleesbaar aantal) bewaart hij
+  alles.
+- **Inspector: editor voor gehele getallen** (datatype `integer`); zo'n veld kwam eerder als tekst
+  in het werkbestand.
+- **Toegangsspraak**: de weg terug over een relatie ("een van de …").
+- render 0.6.14: de code van studio 0.66.0 (descriptors Schakeling 1.36.1, Simulatiemodel 1.1.0).
+
+Getest op de releasebranch: unit, render en MCP, e2e 313/313 (Studio).
+
+Uitrol:
+- App: `bitemp-go-api:0.45.0`, `bitemp-viz-frontend:0.66.0` en `bitemp-render-svc:0.6.14`.
+- devloop 0.48.0 (Fundament): bouwen door BACKEND, uitrol door FUNDAMENT.
+
+Bekend, bestond al: de uniekheidscontrole slaat de geneste `{data:[…]}`-vorm en een rechtstreekse
+`_Data`-opvoer over.
+
+---
+
 ## api 0.44.0 / studio 0.65.0 / render 0.6.13 / devloop 0.47.0 (2026-12-12)
 
 Mark 12-12: "ja, breng 0.44.0 samen uit". API en Studio gaan **samen** uit: de stempels hebben
