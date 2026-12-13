@@ -184,7 +184,7 @@ func kiesWeg(runs []opruimRun, b Bewaarbeleid, nu time.Time) []int64 {
 	var uit []int64
 	switch b.Soort {
 	case "laatste":
-		if b.Aantal < 0 {
+		if b.Aantal < 1 { // vangnet: "laatste 0" zou alles afvoeren
 			return nil
 		}
 		for i, r := range kandidaten {
@@ -210,7 +210,7 @@ func kiesWeg(runs []opruimRun, b Bewaarbeleid, nu time.Time) []int64 {
 func bewaarbeleidVoor(werkbestand json.RawMessage, scenario string) Bewaarbeleid {
 	var doc struct {
 		Project struct {
-			Simulatie *Bewaarbeleid `json:"simulatie"`
+			Simulatie map[string]json.RawMessage `json:"simulatie"`
 		} `json:"project"`
 		Profielen map[string]struct {
 			Elements map[string]struct {
@@ -232,17 +232,42 @@ func bewaarbeleidVoor(werkbestand json.RawMessage, scenario string) Bewaarbeleid
 				var soort string
 				_ = json.Unmarshal(el.Data["bewaarbeleid"], &soort)
 				if soort = strings.TrimSpace(soort); soort != "" {
-					b := Bewaarbeleid{Soort: soort}
-					_ = json.Unmarshal(el.Data["bewaarAantal"], &b.Aantal)
-					return b
+					return maakBewaarbeleid(soort, el.Data["bewaarAantal"])
 				}
 			}
 		}
 	}
-	if p := doc.Project.Simulatie; p != nil && strings.TrimSpace(p.Soort) != "" {
-		return Bewaarbeleid{Soort: strings.TrimSpace(p.Soort), Aantal: p.Aantal}
+	if p := doc.Project.Simulatie; p != nil {
+		var soort string
+		_ = json.Unmarshal(p["bewaarbeleid"], &soort)
+		if soort = strings.TrimSpace(soort); soort != "" {
+			return maakBewaarbeleid(soort, p["bewaarAantal"])
+		}
 	}
 	return Bewaarbeleid{Soort: "alles"}
+}
+
+// maakBewaarbeleid leest het aantal als getal óf als tekst: de inspector van de Studio bewaart
+// een integer-eigenschap van een scenario als tekst ("5"). Alles wat geen geldig beleid oplevert
+// (onbekende soort, aantal ontbreekt, onleesbaar of kleiner dan 1) wordt "alles": bij twijfel
+// blijft alles staan, nooit "laatste 0" (dat zou elke run afvoeren).
+func maakBewaarbeleid(soort string, aantal json.RawMessage) Bewaarbeleid {
+	if soort != "laatste" && soort != "ouderdan" {
+		return Bewaarbeleid{Soort: "alles"}
+	}
+	n := 0
+	if err := json.Unmarshal(aantal, &n); err != nil {
+		var tekst string
+		if json.Unmarshal(aantal, &tekst) == nil {
+			if v, err := strconv.Atoi(strings.TrimSpace(tekst)); err == nil {
+				n = v
+			}
+		}
+	}
+	if n < 1 {
+		return Bewaarbeleid{Soort: "alles"}
+	}
+	return Bewaarbeleid{Soort: soort, Aantal: n}
 }
 
 func laadWerkbestandVoorOpruimen(ctx context.Context, projectID string) json.RawMessage {
