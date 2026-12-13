@@ -26,9 +26,9 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number}} [opties] maxRondes: bovengrens van Newton per
- *   monster (standaard 30, bij "spanning" 40); een vaste, lage grens maakt de rekentijd per blok
- *   voorspelbaar
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean}} [opties] maxRondes:
+ *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
+ *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -206,6 +206,20 @@ export function schrijfJs(model, opties = {}) {
     } else throw new Error(`onbekende bron ${b.soort}`);
     return `if (!vastgezet[${k}]) ${code}`;
   });
+  // ── het werkpunt: dezelfde schakeling in rust, als een tweede kern zonder toestanden waarvan de
+  // uitgangen de spanningen over de condensatoren zijn ──
+  const metRust = !opties.zonderWerkpunt && standen.every((st) => st.rust);
+  const rust = !metRust ? null : schrijfJs({
+    ...model,
+    inslingeren: 0,
+    toestanden: [],
+    uitgangen: toestanden.map((t) => ({ naam: t.naam, klem: null })),
+    standen: standen.map((st) => ({ WL: st.rust.WL, WI: st.rust.WI, CL: [], CI: [], YL: st.rust.CL, YI: st.rust.CI })),
+  // In rust blijft Newton bij een verzadigde transistor rond de oplossing springen met stappen van enkele
+  // nV (afronding); 0,1 µV in een junctiespanning is voor een beginpunt ruim genoeg.
+  }, { ...opties, maxRondes: 100, tolerantie: 1e-7, zonderWerkpunt: true });
+  // In rust loopt er geen stroom door een condensator: h = (2C/T)·vC bij het trapezium, (C/T)·vC bij Euler.
+  const rustH = toestanden.map((t, c) => `h[${c}] = ${lit(t.hb === 0 ? t.ha : t.ha / 2)} * rust.y[${c}];`).join(" ");
   const pwl = ingangen.flatMap((ing, k) => (ing.bron.soort === "PWL" ? [`const pwlT${k} = new Float64Array(${JSON.stringify(ing.bron.tijden)}), pwlV${k} = new Float64Array(${JSON.stringify(ing.bron.waarden)});`] : []));
   const plat = (mat) => `[${standen.map((st) => `new Float64Array(${JSON.stringify(st[mat].flat())})`).join(", ")}]`;
 
@@ -241,6 +255,8 @@ export function schrijfJs(model, opties = {}) {
     `function stap() {`,
     ...stap.map((r) => "  " + r),
     `}`,
+    ...(metRust ? [`const rust = (function () {`, .../** @type {string} */ (rust).split("\n").map((r) => "  " + r), `})();`] : []),
+    ...(metRust ? [`const leeg = rust.toestand();`] : []),
     `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `return {`,
@@ -249,6 +265,37 @@ export function schrijfJs(model, opties = {}) {
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
     `  inslingeren(seconden = ${lit(model.inslingeren)}) { bronnen(0); for (let k = Math.floor(seconden * FS); k > 0; --k) stap(); wisTeller(); },`,
+    `  /**`,
+    `   * Zet de kern in het werkpunt bij de beginwaarden van de bronnen (gelijkstroom, condensatoren open), zoals`,
+    `   * ngspice een run begint. Geeft false als het werkpunt niet gevonden is; de toestand is dan onveranderd`,
+    `   * (gebruik dan inslingeren). De klok blijft op nul.`,
+    `   */`,
+    ...(metRust ? [
+      `  werkpunt() {`,
+      `    bronnen(0);`,
+      `    const vorig = new Float64Array(${NC});`,
+      `    const zoek = (deel, keren) => {`,
+      `      for (let k = 0; k < ${NU}; ++k) rust.u[k] = deel * u[k];`,
+      `      for (let r = 0; r < keren; ++r) {`,
+      `        const mis = rust.teller.nietGeconvergeerd; vorig.set(rust.y); rust.stap();`,
+      `        let d = 0; for (let c = 0; c < ${NC}; ++c) { const a = Math.abs(rust.y[c] - vorig[c]); if (!(a <= d)) d = a; }`,
+      `        if (r > 0 && rust.teller.nietGeconvergeerd === mis && d < 1e-6) return true;`,
+      `      }`,
+      `      return false;`,
+      `    };`,
+      `    // Eerst rechtstreeks; lukt dat niet, dan de bronnen in stappen opvoeren (zoals SPICE), elke stap vanaf de vorige.`,
+      `    let goed = zoek(1, 20);`,
+      `    for (const stappen of [20, 200]) {`,
+      `      if (goed) break;`,
+      `      rust.zetToestand(leeg);`,
+      `      for (let k = 1; k <= stappen; ++k) goed = zoek(k / stappen, 20);`,
+      `    }`,
+      `    if (!goed) return false;`,
+      `    const s = rust.toestand();`,
+      `    ${rustH} i.set(s.i); i1.set(s.i); wv.set(s.wv); wisTeller();`,
+      `    return true;`,
+      `  },`,
+    ] : [`  werkpunt() { return false; },`]),
     `  /** Rekent 'aantal' monsters verder. uit: een rij per uitgang (of één rij voor de eerste uitgang), vanaf plek 'vanaf'. */`,
     `  blok(aantal, uit, vanaf = 0) {`,
     `    const rijen = uit && typeof uit[0] === "number" ? [uit] : uit || [];`,

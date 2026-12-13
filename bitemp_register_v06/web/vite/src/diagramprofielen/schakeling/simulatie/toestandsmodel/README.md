@@ -65,6 +65,7 @@ netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`
 | `uitgangen`, `schakelaars` | Knoop en klem; per schakelaar de ingang die hem stuurt en de drempel |
 | `standen` | Per stand van de schakelaars de matrices `WL`, `WI`, `CL`, `CI`, `YL`, `YI` |
 | `oplosser` | `stroom` (Newton in de stromen) of `spanning` (in de junctiespanningen, met pnjlim) |
+| `standen[].rust` | Dezelfde matrices voor het werkpunt: condensatoren open, zonder toestanden (alleen hier, niet in `afleiden.py`) |
 
 Per monster: `w = WL·[u; h] + WI·i`, `i = f(w)` (Newton), `y = YL·[u; h] + YI·i`,
 `vC = CL·[u; h] + CI·i`, en dan de toestanden bijwerken.
@@ -77,6 +78,7 @@ Per monster: `w = WL·[u; h] + WI·i`, `i = f(w)` (Newton), `y = YL·[u; h] + YI
 | `stap()`, `bronnen(t)` | Eén monster uit `u`; de ingangen vullen uit de bronnen van de netlijst |
 | `blok(aantal, uit, vanaf)` | `aantal` monsters verder met de eigen klok; `uit` is een rij per uitgang |
 | `zet(naam, waarde)` | Een ingang vastzetten of (met `null`) teruggeven aan haar bron |
+| `werkpunt()` | Begint in het werkpunt (gelijkstroom, condensatoren open), zoals ngspice; `false` als het niet gevonden is |
 | `inslingeren(s)` | Rekenen op de beginwaarden; de klok blijft op nul |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
@@ -102,6 +104,14 @@ condensator houdt zijn lading over de wissel heen, zoals bij een `S` in één mo
 **Uitgangen.** Een knoop geeft zijn spanning (`"N3"`). Een stroom vraag je in de spelling van
 ngspice: `"@dd1[id]"` (diode of led), `"@rr1[i]"` (weerstand), `"@qt1[ic]"`, `[ib]`, `[ie]`
 (transistor, de stroom het pootje in).
+
+**Beginnen.** `kern.werkpunt()` lost de schakeling in rust op bij de beginwaarden van de bronnen:
+dezelfde vergelijkingen, met de condensatoren open. Lukt Newton niet rechtstreeks, dan voert hij de
+bronnen in stappen op (zoals SPICE). Tegenover ngspice (13-12-2026): de versterkertrap 0,07 mV
+verschil op 5,5 V, de basdrum 4 µV, de multivibrator 1 µV; daarna volgt de trap ngspice binnen
+4 mV op een zwaai van 2,5 V, vanaf het eerste monster. De multivibrator staat in zijn werkpunt in
+een labiel evenwicht: het model begint 25 ms eerder te knipperen dan ngspice (52 tegen 77 ms),
+daarna lopen de flanken gelijk op. `inslingeren` blijft voor wie vanaf nul wil beginnen.
 
 ## Getoetst
 
@@ -133,7 +143,6 @@ blob-URL's verbiedt (de Studio heeft er nu geen).
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
-- Een werkpuntberekening voor het begin: de kern slingert in, ngspice start in het werkpunt.
 - Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
 - Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
