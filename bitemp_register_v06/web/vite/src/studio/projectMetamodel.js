@@ -65,7 +65,27 @@ export const PROJECT_KLASSEN = [
     pakket: "Werkbestand",
     soort: "datatype",
     uitleg: "De identiteit. Een branch draagt daarnaast `herkomst` (ouderProject, basis); die staat in het serverrecord, niet in het bestand.",
-    eigenschappen: [e("id", "string", "1", { uitleg: "UUID (de server accepteert 8–64 tekens uit [A-Za-z0-9_-])." }), e("naam", "string", "1")],
+    eigenschappen: [
+      e("id", "string", "1", { uitleg: "UUID (de server accepteert 8–64 tekens uit [A-Za-z0-9_-])." }),
+      e("naam", "string", "1"),
+      e("simulatie", "SimulatieInstellingen", "0..1", { uitleg: "Instellingen voor de simulaties van dit project; leeg = alles bewaren." }),
+    ],
+  },
+  {
+    naam: "SimulatieInstellingen",
+    pakket: "Werkbestand",
+    soort: "datatype",
+    uitleg:
+      "Hoe lang het register de simulatieruns van dit project bewaart (plan \"Simulaties bewaren in het register\", stap 1a, 13-12-2026). " +
+      "Dit is de standaard voor het project: een scenario met een eigen `data.bewaarbeleid` (profiel simulatie) gaat voor. " +
+      "De opruimtaak van de backend voert runs die buiten het beleid vallen af als registratie, dus de geschiedenis blijft " +
+      "op te vragen (tijdreizen); er wordt niets hard verwijderd.",
+    eigenschappen: [
+      e("bewaarbeleid", "Bewaarbeleid", "0..1", { uitleg: "Leeg = \"alles\"." }),
+      e("bewaarAantal", "number", "0..1", {
+        uitleg: "Bij \"laatste\" het aantal runs dat blijft, bij \"ouderdan\" het aantal dagen; bij \"alles\" niet gebruikt.",
+      }),
+    ],
   },
   {
     naam: "Structuur",
@@ -346,6 +366,12 @@ export const PROJECT_ENUMERATIES = [
   { naam: "Gedaante", pakket: "Model", waarden: ["vol", "kop", "bol"], uitleg: "De gedaante van een voorkomen: alles, alleen de kop, of het bolletje (samentrekking); een profiel kan eigen gedaanten noemen (opname)." },
   { naam: "LijnVorm", pakket: "Model", waarden: ["bezier", "hoekig", "recht", "boom"], uitleg: "Routering van een lijn." },
   { naam: "ConnectorGedaante", pakket: "Model", waarden: ["box", "lijn"], uitleg: "Een connector met velden als doos of als lijn." },
+  {
+    naam: "Bewaarbeleid",
+    pakket: "Werkbestand",
+    waarden: ["alles", "laatste", "ouderdan"],
+    uitleg: "Welke simulatieruns het register bewaart: alle, de laatste `bewaarAantal`, of die niet ouder zijn dan `bewaarAantal` dagen.",
+  },
   { naam: "KoppelStijl", pakket: "Werkbestand", waarden: ["afhankelijk", "realisatie"], uitleg: "Hoe een kruisverband tekent." },
   { naam: "UuidSoort", pakket: "Model", waarden: [...UUID_SOORTEN], uitleg: "Formaat 4: de elementsoorten van canoniek-uml die een uuid dragen.", bron: "diagramprofielen/canoniek-uml/uuids.js (UUID_SOORTEN)" },
 ];

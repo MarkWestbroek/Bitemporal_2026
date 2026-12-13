@@ -34,3 +34,14 @@ De regels (alleen handelingen van een gebruiker, geen migraties of afleidingen, 
 op een gedeeld project, export zonder bewerkers, merge op het nieuwste tijdstip) staan in de uitleg
 van Stempel in `web/vite/src/studio/projectMetamodel.js`. Het bijhouden zelf bouwen OMNIUM-UI
 (Studio) en BACKEND (server).
+
+## Bewaarbeleid van simulaties (13-12)
+
+`Project.simulatie` (datatype `SimulatieInstellingen`, 0..1) zegt hoe lang het register de
+simulatieruns van een project bewaart: `bewaarbeleid` is `alles` (ook als het leeg is), `laatste`
+of `ouderdan`, en `bewaarAantal` is het aantal runs (bij `laatste`) of dagen (bij `ouderdan`).
+Het is de standaard voor het project; een scenario met een eigen `data.bewaarbeleid` (profiel
+simulatie) gaat voor. De opruimtaak van de backend voert runs af als registratie, dus de
+geschiedenis blijft. Plan "Simulaties bewaren in het register", stap 1a. De Studio (projectkop,
+projectvenster) schrijft `project.simulatie`; tot die code er is, faalt de controletest
+"elke beschreven sleutel komt in de code voor" op `bewaarbeleid` en `bewaarAantal`.

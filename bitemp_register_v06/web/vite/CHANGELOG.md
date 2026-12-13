@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Projectmetamodel: bewaarbeleid van simulaties** (13-12). `Project.simulatie` met
+  `bewaarbeleid` (alles, laatste, ouderdan) en `bewaarAantal` (runs of dagen); een scenario met een
+  eigen bewaarbeleid gaat voor. Zie `docs/metamodel/README.md`.
 - **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
   schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
   schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.
