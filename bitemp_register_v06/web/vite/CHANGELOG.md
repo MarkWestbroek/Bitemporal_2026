@@ -76,6 +76,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - De contractbundel `testdata/toegang/simulatie.*` volgt nu het gebouwde domein Simulatie
     (SimulatieRun, SimulatieModeldeel), met de regel voor modeldelen en twee vectoren erbij.
 ### Hersteld
+- **Schakeling 1.32.1: de voorbeeldschakelingen gaan naar KiCad.** Een onderdeel uit een voorbeeld onthoudt nu zijn stand en zijn symbool (een elco, een pnp-transistor, de NE555), en kan daarmee ook draaien en spiegelen. Een kruising van vier draden van hetzelfde net krijgt in KiCad een stip; die ontbrak, waardoor KiCad het net in tweeën zag. Alleen de buizenversterker met zijn blokken gaat nog niet mee.
 - **Bewaar run alleen bij een project op de server** (13-12). De knop stond ook aan bij een
   project dat alleen lokaal bestaat; zo'n run kon daarna niemand teruglezen, omdat het register
   alleen projecten op de server kent. Nu meldt de knop dat het project eerst op de server moet.

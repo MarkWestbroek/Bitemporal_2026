@@ -613,6 +613,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.32.1 (13-12): de voorbeeldschakelingen gaan naar KiCad. De bouwer (voorbeelden/bouw.js) legt
+  // de stand vast (`data.stand`) en, als het symbool niet het standaardsymbool van de soort is, de
+  // variant (`data.symboolVariant`: elco, zener, pnp, ne555); `symboolVoor` neemt die variant.
+  // Hersteld in de export: een stip waar vier takken van één net in één punt samenkomen.
   // 1.32.0 (13-12): het simulatiemodel gaat mee naar KiCad (kicad/simVelden.js). De export schrijft
   // de `Sim.*`-velden van een onderdeel en zijn definitie op het symbool (nieuw en geïmporteerd);
   // een eigen modeltekst van de definitie gaat als `<naam>.lib` naast het schema mee (`bijlagen`).
@@ -647,7 +651,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.32.0",
+  versie: "1.32.1",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

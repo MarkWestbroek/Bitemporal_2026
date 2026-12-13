@@ -66,6 +66,9 @@ export function veldStand(hoek, spiegel, as, uitlijning) {
 /** De naam van het bibliotheeksymbool voor een elementtype. */
 export const bibliotheekId = (elementType) => `Omnium:${elementType}`;
 
+/** De naam van het bibliotheeksymbool voor een symboolvariant van een soort (elco, pnp): `sym_` ervoor. */
+export const bibliotheekIdVanVariant = (naam) => `Omnium:sym_${naam}`;
+
 /** Het elementtype uit zo'n naam, of null. */
 export const typeUitBibliotheekId = (libId) => /^Omnium:([a-z]+)$/.exec(String(libId || ""))?.[1] || null;
 

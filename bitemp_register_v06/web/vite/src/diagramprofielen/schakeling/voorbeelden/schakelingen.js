@@ -8,26 +8,10 @@
  * Maat: rastereenheden (1 = 10 px); zie bouw.js voor de schrijfwijze.
  */
 import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij } from "./bouw.js";
-import { icSymbool, blokSymbool } from "./symbolen.js";
+import { blokSymbool } from "./symbolen.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
 export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers"];
-
-const NE555 = icSymbool("ic", {
-  links: [["DIS", "7"], ["THR", "6"], ["TRIG", "2"]],
-  rechts: [["OUT", "3"], null, ["CTRL", "5"]],
-  boven: [["RESET", "4"], ["VCC", "8"]],
-  onder: [["GND", "1"]],
-  breedte: 10,
-});
-
-const ATTINY85 = icSymbool("ic", {
-  links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
-  rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],
-  boven: [["VCC", "8"]],
-  onder: [["GND", "4"]],
-  breedte: 10,
-});
 
 /** @type {Parameters<typeof bouwSchakeling>[0][]} */
 const SPECS = [
@@ -372,7 +356,7 @@ const SPECS = [
       ["R1", "weerstand", "10k", 18, 12, { rot: 90 }],
       ["R2", "weerstand", "47k", 18, 20, { rot: 90 }],
       ["C1", "elco", "10µ", 18, 30, { rot: 90 }],
-      ["U1", NE555, "NE555", 30, 22, { label: "hoek" }],
+      ["U1", "ne555", "NE555", 30, 22, { label: "hoek" }],
       ["C2", "condensator", "10n", 42, 28, { rot: 90 }],
       ["R3", "weerstand", "470", 44, 20],
       ["D1", "led", "", 53, 20],
@@ -397,7 +381,7 @@ const SPECS = [
     onderdelen: [
       ["R1", "weerstand", "10k", 18, 13, { rot: 90 }],
       ["SW1", "schakelaar", "", 14, 20],
-      ["U1", ATTINY85, "ATtiny85", 30, 20, { nc: ["PB1", "PB2", "PB4"], label: "hoek" }],
+      ["U1", "attiny85", "ATtiny85", 30, 20, { nc: ["PB1", "PB2", "PB4"], label: "hoek" }],
       ["R2", "weerstand", "330", 44, 22],
       ["D1", "led", "", 53, 22],
     ],

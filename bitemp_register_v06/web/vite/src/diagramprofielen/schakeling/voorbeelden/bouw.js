@@ -16,7 +16,7 @@
  * eigen knikpunten. Zonder knikpunten loopt de draad recht, of met één haakse knik: eerst in
  * de richting van het pootje, dan naar het net.
  */
-import { tekenOnderdeel, MM } from "../plaats.js";
+import { tekenOnderdeel, variantNaam, standaardSymbool, MM } from "../plaats.js";
 import { SYMBOLEN } from "./symbolen.js";
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
 import { SCHAKELING_ID } from "../descriptor.js";
@@ -86,7 +86,14 @@ export function bouwSchakeling(spec) {
 
     const id = `${pre}:${ref}`;
     if (elements[id]) throw new Error(`${spec.id}: onderdeel ${ref} staat er twee keer`);
-    elements[id] = { id, naam: ref, elementType: opties.type || symbool.type, compartimenten: [], data: { ...(waarde ? { waarde } : {}), symbool: t.symbool } };
+    // De stand en (zo nodig) de symboolvariant erbij, zoals een hier geplaatst onderdeel: daarmee
+    // kan het onderdeel draaien en naar KiCad (1.32.1). Een eigen symbool zonder naam (een IC uit
+    // icSymbool) heeft geen van beide en blijft buiten de export.
+    const elementType = opties.type || symbool.type;
+    const variant = variantNaam(symbool, elementType);
+    const bekend = !!variant || symbool === standaardSymbool(elementType);
+    const stand = bekend ? { stand: { rot: opties.rot || 0, spiegel: !!opties.spiegel, ...(opties.label ? { label: opties.label } : {}) }, ...(variant ? { symboolVariant: variant } : {}) } : {};
+    elements[id] = { id, naam: ref, elementType, compartimenten: [], data: { ...(waarde ? { waarde } : {}), symbool: t.symbool, ...stand } };
     nodes.push({ elementId: id, position: t.positie, size: { width: t.w, height: t.h } });
     for (const pen of pennen) {
       const pid = `${id}.${pen.nummer}`;
