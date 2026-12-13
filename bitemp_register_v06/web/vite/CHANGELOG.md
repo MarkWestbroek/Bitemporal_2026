@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Geluid uit de simulatie van een schakeling** (13-12, Mark). Bij *Rekenen: Live* zet het vinkje
+  *Geluid* de kern in een AudioWorklet: hij rekent op de audiodraad (48 kHz) en de knoop waar je
+  naar luistert gaat naar de geluidsuitgang, met volume, een niveaumeter en een begrenzer. De
+  audioklok is dan de klok van de simulatie (altijd 1×). Onder *Invoer en geluid* zet je een toon
+  (zaagtand, blok of sinus, 20 Hz tot 5 kHz) op een knoop; de knopen kies je uit de meters die je
+  op het schema prikt. De toon zit in de netlijst van de simulatie, niet in het schema.
 - **Live rekenen in de simulatie van een schakeling** (13-12, Mark). Onder *Rekenen* kies je
   *Nauwkeurig (ngspice)* of *Live (toestandsmodel)*. Live rekent per monster met de klok mee
   (rond 48 kHz, in de pagina): de run staat er meteen, en een schakelaar of potmeter werkt op het

@@ -447,6 +447,31 @@ Live* in de zijbalk. Nauwkeurig blijft de standaard.
 - **Niet gedaan**: geluid, de uitkomst van live naast ngspice leggen in de Studio (*Reken na*),
   en een meting op een trage machine of met een groot schema.
 
+### 8.8 Geluid en een vaste invoer (SIMSCH, 13-12; stap 4)
+
+- **De kern in een AudioWorklet** (`schakeling/simulatie/liveGeluid.js`, `maakLiveGeluid`). Met het
+  vinkje *Geluid* rekent de kern op de audiodraad, 128 monsters per blok op 48 kHz. De pagina leidt
+  af en stuurt de kern als tekst; de worklet bouwt hem met `new Function`. De processor zelf is
+  een tekst in een blob-URL, zodat de bundel er niet tussen zit.
+- **De audioklok is de klok.** Per rasterpunt van het scherm gaat één monster van elke uitgang
+  terug naar de pagina; de tijd op het scherm volgt wat er binnenkomt. De afspeelsnelheid is dan
+  altijd 1×. Pauze zet de kern stil.
+- **Luisteren**: de spanning op een knoop, gedeeld door 5 V, door een hoogdoorlaat van 20 Hz (de
+  gelijkspanning eraf), het volume en een begrenzer. Een niveaumeter toont wat er uitgaat.
+- **De vaste invoer** (§4.1): een toon op een knoop als spanningsbron naar aarde in de netlijst
+  van de simulatie (`metInvoer`): zaagtand, blok of sinus, 20 Hz tot 5 kHz, 1 V. Het schema weet
+  er niet van. Live is een andere toon een wissel van netlijst; bij ngspice geldt ze vanaf de
+  volgende run.
+- **De knopen** voor invoer en luisteren kies je uit de meters.
+- **Begin**: de eerste stap rekent een kern in de pagina; de worklet neemt die toestand over.
+- **Getoetst**: `live.test.js` (5 kHz door het RC-filter komt op 0,30 van de ingang uit) en E2E
+  109 "live met geluid" (in Chromium zonder venster: de niveaumeter slaat uit, pauze maakt het
+  stil). Alle 18 voorbeelden zijn live af te leiden.
+- **Niet gedaan of niet getoetst**: beluisteren op een echte geluidskaart; ruis als bron;
+  overbemonsteren (de toon vouwt terug boven een paar kHz, en een zaagtand uit de bron is niet
+  bandbegrensd); geluid aan- en uitzetten tijdens een run (nu bij Simuleer); een geluidsuitgang
+  die niet op 48 kHz kan (dan komt er een melding); andere browsers dan Chromium.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

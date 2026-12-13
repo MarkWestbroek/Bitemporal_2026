@@ -1,7 +1,8 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { maakLive } from "./live.js";
+import { maakLive, liveOpzet } from "./live.js";
+import { metInvoer, invoerRegel } from "./liveGeluid.js";
 import { simulatieNetlijst } from "./transient.js";
 import { VOORBEELDEN } from "../voorbeelden/schakelingen.js";
 
@@ -42,4 +43,27 @@ test("live: een schakelaar omzetten is een wissel van netlijst; de schakeling lo
   const na = live.verder(600);
   assert.ok(leds.every((v) => Math.max(...na[v]) > 2e-3), "S1 dicht: beide leds branden om de beurt");
   assert.ok(live.teller().stappen === 800 * 240);
+});
+
+test("live: een toon op de ingang van het RC-filter komt gedempt uit de uitgang", () => {
+  const { n, knopen } = van("rc-filter");
+  const [nin, nuit] = n.tekst.split("\n").find((r) => /^RR1 /.test(r)).split(/\s+/).slice(1, 3);
+  // 5 kHz ligt boven het kantelpunt (1,6 kHz): de uitgang is duidelijk kleiner dan de ingang.
+  const tekst = metInvoer(n.tekst, { knoop: nin, vorm: "sinus", f: 5000, ampl: 1 });
+  assert.match(tekst, /^Vinvoer \S+ 0 SIN\(0 1 5000\)\n\.save/m);
+  const live = maakLive(tekst, { knopen, stap: 1 / 48000 });
+  const uit = live.verder(4800);
+  const top = (rij) => Math.max(...rij.slice(2400).map(Math.abs));
+  assert.ok(top(uit[`v(${nin.toLowerCase()})`]) > 0.99);
+  const demping = top(uit[`v(${nuit.toLowerCase()})`]);
+  assert.ok(demping > 0.25 && demping < 0.36, `uitgang ${demping} (verwacht rond 0,30)`);
+  assert.match(invoerRegel({ knoop: "N1", vorm: "zaagtand", f: 220, ampl: 1 }), /^Vinvoer N1 0 PULSE\(-1 1 0 0\.0045\d+ 1u 0 0\.0045\d+\)$/);
+  assert.equal(metInvoer(n.tekst, null), n.tekst);
+});
+
+test("live: een knoop die niet in de netlijst staat valt af (een overgeslagen onderdeel)", () => {
+  const { n, knopen, stromen } = van("buizenvoeding");
+  const opzet = liveOpzet(n.tekst, { knopen: [...knopen, "BESTAAT_NIET"], stromen, stap: n.stap });
+  assert.ok(!opzet.namen.includes("v(bestaat_niet)"));
+  assert.doesNotThrow(() => maakLive(n.tekst, { knopen, stromen, stap: n.stap }));
 });
