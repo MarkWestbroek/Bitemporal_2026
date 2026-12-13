@@ -107,6 +107,13 @@ vast; een bron die alleen van zulke grootheden afhangt is dan ook bekend, en zo 
 Die keten rekent de kern één keer per monster uit, buiten Newton om: de frequentiestroom van een
 filterchip uit zijn stuurspanning, de adreslogica van een multiplexer.
 
+**Wat lineair is.** Een bron die recht evenredig is met een stuurgrootheid, met een factor die per
+monster vastligt (een schakelaar van een multiplexer: stroom = spanning × geleiding), hoeft niet
+in Newton. De kern lost die bronnen samen op als een lineair stelsel en verwerkt de uitkomst in de
+koppeling van de rest; dat stelsel rekent hij alleen opnieuw als een factor verandert (een andere
+stand), niet per monster. Verder slaat het vegen nullen over en staan de onbekenden in een
+volgorde die weinig nullen vult.
+
 ## De kern
 
 | Lid | Wat |
@@ -189,8 +196,9 @@ bronnen, waarvan 14 vooraf en 17 in Newton. Tegenover ngspice (stap 1/384000 s) 
 | Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 4,1 mV | 0,96 V |
 | 5 V op de ingang, tegen de klem van ±1 V | 2,5 mV | 0,99 V |
 
-Newton convergeert overal (hooguit drie rondes). De rekentijd is 6 tot 7 keer realtime in Node:
-genoeg voor het scherm en voor geluid, niet voor vier keer overbemonsteren. Ook de LM311 en de
+Newton convergeert overal (hooguit drie rondes). De rekentijd is 30 keer realtime in Node (eerst
+7 keer; de acht schakelaars van de 4051 zijn lineair en staan niet meer in Newton, dat van 17 naar
+9 onbekenden ging). Ook de LM311 en de
 spanningsreferentie uit `chipmodellen.js` zijn af te leiden; een LM311 met terugkoppeling
 (relaxatie-oscillator) oscilleert tussen de juiste drempels, waar ngspice zonder aanzet in het
 labiele werkpunt blijft staan.
@@ -201,5 +209,3 @@ labiele werkpunt blijft staan.
 - Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
 - Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
-- Een bibliotheekmodel sneller rekenen: de acht schakelaars van een 4051 staan alle in Newton, ook de
-  zeven die open zijn.

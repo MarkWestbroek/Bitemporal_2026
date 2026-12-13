@@ -443,3 +443,25 @@ test("de ingebouwde chipmodellen van de Studio: 4051, LM311 en een spanningsrefe
   const ref = (vin) => { const k = maakKern(leidAf(["ref", chip("ADR425").tekst, `Vin vin 0 DC ${vin}`, "XU1 vin 0 uit VREF_5", "Rl uit 0 10k", ""].join("\n"), { fs: FS, uitgangen: ["uit"] })); k.blok(4, new Float64Array(4)); return k.y[0]; };
   assert.ok(Math.abs(ref(9) - 5) < 1e-3 && Math.abs(ref(3) - 2.5) < 1e-3, `${ref(9)} en ${ref(3)}`);
 });
+
+test("lineaire bronnen buiten Newton: een OTA-cel achter een 4051, gelijk aan alles in Newton, ook na een andere stand", () => {
+  const net = ["muxota", chipmodelVoor({ elementType: "ic", data: { waarde: "74HC4051" } }).tekst,
+    "V1 in 0 SIN(0 0.3 400)", "V2 in2 0 SIN(0 0.3 900)", "Vs0 s0 0 DC 0", "Vdd vdd 0 DC 3.3",
+    "R0 in y0 10k", "R1 in2 y1 10k", "Rz z 0 100k",
+    "XU1 y0 y1 n2 n3 n4 n5 n6 n7 z s0 0 0 0 0 0 vdd MUX4051",
+    "B1 0 uit I=1e-4*tanh((V(z)-V(uit))/0.052)", "C1 uit 0 10n", ""].join("\n");
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit", "z"] });
+  const snel = maakKern(model), alles = maakKern(model, { zonderLineair: true });
+  const a = [new Float64Array(2400), new Float64Array(2400)], b = [new Float64Array(2400), new Float64Array(2400)];
+  for (const [k, rijen] of [[snel, a], [alles, b]]) {
+    assert.equal(k.werkpunt(), true);
+    k.blok(1200, rijen);
+    k.zet("Vs0", 3.3);                                // kanaal 1: de andere toon
+    k.blok(1200, rijen, 1200);
+    assert.equal(k.teller.nietGeconvergeerd, 0);
+  }
+  assert.ok(hoogste(a[0].subarray(0, 1200)) > 0.1 && hoogste(a[0].subarray(1200)) > 0.05);
+  assert.ok(grootsteVerschil(a[0], b[0]) < 1e-9 && grootsteVerschil(a[1], b[1]) < 1e-9, `verschil ${grootsteVerschil(a[0], b[0])} en ${grootsteVerschil(a[1], b[1])}`);
+  // Het stelsel van Newton is kleiner: alleen de cel, niet de acht schakelaars.
+  assert.ok(snel.teller.rondes > 0);
+});

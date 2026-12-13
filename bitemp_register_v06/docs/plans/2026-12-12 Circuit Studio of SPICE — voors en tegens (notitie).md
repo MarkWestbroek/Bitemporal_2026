@@ -500,6 +500,14 @@ instellingen (zonder en met resonantie, zelfoscillatie, een andere afsnijfrequen
 en 5 V op de ingang tegen de klem). Newton convergeert overal in hooguit drie rondes: de vrees dat
 een klem in een lus hem zou laten klappen kwam niet uit. Rekentijd 6 tot 7 keer realtime in Node.
 
+**Vervolg 13-12: stem 1 sneller.** Van 7 naar 30 keer realtime (Node, 48 kHz), met dezelfde
+uitkomst tegenover ngspice. Het oplossen van het stelsel per Newton-ronde woog het zwaarst. Drie
+dingen: het vegen slaat nullen over (7 → 11 keer); de onbekenden staan in een volgorde die weinig
+nullen vult; en bronnen die lineair zijn met een factor die per monster vastligt (de acht
+schakelaars van de 4051) gaan uit Newton: de kern lost ze samen op als een lineair stelsel dat
+alleen bij een andere stand opnieuw berekend wordt (11 → 30 keer). Newton hield 9 van de 17
+onbekenden over. De oudere netlijsten rekenen onveranderd.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling

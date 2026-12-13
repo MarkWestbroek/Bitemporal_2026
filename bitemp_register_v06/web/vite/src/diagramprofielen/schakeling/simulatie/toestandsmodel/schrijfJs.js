@@ -26,9 +26,10 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
- *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg
+ *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
+ *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken)
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -39,7 +40,7 @@ export function schrijfJs(model, opties = {}) {
   // vast: stuurgrootheden die per monster vooraf bekend zijn; xVoor: bronnen die alleen daarvan
   // afhangen en dus buiten Newton blijven; R: de bronnen die Newton oplost.
   const { WI: WIg, grens, wVast: vast, xVoor, stappen } = volgorde(model);
-  const R = [...Array(M).keys()].filter((k) => !xVoor[k]);
+  const R0 = [...Array(M).keys()].filter((k) => !xVoor[k]);
   const spanning = model.oplosser === "spanning";
   const MAXIT = opties.maxRondes ?? (spanning ? 40 : 30);
   const TOLV = opties.tolerantie ?? 1e-9;
@@ -86,6 +87,22 @@ export function schrijfJs(model, opties = {}) {
     return tmp(body, "t", `${FN[n.t]}(${gen(n.a)})`);
   };
   const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens;
+  // De volgorde van de onbekenden in het stelsel: telkens de bron die op de minste andere inwerkt
+  // (kleinste graad), zodat het vegen weinig nullen vult. Het antwoord verandert er niet door.
+  const R = (() => {
+    const buren = new Map(R0.map((r) => [r, new Set()]));
+    for (const r of R0) for (const [q] of stromen[r].df) if (!vast[q]) for (const c of R0) if (c !== r && koppelt(q, c)) { buren.get(r).add(c); buren.get(c).add(r); }
+    const uit = [];
+    while (buren.size) {
+      let beste = -1;
+      for (const [r, b] of buren) if (beste < 0 || b.size < buren.get(beste).size) beste = r;
+      const b = [...buren.get(beste)];
+      buren.delete(beste);
+      for (const x of b) { buren.get(x).delete(beste); for (const y of b) if (y !== x) buren.get(x).add(y); }
+      uit.push(beste);
+    }
+    return uit;
+  })();
   const U = [...Array(NW).keys()].filter((q) => !vast[q]);
 
   /** Gauss met rijverwisseling op de platte matrix A (N rijen, N+1 kolommen), uitkomst in d. */
@@ -96,7 +113,8 @@ export function schrijfJs(model, opties = {}) {
       `  let p = k, pw = Math.abs(A[k * ${S} + k]);`,
       `  for (let r = k + 1; r < ${N}; ++r) { const x = Math.abs(A[r * ${S} + k]); if (x > pw) { pw = x; p = r; } }`,
       `  if (p !== k) for (let c = k; c <= ${N}; ++c) { const x = A[k * ${S} + c]; A[k * ${S} + c] = A[p * ${S} + c]; A[p * ${S} + c] = x; }`,
-      `  for (let r = k + 1; r < ${N}; ++r) { const g = A[r * ${S} + k] / A[k * ${S} + k]; for (let c = k; c <= ${N}; ++c) A[r * ${S} + c] -= g * A[k * ${S} + c]; }`,
+      // Veel plekken zijn nul (een bron werkt maar op een paar andere in): die rijen slaat hij over.
+      `  for (let r = k + 1; r < ${N}; ++r) { const g = A[r * ${S} + k] / A[k * ${S} + k]; if (g !== 0) for (let c = k; c <= ${N}; ++c) A[r * ${S} + c] -= g * A[k * ${S} + c]; }`,
       `}`,
       `for (let r = ${N - 1}; r >= 0; --r) { let s = A[r * ${S} + ${N}]; for (let c = r + 1; c < ${N}; ++c) s -= A[r * ${S} + c] * d[c]; d[r] = s / A[r * ${S} + r]; }`,
     ];
@@ -114,7 +132,87 @@ export function schrijfJs(model, opties = {}) {
   for (const q of U) stap.push(w0(q));
 
   let N = 0;                                         // grootte van het Newton-stelsel
-  if (R.length > 0 && !spanning) {
+  // Een bron die recht evenredig is met wat Newton zoekt, met een factor die per monster vastligt
+  // (een schakelaar van een multiplexer: stroom = spanning × geleiding, de geleiding uit de adreslijnen).
+  const lineair = (k) => stromen[k].df.every(([q, dq]) => vast[q] || stuurVan(dq).every((x) => vast[x]));
+  const Ln = spanning || opties.zonderLineair ? [] : R.filter(lineair);
+  const extra = [];                                  // extra regels bovenaan de kern (rijen voor het lineaire deel)
+  if (Ln.length > 1) {
+    // ── Lineaire bronnen eruit, dan Newton over de rest ──
+    // Voor de lineaire bronnen geldt x_L = G·w + c, met G en c vast per monster. Ingevuld in
+    // w = w0 + W·x geeft dat x_L = a + K·x_N: een stelsel dat alleen opnieuw opgelost wordt als G
+    // verandert (een andere stand), niet per monster. Newton houdt alleen de echt niet-lineaire
+    // bronnen over, met een koppeling We die het lineaire deel al bevat.
+    const Nn = R.filter((k) => !lineair(k));
+    const nL = Ln.length, nN = Nn.length;
+    N = nN;
+    const S = nN + 1;
+    const UN = [...new Set(Nn.flatMap((k) => stuurVan(stromen[k].f)))].filter((q) => !vast[q]);
+    const nU = UN.length;
+    // G: per lineaire bron haar afgeleiden naar de stuurgrootheden die Newton zoekt.
+    const G = Ln.flatMap((k, l) => stromen[k].df.filter(([q]) => !vast[q]).map(([q, dq]) => ({ l, q, code: kaal(dq) })));
+    const nul = (n) => (n.t === "w" && !vast[n.q] ? { t: "c", v: 0 } : { ...n, ...(n.a ? { a: nul(n.a) } : {}), ...(n.b ? { b: nul(n.b) } : {}) });
+    extra.push(`const Gv = new Float64Array(${G.length}).fill(NaN), Bi = new Float64Array(${nL * nL}), Kc = new Float64Array(${nL * nN}), We = new Float64Array(${nU * nN}), Tc = new Float64Array(${nU * nL});`);
+    extra.push(`const Mm = new Float64Array(${nL * 2 * nL}), GWN = new Float64Array(${nL * nN}), WUL = new Float64Array(${nU * nL}), WUN = new Float64Array(${nU * nN}), rl = new Float64Array(${nL});`, `let cfgC = -1;`);
+    G.forEach((g, e) => stap.push(`const g${e} = ${g.code};`));
+    stap.push(`if (${G.map((_, e) => `g${e} !== Gv[${e}]`).join(" || ")}${meer ? " || cfg !== cfgC" : ""}) {`);
+    stap.push(`  ${G.map((_, e) => `Gv[${e}] = g${e};`).join(" ")}${meer ? " cfgC = cfg;" : ""}`);
+    // Mm = [I − G·W_LL | I], GWN = G·W_LN
+    for (let l = 0; l < nL; l++) {
+      const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
+      for (let m2 = 0; m2 < nL; m2++) stap.push(`  Mm[${l * 2 * nL + m2}] = ${l === m2 ? 1 : 0}${van.filter((g) => koppelt(g.q, Ln[m2])).map((g) => ` - g${g.e} * ${coef("WI", g.q, Ln[m2])}`).join("")}; Mm[${l * 2 * nL + nL + m2}] = ${l === m2 ? 1 : 0};`);
+      for (let k = 0; k < nN; k++) stap.push(`  GWN[${l * nN + k}] = ${van.filter((g) => koppelt(g.q, Nn[k])).map((g) => `g${g.e} * ${coef("WI", g.q, Nn[k])}`).join(" + ") || "0"};`);
+    }
+    UN.forEach((q, u) => {
+      stap.push(`  ${Ln.map((k, l) => `WUL[${u * nL + l}] = ${koppelt(q, k) ? coef("WI", q, k) : "0"};`).join(" ")}`);
+      if (nN) stap.push(`  ${Nn.map((k, c) => `WUN[${u * nN + c}] = ${koppelt(q, k) ? coef("WI", q, k) : "0"};`).join(" ")}`);
+    });
+    stap.push(
+      // Gauss-Jordan met rijverwisseling: Bi = (I − G·W_LL)⁻¹
+      `  for (let k = 0; k < ${nL}; ++k) {`,
+      `    let p = k, pw = Math.abs(Mm[k * ${2 * nL} + k]);`,
+      `    for (let r = k + 1; r < ${nL}; ++r) { const x = Math.abs(Mm[r * ${2 * nL} + k]); if (x > pw) { pw = x; p = r; } }`,
+      `    if (p !== k) for (let c = 0; c < ${2 * nL}; ++c) { const x = Mm[k * ${2 * nL} + c]; Mm[k * ${2 * nL} + c] = Mm[p * ${2 * nL} + c]; Mm[p * ${2 * nL} + c] = x; }`,
+      `    const piv = 1 / Mm[k * ${2 * nL} + k];`,
+      `    for (let c = 0; c < ${2 * nL}; ++c) Mm[k * ${2 * nL} + c] *= piv;`,
+      `    for (let r = 0; r < ${nL}; ++r) { if (r === k) continue; const g = Mm[r * ${2 * nL} + k]; if (g !== 0) for (let c = 0; c < ${2 * nL}; ++c) Mm[r * ${2 * nL} + c] -= g * Mm[k * ${2 * nL} + c]; }`,
+      `  }`,
+      `  for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nL}; ++c) Bi[r * ${nL} + c] = Mm[r * ${2 * nL} + ${nL} + c];`,
+      `  for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += Bi[r * ${nL} + j] * GWN[j * ${nN} + c]; Kc[r * ${nN} + c] = x; }`,
+      `  for (let r = 0; r < ${nU}; ++r) {`,
+      `    for (let c = 0; c < ${nN}; ++c) { let x = WUN[r * ${nN} + c]; for (let j = 0; j < ${nL}; ++j) x += WUL[r * ${nL} + j] * Kc[j * ${nN} + c]; We[r * ${nN} + c] = x; }`,
+      `    for (let c = 0; c < ${nL}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += WUL[r * ${nL} + j] * Bi[j * ${nL} + c]; Tc[r * ${nL} + c] = x; }`,
+      `  }`,
+      `}`,
+    );
+    // Per monster: het rechterlid van het lineaire deel, en wat het aan de stuurgrootheden van Newton toevoegt.
+    Ln.forEach((k, l) => {
+      const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
+      stap.push(`rl[${l}] = ${[...van.map((g) => `g${g.e} * w0_${g.q}`), kaal(nul(stromen[k].f))].join(" + ")};`);
+    });
+    UN.forEach((q, u) => stap.push(`const w0e_${q} = w0_${q}${Ln.map((_, l) => ` + Tc[${u * nL + l}] * rl[${l}]`).join("")};`));
+    const fC = Nn.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
+    const aC = [];
+    Nn.forEach((r, ri) => {
+      const afg = stromen[r].df.filter(([q]) => !vast[q]).map(([q, dq]) => [UN.indexOf(q), tmp(body, "t", gen(dq))]);
+      for (let ci = 0; ci < nN; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${afg.map(([u, naam]) => ` - ${naam} * We[${u * nN + ci}]`).join("")};`);
+      aC.push(`A[${ri * S + nN}] = f${r} - i[${r}];`);
+    });
+    stap.push(...pre);
+    for (const k of Nn) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
+    stap.push(`let it = 0;`);
+    if (nN) {
+      stap.push(`for (; it < ${MAXIT}; ++it) {`);
+      UN.forEach((q, u) => stap.push(`  const w_${q} = w0e_${q}${Nn.map((k, c) => ` + We[${u * nN + c}] * i[${k}]`).join("")};`));
+      stap.push(...[...body, ...fC, ...aC, ...gauss(nN)].map((r) => "  " + r));
+      stap.push(`  let grootste = 0, schaal = 0;`);
+      Nn.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
+      stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
+      stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
+    }
+    // De lineaire bronnen volgen uit de rest: x_L = Bi·r + K·x_N.
+    Ln.forEach((k, l) => stap.push(`i[${k}] = ${[...Ln.map((_, m2) => `Bi[${l * nL + m2}] * rl[${m2}]`), ...Nn.map((kn, c) => `Kc[${l * nN + c}] * i[${kn}]`)].join(" + ")};`));
+  } else if (R.length > 0 && !spanning) {
     // ── Newton in de bronwaarden (stromen, en de spanning van een B met V=) ──
     N = R.length;
     const S = N + 1;
@@ -251,6 +349,7 @@ export function schrijfJs(model, opties = {}) {
     `let n = 0;`,
     ...(meer ? ["WL", "WI", "CL", "CI", "YL", "YI"].map((mat) => `const ${mat}c = ${plat(mat)};`) : []),
     ...pwl,
+    ...extra,
     `// exp met een rechte boven x = 40: de oplossing komt daar niet, maar Newton onderweg wel.`,
     `function lexp(x) { return x > 40 ? 2.3538526683702e17 * (x - 39) : Math.exp(x); }`,
     `function pnjlim(vn, vo, vt, vcrit) {`,
