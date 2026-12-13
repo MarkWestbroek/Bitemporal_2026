@@ -941,6 +941,8 @@ ze terug in `toegekendeIds`.
 Beheerder. Eén ronde van de opruimtaak; draait ook elke `SIMULATIE_OPRUIMEN`.
 - **Runs:** het bewaarbeleid van het scenario (`data.bewaarbeleid`/`data.bewaarAantal`), anders
   dat van het project (`project.simulatie`), anders `alles`. Vastgezette runs blijven staan.
+  `bewaarAantal` mag een getal of tekst zijn (`5` of `"5"`). Ontbreekt het, is het onleesbaar of
+  kleiner dan 1, of is de soort onbekend, dan geldt `alles`: bij twijfel blijft alles staan.
   Runs worden afgevoerd als systeemregistratie; deelruns gaan mee.
 - **Bestanden:** bestanden die geen actief record meer noemt en ouder zijn dan
   `SIMULATIE_OPRUIM_WACHT_UUR`, gaan definitief weg.
