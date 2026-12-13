@@ -161,6 +161,25 @@ en aanvang komt terug via `/full`. Wat de Studio (stap 3) moet weten:
   eerstvolgende release.
 - Een tweede modeldeel met dezelfde hash geeft 422 met code `uniek` en het id van het bestaande.
 
+**Stand van stap 2a (melding BACKEND 13-12; op main, merge f41bf234, nog niet uitgebracht).**
+Dit vervangt de twee voorlopige afspraken hierboven ("alleen voor beheerders" en "geen
+bestanden bij een run"):
+
+- **Het beleid "Simulatie volgt het project" geldt**, ingebouwd: lezen = leesrecht op het
+  project; registreren, corrigeren, ongedaan maken en afvoeren = schrijfrecht. De rol modelleur
+  is genoeg.
+- **Een modeldeel zie je** als er een actieve run op draait die jij mag zien. Registreer een run
+  en zijn nieuwe modeldelen in één registratie; een los modeldeel wordt geweigerd.
+- **Bestanden** gaan via een eigen route: `POST /api/simulatie/bestanden` (multipart, veld
+  `bestand`) geeft `{id, hash, …}`; dezelfde inhoud geeft hetzelfde id. Dat id komt in het
+  bestandsveld (`inhoud` op `SimulatieRunBestand` en `SimulatieModeldeelStand`; een onbekende
+  veldnaam negeert het register zonder melding). Lezen: `GET /api/simulatie/bestanden/:id`.
+- **Opruimtaak:** het bewaarbeleid staat op het scenario (`data.bewaarbeleid`: alles, laatste of
+  ouderdan, met `data.bewaarAantal`), anders op het project, anders alles. Het scenario wordt
+  gezocht op element-id of `data.uuid` = het veld *scenario* van de run.
+- Details: `docs/API_REFERENCE.md` §16 en `docs/TOEGANGSSPRAAK.md` (ingebouwd beleid). De
+  Studio-velden voor het bewaarbeleid (stap 1a) legt OMNIUM-UI aan Mark voor.
+
 ### 2.3 Stap
 
 Een regel uit het log van een run, voor runs met een kort log. Hoort bij precies één run.
