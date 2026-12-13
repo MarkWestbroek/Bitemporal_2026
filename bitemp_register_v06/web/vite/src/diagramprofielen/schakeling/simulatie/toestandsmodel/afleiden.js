@@ -91,9 +91,15 @@ export function leidAf(tekst, opties) {
   };
   const bomen = B.map((e) => {
     kn(e.a); kn(e.b);
-    try { return leesUitdrukking(e.u, stuurNr); } catch (fout) { throw new NietAfleidbaar(e.naam, /** @type {Error} */ (fout).message); }
+    try { return leesUitdrukking(e.u, stuurNr, e.params); } catch (fout) { throw new NietAfleidbaar(e.naam, /** @type {Error} */ (fout).message); }
   });
-  for (const [a, b] of stuur) { kn(a); kn(b); }
+  // Een stuurgrootheid is een spanning V(a) − V(b), of de stroom door een spanningsbron: ["I(Vx)", "0"].
+  const stroomVan = (a) => (/^I\(.*\)$/i.test(a) ? a.slice(2, -1) : null);
+  for (const [a, b] of stuur) {
+    const bron = stroomVan(a);
+    if (bron === null) { kn(a); kn(b); }
+    else if (!V.some((v) => v.naam.toLowerCase() === bron.toLowerCase())) throw new NietAfleidbaar(bron, `I(${bron}) vraagt de stroom door een spanningsbron die niet in de netlijst staat`);
+  }
   // Uitgangen: de spanning op een knoop, of de stroom door een onderdeel.
   const stroomNr = (naam) => B.findIndex((e) => e.naam === naam);
   const uit = uitgangen.map((naam) => {
@@ -115,7 +121,8 @@ export function leidAf(tekst, opties) {
   if (SW.length > MAX_SCHAKELAARS) throw new NietAfleidbaar(SW[MAX_SCHAKELAARS].naam, `meer dan ${MAX_SCHAKELAARS} schakelaars: een tabel per stand wordt te groot`);
 
   const nk = knopen.size;
-  const takken = [...V, ...E.filter((e) => !e.stroom)];
+  // Elke tak brengt een onbekende stroom mee: een spanningsbron, een E, en een B met V=.
+  const takken = [...V, ...E.filter((e) => !e.stroom), ...B.filter((e) => e.spanning)];
   const n = nk + takken.length;
   const nu = V.length, nc = C.length, m = B.length, nw = stuur.length, nin = nu + nc;
 
@@ -146,6 +153,7 @@ export function leidAf(tekst, opties) {
       if (a >= 0) { A[a][rij] += 1; A[rij][a] += 1; }
       if (b >= 0) { A[b][rij] -= 1; A[rij][b] -= 1; }
       if (t < nu) kolU[t][rij] = 1;                // Va − Vb = u
+      else if (/** @type {any} */ (e).spanning) { /* Va − Vb = f(w): de kolom staat bij de niet-lineaire bronnen */ }
       else {
         const c = kn(/** @type {any} */ (e).c), d = kn(/** @type {any} */ (e).d);
         if (c >= 0) A[rij][c] -= /** @type {any} */ (e).w;
@@ -160,6 +168,7 @@ export function leidAf(tekst, opties) {
     });
     const kolI = B.map((e) => {                    // bron a→b: verlaat a, komt binnen in b
       const k = new Float64Array(n);
+      if (e.spanning) { k[nk + takken.indexOf(e)] = 1; return k; }   // V=: de waarde van de tak
       if (kn(e.a) >= 0) k[kn(e.a)] -= 1;
       if (kn(e.b) >= 0) k[kn(e.b)] += 1;
       return k;
@@ -169,7 +178,13 @@ export function leidAf(tekst, opties) {
     const nl = rust ? nu : nin;
     const deel = (rijen) => [rijen.map((r) => r.slice(0, nl)), rijen.map((r) => r.slice(nl))];
     const [CL, CI] = deel(C.map((e) => rij(kn(e.a), kn(e.b))));
-    const [WL, WI] = deel(stuur.map(([a, b]) => rij(kn(a), kn(b))));
+    const [WL, WI] = deel(stuur.map(([a, b]) => {
+      const bron = stroomVan(a);
+      if (bron === null) return rij(kn(a), kn(b));
+      // De stroom door een spanningsbron (van + door de bron naar −) is de onbekende van haar tak.
+      const t = nk + V.findIndex((v) => v.naam.toLowerCase() === bron.toLowerCase());
+      return S.map((kol) => kol[t]);
+    }));
     if (rust) return { WL, WI, CL, CI };
     const [YL, YI] = deel(uit.map((u) => {
       if (u.grootheid === "spanning") return rij(kn(u.knoop), -1);
@@ -191,7 +206,7 @@ export function leidAf(tekst, opties) {
       try { dq = leidAfNaar(bomen[k], q); } catch (fout) { throw new NietAfleidbaar(e.naam, /** @type {Error} */ (fout).message); }
       if (!isNul(dq)) df.push([q, dq]);
     }
-    return { naam: e.naam, f: bomen[k], df };
+    return { naam: e.naam, ...(e.spanning ? { spanning: true } : {}), f: bomen[k], df };
   });
 
   const model = {
@@ -231,13 +246,41 @@ export function koppeling(model) {
 }
 
 /**
+ * Wat per monster vooraf uit te rekenen is, buiten Newton om. Een stuurgrootheid waar geen
+ * niet-lineaire bron op inwerkt ligt vast zodra de ingangen en toestanden bekend zijn; een bron
+ * die alleen van zulke grootheden afhangt (de frequentiestroom van een filterchip uit zijn
+ * stuurspanning, de logica van een multiplexer) is dan ook bekend, en daarmee weer de grootheden
+ * waar alleen zij op inwerkt. Zo valt een keten van bronnen weg uit het stelsel.
+ * @returns {{WI: number[][], grens: number, wVast: boolean[], xVoor: boolean[],
+ *   stappen: ({w: number} | {x: number})[]}} `stappen`: de volgorde waarin het vaste deel uit te rekenen is
+ */
+export function volgorde(model) {
+  const { WI, grens } = koppeling(model);
+  const nw = model.stuurspanningen.length, m = model.stromen.length;
+  const wVast = Array(nw).fill(false), xVoor = Array(m).fill(false);
+  const hangtAf = model.stromen.map((s) => [...new Set(stuurVan(s.f))]);
+  /** @type {({w: number} | {x: number})[]} */
+  const stappen = [];
+  for (let erbij = true; erbij;) {
+    erbij = false;
+    for (let q = 0; q < nw; q++) {
+      if (!wVast[q] && WI[q].every((x, k) => xVoor[k] || Math.abs(x) <= grens)) { wVast[q] = true; stappen.push({ w: q }); erbij = true; }
+    }
+    for (let k = 0; k < m; k++) {
+      if (!xVoor[k] && hangtAf[k].every((q) => wVast[q])) { xVoor[k] = true; stappen.push({ x: k }); erbij = true; }
+    }
+  }
+  return { WI, grens, wVast, xVoor, stappen };
+}
+
+/**
  * Newton in de stromen (snel; goed voor tanh) of in de junctiespanningen (nodig voor een exponent
  * die van de oplossing afhangt: diode, transistor). Een exponent van een stuurspanning die per
  * monster vastligt (de toonhoogte van een OTA-cel) telt niet mee.
  */
 function kiesOplosser(model) {
-  const { vast } = koppeling(model);
+  const { wVast: vast, xVoor } = volgorde(model);
   let spanning = false;
-  for (const s of model.stromen) loopAf(s.f, (x) => { if (x.t === "exp" && stuurVan(x.a).some((q) => !vast[q])) spanning = true; });
+  model.stromen.forEach((s, k) => { if (!xVoor[k]) loopAf(s.f, (x) => { if (x.t === "exp" && stuurVan(x.a).some((q) => !vast[q])) spanning = true; }); });
   return spanning ? "spanning" : "stroom";
 }

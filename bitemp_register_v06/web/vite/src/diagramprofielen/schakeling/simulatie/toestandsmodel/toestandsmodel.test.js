@@ -4,7 +4,8 @@
 //   node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leidAf, maakKern, schrijfModule, NietAfleidbaar, leesUitdrukking, leidAfNaar, leesNetlijst, getal, VT } from "./index.js";
+import { leidAf, maakKern, schrijfModule, volgorde, NietAfleidbaar, leesUitdrukking, leidAfNaar, leesNetlijst, getal, VT } from "./index.js";
+import { chipmodelVoor } from "../../chipmodellen.js";
 
 const FS = 48000;
 const reken = (tekst, opties, monsters) => {
@@ -371,4 +372,74 @@ test("werkpunt van de multivibrator: beide transistors geleiden, zoals ngspice (
   const N = 2 * FS, c = new Float64Array(N);
   kern.blok(N, [c]);
   assert.ok(hoogste(c) > 7 && laagste(c.subarray(N / 2)) < 0.1);
+});
+
+// ── Bibliotheekmodellen: B met V=, min/max, I(bron), .param ──
+
+test("B met V=: een buffer die afknipt op ±1 V, gelijk aan de formule", () => {
+  const net = "klem\nV1 in 0 SIN(0 2 100)\nB1 b 0 V = min(max(V(in),-1),1)\nRo b uit 50\nRl uit 0 10k\n";
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit", "in"] });
+  assert.equal(model.stromen[0].spanning, true);
+  const kern = maakKern(model);
+  assert.equal(kern.werkpunt(), true);
+  const uit = new Float64Array(960), inn = new Float64Array(960);
+  kern.blok(960, [uit, inn]);
+  assert.ok(hoogste(inn) > 1.9);
+  for (let n = 0; n < 960; n++) assert.ok(Math.abs(uit[n] - Math.min(Math.max(inn[n], -1), 1) * (10000 / 10050)) < 1e-12, `monster ${n}`);
+  // De bron hangt alleen van de ingang af: hij is vooraf bekend, er is geen Newton nodig.
+  assert.equal(kern.teller.rondes, 0);
+});
+
+test(".param in een subcircuit en de stroom door een bron, I(Vx)", () => {
+  const net = ["meet", ".subckt MEET a b m", ".param k=2k rx=1k", "Vs a x 0", "Rx x b 1k", "Bm m 0 V = k*max(0, I(Vs))", ".ends MEET",
+    "V1 in 0 SIN(0 1 100)", "Vs los 0 DC 7", "Rlos los 0 1k", "XU1 in 0 uit MEET", "Rl uit 0 1Meg", ""].join("\n");
+  const o = leesNetlijst(net);
+  assert.equal(o.B[0].u, "k*max(0, I(Vs.XU1))");                    // de bron binnen het subcircuit, niet de Vs daarbuiten
+  assert.equal(o.B[0].params.k, 2000);
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit", "in"] });
+  assert.deepEqual(model.stuurspanningen, [["I(Vs.XU1)", "0"]]);
+  const kern = maakKern(model);
+  const uit = new Float64Array(960), inn = new Float64Array(960);
+  kern.blok(960, [uit, inn]);
+  for (let n = 0; n < 960; n++) assert.ok(Math.abs(uit[n] - 2 * Math.max(0, inn[n])) < 1e-9, `monster ${n}: ${uit[n]} bij ${inn[n]}`);
+  assert.throws(() => leidAf(net.replace("I(Vs)", "I(Vweg)"), { fs: FS, uitgangen: ["uit"] }), NietAfleidbaar);
+  assert.throws(() => leidAf(net.replace("k*max", "onbekend*max"), { fs: FS, uitgangen: ["uit"] }), /onbekende naam onbekend/);
+});
+
+test("een keten van bronnen valt uit het stelsel: de OTA-cel met de stuurstroom als V=-bron rekent gelijk", () => {
+  const direct = "ota\nV1 in 0 SIN(0 0.2 500)\nVc ctl 0 DC 0.1\nB1 0 uit I=1e-4*exp(2*V(ctl))*tanh((V(in)-V(uit))/0.052)\nC1 uit 0 10n\n";
+  const keten = "ota\n.param vt2=0.052 i0=100u\nV1 in 0 SIN(0 0.2 500)\nVc ctl 0 DC 0.1\nBif ifr 0 V = i0*exp(2*min(max(V(ctl),-1),1))\nB1 0 uit I = V(ifr)*tanh((V(in)-V(uit))/vt2)\nC1 uit 0 10n\n";
+  const a = reken(direct, { uitgangen: ["uit"] }, 2400), b = reken(keten, { uitgangen: ["uit"] }, 2400);
+  assert.ok(hoogste(a.y) > 0.05);
+  assert.ok(grootsteVerschil(a.y, b.y) < 1e-12, `verschil ${grootsteVerschil(a.y, b.y)}`);
+  const v = volgorde(leidAf(keten, { fs: FS, uitgangen: ["uit"] }));
+  assert.deepEqual(v.xVoor, [true, false]);                          // Bif vooraf, de cel in Newton
+});
+
+test("de ingebouwde chipmodellen van de Studio: 4051, LM311 en een spanningsreferentie", () => {
+  const chip = (waarde) => chipmodelVoor({ elementType: "ic", data: { waarde } });
+  // 4051: twee kanalen met elk een spanning; de adresingang kiest. Aan-weerstand 70 ohm.
+  const mux = [`mux`, chip("74HC4051").tekst, "V0 y0 0 DC 1", "V1 y1 0 DC 2", "Vs0 s0 0 DC 0", "Vdd vdd 0 DC 3.3", "Rz z 0 10k",
+    "XU1 y0 y1 n2 n3 n4 n5 n6 n7 z s0 0 0 0 0 0 vdd MUX4051", ""].join("\n");
+  const km = maakKern(leidAf(mux, { fs: FS, uitgangen: ["z"] }));
+  assert.equal(km.werkpunt(), true);
+  km.blok(10, new Float64Array(10));
+  assert.ok(Math.abs(km.y[0] - 1 * (10000 / 10070)) < 1e-4, `kanaal 0: ${km.y[0]}`);
+  km.zet("Vs0", 3.3);
+  km.blok(10, new Float64Array(10));
+  assert.ok(Math.abs(km.y[0] - 2 * (10000 / 10070)) < 1e-4, `kanaal 1: ${km.y[0]}`);
+  assert.equal(km.teller.nietGeconvergeerd, 0);
+  // LM311: open collector met een optrekweerstand; de uitgang gaat laag als de min-ingang hoger is.
+  const cmp = ["cmp", chip("LM311").tekst, "Vref inn 0 DC 1", "Vin inp 0 SIN(0 3 100)", "Vcc vcc 0 DC 5", "Rp vcc uit 10k", "XU1 inp inn uit 0 vcc 0 CMP311", ""].join("\n");
+  const kc = maakKern(leidAf(cmp, { fs: FS, uitgangen: ["uit", "inp"] }));
+  const uit = new Float64Array(960), inp = new Float64Array(960);
+  kc.blok(960, [uit, inp]);
+  for (let n = 0; n < 960; n++) {
+    if (inp[n] > 1.01) assert.ok(uit[n] > 4.9, `hoog verwacht op ${n}: ${uit[n]}`);
+    if (inp[n] < 0.99) assert.ok(uit[n] < 0.02, `laag verwacht op ${n}: ${uit[n]}`);
+  }
+  assert.equal(kc.teller.nietGeconvergeerd, 0);
+  // Referentie 5 V: volgt de ingang min 0,5 V tot hij op 5 V staat.
+  const ref = (vin) => { const k = maakKern(leidAf(["ref", chip("ADR425").tekst, `Vin vin 0 DC ${vin}`, "XU1 vin 0 uit VREF_5", "Rl uit 0 10k", ""].join("\n"), { fs: FS, uitgangen: ["uit"] })); k.blok(4, new Float64Array(4)); return k.y[0]; };
+  assert.ok(Math.abs(ref(9) - 5) < 1e-3 && Math.abs(ref(3) - 2.5) < 1e-3, `${ref(9)} en ${ref(3)}`);
 });

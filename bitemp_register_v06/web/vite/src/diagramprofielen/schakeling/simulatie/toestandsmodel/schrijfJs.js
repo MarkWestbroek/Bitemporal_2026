@@ -14,7 +14,7 @@
  * een AudioWorklet of onder een streng beveiligingsbeleid kan de tekst ook als module geladen
  * worden (`schrijfModule`).
  */
-import { koppeling } from "./afleiden.js";
+import { volgorde } from "./afleiden.js";
 import { loopAf, stuurVan } from "./uitdrukking.js";
 
 const lit = (x) => {
@@ -36,7 +36,10 @@ export function schrijfJs(model, opties = {}) {
   const NU = ingangen.length, NC = toestanden.length, M = stromen.length, NW = model.stuurspanningen.length, NY = uitgangen.length;
   const NIN = NU + NC;
   const meer = standen.length > 1;
-  const { WI: WIg, grens, vast } = koppeling(model);
+  // vast: stuurgrootheden die per monster vooraf bekend zijn; xVoor: bronnen die alleen daarvan
+  // afhangen en dus buiten Newton blijven; R: de bronnen die Newton oplost.
+  const { WI: WIg, grens, wVast: vast, xVoor, stappen } = volgorde(model);
+  const R = [...Array(M).keys()].filter((k) => !xVoor[k]);
   const spanning = model.oplosser === "spanning";
   const MAXIT = opties.maxRondes ?? (spanning ? 40 : 30);
   const TOLV = opties.tolerantie ?? 1e-9;
@@ -65,8 +68,13 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "w") return `w0_${n.q}`;
     if (n.t === "neg") return `(-${kaal(n.a)})`;
     if (OP[n.t]) return `(${kaal(n.a)} ${OP[n.t]} ${kaal(n.b)})`;
+    if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, kaal);
     return `${FN[n.t]}(${kaal(n.a)})`;
   };
+  /** min, max en hun afgeleide: da als a de kleinste (grootste) is, anders db. */
+  const keuze = (n, hoe) => (n.t === "kies"
+    ? `(${hoe(n.a)} ${n.w === "max" ? ">=" : "<="} ${hoe(n.b)} ? ${hoe(n.da)} : ${hoe(n.db)})`
+    : `Math.${n.t}(${hoe(n.a)}, ${hoe(n.b)})`);
   const gen = (n) => {
     if (n.t === "c") return lit(n.v);
     if (n.t === "w") return vast[n.q] ? `w0_${n.q}` : `w_${n.q}`;
@@ -74,6 +82,7 @@ export function schrijfJs(model, opties = {}) {
     if (ws.length && ws.every((q) => vast[q])) return tmp(pre, "p", kaal(n));
     if (n.t === "neg") return `(-${gen(n.a)})`;
     if (OP[n.t]) return `(${gen(n.a)} ${OP[n.t]} ${gen(n.b)})`;
+    if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, gen);
     return tmp(body, "t", `${FN[n.t]}(${gen(n.a)})`);
   };
   const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens;
@@ -98,37 +107,41 @@ export function schrijfJs(model, opties = {}) {
     stap.push(`let cfg = 0;${schakelaars.map((s, k) => ` if (u[${s.ingang}] > ${lit(s.drempel)}) cfg |= ${1 << k};`).join("")}`);
     stap.push(`const WL = WLc[cfg], WI = WIc[cfg], CL = CLc[cfg], CI = CIc[cfg], YL = YLc[cfg], YI = YIc[cfg];`);
   }
-  for (let q = 0; q < NW; q++) stap.push(`const w0_${q} = ${lin("WL", q)};`);
+  // Het vaste deel, in de volgorde waarin het bekend wordt: een stuurgrootheid uit de ingangen, de
+  // toestanden en de bronnen die al bekend zijn; dan de bronnen die alleen daarvan afhangen.
+  const w0 = (q) => `const w0_${q} = ${lin("WL", q)}${[...Array(M).keys()].filter((k) => xVoor[k] && koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`;
+  for (const s of stappen) stap.push("w" in s ? w0(s.w) : `i[${s.x}] = ${kaal(stromen[s.x].f)};`);
+  for (const q of U) stap.push(w0(q));
 
   let N = 0;                                         // grootte van het Newton-stelsel
-  if (M > 0 && !spanning) {
-    // ── Newton in de stromen ──
-    N = M;
-    const S = M + 1;
-    const fC = stromen.map((s, r) => `const f${r} = ${gen(s.f)};`);
+  if (R.length > 0 && !spanning) {
+    // ── Newton in de bronwaarden (stromen, en de spanning van een B met V=) ──
+    N = R.length;
+    const S = N + 1;
+    const fC = R.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
     const aC = [];
-    stromen.forEach((s, r) => {
+    R.forEach((r, ri) => {
       /** @type {Map<number, string[]>} */
       const termen = new Map();
-      for (const [q, dq] of s.df) {
+      for (const [q, dq] of stromen[r].df) {
         if (vast[q]) continue;
         const naam = tmp(body, "t", gen(dq));
-        for (let c = 0; c < M; c++) if (koppelt(q, c)) termen.set(c, [...(termen.get(c) || []), `${naam} * ${coef("WI", q, c)}`]);
+        R.forEach((c, ci) => { if (koppelt(q, c)) termen.set(ci, [...(termen.get(ci) || []), `${naam} * ${coef("WI", q, c)}`]); });
       }
-      for (let c = 0; c < M; c++) aC.push(`A[${r * S + c}] = ${r === c ? 1 : 0}${(termen.get(c) || []).map((t) => ` - ${t}`).join("")};`);
-      aC.push(`A[${r * S + M}] = f${r} - i[${r}];`);
+      for (let ci = 0; ci < N; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${(termen.get(ci) || []).map((t) => ` - ${t}`).join("")};`);
+      aC.push(`A[${ri * S + N}] = f${r} - i[${r}];`);
     });
     stap.push(...pre);
     // Startwaarde uit de vorige twee monsters.
-    for (let k = 0; k < M; k++) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
+    for (const k of R) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
     stap.push(`let it = 0;`, `for (; it < ${MAXIT}; ++it) {`);
-    for (const q of U) stap.push(`  const w_${q} = w0_${q}${[...Array(M).keys()].filter((k) => koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`);
-    stap.push(...[...body, ...fC, ...aC, ...gauss(M)].map((r) => "  " + r));
+    for (const q of U) stap.push(`  const w_${q} = w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`);
+    stap.push(...[...body, ...fC, ...aC, ...gauss(N)].map((r) => "  " + r));
     stap.push(`  let grootste = 0, schaal = 0;`);
-    stap.push(`  for (let r = 0; r < ${M}; ++r) { i[r] += d[r]; const a = Math.abs(d[r]), b = Math.abs(i[r]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`);
+    R.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
     stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
     stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
-  } else if (M > 0) {
+  } else if (R.length > 0) {
     // ── Newton in de junctiespanningen, met pnjlim ──
     N = U.length;
     const S = N + 1;
@@ -145,19 +158,19 @@ export function schrijfJs(model, opties = {}) {
         if (t.t === "-" && t.b.t === "c" && t.a.t === "-" && t.a.b.t === "w") bvq.set(t.a.b.q, [t.b.v, x.a.b.v]);
       });
     }
-    const fC = stromen.map((s, r) => `const f${r} = ${gen(s.f)};`);
+    const fC = R.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
     /** @type {Map<string, string>} */
     const Dn = new Map();
-    stromen.forEach((s, r) => { for (const [q, dq] of s.df) if (!vast[q]) Dn.set(`${r},${q}`, tmp(body, "t", gen(dq))); });
+    for (const r of R) for (const [q, dq] of stromen[r].df) if (!vast[q]) Dn.set(`${r},${q}`, tmp(body, "t", gen(dq)));
     const aC = [], iC = [], upd = [];
     U.forEach((q, ai) => {
       U.forEach((pq, bi) => {
-        const t = [...Array(M).keys()].filter((k) => Dn.has(`${k},${pq}`) && koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * ${Dn.get(`${k},${pq}`)}`).join("");
+        const t = R.filter((k) => Dn.has(`${k},${pq}`) && koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * ${Dn.get(`${k},${pq}`)}`).join("");
         aC.push(`A[${ai * S + bi}] = ${ai === bi ? 1 : 0}${t};`);
       });
-      aC.push(`A[${ai * S + N}] = -(w_${q} - w0_${q}${[...Array(M).keys()].filter((k) => koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * f${k}`).join("")});`);
+      aC.push(`A[${ai * S + N}] = -(w_${q} - w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * f${k}`).join("")});`);
     });
-    for (let k = 0; k < M; k++) iC.push(`i[${k}] = f${k}${U.map((q, ai) => (Dn.has(`${k},${q}`) ? ` + ${Dn.get(`${k},${q}`)} * d[${ai}]` : "")).join("")};`);
+    for (const k of R) iC.push(`i[${k}] = f${k}${U.map((q, ai) => (Dn.has(`${k},${q}`) ? ` + ${Dn.get(`${k},${q}`)} * d[${ai}]` : "")).join("")};`);
     U.forEach((q, ai) => {
       const vt = vtq.get(q), bv = bvq.get(q);
       const nieuw = vt === undefined ? null
@@ -170,16 +183,16 @@ export function schrijfJs(model, opties = {}) {
     stap.push(`let ${U.map((q) => `w_${q} = wv[${q}]`).join(", ")};`, `let nbest = 1e300, it = 0;`, `for (; it < ${MAXIT}; ++it) {`);
     stap.push(...[...body, ...fC, ...aC].map((r) => "  " + r));
     stap.push(`  { let nrm = 0; for (let r = 0; r < ${N}; ++r) { const x = A[r * ${S} + ${N}]; nrm += x * x; }`);
-    stap.push(`    if (nrm < nbest) { nbest = nrm; ${U.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${stromen.map((_, k) => `ib[${k}] = f${k};`).join(" ")} } }`);
+    stap.push(`    if (nrm < nbest) { nbest = nrm; ${U.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${R.map((k) => `ib[${k}] = f${k};`).join(" ")} } }`);
     stap.push(...gauss(N).map((r) => "  " + r));
     stap.push(`  let grootste = 0, begrensd = false;`);
     stap.push(...[...iC, ...upd].map((r) => "  " + r));
     stap.push(`  if (!begrensd && grootste < ${lit(TOLV)}) { ++it; break; }`, `}`);
     // Niet geconvergeerd (een omklap): de beste tussenstand geldt.
-    stap.push(`if (it >= ${MAXIT}) { ${U.map((q) => `w_${q} = wb[${q}];`).join(" ")} ${stromen.map((_, k) => `i[${k}] = ib[${k}];`).join(" ")} if (nbest > teller.slechtste) teller.slechtste = nbest; ++teller.nietGeconvergeerd; }`);
+    stap.push(`if (it >= ${MAXIT}) { ${U.map((q) => `w_${q} = wb[${q}];`).join(" ")} ${R.map((k) => `i[${k}] = ib[${k}];`).join(" ")} if (nbest > teller.slechtste) teller.slechtste = nbest; ++teller.nietGeconvergeerd; }`);
     stap.push(U.map((q) => `wv[${q}] = w_${q};`).join(" "));
   }
-  if (M > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
+  if (R.length > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
   stap.push(`++teller.stappen;`);
   // Uitgangen en de nieuwe toestanden: eerst alles uitrekenen op de oude toestand, dan pas bijwerken.
   uitgangen.forEach((uit, j) => {
