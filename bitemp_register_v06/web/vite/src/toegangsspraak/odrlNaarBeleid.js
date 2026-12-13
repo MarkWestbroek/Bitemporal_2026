@@ -65,7 +65,7 @@
 import { parseBeleid, padNaarVerwijzing, verwijzingNaarPad, verwijzingNaarGroepPad, ANKERS } from "./parser.js";
 import { beleidNaarGraaf } from "./graaf.js";
 import { vindOperator, vindActie, geefActies, geefPlichten, vindPlicht } from "./operatoren.js";
-import { camelNaarWoorden, lidwoordVoor, woordenNaarVeldnaam } from "./woorden.js";
+import { camelNaarWoorden, lidwoordVoor, woordenNaarVeldnaam, terugGroep } from "./woorden.js";
 import { woordVoorHandeling } from "./odrlNaarToegangsspraakRegels.js";
 
 // ── Zinsneden lezen met de parser van de taal ───────────────────────────────
@@ -271,6 +271,8 @@ export function planNaarBeleid(plan, opties = {}) {
     if (ANKERS.includes(s.anker)) {
       const keten = s.subpad
         ? s.subpad.split(".").reverse().map((segment) => {
+            const terug = terugGroep(segment);
+            if (terug) return terug;
             const woorden = camelNaarWoorden(segment);
             return { lidwoord: lidwoordVoor(woorden[woorden.length - 1]), woorden };
           })

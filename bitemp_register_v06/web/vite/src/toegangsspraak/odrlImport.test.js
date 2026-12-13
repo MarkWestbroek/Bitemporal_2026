@@ -451,3 +451,15 @@ test('rondreis: "een van" met een verwijzing en de handeling "ongedaan maken"', 
   assert.ok(terug.ok);
   assert.equal(terug.tekst, tekst);
 });
+
+test('de weg terug ("een van de simulatie runs van de betrokkene") gaat door ODRL heen en terug', () => {
+  const tekst = 'Beleid "Simulatie".\n\n  Regel "modeldelen zien".\n    Iedereen mag alle gegevens van een simulatie modeldeel bekijken\n    als het project van een van de simulatie runs van de betrokkene een van de leesprojecten van de aanvrager is.\n';
+  const beleid = parseBeleid(tekst).beleid;
+  const o = toegangsspraakNaarOdrl(beleid);
+  assert.deepEqual(o.diagnostics, []);
+  assert.match(o.turtle, /odrl:leftOperand ts:betrokkene\.gerelateerde_simulatie_runs\.project/);
+  // Ook zonder de meegegeven klare taal: het padsegment gerelateerde_ leest als "een van de …".
+  const r = odrlNaarToegangsspraak(o.turtle, { negeerBrontekst: true });
+  assert.equal(r.weg, "structuur");
+  assert.equal(r.tekst, renderBeleid(beleid));
+});

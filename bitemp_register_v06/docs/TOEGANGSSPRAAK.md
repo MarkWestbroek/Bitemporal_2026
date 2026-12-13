@@ -142,6 +142,24 @@ geeft het doel van de aanvraag nog niet door, dus een voorwaarde erop zou nooit 
   in de beleidsbundel `isAnyOf` met een lijst van één term, waarvan de PDP alle waarden neemt.
   Zo schrijf je "de rechten van het project gelden voor zijn runs": het projectrecht is een
   kenmerk van de aanvrager (de lijst projecten waarop hij mag lezen), geen opzoeking per object.
+- **De weg terug over een relatie: "een van de …"** (13-12, vraag van BACKEND op Marks woord): "als
+  het project van een van de simulatie runs van de betrokkene een van de leesprojecten van de
+  aanvrager is". Een relatie staat bij haar bron (de run draaide op een modeldeel); vanuit het
+  doel gezien zijn er nul of meer bronnen. De groep "een van de <bron in het meervoud>" in een
+  van-keten is die stap terug, en zegt wat hij betekent: er is er ten minste één waarvoor de
+  voorwaarde geldt. Het registerpad krijgt het segment `gerelateerde_<padnaam van de bron>`,
+  gelijk aan het GraphQL-veld en aan `modelpad` in de API:
+  `SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project`.
+  - Na "van" (of aan het begin van een verwijzing) is "een van de …" deze stap; elders is het de
+    vergelijking "is een van". In één zin kunnen ze dus allebei staan.
+  - De stap mag **niet worden overgeslagen** door de keten-verkorting: "het project van de
+    betrokkene" bij een modeldeel betekent het eigen veld, en dat bestaat niet. De compiler meldt
+    een gegeven van de betrokkene dat niet in het model staat, in plaats van een regel te
+    schrijven die nooit geldt.
+  - Omgekeerd leest een pad met `gerelateerde_` altijd als "een van de …" (ODRL-import uit de
+    structuur, suggesties in de editor).
+  - Uitvoeren: per record kan de PDP dit niet beslissen (het record bevat zijn bronnen niet); de
+    uitkomst is dan onbepaald en het filter in de query beslist (BACKEND: `EXISTS` over de relatie).
 - **Handelingen van meer woorden** (Mark 12-12): "… mag alle gegevens van een run ongedaan maken",
   en als verbod "… niet ongedaan maken". De handeling is de infinitief aan het einde van de zin;
   een scheidbaar werkwoord blijft daar aaneen. Als term wordt het lowerCamel (`ts:ongedaanMaken`,
@@ -322,6 +340,12 @@ Default is 0 (het oude gedrag, voor alle andere activiteiten); de
 toegang-activity zet 2, zowel voor de veldindex als voor de `ModelPicker`.
 `modelpicker/veldenlijst.js` (`verzamelVelden`) bouwt de platte veldenlijst die
 `maakVeldIndex` voedt. Zie `docs/demo-model-np-loc-org-geo.md`.
+
+**De weg terug** (13-12): met de optie **`omgekeerdeRelaties`** hangen onder de doel-entiteit van
+een relatie ook de gegevenselementen van de bron, met de rol `gerelateerde_<padnaam van de bron>`
+(één stap, zonder verdere doorkijk). Default uit; de toegang-activity zet hem aan voor de
+veldindex (resolutie en suggesties), nog niet voor de boom van de `ModelPicker`. Wie een bundel
+buiten de Studio compileert, moet de veldenlijst op dezelfde manier bouwen.
 
 ### Tests & draaien
 

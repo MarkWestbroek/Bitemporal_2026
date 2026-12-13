@@ -20,6 +20,9 @@
  *   }
  */
 
+/** Rolprefix van de weg terug over een relatie; gelijk aan GraphQL en modelpad (Go). */
+export const OMGEKEERD_PREFIX = "gerelateerde_";
+
 export function safeArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -115,6 +118,9 @@ export function fieldRefKey(ref) {
  * @param {number} opties.relatieDiepte     doorkijk: hoeveel relatie-hops naar
  *   andere entiteiten meegenomen worden (default 0 = alleen de eigen GE's en
  *   relaties, het historische gedrag). Zie "Doorkijk over relaties" hieronder.
+ * @param {boolean} opties.omgekeerdeRelaties  neem ook de weg terug mee: onder de doel-entiteit
+ *   van een relatie komen de gegevens van de bron-entiteit, met de rol
+ *   `gerelateerde_<padnaam van de bron>` (default false). Zie "De weg terug" hieronder.
  * @returns {Array} domeinen: [{ naam, entiteiten: [{ type, velden, kinderen }] }]
  */
 /**
@@ -128,7 +134,7 @@ export function isTechnischVeldnaam(naam) {
 
 export function bouwModelTree(
   types,
-  { includeAfgeleid = true, includeTechnisch = false, tDimensie = "formeel", hiddenDomains = [], relatieDiepte = 0 } = {}
+  { includeAfgeleid = true, includeTechnisch = false, tDimensie = "formeel", hiddenDomains = [], relatieDiepte = 0, omgekeerdeRelaties = false } = {}
 ) {
   const verborgen = new Set(safeArray(hiddenDomains).map(normDomein));
   const lijst = safeArray(types);
@@ -219,6 +225,41 @@ export function bouwModelTree(
     return kinderen;
   };
 
+  // De weg terug.
+  //
+  // Een relatie staat bij haar bron (SimulatieRun──draaide op──▶SimulatieModeldeel). Vanuit het
+  // doel gezien zijn er dan nul of meer bronnen die ernaar wijzen. Met `omgekeerdeRelaties`
+  // hangen de gegevenselementen van de bron ook onder het doel, met de rol
+  // `gerelateerde_<padnaam van de bron>`: dezelfde naam als het GraphQL-veld en als het
+  // registerpad in de API (modelpad.VanType). Zo wordt "het project van een van de simulatie runs
+  // van een simulatie modeldeel" één veld:
+  //
+  //   SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project
+  //
+  // Eén stap terug en dan alleen de eigen gegevenselementen en relaties van de bron, zonder
+  // verdere doorkijk. Wijzen twee relaties van dezelfde bron naar hetzelfde doel, dan is er (net
+  // als in GraphQL) één tak.
+  const bronnenPerDoel = new Map();
+  if (omgekeerdeRelaties) {
+    lijst.filter((t) => t?.metatype === "entiteit" && t.padnaam).forEach((bron) => {
+      safeArray(bron.onderliggende).forEach((child) => {
+        const rel = byTypenaam.get(child.doeltype);
+        if (rel?.metatype !== "relatie" || !rel.doelEntiteit) return;
+        if (!bronnenPerDoel.has(rel.doelEntiteit)) bronnenPerDoel.set(rel.doelEntiteit, new Map());
+        bronnenPerDoel.get(rel.doelEntiteit).set(bron.typenaam, bron);
+      });
+    });
+  }
+  const bouwOmgekeerd = (ent) => {
+    const kinderen = [];
+    for (const bron of (bronnenPerDoel.get(ent.typenaam) || new Map()).values()) {
+      const tak = bouwKinderen(bron, ent.typenaam, `${OMGEKEERD_PREFIX}${bron.padnaam}`, 0, new Set());
+      tak.forEach((k) => { k.omgekeerd = true; });
+      kinderen.push(...tak);
+    }
+    return kinderen;
+  };
+
   const domeinen = new Map();
   const ontvang = (naam) => {
     const key = normDomein(naam);
@@ -232,6 +273,7 @@ export function bouwModelTree(
       if (verborgen.has(normDomein(ent.domein))) return;
       // Onderliggende GE's/relaties resolven naar hun type-DTO (plus doorkijk).
       const kinderen = bouwKinderen(ent, ent.typenaam, "", relatieDiepte, new Set([ent.typenaam]));
+      kinderen.push(...bouwOmgekeerd(ent));
 
       // Eigen velden van de entiteit zelf (o.a. id + de collectie-velden per
       // onderliggende, format "array"). Verrijk de collectie-velden met de

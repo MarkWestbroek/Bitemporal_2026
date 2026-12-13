@@ -33,13 +33,14 @@
 import { verwijzingNaarPad, verwijzingNaarGroepPad } from "./parser.js";
 import { vindOperator } from "./operatoren.js";
 import { resolveerVerwijzing } from "./metamodel.js";
-import { camelNaarWoorden, slug, woordenNaarVeldnaam } from "./woorden.js";
+import { renderVerwijzing } from "./renderer.js";
+import { camelNaarWoorden, slug, woordenNaarVeldnaam, groepNaarSegment } from "./woorden.js";
 
 export const BUNDEL_FORMAAT = "omnium-toegangsbundel/1";
 
 /** Keten (buiten-naar-binnen) → relatief subpad "woonlocatie.wijk". */
 function ketenNaarSubpad(keten) {
-  return keten.slice().reverse().map((groep) => woordenNaarVeldnaam(groep.woorden)).join(".");
+  return keten.slice().reverse().map((groep) => groepNaarSegment(groep)).join(".");
 }
 
 /**
@@ -57,6 +58,8 @@ function term(t, ctx = {}) {
   if ((anker === "betrokkene" || anker === "gegevens") && ctx.index && ctx.entiteit && t.keten.length) {
     const res = resolveerVerwijzing({ basis: { soort: "type", woorden: camelNaarWoorden(ctx.entiteit) }, keten: t.keten }, ctx.index);
     if (res.pad) return { anker, pad: res.pad };
+    // Niet gevonden in het model: de regel zou nooit gelden. Zeg het, in plaats van te zwijgen.
+    ctx.meld?.(`"${renderVerwijzing(t)}" is onder ${camelNaarWoorden(ctx.entiteit).join(" ")} niet gevonden in het model; de voorwaarde kan zo niet gelden.`);
   }
   return { anker, pad: ketenNaarSubpad(t.keten) };
 }
@@ -120,7 +123,7 @@ export function compileerBundel(beleid, { index = null } = {}) {
       }
       const binnen = gegevensVan(begrip.wat, regelNaam, diepte + 1);
       const ent = binnen.paden[0]?.pad?.split(".")[0];
-      return { paden: binnen.paden, extra: en(binnen.extra, voorwaarde(begrip.waarvan, { index, entiteit: ent !== "*" ? ent : null })) };
+      return { paden: binnen.paden, extra: en(binnen.extra, voorwaarde(begrip.waarvan, { index, entiteit: ent !== "*" ? ent : null, meld: (m) => meldingen.push(`Regel "${regelNaam}": ${m}`) })) };
     }
     if (wat.soort === "alle") {
       const v = wat.verwijzing;
@@ -143,7 +146,7 @@ export function compileerBundel(beleid, { index = null } = {}) {
     const g = gegevensVan(regel.wat, regel.naam);
     // De entiteit waarover de regel gaat (voor betrokkene-paden); alleen als die eenduidig is.
     const entiteiten = [...new Set(g.paden.map((p) => p.pad.split(".")[0]).filter((e) => e !== "*"))];
-    const ctx = { index, entiteit: entiteiten.length === 1 ? entiteiten[0] : null };
+    const ctx = { index, entiteit: entiteiten.length === 1 ? entiteiten[0] : null, meld: (m) => meldingen.push(`Regel "${regel.naam}": ${m}`) };
     return {
       id,
       naam: regel.naam,

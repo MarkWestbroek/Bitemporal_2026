@@ -29,6 +29,25 @@ export function woordenNaarVeldnaam(woorden) {
     .join("");
 }
 
+// De weg terug over een relatie. In een registerpad is dat een segment
+// "gerelateerde_<padnaam van de bron-entiteit>" (gelijk aan GraphQL en modelpad in de API); in de
+// taal de groep "een van de <padnaam in woorden>": "het project van een van de simulatie runs van
+// de betrokkene". "Een van" zegt wat het betekent: er is er ten minste één.
+export const TERUG_PREFIX = "gerelateerde_";
+
+/** Ketengroep → padsegment van een veld of rol; een terugstap wordt "gerelateerde_<woorden>". */
+export function groepNaarSegment(groep, alsType = false) {
+  if (groep.eenVan) return TERUG_PREFIX + groep.woorden.join("_");
+  return alsType ? woordenNaarTypenaam(groep.woorden) : woordenNaarVeldnaam(groep.woorden);
+}
+
+/** Padsegment "gerelateerde_simulatie_runs" → de groep "een van de simulatie runs"; anders null. */
+export function terugGroep(segment) {
+  const s = String(segment);
+  if (!s.toLowerCase().startsWith(TERUG_PREFIX) || s.length === TERUG_PREFIX.length) return null;
+  return { lidwoord: "de", woorden: camelNaarWoorden(s.slice(TERUG_PREFIX.length)), eenVan: true };
+}
+
 // Lidwoord-bepaling voor gegenereerde van-vormen (drag & drop, autocomplete).
 // Bij geparste tekst bewaart de AST het lidwoord van de auteur, dus dit hoeft
 // nooit perfect te zijn: een woordenlijst + achtervoegsel-heuristiek. De echte
@@ -38,7 +57,7 @@ const HET_WOORDEN = new Set([
   "doel", "inkomen", "werkgebied", "tijdstip", "kanaal", "logboek",
   "nummer", "adres", "kenmerk", "besluit", "dossier", "overlijden",
   "huwelijk", "gezag", "verblijf", "document", "bedrag", "land", "geslacht",
-  "type", "moment", "kenteken", "jaar", "kind", "register", "bestand", "bericht", "verzoek",
+  "type", "moment", "kenteken", "jaar", "kind", "register", "bestand", "bericht", "verzoek", "project", "scenario", "modeldeel",
 ]);
 
 // Achtervoegsels die (vrijwel) altijd onzijdig zijn: verkleinwoorden en

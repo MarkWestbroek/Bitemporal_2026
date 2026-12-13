@@ -198,3 +198,38 @@ test("doorkijk loopt niet rond in een cyclus (A → B → A)", () => {
   const paden = veldpaden(tree, "NatuurlijkPersoon");
   assert.deepEqual(paden, ["NatuurlijkPersoon.woonlocatie.gebiedsligging.wijkaanduiding.wijk"]);
 });
+
+// ── De weg terug over een relatie ────────────────────────────────────────────
+
+const terugTypes = [
+  {
+    typenaam: "Run", metatype: "entiteit", domein: "sim", padnaam: "runs", velden: [],
+    onderliggende: [
+      { rolnaam: "Kenmerk", jsonRolnaam: "kenmerken", doeltype: "Run_Kenmerk", momentvoorkomen: "enkelvoudig" },
+      { rolnaam: "DraaideOp", jsonRolnaam: "draaide_op", doeltype: "DraaideOp", momentvoorkomen: "meervoudig" },
+      { rolnaam: "DeelVan", jsonRolnaam: "deel_van", doeltype: "DeelVan", momentvoorkomen: "enkelvoudig" },
+    ],
+  },
+  { typenaam: "Run_Kenmerk", metatype: "gegevenselement", domein: "sim", velden: [{ naam: "project", type: "string" }] },
+  { typenaam: "DraaideOp", metatype: "relatie", domein: "sim", doelEntiteit: "Modeldeel", velden: [] },
+  { typenaam: "DeelVan", metatype: "relatie", domein: "sim", doelEntiteit: "Run", velden: [] },
+  {
+    typenaam: "Modeldeel", metatype: "entiteit", domein: "sim", padnaam: "modeldelen", velden: [],
+    onderliggende: [{ rolnaam: "Stand", jsonRolnaam: "standen", doeltype: "Modeldeel_Stand", momentvoorkomen: "enkelvoudig" }],
+  },
+  { typenaam: "Modeldeel_Stand", metatype: "gegevenselement", domein: "sim", velden: [{ naam: "naam", type: "string" }] },
+];
+
+test("omgekeerdeRelaties: standaard uit; aan geeft het doel de gegevens van de bron onder gerelateerde_<padnaam>", () => {
+  assert.deepEqual(veldpaden(bouwModelTree(terugTypes, { relatieDiepte: 2 }), "Modeldeel"), ["Modeldeel.standen.naam"]);
+
+  const tree = bouwModelTree(terugTypes, { relatieDiepte: 2, omgekeerdeRelaties: true });
+  assert.deepEqual(veldpaden(tree, "Modeldeel"), ["Modeldeel.standen.naam", "Modeldeel.gerelateerde_runs.kenmerken.project"]);
+  // Een relatie naar het eigen type (deelrun → run) geeft de weg terug op het type zelf.
+  assert.deepEqual(veldpaden(tree, "Run"), ["Run.kenmerken.project", "Run.draaide_op.standen.naam", "Run.gerelateerde_runs.kenmerken.project"]);
+
+  const modeldeel = tree[0].entiteiten.find((e) => e.type.typenaam === "Modeldeel");
+  const tak = modeldeel.kinderen.find((k) => k.rol === "gerelateerde_runs.kenmerken");
+  assert.equal(tak.omgekeerd, true);
+  assert.equal(tak.velden[0].ref.entiteit, "Modeldeel");
+});
