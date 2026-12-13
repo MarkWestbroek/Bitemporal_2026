@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een run van een schakeling bewaren** (13-12, Mark; Schakeling 1.30.0). Na het simuleren
+  staat er *Bewaar run*: de run gaat naar het register met het schema en de standen waarop hij
+  draaide, de netlijst en de golfvormen. Een schema dat niet veranderd is wordt niet opnieuw
+  bewaard. Werkt met een api die het domein simulatie heeft (na api 0.44.0).
 - **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
   schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
   schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.

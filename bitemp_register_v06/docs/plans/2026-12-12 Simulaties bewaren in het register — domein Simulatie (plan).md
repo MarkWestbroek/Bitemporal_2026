@@ -180,6 +180,28 @@ bestanden bij een run"):
 - Details: `docs/API_REFERENCE.md` §16 en `docs/TOEGANGSSPRAAK.md` (ingebouwd beleid). De
   Studio-velden voor het bewaarbeleid (stap 1a) legt OMNIUM-UI aan Mark voor.
 
+**Bewaren vanuit de Studio (13-12, Schakeling 1.30.0; eerste soort run: de schakeling).**
+
+- **De recordvorm** staat in `web/vite/src/simulatie/runRecord.js` (`runRegistratie`): één
+  registratie in de platte vorm met plaatshouders (`$nieuw.run`, `$nieuw.md1`), naar het
+  voorbeeld dat BACKEND tegen de API testte (API_REFERENCE §16 "Een run bewaren"). Voor elke
+  soort run gelijk; de proces-simulatie (sessie SIMULATIE) kan erop aansluiten.
+- **De aanroepen** staan in `web/vite/src/studio/simulatieOpslag.js` (`bewaarRun`): bestanden
+  uploaden, per modeldeel op zijn hash zoeken (`GET /api/simulatie/modeldelen/hash/<hash>`),
+  de momentopname alleen meesturen bij een stand die het register nog niet kent, en dan de
+  registratie. Wie de run deed komt uit `/api/auth/me` (`gebruiker_id`).
+- **Een schakeling** levert twee modeldelen: het schema (rol `schakeling`; onderdelen, pootjes,
+  draden en netten zonder tekening; onderwerp = het diagram) en de standen van schakelaars en
+  potmeters (rol `invoer`). De soorten invoer van §2.5 zijn precondities; een stand is geen
+  preconditie maar hoort bij waar de run op draaide, vandaar een modeldeel. Bestanden: de
+  netlijst en de golfvormen (CSV). Het veld *scenario* is het diagram, zolang er geen scenario
+  boven het schema staat.
+- **Getoetst** met unit-tests en een e2e-test tegen een nagebootst register (de aanvragen en
+  hun inhoud). **Niet** tegen een echte API: de hash-route en `gebruiker_id` staan nog op een
+  branch van BACKEND.
+- **Nog niet:** eerdere runs teruglezen en vergelijken (§4), verwachtingen, stappen bij een
+  gebeurtenis, onderdeeldefinities uit een gebruikt project als modeldeel, een run vastzetten.
+
 ### 2.3 Stap
 
 Een regel uit het log van een run, voor runs met een kort log. Hoort bij precies één run.
@@ -446,7 +468,7 @@ de schrijfhandelingen in de API, want die dwingt alleen bekijken af.
 | 2 | Codegen (`--mode additive --domein simulatie --prefix simulatie`) en backend-rebuild | BACKEND |
 | 2a | Toegang via policy (§4b: a–c, e; §4c 2–5, 7); bucket `simulatie`; opruimtaak volgens het bewaarbeleid (§6) | BACKEND |
 | 2b | De bundel met de regel van §4c, gecompileerd met de veldindex van `simulatie` | ODRL |
-| 3 | `formaat.js` uitbreiden: een run als registratie aanbieden aan de API | OMNIUM-UI / simulatie |
+| 3 | ~~Een run als registratie aanbieden aan de API~~ Gebouwd 13-12: `simulatie/runRecord.js` en `studio/simulatieOpslag.js` (zie §2) | M2-ELECTRONICA |
 | 4 | De BPMN-simulatie: knop "bewaren" en de lijst runs bij een scenario | OMNIUM-UI / simulatie |
 | 5 | De Schakeling: precondities als bron in de netlijst; een SPICE-run bewaren, met netlijst, golfvorm en audio als bestand | M2-ELECTRONICA (na stap 6 van het plan van 11-12) |
 | 6 | Ketenruns: één run met modeldelen uit meerdere talen en de firmware als artefact | Na stap 6 van het plan van 11-12 |

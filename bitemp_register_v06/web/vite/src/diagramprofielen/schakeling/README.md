@@ -129,6 +129,18 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Nog een keer op dezelfde knoop haalt de meter weg; meters blijven staan als je opnieuw rekent.
   `naarSpice` geeft daarvoor `knoopVan` terug (pootje, net en draad op id → knoop); `spanningVan`
   in `simulatie/transient.js` leest de spanning uit de uitkomst (aarde is 0 V).
+  **Bewaren** (1.30.0): na een run staat er *Bewaar run*. De run gaat als één registratie naar
+  het register (domein `simulatie`; plan *Simulaties bewaren in het register*): soort, project,
+  het schema als scenario (zolang er geen scenario boven staat), motor, begin, rekentijd,
+  gesimuleerde tijd en de eindstand van de leds; twee **modeldelen**, elk herkend aan zijn hash:
+  het schema zoals het was op het moment van rekenen (`runModeldelen.js`: onderdelen, pootjes,
+  draden en netten, zonder tekening) en de standen van schakelaars en potmeters; en als
+  **bestand** de netlijst en de golfvormen (CSV). Een stand die het register al kent wordt
+  hergebruikt, dus tien runs op hetzelfde schema bewaren dat schema één keer. De recordvorm
+  staat in `src/simulatie/runRecord.js` en is voor elke soort run gelijk; de aanroepen in
+  `src/studio/simulatieOpslag.js`; de knop in `studio/activities/simulatieSchakelingBewaren.jsx`.
+  Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, onderdeeldefinities uit een
+  gebruikt project als modeldeel.
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
   stimuli in de tijd, een stroommeter, andere zichtbare onderdelen dan de led, een scenario als
   bron, en het bewaren van een run. Plan: *Simulatie van software en
