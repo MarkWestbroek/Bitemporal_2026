@@ -549,6 +549,51 @@ test("live met geluid, vier keer overbemonsterd: de kern rekent fijner, het sche
   expect(tempo).toBeLessThan(1.15);
 });
 
+test("drukknop: de CR-78-basdrum slaat aan zolang je S1 indrukt, live", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "cr78-basdrum");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 30_000 });
+  // S1 staat er als drukknop (de weergave hoort bij het onderdeel), niet als tuimelschakelaar.
+  const knop = schema.locator('[data-bedien="vb:cr78-basdrum:S1"] [data-weergave="button"]');
+  await expect(knop).toHaveCount(1);
+  await schema.locator('[data-prik="vb:cr78-basdrum:UIT.1:d"]').click({ force: true });
+  const meter = schema.locator("[data-meter]");
+  const doos = await knop.boundingBox();
+  await page.mouse.move(doos.x + doos.width / 2, doos.y + doos.height / 2);
+  await page.mouse.down();
+  await expect(knop).toHaveAttribute("data-waarde", "aan");
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+  await expect(knop).toHaveAttribute("data-waarde", "uit", { timeout: 5_000 });
+  // Indrukken en loslaten zijn twee bedieningen in de lijst.
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 dicht");
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 open");
+  // De slag staat in de grafiek: de uitgang zwaait, en sterft daarna weer uit.
+  const zwaai = await page.evaluate(() => {
+    const lijn = document.querySelector('[data-testid="simulatie-schakeling-grafiek"] [data-lijn-van]');
+    const ys = (lijn?.getAttribute("points") || "").trim().split(" ").map((p) => Number(p.split(",")[1]));
+    return Math.max(...ys) - Math.min(...ys);
+  });
+  expect(zwaai, "de uitgang zwaait in de grafiek").toBeGreaterThan(20);
+  await expect(meter).toHaveCount(1);
+});
+
 test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));

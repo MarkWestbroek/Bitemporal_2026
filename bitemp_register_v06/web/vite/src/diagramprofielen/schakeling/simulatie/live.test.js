@@ -104,3 +104,31 @@ test("live: het SSI2140-filter oscilleert zelf bij volle resonantie, op de toon 
   assert.ok(Math.abs(Math.max(...o) - 0.729) < 0.02, `top ${Math.max(...o)} V`);
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+test("live: de CR-78-basdrum slaat aan op de drukknop, met de toon en het naklinken van ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "cr78-basdrum");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const s1 = n0.bedienbaar.find((b) => b.naam === "S1"), vr = n0.bedienbaar.find((b) => b.naam === "VR58");
+  const uit = n0.knoopVan["vb:cr78-basdrum:UIT.1"];
+  // VR58 in het midden: 250 Ohm, de fabrieksstand.
+  const tekst = (dicht) => simulatieNetlijst(v.elements, { duur: 1, stand: { [s1.id]: { dicht }, [vr.id]: { pos: 0.5 } } }).tekst;
+  const live = maakLive(tekst(false), { knopen: [uit], stap: 1 / 48000 });
+  const naam = `v(${uit.toLowerCase()})`;
+  const stil = live.verder(4800)[naam];
+  assert.ok(Math.max(...stil.map(Math.abs)) < 1e-3, "zonder slag is het stil");
+  live.wissel(tekst(true));
+  const a = live.verder(4800)[naam];
+  live.wissel(tekst(false));
+  const y = [...a, ...live.verder(24000)[naam]];
+  const nd = [];
+  for (let i = 480; i < 0.12 * 48000; i++) if (y[i - 1] < 0 && y[i] >= 0) nd.push(i);
+  const f = (48000 * (nd.length - 1)) / (nd[nd.length - 1] - nd[0]);
+  const piek = Math.max(...y.slice(200).map(Math.abs));
+  let eind = 0;
+  for (let i = 0; i < y.length; i += 480) if (Math.max(...y.slice(i, i + 480).map(Math.abs)) > 0.1 * piek) eind = (i + 480) / 48000;
+  // ngspice op de netlijst van de proef (cr78-bd, VR58 250 Ohm): 62,96 Hz, 124 ms tot -20 dB.
+  assert.ok(Math.abs(f - 62.96) < 1, `toon ${f} Hz`);
+  assert.ok(eind > 0.09 && eind < 0.16, `naklinken ${eind} s`);
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});

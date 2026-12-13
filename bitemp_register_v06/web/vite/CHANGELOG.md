@@ -8,6 +8,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeelden: basdrum (CR-78) en tom** (13-12, Mark), onder *Transistorschakelingen*. Eén
+  transistor met een overbrugde T als gedempte oscillator, zoals de basdrum van de Roland CR-78;
+  een drukknop S1 laat hem slaan en VR58 zet hoe lang hij naklinkt (in het midden de
+  fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). De tom is dezelfde schakeling
+  met kleinere condensatoren (rond 156 Hz; de waarden zijn gekozen, niet uit de CR-78). De diode
+  en transistor hebben een definitie met het model uit de proef van CC-SPICE. Live tegenover
+  ngspice (fabrieksstand): 63,0 tegen 62,96 Hz, 120 tegen 124 ms naklinken.
+- **Drukknop als weergave van een schakelaar** in de simulatie: zolang je drukt is hij dicht. Een
+  onderdeel kan hem als eigen weergave dragen (`data.simWeergave`, zoals S1 van de trommels);
+  in de inspector is hij voor elke schakelaar te kiezen. Indrukken en loslaten blijven live twee
+  bedieningen, ook kort na elkaar.
 - **Voorbeeld: spanningsgestuurd filter met de SSI2140** (13-12, Mark). Vier polen laagdoorlaat met
   resonantie, zoals stem 1 van de VCF8-kern van MusicBrain (zonder de polenmenging), onder
   *Opampschakelingen*. P1 zet de afsnijfrequentie (52 Hz tot 1,8 kHz bij volle resonantie), P2 de

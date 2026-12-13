@@ -522,6 +522,24 @@ Schematics mag.
 - **Uit rust begint hij niet vanzelf.** Het werkpunt is een labiel evenwicht; ook ngspice blijft
   daar zonder aanzet staan. Een toon op AIN (even) zet hem aan; een echte chip doet dat met ruis.
 
+### 8.11 Trommels om te bespelen (SIMSCH, 13-12)
+
+Op Marks vraag de basdrum van de CR-78 en een tom als schema, met een drukknop: *Basdrum
+(CR-78)* (`cr78-basdrum`) en *Tom (naar de CR-78-basdrum)* (`cr78-tom`), onder
+*Transistorschakelingen*. De netlijst volgt `cr78_bd.cir` uit de proef van CC-SPICE; anders zijn
+de drukknop S1 (met 100k terug naar aarde) in plaats van de logicapuls, VR58 als regelbare
+weerstand van 500 Ω (midden = 250 Ω, de fabrieksstand), en de weggelaten mengbus.
+
+- **Live tegenover ngspice** in de fabrieksstand: 63,0 tegen 62,96 Hz, 120 tegen 124 ms tot
+  −20 dB (`live.test.js`). Geen monsters zonder oplossing, ook niet bij zelfoscillatie.
+- **De tom** heeft kleinere condensatoren in de T (33n en 27n): rond 156 Hz. Hij klinkt korter na;
+  tussen ongeveer 0,6 en 0,75 van VR58 is het verloop bruikbaar, daarboven oscilleert hij.
+- **De drukknop** is een weergave van de schakelaar (`button`, vasthouden): het onderdeel draagt
+  haar zelf (`data.simWeergave`, een concreet onderdeel), en in de inspector is ze voor elke
+  schakelaar te kiezen. Live blijven indrukken en loslaten twee bedieningen in de opname.
+- **Opgenomen in de browser** (E2E zonder venster): de uitvoer naar de luidspreker ging ook naar
+  een MediaRecorder, terwijl de test de knop aansloeg. Niet op een geluidskaart beluisterd.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
