@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: spanningsgestuurd filter met de SSI2140** (13-12, Mark). Vier polen laagdoorlaat met
+  resonantie, zoals stem 1 van de VCF8-kern van MusicBrain (zonder de polenmenging), onder
+  *Opampschakelingen*. P1 zet de afsnijfrequentie (52 Hz tot 1,8 kHz bij volle resonantie), P2 de
+  resonantie; vanaf ongeveer de helft oscilleert het filter zelf. De chip heeft een
+  onderdeeldefinitie met het gedragsmodel uit de datasheet (`voorbeelden/ssi2140.js`), zodat
+  ngspice en de live motor hem kennen. Live tegenover ngspice bij volle resonantie: 301,5 tegen
+  301,3 Hz, 0,728 tegen 0,729 V.
 - **Zoomen en verschuiven in de simulatie van een schakeling** (13-12, Mark), zoals het canvas: het
   muiswiel zoomt rond de muis, slepen op een leeg stuk schuift de tekening (tot 6 px is het een
   klik), linksonder staan −, + en *passend*. Op een knop of meter krijgt die voorrang. Het beeld
