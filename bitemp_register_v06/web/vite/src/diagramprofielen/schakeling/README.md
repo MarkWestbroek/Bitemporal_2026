@@ -129,6 +129,17 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Nog een keer op dezelfde knoop haalt de meter weg; meters blijven staan als je opnieuw rekent.
   `naarSpice` geeft daarvoor `knoopVan` terug (pootje, net en draad op id → knoop); `spanningVan`
   in `simulatie/transient.js` leest de spanning uit de uitkomst (aarde is 0 V).
+  **Standaardmodellen** (1.31.0). Een onderdeel zonder eigen model (`Sim.Name`, `simModel`)
+  rekent met een standaardmodel uit `spice.js`:
+  - **led**: per kleur een diode met de doorlaatspanning bij 10 mA (infrarood 1,2 V, rood 1,8 V,
+    oranje en geel 2,0 V, groen 2,1 V, blauw en wit 3,0 V; onbekende kleur rekent als rood). De
+    kleur komt uit de waarde of de bibliotheeknaam (`ledModel`). In sperrichting slaat hij bij
+    5 V door.
+  - **transistor**: `NPN(bf=200)` of `PNP(bf=200)`, plus een diode naast de basis-emitterovergang
+    die bij 6 V sperspanning doorslaat (`EB_DOORSLAG`; een BC547 doet dat ook). Het
+    transistormodel van SPICE kent die doorslag zelf niet.
+  - **diode**: `DSTANDAARD` (ongeveer 0,7 V).
+  Grenswaarden uit een datasheet (maximale stroom, spanning) kent de vertaler nog niet.
   **Bewaren** (1.30.0): na een run staat er *Bewaar run*. De run gaat als één registratie naar
   het register (domein `simulatie`; plan *Simulaties bewaren in het register*): soort, project,
   het schema als scenario (zolang er geen scenario boven staat), motor, begin, rekentijd,
