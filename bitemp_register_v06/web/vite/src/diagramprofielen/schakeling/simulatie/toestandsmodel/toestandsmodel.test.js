@@ -103,6 +103,48 @@ test("transistor: PNP is het spiegelbeeld van NPN", () => {
   assert.equal(a.kern.teller.nietGeconvergeerd, 0);
 });
 
+test("JFET: werkpunt van een trap met source-weerstand zoals ngspice, en Kirchhoff met de wet van Shichman-Hodges", () => {
+  // ngspice 46: d 11,039445 V, s 0,204373 V (README, FET tegen ngspice).
+  const net = "jfet\nV1 vdd 0 DC 12\nVin in 0 DC 0\nCin in g 1u\nRg g 0 1Meg\nRd vdd d 4.7k\nRs s 0 1k\nCs s 0 22u\nJ1 d g s JX\n.model JX NJF(Beta=1.304m Rd=1 Rs=1 Lambda=2.5m Vto=-.5952 Is=114.5f)\n";
+  const kern = maakKern(leidAf(net, { fs: FS, uitgangen: ["d", "s", "g"] }));
+  assert.equal(kern.werkpunt(), true);
+  kern.stap();
+  const [d, s, g] = kern.y;
+  assert.ok(Math.abs(d - 11.039445) < 1e-4 && Math.abs(s - 0.204373) < 1e-4, `d ${d}, s ${s}`);
+  // Verzadiging (Vds > Vgs − Vto): I = β·(Vgs − Vto)²·(1 + λ·Vds), over de binnenknopen achter Rd en Rs
+  // (1 Ω); de gate-stroom is verwaarloosbaar.
+  const i = (12 - d) / 4700, vgs = g - s - i, vds = d - s - 2 * i;
+  assert.ok(Math.abs(s / 1000 - i) < 1e-9, `Kirchhoff: ${s / 1000} tegenover ${i}`);
+  assert.ok(Math.abs(1.304e-3 * (vgs + 0.5952) ** 2 * (1 + 2.5e-3 * vds) - i) < 1e-9, `id ${i}`);
+});
+
+test("JFET: P-kanaal is het spiegelbeeld van N-kanaal, ook als Vds van teken wisselt", () => {
+  const n = "n\nVd d 0 SIN(0 3 300)\nVg gg 0 SIN(-1 1 70)\nRg gg g 10k\nR1 d x 1k\nC1 x 0 100n\nJ1 x g 0 JN\n.model JN NJF(Beta=1m Vto=-2 Lambda=0.01 Rs=10 Rd=20)\n";
+  const p = n.replace("SIN(0 3 300)", "SIN(0 -3 300)").replace("SIN(-1 1 70)", "SIN(1 -1 70)").replace(/NJF/, "PJF");
+  const a = reken(n, { uitgangen: ["x"] }, 4800), b = reken(p, { uitgangen: ["x"] }, 4800);
+  assert.ok(laagste(a.y) < -0.5 && hoogste(a.y) > 0.5, `x zwaait niet door nul: ${laagste(a.y)} tot ${hoogste(a.y)}`);
+  assert.ok(grootsteVerschil(a.y, b.y.map((v) => -v)) < 1e-9);
+  assert.equal(a.kern.teller.nietGeconvergeerd + b.kern.teller.nietGeconvergeerd, 0);
+});
+
+test("MOSFET level 1: een CMOS-inverter, de stroom volgt KP/2·W/L·(Vgs − Vt)² en het teken van VTO bij PMOS zoals ngspice", () => {
+  // Een NMOS met een weerstand naar de voeding, in rust: Kirchhoff tegenover de formule.
+  const nmos = "n\nV1 vdd 0 DC 9\nVg g 0 DC 2.5\nRd vdd d 10k\nM1 d g 0 0 NM W=10u L=2u\n.model NM NMOS(Vto=1.1 Kp=50u Lambda=0.02)\n";
+  let { y } = reken(nmos, { uitgangen: ["d"] }, 4);
+  const k = 50e-6 / 2 * 5, d = y[3];
+  assert.ok(d > 1.4, `NMOS in verzadiging verwacht, Vds = ${d}`);
+  assert.ok(Math.abs((9 - d) / 1e4 - k * 1.4 ** 2 * (1 + 0.02 * d)) < 1e-10, `Vd = ${d}`);
+  // PMOS met VTO = −1,2 (zoals ngspice het schrijft): bij Vgs = −2,5 V geleidt hij met (2,5 − 1,2)².
+  const pmos = "p\nV1 vss 0 DC -9\nVg g 0 DC -2.5\nRd vss d 10k\nM1 d g 0 0 PM W=20u L=2u\n.model PM PMOS(Vto=-1.2 Kp=20u)\n";
+  ({ y } = reken(pmos, { uitgangen: ["d"] }, 4));
+  assert.ok(Math.abs((y[3] + 9) / 1e4 - 20e-6 / 2 * 10 * 1.3 ** 2) < 1e-10, `Vd = ${y[3]}`);
+  // De inverter: hoog bij een lage ingang, laag bij een hoge, zonder dat Newton faalt.
+  const inv = "inv\nV1 vdd 0 DC 9\nVin in 0 PULSE(0 9 0 4m 1m 0.1u 5m)\nM1 uit in vdd vdd PM W=20u L=2u\nM2 uit in 0 0 NM W=10u L=2u\nCl uit 0 1n\n.model PM PMOS(Vto=-1.2 Kp=20u Lambda=0.02)\n.model NM NMOS(Vto=1.1 Kp=50u Lambda=0.02)\n";
+  const r = reken(inv, { uitgangen: ["uit"] }, 240);
+  assert.ok(r.y[10] > 8.9 && r.y[190] < 0.1, `uit ${r.y[10]} → ${r.y[190]}`);
+  assert.equal(r.kern.teller.nietGeconvergeerd, 0);
+});
+
 test("schakelaar: per stand een stel matrices, gekozen uit de stuuringang", () => {
   const net = "schakelaar\nV1 in 0 DC 1\nVs s 0 PULSE(0 1 10m 1u 1u 10m 20m)\nR1 in uit 1k\nC1 uit 0 1n\nS1 uit 0 s 0 SWM\n.model SWM SW(ron=1k roff=1e9 vt=0.5)\n";
   const model = leidAf(net, { fs: FS, uitgangen: ["uit"] });
@@ -232,6 +274,11 @@ test("wat niet past, zegt welk onderdeel het tegenhoudt", () => {
   e = fout("zweeft\nV1 a 0 DC 1\nC1 b c 1n\nR1 b c 1k\n", { fs: FS, uitgangen: ["b"] });
   assert.ok(e instanceof NietAfleidbaar);
   assert.match(e.reden, /singuliere matrix/);
+  e = fout("mos3\nV1 a 0 DC 1\nM1 a a 0 0 NX\n.model NX NMOS(level=3)\n");
+  assert.equal(e.onderdeel, "M1");
+  assert.match(e.reden, /level 3/);
+  e = fout("body\nV1 a 0 DC 1\nV2 b 0 DC -1\nM1 a a 0 b NX\n.model NX NMOS(gamma=0.4)\n");
+  assert.match(e.reden, /body-effect/);
   e = fout("uitgang\nV1 a 0 DC 1\nR1 a 0 1k\n", { fs: FS, uitgangen: ["nergens"] });
   assert.match(e.reden, /geen knoop/);
 });
