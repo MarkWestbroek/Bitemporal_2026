@@ -39,12 +39,12 @@ import { netlijstVan } from "../controle.js";
 import { standUitLijst, zetStand, plekInStand } from "./draaiKicad.js";
 import { maakAfbeelding, leesBibliotheek } from "./leesKicad.js";
 import { leesSexpr } from "./sexpr.js";
-import { symboolVoor, tekenOnderdeel } from "../plaats.js";
+import { symboolVoor, variantSymbool, tekenOnderdeel } from "../plaats.js";
 import { symboolVoorOnderdeel, symboolVanDefinitie, eenhedenVan, isMeerdelig } from "../bibliotheek/definitie.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
 import { simVoorKicad } from "./simVelden.js";
 import { SIM_VELDEN } from "../spice.js";
-import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
+import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekIdVanVariant, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
 
 const mm = (px) => px / SCHAAL;
 const bij = (a, b) => Math.abs(a - b) < 0.05;
@@ -151,7 +151,9 @@ function stukkenEnKnooppunten(draden) {
     }
     // Een knooppunt waar drie of meer takken samenkomen; KiCad wil daar ook een draadeinde, dus
     // een stuk dat door een knooppunt loopt wordt daar geknipt.
-    const einden = samen.flat();
+    // Ook de einden van vóór het samenvoegen: bij een kruising van vier takken in één punt zijn
+    // beide doorgaande stukken samengevoegd en heeft geen van beide daar nog een eind (1.32.1).
+    const einden = [...samen.flat(), ...lijst.flat()];
     const kanten = (p) => {
       const naar = new Set();
       for (const [a, b] of samen) {
@@ -514,7 +516,8 @@ export function exporteerKicad(staat, diagramId) {
       // Uit KiCad: het symbool zoals het in de bibliotheek stond. Een eigen definitie: getekend
       // zoals hier, onder zijn eigen naam. Anders het standaardsymbool van de soort.
       const echt = uitDefinitie?.libId && uitDefinitie.kicadSymbool ? uitDefinitie.libId : null;
-      const libId = echt || (definitie ? bibliotheekIdVanDefinitie(definitie.naam) : bibliotheekId(el.elementType));
+      const variant = !definitie && variantSymbool(el) ? el.data.symboolVariant : null;
+      const libId = echt || (definitie ? bibliotheekIdVanDefinitie(definitie.naam) : variant ? bibliotheekIdVanVariant(variant) : bibliotheekId(el.elementType));
       // Een eigen definitie uit meer delen: per eenheid haar eigen tekening.
       const eenheden = definitie && isMeerdelig(definitie) ? eenhedenVan(definitie).map((n) => ({ eenheid: n, symbool: symboolVanDefinitie(definitie, n) })).filter((x) => x.symbool) : null;
       zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters, eenheden)));

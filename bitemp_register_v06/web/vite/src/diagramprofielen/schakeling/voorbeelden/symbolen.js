@@ -232,3 +232,20 @@ export function blokSymbool({ links = [], rechts = [], boven = [], onder = [], b
   onder.forEach((n, i) => pennen.push([n, n, Math.round(plek(onder, i, breedte)), hoogte / 2, 0, -1]));
   return { type: "subschakeling", blok: [breedte, hoogte], vormen: [], pennen };
 }
+
+// Twee IC's met hun eigen pootjes, op naam: zo kan een voorbeeld ermee draaien en naar KiCad (1.32.1).
+SYMBOLEN.ne555 = icSymbool("ic", {
+  links: [["DIS", "7"], ["THR", "6"], ["TRIG", "2"]],
+  rechts: [["OUT", "3"], null, ["CTRL", "5"]],
+  boven: [["RESET", "4"], ["VCC", "8"]],
+  onder: [["GND", "1"]],
+  breedte: 10,
+});
+
+SYMBOLEN.attiny85 = icSymbool("ic", {
+  links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
+  rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],
+  boven: [["VCC", "8"]],
+  onder: [["GND", "4"]],
+  breedte: 10,
+});

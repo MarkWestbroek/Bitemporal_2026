@@ -18,7 +18,7 @@
  */
 import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, PROFIEL_ID, definitieVan, definitieRef, uitKicad, versieVan, stempel } from "./definitie.js";
 import { leesKicadSym, definitieIdVan } from "./leesKicadSym.js";
-import { standaardSymbool } from "../plaats.js";
+import { standaardSymbool, variantSymbool } from "../plaats.js";
 
 /** Een id dat nog niet bestaat: `def_ne555`, `def_ne555_2`, … */
 function vrijId(basis, elements) {
@@ -61,7 +61,7 @@ function definitieUitTekening(onderdeel, pootjes, elements, maakUuid) {
   // De tekening: het standaardsymbool van de soort, als het precies deze nummers heeft; de namen
   // van de pennen worden die van de pootjes. Anders geen eigen tekening: dan tekent
   // symboolVanDefinitie een doos uit de lijst.
-  const std = standaardSymbool(onderdeel.elementType);
+  const std = variantSymbool(onderdeel) || standaardSymbool(onderdeel.elementType);
   const namen = new Map(velden.map((v) => [v.data.nummer, v.naam]));
   const zelfdeNummers = std?.pennen?.length === velden.length && std.pennen.every((p) => namen.has(String(p[1])));
   const symbool = zelfdeNummers ? { ...std, pennen: std.pennen.map(([n, nr, ...rest]) => [namen.get(String(nr)) ?? n, nr, ...rest]) } : null;

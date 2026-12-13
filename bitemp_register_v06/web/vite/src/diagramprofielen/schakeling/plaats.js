@@ -132,7 +132,24 @@ export function standaardSymbool(elementType) {
  */
 export function symboolVoor(element, elements) {
   const d = definitieVan(element, elements || {});
-  return (d && symboolVanDefinitie(d, eenheidVan(element, d), stijlVan(element, d, elements))) || standaardSymbool(element?.elementType);
+  return (d && symboolVanDefinitie(d, eenheidVan(element, d), stijlVan(element, d, elements))) || variantSymbool(element) || standaardSymbool(element?.elementType);
+}
+
+/**
+ * De naam van de symboolvariant van een soort (`elco` bij condensator, `pnp` bij transistor), als
+ * `symbool` dat niet het standaardsymbool van `elementType` is; anders null. De voorbeelden leggen
+ * hem vast in `data.symboolVariant`, zodat draaien en de export naar KiCad het juiste symbool nemen.
+ * @param {any} symbool @param {string} elementType
+ */
+export function variantNaam(symbool, elementType) {
+  if (!symbool || symbool === standaardSymbool(elementType)) return null;
+  return Object.keys(SYMBOLEN).find((k) => SYMBOLEN[k] === symbool) || null;
+}
+
+/** Het symbool van de variant die op het element staat (`data.symboolVariant`), of null. */
+export function variantSymbool(element) {
+  const naam = element?.data?.symboolVariant;
+  return (naam && Object.prototype.hasOwnProperty.call(SYMBOLEN, naam) && SYMBOLEN[naam]) || null;
 }
 
 /** De letters van de referentie per soort (R1, C2, T3). */

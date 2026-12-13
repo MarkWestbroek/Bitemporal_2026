@@ -129,6 +129,15 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Nog een keer op dezelfde knoop haalt de meter weg; meters blijven staan als je opnieuw rekent.
   `naarSpice` geeft daarvoor `knoopVan` terug (pootje, net en draad op id → knoop); `spanningVan`
   in `simulatie/transient.js` leest de spanning uit de uitkomst (aarde is 0 V).
+  **Voorbeelden naar KiCad** (1.32.1). Een onderdeel uit een voorbeeld (`voorbeelden/bouw.js`)
+  draagt nu zijn stand (`data.stand`) en, als zijn symbool niet het standaardsymbool van de soort
+  is, de naam van de variant uit `voorbeelden/symbolen.js` (`data.symboolVariant`: `elco`, `zener`,
+  `pnp`, `ne555`, …). `symboolVoor` (plaats.js) neemt die variant; in KiCad heet het symbool dan
+  `Omnium:sym_<variant>`. Daarmee kan zo'n onderdeel ook draaien en spiegelen. Alle voorbeelden
+  gaan zonder melding naar KiCad, behalve de buizenversterker: zijn blokken (subschakelingen)
+  gaan nog niet mee. Een voorbeeld dat al in een project staat, krijgt dit pas als het opnieuw
+  wordt neergezet.
+
   **Naar KiCad** (1.32.0, `kicad/simVelden.js`). Wat hier als model bij een onderdeel of zijn
   definitie gekozen is, rekent ook in KiCad: de export schrijft de `Sim.*`-velden op het symbool,
   bij een nieuw onderdeel en bij een geïmporteerd (erbij, een andere tekst, of weg). Heeft de

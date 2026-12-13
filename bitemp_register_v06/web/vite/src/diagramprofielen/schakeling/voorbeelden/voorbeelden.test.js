@@ -153,3 +153,23 @@ test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
+
+test("elk voorbeeld gaat naar KiCad: stand en symboolvariant staan op het onderdeel (1.32.1)", async () => {
+  const { exporteerKicad } = await import("../kicad/naarKicad.js");
+  for (const v of VOORBEELDEN) {
+    const uit = exporteerKicad({ elements: v.elements, diagrams: { [v.diagram.id]: v.diagram } }, v.diagram.id);
+    // De buizenversterker bestaat uit blokken met een binnenkant op een ander diagram: die gaan
+    // (nog) niet mee. Al het andere zonder één melding, dus ook met dezelfde netlijst als het model.
+    if (v.id === "buizenversterker") assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), /Voorversterker, Eindtrap, Voeding/);
+    else assert.deepEqual(uit.diagnostiek, [], `${v.id}: ${JSON.stringify(uit.diagnostiek)}`);
+  }
+  // De variant bepaalt het symbool: een elco is geen gewone condensator, een IC heeft zijn eigen pootjes.
+  const tekst = (id) => exporteerKicad({ elements: vb(id).elements, diagrams: { [vb(id).diagram.id]: vb(id).diagram } }, vb(id).diagram.id).tekst;
+  assert.match(tekst("transistorversterker"), /"Omnium:sym_elco"/);
+  assert.match(tekst("transistorversterker"), /"Omnium:sym_npn"|"Omnium:transistor"/);
+  assert.match(tekst("ne555-astabiel"), /"Omnium:sym_ne555"/);
+  // Vier takken in één punt (C1, T1, R1 en R2 op de basis): daar hoort een stip.
+  assert.ok((tekst("transistorversterker").match(/\(junction/g) || []).length >= 1);
+  const c3 = vb("transistorversterker").elements["vb:transistorversterker:C3"];
+  assert.deepEqual([c3.data.stand, c3.data.symboolVariant], [{ rot: 90, spiegel: false }, "elco"]);
+});
