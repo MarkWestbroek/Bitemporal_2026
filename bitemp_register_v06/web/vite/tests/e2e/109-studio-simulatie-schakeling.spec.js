@@ -91,7 +91,12 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
   }
   expect(Math.min(...volt), `collector T1: ${volt}`).toBeLessThan(1);
   expect(Math.max(...volt), `collector T1: ${volt}`).toBeGreaterThan(7);
-  await expect(meter.locator("text")).toHaveText(/^-?\d+\.\d\d V$/);
+  // De meter is een weergave uit de bibliotheek (digitaal, met voorvoegsel: 8.52 V of 105 mV).
+  await expect(meter.locator('[data-weergave="meter"][data-stijl="digitaal"]')).toHaveCount(1);
+  await expect(meter.locator("text")).toHaveText(/^-?\d+(\.\d+)? [mµ]?V$/);
+  // In de inspector analoog zetten: een wijzer met een schaal rond wat de meter te zien krijgt.
+  await page.getByTestId("simulatie-meterstijl-" + (await meter.getAttribute("data-meter"))).selectOption("analoog");
+  await expect(meter.locator('[data-weergave="meter"][data-stijl="analoog"]')).toHaveCount(1);
   // De emitter hangt aan aarde: 0 V. Nog een keer prikken op dezelfde knoop haalt de meter weg.
   await schema.locator('[data-prik="vb:multivibrator:T1.3"]').click({ force: true });
   await expect(meter).toHaveCount(2);
@@ -154,6 +159,16 @@ test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleur
   const midden = await sterkte();
   expect(midden).toBeLessThan(0.6);
 
+  // De potmeter is een draaiknop over zijn symbool; het wieltje erop draait hem (tien klikjes = 10%).
+  const knop = schema.locator('[data-bedien="vb:led-dimmer:P1"] [data-weergave="knob"]');
+  await expect(knop).toHaveCount(1);
+  await knop.hover();
+  await page.mouse.wheel(0, -400);
+  await expect(page.getByTestId("simulatie-bedien-P1")).toHaveValue(/^0\.(59|6|61)\d*$/);
+  // In de inspector een schuif van maken.
+  await page.getByTestId("simulatie-weergave-P1").selectOption("slider");
+  await expect(schema.locator('[data-bedien="vb:led-dimmer:P1"] [data-weergave="slider"]')).toHaveCount(1);
+
   // De potmeter helemaal open: de led brandt vol en heeft zijn volle kleur.
   await page.getByTestId("simulatie-bedien-P1").evaluate((el) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, "0");
@@ -162,6 +177,7 @@ test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleur
   await expect.poll(sterkte, { timeout: 60_000 }).toBeGreaterThan(0.95);
   expect(Number(await driehoek.evaluate((n) => n.style.fillOpacity))).toBeGreaterThan(0.9);
   if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-bediening.png` });
+  if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) await schema.locator("svg").first().screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-bediening-schema.png`, scale: "device" });
 
   // En weer uit via de zijbalk.
   await page.getByTestId("simulatie-bedien-S1").uncheck();
