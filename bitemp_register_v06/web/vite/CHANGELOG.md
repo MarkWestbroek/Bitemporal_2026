@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Geluid uit de simulatie van een schakeling** (13-12, Mark). Bij *Rekenen: Live* zet het vinkje
+  *Geluid* de kern in een AudioWorklet: hij rekent op de audiodraad (48 kHz) en de knoop waar je
+  naar luistert gaat naar de geluidsuitgang, met volume, een niveaumeter en een begrenzer. De
+  audioklok is dan de klok van de simulatie (altijd 1×). Onder *Invoer en geluid* zet je een toon
+  (zaagtand, blok of sinus, 20 Hz tot 5 kHz) op een knoop; de knopen kies je uit de meters die je
+  op het schema prikt. De toon zit in de netlijst van de simulatie, niet in het schema.
 - **Live rekenen in de simulatie van een schakeling** (13-12, Mark). Onder *Rekenen* kies je
   *Nauwkeurig (ngspice)* of *Live (toestandsmodel)*. Live rekent per monster met de klok mee
   (rond 48 kHz, in de pagina): de run staat er meteen, en een schakelaar of potmeter werkt op het
@@ -24,7 +30,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   venster van de grafiek. Na tien minuten simulatietijd rekent hij niet vanzelf verder.
 - **Een run die doorloopt is goed te bewaren** (13-12). De gesimuleerde tijd in het register is
   het eind van de run, niet de lengte van het eerste stuk; elke vervolg-netlijst zegt van wanneer
-  tot wanneer ze gold. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*.
+  tot wanneer ze gold. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*. Een run op de live
+  motor staat in het register als `toestandsmodel`, niet als ngspice.
 - **Schakeling 1.34.0: blokken naar KiCad** (13-12, Mark). Een hier getekend schema met blokken
   (subschakelingen) gaat met *Exporteer diagram naar KiCad* als zip: het diagram als hoofdblad en
   de binnenkant van elk blok als eigen bestand. In KiCad is het blok een bladsymbool en de poort

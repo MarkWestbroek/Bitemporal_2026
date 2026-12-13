@@ -20,6 +20,13 @@ import { bewaarRun } from "../simulatieOpslag.js";
 /** De motor zoals hij in de run komt te staan. */
 export const MOTOR = "ngspice (eecircuit-engine 1.9.0)";
 
+/**
+ * De motor van deze run: ngspice, of het toestandsmodel van de live motor (SIMSCH, 13-12; de
+ * opname draagt dan `motor: "toestandsmodel"`), met zijn monsterfrequentie.
+ */
+const isLive = (opname) => opname?.motor === "toestandsmodel";
+const motorVan = (s, opname) => (isLive(opname) ? `toestandsmodel (Omnium, live${/** @type {any} */ (s).live?.fs ? `, ${Math.round(/** @type {any} */ (s).live.fs)} Hz` : ""})` : MOTOR);
+
 const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
 const zacht = { fontSize: 12, color: "var(--s-fg-muted, #64748b)" };
 
@@ -45,9 +52,13 @@ const eindVan = (s) => Number(/** @type {any} */ (s).gerekendTot) || s.uitkomst?
  * wanneer ze gold. De `.tran`-duur in de tekst is alleen de lengte van het stuk van toen; wie
  * narekent, rekent elke netlijst over haar eigen interval.
  */
-function metInterval(tekst, van, tot) {
+function metInterval(tekst, van, tot, live = false) {
   const regels = String(tekst).split("\n");
-  regels.splice(1, 0, `* Omnium: deze netlijst gold van t=${van} s tot t=${tot} s; reken haar over dat interval (de .tran-duur hieronder is de stuklengte van toen).`);
+  // Een live run (toestandsmodel): de netlijst heeft geen `.ic`, de toestand zat in de motor. Dan
+  // zegt de regel dat ze niet los na te rekenen is; de golfvorm is wat er gerekend is.
+  regels.splice(1, 0, live
+    ? `* Omnium: deze netlijst gold van t=${van} s tot t=${tot} s op de live motor (toestandsmodel); ze heeft geen begintoestand en is niet los na te rekenen.`
+    : `* Omnium: deze netlijst gold van t=${van} s tot t=${tot} s; reken haar over dat interval (de .tran-duur hieronder is de stuklengte van toen).`);
   return regels.join("\n");
 }
 
@@ -59,6 +70,8 @@ function metInterval(tekst, van, tot) {
  * van de uitkomst (`gerekendTot`): een run die doorliep is langer dan zijn eerste stuk.
  * Narekenen uit de netlijsten kan een fractie afwijken van de bewaarde golfvorm: de Studio
  * herstartte onderweg per stuk vanaf de knoopspanningen (SIMSCH mat 1,16377 tegen 1,16376 s).
+ * Een live run (toestandsmodel) is helemaal niet uit de netlijsten na te rekenen: de motor
+ * heet dan zo in de run, en elke vervolg-netlijst zegt het zelf.
  * @param {ReturnType<typeof useSchakelingRun.getState>} s
  * @param {string} project
  */
@@ -77,7 +90,7 @@ export function runUitStore(s, project) {
       project,
       scenario: String(s.diagramId),
       scenarionaam: naam,
-      motor: MOTOR,
+      motor: motorVan(s, opname),
       gestart: opname.gestart,
       duur: Number(s.rekentijd.toFixed(3)),
       simulatietijd: Number(Number(eind).toFixed(6)),
@@ -92,7 +105,7 @@ export function runUitStore(s, project) {
       ],
       bestanden: [
         { soort: "netlijst", naam: `${bestand}.cir`, tekst: opname.netlijst },
-        ...metNetlijst.map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: metInterval(v.netlijst, v.vanaf, metNetlijst[i + 1]?.vanaf ?? eind) })),
+        ...metNetlijst.map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: metInterval(v.netlijst, v.vanaf, metNetlijst[i + 1]?.vanaf ?? eind, isLive(opname)) })),
         ...(s.uitkomst ? [{ soort: "golfvorm", naam: `${bestand}.csv`, tekst: uitkomstAlsCsv(s.uitkomst), mediatype: "text/csv" }] : []),
       ],
     },

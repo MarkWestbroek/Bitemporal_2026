@@ -192,7 +192,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   stuk. Elke vervolg-netlijst krijgt op haar tweede regel van wanneer tot wanneer ze gold; wie
   narekent, rekent haar over dat interval (de `.tran`-duur erin is de stuklengte van toen). Een
   narekening kan een fractie afwijken van de bewaarde golfvorm, omdat de Studio per stuk
-  herstartte. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*.
+  herstartte. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*. Een
+  run op de **live motor** heet in het register `toestandsmodel (Omnium, live, … Hz)`; zijn
+  netlijsten hebben geen begintoestand en zeggen dat ze niet los na te rekenen zijn.
   Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, onderdeeldefinities uit een
   gebruikt project als modeldeel.
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
