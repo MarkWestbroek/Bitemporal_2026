@@ -147,3 +147,44 @@ test("ingebouwde modellen volgen de naam van het pootje (B C E, A K), niet allee
   assert.match(tekst, /^QT2 COL BASIS 0 QNPN$/m);
   assert.match(tekst, /^DD2 PLUS COL DSTANDAARD$/m);
 });
+
+test("decadeteller 4017: herkend op typenaam, de pootjes van KiCad (CLK, CKEN, Reset, Cout) op naam (1.36.0)", () => {
+  const Q = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  // De nummers van de CD4017 (KiCad 4xxx:4017).
+  const nummer = { 0: 3, 1: 2, 2: 4, 3: 7, 4: 10, 5: 1, 6: 5, 7: 6, 8: 9, 9: 11 };
+  const E = model([
+    ["U1", "ic", "CD4017", {}, {
+      14: ["CLK", "KLOK"], 13: ["CKEN", "GND"], 15: ["Reset", "RST"], 12: ["Cout", "CO"], 16: ["VDD", "P5"], 8: ["VSS", "GND"],
+      ...Object.fromEntries(Q.map((n) => [nummer[n], [`Q${n}`, `S${n}`]])),
+    }],
+  ], ["GND", "KLOK", "RST", "CO", "P5", ...Q.map((n) => `S${n}`)]);
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.deepEqual(overgeslagen, []);
+  assert.match(tekst, /^XU1 KLOK 0 RST S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 CO P5 0 CNT4017$/m);
+  assert.match(tekst, /^\.subckt CNT4017 clk cken rst q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 co vdd vss$/m);
+});
+
+test("decadeteller 4017 in de live motor: telt op de opgaande flank, reset naar 0, CKEN houdt hem vast (1.36.0)", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  const Q = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const net = ["teller", chipmodelVoor({ elementType: "ic", data: { waarde: "HEF4017B" } }).tekst,
+    "Vdd vdd 0 DC 5",
+    "Vclk clk 0 PULSE(0 5 0.5m 10u 10u 0.5m 1m)",
+    "Vrst rst 0 PULSE(0 5 14.2m 10u 10u 0.6m 100)",
+    "Vinh inh 0 PULSE(0 5 17.2m 10u 10u 3m 100)",
+    `XU1 clk inh rst ${Q.map((n) => `q${n}`).join(" ")} co vdd 0 CNT4017`,
+    ...Q.map((n) => `Rl${n} q${n} 0 10k`), "Rlco co 0 10k", ".tran 2e-5 24m", ".end", ""].join("\n");
+  const live = maakLive(net, { knopen: [...Q.map((n) => `q${n}`), "co"], stap: 1 / 48000 });
+  const u = live.verder(Math.ceil(0.024 * 48000));
+  // Net vóór elke volgende opgaande flank (1,4 ms, 2,4 ms, …): welke uitgang is hoog.
+  const stand = Array.from({ length: 23 }, (_, i) => {
+    const k = Math.round((i + 1.4) * 1e-3 * 48000);
+    const hoog = Q.filter((n) => u[`v(q${n})`][k] > 2.5);
+    return hoog.length === 1 ? hoog[0] : -1;
+  });
+  // 1..9, 0 en verder; reset op 14,2 ms (de flank op 14,5 ms telt niet); CKEN hoog van 17,2 tot 20,2 ms.
+  assert.deepEqual(stand, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 0, 0, 1, 2, 2, 2, 2, 3, 4, 5]);
+  const co = Array.from({ length: 10 }, (_, i) => (u["v(co)"][Math.round((i + 1.4) * 1e-3 * 48000)] > 2.5 ? 1 : 0));
+  assert.deepEqual(co, [1, 1, 1, 1, 0, 0, 0, 0, 0, 1]); // hoog bij 0..4
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});

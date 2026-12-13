@@ -636,6 +636,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.36.0 (13-12): de decadeteller 4017 als gedragsmodel (chipmodellen.js, vraag van Mark via
+  // SIMSCH voor een sequencer): een Johnson-teller uit vijf D-flipflops van condensatoren en
+  // stroombronnen, zodat ngspice en de live motor dezelfde netlijst rekenen (vorm met CC-SPICE).
+  // De flipflop (`dFlipflop`) is de bouwsteen voor latere digitale modellen.
   // 1.35.2 (13-12): LM311 sneller (τ = 5 µs; 20 µs maakte een oscillator van 1 kHz 7 % te laag)
   // en met een duwtje bij de start (1 µA, 20 µs), zodat een oscillator ook in ngspice altijd aanloopt.
   // 1.35.1 (13-12): het LM311-model (chipmodellen.js) krijgt een reactietijd van 20 µs en een
@@ -693,7 +697,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.35.2",
+  versie: "1.36.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

@@ -90,7 +90,15 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   hardware* §5.7.
 - **Chipmodellen in de netlijst** (1.26.0; `chipmodellen.js`). Een chip zonder `Sim.*`-velden en
   zonder modeltekst krijgt, als zijn typenaam in de catalogus staat, een eigen gedragsmodel:
-  multiplexer 4051, comparator LM311 (open collector), spanningsreferentie ADR420/421/423/425.
+  multiplexer 4051, comparator LM311 (open collector), spanningsreferentie ADR420/421/423/425,
+  en sinds 1.36.0 de **decadeteller 4017**. Die is digitaal, maar rekent als netlijst in ngspice én
+  de live motor (de ngspice in de browser kent geen XSPICE): vijf D-flipflops uit condensatoren en
+  stroombronnen (τ = 20 µs, zwakke vergrendeling; vorm afgestemd met CC-SPICE), master en slave
+  nooit tegelijk open, uitgangen naar VDD of VSS achter 500 Ω, drempels op VDD/2. Hij telt op de
+  opgaande flank van CLK zolang CKEN laag is, RESET zet hem op 0, en de eerste 50 µs staat hij in
+  reset (anders kiest het werkpunt zelf een stand). Geen schmitt-trigger op CLK. Een toestand als
+  toestandsdiagram (gedrag van een onderdeeldefinitie, met een vertaler naar zo'n netlijst) is een
+  latere stap (besluit Mark 13-12).
   De LM311 heeft een **reactietijd** van 5 µs (1.35.2; trager dan echt, ~200 ns, maar niet ver
   onder de stap van de live motor), een zwakke vergrendeling tegen klapperen, en een **duwtje** bij
   de start (1 µA gedurende 20 µs, zoals ruis): een oscillator met terugkoppeling loopt in ngspice
