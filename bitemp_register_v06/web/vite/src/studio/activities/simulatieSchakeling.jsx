@@ -60,7 +60,7 @@ const METER_MATEN = { S: 3, M: METER_SCHAAL, L: 6.5 };
 /** Welke weergaven er te kiezen zijn per soort bedienbaar onderdeel (de eerste is de standaard). */
 const KEUZES = {
   potmeter: [{ soort: "knob", naam: "draaiknop" }, { soort: "slider", naam: "schuif", richting: "h", lengte: 16 }],
-  schakelaar: [{ soort: "toggle", naam: "tuimelschakelaar" }],
+  schakelaar: [{ soort: "toggle", naam: "tuimelschakelaar" }, { soort: "button", naam: "drukknop", vasthouden: true, maat: "medium" }],
 };
 
 const SNELHEDEN = [0.25, 0.5, 1, 2];
@@ -388,7 +388,9 @@ function bedienLive(id, wat) {
   }
   const t0 = s.uitkomst.tijd[s.uitkomst.tijd.length - 1];
   // Een schuif die sleept is één bediening: binnen 0,2 s vervangt een nieuwe stand de vorige.
-  const kort = (x) => x > t0 - 0.2;
+  // Een schakelaar of drukknop niet: indrukken en loslaten zijn twee bedieningen, ook kort na
+  // elkaar (anders valt de slag van een drukknop uit de opname en uit het narekenen).
+  const kort = wat.stand.pos != null ? (x) => x > t0 - 0.2 : () => false;
   const stimuli = [...s.stimuli.filter((x) => !(x.id === id && kort(x.t))), { t: t0, id, naam: wat.naam, stand: wat.stand }];
   const opname = /** @type {any} */ (s).opname;
   const metVervolg = opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => !kort(v.vanaf)), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};

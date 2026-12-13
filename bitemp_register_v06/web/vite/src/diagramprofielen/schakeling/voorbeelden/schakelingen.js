@@ -556,8 +556,91 @@ function bouwVcfStem() {
   return v;
 }
 
+/**
+ * Een trommelstem met één transistor, zoals de basdrum van de Roland CR-78 (netlijst `cr78_bd.cir`
+ * in de proef van CC-SPICE): een overbrugde T (C586, C587, C588 met RVR57, R635 en R656) tussen
+ * collector en basis maakt een gedempte oscillator, die een korte puls via C584 en D505 aanstoot.
+ * VR58 in de emitter (500 Ω als regelbare weerstand; in het midden 250 Ω, de fabrieksstand) zet
+ * hoe lang hij naklinkt: onder ongeveer 170 Ω, ruim tweederde opengedraaid, blijft hij oscilleren.
+ * Anders dan in de CR-78 slaat hier een drukknop de stem aan (S1 naar +15 V, met R1 terug naar
+ * aarde) in plaats van de puls uit de logica; de mengbus achter R641 is weggelaten.
+ * De tom is dezelfde schakeling met kleinere condensatoren in de T: een hogere toon. Die waarden
+ * zijn niet uit de CR-78.
+ * @param {{id: string, naam: string, beschrijving: string, ct: string, cb: string}} v
+ *   `ct`: C585/C586, `cb`: C587/C588
+ */
+function bouwTrommel({ id, naam, beschrijving, ct, cb }) {
+  const pre = `vb:${id}`;
+  const spec = {
+    id,
+    naam,
+    rubriek: "Transistorschakelingen",
+    beschrijving,
+    onderdelen: [
+      ["S1", "schakelaar", "", 6, 16],
+      ["R1", "weerstand", "100k", 11, 21, { rot: 90 }],
+      ["C584", "condensator", "27n", 14, 16],
+      ["R631", "weerstand", "270k", 18, 21, { rot: 90 }],
+      ["D505", "diode", "", 22, 16],
+      ["R632", "weerstand", "150k", 30, 16],
+      ["R633", "weerstand", "56k", 36, 21, { rot: 90 }],
+      ["R634", "weerstand", "15k", 41, 16],
+      ["C586", "condensator", ct, 48, 16],
+      ["C585", "condensator", ct, 48, 9],
+      ["RVR57", "weerstand", "5k", 52, 21, { rot: 90 }],
+      ["R635", "weerstand", "10k", 52, 29, { rot: 90 }],
+      ["C587", "condensator", cb, 56, 16],
+      ["R656", "weerstand", "15k", 60, 21, { rot: 90 }],
+      ["C588", "condensator", cb, 64, 16],
+      ["R638", "weerstand", "1.5M", 67, 10, { rot: 90 }],
+      ["T1", "npn", "Q504", 72, 16],
+      ["R639", "weerstand", "10k", 73, 6, { rot: 90 }],
+      ["VR58", "potmeter", "500", 73, 24, { rot: 90 }],
+      ["R637", "weerstand", "100", 73, 32, { rot: 90 }],
+      ["C589", "condensator", "27n", 79, 11],
+      ["R640", "weerstand", "10k", 84, 16, { rot: 90 }],
+      ["UIT", "aansluiting", "", 90, 11, { rot: 180 }],
+    ],
+    netten: [
+      net("", [10, 16], "S1.2", "R1.1", "C584.1"),
+      net("", [18, 16], "C584.2", "R631.1", "D505.A"),
+      net("", [26, 16], "D505.K", "R632.1"),
+      net("", [36, 16], "R632.2", "R633.1", "R634.1"),
+      net("", [45, 16], "R634.2", "C586.1", ["C585.1", [45, 9]]),
+      net("", [52, 16], "C586.2", "RVR57.1", "C587.1"),
+      net("", [52, 25], "RVR57.2", "R635.1"),
+      net("", [60, 16], "C587.2", "R656.1", "C588.1"),
+      net("", [67, 16], "C588.2", "R638.2", "T1.B"),
+      { naam: "COL", soort: "net", voorkomens: [{ op: [73, 11], aan: ["T1.C", "R639.2", ["R638.1", [67, 6], [70, 6], [70, 11]], "C589.1"] }, { op: [53, 9], aan: ["C585.2"] }] },
+      net("", [73, 20], "T1.E", ["VR58.1"], ["VR58.loper", [76, 24], [76, 20]]),
+      net("", [73, 28], "VR58.2", "R637.1"),
+      net("", [84, 11], "C589.2", "R640.1", "UIT.1"),
+      voeding("+15V", "S1.1", "R639.1"),
+      aarde("R1.2", "R631.2", "R633.2", "R635.2", "R656.2", "R637.2", "R640.2"),
+    ],
+    notities: [[4, 2, 34, "Druk op S1: de stem slaat aan. VR58 = naklinken."]],
+  };
+  const v = bouwSchakeling(spec);
+  // De halfgeleiders met het model uit de proef (cr78-bd), als definitie: diode Dsig en een NPN
+  // met alleen IS en BF (wat het toestandsmodel ook kent).
+  const def = (naam, model, device, beschrijving) => {
+    const did = `${pre}:def:${naam}`;
+    v.elements[did] = { id: did, naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving, sim: { device, name: naam }, simModel: model } };
+    return did;
+  };
+  v.elements[`${pre}:D505`].data.definitie = def("DSIG", ".model DSIG D(IS=2.5n RS=0.6 N=1.7 BV=100)", "D", "Signaaldiode zoals in de CR-78 (model uit de proef cr78-bd).");
+  v.elements[`${pre}:T1`].data.definitie = def("QCR78", ".model QCR78 NPN(IS=1e-14 BF=200)", "NPN", "Kleine NPN (model uit de proef cr78-bd: IS en BF).");
+  // De drukknop: een concreet onderdeel, dus zijn weergave staat bij het onderdeel (notitie
+  // Simulatieweergaven): zolang je drukt is hij dicht.
+  v.elements[`${pre}:S1`].data.simWeergave = { soort: "button", label: "slag", vasthouden: true, maat: "medium" };
+  return v;
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
-export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(), bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
+export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
+  bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
+  bouwTrommel({ id: "cr78-tom", naam: "Tom (naar de CR-78-basdrum)", ct: "33n", cb: "27n", beschrijving: "Dezelfde schakeling als de basdrum met kleinere condensatoren in de overbrugde T: een hogere toon. Deze waarden zijn gekozen, niet uit de CR-78. Druk op S1; VR58 zet hoe lang hij naklinkt." }),
+  bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
 export function voorbeeldModel() {
