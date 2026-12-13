@@ -62,6 +62,23 @@ export const SYMBOLEN = {
     vormen: [doos(-1.5, -0.6, 1.5, 0.6), vlak("rand", [0, -0.6], [-0.4, -1.3], [0.4, -1.3])],
     pennen: [["1", "1", -3, 0, 1, 0, 1.5], ["2", "2", 3, 0, -1, 0, 1.5], ["loper", "3", 0, -3, 0, 1, 1.7]],
   },
+  // Twee potmeters op één as, de helften naast elkaar zoals R_Potentiometer_Dual van KiCad (zelfde
+  // nummers: 1-2-3 helft A met de loper op 2, 4-5-6 helft B met de loper op 5); de stippellijn
+  // tussen de lopers is de gedeelde as.
+  dubbelepotmeter: {
+    type: "dubbelepotmeter",
+    vormen: [
+      doos(-6.5, -0.6, -3.5, 0.6),
+      doos(3.5, -0.6, 6.5, 0.6),
+      vlak("rand", [-5, -0.6], [-5.4, -1.3], [-4.6, -1.3]),
+      vlak("rand", [5, -0.6], [4.6, -1.3], [5.4, -1.3]),
+      ...streepjes(-4.4, 4.4, -2, 4),
+    ],
+    pennen: [
+      ["A1", "1", -8, 0, 1, 0, 1.5], ["A-loper", "2", -5, -3, 0, 1, 1.7], ["A2", "3", -2, 0, -1, 0, 1.5],
+      ["B1", "4", 2, 0, 1, 0, 1.5], ["B-loper", "5", 5, -3, 0, 1, 1.7], ["B2", "6", 8, 0, -1, 0, 1.5],
+    ],
+  },
   condensator: {
     type: "condensator",
     uitwisselbaar: true,

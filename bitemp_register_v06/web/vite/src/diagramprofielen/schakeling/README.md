@@ -16,7 +16,7 @@ onderdeel ──(rand)── pootje ──aansluiting──▶ net ◀──aans
 
 | Type | Wat | M3-middel |
 |---|---|---|
-| `onderdeel` en zijn soorten (`weerstand`, `potmeter`, `condensator`, `spoel`, `diode`, `led`, `transistor`, `buis`, `trafo`, `opamp`, `regelaar`, `ic`, `schakelaar`, `kristal`, `zekering`, `relais`, `stekker`) | een onderdeel; naam = referentie (R1), `data.waarde` = 10k | `erft` |
+| `onderdeel` en zijn soorten (`weerstand`, `potmeter`, `dubbelepotmeter`, `condensator`, `spoel`, `diode`, `led`, `transistor`, `buis`, `trafo`, `opamp`, `regelaar`, `ic`, `schakelaar`, `kristal`, `zekering`, `relais`, `stekker`) | een onderdeel; naam = referentie (R1), `data.waarde` = 10k | `erft` |
 | `subschakeling` | een blok met een binnenkant op een eigen diagram | `erft`, `gedragsVerwijzing`, `uitwerking` |
 | `pootje` | de aansluiting op de rand van een onderdeel | `randElement` |
 | `net`, `aarde`, `voeding` | het punt waar draden samenkomen; één element, zo vaak op een diagram als nodig | `meerdereVoorkomens`, `erft` |
@@ -133,7 +133,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   *Bediening* (een vinkje, een schuif); een schakelaar zet je ook om door erop te klikken in het
   schema. Na elke wijziging wordt opnieuw gerekend en loopt het afspelen door. In de netlijst:
   `naarSpice(…, { stand: { <element-id>: { dicht, pos } } })`; een schakelaar is open 1 GΩ en dicht
-  0,01 Ω (zonder stand: open), een potmeter twee weerstanden rond de loper. De **led kleurt zelf**
+  0,01 Ω (zonder stand: open), een potmeter twee weerstanden rond de loper. Een **dubbele
+  potmeter** (1.35.0: twee potmeters op één as, voor stereo of de twee weerstanden van een filter)
+  wordt vier weerstanden op één stand: `R<ref>A_a/_b` en `R<ref>B_a/_b`, met één regel in
+  `bedienbaar` (soort potmeter) en dus één knop. Zijn pootjes gaan op nummer, zoals
+  `Device:R_Potentiometer_Dual` van KiCad: 1-2-3 helft A met de loper op 2, 4-5-6 helft B met de
+  loper op 5; het symbool heet zo ook naar KiCad en terug. Het vermogen geldt per helft (twee
+  grenzen, A en B). `R_Potentiometer_Dual_Separate` (twee eenheden) leest de lezer nog als twee
+  potmeters. De **led kleurt zelf**
   (de driehoek van zijn symbool, dof als hij uit is) met een gloed erachter. Het tekenen over het
   diagram gaat via `studio/activities/simulatieTekens.js` (gedeeld met de proces-simulatie).
   **Meten** (1.29.0): klik in het schema op een draad, pootje of net en er staat een **meter**

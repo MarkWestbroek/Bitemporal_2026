@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling 1.35.0: dubbele potmeter** (13-12, vraag van SIMSCH). Twee potmeters op één as
+  (stereo, of de twee weerstanden van een filter) als eigen soort: één onderdeel met zes pootjes
+  zoals `R_Potentiometer_Dual` van KiCad, ook in de rondreis. In de simulatie één knop: beide
+  helften volgen dezelfde stand. Het vermogen geldt per helft.
 - **Voorbeeld: laagdoorlaatfilter 12 dB (Sallen-Key)** (13-12, Mark), onder *Opampschakelingen*.
   Twee polen met één opamp, om naast de 24 dB van de SSI2140 te horen. P1 en P2 zetten samen de
   afsnijfrequentie (het profiel kent nog geen dubbele potmeter; zet ze gelijk), P3 de resonantie

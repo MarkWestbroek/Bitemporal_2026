@@ -148,3 +148,20 @@ test("de standaardtransistor slaat door op de basis-emitterovergang; een eigen m
   assert.ok(kaart.some((r) => /led groen, 2\.1 V bij 10 mA/.test(r)));
   assert.doesNotMatch(tekst, /DSTANDAARD/);
 });
+
+test("dubbele potmeter: twee potmeters op één stand, één knop, het vermogen per helft (1.35.0)", () => {
+  const E = model(
+    [["RV1", "dubbelepotmeter", "100k", { vermogen: "0.1 W" }, { 1: "A", 2: "B", 3: "C", 4: "D", 5: "F", 6: "G" }]],
+    [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"], ["F", "F"], ["G", "GND", "aarde"]],
+  );
+  const { tekst, bedienbaar, grenzen, overgeslagen } = naarSpice(E, { stand: { RV1: { pos: 0.25 } } });
+  assert.deepEqual(overgeslagen, []);
+  assert.match(tekst, /^RRV1A_a A B 25000$/m);
+  assert.match(tekst, /^RRV1A_b B C 75000$/m);
+  assert.match(tekst, /^RRV1B_a D F 25000$/m);
+  assert.match(tekst, /^RRV1B_b F 0 75000$/m);
+  assert.deepEqual(bedienbaar, [{ id: "RV1", naam: "RV1", soort: "potmeter", pos: 0.25 }]);
+  assert.deepEqual(grenzen.map((g) => [g.naam, g.max, g.delen.map((d) => `${d.plus}-${d.min}`).join(" ")]), [["vermogen (A)", 0.1, "A-B B-C"], ["vermogen (B)", 0.1, "D-F F-0"]]);
+  // Zonder stand staan beide lopers in het midden.
+  assert.match(naarSpice(E).tekst, /^RRV1B_a D F 50000$/m);
+});

@@ -176,6 +176,8 @@ const REEKS = keuze("reeks", "reeks", ["E6", "E12", "E24", "E48", "E96", "E192"]
 const WAARDEVELDEN = {
   weerstand: [TOLERANTIE, REEKS, { key: "vermogen", label: "vermogen", datatype: "string" }, { key: "temperatuurcoefficient", label: "temperatuurcoëfficiënt", datatype: "string" }],
   potmeter: [TOLERANTIE, keuze("verloop", "verloop", ["lineair", "logaritmisch", "omgekeerd logaritmisch"]), { key: "vermogen", label: "vermogen", datatype: "string" }],
+  // Het vermogen geldt per helft (zoals in een datasheet).
+  dubbelepotmeter: [TOLERANTIE, keuze("verloop", "verloop", ["lineair", "logaritmisch", "omgekeerd logaritmisch"]), { key: "vermogen", label: "vermogen (per helft)", datatype: "string" }],
   condensator: [
     TOLERANTIE,
     REEKS,
@@ -280,6 +282,7 @@ export const elementTypes = [
   },
   soort("weerstand", "Weerstand", "R", "Weerstand of weerstandsnetwerk. De twee pootjes zijn gelijkwaardig."),
   soort("potmeter", "Potmeter", "RV", "Regelbare weerstand: twee einden en een loper."),
+  soort("dubbelepotmeter", "Dubbele potmeter", "RV", "Twee potmeters op één as (stereo, of de twee weerstanden van een filter): beide helften volgen dezelfde stand."),
   soort("condensator", "Condensator", "C", "Condensator; bij een elco hebben de pootjes een eigen betekenis (+ en −)."),
   soort("spoel", "Spoel", "L", "Spoel, smoorspoel of ferrietkraal."),
   soort("diode", "Diode", "D", "Diode (ook zener en Schottky): anode en kathode."),
@@ -515,7 +518,7 @@ export const elementTypes = [
     gedragsVerwijzing: true,
     properties: [
       { key: "omschrijving", label: "omschrijving", datatype: "tekst", betekenis: "beschrijving" },
-      { key: "onderdeeltype", label: "soort onderdeel", datatype: "keuze", opties: ["onderdeel", "weerstand", "potmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "schakelaar", "kristal", "zekering", "relais", "stekker"].map((w) => ({ waarde: w, label: w })) },
+      { key: "onderdeeltype", label: "soort onderdeel", datatype: "keuze", opties: ["onderdeel", "weerstand", "potmeter", "dubbelepotmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "schakelaar", "kristal", "zekering", "relais", "stekker"].map((w) => ({ waarde: w, label: w })) },
       { key: "datasheet", label: "datasheet", datatype: "string", placeholder: "https://… of een bestand" },
       { key: "gedragDiagramId", label: "binnenkant", datatype: "diagram-verwijzing", betekenis: "verwijzing" },
       { key: "bibliotheek", label: "uit KiCad (lib_id)", datatype: "string" },
@@ -633,6 +636,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.35.0 (13-12): dubbele potmeter (soort `dubbelepotmeter`, vraag van SIMSCH voor het filter
+  // Sallen-Key): twee potmeters op één as, de pootjes zoals R_Potentiometer_Dual van KiCad (1-2-3
+  // helft A, 4-5-6 helft B, lopers op 2 en 5). naarSpice schrijft vier weerstanden op één stand
+  // en één regel in `bedienbaar` (soort potmeter), dus één knop; het vermogen geldt per helft.
   // 1.34.0 (13-12): blokken naar KiCad (kicad/naarKicad.js, `exporteerBlokkenKicad`). Een hier
   // getekend diagram met subschakelingen gaat als hoofdblad met de binnenkant van elk blok als
   // eigen bestand: het blok als bladsymbool, de poort binnen als hiërarchisch label. Hersteld: een
@@ -681,7 +688,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.34.0",
+  versie: "1.35.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
