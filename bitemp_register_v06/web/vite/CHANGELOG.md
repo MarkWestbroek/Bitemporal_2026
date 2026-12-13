@@ -12,6 +12,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
   reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
   latere digitale onderdelen.
+- **Phaser met JFET's tikt niet meer** (13-12). De tikken bij het draaien aan P2 kwamen van de
+  schakeling, niet van de motor: P2 verspringt in stapjes en de gatespanning sprong in één monster
+  mee; dicht bij de afknijpspanning van de J201 is dat een hoorbare sprong. C61 (1µ, τ ≈ 4 ms) op
+  VG strijkt dat glad, en R62 is 220k (was 47k): P2 verschuift het midden nu ±0,3 V over de hele
+  draaiweg (was ±1,2 V, waardoor de JFET's al na een tiende draaien dicht zaten). Toets in
+  `live.test.js`.
 - **Voorbeeld: phaser met JFET's** (13-12, Mark), onder *Transistorschakelingen*, naar het idee
   van de MXR Phase 90: vier allpass-trappen met een JFET (J201) als regelbare weerstand, de LFO
   van de phaser met OTA's, en de gates via een deler met een voorspanning rond −0,4 V. P1 zet de

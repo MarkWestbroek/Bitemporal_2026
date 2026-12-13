@@ -284,6 +284,25 @@ test("live: de phaser met JFET's zwaait de gates rond de afknijpspanning, zoals 
   assert.ok(Math.max(...r) > 0.03 && Math.min(...r) < 0.003, `rms ${Math.min(...r)} tot ${Math.max(...r)}`);
 });
 
+test("live: phaser met JFET's tikt niet als je aan P2 draait", () => {
+  // P2 verspringt in stapjes; zonder C61 sprong VG mee en gaf dat dicht bij de afknijpspanning
+  // een tik (13-12: tot 40 × de gewone kromming van de toon). Met C61 blijft het glad.
+  const v = VOORBEELDEN.find((x) => x.id === "phaser-jfet");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  const IN = n0.knoopVan["vb:phaser-jfet:IN.1"], UIT = n0.knoopVan["vb:phaser-jfet:UIT.1"];
+  const id = (n) => n0.bedienbaar.find((b) => b.naam === n).id;
+  const tekst = (p2) => metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand: { [id("P1")]: { pos: 0.5 }, [id("P2")]: { pos: p2 } } }).tekst, { knoop: IN, vorm: "sinus", f: 1000, ampl: 1 });
+  const naam = `v(${UIT.toLowerCase()})`;
+  const live = maakLive(tekst(0.5), { knopen: [UIT], stap: 1 / 48000 });
+  const o = [...live.verder(24000)[naam]];
+  const kromming = (i) => Math.abs(o[i + 1] - 2 * o[i] + o[i - 1]);
+  let gewoon = 0;
+  for (let i = 12000; i < 23999; i++) gewoon = Math.max(gewoon, kromming(i));
+  const bij = [];
+  for (const p of [0.48, 0.46, 0.44, 0.42]) { bij.push(o.length); live.wissel(tekst(p)); o.push(...live.verder(2400)[naam]); }
+  for (const w of bij) for (let i = w - 1; i < w + 3; i++) assert.ok(kromming(i) < 2 * gewoon, `bij ${w}: ${kromming(i)} tegen ${gewoon}`);
+});
+
 test("live: de sequencer telt vier stappen, elk met een eigen toon", () => {
   const v = VOORBEELDEN.find((x) => x.id === "sequencer");
   const n0 = simulatieNetlijst(v.elements, { duur: 1 });

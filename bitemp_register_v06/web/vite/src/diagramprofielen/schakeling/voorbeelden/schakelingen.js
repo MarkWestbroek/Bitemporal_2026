@@ -1155,22 +1155,25 @@ function bouwPhaserJfet() {
   label("SQ", [57, Y - 10], "R53.2");
   label("SQ", [6, Y - 2], "R51.1");
   aardes.push("A5.+");
-  // De gates: VG = deler van de LFO (220k), het midden (P2 via 47k) en een voorspanning (150k
-  // naar −15 V), naar aarde (4,7k). In het midden van P2 is VG −0,41 V; de LFO zwaait ±0,12 V,
-  // zodat Vgs − Vto van ongeveer 0,07 tot 0,3 V loopt: Rds van 6k tot 1,3k, 570 Hz tot 2,7 kHz.
+  // De gates: VG = deler van de LFO (220k), het midden (P2 via 220k) en een voorspanning (150k
+  // naar −15 V), naar aarde (4,7k). In het midden van P2 is VG ongeveer −0,44 V; P2 verschuift dat
+  // over de hele draaiweg maar ±0,3 V (met 47k was het ±1,2 V, en lag VG al bij een tiende draaien
+  // geheel onder de afknijpspanning). C61 (1µ, τ ≈ 4 ms) strijkt de stapjes van P2 glad: zonder die
+  // springt VG bij elke beweging in één monster, en dicht bij afknijpen is dat een tik.
   const X = 74;
   onderdelen.push(
     ["P2", "potmeter", "10k", X, Y + 8],
     ["R61", "weerstand", "220k", X + 6, Y - 2],
-    ["R62", "weerstand", "47k", X + 6, Y + 2],
+    ["R62", "weerstand", "220k", X + 6, Y + 2],
     ["R63", "weerstand", "4.7k", X + 12, Y + 5, { rot: 90 }],
     ["R64", "weerstand", "150k", X + 16, Y + 5, { rot: 90 }],
+    ["C61", "condensator", "1µ", X + 20, Y + 5, { rot: 90 }],
   );
   label("LFO", [X + 1, Y - 2], "R61.1");
   netten.push(net("", [X, Y + 2], "R62.1", ["P2.loper", [X, Y + 4]]), voeding("+15V", "P2.2"), voeding("-15V", "P2.1"));
-  label("VG", [X + 12, Y], "R61.2", ["R62.2", [X + 10, Y + 2], [X + 10, Y]], "R63.1", ["R64.1", [X + 16, Y]]);
+  label("VG", [X + 12, Y], "R61.2", ["R62.2", [X + 10, Y + 2], [X + 10, Y]], "R63.1", ["R64.1", [X + 16, Y]], ["C61.1", [X + 20, Y]]);
   netten.push(voeding("-15V", "R64.2"));
-  aardes.push("R63.2");
+  aardes.push("R63.2", "C61.2");
   netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
   const v = bouwSchakeling({
     id: "phaser-jfet",
