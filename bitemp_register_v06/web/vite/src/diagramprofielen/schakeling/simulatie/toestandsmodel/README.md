@@ -45,10 +45,12 @@ try {
 | `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
 | `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
 | `D`, `Q` (NPN, PNP) | Shockley (met doorslag bij `bv`) en Ebers-Moll; zonder Early-effect en capaciteiten |
+| `J` (NJF, PJF), `M` (NMOS, PMOS) | Kwadratische wet (Shichman-Hodges, MOSFET level 1) in symmetrische vorm, met `RD`/`RS` en bij de JFET de gate-diodes; zonder capaciteiten (14-12) |
 | `X` | Uitgeschreven uit zijn `.subckt` (genest mag); `TL07X` heeft een vaste lineaire vorm |
 | `.options rshunt` | Een lek op elke knoop, zoals ngspice |
 
-Wat er niet in zit (spoel, stroombron, FET, een functie buiten dit rijtje, `.include`) geeft een
+Wat er niet in zit (spoel, stroombron, een MOSFET boven level 1 of met body-effect los van de
+source, een JFET met doping-staart `B ≠ 1`, een functie buiten dit rijtje, `.include`) geeft een
 `NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
 `* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
 
@@ -72,8 +74,8 @@ SSI2140) of het model anders schrijven.
 
 Drie dingen weet de motor wél zelf, en dat zijn de plekken waar hij aan een model vastzit:
 
-- **Diode en transistor** (`D`, `Q`): de vergelijkingen staan in `netlijst.js` (Shockley,
-  Ebers-Moll); alleen de getallen komen uit de `.model`-kaart. Wat ngspice daar meer van kent
+- **Diode, transistor en FET** (`D`, `Q`, `J`, `M`): de vergelijkingen staan in `netlijst.js`
+  (Shockley, Ebers-Moll, Shichman-Hodges); alleen de getallen komen uit de `.model`-kaart. Wat ngspice daar meer van kent
   (Early-effect, capaciteiten) rekent de motor niet.
 - **De opamp `TL07X`**: op naam herkend en vervangen door een lineaire vorm met een klem, omdat
   zijn eigen subcircuit (een tanh in een lus met grote versterking) Newton liet klappen. Dit is
@@ -243,6 +245,25 @@ die erop staan (toets). Rekentijd in Node, met een OTA-cel achter één uitgang:
 Het omzetten kost een keer het opnieuw oplossen van het lineaire stelsel; bij 128 schakelaars is
 dat langer dan een audioblok (2,7 ms) en zou je het horen als een tik. Niet getoetst: een
 schakelmatrix tegenover ngspice, en het echte model van de matrixchip uit de Matrix.
+
+### FET tegen ngspice (14-12-2026)
+
+Het kanaal is één B-bron: `I(d→s) = k·(max(Vgs − Vto, 0)² − max(Vgd − Vto, 0)²)·(1 + λ·|Vds|)`. Dat
+is afknijpen, het lineaire gebied en verzadiging in één uitdrukking, ook bij een omgekeerde
+`Vds` (drain en source wisselen van rol), en één keer continu af te leiden. JFET: `k = BETA·area`;
+MOSFET: `k = KP/2·W/(L − 2·LD)`. Een PJF gebruikt `VTO` zoals opgegeven, een PMOS met het teken
+omgekeerd: beide zoals ngspice. Tegen ngspice 46 (48 kHz, werkpunt als begin):
+
+| Schakeling | Werkpunt | Grootste verschil in de beweging | Op 192 kHz |
+|---|---|---|---|
+| JFET-trap met source-weerstand (J201), 1,5 V tot in afknijpen | 27 µV | 8,2 mV op 12 V (in de eerste 0,5 ms) | 0,23 mV |
+| JFET als variabele weerstand (phaser-trap), `Vds` wisselt van teken | < 1 µV | 0,5 µV | — |
+| PJF-bronvolger aan −12 V | < 1 µV | 16 µV op 2,7 V | — |
+| CMOS-inverter (PMOS + NMOS) onder een zaagtand, 1 nF last | 1 µV | 74 mV op 9 V (op de flank) | 6 mV |
+
+Het verschil op een snelle flank zakt met de stap in het kwadraat (trapezium): het model klopt,
+de stap is grof. Geen monster zonder oplossing. Scripts en netlijsten:
+`D:\Git\Muziek\Omnium-musicbrain\simulatie\toestandsmodel\fet\`.
 
 ## Wat nog niet
 

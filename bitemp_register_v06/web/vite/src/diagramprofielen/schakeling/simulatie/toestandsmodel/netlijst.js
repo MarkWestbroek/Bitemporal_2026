@@ -2,12 +2,21 @@
  * Leest een SPICE-netlijst tot de onderdelen waar het toestandsmodel mee kan rekenen.
  *
  * Woordenschat: R, C, V (DC, SIN, PULSE, PWL), E, G, B met `I=` of `V=<uitdrukking>`, `.param`, S met een SW-model,
- * D, Q (NPN en PNP) en X. Een X wordt uitgeschreven uit zijn `.subckt` (genest mag); alleen de
+ * D, Q (NPN en PNP), J (NJF en PJF), M (NMOS en PMOS, level 1) en X. Een X wordt uitgeschreven uit zijn `.subckt` (genest mag); alleen de
  * opamp `TL07X` heeft een vaste lineaire vorm met een klem (zie hieronder). Alles wat hier niet
  * in past geeft een {@link NietAfleidbaar} met het onderdeel dat het tegenhoudt.
  *
  * Diode en transistor worden B-bronnen: Shockley (met doorslag als het model `bv` heeft) en
  * Ebers-Moll in transportvorm. Niet meegenomen: Early-effect, junctiecapaciteiten, looptijd.
+ *
+ * Een FET wordt één B-bron voor het kanaal, de kwadratische wet in symmetrische vorm:
+ *   I(d→s) = k·(max(Vgs − Vto, 0)² − max(Vgd − Vto, 0)²)·(1 + λ·|Vds|)
+ * Dat dekt in één uitdrukking afknijpen, het lineaire gebied, verzadiging én een omgekeerde Vds
+ * (dan wisselen drain en source van rol), en is één keer continu af te leiden: genoeg voor Newton.
+ * JFET (Shichman-Hodges, zoals ngspice level 1): k = BETA·area, plus de twee gate-diodes
+ * (IS·area, N). MOSFET level 1: k = KP/2·W/(L − 2·LD); het body-effect (GAMMA) alleen als de bulk
+ * aan de source zit, anders een NietAfleidbaar. Niet meegenomen: capaciteiten, de bulkdiodes van
+ * een MOSFET, de doping-staart B ≠ 1 van een JFET (die geeft een NietAfleidbaar).
  */
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, g: 1e9, t: 1e12 };
@@ -184,6 +193,48 @@ export function leesNetlijst(tekst) {
         o.B.push({ naam: naam + "_be", a: e, b, u: `${is / bf}*(exp(V(${e},${b})/${VT})-1)`, spanning: false, params: {} });
         o.B.push({ naam: naam + "_bc", a: c, b, u: `${is / br}*(exp(V(${c},${b})/${VT})-1)`, spanning: false, params: {} });
       }
+    } else if (k === "J" || k === "M") {
+      // FET: J d g s model [area] | M d g s b model [W=.. L=..]
+      const mos = k === "M";
+      const nk = mos ? 4 : 3;
+      if (d.length < nk + 1) throw new NietAfleidbaar(naam, `onverwachte vorm: ${r}`);
+      const mm = model(naam, d[nk], mos ? ["NMOS", "PMOS"] : ["NJF", "PJF"]);
+      const p = mm.p;
+      const pol = mm.soort === "PJF" || mm.soort === "PMOS" ? -1 : 1;
+      let [dr, g, sr] = [kn(d[0]), kn(d[1]), kn(d[2])];
+      const inst = params(d.slice(nk + 1).join(" "));
+      const area = !mos && d[nk + 1] && /^[-+.\d]/.test(d[nk + 1]) ? getal(d[nk + 1]) : (inst.area ?? 1);
+      let kf, vto;
+      if (mos) {
+        if ((p.level ?? 1) !== 1) throw new NietAfleidbaar(naam, `MOSFET level ${p.level}: het toestandsmodel kent alleen level 1`);
+        if ((p.gamma ?? 0) !== 0 && kn(d[3]) !== sr) throw new NietAfleidbaar(naam, "body-effect (GAMMA) met de bulk los van de source kent het toestandsmodel niet");
+        const w = inst.w ?? 100e-6, l = (inst.l ?? 100e-6) - 2 * (p.ld ?? 0);
+        if (!(l > 0)) throw new NietAfleidbaar(naam, "de kanaallengte min 2·LD is niet positief");
+        kf = ((p.kp ?? 2e-5) / 2) * (w / l) * (inst.m ?? 1);
+        vto = pol * (p.vto ?? 0); // ngspice: VTO van een PMOS is negatief opgegeven
+      } else {
+        if ((p.b ?? 1) !== 1) throw new NietAfleidbaar(naam, "de doping-staart B ≠ 1 van een JFET kent het toestandsmodel niet");
+        kf = (p.beta ?? 1e-4) * area;
+        vto = p.vto ?? -2; // ngspice: ook bij een PJF zoals opgegeven
+      }
+      const lam = p.lambda ?? 0;
+      if ((p.rd ?? 0) > 0) { o.R.push({ naam: naam + "_rd", a: dr, b: naam + "_d", w: p.rd / area }); dr = naam + "_d"; }
+      if ((p.rs ?? 0) > 0) { o.R.push({ naam: naam + "_rs", a: naam + "_s", b: sr, w: p.rs / area }); sr = naam + "_s"; }
+      // In het eigen assenstelsel: bij een P-kanaal alle spanningen en de stroom omgekeerd.
+      const V = (a, b) => (pol > 0 ? `V(${a},${b})` : `V(${b},${a})`);
+      const kw = (v) => `max(${v}-(${vto}),0)*max(${v}-(${vto}),0)`;
+      let u = `${kf}*(${kw(V(g, sr))}-${kw(V(g, dr))})`;
+      if (lam !== 0) u += `*(1+${lam}*max(${V(dr, sr)},${V(sr, dr)}))`;
+      const [van, naar] = pol > 0 ? [dr, sr] : [sr, dr];
+      o.B.push({ naam, a: van, b: naar, u, spanning: false, params: {} });
+      if (!mos) {
+        const is = (p.is ?? 1e-14) * area, nvt = (p.n ?? 1) * VT;
+        for (const [x, ext] of [[sr, "_gs"], [dr, "_gd"]]) {
+          const [a, b] = pol > 0 ? [g, x] : [x, g];
+          o.B.push({ naam: naam + ext, a, b, u: `${is}*(exp(V(${a},${b})/${nvt})-1)`, spanning: false, params: {} });
+        }
+      }
+      o.apparaten.set(naam.toLowerCase(), { soort: k, naam });
     } else if (k === "X") {
       const sub = d[d.length - 1].toUpperCase();
       const pinnen = d.slice(0, -1).map(kn);
@@ -209,7 +260,7 @@ export function leesNetlijst(tekst) {
       const binnen = (knoop) => (knoop === "0" ? "0" : op.get(knoop) ?? `${naam}.${knoop}`);
       for (const rr of s.regels) kaart(rr, binnen, "." + naam, diepte + 1, { ...globaal, ...s.params });
     } else {
-      const wat = { L: "een spoel", I: "een stroombron", M: "een MOSFET", J: "een JFET" }[k] || `een onderdeel van soort ${k}`;
+      const wat = { L: "een spoel", I: "een stroombron" }[k] || `een onderdeel van soort ${k}`;
       throw new NietAfleidbaar(naam, `${wat} kent het toestandsmodel nog niet`);
     }
   };
