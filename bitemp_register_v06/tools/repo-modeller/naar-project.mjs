@@ -117,10 +117,11 @@ export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
     // Een relatie die al op de server staat met een ander id (bv. eerst tussen twee platen, nu op één):
     // niet nog een keer. Gelijk = zelfde soort, bron, doel en ruit.
     const relSleutel = (e) => `${e.elementType}|${e.source}|${e.target}|${e.data?.aggregatie || ""}`;
-    const opServer = new Set(Object.values(sm.elements).filter((e) => e.source).map(relSleutel));
+    const opServer = new Map(Object.entries(sm.elements).filter(([, e]) => e.source).map(([id, e]) => [relSleutel(e), id]));
+    const serverId = new Map(); // id in de run → id van dezelfde relatie op de server (voor haar lijndata)
     for (const [id, e] of Object.entries(m.elements)) {
       const oud = sm.elements[id];
-      if (!oud && e.source && opServer.has(relSleutel(e))) { telling.alAanwezig = (telling.alAanwezig || 0) + 1; continue; }
+      if (!oud && e.source && opServer.has(relSleutel(e))) { serverId.set(id, opServer.get(relSleutel(e))); telling.alAanwezig = (telling.alAanwezig || 0) + 1; continue; }
       if (!oud) { zetEl[id] = e; telling.nieuweElementen++; continue; }
       const data = { ...(oud.data || {}), ...(e.data || {}) };
       if (JSON.stringify(data) !== JSON.stringify(oud.data || {})) { zetEl[id] = { ...oud, data }; telling.gegevens++; }
@@ -132,7 +133,9 @@ export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
       if (!oud) { zetDia[id] = d; telling.nieuweDiagrammen++; plaatsing[`${pid}::${id}`] = opId.get(deel.plaatsing[`${pid}::${id}`]) || wortel.id; continue; }
       const lijnen = { ...(oud.lijnen || {}) };
       let n = 0;
-      for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[lid] && (sm.elements[lid] || zetEl[lid])) { lijnen[lid] = l; n++; }
+      // Lijndata van een relatie die op de server een ander id heeft, komt onder dat id.
+      const sid = (lid) => serverId.get(lid) ?? lid;
+      for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[sid(lid)] && (sm.elements[sid(lid)] || zetEl[lid])) { lijnen[sid(lid)] = l; n++; }
       const op = new Set((oud.nodes || []).map((x) => x.elementId));
       const erbij = (d.nodes || []).filter((x) => !op.has(x.elementId));
       // Nieuwe opstelling alleen als de server nog de oude run toont (niemand heeft geschoven).
@@ -148,9 +151,10 @@ export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
           // om de blokken heen hoort bij hun plaats); een lijn die iemand verlegd heeft, blijft staan.
           for (const [lid, l] of Object.entries(d.lijnen || {})) {
             const v = vorige.lijnen?.[lid];
-            if (v && lijnen[lid] && JSON.stringify(lijnen[lid]) === JSON.stringify(v) && JSON.stringify(l) !== JSON.stringify(v)) { lijnen[lid] = l; n++; }
+            if (v && lijnen[sid(lid)] && JSON.stringify(lijnen[sid(lid)]) === JSON.stringify(v) && JSON.stringify(l) !== JSON.stringify(v)) { lijnen[sid(lid)] = l; n++; }
           }
-          if (n || kaal(nodes) !== kaal(oud.nodes || [])) { zetDia[id] = { ...oud, lijnen, nodes }; telling.opstelling++; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
+          const verschoven = kaal(nodes) !== kaal(oud.nodes || []);
+          if (n || verschoven) { zetDia[id] = { ...oud, lijnen, nodes }; if (verschoven) telling.opstelling++; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
           continue;
         }
         telling.metDeHand++;

@@ -431,4 +431,6 @@ partner bezet, dan komt een klasse eronder in dezelfde kolom (geen trap). De gro
 de grootste eerst, met twee keer zoveel ruimte ertussen als binnen een groepje; losse klassen achteraan.
 Zo staat UsbMidi naast MidiEffect, Patch naast PatchBank en CurveId naast CvSegment.
 
-**Nog open:** de vier relaties die op app hun oude id houden, hebben nog geen route.
+**Relaties met een ander id op de server (13-12).** Vier relaties staan op app nog onder hun oude id (ze
+liepen eerst tussen twee platen en staan nu op één). `--bijwerken` zet er geen tweede naast, en geeft hun
+lijndata uit de run nu onder het id van de server; daarmee hebben ook die vier hun route.
