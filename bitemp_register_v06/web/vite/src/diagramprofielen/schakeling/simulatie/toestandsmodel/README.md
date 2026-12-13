@@ -1,0 +1,139 @@
+# Toestandsmodel — de tweede rekenmotor (live)
+
+De afleiding van een SPICE-netlijst naar een **toestandsmodel**, en de kern die daaruit volgt, in
+JavaScript. Dit is stap 3 uit het plan
+[Live simulatie van een schakeling](../../../../../../../docs/plans/2026-12-13%20Live%20simulatie%20van%20een%20schakeling%20—%20bespelen%20in%20realtime%20(plan).md);
+het besluit staat in [ADR-0019](../../../../../../../docs/architectuur/adr/0019-toestandsmodel-als-tweede-rekenmotor.md)
+(voorgesteld). ngspice blijft de referentie (ADR-0018); deze motor is er om te bespelen en te
+luisteren.
+
+De module heeft **geen afhankelijkheden**: geen Studio, geen React, geen npm-pakket. Ze draait in
+de pagina, in een worker, in een AudioWorklet en in Node.
+
+## Gebruik
+
+```js
+import { leidAf, maakKern, NietAfleidbaar } from "./toestandsmodel/index.js";
+
+try {
+  const model = leidAf(netlijst, { fs: 48000, uitgangen: ["N3", "N6"] }); // de tussenvorm (JSON)
+  const kern = maakKern(model);        // de browser compileert de stapfunctie
+  kern.inslingeren();                  // rekenen op de beginwaarden tot de schakeling in rust is
+  kern.blok(128, [links, rechts]);     // 128 monsters verder; een rij per uitgang
+  kern.zet("Vstuur", 2.5);             // bedienen: een ingang vastzetten (null geeft haar terug)
+} catch (fout) {
+  if (fout instanceof NietAfleidbaar) toon(`${fout.onderdeel}: ${fout.reden}`);
+}
+```
+
+| Bestand | Wat |
+|---|---|
+| `netlijst.js` | De netlijst lezen tot onderdelen; subcircuits uitschrijven; diode en transistor als B-bronnen |
+| `uitdrukking.js` | De uitdrukking van een B-bron lezen, afleiden en vereenvoudigen (bomen van gewone objecten) |
+| `afleiden.js` | `leidAf`: knooppuntanalyse, per schakelaarstand de matrices, de keuze van de oplosser |
+| `schrijfJs.js` | `schrijfJs`, `schrijfModule`, `maakKern`: de tussenvorm als JavaScript-tekst |
+
+## Woordenschat
+
+| Kaart | Wat de afleiding ermee doet |
+|---|---|
+| `R`, `C` | Weerstand; condensator (een toestand, trapeziumregel) |
+| `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
+| `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
+| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /`, `exp`, `tanh`, `V(a)`, `V(a,b)` |
+| `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
+| `D`, `Q` (NPN, PNP) | Shockley (met doorslag bij `bv`) en Ebers-Moll; zonder Early-effect en capaciteiten |
+| `X` | Uitgeschreven uit zijn `.subckt` (genest mag); `TL07X` heeft een vaste lineaire vorm |
+| `.options rshunt` | Een lek op elke knoop, zoals ngspice |
+
+Wat er niet in zit (spoel, stroombron, FET, een B-bron met `V=`, `.include`) geeft een
+`NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
+`* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
+
+## De tussenvorm
+
+Het ijkpunt tussen de afleidingen: `afleiden.py` (de proef, buiten deze repo) schrijft op dezelfde
+netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`) komen.
+
+| Veld | Inhoud |
+|---|---|
+| `fs`, `inslingeren` | De stap waarvoor de matrices gelden; seconden inslingeren |
+| `ingangen` | Per V-bron: naam, knopen, en de bron uit de netlijst |
+| `toestanden` | Per condensator: naam, integratieregel, en `ha`, `hb` (h ← ha·vC + hb·h) |
+| `stuurspanningen` | De paren (a, b) waar de niet-lineaire stromen van afhangen |
+| `stromen` | Per niet-lineaire stroom: de uitdrukking `f` en haar afgeleiden `df` als boom |
+| `uitgangen`, `schakelaars` | Knoop en klem; per schakelaar de ingang die hem stuurt en de drempel |
+| `standen` | Per stand van de schakelaars de matrices `WL`, `WI`, `CL`, `CI`, `YL`, `YI` |
+| `oplosser` | `stroom` (Newton in de stromen) of `spanning` (in de junctiespanningen, met pnjlim) |
+
+Per monster: `w = WL·[u; h] + WI·i`, `i = f(w)` (Newton), `y = YL·[u; h] + YI·i`,
+`vC = CL·[u; h] + CI·i`, en dan de toestanden bijwerken.
+
+## De kern
+
+| Lid | Wat |
+|---|---|
+| `u`, `y` | De ingangen en uitgangen van het laatste monster (Float64Array) |
+| `stap()`, `bronnen(t)` | Eén monster uit `u`; de ingangen vullen uit de bronnen van de netlijst |
+| `blok(aantal, uit, vanaf)` | `aantal` monsters verder met de eigen klok; `uit` is een rij per uitgang |
+| `zet(naam, waarde)` | Een ingang vastzetten of (met `null`) teruggeven aan haar bron |
+| `inslingeren(s)` | Rekenen op de beginwaarden; de klok blijft op nul |
+| `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
+| `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
+| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²) |
+
+De toestand is de **eigen** vector van het model (de geschiedenis van elke condensator, de laatste
+stromen en junctiespanningen), geen lijst knoopspanningen: een stand van ngspice is er niet in te
+zetten.
+
+**Bedienen.** Een V-bron zet je live met `kern.zet`. Een schakelaar of potmeter schrijft
+`naarSpice` als weerstand; een andere stand is dus een andere netlijst. Leid die opnieuw af (enkele
+milliseconden) en laat de nieuwe kern de toestand overnemen:
+
+```js
+const nieuw = maakKern(leidAf(netlijstMetNieuweStand, { fs, uitgangen }));
+nieuw.neemOver(kern.toestand());   // condensatoren, stromen, junctiespanningen, vastgezette ingangen en de klok
+kern = nieuw;
+```
+
+Alles gaat op naam; wat de oude kern niet had begint op nul en komt terug als lijst. De
+condensator houdt zijn lading over de wissel heen, zoals bij een `S` in één model.
+
+**Uitgangen.** Een knoop geeft zijn spanning (`"N3"`). Een stroom vraag je in de spelling van
+ngspice: `"@dd1[id]"` (diode of led), `"@rr1[i]"` (weerstand), `"@qt1[ic]"`, `[ib]`, `[ie]`
+(transistor, de stroom het pootje in).
+
+## Getoetst
+
+`node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/toestandsmodel.test.js`
+rekent elke uitkomst langs een onafhankelijke weg na: de trapeziumregel met de hand (RC), een
+eigen integratie (OTA-cel, en een potmeter die draait), de vergelijking van Shockley (diode), een
+spiegeling (PNP tegenover NPN), dezelfde schakeling met een `S` (een schakelaar die omgaat), de
+wet van Kirchhoff (stromen als uitgang) en de periode en niveaus van ngspice (multivibrator).
+
+Buiten de repo, tegen `afleiden.py` en zijn C++-kern (13-12-2026, 48 kHz):
+
+| Netlijst | Tussenvorm gelijk | Grootste verschil met de C++-kern | Snelheid JavaScript / C++ |
+|---|---|---|---|
+| Stem 1 van de VCF8 (OTA-cellen, opamps) | ja (393 getallen) | 6·10⁻¹⁰ V op 9,1 V | 72× / 121× realtime |
+| Stem 1 met twee schakelaars | ja (1192 getallen) | 2·10⁻⁹ V op 9,1 V | 66× / 109× |
+| Basdrum CR-78 (diode, transistor) | ja (185 getallen) | 4·10⁻¹⁴ V op 0,11 V | 155× / 223× |
+| Multivibrator (twee transistors, leds) | ja (294 getallen) | loopt uiteen na de eerste omklap | 42× / 73× |
+
+Bij de multivibrator convergeert de omklap niet (plan §8.4); de kern neemt dan de beste
+tussenstand, en die keuze is gevoelig voor de laatste decimaal. Periode (557,2 ms; ngspice 556,2)
+en niveaus kloppen, het tijdstip van een flank schuift tot enkele milliseconden.
+
+In Chromium (zonder venster) draait de gegenereerde kern van stem 1 in een AudioWorklet, zowel
+geladen als module uit een blob-URL als met `new Function` binnen de worklet. Een blok van 128
+monsters kost in een Worker 50 µs (mediaan; p99 95 µs) van de 2667 µs; de WASM-kern uit de proef
+deed 25 µs. Niet getoetst: andere browsers, en een beveiligingsbeleid (CSP) dat `new Function` of
+blob-URL's verbiedt (de Studio heeft er nu geen).
+
+## Wat nog niet
+
+- PNP is alleen op symmetrie getoetst, niet tegen ngspice.
+- Een werkpuntberekening voor het begin: de kern slingert in, ngspice start in het werkpunt.
+- Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
+- Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
+- Een potmeter per monster verdraaien zonder opnieuw af te leiden.

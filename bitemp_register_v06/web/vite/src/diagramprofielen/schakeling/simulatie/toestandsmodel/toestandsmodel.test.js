@@ -1,0 +1,311 @@
+// Toetsen voor het toestandsmodel: de afleiding (netlijst → tussenvorm) en de JavaScript-kern.
+// Elke toets rekent de uitkomst langs een onafhankelijke weg na (een formule, een eigen
+// integratie, een symmetrie); de vergelijking met afleiden.py en ngspice staat in README.md.
+//   node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/
+import test from "node:test";
+import assert from "node:assert/strict";
+import { leidAf, maakKern, schrijfModule, NietAfleidbaar, leesUitdrukking, leidAfNaar, leesNetlijst, getal, VT } from "./index.js";
+
+const FS = 48000;
+const reken = (tekst, opties, monsters) => {
+  const kern = maakKern(leidAf(tekst, { fs: FS, ...opties }));
+  kern.inslingeren();
+  const y = new Float64Array(monsters);
+  kern.blok(monsters, y);
+  return { kern, y };
+};
+const grootsteVerschil = (a, b) => a.reduce((m, v, k) => Math.max(m, Math.abs(v - b[k])), 0);
+const laagste = (a) => a.reduce((m, v) => Math.min(m, v), Infinity);
+const hoogste = (a) => a.reduce((m, v) => Math.max(m, v), -Infinity);
+
+test("getal: SPICE-achtervoegsels", () => {
+  assert.equal(getal("10k"), 10e3);
+  assert.equal(getal("1Meg"), 1e6);
+  assert.equal(getal("1G"), 1e9);
+  assert.equal(getal("2e5"), 2e5);
+  assert.ok(Math.abs(getal("53.05p") - 53.05e-12) < 1e-24);
+  assert.ok(Math.abs(getal("10uF") - 10e-6) < 1e-18);
+});
+
+test("uitdrukking: de afgeleide klopt met een differentiequotiënt", () => {
+  const stuur = [];
+  const nr = (a, b) => { const s = `${a},${b}`; return stuur.includes(s) ? stuur.indexOf(s) : stuur.push(s) - 1; };
+  const boom = leesUitdrukking("215e-6*exp(-38.51*V(ctl))*0.052*tanh((V(in)-V(uit)/16)/0.052) - 1e-14*(exp(V(a,k)/0.05)-1)", nr);
+  assert.deepEqual(stuur, ["ctl,0", "in,0", "uit,0", "a,k"]);
+  const waarde = (n, w) => {
+    switch (n.t) {
+      case "c": return n.v;
+      case "w": return w[n.q];
+      case "neg": return -waarde(n.a, w);
+      case "+": return waarde(n.a, w) + waarde(n.b, w);
+      case "-": return waarde(n.a, w) - waarde(n.b, w);
+      case "*": return waarde(n.a, w) * waarde(n.b, w);
+      case "/": return waarde(n.a, w) / waarde(n.b, w);
+      case "exp": return Math.exp(waarde(n.a, w));
+      default: return Math.tanh(waarde(n.a, w));
+    }
+  };
+  const w = [0.03, 0.02, 0.1, 0.4];
+  for (let q = 0; q < 4; q++) {
+    const stap = 1e-6, op = w.slice(), neer = w.slice();
+    op[q] += stap; neer[q] -= stap;
+    const quotient = (waarde(boom, op) - waarde(boom, neer)) / (2 * stap);
+    const afgeleide = waarde(leidAfNaar(boom, q), w);
+    assert.ok(Math.abs(quotient - afgeleide) <= 1e-6 * Math.max(1e-9, Math.abs(afgeleide)), `naar w${q}: ${quotient} tegenover ${afgeleide}`);
+  }
+  assert.throws(() => leesUitdrukking("limit(V(a),0,1)", nr), /wordt niet ondersteund/);
+});
+
+test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
+  const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
+  const a = 1 / FS / (2 * 1e3 * 100e-9);
+  const ref = new Float64Array(4800);
+  let v = 0, vorige = 0;
+  for (let n = 0; n < 4800; n++) {
+    const u = Math.sin(2 * Math.PI * 1000 * (n / FS));
+    v = ((1 - a) * v + a * (u + vorige)) / (1 + a);
+    ref[n] = v; vorige = u;
+  }
+  assert.ok(grootsteVerschil(y, ref) < 1e-12, `verschil ${grootsteVerschil(y, ref)}`);
+  assert.deepEqual(kern.uitgangen, ["uit", "in"]);
+  assert.equal(kern.teller.stappen, 4800);
+});
+
+test("ideale opamp uit de Studio: het subcircuit wordt uitgeschreven", () => {
+  const net = ["* versterker", ".options rshunt=1e12", ".subckt OPAMP_IDEAAL inp inn out", "E1 int 0 inp inn 2e5", "R1 int out 50", ".ends OPAMP_IDEAAL",
+    "RR1 in n 10k", "RR2 n uit 20k", "XU1 0 n uit OPAMP_IDEAAL", "Vbron in 0 DC 1", ".end"].join("\n");
+  const o = leesNetlijst(net);
+  assert.ok(o.E.some((e) => e.naam === "E1.XU1" && e.a === "XU1.int" && e.c === "0" && e.d === "n"));
+  const { y } = reken(net, { uitgangen: ["uit"] }, 10);
+  assert.ok(Math.abs(y[9] + 2) < 1e-4, `uit = ${y[9]}`);
+  // Een open ingang (de + van de opamp, alleen aan een stekker) zweeft niet: rshunt zet er een lek op.
+  const open = net.replace("XU1 0 n uit", "XU1 los n uit");
+  assert.ok(leesNetlijst(open).R.some((r) => r.naam === "Rshunt_los"));
+  assert.ok(Math.abs(reken(open, { uitgangen: ["uit"] }, 10).y[9] + 2) < 1e-4);
+});
+
+test("diode: de uitkomst voldoet aan de vergelijking van Shockley", () => {
+  const { y, kern } = reken("diode\nV1 in 0 DC 5\nR1 in a 1k\nD1 a 0 DX\n.model DX D(is=1e-14 n=1.5)\n", { uitgangen: ["a"] }, 10);
+  const v = y[9];
+  const door = (5 - v) / 1000, diode = 1e-14 * (Math.exp(v / (1.5 * VT)) - 1);
+  assert.ok(v > 0.9 && v < 1.2, `v = ${v}`);
+  assert.ok(Math.abs(door - diode) < 1e-9 * door, `${door} tegenover ${diode}`);
+  assert.equal(kern.teller.nietGeconvergeerd, 0);
+});
+
+test("transistor: PNP is het spiegelbeeld van NPN", () => {
+  const npn = "npn\nVcc vcc 0 DC 9\nVin in 0 SIN(2 1 200)\nRb in b 33k\nRc vcc c 1k\nC1 c 0 100n\nQ1 c b 0 QN\n.model QN NPN(is=1e-14 bf=150)\n";
+  const pnp = "pnp\nVcc vcc 0 DC -9\nVin in 0 SIN(-2 -1 200)\nRb in b 33k\nRc vcc c 1k\nC1 c 0 100n\nQ1 c b 0 QP\n.model QP PNP(is=1e-14 bf=150)\n";
+  const a = reken(npn, { uitgangen: ["c"] }, 2400), b = reken(pnp, { uitgangen: ["c"] }, 2400);
+  assert.ok(laagste(a.y) < 1 && hoogste(a.y) > 6, `de collector zwaait niet: ${laagste(a.y)} tot ${hoogste(a.y)}`);
+  assert.ok(grootsteVerschil(a.y, b.y.map((v) => -v)) < 1e-9);
+  assert.equal(a.kern.teller.nietGeconvergeerd, 0);
+});
+
+test("schakelaar: per stand een stel matrices, gekozen uit de stuuringang", () => {
+  const net = "schakelaar\nV1 in 0 DC 1\nVs s 0 PULSE(0 1 10m 1u 1u 10m 20m)\nR1 in uit 1k\nC1 uit 0 1n\nS1 uit 0 s 0 SWM\n.model SWM SW(ron=1k roff=1e9 vt=0.5)\n";
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit"] });
+  assert.equal(model.standen.length, 2);
+  assert.deepEqual(model.schakelaars, [{ naam: "S1", ingang: 1, drempel: 0.5 }]);
+  const kern = maakKern(model);
+  kern.inslingeren();
+  const y = new Float64Array(1920);
+  kern.blok(1920, y);
+  assert.ok(Math.abs(y[400] - 1) < 1e-5, `open: ${y[400]}`);
+  assert.ok(Math.abs(y[900] - 0.5) < 1e-6, `dicht: ${y[900]}`);
+  assert.ok(Math.abs(y[1200] - 1) < 1e-5, `weer open: ${y[1200]}`);
+  // Bedienen: de stuuringang vastzetten wint van de bron uit de netlijst.
+  kern.zet("Vs", 1);
+  kern.blok(480, y);
+  assert.ok(Math.abs(y[479] - 0.5) < 1e-6);
+  kern.zet("Vs", null);
+  assert.throws(() => kern.zet("bestaat-niet", 1), /onbekende ingang/);
+});
+
+test("OTA-cel (tanh, exponent op een vaste stuurspanning): gelijk aan een eigen integratie", () => {
+  const net = "ota\nV1 in 0 SIN(0 0.2 500)\nVc ctl 0 DC 0.1\nB1 0 uit I=1e-4*exp(2*V(ctl))*tanh((V(in)-V(uit))/0.052)\nC1 uit 0 10n\n";
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit"] });
+  assert.equal(model.oplosser, "stroom");
+  const kern = maakKern(model);
+  kern.inslingeren();
+  const y = new Float64Array(2400);
+  kern.blok(2400, y);
+  const g = 1e-4 * Math.exp(0.2), T = 1 / FS, Cw = 10e-9;
+  const stroom = (u, v) => g * Math.tanh((u - v) / 0.052);
+  const ref = new Float64Array(2400);
+  let v = 0, i0 = 0;
+  for (let n = 0; n < 2400; n++) {
+    const u = 0.2 * Math.sin(2 * Math.PI * 500 * (n / FS));
+    let v1 = v;
+    for (let r = 0; r < 50; r++) {                 // trapezium: C (v1 − v)/T = (i1 + i0)/2
+      const f = Cw * (v1 - v) / T - (stroom(u, v1) + i0) / 2;
+      const th = Math.tanh((u - v1) / 0.052);
+      v1 -= f / (Cw / T + (g * (1 - th * th)) / 0.052 / 2);
+    }
+    v = v1; i0 = stroom(u, v); ref[n] = v;
+  }
+  assert.ok(hoogste(ref) > 0.05, "de referentie beweegt niet");
+  assert.ok(grootsteVerschil(y, ref) < 1e-9, `verschil ${grootsteVerschil(y, ref)}`);
+  assert.equal(kern.teller.nietGeconvergeerd, 0);
+});
+
+// De multivibrator uit de voorbeelden, zoals naarSpice hem schrijft (Schakeling 1.31.0).
+const MULTIVIBRATOR = `* Schakeling - uit Omnium (profiel Schakeling)
+.options rshunt=1e12
+.model LED_ROOD D(is=1.998e-17 n=2 rs=5 bv=5 ibv=1e-5)
+.model LED_GROEN D(is=6.036e-20 n=2 rs=5 bv=5 ibv=1e-5)
+.model QNPN NPN(bf=200)
+.model DEBDOORSLAG D(is=1e-18 bv=6 ibv=1e-6)
+CC1 N3 N5 10u
+CC2 N4 N6 10u
+DD1 N1 N3 LED_ROOD
+DD2 N2 N4 LED_GROEN
+RR1 P9V N1 1k
+RR2 P9V N5 47k
+RR3 P9V N6 47k
+RR4 P9V N2 1k
+QT1 N3 N6 0 QNPN
+DT1_eb N6 0 DEBDOORSLAG
+QT2 N4 N5 0 QNPN
+DT2_eb N5 0 DEBDOORSLAG
+Vvoed_P9V P9V 0 DC 9
+.save all @dd1[id] @dd2[id]
+.tran 0.001 2 0 0.001
+.end
+`;
+
+test("multivibrator: periode en niveaus zoals ngspice (556,2 ms; 0,03 en 7,67 V)", () => {
+  const model = leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["N3", "N6"], inslingeren: 0 });
+  assert.equal(model.oplosser, "spanning");
+  assert.equal(model.toestanden.length, 2);
+  assert.equal(model.stromen.length, 10);
+  const kern = maakKern(model);
+  const N = 6 * FS, c = new Float64Array(N), b = new Float64Array(N);
+  kern.blok(N, [c, b]);
+  const op = [];
+  for (let n = N / 2; n < N; n++) if (c[n - 1] < 4.5 && c[n] >= 4.5) op.push(n);
+  const periode = ((op[op.length - 1] - op[0]) / (op.length - 1) / FS) * 1000;
+  const half = c.subarray(N / 2);
+  assert.ok(Math.abs(periode - 556.2) < 5.6, `periode ${periode} ms`);
+  assert.ok(Math.abs(laagste(half) - 0.031) < 0.01 && Math.abs(hoogste(half) - 7.672) < 0.02, `collector ${laagste(half)} tot ${hoogste(half)}`);
+  assert.ok(Math.abs(laagste(b.subarray(N / 2)) + 6.337) < 0.1, `basis zakt tot ${laagste(b.subarray(N / 2))}`);
+  // De omklap zelf convergeert niet (plan Live simulatie §8.4): de kern telt dat en loopt door.
+  assert.ok(kern.teller.nietGeconvergeerd > 0 && kern.teller.nietGeconvergeerd < 0.02 * N);
+});
+
+test("toestand bewaren en terugzetten: de kern rekent vanaf daar hetzelfde verder", () => {
+  const model = leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["N3"], inslingeren: 0 });
+  const a = maakKern(model), b = maakKern(model);
+  const weg = new Float64Array(30000), ya = new Float64Array(20000), yb = new Float64Array(20000);
+  a.blok(30000, weg);
+  const bewaard = JSON.parse(JSON.stringify(a.toestand()));
+  a.blok(20000, ya);
+  b.zetToestand(bewaard);
+  b.blok(20000, yb);
+  assert.equal(b.monster, 50000);
+  assert.equal(grootsteVerschil(ya, yb), 0);
+});
+
+test("de kern als module (voor een AudioWorklet): dezelfde uitkomst", async () => {
+  const model = leidAf("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { fs: FS, uitgangen: ["uit"] });
+  const mod = await import("data:text/javascript;base64," + Buffer.from(schrijfModule(model)).toString("base64"));
+  const a = mod.default(), b = maakKern(model);
+  const ya = new Float64Array(480), yb = new Float64Array(480);
+  a.blok(480, ya); b.blok(480, yb);
+  assert.equal(grootsteVerschil(ya, yb), 0);
+});
+
+test("wat niet past, zegt welk onderdeel het tegenhoudt", () => {
+  const fout = (net, opties = { fs: FS, uitgangen: ["a"] }) => {
+    try { leidAf(net, opties); } catch (e) { return e; }
+    return null;
+  };
+  let e = fout("spoel\nV1 a 0 DC 1\nL1 a 0 10m\n");
+  assert.ok(e instanceof NietAfleidbaar);
+  assert.equal(e.onderdeel, "L1");
+  assert.match(e.reden, /spoel/);
+  e = fout("sub\nV1 a 0 DC 1\nXU1 a 0 ONBEKEND\n");
+  assert.equal(e.onderdeel, "XU1");
+  e = fout("model\nV1 a 0 DC 1\nD1 a 0 WEG\n");
+  assert.equal(e.onderdeel, "D1");
+  e = fout("zweeft\nV1 a 0 DC 1\nC1 b c 1n\nR1 b c 1k\n", { fs: FS, uitgangen: ["b"] });
+  assert.ok(e instanceof NietAfleidbaar);
+  assert.match(e.reden, /singuliere matrix/);
+  e = fout("uitgang\nV1 a 0 DC 1\nR1 a 0 1k\n", { fs: FS, uitgangen: ["nergens"] });
+  assert.match(e.reden, /geen knoop/);
+});
+
+test("stromen als uitgang: led, weerstand en transistor, in de spelling van ngspice", () => {
+  const model = leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["@dd1[id]", "@rr1[i]", "N1", "@qt1[ic]", "@qt1[ib]", "@qt1[ie]"], inslingeren: 0 });
+  assert.deepEqual(model.uitgangen.map((u) => u.grootheid), ["stroom", "stroom", "spanning", "stroom", "stroom", "stroom"]);
+  const kern = maakKern(model);
+  const N = FS, rijen = Array.from({ length: 6 }, () => new Float64Array(N));
+  kern.blok(N, rijen);
+  const [id, ir, n1, ic, ib, ie] = rijen;
+  let aan = 0;
+  for (let n = 0; n < N; n++) {
+    // De led staat in serie met RR1 (9 V naar N1): dezelfde stroom, op het lek van rshunt na.
+    assert.ok(Math.abs(ir[n] - (9 - n1[n]) / 1000) < 1e-12);
+    assert.ok(Math.abs(id[n] - ir[n]) < 1e-9, `monster ${n}: led ${id[n]}, weerstand ${ir[n]}`);
+    assert.ok(Math.abs(ic[n] + ib[n] + ie[n]) < 1e-15);
+    if (id[n] > 5e-3) aan++;
+  }
+  assert.ok(aan > 0.2 * N && aan < 0.8 * N, `de led brandt ${aan} van ${N} monsters`);
+  assert.throws(() => leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["@cc1[i]"] }), NietAfleidbaar);
+});
+
+test("toestand overnemen: een schakelaar (als weerstand) gaat om, gelijk aan dezelfde schakeling met een S", () => {
+  const net = (r) => `rc\nV1 in 0 DC 1\nR1 in uit 1k\nC1 uit 0 1u\nRsw uit 0 ${r}\n`;
+  const open = maakKern(leidAf(net("1G"), { fs: FS, uitgangen: ["uit"] }));
+  const dicht = maakKern(leidAf(net("1k"), { fs: FS, uitgangen: ["uit"] }));
+  const ref = maakKern(leidAf("rc\nV1 in 0 DC 1\nVs s 0 DC 0\nR1 in uit 1k\nC1 uit 0 1u\nS1 uit 0 s 0 SWM\n.model SWM SW(ron=1k roff=1G vt=0.5)\n", { fs: FS, uitgangen: ["uit"] }));
+  open.inslingeren(); ref.inslingeren();
+  const y = new Float64Array(480), yr = new Float64Array(480);
+  open.blok(240, y); ref.blok(240, yr);
+  assert.ok(Math.abs(y[239] - 1) < 1e-5);
+  assert.deepEqual(dicht.neemOver(open.toestand()), []);
+  assert.equal(dicht.monster, 240);
+  ref.zet("Vs", 1);
+  dicht.blok(240, y, 240); ref.blok(240, yr, 240);
+  assert.ok(y[240] < 1 && y[240] > 0.95, `eerste monster na de wissel: ${y[240]}`);   // geen sprong: de condensator houdt zijn lading
+  assert.ok(Math.abs(y[479] - 0.5) < 1e-3);
+  assert.ok(grootsteVerschil(y, yr) < 1e-12, `verschil ${grootsteVerschil(y, yr)}`);
+  assert.throws(() => maakKern(leidAf(net("1k"), { fs: 96000, uitgangen: ["uit"] })).neemOver(open.toestand()), /48000 Hz/);
+});
+
+test("toestand overnemen: een potmeter draait onder een sinus, gelijk aan een eigen integratie", () => {
+  const Cw = 100e-9, R = 10e3, T = 1 / FS;
+  const net = (pos) => `pot\nV1 in 0 SIN(0 1 500)\nRpot_a in loper ${R * pos}\nRpot_b loper 0 ${R * (1 - pos)}\nC1 loper 0 100n\n`;
+  const standen = [0.5, 0.3, 0.8, 0.31];
+  const y = new Float64Array(standen.length * 480), ref = new Float64Array(y.length);
+  let kern = null, v = 0, i0 = 0;
+  standen.forEach((pos, deel) => {
+    const volgende = maakKern(leidAf(net(pos), { fs: FS, uitgangen: ["loper"] }));
+    if (kern) assert.deepEqual(volgende.neemOver(kern.toestand()), []); else volgende.inslingeren();
+    kern = volgende;
+    kern.blok(480, y, deel * 480);
+    // Thévenin van de deler; trapezium: C (v1 − v)/T = (i1 + i0)/2, met i0 de stroom van voor de draai.
+    const deler = 1 - pos, rth = R * pos * (1 - pos);
+    for (let n = deel * 480; n < (deel + 1) * 480; n++) {
+      const u = Math.sin(2 * Math.PI * 500 * (n / FS)) * deler;
+      const v1 = ((Cw / T) * v + i0 / 2 + u / (2 * rth)) / (Cw / T + 1 / (2 * rth));
+      i0 = (u - v1) / rth; v = v1; ref[n] = v;
+    }
+  });
+  assert.ok(hoogste(ref) > 0.3);
+  assert.ok(grootsteVerschil(y, ref) < 1e-11, `verschil ${grootsteVerschil(y, ref)}`);
+});
+
+test("toestand overnemen in een schakeling met transistors: de multivibrator loopt door met een andere weerstand", () => {
+  const a = maakKern(leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["N3"], inslingeren: 0 }));
+  const b = maakKern(leidAf(MULTIVIBRATOR.replace("RR2 P9V N5 47k", "RR2 P9V N5 22k").replace("RR3 P9V N6 47k", "RR3 P9V N6 22k"), { fs: FS, uitgangen: ["N3"], inslingeren: 0 }));
+  const N = 3 * FS, ya = new Float64Array(N), yb = new Float64Array(N);
+  a.blok(N, ya);
+  assert.deepEqual(b.neemOver(a.toestand()), []);
+  b.blok(N, yb);
+  assert.ok(Math.abs(yb[0] - ya[N - 1]) < 0.05, `sprong bij het overnemen: ${ya[N - 1]} naar ${yb[0]}`);
+  const periode = (y) => { const op = []; for (let n = N / 2; n < N; n++) if (y[n - 1] < 4.5 && y[n] >= 4.5) op.push(n); return (op[op.length - 1] - op[0]) / (op.length - 1) / FS * 1000; };
+  const [pa, pb] = [periode(ya), periode(yb)];
+  // Halve weerstand: ruwweg de halve periode (0,69 · R · C per helft), en hij blijft omklappen.
+  assert.ok(pb > 0.4 * pa && pb < 0.6 * pa, `periode ${pa} ms naar ${pb} ms`);
+});

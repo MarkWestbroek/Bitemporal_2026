@@ -116,6 +116,10 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     MIT) in een Web Worker. Het pakket is 20 MB en wordt pas geladen bij de eerste run; alleen
     het scherm (`studio/activities/simulatieSchakeling.jsx`) importeert het, dus het komt niet
     in de bundel van de render-service.
+  - `simulatie/toestandsmodel/` (puur, zonder afhankelijkheden): de tweede rekenmotor voor live
+    rekenen (ADR-0019, voorgesteld). Netlijst in, tussenvorm (JSON) uit, en daaruit een kern in
+    JavaScript die ook in een AudioWorklet draait. Nog niet aangesloten op het scherm; zie de
+    [README](simulatie/toestandsmodel/README.md) daar.
   - De motor leest alleen ASCII: de netlijst gaat zonder streepjes en µ naar de worker.
   **Bedienen** (1.28.0): een schakelaar met twee pootjes en een potmeter staan in de zijbalk onder
   *Bediening* (een vinkje, een schuif); een schakelaar zet je ook om door erop te klikken in het

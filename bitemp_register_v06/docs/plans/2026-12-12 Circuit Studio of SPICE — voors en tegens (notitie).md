@@ -438,6 +438,32 @@ soort onderdeel (zoals die voor de opamp hierboven).
 
 Scripts: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`, `vergelijk.py`, `toon.py`).
 
+**Vervolg 13-12: de afleiding in JavaScript** (stap 3 van het plan Live simulatie). `afleiden.py`
+is overgezet naar een module in de Studio zonder afhankelijkheden:
+`web/vite/src/diagramprofielen/schakeling/simulatie/toestandsmodel/` (zie de README daar). Ze
+leest de netlijst, geeft de tussenvorm als JSON en schrijft daaruit de kern als JavaScript-tekst,
+die de browser zelf compileert. `afleiden.py` schrijft nu dezelfde JSON (uitvoernaam op `.json`).
+
+| Netlijst | Tussenvorm gelijk | Verschil met de C++-kern | JavaScript / C++ |
+|---|---|---|---|
+| Stem 1 | ja | 6·10⁻¹⁰ V op 9,1 V | 72× / 121× realtime |
+| Stem 1 met schakelaars | ja | 2·10⁻⁹ V | 66× / 109× |
+| Basdrum CR-78 | ja | 4·10⁻¹⁴ V op 0,11 V | 155× / 223× |
+| Multivibrator | ja | loopt uiteen na de eerste omklap | 42× / 73× |
+
+- **Gegenereerd JavaScript is 1,4 tot 1,7 keer trager dan de C++-kern**, binnen de schatting
+  (1,5 tot 3). In een Worker kost een blok van stem 1 50 µs van de 2667 µs; als WASM was dat 25 µs.
+- **De kern draait in een AudioWorklet** (Chromium zonder venster), geladen als module uit een
+  blob-URL en met `new Function` binnen de worklet.
+- **Nieuw tegenover de proef:** subcircuits worden uitgeschreven (de ideale opamp van de Studio),
+  `SIN` als bron, PNP, meer uitgangen tegelijk, en een fout die het onderdeel noemt dat niet past.
+- **Bij de multivibrator** maakt de laatste decimaal uit zodra een omklap niet convergeert: de
+  JavaScript- en de C++-kern kiezen dan een andere tussenstand en de flanken schuiven tot enkele
+  milliseconden. Periode (557,2 ms; ngspice 556,2) en niveaus blijven kloppen.
+- **Alle achttien voorbeeldschakelingen** van het profiel zijn af te leiden en rekenen 0,1 s
+  zonder te ontsporen. Onderdelen die `naarSpice` overslaat (buizen, de 555, de ATtiny) doen
+  daarin niet mee, en de uitkomsten zijn niet met ngspice vergeleken.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling
