@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: filter van de MS-20** (13-12, Mark), onder *Opampschakelingen*. De tweede versie
+  (met OTA's): twee OTA-trappen met buffers en een resonantieversterker met drie paar diodes die
+  de resonantie begrenzen; P1 zet de afsnijfrequentie via de stroom in IABC, P2 de resonantie.
+  Waarden naar `ms20.tpl` uit de proef van CC-SPICE. De OTA heeft een eenvoudig eigen model
+  (`OTA13700`, de helft van een LM13700), de opamps zijn ideaal. Zelfoscillatie live tegenover
+  ngspice: 2875 Hz op 48 kHz, 2906 Hz met 4× overbemonsteren, ngspice 2907 Hz; top 1,01 V.
 - **Voorbeeld: fuzz met twee transistors** (13-12, Mark), onder *Transistorschakelingen*. Naar de
   Fuzz Face in de siliciumversie met NPN: twee trappen met terugkoppeling via R4 die hard
   afknippen, P1 zet de fuzz en P2 het volume, en een deler voor de ingang brengt de toon naar

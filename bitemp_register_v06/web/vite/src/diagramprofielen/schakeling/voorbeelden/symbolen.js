@@ -249,6 +249,14 @@ SYMBOLEN.ssi2140 = icSymbool("ic", {
   breedte: 12,
 });
 
+// Eén OTA (de helft van een LM13700), met de stroomingang IABC en V-.
+SYMBOLEN.ota = icSymbool("ic", {
+  links: [["IN+", "1"], ["IN-", "2"]],
+  rechts: [null, ["OUT", "5"]],
+  onder: [["IABC", "3"], ["V-", "4"]],
+  breedte: 6,
+});
+
 SYMBOLEN.attiny85 = icSymbool("ic", {
   links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
   rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],
