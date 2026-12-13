@@ -152,3 +152,25 @@ test("live: de fuzz knipt een toon van gitaarniveau af, zoals ngspice", () => {
   assert.ok(Math.max(...u) > 1.3 * -Math.min(...u));
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+test("live: het MS-20-filter schreeuwt bij volle resonantie, op de toon van ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "ms20-filter");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:ms20-filter:IN.1"], UIT = n0.knoopVan["vb:ms20-filter:UIT.1"];
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P1" ? 0.4 : 1 }]));
+  const t = simulatieNetlijst(v.elements, { duur: 1, stand }).tekst;
+  // Een korte blokgolf zet hem aan (uit rust begint hij niet vanzelf); daarna alleen de schakeling.
+  const live = maakLive(metInvoer(t, { knoop: IN, vorm: "blok", f: 20, ampl: 1 }), { knopen: [UIT], stap: 1 / 48000 });
+  live.verder(1200);
+  live.wissel(t);
+  const o = live.verder(48000)[`v(${UIT.toLowerCase()})`].slice(24000);
+  const op = [];
+  for (let i = 1; i < o.length; i++) if (o[i - 1] < 0 && o[i] >= 0) op.push(i);
+  const f = 48000 / ((op[op.length - 1] - op[0]) / (op.length - 1));
+  // ngspice (2,6 µs, 13-12-2026): 2907 Hz, top 1,006 V. Op 48 kHz zonder overbemonsteren zit de
+  // toon een fractie lager (2875 Hz); de diodes in de lus laten de oplosser rond elke top zoeken
+  // (ongeveer 9 % van de monsters zonder oplossing, de beste tussenstand klopt).
+  assert.ok(Math.abs(f - 2907) < 60, `toon ${f} Hz`);
+  assert.ok(Math.abs(Math.max(...o) - 1.006) < 0.03, `top ${Math.max(...o)} V`);
+});

@@ -686,11 +686,122 @@ function bouwFuzz() {
   });
 }
 
+/**
+ * Het filter van de Korg MS-20 (tweede versie, met OTA's): twee OTA-integrators in een
+ * Sallen-Key-achtige opstelling, elk met een buffer, en een resonantieversterker met drie paar
+ * diodes in de terugkoppeling die de resonantie begrenzen (het "schreeuwen" van de MS-20). De
+ * condensator van de eerste trap gaat naar de uitgang van die versterker, niet naar aarde.
+ * Waarden naar de netlijst `ms20.tpl` (proef van CC-SPICE, uit de galerij van Circuit Studio);
+ * de opamps zijn ideaal, en de OTA is een eenvoudig model (`OTA13700`, hieronder), geen model van
+ * de fabrikant. De afsnijfrequentie volgt de stroom in IABC: P1 zet die via 100k lineair, van
+ * vrijwel nul tot ongeveer 290 µA (ruim 8 kHz). P2 is de resonantie.
+ */
+function bouwMs20() {
+  const id = "ms20-filter";
+  const pre = `vb:${id}`;
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const v = bouwSchakeling({
+    id,
+    naam: "Filter van de MS-20",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Het laagdoorlaatfilter van de Korg MS-20 (tweede versie, met OTA's): twee OTA-trappen met elk een buffer, en een resonantieversterker met diodes die de resonantie begrenzen. P1 zet de afsnijfrequentie (via de stroom in IABC), P2 de resonantie; ver open schreeuwt hij. Zet een toon op IN en luister naar UIT. De OTA is een eenvoudig model, de opamps zijn ideaal.",
+    onderdelen: [
+      ["IN", "aansluiting", "", 1, 12],
+      ["R1", "weerstand", "10k", 8, 12],
+      ["R2", "weerstand", "220", 13, 17, { rot: 90 }],
+      ["U1", "ota", "LM13700", 23, 13],
+      ["C1", "condensator", "2.2n", 31, 19, { rot: 90 }],
+      ["A1", "opamp", "", 37, 12],
+      ["R3", "weerstand", "10k", 46, 17, { rot: 90 }],
+      ["R4", "weerstand", "220", 46, 25, { rot: 90 }],
+      ["R5", "weerstand", "10k", 8, 32],
+      ["R6", "weerstand", "220", 13, 37, { rot: 90 }],
+      ["U2", "ota", "LM13700", 23, 33],
+      ["C2", "condensator", "2.2n", 31, 39, { rot: 90 }],
+      ["A2", "opamp", "", 37, 32],
+      ["R7", "weerstand", "10k", 46, 37, { rot: 90 }],
+      ["R8", "weerstand", "220", 46, 45, { rot: 90 }],
+      ["UIT", "aansluiting", "", 56, 32, { rot: 180 }],
+      ["R9", "weerstand", "39k", 8, 56],
+      ["P2", "potmeter", "47k", 17, 56, { rot: 180 }],
+      ["A3", "opamp", "", 30, 54],
+      ["R10", "weerstand", "10k", 50, 54],
+      ["D1", "diode", "1N4148", 46, 58],
+      ["D3", "diode", "1N4148", 50, 58],
+      ["D5", "diode", "1N4148", 54, 58],
+      ["D2", "diode", "1N4148", 46, 61, { rot: 180 }],
+      ["D4", "diode", "1N4148", 50, 61, { rot: 180 }],
+      ["D6", "diode", "1N4148", 54, 61, { rot: 180 }],
+      ["R11", "weerstand", "3.3k", 60, 59, { rot: 90 }],
+      ["P1", "potmeter", "10k", 10, 72],
+      ["R12", "weerstand", "100k", 17, 65],
+      ["R13", "weerstand", "100k", 17, 69],
+    ],
+    netten: [
+      net("", [4, 12], "IN.1", "R1.1"),
+      net("", [13, 12], "R1.2", "R2.1", "U1.IN+"),
+      net("", [31, 14], "U1.OUT", "C1.1", "A1.+"),
+      lab("V2B", [[44, 12], "A1.uit", ["A1.−", [32, 10], [32, 8], [44, 8]], "R3.1"], [[3, 32], "R5.1"]),
+      lab("FB1", [[46, 22], "R3.2", "R4.1"], [[15, 14], "U1.IN-"]),
+      lab("RES", [[31, 23], "C1.2"], [[38, 54], "A3.uit"], [[44, 54], "R10.1", "D1.A", "D2.K"]),
+      net("", [13, 32], "R5.2", "R6.1", "U2.IN+"),
+      net("", [31, 34], "U2.OUT", "C2.1", "A2.+"),
+      lab("VOB", [[44, 32], "A2.uit", ["A2.−", [32, 30], [32, 28], [44, 28]], "R7.1", "UIT.1"], [[3, 56], "R9.1"]),
+      lab("FB2", [[46, 42], "R7.2", "R8.1"], [[15, 34], "U2.IN-"]),
+      net("", [12, 56], "R9.2", "P2.2"),
+      net("", [24, 56], ["P2.loper", [17, 62], [24, 62]], "A3.+"),
+      lab("RG", [[24, 52], "A3.−"], [[56, 54], "R10.2", "D5.K", "D6.A", "R11.1"]),
+      net("", [48, 58], "D1.K", "D3.A", "D2.A", "D4.K"),
+      net("", [52, 58], "D3.K", "D5.A", "D4.A", "D6.K"),
+      net("", [12, 69], "P1.loper", "R13.1", ["R12.1", [12, 65]]),
+      lab("IABC1", [[22, 65], "R12.2"], [[22, 20], "U1.IABC"]),
+      lab("IABC2", [[22, 69], "R13.2"], [[22, 40], "U2.IABC"]),
+      voeding("+15V", "P1.2"),
+      voeding("-15V", "P1.1"),
+      voedingBij("-15V", [28, 20], "U1.V-"),
+      voedingBij("-15V", [28, 40], "U2.V-"),
+      aardeBij([20, 59], "P2.1"),
+      aarde("R2.2", "R4.2", "R6.2", "R8.2", "C2.2", "R11.2"),
+    ],
+    notities: [[30, 66, 30, "P1 = afsnijfrequentie, P2 = resonantie. Toon op IN, luister naar UIT."]],
+  });
+  // De OTA: een eenvoudig gedragsmodel, en de diodes met het model uit de proef.
+  const def = (naam, model, device, beschrijving) => {
+    const did = `${pre}:def:${naam}`;
+    v.elements[did] = { id: did, naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving, sim: { device, name: naam }, simModel: model } };
+    return did;
+  };
+  const ota = def(
+    "OTA13700",
+    [
+      "* OTA als de helft van een LM13700, vereenvoudigd (Omnium): uitgangsstroom = Iabc * tanh(Vin / 2VT).",
+      "* IABC is een stroomingang 1,2 V boven V-; ingangen 1 Meg naar aarde; geen buffer, geen linearisatiediodes.",
+      ".subckt OTA13700 inp inn iabc vm out",
+      "Vq iabc ib 0",
+      "Vb ib vm DC 1.2",
+      "Bo 0 out I = max(0, I(Vq))*tanh(V(inp,inn)/0.0517)",
+      "Rip inp 0 1Meg",
+      "Rin inn 0 1Meg",
+      "Ro out 0 100Meg",
+      ".ends OTA13700",
+    ].join("\n"),
+    "SUBCKT",
+    "Operationele transconductantieversterker (de helft van een LM13700), eenvoudig gedragsmodel."
+  );
+  v.elements[`${pre}:U1`].data.definitie = ota;
+  v.elements[`${pre}:U2`].data.definitie = ota;
+  const d4148 = def("D1N4148", ".model D1N4148 D(IS=2.52n N=1.752 RS=0.568)", "D", "Signaaldiode 1N4148.");
+  for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) v.elements[`${pre}:${d}`].data.definitie = d4148;
+  return v;
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
 export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
   bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
   bouwTrommel({ id: "cr78-tom", naam: "Tom (naar de CR-78-basdrum)", ct: "33n", cb: "27n", beschrijving: "Dezelfde schakeling als de basdrum met kleinere condensatoren in de overbrugde T: een hogere toon. Deze waarden zijn gekozen, niet uit de CR-78. Druk op S1; VR58 zet hoe lang hij naklinkt." }),
   bouwFuzz(),
+  bouwMs20(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

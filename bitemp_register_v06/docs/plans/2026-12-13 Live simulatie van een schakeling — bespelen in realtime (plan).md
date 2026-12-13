@@ -554,6 +554,26 @@ met 100k sneed de uitgang onder 160 Hz af).
 - **In de browser opgenomen**, met fuzz open draaien, de toonhoogte omhoog en een zaagtand. Bij de
   zaagtand vond de oplosser een enkel monster geen oplossing (de flank van de bron).
 
+### 8.13 Het filter van de MS-20 (SIMSCH, 13-12)
+
+*Filter van de MS-20* (`ms20-filter`), onder *Opampschakelingen*: de tweede versie met OTA's,
+getekend als schakeling naar de netlijst `ms20.tpl` uit de proef van CC-SPICE (daar een
+gedragsmodel uit de galerij van Circuit Studio). Twee OTA-trappen met elk een buffer; de
+condensator van de eerste trap gaat naar de uitgang van de resonantieversterker; die heeft drie
+paar 1N4148 in de terugkoppeling. P1 stuurt beide IABC-ingangen via 100k (lineair, vrijwel nul
+tot ongeveer 290 µA), P2 (47k) de resonantie.
+
+- **De OTA** is een eenvoudig model bij de definitie (`OTA13700`): uitgangsstroom = Iabc ·
+  tanh(Vin / 2VT), IABC 1,2 V boven V−, zonder buffer en linearisatiediodes. Geen model van de
+  fabrikant. De opamps zijn de ideale van het profiel.
+- **Zelfoscillatie** (P1 0,4, P2 vol) tegenover ngspice (2,6 µs, 2907 Hz, top 1,006 V): live 2875
+  Hz op 48 kHz en 2906 Hz met 4× overbemonsteren, top 1,01 V (`live.test.js`).
+- **De diodes in de lus** laten de oplosser rond elke top zoeken: bij sterke resonantie vindt hij
+  in ongeveer 9 % van de monsters geen oplossing (ook met 4× overbemonsteren). De beste
+  tussenstand geeft wel de uitkomst van ngspice. De statusregel telt die monsters, en dat getal
+  loopt hier hoog op; dat is een punt voor de kern (CC-SPICE), niet voor dit voorbeeld.
+- **Opgenomen in de browser** met 4× overbemonsteren: geen gaten, de klok hield bij.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
