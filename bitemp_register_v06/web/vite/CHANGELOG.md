@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Bewaarbeleid op het scenario** (13-12, Simulatiemodel 1.1.0). Een scenario zegt hoeveel runs
+  het register bewaart: alles, alleen de laatste zoveel, of runs ouder dan zoveel dagen opruimen.
+  Leeg volgt de instelling van het project.
 - **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
   schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
   schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.

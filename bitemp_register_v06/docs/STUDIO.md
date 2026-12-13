@@ -2835,6 +2835,11 @@ dag vervangen).
     M1-model). Het elementtype heeft de M3-aard `instantie`; *instantie van* wijst naar een element met de
     aard `gegevens`. Het object uit het object-profiel heeft dezelfde aard (profiel Object 1.1.0). De aard
     staat op het elementtype, niet op het profiel, en is één waarde (`AARD_ELEMENT` in `layoutStijl.js`).
+  - **Bewaarbeleid** (13-12, profiel 1.1.0; plan "Simulaties bewaren in het register", stap 1a): hoeveel runs
+    van een scenario het register bewaart. `bewaarbeleid` is `alles`, `laatste` of `ouderdan`, met
+    `bewaarAantal` als aantal runs (laatste) of aantal dagen (ouder dan). Een waarde op het scenario gaat voor
+    het project, ook `alles`; leeg volgt `werkbestand.project.simulatie`, en zonder projectinstelling geldt
+    `alles`. De opruimtaak van de backend vindt het scenario op element-id of `data.uuid`.
   - **Bewaar in het project** (onder het scenario): zet het scenario uit het tekstvak in het model. Een
     scenario met dezelfde naam wordt bijgewerkt; de instantie, de verwachting en de stubs blijven dezelfde
     elementen, zodat hun plek op het diagram blijft. De eerste keer ontstaat de simulatie, met de processen
