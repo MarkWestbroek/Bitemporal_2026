@@ -431,8 +431,8 @@ test("de ingebouwde chipmodellen van de Studio: 4051, LM311 en een spanningsrefe
   assert.equal(km.teller.nietGeconvergeerd, 0);
   // LM311: open collector met een optrekweerstand; de uitgang gaat laag als de min-ingang hoger is.
   const cmp = ["cmp", chip("LM311").tekst, "Vref inn 0 DC 1", "Vin inp 0 SIN(0 3 100)", "Vcc vcc 0 DC 5", "Rp vcc uit 10k", "XU1 inp inn uit 0 vcc 0 CMP311", ""].join("\n");
-  // Het model heeft een reactietijd van 20 µs (chipmodellen.js, 1.35.1): ongeveer één monster bij
-  // 48 kHz. Daarom vanuit het werkpunt, en een monster pas na twee monsters aan dezelfde kant.
+  // Het model heeft een reactietijd (chipmodellen.js, sinds 1.35.1; 5 µs in 1.35.2): hooguit één
+  // monster bij 48 kHz. Daarom vanuit het werkpunt, en een monster pas na twee monsters aan dezelfde kant.
   const kc = maakKern(leidAf(cmp, { fs: FS, uitgangen: ["uit", "inp"] }));
   assert.equal(kc.werkpunt(), true);
   const uit = new Float64Array(960), inp = new Float64Array(960);

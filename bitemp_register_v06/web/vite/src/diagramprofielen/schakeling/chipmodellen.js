@@ -60,29 +60,34 @@ function mux4051() {
 /**
  * De comparator met open collector (LM311): de uitgang trekt naar EMIT als IN− boven IN+ ligt.
  *
- * Met een **reactietijd** (1.35.1, 13-12, bevinding SIMSCH): de drempel (`c0`) stuurt de uitgang
- * niet direct, maar via een knoop `c` die hem met τ = 20 µs volgt (1 nF, 50 µS). Zonder die tijd
- * schakelde het model in nul tijd: in een oscillator met terugkoppeling liep ngspice vast op de
- * flank ("Timestep too small") of bleef het met een fijne stap in het werkpunt staan. 20 µs is veel
- * trager dan een echte LM311 (~200 ns), maar niet ver onder de rekenstap van de live motor (21 µs
- * bij 48 kHz): een veel snellere mode slingert daar bij elk monster van teken (trapezium; regel van
- * CC-SPICE). Een zwakke **vergrendeling** op `c` (5 µS, ruim onder C/dt) duwt hem naar 0 of 1,
- * zodat het werkpunt niet precies op de omslag ligt en een oscillator vanzelf aanloopt. De
- * uitgang schakelt op de helft van `c`. Getoetst op een relaxatie-oscillator (integrator + LM311
- * met hysterese, ~172 Hz volgens de formule): ngspice met een stap van 2 µs 172,3 Hz, met 0,1 ms
- * 171,5 Hz, live 171,4 Hz zonder stappen die niet convergeren. Een stap groter dan een halve
- * periode (de 5 ms van een grove run) volgt zo'n oscillator in geen enkel model.
+ * Met een **reactietijd** (1.35.1, aangescherpt in 1.35.2; 13-12, bevinding SIMSCH): de drempel
+ * (`c0`) stuurt de uitgang niet direct, maar via een knoop `c` die hem met τ = 5 µs volgt (1 nF,
+ * 200 µS). Zonder die tijd schakelde het model in nul tijd: in een oscillator met terugkoppeling
+ * liep ngspice vast op de flank. 5 µs is trager dan een echte LM311 (~200 ns), maar dicht genoeg
+ * bij de stap van de live motor (21 µs bij 48 kHz, 5 µs bij 4× overbemonsteren) om daar niet te
+ * slingeren (regel van CC-SPICE); 20 µs (1.35.1) maakte een oscillator van 1 kHz 7 % te laag.
+ *
+ * Een zwakke **vergrendeling** op `c` (5 µS, ruim onder C/dt) houdt hem bij 0 of 1, zodat hij rond
+ * de drempel niet klappert. Een **duwtje** bij de start (1 µA gedurende 20 µs, als puls van 1 V
+ * achter 1 MΩ: de live motor kent geen stroombron) doet wat ruis in een echte schakeling doet: valt
+ * het werkpunt van een oscillator precies op de omslag, dan blijft hij daar niet staan. Een
+ * comparator die vast aan of uit staat, merkt het duwtje niet. Getoetst op de oscillator met
+ * integrator (voorbeeld `oscillator`, P1 van 0 tot 1, 96 tot 950 Hz): ngspice met een stap van
+ * 2 µs en de live motor komen bij alle tien standen op dezelfde toon (binnen ~1 %). Een stap
+ * groter dan een halve periode volgt zo'n oscillator in geen enkel model.
  */
 function comparator311() {
   return {
     naam: "CMP311",
     tekst: [
-      "* LM311: comparator met open collector, gedrag (Omnium). Reactietijd 20 us.",
+      "* LM311: comparator met open collector, gedrag (Omnium). Reactietijd 5 us.",
       ".subckt CMP311 inp inn out emit vp vm",
       "Rin inp inn 10Meg",
       `Bc0 c0 0 V = ${drempel("V(inn,inp)", 200)}`,
       "Ct c 0 1n",
-      `Bt 0 c I = 50u*(V(c0)-V(c)) + 5u*(${drempel("V(c)-0.5", 10)}-V(c))`,
+      `Bt 0 c I = 200u*(V(c0)-V(c)) + 5u*(${drempel("V(c)-0.5", 10)}-V(c))`,
+      "Vduw duw 0 PULSE(0 1 0 1n 1n 20u 1)",
+      "Rduw duw c 1Meg",
       // De uitgang schakelt op de helft van `c`: ook de staart van de reactietijd houdt hem niet laag.
       `Bs out emit I = V(out,emit)*(${drempel("V(c)-0.5", 20)}/20+1e-9)`,
       "Rl_out out emit 1G",
