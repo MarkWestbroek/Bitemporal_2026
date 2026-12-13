@@ -42,6 +42,8 @@ import { leesSexpr } from "./sexpr.js";
 import { symboolVoor, tekenOnderdeel } from "../plaats.js";
 import { symboolVoorOnderdeel, symboolVanDefinitie, eenhedenVan, isMeerdelig } from "../bibliotheek/definitie.js";
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
+import { simVoorKicad } from "./simVelden.js";
+import { SIM_VELDEN } from "../spice.js";
 import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
 
 const mm = (px) => px / SCHAAL;
@@ -297,6 +299,36 @@ export function exporteerKicad(staat, diagramId) {
   /** @type {Map<string, number[]>} */
   const gedraaid = new Map();
   const eigenschap = (sym, naam) => takkenRuw(sym, "property").find((p) => str(p[1]) === naam) || null;
+  /** Modelbestanden die bij dit blad horen (kicad/simVelden.js): naam → tekst. */
+  /** @type {Map<string, string>} */
+  const bijlagen = new Map();
+  /**
+   * De Sim.*-velden van een bestaand symbool gelijk maken aan wat hier geldt: een veld erbij,
+   * een andere tekst, of weg. Een leeg veld in het bestand blijft staan. Geeft terug of er iets
+   * veranderde.
+   */
+  const zetSimVelden = (sym, velden) => {
+    let anders = false;
+    const wil = new Map(velden);
+    for (const naam of Object.keys(SIM_VELDEN)) {
+      const p = eigenschap(sym, naam);
+      const heeft = p ? str(p[2]) : null;
+      const moet = wil.get(naam) ?? null;
+      if (moet == null) {
+        if (p && heeft && heeft !== "~") (sym.splice(sym.indexOf(p), 1), (anders = true));
+      } else if (p) {
+        if (heeft !== moet) ((p[2] = new Tekst(moet)), (anders = true));
+      } else {
+        const at = takRuw(sym, "at");
+        const nieuw = ["property", new Tekst(naam), new Tekst(moet), ["at", at?.[1] ?? "0", at?.[2] ?? "0", "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["hide", "yes"]]];
+        // Bij de andere velden: vóór de pennen en de instanties.
+        const i = sym.findIndex((k) => Array.isArray(k) && (k[0] === "pin" || k[0] === "instances"));
+        sym.splice(i < 0 ? sym.length : i, 0, nieuw);
+        anders = true;
+      }
+    }
+    return anders;
+  };
 
   // ── Onderdelen ───────────────────────────────────────────────────────
   for (const sym of takkenRuw(boom, "symbol")) {
@@ -330,6 +362,10 @@ export function exporteerKicad(staat, diagramId) {
       const p = eigenschap(sym, "Value");
       if (p) (p[2] = new Tekst(nu.data?.waarde || "")), (gewijzigd = true);
     }
+    // Het simulatiemodel: wat hier bij het onderdeel of zijn definitie gekozen is.
+    const simNu = simVoorKicad(nu, elements);
+    if (zetSimVelden(sym, simNu.velden)) gewijzigd = true;
+    if (simNu.bijlage) bijlagen.set(simNu.bijlage.naam, simNu.bijlage.tekst);
     // De referentie: van de behuizing bij een deel (U1 voor U1A; hernoemen van de behuizing neemt
     // de delen mee), anders de naam van het onderdeel.
     const behuizingNu = nu.data?.behuizing ? elements[nu.data.behuizing] : null;
@@ -483,7 +519,9 @@ export function exporteerKicad(staat, diagramId) {
       const eenheden = definitie && isMeerdelig(definitie) ? eenhedenVan(definitie).map((n) => ({ eenheid: n, symbool: symboolVanDefinitie(definitie, n) })).filter((x) => x.symbool) : null;
       zorgVoorSymbool(libId, () => (echt ? leesRuw(/** @type {string} */ (uitDefinitie?.kicadSymbool)) : bibliotheekSymbool(libId, symbool, letters, eenheden)));
       if (uitDefinitie?.stijl === "ieee" && behuizing && echt && !ieeeGeplaatst.has(behuizing.id)) ieeeGeplaatst.set(behuizing.id, { x, y, hoek, spiegel, kicadSymbool: uitDefinitie.kicadSymbool });
-      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
+      const simNieuw = simVoorKicad(el, elements);
+      if (simNieuw.bijlage) bijlagen.set(simNieuw.bijlage.naam, simNieuw.bijlage.tekst);
+      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, sim: simNieuw.velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
     } else if (el.elementType === "aarde" || el.elementType === "voeding") {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);
@@ -629,7 +667,7 @@ export function exporteerKicad(staat, diagramId) {
       diagnostiek.push({ niveau: "fout", tekst: `De export is niet terug te lezen: ${/** @type {any} */ (e)?.message || e}` });
     }
   }
-  return { bestandsnaam, tekst, gewijzigd, diagnostiek };
+  return { bestandsnaam, tekst, gewijzigd, diagnostiek, bijlagen: [...bijlagen].map(([naam, tekst]) => ({ naam, tekst })) };
 }
 
 /**
@@ -679,6 +717,8 @@ export function exporteerSchemaKicad(staat, schemaId) {
     }
     bestanden.push({ naam: uit.bestandsnaam, tekst: uit.tekst });
     if (uit.gewijzigd) gewijzigd.push(uit.bestandsnaam);
+    // Modelbestanden (Sim.Library) die bij de symbolen van dit blad horen, één keer per naam.
+    for (const b of uit.bijlagen || []) if (!bestanden.some((x) => x.naam === b.naam)) bestanden.push(b);
   }
   const naam = String(schema.data?.hoofdbestand || schema.naam || "schema").replace(/\.kicad_sch$/i, "").replace(/[^\w.-]+/g, "_");
   return { naam, bestanden, gewijzigd, diagnostiek };

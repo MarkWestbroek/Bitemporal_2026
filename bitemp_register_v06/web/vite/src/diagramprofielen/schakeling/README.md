@@ -129,6 +129,15 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Nog een keer op dezelfde knoop haalt de meter weg; meters blijven staan als je opnieuw rekent.
   `naarSpice` geeft daarvoor `knoopVan` terug (pootje, net en draad op id → knoop); `spanningVan`
   in `simulatie/transient.js` leest de spanning uit de uitkomst (aarde is 0 V).
+  **Naar KiCad** (1.32.0, `kicad/simVelden.js`). Wat hier als model bij een onderdeel of zijn
+  definitie gekozen is, rekent ook in KiCad: de export schrijft de `Sim.*`-velden op het symbool,
+  bij een nieuw onderdeel en bij een geïmporteerd (erbij, een andere tekst, of weg). Heeft de
+  definitie een eigen modeltekst (`simModel`), dan gaat die als `<naam>.lib` naast het schema mee
+  (`bijlagen` van `exporteerKicad`; de Studio geeft dan een zip) en wijzen `Sim.Library` en
+  `Sim.Name` ernaar. Een subcircuit zonder pinnenlijst krijgt zijn pinnen op volgorde van de
+  pootjesnummers; een `.model` voor een diode of transistor op de naam van het pootje (A K,
+  C B E). Getoetst met kicad-cli 10: de SPICE-netlijst van KiCad neemt het model en het bestand
+  over. De standaardmodellen hieronder gaan **niet** mee: dat zijn aannames van onze netlijst.
   **Standaardmodellen** (1.31.0). Een onderdeel zonder eigen model (`Sim.Name`, `simModel`)
   rekent met een standaardmodel uit `spice.js`:
   - **led**: per kleur een diode met de doorlaatspanning bij 10 mA (infrarood 1,2 V, rood 1,8 V,

@@ -624,3 +624,69 @@ test("pootjesstijl op één plek: bolletje (pootje een eenheid korter), klok en 
   const lijnen = [...d.matchAll(/M (-?[\d.]+) (-?[\d.]+) L (-?[\d.]+) (-?[\d.]+)/g)].map((m) => Math.abs(Number(m[3]) - Number(m[1])));
   assert.ok(lijnen.includes(20) && lijnen.includes(10), JSON.stringify(lijnen));
 });
+
+test("het simulatiemodel gaat mee naar KiCad: Sim-velden op een geïmporteerd en een nieuw onderdeel, het model van de definitie als bestand", async () => {
+  const { onderdeelVoorDefinitie } = await import("../bibliotheek/definitie.js");
+  const { simVoorKicad } = await import("./simVelden.js");
+  const simVan = (sym) => Object.fromEntries(takkenRuw(sym, "property").filter((p) => str(p[1]).startsWith("Sim.")).map((p) => [str(p[1]), str(p[2])]));
+  const symbolen = (tekst) => takkenRuw(leesRuw(tekst), "symbol");
+
+  // ── Een geïmporteerd onderdeel: hier een model gekozen, een ander model, en weer weg ──
+  const model = importeer();
+  const [d] = Object.values(model.diagrams);
+  const r4 = Object.values(model.elements).find((e) => e.naam === "R4");
+  assert.equal(r4.data.sim, undefined, "het voorbeeld heeft geen Sim-velden");
+  const met = (sim) => ({ elements: { ...model.elements, [r4.id]: { ...r4, data: { ...r4.data, ...(sim ? { sim } : {}) } } }, diagrams: model.diagrams });
+  const uit1 = exporteerKicad(met({ device: "R", params: "r=4.7k" }), d.id);
+  assert.equal(uit1.gewijzigd, true);
+  assert.deepEqual(uit1.diagnostiek, []);
+  assert.deepEqual(uit1.bijlagen, []);
+  const sym1 = symbolen(uit1.tekst).find((s) => str(takkenRuw(s, "property").find((p) => str(p[1]) === "Reference")?.[2]) === "R4");
+  assert.deepEqual(simVan(sym1), { "Sim.Device": "R", "Sim.Params": "r=4.7k" });
+  // De velden staan vóór de pennen, verborgen, op de plek van het symbool.
+  const veld = takkenRuw(sym1, "property").find((p) => str(p[1]) === "Sim.Device");
+  assert.ok(sym1.indexOf(veld) < sym1.findIndex((k) => Array.isArray(k) && (k[0] === "pin" || k[0] === "instances")));
+  assert.deepEqual(takRuw(takRuw(veld, "effects"), "hide"), ["hide", "yes"]);
+  assert.deepEqual(takRuw(veld, "at").slice(1, 3), takRuw(sym1, "at").slice(1, 3));
+  // Teruggelezen staat het model weer bij het onderdeel, en de rest van het bestand is gelijk.
+  const terug1 = kicadNaarCoreModel(leesKicad(uit1.tekst, { bestandsnaam: NAAM }));
+  assert.deepEqual(terug1.elements[r4.id].data.sim, { device: "R", params: "r=4.7k" });
+  assert.deepEqual(leden(terug1.elements), leden(model.elements));
+  // Vanuit die stand: een ander model, en daarna geen model meer.
+  const uit2 = exporteerKicad({ elements: { ...terug1.elements, [r4.id]: { ...terug1.elements[r4.id], data: { ...terug1.elements[r4.id].data, sim: { device: "R", params: "r=10k" } } } }, diagrams: terug1.diagrams }, d.id);
+  assert.deepEqual(simVan(symbolen(uit2.tekst).find((s) => str(takRuw(s, "uuid")[1]) === str(takRuw(sym1, "uuid")[1]))), { "Sim.Device": "R", "Sim.Params": "r=10k" });
+  const zonder = { ...terug1.elements[r4.id], data: { ...terug1.elements[r4.id].data } };
+  delete zonder.data.sim;
+  const uit3 = exporteerKicad({ elements: { ...terug1.elements, [r4.id]: zonder }, diagrams: terug1.diagrams }, d.id);
+  assert.deepEqual(simVan(symbolen(uit3.tekst).find((s) => str(takRuw(s, "uuid")[1]) === str(takRuw(sym1, "uuid")[1]))), {});
+  // Zonder wijziging blijft een bestand mét Sim-velden letterlijk gelijk.
+  assert.equal(exporteerKicad(terug1, d.id).tekst, uit1.tekst);
+
+  // ── Een hier getekend onderdeel met een definitie die een eigen modeltekst heeft ──
+  const { st, plaats, trek, D } = tafel();
+  const tekst = [".subckt MIJNCHIP in uit", "+ gnd", "R1 in uit 1k", "R2 uit gnd 1k", ".ends MIJNCHIP"].join("\n");
+  const def = { id: "def_sim", naam: "Mijn chip", elementType: "onderdeeldefinitie", data: { onderdeeltype: "ic", simModel: tekst }, compartimenten: [{ id: "pootjes", compartmentType: "pootjes", velden: [1, 2, 3].map((n) => ({ id: `v${n}`, naam: `P${n}`, fieldType: "pootje", data: { nummer: String(n) } })) }] };
+  st().addElement(def);
+  const o = onderdeelVoorDefinitie(def, { soorten: new Set(dt.elementTypes.map((t) => t.id)) });
+  const chip = plaats(o.elementType, 400, 300, { data: o.data });
+  const r = plaats("weerstand", 700, 300, { data: { sim: { device: "R", params: "r=2k2" } } });
+  trek(`${chip}_p2`, `${r}_p1`);
+  const sv = simVoorKicad(st().elements[chip], st().elements);
+  assert.deepEqual(sv.velden, [["Sim.Device", "SUBCKT"], ["Sim.Pins", "1=in 2=uit 3=gnd"], ["Sim.Library", "MIJNCHIP.lib"], ["Sim.Name", "MIJNCHIP"]]);
+  const uit = exporteerKicad(st(), D);
+  assert.deepEqual(uit.diagnostiek, [], JSON.stringify(uit.diagnostiek));
+  assert.deepEqual(uit.bijlagen, [{ naam: "MIJNCHIP.lib", tekst: `${tekst}\n` }]);
+  const terug = kicadNaarCoreModel(leesKicad(uit.tekst, { bestandsnaam: uit.bestandsnaam }));
+  assert.deepEqual(terug.elements[chip].data.sim, { device: "SUBCKT", pins: "1=in 2=uit 3=gnd", library: "MIJNCHIP.lib", name: "MIJNCHIP" });
+  assert.deepEqual(terug.elements[r].data.sim, { device: "R", params: "r=2k2" });
+  // Een `.model` in de definitie: de pinnen op de naam van het pootje (een led: A en K).
+  const { st: st3, plaats: plaats3 } = tafel();
+  st3().addElement({ id: "def_led", naam: "Gele led", elementType: "onderdeeldefinitie", data: { onderdeeltype: "led", simModel: ".model MIJNLED D(is=4e-19 n=2 rs=5)" }, compartimenten: [] });
+  const led = plaats3("led", 300, 300, { data: { definitie: "def_led" } });
+  const namen = Object.fromEntries(Object.values(st3().elements).filter((p) => p.data?.randVan === led).map((p) => [p.naam, String(p.data.nummer)]));
+  assert.deepEqual(simVoorKicad(st3().elements[led], st3().elements).velden, [["Sim.Pins", `${namen.A}=A ${namen.K}=K`], ["Sim.Library", "MIJNLED.lib"], ["Sim.Name", "MIJNLED"]]);
+  // Een onderdeel zonder gekozen model krijgt geen velden: de standaardmodellen van de vertaler gaan niet mee.
+  const { st: st2, plaats: plaats2, D: D2 } = tafel();
+  plaats2("led", 300, 300);
+  assert.doesNotMatch(exporteerKicad(st2(), D2).tekst, /Sim\./);
+});

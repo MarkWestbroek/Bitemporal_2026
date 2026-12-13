@@ -613,6 +613,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.32.0 (13-12): het simulatiemodel gaat mee naar KiCad (kicad/simVelden.js). De export schrijft
+  // de `Sim.*`-velden van een onderdeel en zijn definitie op het symbool (nieuw en geïmporteerd);
+  // een eigen modeltekst van de definitie gaat als `<naam>.lib` naast het schema mee (`bijlagen`).
   // 1.31.0 (13-12): standaardmodellen dichter bij echte onderdelen (bevinding SIMSCH). Een led
   // zonder eigen model krijgt het model van zijn kleur (doorlaatspanning 1,8 tot 3,0 V bij 10 mA,
   // `ledModel` in spice.js) in plaats van een gewone diode; de standaardtransistor krijgt een
@@ -644,7 +647,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.31.0",
+  versie: "1.32.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

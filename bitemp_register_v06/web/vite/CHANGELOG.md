@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Het simulatiemodel gaat mee naar KiCad** (13-12, Mark; Schakeling 1.32.0). Een model dat je
+  hier bij een onderdeel of zijn definitie kiest, staat na het exporteren als Sim-velden op het
+  symbool, ook bij een onderdeel dat uit KiCad kwam. Een eigen modeltekst gaat als bestand mee;
+  de export is dan een zip met het schema en het modelbestand.
 - **Bedienen terwijl de tijd loopt** (13-12, Mark). Na een run rekent een bediening (schakelaar,
   knop) niet meer de hele duur opnieuw: de simulatie rekent verder vanaf het moment waarop je
   bedient, met de toestand van dat moment (de knoopspanningen als begin, `.ic`), en plakt het
