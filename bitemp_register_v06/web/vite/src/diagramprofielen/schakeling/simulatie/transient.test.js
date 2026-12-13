@@ -32,7 +32,7 @@ test("de netlijst voor de multivibrator: bron op +9V, de stroom door elke led be
   ]);
   assert.match(n.tekst, /^Vvoed_P9V P9V 0 DC 9$/m);
   assert.match(n.tekst, /^\.save all @dd1\[id\] @dd2\[id\]$/m);
-  assert.match(n.tekst, /^\.tran 0\.005 3 0 0\.005$/m);
+  assert.match(n.tekst, /^\.tran 0\.005 3 0 0\.00005$/m);
   assert.match(n.tekst, /\.end\n$/);
   // Alleen ASCII: de motor loopt vast op het streepje in de titelregel.
   assert.doesNotMatch(n.tekst, /[^\x09\x0a\x20-\x7e]/);

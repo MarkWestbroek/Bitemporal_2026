@@ -38,6 +38,9 @@ export function voedingsSpanning(naam) {
  *   knoopVan: Record<string, string>,
  *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
  */
+/** De grootste rekenstap van ngspice (s), los van het raster van de uitkomst. */
+export const MAX_STAP = 50e-6;
+
 export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand, begin } = {}) {
   const uit = naarSpice(elements, { titel, onderdelen, stuur, stand });
   const dt = stap || duur / 600;
@@ -55,7 +58,10 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     // Zonder `uic`: ngspice zoekt een werkpunt met deze knopen vast, zodat de rest (de
     // binnenkant van een transistor) erbij past. Acht knopen per regel.
     ...icRegels(begin),
-    `.tran ${dt} ${duur} 0 ${dt}`,
+    // De uitkomst komt op het raster `dt` (de duur / 600), maar ngspice mag niet grover rekenen
+    // dan 50 µs: een stap van een paar ms is langer dan een halve periode van een toon, en dan
+    // volgt geen enkel model een oscillator (M2-ELECTRONICA 13-12: 202 Hz waar het 172 Hz is).
+    `.tran ${dt} ${duur} 0 ${Math.min(dt, MAX_STAP)}`,
   ];
   return {
     // Alleen ASCII: de motor (ngspice als WASM) loopt vast op een streepje of µ in een regel.

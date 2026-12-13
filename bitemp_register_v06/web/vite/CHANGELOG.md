@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Nauwkeurig rekent fijner** (13-12): ngspice neemt in de simulatie van een schakeling geen
+  stap groter dan 50 µs meer (was de duur / 600, bij 3 s dus 5 ms, langer dan een halve periode
+  van een toon). De uitkomst blijft op hetzelfde raster. Een stuk van 0,25 s bij het doorlopend
+  rekenen kost daardoor meer (het knipperlicht: 41 tot 114 ms in plaats van 5 ms).
 - **Voorbeeld: phaser met OTA's** (13-12, Mark), onder *Opampschakelingen*. Vier allpass-trappen
   met elk een opamp en een OTA als regelbare weerstand, een LFO (de oscillator, langzaam) en een
   optelversterker voor de stuurspanning; gemengd met het droge signaal schuiven twee dalen heen en

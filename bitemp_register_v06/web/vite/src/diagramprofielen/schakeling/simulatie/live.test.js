@@ -200,7 +200,10 @@ test("live: de oscillator geeft een driehoek op de toon van de formule", () => {
   const v = VOORBEELDEN.find((x) => x.id === "oscillator");
   const n0 = simulatieNetlijst(v.elements, { duur: 1 });
   assert.deepEqual(n0.overgeslagen, []);
-  for (const [pos, rint] of [[0.5, 22e3 + 110e3], [1, 22e3]]) {
+  // In het midden toetst de formule nauwkeurig; bovenaan (rond 1 kHz) halen de reactietijd van de
+  // comparator (LM311-model, Schakeling 1.35.x) en de belaste uitgang er meer af: daar alleen een
+  // ruime grens (M2-ELECTRONICA 13-12: 878 Hz met 1.35.1, 952 Hz met 1.35.2, ngspice 941 Hz).
+  for (const [pos, rint, marge] of [[0.5, 22e3 + 110e3, 0.05], [1, 22e3, 0.2]]) {
     const t = simulatieNetlijst(v.elements, { duur: 1, stand: Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos }])) }).tekst;
     const live = maakLive(t, { knopen: ["DRIEHOEK", "BLOK"], stap: 1 / 48000 });
     const u = live.verder(48000);
@@ -211,7 +214,7 @@ test("live: de oscillator geeft een driehoek op de toon van de formule", () => {
     // f = R3 / (4 R2 Rint C1) = 20k / (4 * 10k * Rint * 22n); het blok haalt niet helemaal +15 V
     // (de pull-up R4 wordt belast), dus een paar procent marge.
     const verwacht = 20e3 / (4 * 10e3 * rint * 22e-9);
-    assert.ok(Math.abs(f / verwacht - 1) < 0.08, `P1 ${pos}: ${f} Hz, formule ${verwacht}`);
+    assert.ok(Math.abs(f / verwacht - 1) < marge, `P1 ${pos}: ${f} Hz, formule ${verwacht}`);
     assert.ok(Math.max(...d) < 9 && Math.min(...d) > -7, `driehoek ${Math.min(...d)} tot ${Math.max(...d)}`);
   }
 });
