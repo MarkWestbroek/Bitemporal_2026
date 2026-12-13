@@ -1,0 +1,223 @@
+/**
+ * Leest een SPICE-netlijst tot de onderdelen waar het toestandsmodel mee kan rekenen.
+ *
+ * Woordenschat: R, C, V (DC, SIN, PULSE, PWL), E, G, B met `I=<uitdrukking>`, S met een SW-model,
+ * D, Q (NPN en PNP) en X. Een X wordt uitgeschreven uit zijn `.subckt` (genest mag); alleen de
+ * opamp `TL07X` heeft een vaste lineaire vorm met een klem (zie hieronder). Alles wat hier niet
+ * in past geeft een {@link NietAfleidbaar} met het onderdeel dat het tegenhoudt.
+ *
+ * Diode en transistor worden B-bronnen: Shockley (met doorslag als het model `bv` heeft) en
+ * Ebers-Moll in transportvorm. Niet meegenomen: Early-effect, junctiecapaciteiten, looptijd.
+ */
+
+const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, g: 1e9, t: 1e12 };
+/** kT/q bij 27 graden, zoals ngspice. */
+export const VT = 0.025852;
+
+/** Dit schema past niet in de woordenschat van het toestandsmodel. */
+export class NietAfleidbaar extends Error {
+  /** @param {string} onderdeel @param {string} reden */
+  constructor(onderdeel, reden) {
+    super(onderdeel ? `${onderdeel}: ${reden}` : reden);
+    this.name = "NietAfleidbaar";
+    this.onderdeel = onderdeel;
+    this.reden = reden;
+  }
+}
+
+/** Een SPICE-getal (`10k`, `53.05p`, `1Meg`, `2e5`) als getal. */
+export function getal(s) {
+  const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[kmunpfgt])?[a-z]*$/i.exec(String(s).trim());
+  if (!m) throw new NietAfleidbaar("", `geen getal: ${s}`);
+  return Number(m[1]) * (m[2] ? SUFFIX[m[2].toLowerCase()] : 1);
+}
+
+const params = (tekst) => Object.fromEntries([...String(tekst || "").matchAll(/(\w+)\s*=\s*([-+.\w]+)/g)].map((m) => [m[1].toLowerCase(), getal(m[2])]));
+
+/** De bron van een V-kaart als beschrijving. */
+function leesBron(naam, tekst) {
+  const f = /\b(SIN|PULSE|PWL)\s*\(([^)]*)\)/i.exec(tekst);
+  if (!f) {
+    const dc = /^(?:DC\s+)?([-+.\w]+)\s*$/i.exec(tekst.trim());
+    if (!dc) throw new NietAfleidbaar(naam, `bron niet herkend: ${tekst}`);
+    return { soort: "DC", waarde: getal(dc[1]) };
+  }
+  const a = f[2].trim().split(/[\s,]+/).filter(Boolean).map(getal);
+  const soort = f[1].toUpperCase();
+  if (soort === "SIN") {
+    if (a.length < 3) throw new NietAfleidbaar(naam, "SIN vraagt offset, amplitude en frequentie");
+    return { soort, offset: a[0], amplitude: a[1], frequentie: a[2], vertraging: a[3] ?? 0, demping: a[4] ?? 0 };
+  }
+  if (soort === "PULSE") {
+    if (a.length < 7) throw new NietAfleidbaar(naam, "PULSE vraagt zeven waarden");
+    return { soort, v1: a[0], v2: a[1], vertraging: a[2], stijgtijd: a[3], daaltijd: a[4], breedte: a[5], periode: a[6] };
+  }
+  if (a.length < 2 || a.length % 2) throw new NietAfleidbaar(naam, "PWL vraagt paren van tijd en waarde");
+  return { soort, tijden: a.filter((_, k) => k % 2 === 0), waarden: a.filter((_, k) => k % 2 === 1) };
+}
+
+/**
+ * @typedef {object} Onderdelen
+ * @property {{naam: string, a: string, b: string, w: number}[]} R
+ * @property {{naam: string, a: string, b: string, w: number, stijf: boolean}[]} C  stijf: de pool van een opamp (achterwaarts Euler)
+ * @property {{naam: string, a: string, b: string, bron: any}[]} V
+ * @property {{naam: string, a: string, b: string, c: string, d: string, w: number, stroom: boolean}[]} E  E (spanning) en G (stroom van a naar b)
+ * @property {{naam: string, a: string, b: string, u: string}[]} B  stroom van a door de bron naar b
+ * @property {{naam: string, a: string, b: string, stuur: string, ron: number, roff: number, vt: number}[]} SW
+ * @property {Record<string, string>} richtlijnen  uit `* @naam waarde`
+ * @property {Map<string, any>} apparaten  per onderdeel (naam in kleine letters) hoe zijn stroom te vinden is
+ */
+
+/**
+ * @param {string} tekst de netlijst
+ * @returns {Onderdelen}
+ */
+export function leesNetlijst(tekst) {
+  /** @type {Onderdelen} */
+  const o = { R: [], C: [], V: [], E: [], B: [], SW: [], richtlijnen: {}, apparaten: new Map() };
+  for (const m of tekst.matchAll(/^\*\s*@(\w+)\s+(\S+)/gm)) o.richtlijnen[m[1]] = m[2];
+
+  // Regels: de titel eraf, vervolgregels (+) aan elkaar, commentaar weg.
+  const regels = [];
+  for (const ruw of tekst.split(/\r?\n/).slice(1)) {
+    const r = ruw.replace(/\s;.*$/, "").trim();
+    if (!r || r[0] === "*" || r[0] === ";") continue;
+    if (r[0] === "+" && regels.length) regels[regels.length - 1] += " " + r.slice(1).trim();
+    else regels.push(r);
+  }
+
+  /** @type {Map<string, {soort: string, p: Record<string, number>}>} */
+  const modellen = new Map();
+  /** @type {Map<string, {pinnen: string[], regels: string[]}>} */
+  const subckts = new Map();
+  const kaarten = [];
+  let rshunt = 0;
+  /** @type {{pinnen: string[], regels: string[]}[]} */
+  const stapel = [];
+  for (const r of regels) {
+    if (r[0] !== ".") { (stapel.length ? stapel[stapel.length - 1].regels : kaarten).push(r); continue; }
+    const kop = r.split(/\s+/);
+    const wat = kop[0].toLowerCase();
+    if (wat === ".subckt") {
+      const s = { pinnen: kop.slice(2), regels: [] };
+      subckts.set(kop[1].toUpperCase(), s);
+      stapel.push(s);
+    } else if (wat === ".ends") stapel.pop();
+    else if (wat === ".model") {
+      const m = /^\.model\s+(\S+)\s+(\w+)\s*(?:\((.*)\))?/i.exec(r);
+      if (m) modellen.set(m[1].toUpperCase(), { soort: m[2].toUpperCase(), p: params(m[3]) });
+    } else if (wat === ".options" || wat === ".option") {
+      const m = /\brshunt\s*=\s*([-+.\w]+)/i.exec(r);
+      if (m) rshunt = getal(m[1]);
+    } else if (wat === ".include" || wat === ".lib") {
+      throw new NietAfleidbaar("", `een bibliotheek van buiten (${r}) kan het toestandsmodel niet lezen`);
+    }
+    // .tran, .save, .end en dergelijke horen bij de andere motor.
+  }
+
+  const model = (naam, modelnaam, soorten) => {
+    const m = modellen.get(String(modelnaam).toUpperCase());
+    if (!m) throw new NietAfleidbaar(naam, `het model ${modelnaam} staat niet in de netlijst`);
+    if (!soorten.includes(m.soort)) throw new NietAfleidbaar(naam, `het model ${modelnaam} is een ${m.soort}; dat kent het toestandsmodel hier niet`);
+    return m;
+  };
+
+  /**
+   * @param {string} r de kaart
+   * @param {(knoop: string) => string} kn hernoemt een knoop (binnen een subcircuit)
+   * @param {string} achter achtervoegsel voor namen binnen een subcircuit
+   * @param {number} diepte
+   */
+  const kaart = (r, kn, achter, diepte) => {
+    const sp = r.indexOf(" ");
+    const naam = (sp < 0 ? r : r.slice(0, sp)) + achter;
+    const rest = sp < 0 ? "" : r.slice(sp + 1).trim();
+    const d = rest.split(/\s+/);
+    const eis = (n) => { if (d.length !== n) throw new NietAfleidbaar(naam, `onverwachte vorm: ${r}`); };
+    const k = naam[0].toUpperCase();
+    if (k === "R") { eis(3); o.R.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]) }); o.apparaten.set(naam.toLowerCase(), { soort: "R", ...o.R[o.R.length - 1] }); }
+    else if (k === "C") { eis(3); o.C.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]), stijf: false }); }
+    else if (k === "V") o.V.push({ naam, a: kn(d[0]), b: kn(d[1]), bron: leesBron(naam, d.slice(2).join(" ")) });
+    else if (k === "E" || k === "G") { eis(5); o.E.push({ naam, a: kn(d[0]), b: kn(d[1]), c: kn(d[2]), d: kn(d[3]), w: getal(d[4]), stroom: k === "G" }); }
+    else if (k === "S") {
+      eis(5);
+      if (kn(d[3]) !== "0") throw new NietAfleidbaar(naam, "de stuuringang van een schakelaar moet tegen aarde staan");
+      const m = model(naam, d[4], ["SW"]).p;
+      o.SW.push({ naam, a: kn(d[0]), b: kn(d[1]), stuur: kn(d[2]), ron: m.ron ?? 1, roff: m.roff ?? 1e12, vt: m.vt ?? 0 });
+    } else if (k === "B") {
+      const m = /^(\S+)\s+(\S+)\s+I\s*=\s*(.+)$/i.exec(rest);
+      if (!m) throw new NietAfleidbaar(naam, "van een B-bron kent het toestandsmodel alleen de stroomvorm (I=...)");
+      const u = m[3].replace(/\bV\(\s*([^,()\s]+)\s*(?:,\s*([^,()\s]+)\s*)?\)/gi, (_, a, b) => (b === undefined ? `V(${kn(a)})` : `V(${kn(a)},${kn(b)})`));
+      o.B.push({ naam, a: kn(m[1]), b: kn(m[2]), u });
+    } else if (k === "D") {
+      eis(3);
+      const m = model(naam, d[2], ["D"]).p;
+      let a = kn(d[0]);
+      const kat = kn(d[1]);
+      if ((m.rs ?? 0) > 0) { o.R.push({ naam: naam + "_rs", a, b: naam + "_i", w: m.rs }); a = naam + "_i"; }
+      const nvt = (m.n ?? 1) * VT;
+      let u = `${m.is ?? 1e-14}*(exp(V(${a},${kat})/${nvt})-1)`;
+      // Doorslag: -IBV bij V = -BV, exponentieel daaronder (zoals ngspice).
+      if (m.bv !== undefined) u += `-${m.ibv ?? 1e-3}*exp((0.0-V(${a},${kat})-${m.bv})/${nvt})`;
+      o.B.push({ naam, a, b: kat, u });
+      o.apparaten.set(naam.toLowerCase(), { soort: "D", naam });
+    } else if (k === "Q") {
+      eis(4);
+      const mm = model(naam, d[3], ["NPN", "PNP"]);
+      const [c, b, e] = [kn(d[0]), kn(d[1]), kn(d[2])];
+      const is = mm.p.is ?? 1e-16, bf = mm.p.bf ?? 100, br = mm.p.br ?? 1;
+      o.apparaten.set(naam.toLowerCase(), { soort: "Q", naam, pnp: mm.soort === "PNP" });
+      if (mm.soort === "NPN") {
+        o.B.push({ naam: naam + "_ce", a: c, b: e, u: `${is}*(exp(V(${b},${e})/${VT})-exp(V(${b},${c})/${VT}))` });
+        o.B.push({ naam: naam + "_be", a: b, b: e, u: `${is / bf}*(exp(V(${b},${e})/${VT})-1)` });
+        o.B.push({ naam: naam + "_bc", a: b, b: c, u: `${is / br}*(exp(V(${b},${c})/${VT})-1)` });
+      } else {
+        // PNP: dezelfde vergelijkingen met alle spanningen en stromen omgekeerd.
+        o.B.push({ naam: naam + "_ce", a: e, b: c, u: `${is}*(exp(V(${e},${b})/${VT})-exp(V(${c},${b})/${VT}))` });
+        o.B.push({ naam: naam + "_be", a: e, b, u: `${is / bf}*(exp(V(${e},${b})/${VT})-1)` });
+        o.B.push({ naam: naam + "_bc", a: c, b, u: `${is / br}*(exp(V(${c},${b})/${VT})-1)` });
+      }
+    } else if (k === "X") {
+      const sub = d[d.length - 1].toUpperCase();
+      const pinnen = d.slice(0, -1).map(kn);
+      if (sub === "TL07X") {
+        // De opamp van stem 1: eenpolig en lineair, met een harde klem op de uitgang van het model
+        // (richtlijn @klem). Een tanh binnen een lus met een versterking van 2e5 laat Newton heen en
+        // weer klappen tussen de twee verzadigingen; daarom staat hij hier vast uitgeschreven.
+        if (pinnen.length !== 3) throw new NietAfleidbaar(naam, "TL07X heeft drie pinnen");
+        const [p, n, uit] = pinnen, x = naam + "_x";
+        o.R.push({ naam: naam + "_rin", a: p, b: n, w: 1e12 });
+        o.R.push({ naam: naam + "_rp", a: x, b: "0", w: 2e8 });
+        o.C.push({ naam: naam + "_cp", a: x, b: "0", w: 53.05e-12, stijf: true });
+        o.E.push({ naam: "G" + naam, a: "0", b: x, c: p, d: n, w: 1e-3, stroom: true });
+        o.R.push({ naam: naam + "_ro", a: uit, b: "0", w: 50 });
+        o.E.push({ naam: "G" + naam + "_o", a: "0", b: uit, c: x, d: "0", w: 1 / 50, stroom: true });
+        return;
+      }
+      const s = subckts.get(sub);
+      if (!s) throw new NietAfleidbaar(naam, `het subcircuit ${d[d.length - 1]} staat niet in de netlijst`);
+      if (s.pinnen.length !== pinnen.length) throw new NietAfleidbaar(naam, `het subcircuit ${sub} heeft ${s.pinnen.length} pinnen, de aanroep ${pinnen.length}`);
+      if (diepte > 8) throw new NietAfleidbaar(naam, "subcircuits te diep genest");
+      const op = new Map(s.pinnen.map((pin, i) => [pin, pinnen[i]]));
+      const binnen = (knoop) => (knoop === "0" ? "0" : op.get(knoop) ?? `${naam}.${knoop}`);
+      for (const rr of s.regels) kaart(rr, binnen, "." + naam, diepte + 1);
+    } else {
+      const wat = { L: "een spoel", I: "een stroombron", M: "een MOSFET", J: "een JFET" }[k] || `een onderdeel van soort ${k}`;
+      throw new NietAfleidbaar(naam, `${wat} kent het toestandsmodel nog niet`);
+    }
+  };
+  for (const r of kaarten) kaart(r, (x) => x, "", 0);
+
+  if (rshunt > 0) {
+    // Zoals ngspice: een lek op elke knoop, zodat een open ingang niet zweeft. Ook op een knoop
+    // die alleen een stuuringang is (de + van een opamp waar niets aan hangt).
+    const knopen = new Set();
+    for (const lijst of [o.R, o.C, o.V, o.B, o.E, o.SW]) for (const e of lijst) { knopen.add(e.a); knopen.add(e.b); }
+    for (const e of o.E) { knopen.add(e.c); knopen.add(e.d); }
+    for (const e of o.SW) knopen.add(e.stuur);
+    for (const e of o.B) for (const m of e.u.matchAll(/\bV\(([^,()]+)(?:,([^,()]+))?\)/g)) { knopen.add(m[1]); if (m[2]) knopen.add(m[2]); }
+    knopen.delete("0");
+    for (const x of [...knopen].sort()) o.R.push({ naam: "Rshunt_" + x, a: x, b: "0", w: rshunt });
+  }
+  return o;
+}

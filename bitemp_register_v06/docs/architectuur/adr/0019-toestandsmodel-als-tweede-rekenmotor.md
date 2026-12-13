@@ -87,6 +87,9 @@ Voorgesteld, nog niet besloten:
   rondes. Genoeg voor een knipperlicht, niet voor een flank die ertoe doet.
 - Als WASM in een AudioWorklet (Chromium, desktop) kost stem 1 één tot vijf procent van een blok,
   ook met 4× overbemonsteren.
+- De afleiding bestaat ook in JavaScript, als module van de Studio zonder afhankelijkheden
+  (`schakeling/simulatie/toestandsmodel/`, 13-12): dezelfde tussenvorm als de proef, de kern als
+  gegenereerd JavaScript 1,4 tot 1,7 keer trager dan C++, en draaiend in een AudioWorklet.
 - Het model begint met inslingeren in plaats van in het werkpunt. Bij een schakeling die zelf
   oscilleert verschilt het begin daardoor van ngspice; de eindtoestand niet.
 

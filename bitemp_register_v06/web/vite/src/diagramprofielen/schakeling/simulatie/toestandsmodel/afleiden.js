@@ -1,0 +1,239 @@
+/**
+ * Netlijst → tussenvorm van het toestandsmodel (ADR-0019).
+ *
+ * Methode: knooppuntanalyse (MNA) op een vaste stap. De matrix wordt één keer opgelost, en alleen
+ * de rijen blijven die per monster nodig zijn: de spanningen over de condensatoren (de
+ * toestanden), de stuurspanningen van de niet-lineaire bronnen en de uitgangen. Per monster rest
+ * een stelsel zo groot als het aantal niet-lineaire stromen.
+ *
+ * Integratie: de trapeziumregel voor gewone condensatoren, achterwaarts Euler voor de pool van een
+ * opamp (ver boven de bemonstering: het trapezium dempt zo'n stijve toestand niet en blijft dan
+ * rinkelen).
+ *
+ * Een schakelaar is een weerstand die aan of uit staat. Elke stand van de schakelaars krijgt een
+ * eigen stel matrices; de toestanden lopen over een wissel heen gewoon door.
+ *
+ * De uitkomst is een gewoon object (JSON): de tussenvorm. Daaruit maakt `schrijfJs` een kern voor
+ * de browser; `afleiden.py` (de proef) geeft op dezelfde netlijst dezelfde tussenvorm.
+ */
+import { leesNetlijst, NietAfleidbaar } from "./netlijst.js";
+import { leesUitdrukking, leidAfNaar, isNul, loopAf, stuurVan } from "./uitdrukking.js";
+
+/** Meer schakelaars geeft een tabel van meer dan 64 standen. */
+export const MAX_SCHAKELAARS = 6;
+
+/** Lost A·X = RHS op (RHS: lijst kolommen) met Gauss en rijverwisseling. Geeft de lijst kolommen. */
+export function losOp(A, RHS) {
+  const n = A.length, nr = RHS.length;
+  const M = A.map((rij, i) => { const r = new Float64Array(n + nr); r.set(rij); for (let c = 0; c < nr; c++) r[n + c] = RHS[c][i]; return r; });
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+    if (Math.abs(M[p][k]) < 1e-300) throw new NietAfleidbaar("", `de schakeling is niet oplosbaar (singuliere matrix bij onbekende ${k}): zweeft er een knoop, of staan er twee spanningsbronnen parallel?`);
+    [M[k], M[p]] = [M[p], M[k]];
+    const Mk = M[k], piv = Mk[k];
+    for (let i = k + 1; i < n; i++) {
+      const Mi = M[i], f = Mi[k] / piv;
+      if (f) for (let j = k; j < n + nr; j++) Mi[j] -= f * Mk[j];
+    }
+  }
+  const X = RHS.map(() => new Float64Array(n));
+  for (let c = 0; c < nr; c++) {
+    const Xc = X[c];
+    for (let i = n - 1; i >= 0; i--) {
+      let som = 0;
+      for (let j = i + 1; j < n; j++) som += M[i][j] * Xc[j];
+      Xc[i] = (M[i][n + c] - som) / M[i][i];
+    }
+  }
+  return X;
+}
+
+/**
+ * @typedef {object} Opties
+ * @property {number} fs bemonsteringsfrequentie in Hz (de matrices hangen ervan af)
+ * @property {string[]} [uitgangen] wat de kern per monster oplevert: een knoop (`N3`, de spanning), of een stroom in de
+ *   spelling van ngspice: `@dd1[id]` (diode), `@rr1[i]` (weerstand, van de eerste naar de tweede knoop),
+ *   `@qt1[ic]`, `[ib]`, `[ie]` (transistor, de stroom het pootje in). Standaard de richtlijn `@uitgang`
+ * @property {number|null} [klem] harde begrenzing van elke uitgang in volt (de voeding van een opamp); standaard de richtlijn `@klem`, anders geen
+ * @property {number} [inslingeren] seconden rekenen op de beginwaarden voor het eerste monster; standaard `@inslingeren`, anders 0,2
+ */
+
+/**
+ * @param {string} tekst de netlijst
+ * @param {Opties} opties
+ * @returns {object} de tussenvorm (zie README.md)
+ */
+export function leidAf(tekst, opties) {
+  const { R, C, V, E, B, SW, richtlijnen, apparaten } = leesNetlijst(tekst);
+  const fs = Number(opties?.fs);
+  if (!(fs > 0)) throw new Error("leidAf: de bemonsteringsfrequentie (fs) ontbreekt");
+  const uitgangen = opties.uitgangen ?? (richtlijnen.uitgang ? [richtlijnen.uitgang] : []);
+  if (!uitgangen.length) throw new Error("leidAf: geen uitgang opgegeven (optie uitgangen of richtlijn @uitgang)");
+  const klem = opties.klem !== undefined ? opties.klem : richtlijnen.klem !== undefined ? Number(richtlijnen.klem) : null;
+  const inslingeren = opties.inslingeren ?? (richtlijnen.inslingeren !== undefined ? Number(richtlijnen.inslingeren) : 0.2);
+  const T = 1 / fs;
+
+  /** @type {Map<string, number>} */
+  const knopen = new Map();
+  const kn = (naam) => {
+    if (naam === "0") return -1;
+    if (!knopen.has(naam)) knopen.set(naam, knopen.size);
+    return /** @type {number} */ (knopen.get(naam));
+  };
+  for (const lijst of [R, C, V, SW]) for (const e of lijst) { kn(e.a); kn(e.b); }
+  for (const e of E) { kn(e.a); kn(e.b); kn(e.c); kn(e.d); }
+  /** @type {[string, string][]} */
+  const stuur = [];
+  const stuurNr = (a, b) => {
+    const i = stuur.findIndex((s) => s[0] === a && s[1] === b);
+    return i >= 0 ? i : stuur.push([a, b]) - 1;
+  };
+  const bomen = B.map((e) => {
+    kn(e.a); kn(e.b);
+    try { return leesUitdrukking(e.u, stuurNr); } catch (fout) { throw new NietAfleidbaar(e.naam, /** @type {Error} */ (fout).message); }
+  });
+  for (const [a, b] of stuur) { kn(a); kn(b); }
+  // Uitgangen: de spanning op een knoop, of de stroom door een onderdeel.
+  const stroomNr = (naam) => B.findIndex((e) => e.naam === naam);
+  const uit = uitgangen.map((naam) => {
+    const m = /^@(.+)\[(\w+)\]$/.exec(naam);
+    if (!m) {
+      if (naam !== "0" && !knopen.has(naam)) throw new NietAfleidbaar("", `de uitgang ${naam} is geen knoop van de schakeling`);
+      return { naam, grootheid: "spanning", knoop: naam };
+    }
+    const a = apparaten.get(m[1].toLowerCase()), wat = m[2].toLowerCase();
+    if (a?.soort === "R" && wat === "i") return { naam, grootheid: "stroom", weerstand: a };
+    if (a?.soort === "D" && wat === "id") return { naam, grootheid: "stroom", termen: [[stroomNr(a.naam), 1]] };
+    if (a?.soort === "Q" && ["ic", "ib", "ie"].includes(wat)) {
+      const [ce, be, bc] = ["_ce", "_be", "_bc"].map((x) => stroomNr(a.naam + x)), s = a.pnp ? -1 : 1;
+      const termen = wat === "ic" ? [[ce, s], [bc, -s]] : wat === "ib" ? [[be, s], [bc, s]] : [[ce, -s], [be, -s]];
+      return { naam, grootheid: "stroom", termen };
+    }
+    throw new NietAfleidbaar(m[1], `de stroom ${naam} kan het toestandsmodel niet leveren (wel: @d…[id], @r…[i], @q…[ic|ib|ie])`);
+  });
+  if (SW.length > MAX_SCHAKELAARS) throw new NietAfleidbaar(SW[MAX_SCHAKELAARS].naam, `meer dan ${MAX_SCHAKELAARS} schakelaars: een tabel per stand wordt te groot`);
+
+  const nk = knopen.size;
+  const takken = [...V, ...E.filter((e) => !e.stroom)];
+  const n = nk + takken.length;
+  const nu = V.length, nc = C.length, m = B.length, nw = stuur.length, nin = nu + nc;
+
+  const bouw = (bits) => {
+    const A = Array.from({ length: n }, () => new Float64Array(n));
+    const g = (a, b, w) => {                       // geleiding w tussen a en b
+      if (a >= 0) A[a][a] += w;
+      if (b >= 0) A[b][b] += w;
+      if (a >= 0 && b >= 0) { A[a][b] -= w; A[b][a] -= w; }
+    };
+    for (const e of R) g(kn(e.a), kn(e.b), 1 / e.w);
+    SW.forEach((e, k) => g(kn(e.a), kn(e.b), 1 / (bits[k] ? e.ron : e.roff)));
+    for (const e of C) g(kn(e.a), kn(e.b), ((e.stijf ? 1 : 2) * e.w) / T);
+    for (const e of E) {
+      if (!e.stroom) continue;                     // stroom w·(Vc−Vd) van a door de bron naar b
+      const c = kn(e.c), d = kn(e.d);
+      for (const [rij, s] of [[kn(e.a), 1], [kn(e.b), -1]]) {
+        if (rij < 0) continue;
+        if (c >= 0) A[rij][c] += s * e.w;
+        if (d >= 0) A[rij][d] -= s * e.w;
+      }
+    }
+    const kolU = Array.from({ length: nu }, () => new Float64Array(n));
+    takken.forEach((e, t) => {
+      const rij = nk + t, a = kn(e.a), b = kn(e.b);
+      if (a >= 0) { A[a][rij] += 1; A[rij][a] += 1; }
+      if (b >= 0) { A[b][rij] -= 1; A[rij][b] -= 1; }
+      if (t < nu) kolU[t][rij] = 1;                // Va − Vb = u
+      else {
+        const c = kn(/** @type {any} */ (e).c), d = kn(/** @type {any} */ (e).d);
+        if (c >= 0) A[rij][c] -= /** @type {any} */ (e).w;
+        if (d >= 0) A[rij][d] += /** @type {any} */ (e).w;
+      }
+    });
+    const kolH = C.map((e) => {                    // condensator: stroom uit a = (2C/T)·vC − h
+      const k = new Float64Array(n);
+      if (kn(e.a) >= 0) k[kn(e.a)] += 1;
+      if (kn(e.b) >= 0) k[kn(e.b)] -= 1;
+      return k;
+    });
+    const kolI = B.map((e) => {                    // bron a→b: verlaat a, komt binnen in b
+      const k = new Float64Array(n);
+      if (kn(e.a) >= 0) k[kn(e.a)] -= 1;
+      if (kn(e.b) >= 0) k[kn(e.b)] += 1;
+      return k;
+    });
+    const S = losOp(A, [...kolU, ...kolH, ...kolI]);  // S[kolom][onbekende]
+    const rij = (a, b) => S.map((kol) => (a >= 0 ? kol[a] : 0) - (b >= 0 ? kol[b] : 0));
+    const deel = (rijen) => [rijen.map((r) => r.slice(0, nin)), rijen.map((r) => r.slice(nin))];
+    const [CL, CI] = deel(C.map((e) => rij(kn(e.a), kn(e.b))));
+    const [WL, WI] = deel(stuur.map(([a, b]) => rij(kn(a), kn(b))));
+    const [YL, YI] = deel(uit.map((u) => {
+      if (u.grootheid === "spanning") return rij(kn(u.knoop), -1);
+      if (u.weerstand) return rij(kn(u.weerstand.a), kn(u.weerstand.b)).map((x) => x / u.weerstand.w);
+      const r = new Array(nin + m).fill(0);
+      for (const [k, f] of u.termen) r[nin + k] += f;
+      return r;
+    }));
+    return { WL, WI, CL, CI, YL, YI };
+  };
+  const standen = [];
+  for (let c = 0; c < 1 << SW.length; c++) standen.push(bouw(SW.map((_, k) => (c >> k) & 1)));
+
+  const stromen = B.map((e, k) => {
+    /** @type {[number, any][]} */
+    const df = [];
+    for (let q = 0; q < nw; q++) {
+      let dq;
+      try { dq = leidAfNaar(bomen[k], q); } catch (fout) { throw new NietAfleidbaar(e.naam, /** @type {Error} */ (fout).message); }
+      if (!isNul(dq)) df.push([q, dq]);
+    }
+    return { naam: e.naam, f: bomen[k], df };
+  });
+
+  const model = {
+    soort: "toestandsmodel",
+    versie: 1,
+    fs,
+    inslingeren,
+    telling: { knopen: nk, onbekenden: n },
+    ingangen: V.map((e) => ({ naam: e.naam, knoop: e.a, tegen: e.b, bron: e.bron })),
+    toestanden: C.map((e) => ({ naam: e.naam, regel: e.stijf ? "euler" : "trapezium", ha: ((e.stijf ? 1 : 4) * e.w) / T, hb: e.stijf ? 0 : -1 })),
+    stuurspanningen: stuur,
+    stromen,
+    uitgangen: uit.map((u) => ({ naam: u.naam, grootheid: u.grootheid, klem: u.grootheid === "spanning" ? klem : null })),
+    schakelaars: SW.map((e) => {
+      const ingang = V.findIndex((v) => v.a === e.stuur && v.b === "0");
+      if (ingang < 0) throw new NietAfleidbaar(e.naam, `de stuuringang ${e.stuur} van de schakelaar hangt niet aan een spanningsbron`);
+      return { naam: e.naam, ingang, drempel: e.vt };
+    }),
+    standen,
+    oplosser: "stroom",
+  };
+  model.oplosser = kiesOplosser(model);
+  return JSON.parse(JSON.stringify(model, (_, v) => (ArrayBuffer.isView(v) ? Array.from(/** @type {any} */ (v)) : v)));
+}
+
+/**
+ * De koppeling van de stromen naar de stuurspanningen over alle standen heen (per plek de grootste
+ * waarde), en welke stuurspanningen daar niet van afhangen: die liggen per monster vast.
+ * @returns {{WI: number[][], grens: number, vast: boolean[]}}
+ */
+export function koppeling(model) {
+  const nw = model.stuurspanningen.length, m = model.stromen.length;
+  const WI = Array.from({ length: nw }, (_, q) => Array.from({ length: m }, (_, k) =>
+    model.standen.reduce((beste, st) => (Math.abs(st.WI[q][k]) > Math.abs(beste) ? st.WI[q][k] : beste), model.standen[0].WI[q][k])));
+  const grens = 1e-13 * Math.max(0, ...WI.flat().map(Math.abs));
+  return { WI, grens, vast: WI.map((rij) => rij.every((x) => Math.abs(x) <= grens)) };
+}
+
+/**
+ * Newton in de stromen (snel; goed voor tanh) of in de junctiespanningen (nodig voor een exponent
+ * die van de oplossing afhangt: diode, transistor). Een exponent van een stuurspanning die per
+ * monster vastligt (de toonhoogte van een OTA-cel) telt niet mee.
+ */
+function kiesOplosser(model) {
+  const { vast } = koppeling(model);
+  let spanning = false;
+  for (const s of model.stromen) loopAf(s.f, (x) => { if (x.t === "exp" && stuurVan(x.a).some((q) => !vast[q])) spanning = true; });
+  return spanning ? "spanning" : "stroom";
+}
