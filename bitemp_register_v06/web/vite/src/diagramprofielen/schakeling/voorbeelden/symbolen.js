@@ -242,6 +242,13 @@ SYMBOLEN.ne555 = icSymbool("ic", {
   breedte: 10,
 });
 
+// De SSI2140 (VCF, SSOP-20): pootje 1 linksboven, in de volgorde van de behuizing.
+SYMBOLEN.ssi2140 = icSymbool("ic", {
+  links: [["OUT2", "1"], ["CAP2", "2"], ["IN2", "3"], ["OUT1", "4"], ["CAP1", "5"], ["IN1", "6"], ["EXPO", "7"], ["TEMPCO", "8"], ["QVCAOUT", "9"], ["GND", "10"]],
+  rechts: [["V+", "20"], ["IN3", "19"], ["CAP3", "18"], ["OUT3", "17"], ["IN4", "16"], ["CAP4", "15"], ["OUT4", "14"], ["QVCAIN", "13"], ["QCTRL", "12"], ["V-", "11"]],
+  breedte: 12,
+});
+
 SYMBOLEN.attiny85 = icSymbool("ic", {
   links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
   rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],

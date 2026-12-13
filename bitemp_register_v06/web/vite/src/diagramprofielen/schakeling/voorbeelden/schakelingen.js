@@ -9,6 +9,7 @@
  */
 import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij } from "./bouw.js";
 import { blokSymbool } from "./symbolen.js";
+import { SSI2140_MODEL } from "./ssi2140.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
 export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers"];
@@ -461,8 +462,102 @@ function bouwBuizenversterker() {
   return { ...hoofd, binnen: delen.map((d) => d.diagram) };
 }
 
+/**
+ * Een filterstem met de SSI2140: vier polen in cascade met resonantie (datasheet fig. 3), zoals
+ * stem 1 van de VCF8-kern van MusicBrain, zonder de polenmenging (de 4051) en de buffers. Twee
+ * potmeters sturen afsnijfrequentie en resonantie. De chip heeft een onderdeeldefinitie met het
+ * gedragsmodel uit de datasheet (`ssi2140.js`), zodat beide rekenmotoren hem kennen.
+ * De stem staat in labels, zoals in KiCad: een net met dezelfde naam is één knoop.
+ */
+function bouwVcfStem() {
+  const id = "vcf-ssi2140";
+  const pre = `vb:${id}`;
+  /** Eén pool: Rin van de vorige trap, Rfb van de eigen uitgang terug, Rg naar aarde, C de integrator. */
+  const pool = (k, gx, gy, van) => ({
+    onderdelen: [
+      [`R10${k}`, "weerstand", "15k", gx, gy],
+      [`R10${k + 4}`, "weerstand", "15k", gx, gy + 4],
+      [`R1${String(k + 8).padStart(2, "0")}`, "weerstand", "200", gx + 9, gy + 5, { rot: 90 }],
+      [`C10${k}`, "condensator", "1n", gx + 13, gy + 5, { rot: 90 }],
+    ],
+    netten: [
+      { naam: van, voorkomen: { op: [gx - 5, gy], aan: [`R10${k}.1`, ...(van === "AIN" ? ["IN.1"] : [])] } },
+      { naam: `IN${k}`, voorkomen: { op: [gx + 6, gy], aan: [`R10${k}.2`, [`R10${k + 4}.2`, [gx + 6, gy + 4]], `R1${String(k + 8).padStart(2, "0")}.1`] } },
+      { naam: `OUT${k}`, voorkomen: { op: [gx - 5, gy + 4], aan: [`R10${k + 4}.1`] } },
+      { naam: `CAP${k}`, voorkomen: { op: [gx + 13, gy + 1], aan: [`C10${k}.1`] } },
+    ],
+    aarde: [`R1${String(k + 8).padStart(2, "0")}.2`, `C10${k}.2`],
+  });
+  const polen = [pool(1, 12, 8, "AIN"), pool(2, 12, 22, "OUT1"), pool(3, 74, 8, "OUT2"), pool(4, 74, 22, "OUT3")];
+  // De chip; zijn pootjes krijgen elk een label (links op x 37, rechts op x 63).
+  const LINKS = ["OUT2", "CAP2", "IN2", "OUT1", "CAP1", "IN1", "EXPO", null, "IN1", null];
+  const RECHTS = [null, "IN3", "CAP3", "OUT3", "IN4", "CAP4", "OUT4", "QVCAIN", "QCTRL", null];
+  const PIN_L = ["OUT2", "CAP2", "IN2", "OUT1", "CAP1", "IN1", "EXPO", "TEMPCO", "QVCAOUT", "GND"];
+  const PIN_R = ["V+", "IN3", "CAP3", "OUT3", "IN4", "CAP4", "OUT4", "QVCAIN", "QCTRL", "V-"];
+  /** @type {Map<string, {op: number[], aan: any[]}[]>} */
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push({ op, aan });
+  };
+  LINKS.forEach((n, i) => n && label(n, [37, 17 + 2 * i], `U1.${PIN_L[i]}`));
+  RECHTS.forEach((n, i) => n && label(n, [63, 17 + 2 * i], `U1.${PIN_R[i]}`));
+  for (const p of polen) for (const n of p.netten) label(n.naam, n.voorkomen.op, ...n.voorkomen.aan);
+  // Afsnijfrequentie: P1 tussen 15k naar +12 V en 15k naar -12 V (loper -3 tot +3 V),
+  // via de deler 54,9k / 1k op EXPO (±54 mV): een octaaf per 18 mV, drie octaven elke kant op.
+  label("EXPO", [33, 40], "R113.2", "R114.1");
+  // Resonantie: P2 (gespiegeld: rechtsom is meer) tussen 10k naar +12 V en aarde, via 13k op
+  // Q CTRL: 0 tot ongeveer 330 µA; boven ongeveer 220 µA oscilleert het filter zelf.
+  label("QCTRL", [62, 44], "R116.2");
+  // De Q-VCA krijgt de ingang via 16,2k / 1k; zijn uitgang ligt op IN1 (pootje 9).
+  label("AIN", [66, 40], "R117.1");
+  label("QVCAIN", [78, 40], "R117.2", "R118.1");
+  label("OUT4", [92, 31], "UIT.1");
+  const spec = {
+    id,
+    naam: "Spanningsgestuurd filter met de SSI2140",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Vier polen laagdoorlaat (24 dB per octaaf) met resonantie, zoals stem 1 van de VCF8-kern van MusicBrain (datasheet fig. 3, zonder de polenmenging). P1 zet de afsnijfrequentie, P2 de resonantie; voorbij ongeveer driekwart van P2 oscilleert het filter zelf. Zet een toon op AIN en luister naar OUT4. Het model van de SSI2140 is uit de datasheet geschreven, niet van de fabrikant.",
+    onderdelen: [
+      ["IN", "aansluiting", "", 3, 8],
+      ["UIT", "aansluiting", "", 96, 31, { rot: 180 }],
+      ["U1", "ssi2140", "SSI2140", 50, 26, { nc: ["TEMPCO"] }],
+      ...polen.flatMap((p) => p.onderdelen),
+      ["R119", "weerstand", "15k", 8, 46],
+      ["P1", "potmeter", "10k", 17, 46],
+      ["R120", "weerstand", "15k", 26, 46],
+      ["R113", "weerstand", "54.9k", 24, 40],
+      ["R114", "weerstand", "1k", 33, 44, { rot: 90 }],
+      ["R121", "weerstand", "10k", 40, 50],
+      ["P2", "potmeter", "10k", 49, 50, { spiegel: true }],
+      ["R116", "weerstand", "13k", 56, 44],
+      ["R117", "weerstand", "16.2k", 72, 40],
+      ["R118", "weerstand", "1k", 78, 44, { rot: 90 }],
+    ],
+    netten: [
+      ...[...labels].map(([naam, voorkomens]) => ({ naam, soort: "net", voorkomens })),
+      net("", [12, 46], "R119.2", "P1.1"),
+      net("", [21, 46], "P1.2", "R120.1"),
+      net("", [17, 40], "P1.loper", "R113.1"),
+      net("", [44, 50], "R121.2", "P2.2"),
+      net("", [49, 44], "P2.loper", "R116.1"),
+      voeding("+12V", "U1.V+", "R119.1", "R121.1"),
+      voeding("-12V", "U1.V-", "R120.2"),
+      aarde("U1.GND", "R114.2", "P2.1", "R118.2", ...polen.flatMap((p) => p.aarde)),
+    ],
+    notities: [[32, 2, 36, "SSI2140: vier polen met resonantie. P1 = afsnijfrequentie, P2 = resonantie."]],
+  };
+  const v = bouwSchakeling(spec);
+  // De definitie van de chip, met het gedragsmodel: zo vindt de vertaler (spice.js) het subcircuit.
+  const def = `${pre}:def:SSI2140`;
+  v.elements[def] = { id: def, naam: "SSI2140", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "Spanningsgestuurd filter, vier cellen en een Q-VCA (Sound Semiconductor). Gedragsmodel uit de datasheet.", sim: { device: "SUBCKT", name: "SSI2140" }, simModel: SSI2140_MODEL } };
+  v.elements[`${pre}:U1`].data.definitie = def;
+  return v;
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
-export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
+export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(), bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
 export function voorbeeldModel() {

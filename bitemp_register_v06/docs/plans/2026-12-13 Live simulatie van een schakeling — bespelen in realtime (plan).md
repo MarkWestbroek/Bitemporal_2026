@@ -503,6 +503,25 @@ drempel. De eerdere proef met stem 1 gebruikte een met de hand omgeschreven netl
 Ligt bij Mark, net als de vraag of stem 1 als voorbeeld in de (openbare) repo en in project
 Schematics mag.
 
+### 8.10 Stem 1 live in de Studio, en als voorbeeld (SIMSCH, 13-12)
+
+- **Stem 1 van de VCF8 live in de Studio** (na de uitbreiding van de afleiding door CC-SPICE):
+  het KiCad-blad voice1 met de SSI2140-definitie en haar bibliotheekmodel, 39 onderdelen, niets
+  overgeslagen. Van Simuleer tot een lopende run 130–150 ms; werkpunt gevonden; 0 monsters zonder
+  oplossing; met een zaagtand op AINB1 en luisteren naar MOUT1 loopt de klok 0,997 × de muurklok
+  (Chromium zonder venster, geen geluidskaart). Getoetst met een tijdelijk script buiten de repo
+  (het schema staat bij MusicBrain).
+- **Als voorbeeld** (Mark: "maak jij het maar"): *Spanningsgestuurd filter met de SSI2140*
+  (`vcf-ssi2140`) onder *Opampschakelingen*: de vier polen met resonantie van stem 1, zonder de
+  4051 en de buffers, met P1 voor de afsnijfrequentie en P2 voor de resonantie. De chip krijgt
+  een onderdeeldefinitie met het model als `simModel` (`voorbeelden/ssi2140.js`).
+- **Gemeten** (live, 48 kHz): P1 van 52 Hz tot 1,76 kHz bij volle resonantie, zelfoscillatie
+  vanaf ongeveer de helft van P2, 26–31 × realtime in Node, 0 monsters zonder oplossing. Naast
+  ngspice (5 µs) bij P1 in het midden en P2 vol: 301,5 tegen 301,3 Hz, top 0,728 tegen 0,729 V
+  (`live.test.js`).
+- **Uit rust begint hij niet vanzelf.** Het werkpunt is een labiel evenwicht; ook ngspice blijft
+  daar zonder aanzet staan. Een toon op AIN (even) zet hem aan; een echte chip doet dat met ruis.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

@@ -84,3 +84,23 @@ test("live, vier keer overbemonsterd: naar buiten dezelfde frequentie en hetzelf
   assert.ok(leds.every((v) => Math.max(...na[v]) > 2e-3), "S1 dicht: beide leds branden om de beurt");
   assert.equal(live.teller().stappen, 700 * 240 * 4);
 });
+
+test("live: het SSI2140-filter oscilleert zelf bij volle resonantie, op de toon van ngspice (301 Hz)", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "vcf-ssi2140");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P1" ? 0.5 : 1 }]));
+  const n = simulatieNetlijst(v.elements, { duur: 1, stand });
+  // Uit rust (het werkpunt) begint hij niet vanzelf: een korte blokgolf op de ingang zet hem aan.
+  const live = maakLive(metInvoer(n.tekst, { knoop: "AIN", vorm: "blok", f: 50, ampl: 1 }), { knopen: ["OUT4"], stap: 1 / 48000 });
+  live.verder(2400);
+  live.wissel(n.tekst);
+  const o = live.verder(48000)["v(out4)"].slice(24000);
+  const op = [];
+  for (let i = 1; i < o.length; i++) if (o[i - 1] < 0 && o[i] >= 0) op.push(i);
+  const f = 48000 / ((op[op.length - 1] - op[0]) / (op.length - 1));
+  // ngspice (5 µs, 13-12-2026): 301,3 Hz en 0,729 V top.
+  assert.ok(Math.abs(f - 301.3) < 3, `toon ${f} Hz`);
+  assert.ok(Math.abs(Math.max(...o) - 0.729) < 0.02, `top ${Math.max(...o)} V`);
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});
