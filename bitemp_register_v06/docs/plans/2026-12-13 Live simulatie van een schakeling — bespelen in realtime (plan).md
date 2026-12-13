@@ -472,6 +472,37 @@ Live* in de zijbalk. Nauwkeurig blijft de standaard.
   bandbegrensd); geluid aan- en uitzetten tijdens een run (nu bij Simuleer); een geluidsuitgang
   die niet op 48 kHz kan (dan komt er een melding); andere browsers dan Chromium.
 
+### 8.9 Werkpunt en narekenen; stem 1 als test (13-12)
+
+**Werkpunt en *Live naast ngspice*** (CC-SPICE, op Marks woord; merge eb9d395e):
+
+- **Het werkpunt** (`kern.werkpunt()`): de live kern begint niet meer vanaf nul maar in het
+  werkpunt, zoals ngspice. `maakLive` begint ermee en geeft `werkpunt: boolean` terug; de
+  worklet krijgt die toestand mee via de eerste stap in de pagina. Verschil met ngspice: 1 µV
+  (multivibrator) tot 0,07 mV (versterkertrap). De multivibrator begint 25 ms eerder te
+  knipperen (een labiel evenwicht).
+- **Narekenen met ngspice** zit in het scherm (`narekenen.js`, *Vergelijk* in de zijbalk): de
+  live run wordt met dezelfde netlijsten en bedieningen door ngspice nagerekend en de lijn van
+  ngspice staat in de grafiek ernaast. Dat is stap 8, behalve het bewaren van de nagerekende
+  run. Gemeten op het knipperlicht met S1: 5 µV verschil vóór het bedienen, daarna dezelfde
+  zwaai (7,0 V) maar flanken die niet gelijk vallen; narekenen van 3 s kost ruim 4 s.
+
+**Stem 1 van de VCF8 als test** (Mark: "exotische test", SIMSCH). Langs de route van de Studio
+(KiCad-blad voice1 → `naarSpice`, de SSI2140 met het bibliotheekmodel `ssi2140.lib`, de 4051 uit
+`chipmodellen.js`; 39 onderdelen, niets overgeslagen) weigert de afleiding: het model van de
+SSI2140 heeft B-bronnen met `V=` (de stroom uit de exponentiële stuurwet, de uitgangsbuffers met
+een klem `min/max`, de Q-stroom met `I(Vq)`), en de 4051 is ook gemaakt van `V=`-bronnen met een
+drempel. De eerdere proef met stem 1 gebruikte een met de hand omgeschreven netlijst. Twee wegen:
+
+1. **De afleiding uitbreiden** (voorkeur van SIMSCH en CC-SPICE): een B met `V=` als extra
+   niet-lineaire onbekende, `I(Vx)` als lineaire rij, `min/max` als knik. Het risico zit in
+   Newton (een klem in een lus met grote versterking, de sprong van een drempel).
+2. **Een tweede, live-vriendelijk model** bij de definitie, als uitweg voor wat dan niet
+   convergeert.
+
+Ligt bij Mark, net als de vraag of stem 1 als voorbeeld in de (openbare) repo en in project
+Schematics mag.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
