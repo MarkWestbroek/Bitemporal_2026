@@ -187,6 +187,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   hergebruikt, dus tien runs op hetzelfde schema bewaren dat schema één keer. De recordvorm
   staat in `src/simulatie/runRecord.js` en is voor elke soort run gelijk; de aanroepen in
   `src/studio/simulatieOpslag.js`; de knop in `studio/activities/simulatieSchakelingBewaren.jsx`.
+  **Een run die doorloopt** (13-12, sinds de simulatie tijdens het afspelen bijrekent): de
+  gesimuleerde tijd is het eind van de uitkomst (`gerekendTot`), niet de lengte van het eerste
+  stuk. Elke vervolg-netlijst krijgt op haar tweede regel van wanneer tot wanneer ze gold; wie
+  narekent, rekent haar over dat interval (de `.tran`-duur erin is de stuklengte van toen). Een
+  narekening kan een fractie afwijken van de bewaarde golfvorm, omdat de Studio per stuk
+  herstartte. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*.
   Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, onderdeeldefinities uit een
   gebruikt project als modeldeel.
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
