@@ -125,6 +125,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     knoopspanningen van het vorige; `verschil` geeft per vector het grootste en het gemiddelde
     verschil. In het scherm: de knop *Vergelijk met ngspice* bij Live; ngspice staat dan gestippeld
     in de metergrafiek.
+  - Overbemonsteren (keuze *Fijner* bij Live): de kern rekent intern op vier keer 48 kHz en filtert
+    terug; nodig voor een filter dat hoog zingt. `liveOpzet` geeft de factor door aan de kern, in de
+    pagina en in de worklet (die alleen de knoop filtert waar je naar luistert).
   - De motor leest alleen ASCII: de netlijst gaat zonder streepjes en µ naar de worker.
   **Bedienen** (1.28.0): een schakelaar met twee pootjes en een potmeter staan in de zijbalk onder
   *Bediening* (een vinkje, een schuif); een schakelaar zet je ook om door erop te klikken in het

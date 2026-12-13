@@ -500,6 +500,37 @@ instellingen (zonder en met resonantie, zelfoscillatie, een andere afsnijfrequen
 en 5 V op de ingang tegen de klem). Newton convergeert overal in hooguit drie rondes: de vrees dat
 een klem in een lus hem zou laten klappen kwam niet uit. Rekentijd 6 tot 7 keer realtime in Node.
 
+**Vervolg 13-12: stem 1 sneller.** Van 7 naar 30 keer realtime (Node, 48 kHz), met dezelfde
+uitkomst tegenover ngspice. Het oplossen van het stelsel per Newton-ronde woog het zwaarst. Drie
+dingen: het vegen slaat nullen over (7 → 11 keer); de onbekenden staan in een volgorde die weinig
+nullen vult; en bronnen die lineair zijn met een factor die per monster vastligt (de acht
+schakelaars van de 4051) gaan uit Newton: de kern lost ze samen op als een lineair stelsel dat
+alleen bij een andere stand opnieuw berekend wordt (11 → 30 keer). Newton hield 9 van de 17
+onbekenden over. De oudere netlijsten rekenen onveranderd.
+
+**Vervolg 13-12: overbemonsteren.** De kern kan intern op een veelvoud van 48 kHz rekenen en
+filtert dan terug (optie `overbemonster`; in de Studio de keuze *Fijner* bij Live). Gemeten op de
+zelfoscillatie van stem 1 uit de Studio, tegenover ngspice: bij 4695 Hz zit 1× er 72 cent onder,
+4× nog 4 cent, 8× 1 cent; tot 1200 Hz maakt het niets uit. Dat is het terugslaan dat in de proef
+van 12-12 al bleek, nu met getallen in cent. Een vervormer van 5 kHz geeft op 1× een terugvouwende
+boventoon op 13 kHz; op 4× is die ruim twintig keer zwakker. Stem 1 op 4× kost in Chromium 330 µs
+per blok van 2667 µs (mediaan; p99 600 µs): het past, dankzij de versnelling hierboven.
+
+**Vervolg 13-12: de schakelmatrix, en een fout in de drempel.** Meer dan zes schakelaars gaf een
+tabel van te veel standen. Nu wordt elke schakelaar dan een lineaire bron (stroom = spanning ×
+geleiding, de geleiding uit de stuuringang), en lost de kern ze samen op. Het lineaire deel is
+daarvoor herschreven: de kern rekent de lineaire bronnen niet meer één voor één uit, maar vouwt
+ze in de matrices voor de uitgangen en de toestanden. Een matrix van 4×4 geeft precies het
+verwachte mengsel; 8×16 (128 schakelaars, de maat van de Matrix) rekent 17 keer realtime. Een
+kruispunt omzetten kost bij 128 schakelaars 1 tot 5 ms: dat is langer dan een audioblok en zou
+een tik geven.
+
+Onderweg bleek dat de afleiding kleine koppelingen wegliet tegen één drempel voor de hele
+schakeling. Naast een stroombron op een knoop van een gigaohm (de open uitgang van de 4051) viel
+zo de kleine versterking van een spanningsbron weg. De drempel geldt nu per bron. Stem 1 volgt
+ngspice daarmee binnen 0,1 tot 1,0 mV (was 0,7 tot 4,1 mV), en de zelfoscillatie staat op lage
+tonen precies gelijk (was 2 cent te hoog). De oudere netlijsten rekenen onveranderd.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling

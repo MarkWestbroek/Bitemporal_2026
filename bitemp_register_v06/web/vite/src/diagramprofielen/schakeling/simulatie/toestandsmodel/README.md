@@ -107,6 +107,13 @@ vast; een bron die alleen van zulke grootheden afhangt is dan ook bekend, en zo 
 Die keten rekent de kern één keer per monster uit, buiten Newton om: de frequentiestroom van een
 filterchip uit zijn stuurspanning, de adreslogica van een multiplexer.
 
+**Wat lineair is.** Een bron die recht evenredig is met een stuurgrootheid, met een factor die per
+monster vastligt (een schakelaar van een multiplexer: stroom = spanning × geleiding), hoeft niet
+in Newton. De kern lost die bronnen samen op als een lineair stelsel en verwerkt de uitkomst in de
+koppeling van de rest; dat stelsel rekent hij alleen opnieuw als een factor verandert (een andere
+stand), niet per monster. Verder slaat het vegen nullen over en staan de onbekenden in een
+volgorde die weinig nullen vult.
+
 ## De kern
 
 | Lid | Wat |
@@ -117,6 +124,7 @@ filterchip uit zijn stuurspanning, de adreslogica van een multiplexer.
 | `zet(naam, waarde)` | Een ingang vastzetten of (met `null`) teruggeven aan haar bron |
 | `werkpunt()` | Begint in het werkpunt (gelijkstroom, condensatoren open), zoals ngspice; `false` als het niet gevonden is |
 | `inslingeren(s)` | Rekenen op de beginwaarden; de klok blijft op nul |
+| `filterAlleen(lijst)` | Bij overbemonsteren: welke uitgangen door het filter gaan (`null` is alle) |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
 | `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²) |
@@ -149,6 +157,31 @@ verschil op 5,5 V, de basdrum 4 µV, de multivibrator 1 µV; daarna volgt de tra
 4 mV op een zwaai van 2,5 V, vanaf het eerste monster. De multivibrator staat in zijn werkpunt in
 een labiel evenwicht: het model begint 25 ms eerder te knipperen dan ngspice (52 tegen 77 ms),
 daarna lopen de flanken gelijk op. `inslingeren` blijft voor wie vanaf nul wil beginnen.
+
+**Overbemonsteren.** Op 48 kHz vervormt de trapeziumregel de frequentie-as: een filter dat hoog
+zingt klinkt te laag, en boventonen boven 24 kHz vouwen terug. Leid het model af op een veelvoud
+en geef dat veelvoud aan de kern mee:
+
+```js
+const kern = maakKern(leidAf(netlijst, { fs: 4 * 48000, uitgangen }), { overbemonster: 4 });
+kern.fs;                    // 48000: naar buiten blijft het de frequentie van de uitvoer
+kern.filterAlleen([0]);     // alleen de uitgang waar je naar luistert door het filter
+```
+
+`blok` rekent dan vier monsters per monster dat het afgeeft, met een laagdoorlaatfilter ertussen
+(een sinc met een Blackman-venster). Een gefilterde uitgang komt precies acht monsters later; een
+uitgang zonder filter krijgt het monster van zijn eigen tijdstip. Gemeten op de zelfoscillatie van
+stem 1, tegenover ngspice:
+
+| Toonhoogte (ngspice) | 1× | 4× | 8× |
+|---|---|---|---|
+| 307 Hz | 0 cent | 0 cent | 0 cent |
+| 1200 Hz | 0 cent | 0 cent | 0 cent |
+| 2374 Hz | −10 cent | −2 cent | −1 cent |
+| 4695 Hz | −72 cent | −4 cent | −1 cent |
+
+Een blok van 128 monsters van stem 1 kost in Chromium (Worker) 90 µs op 1× en 330 µs op 4×
+(mediaan; p99 145 en 600 µs) van de 2667 µs.
 
 ## Getoetst
 
@@ -183,23 +216,38 @@ bronnen, waarvan 14 vooraf en 17 in Newton. Tegenover ngspice (stap 1/384000 s) 
 
 | Instelling | Grootste verschil | Op een piek van |
 |---|---|---|
-| Sinus 220 Hz, 1 V, zonder resonantie | 1,4 mV | 0,69 V |
-| Afsnijfrequentie omhoog (VCUT −2 V) | 0,7 mV | 0,97 V |
-| Andere filterstand (MODE0 hoog) | 1,3 mV | 0,75 V |
-| Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 4,1 mV | 0,96 V |
-| 5 V op de ingang, tegen de klem van ±1 V | 2,5 mV | 0,99 V |
+| Sinus 220 Hz, 1 V, zonder resonantie | 0,09 mV | 0,69 V |
+| Afsnijfrequentie omhoog (VCUT −2 V) | 0,17 mV | 0,97 V |
+| Andere filterstand (MODE0 hoog) | 0,08 mV | 0,75 V |
+| Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 0,65 mV | 0,96 V |
+| 5 V op de ingang, tegen de klem van ±1 V | 1,0 mV | 0,99 V |
 
-Newton convergeert overal (hooguit drie rondes). De rekentijd is 6 tot 7 keer realtime in Node:
-genoeg voor het scherm en voor geluid, niet voor vier keer overbemonsteren. Ook de LM311 en de
+Newton convergeert overal (hooguit drie rondes). De rekentijd is 30 keer realtime in Node (eerst
+7 keer; de acht schakelaars van de 4051 zijn lineair en staan niet meer in Newton, dat van 17 naar
+9 onbekenden ging). Ook de LM311 en de
 spanningsreferentie uit `chipmodellen.js` zijn af te leiden; een LM311 met terugkoppeling
 (relaxatie-oscillator) oscilleert tussen de juiste drempels, waar ngspice zonder aanzet in het
 labiele werkpunt blijft staan.
+
+**Schakelmatrix.** Tot zes `S`-schakelaars krijgt elke stand een eigen stel matrices. Zijn het er
+meer, dan wordt elke schakelaar een lineaire bron en lost de kern ze samen op; de stand komt uit
+de stuuringangen. Een matrix van 4×4 geeft op elke uitgang precies het mengsel van de ingangen
+die erop staan (toets). Rekentijd in Node, met een OTA-cel achter één uitgang:
+
+| Matrix | Schakelaars | Rekentijd | Een kruispunt omzetten |
+|---|---|---|---|
+| 4×4 | 16 | 80× realtime | 0,3 ms |
+| 8×8 | 64 | 32× realtime | 1,6 ms |
+| 8×16 | 128 | 17× realtime | 1 tot 5 ms |
+
+Het omzetten kost een keer het opnieuw oplossen van het lineaire stelsel; bij 128 schakelaars is
+dat langer dan een audioblok (2,7 ms) en zou je het horen als een tik. Niet getoetst: een
+schakelmatrix tegenover ngspice, en het echte model van de matrixchip uit de Matrix.
 
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
 - Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
-- Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
+- Een kruispunt van een grote schakelmatrix omzetten zonder tik (het stelsel bijwerken in plaats van
+  opnieuw oplossen).
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
-- Een bibliotheekmodel sneller rekenen: de acht schakelaars van een 4051 staan alle in Newton, ook de
-  zeven die open zijn.

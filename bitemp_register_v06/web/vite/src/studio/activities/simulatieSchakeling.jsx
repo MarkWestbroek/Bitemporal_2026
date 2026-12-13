@@ -84,6 +84,11 @@ export const useSchakelingRun = create(() => ({
   live: null,
   /** Wil de gebruiker geluid bij Live? Geldt vanaf de volgende keer Simuleer. */
   geluid: false,
+  /**
+   * Overbemonsteren van de live motor: hij rekent intern op dit veelvoud van 48 kHz en filtert
+   * terug. Nodig voor een filter dat hoog zingt (op 1× klinkt de zelfoscillatie dan te laag).
+   */
+  overbemonster: 1,
   /** De knoop waar je naar luistert (null: de eerste meter). */
   /** @type {string|null} */
   luister: null,
@@ -231,6 +236,7 @@ const liveUitgangen = (n) => ({
   knopen: [...new Set([...Object.values(n.knoopVan), ...n.voedingen.map((v) => v.knoop)])].filter((k) => k && k !== "0"),
   stromen: n.zichtbaar.map((z) => z.bewaar),
   stap: n.stap,
+  overbemonster: useSchakelingRun.getState().overbemonster,
 });
 
 /**
@@ -261,7 +267,7 @@ async function startLive(n, begin, volgnr) {
     }
     liveMotor = motor;
     inHalen = false;
-    zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
+    zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, overbemonster: motor.overbemonster || 1, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
     motor.loop?.(true);
   } catch (e) {
     if (volgnr !== laatsteRun) return;
@@ -306,7 +312,7 @@ function hangAan(nieuw, nietGeconvergeerd) {
   const geluid = !!(/** @type {any} */ (liveMotor).loop);
   const vol = eind >= MAX_DOORLOPEND;
   if (vol) /** @type {any} */ (liveMotor).loop?.(false);
-  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: eind, live: { fs: liveMotor.fs, nietGeconvergeerd, geluid }, ...(geluid && s.speelt && !inHalen ? { t: eind } : {}), ...(vol && geluid ? { speelt: false } : {}) });
+  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: eind, live: { fs: liveMotor.fs, overbemonster: liveMotor.overbemonster || 1, nietGeconvergeerd, geluid }, ...(geluid && s.speelt && !inHalen ? { t: eind } : {}), ...(vol && geluid ? { speelt: false } : {}) });
 }
 
 /** De live motor in de pagina `punten` rasterpunten verder laten rekenen. */
@@ -749,7 +755,7 @@ const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
  * bij Live.
  */
 function GeluidBlok() {
-  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status })));
+  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status })));
   const knopen = run.meters.filter((m) => m.knoop !== "0");
   const knoopNaam = useKnoopNaam();
   const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
@@ -808,6 +814,13 @@ function GeluidBlok() {
       {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
       {run.motor === "live" && (
         <>
+          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title="De live motor rekent dan intern op een veelvoud van 48 kHz en filtert terug. Zonder klinkt een filter dat hoog zingt te laag (72 cent bij 4,7 kHz) en vouwen boventonen terug; met kost het evenveel keer zoveel rekentijd. Geldt vanaf de volgende keer Simuleer.">
+            <span style={{ minWidth: 52 }}>Fijner</span>
+            <select data-testid="simulatie-overbemonster" style={{ ...veld, flex: 1 }} value={run.overbemonster} onChange={(e) => zet({ overbemonster: Number(e.target.value) })}>
+              <option value={1}>48 kHz (1×)</option>
+              <option value={4}>4× overbemonsteren</option>
+            </select>
+          </label>
           <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="De kern rekent dan in een AudioWorklet en de gekozen knoop gaat naar de geluidsuitgang. Geldt vanaf de volgende keer Simuleer.">
             <input type="checkbox" data-testid="simulatie-geluid-aan" checked={run.geluid} onChange={(e) => zet({ geluid: e.target.checked })} />
             Geluid{run.geluid !== run.klinkt && run.status === "klaar" ? " (na Simuleer)" : ""}
@@ -1204,7 +1217,7 @@ function Status() {
       {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
       {run.status === "klaar" && run.live &&
-        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel)${run.live.geluid ? ", met geluid" : ""}.${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
+        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel${run.live.overbemonster > 1 ? `, ${run.live.overbemonster}× overbemonsterd` : ""})${run.live.geluid ? ", met geluid" : ""}.${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
       {run.status === "klaar" && !run.live &&
         `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${door}${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
     </p>

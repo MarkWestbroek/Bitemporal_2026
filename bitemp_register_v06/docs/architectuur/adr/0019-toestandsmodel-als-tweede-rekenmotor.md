@@ -92,8 +92,9 @@ Voorgesteld, nog niet besloten:
   gegenereerd JavaScript 1,4 tot 1,7 keer trager dan C++, en draaiend in een AudioWorklet.
 - De gedragsmodellen uit de bibliotheek rekenen mee zoals ze zijn (13-12): spanningsbronnen met een
   formule, klemmen, de stroom door een bron. Stem 1 van de VCF8 met het model van de SSI2140 en de
-  4051 volgt ngspice binnen 4 mV op 1 V, 6 tot 7 keer realtime; een tweede, live-vriendelijk model
-  per chip is daarmee niet nodig.
+  4051 volgt ngspice binnen 1 mV op 1 V, 30 keer realtime; een tweede, live-vriendelijk model per
+  chip is daarmee niet nodig. Op 48 kHz klinkt een filter dat hoog zingt te laag (72 cent bij
+  4,7 kHz); vier keer overbemonsteren brengt dat op 4 cent.
 - Het model kan in het werkpunt beginnen, zoals ngspice (13-12; getoetst op een versterkertrap, de
   basdrum en de multivibrator: 1 µV tot 0,07 mV verschil). Een schakeling in een labiel evenwicht
   (de multivibrator) komt daarna niet op hetzelfde moment in beweging als in ngspice.

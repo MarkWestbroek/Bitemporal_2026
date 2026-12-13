@@ -443,3 +443,144 @@ test("de ingebouwde chipmodellen van de Studio: 4051, LM311 en een spanningsrefe
   const ref = (vin) => { const k = maakKern(leidAf(["ref", chip("ADR425").tekst, `Vin vin 0 DC ${vin}`, "XU1 vin 0 uit VREF_5", "Rl uit 0 10k", ""].join("\n"), { fs: FS, uitgangen: ["uit"] })); k.blok(4, new Float64Array(4)); return k.y[0]; };
   assert.ok(Math.abs(ref(9) - 5) < 1e-3 && Math.abs(ref(3) - 2.5) < 1e-3, `${ref(9)} en ${ref(3)}`);
 });
+
+test("lineaire bronnen buiten Newton: een OTA-cel achter een 4051, gelijk aan alles in Newton, ook na een andere stand", () => {
+  const net = ["muxota", chipmodelVoor({ elementType: "ic", data: { waarde: "74HC4051" } }).tekst,
+    "V1 in 0 SIN(0 0.3 400)", "V2 in2 0 SIN(0 0.3 900)", "Vs0 s0 0 DC 0", "Vdd vdd 0 DC 3.3",
+    "R0 in y0 10k", "R1 in2 y1 10k", "Rz z 0 100k",
+    "XU1 y0 y1 n2 n3 n4 n5 n6 n7 z s0 0 0 0 0 0 vdd MUX4051",
+    "B1 0 uit I=1e-4*tanh((V(z)-V(uit))/0.052)", "C1 uit 0 10n", ""].join("\n");
+  const model = leidAf(net, { fs: FS, uitgangen: ["uit", "z"] });
+  const snel = maakKern(model), alles = maakKern(model, { zonderLineair: true });
+  const a = [new Float64Array(2400), new Float64Array(2400)], b = [new Float64Array(2400), new Float64Array(2400)];
+  for (const [k, rijen] of [[snel, a], [alles, b]]) {
+    assert.equal(k.werkpunt(), true);
+    k.blok(1200, rijen);
+    k.zet("Vs0", 3.3);                                // kanaal 1: de andere toon
+    k.blok(1200, rijen, 1200);
+    assert.equal(k.teller.nietGeconvergeerd, 0);
+  }
+  assert.ok(hoogste(a[0].subarray(0, 1200)) > 0.1 && hoogste(a[0].subarray(1200)) > 0.05);
+  assert.ok(grootsteVerschil(a[0], b[0]) < 1e-9 && grootsteVerschil(a[1], b[1]) < 1e-9, `verschil ${grootsteVerschil(a[0], b[0])} en ${grootsteVerschil(a[1], b[1])}`);
+  // Het stelsel van Newton is kleiner: alleen de cel, niet de acht schakelaars.
+  assert.ok(snel.teller.rondes > 0);
+});
+
+// ── Overbemonsteren ──
+
+/** De sterkte van één frequentie in een rij (Goertzel), als amplitude. */
+function sterkteOp(rij, f, fs) {
+  let re = 0, im = 0;
+  for (let n = 0; n < rij.length; n++) { const a = 2 * Math.PI * f * n / fs; re += rij[n] * Math.cos(a); im -= rij[n] * Math.sin(a); }
+  return 2 * Math.hypot(re, im) / rij.length;
+}
+
+test("overbemonsteren: de kern geeft dezelfde frequentie af, acht monsters later, en een lage toon komt er ongeschonden door", () => {
+  const net = "rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n";
+  const een = maakKern(leidAf(net, { fs: FS, uitgangen: ["uit", "in"] }));
+  const vier = maakKern(leidAf(net, { fs: 4 * FS, uitgangen: ["uit", "in"] }), { overbemonster: 4 });
+  assert.equal(vier.fs, FS);
+  assert.equal(vier.fsIntern, 4 * FS);
+  const N = 4800, a = [new Float64Array(N), new Float64Array(N)], b = [new Float64Array(N), new Float64Array(N)];
+  een.blok(N, a); vier.blok(N, b);
+  assert.equal(vier.monster, N);
+  // De ingang (een sinus van 1 kHz) komt acht monsters later, op 1e-4 na gelijk.
+  let d = 0;
+  for (let n = 100; n < N; n++) d = Math.max(d, Math.abs(b[1][n] - Math.sin(2 * Math.PI * 1000 * (n - 8) / FS)));
+  assert.ok(d < 1e-4, `ingang na het filter: ${d}`);
+  // De uitgang van het filter: dezelfde sterkte als zonder overbemonsteren (het trapezium vervormt de frequentie-as iets minder).
+  const s1 = sterkteOp(a[0].subarray(2400), 1000, FS), s4 = sterkteOp(b[0].subarray(2400), 1000, FS);
+  assert.ok(Math.abs(s4 / s1 - 1) < 2e-3, `sterkte ${s1} en ${s4}`);
+  // Zonder filter krijgt een uitgang het monster van zijn eigen tijdstip: geen vertraging.
+  vier.filterAlleen([0]);
+  vier.blok(480, b);
+  const nu = vier.monster - 1;
+  assert.ok(Math.abs(b[1][479] - Math.sin(2 * Math.PI * 1000 * nu / FS)) < 1e-9);
+});
+
+test("overbemonsteren: boventonen van een vervormer vouwen niet meer terug", () => {
+  // Een sinus van 5 kHz door een tanh: de zevende boventoon (35 kHz) vouwt op 48 kHz terug naar 13 kHz.
+  const net = "vervormer\nV1 in 0 SIN(0 1 5k)\nB1 0 uit I=1e-3*tanh(8*V(in))\nR1 uit 0 1k\n";
+  const N = 9600;
+  const meet = (os) => {
+    const k = maakKern(leidAf(net, { fs: os * FS, uitgangen: ["uit"] }), { overbemonster: os });
+    const y = new Float64Array(N + 480);
+    k.blok(N + 480, y);
+    const r = y.subarray(480);
+    return { grond: sterkteOp(r, 5000, FS), vouw: sterkteOp(r, 13000, FS) };
+  };
+  const een = meet(1), vier = meet(4), acht = meet(8);
+  assert.ok(Math.abs(vier.grond / een.grond - 1) < 0.01);
+  assert.ok(een.vouw > 0.05 * een.grond, `zonder overbemonsteren: ${een.vouw} naast ${een.grond}`);
+  assert.ok(vier.vouw < een.vouw / 20, `vier keer: ${vier.vouw} tegen ${een.vouw}`);
+  assert.ok(acht.vouw < een.vouw / 100, `acht keer: ${acht.vouw} tegen ${een.vouw}`);
+});
+
+test("overbemonsteren: de toestand (met het filter) gaat mee bij bewaren en bij overnemen", () => {
+  const net = (r) => `rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit ${r}\nC1 uit 0 100n\n`;
+  const maak = (r) => maakKern(leidAf(net(r), { fs: 4 * FS, uitgangen: ["uit"] }), { overbemonster: 4 });
+  const a = maak("1k"), b = maak("1k"), c = maak("2k");
+  const weg = new Float64Array(1000), ya = new Float64Array(500), yb = new Float64Array(500), yc = new Float64Array(500);
+  a.blok(1000, weg);
+  const s = JSON.parse(JSON.stringify(a.toestand()));
+  a.blok(500, ya);
+  b.zetToestand(s); b.blok(500, yb);
+  assert.equal(grootsteVerschil(ya, yb), 0);
+  assert.deepEqual(c.neemOver(s), []);
+  c.blok(500, yc);
+  assert.equal(c.monster, 1500);
+  assert.ok(Math.abs(yc[0] - weg[999]) < 0.15, `geen sprong: ${weg[999]} naar ${yc[0]}`);
+  assert.throws(() => maakKern(leidAf(net("1k"), { fs: FS, uitgangen: ["uit"] })).neemOver(s), /Hz/);
+});
+
+// ── Een schakelmatrix: meer schakelaars dan er in een tabel per stand passen ──
+
+/** Een matrix van `rijen` ingangen (sinussen) naar `kolommen` uitgangen, elk kruispunt een schakelaar. */
+function matrix(rijen, kolommen, dicht = []) {
+  const r = ["matrix", ".model KP SW(ron=65 roff=1G vt=0.5)"];
+  for (let i = 0; i < rijen; i++) r.push(`Vin${i} in${i} 0 SIN(0 ${1 + i} ${200 * (i + 1)})`);
+  for (let j = 0; j < kolommen; j++) r.push(`Rl${j} uit${j} 0 10k`);
+  for (let i = 0; i < rijen; i++) for (let j = 0; j < kolommen; j++) r.push(`S${i}_${j} in${i} uit${j} c${i}_${j} 0 KP`, `Vc${i}_${j} c${i}_${j} 0 DC ${dicht.includes(`${i}_${j}`) ? 1 : 0}`);
+  return r.join("\n") + "\n";
+}
+
+test("schakelmatrix 4×4: zestien schakelaars, elke uitgang mengt de ingangen die erop staan", () => {
+  const model = leidAf(matrix(4, 4, ["0_0", "1_0", "2_1"]), { fs: FS, uitgangen: ["uit0", "uit1", "uit2", "in0", "in1", "in2", "in3"] });
+  assert.equal(model.standen.length, 1);                              // geen tabel van 65536 standen
+  assert.equal(model.stromen.length, 16);
+  const kern = maakKern(model);
+  assert.equal(kern.werkpunt(), true);
+  const N = 960, rijen = Array.from({ length: 7 }, () => new Float64Array(N));
+  // Wat een uitgang hoort te zijn: de ingangen wegen met de geleiding van hun kruispunt, tegen de last.
+  const hoort = (n, j, dicht) => {
+    let teller = 0, noemer = 1 / 10e3;
+    for (let i = 0; i < 4; i++) { const g = dicht.includes(`${i}_${j}`) ? 1 / 65 : 1e-9; teller += g * rijen[3 + i][n]; noemer += g; }
+    return teller / noemer;
+  };
+  const controleer = (dicht, wat) => {
+    for (let n = 0; n < N; n++) for (let j = 0; j < 3; j++) assert.ok(Math.abs(rijen[j][n] - hoort(n, j, dicht)) < 1e-9, `${wat}, uit${j}, monster ${n}: ${rijen[j][n]} in plaats van ${hoort(n, j, dicht)}`);
+  };
+  kern.blok(N, rijen);
+  controleer(["0_0", "1_0", "2_1"], "begin");
+  assert.ok(hoogste(rijen[0]) > 1 && hoogste(rijen[1]) > 2 && hoogste(rijen[2]) < 1e-3);
+  // Een kruispunt erbij en een eraf, terwijl het loopt.
+  kern.zet("Vc3_2", 1);
+  kern.zet("Vc1_0", 0);
+  kern.blok(N, rijen);
+  controleer(["0_0", "2_1", "3_2"], "na het omzetten");
+  assert.equal(kern.teller.nietGeconvergeerd, 0);
+  assert.equal(kern.teller.rondes, 0);                                // alles lineair: geen Newton
+});
+
+test("schakelmatrix 8×16 (128 schakelaars, de maat van de Matrix) is af te leiden en rekent", () => {
+  const dicht = ["0_0", "1_0", "2_5", "7_15", "3_5"];
+  const kern = maakKern(leidAf(matrix(8, 16, dicht), { fs: FS, uitgangen: ["uit0", "uit5", "uit15", "in0", "in1", "in2", "in3", "in7"] }));
+  const N = 480, r = Array.from({ length: 8 }, () => new Float64Array(N));
+  kern.blok(N, r);
+  const g = 1 / 65, last = 1 / 10e3, lek = 1e-9;
+  for (let n = 0; n < N; n++) {
+    // uit15: alleen ingang 7 staat erop; de zeven open kruispunten lekken een fractie (enkele µV).
+    assert.ok(Math.abs(r[2][n] - (g * r[7][n]) / (g + last + 7 * lek)) < 1e-5, `uit15 op ${n}`);
+    assert.ok(Math.abs(r[1][n] - (g * (r[5][n] + r[6][n])) / (2 * g + last + 6 * lek)) < 1e-5, `uit5 op ${n}`);
+  }
+});
