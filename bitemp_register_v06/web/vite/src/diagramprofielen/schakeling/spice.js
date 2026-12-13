@@ -135,9 +135,11 @@ const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"])
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
  *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
  *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
- *   voedingen: {naam: string, knoop: string}[]}}
+ *   voedingen: {naam: string, knoop: string}[], knoopVan: Record<string, string>}}
  *   `apparaten`: welk SPICE-element bij welk onderdeel hoort (nu diode en led; voor de
  *   simulatie, die de stroom erdoor opvraagt). `voedingen`: de voedingsnetten met hun knoop.
+ *   `knoopVan`: de knoop van elk pootje, elk net en elke draad (op id), zodat je op een plek in
+ *   het schema kunt meten.
  */
 export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = {}, stand = {} } = {}) {
   const knopen = knopenVan(elements);
@@ -423,7 +425,20 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const k = knopen.get(pootje);
     if (n?.elementType === "voeding" && k && k !== "0" && !voedingen.has(k)) voedingen.set(k, { naam: n.naam || k, knoop: k });
   }
-  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()] };
+  /** @type {Record<string, string>} */
+  const knoopVan = {};
+  for (const [pootje, net] of netten) {
+    const k = knopen.get(pootje);
+    if (!k) continue;
+    knoopVan[pootje] = k;
+    knoopVan[net] = k;
+  }
+  for (const d of alle) {
+    if (d?.elementType !== "draad") continue;
+    const k = knoopVan[d.source] || knoopVan[d.target];
+    if (k) knoopVan[d.id] = k;
+  }
+  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()], knoopVan };
 }
 
 /**

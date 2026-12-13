@@ -33,6 +33,7 @@ export function voedingsSpanning(naam) {
  *   zichtbaar: {id: string, naam: string, soort: string, bewaar: string, vector: string}[],
  *   voedingen: {naam: string, knoop: string, volt: number|null}[],
  *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
+ *   knoopVan: Record<string, string>,
  *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
  */
 export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand } = {}) {
@@ -58,6 +59,7 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     zichtbaar,
     voedingen,
     bedienbaar: uit.bedienbaar,
+    knoopVan: uit.knoopVan,
     overgeslagen: uit.overgeslagen,
     kaart: uit.kaart,
   };
@@ -119,6 +121,18 @@ export function sterkteVan(uitkomst, zichtbaar, { volStroom = 5e-3 } = {}) {
     if (stroom) uit[z.id] = stroom.map((i) => Math.max(0, Math.min(1, i / volStroom)));
   }
   return uit;
+}
+
+/**
+ * De spanning op een knoop in de tijd; aarde (knoop 0) is overal 0 V. Null als de knoop niet in
+ * de uitkomst zit.
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} uitkomst
+ * @param {string} knoop
+ * @returns {number[]|null}
+ */
+export function spanningVan(uitkomst, knoop) {
+  if (knoop === "0") return uitkomst.tijd.map(() => 0);
+  return uitkomst.vectoren[`v(${String(knoop).toLowerCase()})`] || null;
 }
 
 /**
