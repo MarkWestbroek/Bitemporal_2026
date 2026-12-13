@@ -97,6 +97,9 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
   // In de inspector analoog zetten: een wijzer met een schaal rond wat de meter te zien krijgt.
   await page.getByTestId("simulatie-meterstijl-" + (await meter.getAttribute("data-meter"))).selectOption("analoog");
   await expect(meter.locator('[data-weergave="meter"][data-stijl="analoog"]')).toHaveCount(1);
+  // Een klik op de meter zelf zet hem weer digitaal.
+  await meter.locator('[data-weergave="meter"]').click();
+  await expect(meter.locator('[data-weergave="meter"][data-stijl="digitaal"]')).toHaveCount(1);
   // De emitter hangt aan aarde: 0 V. Nog een keer prikken op dezelfde knoop haalt de meter weg.
   await schema.locator('[data-prik="vb:multivibrator:T1.3"]').click({ force: true });
   await expect(meter).toHaveCount(2);

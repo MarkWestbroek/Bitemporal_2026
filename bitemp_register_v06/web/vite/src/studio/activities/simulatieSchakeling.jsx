@@ -49,6 +49,8 @@ const kleurVan = ledKleurUitWaarde;
  * schema in eenheden waarin een onderdeel 60 breed is.
  */
 const WEERGAVE_SCHAAL = 3;
+/** Een meter staat groter: zijn getal moet je kunnen lezen zonder in te zoomen (Mark 13-12). */
+const METER_SCHAAL = 4.5;
 /** Welke weergaven er te kiezen zijn per soort bedienbaar onderdeel (de eerste is de standaard). */
 const KEUZES = {
   potmeter: [{ soort: "knob", naam: "draaiknop" }, { soort: "slider", naam: "schuif", richting: "h", lengte: 16 }],
@@ -514,11 +516,18 @@ function SchemaWeergaven({ plekken }) {
       );
     }
     const v = uitkomst ? spanningVan(uitkomst, p.knoop)?.[i] : null;
-    const weergave = p.weergave.stijl === "analoog" ? { ...p.weergave, ...schalen[p.knoop] } : p.weergave;
+    const analoog = p.weergave.stijl === "analoog";
+    const weergave = analoog ? { ...p.weergave, ...schalen[p.knoop] } : p.weergave;
+    const M = METER_SCHAAL;
     return (
-      <g key={p.sleutel} data-meter={p.knoop} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${K})`} pointerEvents="none">
-        <circle cx={0} cy={0} r={4 / K} fill={p.weergave.kleur} stroke="#fff" strokeWidth={1 / K} />
-        <MeterGlyph weergave={weergave} x={2.2} y={p.weergave.stijl === "analoog" ? -6.5 : -2.6} waarde={v ?? null} links tekstKleur="var(--s-fg, #1f2937)" />
+      <g key={p.sleutel} data-meter={p.knoop} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${M})`}>
+        {/* De stip ligt op de draad: een klik daar haalt de meter weg (de prikplek eronder). */}
+        <circle cx={0} cy={0} r={4 / M} fill={p.weergave.kleur} stroke="#fff" strokeWidth={1 / M} pointerEvents="none" />
+        {/* Een klik op de meter zelf wisselt tussen digitaal en analoog. */}
+        <g style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); zetMeterStijl(p.knoop, analoog ? "digitaal" : "analoog"); }}>
+          <title>{`Klik: ${analoog ? "digitaal" : "analoog"}`}</title>
+          <MeterGlyph weergave={weergave} x={1.6} y={analoog ? -6.5 : -2.6} waarde={v ?? null} links tekstKleur="var(--s-fg, #1f2937)" />
+        </g>
       </g>
     );
   });

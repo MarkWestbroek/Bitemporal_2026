@@ -188,6 +188,8 @@ van MusicBrain. Deze componenten zijn code van Mark onder MIT, en het overnemen 
    ronde schaal rond wat hij in de run te zien krijgt). Die keuzes staan in de store als
    `opstelling` en `meters[].stijl`, nog niet bewaard (stap 5). E2E 109 dekt knop, wieltje, schuif
    en analoge meter.
+   Na de eerste blik van Mark (13-12): de meter staat groter (schaal 4,5) en een klik op de meter
+   zelf wisselt tussen digitaal en analoog; de stip op de draad blijft de plek om hem weg te halen.
 3. **Het paneel** naast het schema: weergaven erop zetten, schikken, bedienen.
 4. **De meter**: digitaal en analoog, op een plek of op het paneel; een stroommeter erbij.
 5. **De opstelling bewaren**, als bestand en bij een run.
