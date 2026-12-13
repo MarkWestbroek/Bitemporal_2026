@@ -665,6 +665,12 @@ aarde (4,7k): VG −0,52 tot −0,27 V. De ingang via 47k / 4,7k naar ongeveer 9
 - **Algemeen**: elke knop verspringt in stapjes van de schuif. Bij filters en phasers kan dat
   "zipper"-ruis geven. Een gladde overgang in de motor (een knopwaarde over enkele ms laten
   meelopen) zou dat voor alle voorbeelden oplossen; nu is het per schakeling met een RC.
+  **Gebouwd (14-12):** CC-SPICE laat bij `wissel(tekst, { glijden })` oude en nieuwe kern naast
+  elkaar rekenen en alle uitgangen lineair overvloeien (cad062ab); het scherm geeft 8 ms mee bij
+  een potmeter. Gemeten door CC-SPICE: oude phaser-jfet van 3,5–7,3 × naar 0,7–1,0 × de gewone
+  kromming, gelijk aan een echte helling. Een resonant filter wijkt na het overvloeien nog even
+  af (fase), maar zonder tik. C61 in de phaser met JFET's blijft: die maakt ook de schakeling zelf
+  rustig.
 
 ### 8.19 Sequencer, blokken en deelstappen (SIMSCH en CC-SPICE, 13-12)
 
