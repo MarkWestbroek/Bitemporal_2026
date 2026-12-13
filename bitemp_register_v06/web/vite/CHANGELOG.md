@@ -30,7 +30,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   venster van de grafiek. Na tien minuten simulatietijd rekent hij niet vanzelf verder.
 - **Een run die doorloopt is goed te bewaren** (13-12). De gesimuleerde tijd in het register is
   het eind van de run, niet de lengte van het eerste stuk; elke vervolg-netlijst zegt van wanneer
-  tot wanneer ze gold. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*.
+  tot wanneer ze gold. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*. Een run op de live
+  motor staat in het register als `toestandsmodel`, niet als ngspice.
 - **Schakeling 1.34.0: blokken naar KiCad** (13-12, Mark). Een hier getekend schema met blokken
   (subschakelingen) gaat met *Exporteer diagram naar KiCad* als zip: het diagram als hoofdblad en
   de binnenkant van elk blok als eigen bestand. In KiCad is het blok een bladsymbool en de poort

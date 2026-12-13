@@ -510,3 +510,26 @@ test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie
   await expect(knop).toBeEnabled({ timeout: 60_000 });
   await expect(knop).toHaveText("Bewaar run");
 });
+
+test("bewaren: een live run heet in het register toestandsmodel, en zijn netlijsten zeggen dat ze niet na te rekenen zijn", async ({ page }) => {
+  await openStudio(page);
+  const BEWAREN = "/viz/react/src/studio/activities/simulatieSchakelingBewaren.jsx";
+  await laadModule(page, BEWAREN);
+  const uit = await page.evaluate((pad) => {
+    const { runUitStore } = window.__e2eModules[pad];
+    // Een run zoals de store hem heeft: tot 0,5 s gerekend, met één bediening op 0,2 s.
+    const stand = (motor) => ({
+      diagramId: "d1", duur: 0.1, gerekendTot: 0.5, rekentijd: 1, bedienbaar: [], zichtbaar: [], sterkte: {}, uitkomst: null, live: motor ? { fs: 48000 } : null,
+      opname: { titel: "Proef", gestart: "2026-12-13T12:00:00Z", subject: {}, netlijst: "titel\n.end", stimuli: [], vervolgen: [{ vanaf: 0.2, netlijst: "titel\n.tran 1u 0.1\n.end" }], ...(motor ? { motor } : {}) },
+    });
+    const r = (motor) => runUitStore(stand(motor), "p1");
+    const [live, spice] = [r("toestandsmodel"), r(undefined)];
+    return { live: [live.run.motor, live.run.simulatietijd, live.erbij.bestanden[1].tekst.split("\n")[1]], spice: [spice.run.motor, spice.erbij.bestanden[1].tekst.split("\n")[1]] };
+  }, BEWAREN);
+  expect(uit.live[0]).toBe("toestandsmodel (Omnium, live, 48000 Hz)");
+  expect(uit.live[1]).toBe(0.5);
+  expect(uit.live[2]).toContain("niet los na te rekenen");
+  expect(uit.live[2]).toContain("van t=0.2 s tot t=0.5 s");
+  expect(uit.spice[0]).toMatch(/^ngspice/);
+  expect(uit.spice[1]).toContain("reken haar over dat interval");
+});
