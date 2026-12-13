@@ -32,8 +32,8 @@ test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een ei
   }
 });
 
-test("zestien voorbeelden in zeven rubrieken; elk een geldig model zonder waarschuwingen", () => {
-  assert.equal(VOORBEELDEN.length, 17);
+test("achttien voorbeelden in zeven rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 18);
   assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
   for (const v of VOORBEELDEN) {
     const ctx = { elements: v.elements };
@@ -147,9 +147,9 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 20);
+  assert.equal(Object.keys(m.diagrams).length, 21);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 20);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 21);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });

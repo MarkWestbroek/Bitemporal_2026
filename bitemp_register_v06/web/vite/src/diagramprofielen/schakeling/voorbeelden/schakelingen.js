@@ -168,6 +168,41 @@ const SPECS = [
       aardeBij([28, 39], "T1.E", "T2.E"),
     ],
   },
+  {
+    id: "multivibrator-instelbaar",
+    naam: "Knipperlicht met instelbare tijden",
+    rubriek: "Transistorschakelingen",
+    beschrijving: "De multivibrator om te bespelen (Mark 13-12): S1 zet hem aan, P1 en P2 stellen elk een halve periode in. Een halve periode is ongeveer 0,6 · (4k7 + stand · 100k) · 22µ (0,6 en niet 0,69: de basis zakt door de doorslag maar tot −6,3 V): van 0,06 s tot 1,4 s. Met beide potmeters in het midden duurt een ronde 1,4 s (nagerekend in ngspice). De vaste 4k7 houdt de basisstroom binnen de perken als een potmeter op nul staat.",
+    onderdelen: [
+      ["S1", "schakelaar", "", 9, 4],
+      ["R1", "weerstand", "1k", 15, 10, { rot: 90 }],
+      ["P1", "potmeter", "100k", 23, 10, { rot: 90 }],
+      ["R2", "weerstand", "4k7", 23, 18, { rot: 90 }],
+      ["P2", "potmeter", "100k", 33, 10, { rot: 90 }],
+      ["R3", "weerstand", "4k7", 33, 18, { rot: 90 }],
+      ["R4", "weerstand", "1k", 41, 10, { rot: 90 }],
+      ["D1", "led", "rood", 15, 17, { rot: 90 }],
+      ["D2", "led", "groen", 41, 17, { rot: 90 }],
+      ["C1", "elco", "22µ", 19, 24],
+      ["C2", "elco", "22µ", 37, 24, { rot: 180 }],
+      ["T1", "npn", "BC547", 16, 32, { spiegel: true }],
+      ["T2", "npn", "BC547", 40, 32],
+    ],
+    netten: [
+      voedingBij("+9V", [4, 4], "S1.1"),
+      net("", [15, 4], "S1.2", "R1.1", "P1.1", "P2.1", "R4.1"),
+      // De loper aan het onderste eind: tussen 1 en 2 staat dan stand · 100k.
+      net("", [23, 14], "P1.2", "R2.1", ["P1.loper", [26, 10], [26, 14]]),
+      net("", [33, 14], "P2.2", "R3.1", ["P2.loper", [36, 10], [36, 14]]),
+      net("", [15, 14], "R1.2", "D1.A"),
+      net("", [41, 14], "R4.2", "D2.A"),
+      net("", [15, 24], "D1.K", "T1.C", "C1.+"),
+      net("", [41, 24], "D2.K", "T2.C", "C2.+"),
+      net("", [23, 24], "C1.-", "R2.2", ["T2.B", [35, 32], [35, 28], [23, 28]]),
+      net("", [33, 24], "C2.-", "R3.2", ["T1.B", [21, 32], [21, 30], [33, 30]]),
+      aardeBij([28, 39], "T1.E", "T2.E"),
+    ],
+  },
 
   // ── Opampschakelingen ──────────────────────────────────────────────────
   {
