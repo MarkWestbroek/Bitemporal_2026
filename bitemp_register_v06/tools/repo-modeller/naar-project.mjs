@@ -18,6 +18,7 @@
 // --opstelling <oud werkbestand> (bij --bijwerken, 13-12): neem ook de plaats en maat van de blokken uit de
 // nieuwe run over, maar alleen op een diagram waarvan de blokken op de server nog precies zo staan als in
 // het oude werkbestand (de run die eerder geschreven werd). Wat iemand verschoof, blijft staan.
+// Routes die nog zo liggen als in die oude run, volgen de nieuwe opstelling; een verlegde lijn blijft.
 //
 // <token-env>: de NAAM van de omgevingsvariabele met een API-token (omt_…), nooit het token zelf.
 // <project>: id of naam. Bestaat <nieuwe map> al op het hoogste niveau, dan doet het script niets.
@@ -143,6 +144,12 @@ export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
           const nieuwOp = new Set((d.nodes || []).map((x) => x.elementId));
           const nodes = [...(d.nodes || []), ...(oud.nodes || []).filter((x) => !nieuwOp.has(x.elementId))];
           const kaal = (l) => JSON.stringify(l.map((x) => [x.elementId, x.position, x.size]).sort());
+          // Een lijn die nog precies zo staat als na de vorige run, volgt de nieuwe opstelling (een route
+          // om de blokken heen hoort bij hun plaats); een lijn die iemand verlegd heeft, blijft staan.
+          for (const [lid, l] of Object.entries(d.lijnen || {})) {
+            const v = vorige.lijnen?.[lid];
+            if (v && lijnen[lid] && JSON.stringify(lijnen[lid]) === JSON.stringify(v) && JSON.stringify(l) !== JSON.stringify(v)) { lijnen[lid] = l; n++; }
+          }
           if (n || kaal(nodes) !== kaal(oud.nodes || [])) { zetDia[id] = { ...oud, lijnen, nodes }; telling.opstelling++; telling.lijnen += n; telling.nieuweBlokken += erbij.length; }
           continue;
         }

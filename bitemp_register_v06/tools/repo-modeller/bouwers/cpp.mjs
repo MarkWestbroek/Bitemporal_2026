@@ -143,41 +143,97 @@ function boomOpstelling(ids, ouderVan, maat, { TX = 60, TY = 90, X0 = 40, Y0 = 6
  *   15 wat bij een klasse uit de boom hoort ernaast: wie haar gebruikt links, wat zij gebruikt rechts;
  *   16 geneste typen (en enums) direct onder hun eigenaar;
  *   17 een klasse zonder relaties naar de hoek rechtsboven.
- * `partnerVan(id)` → {id, kant: "links" | "rechts" | "onder"} of null. Zonder boom op de plaat: een raster.
+ * `partnerVan(id)` → {id, kant: "links" | "rechts" | "onder"} of null. Zonder boom op de plaat: groepjes in een
+ * liggend raster (rasterMetPartners).
  */
 export function opstellingOpBetekenis(ids, ouderVan, maat, partnerVan, { TX = 60, TY = 90, X0 = 40, Y0 = 40 } = {}) {
   const set = new Set(ids);
   const inBoom = new Set(ids.filter((i) => (ouderVan(i) && set.has(ouderVan(i))) || ids.some((j) => j !== i && ouderVan(j) === i)));
-  if (!inBoom.size) return boomOpstelling(ids, ouderVan, maat, { TX, TY, X0, Y0 });
+  if (!inBoom.size) return rasterMetPartners(ids, maat, partnerVan, { TX, TY, X0, Y0 });
   const plek = boomOpstelling([...inBoom], ouderVan, maat, { TX, TY, X0, Y0 });
-  const overlapt = (a) => [...plek.values()].some((b) => a.x < b.x + b.w + 20 && b.x < a.x + a.w + 20 && a.y < b.y + b.h + 20 && b.y < a.y + a.h + 20);
   const rest = ids.filter((i) => !inBoom.has(i));
-  // eerst wie een partner heeft (in volgorde: onder, links, rechts), dan de partners van partners
-  const hoek = [];
-  for (let ronde = 0; ronde < 3 && rest.length; ronde++) {
+  // Onder een eigenaar met afstammelingen loopt de stam: dan rechts ernaast (zoals PortKind naast Module).
+  const kantVan = (i) => {
+    const p = partnerVan(i);
+    return p?.kant === "onder" && ids.some((j) => j !== p.id && inBoom.has(j) && ouderVan(j) === p.id) ? { ...p, kant: "rechts" } : p;
+  };
+  const hoek = plaatsBijPartners(plek, rest, maat, kantVan, TX);
+  // de hoek rechtsboven, onder elkaar
+  let hx = Math.max(...[...plek.values()].map((b) => b.x + b.w)) + 2 * TX, hy = Y0;
+  for (const i of hoek) { const m = maat(i); plek.set(i, { x: hx, y: hy, ...m }); hy += m.h + 40; }
+  schuifBinnen(plek, X0, -Infinity);
+  return plek;
+}
+
+/**
+ * Zet elk element uit `rest` naast zijn partner zodra die een plek heeft (in rondes: zo komen ook
+ * partners van partners goed). Wat geen geplaatste partner vindt, komt terug.
+ */
+function plaatsBijPartners(plek, rest, maat, partnerVan, TX, { stapel = false } = {}) {
+  rest = [...rest];
+  const overlapt = (a) => [...plek.values()].some((b) => a.x < b.x + b.w + 20 && b.x < a.x + a.w + 20 && a.y < b.y + b.h + 20 && b.y < a.y + a.h + 20);
+  for (let ronde = 0, gezet = true; gezet && rest.length && ronde < 6; ronde++) {
+    gezet = false;
     for (const i of [...rest]) {
-      let p = partnerVan(i);
-      // Onder een eigenaar met afstammelingen loopt de stam: dan rechts ernaast (zoals PortKind naast Module).
-      if (p?.kant === "onder" && ids.some((j) => j !== p.id && inBoom.has(j) && ouderVan(j) === p.id)) p = { ...p, kant: "rechts" };
-      const doel = p && plek.get(p.id);
-      if (!doel) { if (ronde === 2) hoek.push(i); continue; }
+      const p = partnerVan(i), doel = p && plek.get(p.id);
+      if (!doel) continue;
       const m = maat(i);
       let x = p.kant === "links" ? doel.x - m.w - TX : p.kant === "rechts" ? doel.x + doel.w + TX : doel.x;
       let y = p.kant === "onder" ? doel.y + doel.h + 40 : doel.y;
       for (let n = 0; n < 200 && overlapt({ x, y, ...m }); n++) {
-        if (p.kant === "onder") y += 30; else if (n % 2) x += p.kant === "links" ? -30 : 30; else y += 30;
+        // stapel: naast elkaar bezet → eronder in dezelfde kolom (geen trap)
+        if (p.kant === "onder" || stapel) y += 30; else if (n % 2) x += p.kant === "links" ? -30 : 30; else y += 30;
       }
       plek.set(i, { x: Math.round(x), y: Math.round(y), ...m });
       rest.splice(rest.indexOf(i), 1);
+      gezet = true;
     }
   }
-  hoek.push(...rest.filter((i) => !hoek.includes(i)));
-  // de hoek rechtsboven, onder elkaar
-  let hx = Math.max(...[...plek.values()].map((b) => b.x + b.w)) + 2 * TX, hy = Y0;
-  for (const i of hoek) { const m = maat(i); plek.set(i, { x: hx, y: hy, ...m }); hy += m.h + 40; }
-  // wat links buiten de plaat valt, schuift alles op
-  const minX = Math.min(...[...plek.values()].map((b) => b.x));
-  if (minX < X0) for (const b of plek.values()) b.x += X0 - minX;
+  return rest;
+}
+
+/** Schuift alles zo dat niets links van x0 (of boven y0) valt. */
+function schuifBinnen(plek, x0, y0) {
+  const minX = Math.min(...[...plek.values()].map((b) => b.x)), minY = Math.min(...[...plek.values()].map((b) => b.y));
+  for (const b of plek.values()) { if (minX < x0) b.x += x0 - minX; if (minY < y0) b.y += y0 - minY; }
+}
+
+/**
+ * Een plaat zonder overerving: eerst groepjes van klassen die bij elkaar horen (een klasse met wat
+ * zij gebruikt en wie haar gebruikt, regel 15; geneste typen eronder, regel 16), elk groepje rond
+ * een anker opgesteld; dan de groepjes liggend in rijen, de grootste eerst. Losse klassen achteraan.
+ */
+export function rasterMetPartners(ids, maat, partnerVan, { TX = 60, TY = 90, X0 = 40, Y0 = 40 } = {}) {
+  const set = new Set(ids);
+  const partner = (i) => { const p = partnerVan(i); return p && set.has(p.id) && p.id !== i ? p : null; };
+  // groepjes: samenhangende delen van de partnergraaf
+  const wortel = new Map(ids.map((i) => [i, i]));
+  const vind = (i) => (wortel.get(i) === i ? i : (wortel.set(i, vind(wortel.get(i))), wortel.get(i)));
+  for (const i of ids) { const p = partner(i); if (p) wortel.set(vind(i), vind(p.id)); }
+  const groepjes = [...Map.groupBy(ids, vind).values()];
+  const blokken = groepjes.map((leden) => {
+    // anker: wie zelf geen partner heeft (in een kring: wie het vaakst partner is)
+    const vaak = (i) => leden.filter((j) => partner(j)?.id === i).length;
+    const anker = leden.find((i) => !partner(i)) ?? [...leden].sort((a, b) => vaak(b) - vaak(a))[0];
+    const plek = new Map([[anker, { x: 0, y: 0, ...maat(anker) }]]);
+    const over = plaatsBijPartners(plek, leden.filter((i) => i !== anker), maat, partner, TX, { stapel: true });
+    let y = Math.max(...[...plek.values()].map((b) => b.y + b.h)) + 40;
+    for (const i of over) { const m = maat(i); plek.set(i, { x: 0, y, ...m }); y += m.h + 40; }
+    schuifBinnen(plek, 0, 0);
+    const w = Math.max(...[...plek.values()].map((b) => b.x + b.w)), h = Math.max(...[...plek.values()].map((b) => b.y + b.h));
+    return { leden, plek, w, h };
+  });
+  blokken.sort((a, b) => b.leden.length - a.leden.length);
+  // liggend: ongeveer twee keer zo breed als hoog (Mark 06-12)
+  const oppervlak = blokken.reduce((n, b) => n + (b.w + 2 * TX) * (b.h + TY), 0);
+  const breed = Math.max(X0 + 600, X0 + Math.sqrt(2 * oppervlak));
+  const plek = new Map();
+  let x = X0, y = Y0, rij = 0;
+  for (const b of blokken) {
+    if (x > X0 && x + b.w > breed) { x = X0; y += rij + TY; rij = 0; }
+    for (const [i, p] of b.plek) plek.set(i, { ...p, x: p.x + x, y: p.y + y });
+    x += b.w + 2 * TX; rij = Math.max(rij, b.h); // tussen groepjes meer ruimte dan binnen een groepje
+  }
   return plek;
 }
 
