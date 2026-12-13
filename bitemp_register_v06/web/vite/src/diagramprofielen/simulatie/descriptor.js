@@ -33,6 +33,20 @@ export const VULWIJZEN = [
 ];
 const VULWIJZE_OF_STANDAARD = [{ waarde: "", label: "(de standaard van het scenario)" }, ...VULWIJZEN];
 
+/**
+ * Hoeveel runs van een scenario het register bewaart (plan "Simulaties bewaren in het register",
+ * stap 1a). Leeg volgt het project (`werkbestand.project.simulatie.bewaarbeleid`); heeft dat niets,
+ * dan geldt "alles". Een waarde op het scenario gaat voor het project, ook "alles". `bewaarAantal`
+ * is het aantal runs bij "laatste" en het aantal dagen bij "ouderdan". De opruimtaak van de backend
+ * vindt het scenario op element-id of op data.uuid (SimulatieRunKenmerk.scenario).
+ */
+export const BEWAARBELEIDEN = [
+  { waarde: "", label: "(volgt het project)" },
+  { waarde: "alles", label: "alles" },
+  { waarde: "laatste", label: "alleen de laatste … runs" },
+  { waarde: "ouderdan", label: "ouder dan … dagen opruimen" },
+];
+
 /** De soorten gaten waarvoor een scenario een eigen vulwijze kan kiezen. */
 export const GATSOORTEN = [
   { key: "taak", label: "taak (formulier)" },
@@ -94,6 +108,8 @@ export const elementTypes = [
       { key: "vulwijze", label: "vulwijze", datatype: "keuze", opties: VULWIJZEN },
       ...GATSOORTEN.map((s) => ({ key: `vulwijze_${s.key}`, label: `vulwijze ${s.label}`, datatype: "keuze", opties: VULWIJZE_OF_STANDAARD })),
       { key: "toevalsgetal", label: "toevalsgetal", datatype: "string", placeholder: "1 — maakt willekeurig herhaalbaar" },
+      { key: "bewaarbeleid", label: "runs bewaren", datatype: "keuze", opties: BEWAARBELEIDEN },
+      { key: "bewaarAantal", label: "bewaar aantal", datatype: "integer", placeholder: "runs bij 'laatste', dagen bij 'ouder dan'" },
       KLEUR_VELD,
     ],
     compartments: [{ id: "variabelen", label: "startvariabelen", fieldType: "variabele" }],
@@ -212,7 +228,7 @@ export const elementTypes = [
 export const simulatieDiagramType = {
   id: SIMULATIE_ID,
   label: "Simulatiemodel",
-  versie: "1.0.0",
+  versie: "1.1.0",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   hierarchie: "bevat",
