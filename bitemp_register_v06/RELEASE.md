@@ -8,7 +8,7 @@
 
 ---
 
-## api 0.45.0 / studio 0.66.0 / devloop 0.48.0 (2026-12-14)
+## api 0.45.0 / studio 0.66.0 / render 0.6.14 / devloop 0.48.0 (2026-12-14)
 
 Mark 14-12: release samen met studio 0.66.0. Het simulatiedomein wordt bruikbaar voor wie een
 project mag lezen of schrijven, en runs krijgen bestanden en een bewaarbeleid.
@@ -42,6 +42,30 @@ Backend:
   `bewaarAantal` mag getal of tekst zijn; bij twijfel blijft alles staan (nooit "laatste 0").
 - Een filter op een voorwaardelijk veld geeft een lege lijst in plaats van een 403 als je van het
   type niets mag zien.
+
+Studio 0.66.0 / render 0.6.14:
+- **Een schakeling simuleren in de Studio** (SIMSCH, M2-ELECTRONICA): doorlopend rekenen en een live
+  motor (toestandsmodel met blokken, deelstappen en glijden), geluid uit de simulatie, meters op een
+  draad of pootje (maat S/M/L, weghalen, benoemd naar hun plek), zoomen en verschuiven. Het rekenen
+  doet ngspice in de browser (pakket `eecircuit-engine` 1.9.0, 20 MB, pas geladen bij de eerste run).
+- **Runs bewaren in het register** (*Bewaar run*), alleen bij een project dat op de server staat.
+- **Schakeling 1.26.2 t/m 1.36.1**: ledmodel per kleur, doorslag van transistors, dubbele potmeter,
+  LM311 met reactietijd, FET's, decadeteller 4017, eenmalige pulsen; voorbeelden SSI2140-filter,
+  CR-78 basdrum en tom, fuzz, MS-20-filter, 12 dB-filter, oscillator, VCA, phaser, sequencer.
+- **Bewaarbeleid van simulaties** (stap 1a): op het project (*Project → Bewaarbeleid van
+  simulaties…*) en per scenario (Simulatiemodel 1.1.0). Hiermee kan de opruimtaak van api 0.45.0
+  op app voor het eerst echt runs afvoeren; bij twijfel (geen of een onleesbaar aantal) bewaart hij
+  alles.
+- **Inspector: editor voor gehele getallen** (datatype `integer`); zo'n veld kwam eerder als tekst
+  in het werkbestand.
+- **Toegangsspraak**: de weg terug over een relatie ("een van de …").
+- render 0.6.14: de code van studio 0.66.0 (descriptors Schakeling 1.36.1, Simulatiemodel 1.1.0).
+
+Getest op de releasebranch: unit, render en MCP, e2e 313/313 (Studio).
+
+Uitrol:
+- App: `bitemp-go-api:0.45.0`, `bitemp-viz-frontend:0.66.0` en `bitemp-render-svc:0.6.14`.
+- devloop 0.48.0 (Fundament): bouwen door BACKEND, uitrol door FUNDAMENT.
 
 Bekend, bestond al: de uniekheidscontrole slaat de geneste `{data:[…]}`-vorm en een rechtstreekse
 `_Data`-opvoer over.

@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.66.0] — 2026-12-14
 ### Toegevoegd
 - **Schakeling 1.36.0: decadeteller 4017 in de simulatie** (13-12, Mark, voor een sequencer). Een
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
