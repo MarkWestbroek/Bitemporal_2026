@@ -78,17 +78,18 @@ export class Menger {
    * Rekent `aantal` monsters verder, zoals `kern.blok`; `rijen` is een lijst rijen (één per uitgang).
    * @param {number} aantal
    * @param {Float64Array[]|number[][]} rijen
+   * @param {Record<string, ArrayLike<number>>|null} [extern] externe ingangen (zie `kern.blok`), voor elke kern dezelfde
    */
-  blok(aantal, rijen) {
-    if (this.lagen.length === 1) { this.kern.blok(aantal, rijen); return; }
+  blok(aantal, rijen, extern = null) {
+    if (this.lagen.length === 1) { this.kern.blok(aantal, rijen, 0, extern); return; }
     const L = this.lagen.length;
     // Elke laag rekent in eigen kladrijen; de oudste meteen in de uitvoer.
-    this.lagen[0].kern.blok(aantal, rijen);
+    this.lagen[0].kern.blok(aantal, rijen, 0, extern);
     for (let k = 1; k < L; k++) {
       let r = this.klad[k];
       if (!r || r.length !== rijen.length || r[0].length < aantal) r = this.klad[k] = rijen.map(() => new Float64Array(Math.max(aantal, 128)));
       const laag = this.lagen[k];
-      laag.kern.blok(aantal, r);
+      laag.kern.blok(aantal, r, 0, extern);
       // Geneste menging: uit = (1 − a)·uit + a·laag, met a lineair oplopend per monster.
       let a = laag.a;
       for (let s = 0; s < aantal; s++) {

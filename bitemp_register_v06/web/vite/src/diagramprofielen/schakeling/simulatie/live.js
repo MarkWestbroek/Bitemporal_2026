@@ -55,9 +55,10 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
  * De live motor in de pagina: het scherm vraagt telkens een paar rasterpunten verder.
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
- * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number) => Record<string, number[]>,
+ * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number, opties?: {extern?: Record<string, ArrayLike<number>>|null}) => Record<string, number[]>,
  *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number}}}
- *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden; `wissel`
+ *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden (met `extern`: per
+ *   spanningsbron, bv. `VINVOER`, een buffer van `punten × perPunt` monsters die de bron vervangt); `wissel`
  *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon); met
  *   `glijden` (seconden, bv. 0.008 bij een potmeter) vloeit de uitgang in die tijd van de oude naar
  *   de nieuwe stand, anders springt hij meteen om (een schakelaar); `werkpunt`
@@ -80,13 +81,16 @@ export function maakLive(netlijst, opties) {
     fs: opzet.fs,
     overbemonster: opzet.overbemonster,
     stap: opzet.stap,
+    /** Monsters per rasterpunt (de lengte van een externe buffer is punten × perPunt). */
+    perPunt,
     namen,
     werkpunt,
-    verder(punten) {
+    verder(punten, { extern = null } = {}) {
       /** @type {Record<string, number[]>} */
       const uit = Object.fromEntries(namen.map((n) => [n, []]));
+      const ex = extern ? Object.entries(extern) : null;
       for (let p = 0; p < punten; p++) {
-        menger.blok(perPunt, rijen);
+        menger.blok(perPunt, rijen, ex && Object.fromEntries(ex.map(([naam, b]) => [naam, b.subarray ? b.subarray(p * perPunt, (p + 1) * perPunt) : b.slice(p * perPunt, (p + 1) * perPunt)])));
         for (let k = 0; k < namen.length; k++) uit[namen[k]].push(rijen[k][perPunt - 1]);
       }
       return uit;

@@ -455,7 +455,7 @@ export function schrijfJs(model, opties = {}) {
       code = `{ const tt = t < ${lit(td)} ? 1e30 : (t - ${lit(td)}) % ${lit(per)}; u[${k}] = tt < ${lit(tr)} ? ${lit(v1)} + ${lit(v2 - v1)} * tt / ${lit(tr)} : tt < ${lit(tr + pw)} ? ${lit(v2)} : tt < ${lit(tr + pw + tf)} ? ${lit(v2)} - ${lit(v2 - v1)} * (tt - ${lit(tr + pw)}) / ${lit(tf)} : ${lit(v1)}; }`;
     } else if (b.soort === "PWL") {
       const L = b.tijden.length - 1;
-      code = `{ const ts = pwlT${k}, vs = pwlV${k}; let j = pwlJ[${k}]; if (t <= ts[0]) j = 0; while (j < ${L} && t > ts[j + 1]) ++j; pwlJ[${k}] = j; u[${k}] = j >= ${L} ? vs[${L}] : vs[j] + (vs[j + 1] - vs[j]) * (t - ts[j]) / (ts[j + 1] - ts[j]); }`;
+      code = `{ const ts = pwlT${k}, vs = pwlV${k}; let j = pwlJ[${k}]; if (t <= ts[0]) j = 0; while (j < ${L} && t > ts[j + 1]) ++j; pwlJ[${k}] = j; u[${k}] = j >= ${L} ? vs[${L}] : t <= ts[0] ? vs[0] : vs[j] + (vs[j + 1] - vs[j]) * (t - ts[j]) / (ts[j + 1] - ts[j]); }`;
     } else throw new Error(`onbekende bron ${b.soort}`);
     return `if (!vastgezet[${k}]) ${code}`;
   });
@@ -489,7 +489,7 @@ export function schrijfJs(model, opties = {}) {
     `const u = new Float64Array(${NU}), y = new Float64Array(${NY}), h = new Float64Array(${NC});`,
     `const i = new Float64Array(${M}), i1 = new Float64Array(${M}), wv = new Float64Array(${NW}), wb = new Float64Array(${NW}), ib = new Float64Array(${M});`,
     `const A = new Float64Array(${N * (N + 1)}), d = new Float64Array(${N});`,
-    `const vastgezet = new Uint8Array(${NU}), pwlJ = new Int32Array(${NU});`,
+    `const vastgezet = new Uint8Array(${NU}), pwlJ = new Int32Array(${NU}), exVorig = new Float64Array(${NU});`,
     `const vcl = new Float64Array(${NC});            // de spanning over elke condensator na het laatste monster`,
     `const ingangen = ${JSON.stringify(ingangen.map((x) => x.naam))}, uitgangen = ${JSON.stringify(uitgangen.map((x) => x.naam))};`,
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
@@ -560,6 +560,8 @@ export function schrijfJs(model, opties = {}) {
     ...(metRust ? [`const leeg = rust.toestand();`] : []),
     `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
+    `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
+    `function externLijst(extern) { if (!extern) return null; const l = []; for (const naam in extern) { const k = ingangen.findIndex((x) => x.toUpperCase() === naam.toUpperCase()); if (k < 0) throw new Error("onbekende externe ingang: " + naam); l.push([k, extern[naam]]); } return l.length ? l : null; }`,
     `return {`,
     `  fs: ${OS > 1 ? "FS / OS" : "FS"}, fsIntern: FS, overbemonster: ${OS}, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
     `  /** De rekenrijen zelf, voor een kern die deze als deelstap gebruikt. */`,
@@ -599,12 +601,17 @@ export function schrijfJs(model, opties = {}) {
       `    return true;`,
       `  },`,
     ] : [`  werkpunt() { return false; },`]),
-    `  /** Rekent 'aantal' monsters verder. uit: een rij per uitgang (of één rij voor de eerste uitgang), vanaf plek 'vanaf'. */`,
-    `  blok(aantal, uit, vanaf = 0) {`,
+    `  /**`,
+    `   * Rekent 'aantal' monsters verder. uit: een rij per uitgang (of één rij voor de eerste uitgang), vanaf plek 'vanaf'.`,
+    `   * extern: per ingang (de naam van een spanningsbron, bv. VINVOER) een buffer met één waarde per monster (vanaf 0),`,
+    `   * die de bron uit de netlijst vervangt: ruis, een microfoon, een poortsignaal. Bij overbemonsteren lineair tussen de monsters, en dus één monster later.`,
+    `   */`,
+    `  blok(aantal, uit, vanaf = 0, extern = null) {`,
     `    const rijen = uit && typeof uit[0] === "number" ? [uit] : uit || [];`,
+    `    const ex = externLijst(extern);`,
     ...(OS > 1 ? [
       `    for (let s = 0; s < aantal; ++s) {`,
-      `      for (let o = 0; o < OS; ++o) { bronnen(n / FS); stap(); ++n; if (o === 0) eerst.set(y); for (let j = 0; j < ${NY}; ++j) lijn[j * TAPS + lijnP] = y[j]; if (++lijnP === TAPS) lijnP = 0; }`,
+      `      for (let o = 0; o < OS; ++o) { bronnen(n / FS); if (ex) for (const [k, b] of ex) { u[k] = exVorig[k] + (b[s] - exVorig[k]) * o / OS; if (o === OS - 1) exVorig[k] = b[s]; } stap(); ++n; if (o === 0) eerst.set(y); for (let j = 0; j < ${NY}; ++j) lijn[j * TAPS + lijnP] = y[j]; if (++lijnP === TAPS) lijnP = 0; }`,
       `      for (let j = 0; j < rijen.length; ++j) {`,
       `        if (!gefilterd[j]) { rijen[j][vanaf + s] = eerst[j]; continue; }`,
       `        let som = 0, p = lijnP; const basis = j * TAPS;`,
@@ -613,7 +620,7 @@ export function schrijfJs(model, opties = {}) {
       `      }`,
       `    }`,
     ] : [
-      `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); stap(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
+      `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); if (ex) for (const [k, b] of ex) u[k] = b[s]; stap(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
     ]),
     `  },`,
     `  /**`,

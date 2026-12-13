@@ -239,6 +239,19 @@ Na het overvloeien wijkt de uitgang even veel af van de echte helling als na een
 iets andere naslinger; een echte helling (afleiden per tussenstand) zou dat wegnemen, tegen
 afleidtijd. Niet nodig gebleken.
 
+## Externe ingang: ruis, microfoon, poortsignaal
+
+Een spanningsbron kan zijn waarde per monster van buiten krijgen: `kern.blok(n, rijen, 0, { VINVOER: buffer })`
+(de naam van de bron, hoofdletters of niet; één waarde per monster). De buffer vervangt wat de netlijst
+zegt; zet in de netlijst iets dat ngspice ook slikt, bv. `VINVOER n5 0 DC 0` (of een PWL uit een
+opname om na te rekenen). `Menger.blok(n, rijen, extern)` geeft dezelfde buffer aan elke kern
+tijdens het glijden; `live.verder(punten, { extern })` neemt een buffer van `punten × live.perPunt`.
+
+Bij overbemonsteren interpoleert de kern lineair tussen twee monsters van buiten en loopt hij dus
+één monster achter. Getoetst: dezelfde ruis als PWL in de netlijst geeft dezelfde uitgang (verschil
+< 1e-9, op 1× en 4×). Daarbij gevonden: een PWL-bron rekende vóór haar eerste punt de lijn naar
+achteren door; nu houdt ze daar de eerste waarde aan, zoals ngspice.
+
 ## Getoetst
 
 `node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/toestandsmodel.test.js`
