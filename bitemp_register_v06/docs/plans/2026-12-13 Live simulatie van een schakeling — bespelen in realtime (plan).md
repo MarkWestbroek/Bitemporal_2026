@@ -635,9 +635,43 @@ kost 41 ms (knipperlicht in rust) tot 114 ms (knipperend). Voor geluid is Live d
 hoeft geen hoge tonen te volgen.
 
 Met het huidige LM311-model blijft ngspice bij sommige standen nog in rust staan; het nieuwe model
-van M2-ELECTRONICA (Schakeling 1.35.1, met reactietijd) lost dat op (bij hen gemeten: 172,3 Hz
-met 2 µs, live 171,4 Hz zonder monsters zonder oplossing). Daarna kunnen R5 en C2 uit de
-oscillator en de LFO van de phaser.
+van M2-ELECTRONICA (Schakeling 1.35.1, met reactietijd; 1.35.2 sneller en met een duwtje bij de
+start) lost dat op. **Na 1.35.2:** uit de LFO van de phaser zijn R55 en C52 weg (ngspice en live
+gelijk: periode 1,015 s, VC −7,43 tot 6,02 V). In de oscillator blijven R5 en C2: zonder die
+ontspoort de live motor bij de hoogste tonen (10 kHz waar het 1 kHz is); de metingen van
+M2-ELECTRONICA waren met R5 en C2.
+
+### 8.18 Phaser met JFET's (SIMSCH, 13-12)
+
+Na de FET in de live motor (CC-SPICE, merge 107a67bd): *Phaser met JFET's* (`phaser-jfet`, 41
+onderdelen), naar het idee van de Phase 90. Per trap een opamp, 47n en een J201 als regelbare
+weerstand naar aarde (`.model J201 NJF(Beta=1.304m Vto=-0.5952 …)` bij de definitie); de gates via
+470k aan VG, een deler van de LFO (220k), P2 (47k) en een voorspanning (150k naar −15 V) naar
+aarde (4,7k): VG −0,52 tot −0,27 V. De ingang via 47k / 4,7k naar ongeveer 90 mV.
+
+- **Live tegenover ngspice** (10 µs), sinus 1 kHz: de effectieve waarde per 50 ms loopt in beide
+  door dezelfde reeks (1,0 tot 33,7 mV), alleen verschoven in de tijd: de LFO begint in de twee
+  motoren op een ander moment (`live.test.js` toetst het bereik).
+- **Snelheid**: ongeveer 5 × realtime in Node (de JFET's vragen meer Newton-rondes dan de OTA's);
+  in de browser hield de klok bij.
+- **Opname**: bij P2 iets onder het midden (de JFET's dichter bij afknijpen) zijn tikken te horen
+  en rekent de kern meer monsters zonder oplossing (121 in 15 s). Nog niet uitgezocht.
+
+### 8.19 Sequencer, blokken en deelstappen (SIMSCH en CC-SPICE, 13-12)
+
+*Sequencer met vier stappen* (`sequencer`, 41 onderdelen): klok met een LM311 (P5 = tempo,
+≈0,55 s per stap), CD4017 (Schakeling 1.36.0, gedragsmodel uit D-flipflops als C + B-bronnen) met
+Q4 aan reset, per stap een potmeter, diode en led, en een VCO met een OTA en een LM311.
+
+- **Snelheid**: met 43 niet-lineaire stromen eerst 0,6–1,2 × realtime. CC-SPICE lost het stelsel
+  nu **per blok** op (sterk samenhangende delen, in volgorde: klok → teller → leds → VCO; merge
+  e7f0ab7d): in Node 11 × realtime, in de browser loopt de klok precies bij (1,00).
+- **Teller**: de startreset van de 4017 herhaalde zich elke 2 s; M2-ELECTRONICA maakte de pulsen
+  eenmalig en zet de LM311 de eerste 20 µs uit (Schakeling 1.36.1, merge ce7400e3).
+- **Deelstappen** (CC-SPICE, merge aea92469): een monster zonder oplossing rekent de kern opnieuw
+  in 32 deelstappen. Daardoor zijn R5/C2 uit de oscillator en R76/C4 uit de sequencer weg. Bij het
+  verzetten van P1–P4 tijdens het lopen: 85 monsters zonder oplossing in 15 s (was 711), onhoorbaar.
+- `live.test.js` toetst vier verschillende tonen; tonen in de opname ≈60, 335, 560 en 780 Hz.
 
 ## 9. Open voor Mark
 

@@ -12,6 +12,20 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
   reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
   latere digitale onderdelen.
+- **Voorbeeld: phaser met JFET's** (13-12, Mark), onder *Transistorschakelingen*, naar het idee
+  van de MXR Phase 90: vier allpass-trappen met een JFET (J201) als regelbare weerstand, de LFO
+  van de phaser met OTA's, en de gates via een deler met een voorspanning rond −0,4 V. P1 zet de
+  snelheid, P2 het midden. Rekent live dankzij de FET in de live motor (CC-SPICE). Nieuw symbool
+  `njfet` in de voorbeelden.
+- **Phaser en oscillator zonder hulponderdelen** (13-12). Met het LM311-model van Schakeling
+  1.35.2 rekent ngspice de LFO van de phaser zelf (R55 en C52 weg); met de deelstappen in de live
+  motor (CC-SPICE) volgt die de omklap van de LM311 zonder R5 en C2 in de oscillator (1020 Hz
+  bovenaan, ngspice 1014 Hz).
+- **Voorbeeld: sequencer met vier stappen** (13-12, Mark), onder *Digitale schakelingen*: een
+  klok (LM311), de decadeteller 4017 (Schakeling 1.36.1) die na vier stappen opnieuw begint, per
+  stap een led en een potmeter, en een VCO met een OTA. P1–P4 zetten de tonen, P5 het tempo. Live
+  in de browser realtime (met de blokken van CC-SPICE). Nieuw symbool `cd4017` in de voorbeelden.
+- **E2E 109**: de toets van de metermaat wacht tot de nieuwe maat getekend is.
 - **Nauwkeurig rekent fijner** (13-12): ngspice neemt in de simulatie van een schakeling geen
   stap groter dan 50 µs meer (was de duur / 600, bij 3 s dus 5 ms, langer dan een halve periode
   van een toon). De uitkomst blijft op hetzelfde raster. Een stuk van 0,25 s bij het doorlopend

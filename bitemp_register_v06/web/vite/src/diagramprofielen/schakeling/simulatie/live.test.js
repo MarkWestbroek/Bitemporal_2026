@@ -200,10 +200,9 @@ test("live: de oscillator geeft een driehoek op de toon van de formule", () => {
   const v = VOORBEELDEN.find((x) => x.id === "oscillator");
   const n0 = simulatieNetlijst(v.elements, { duur: 1 });
   assert.deepEqual(n0.overgeslagen, []);
-  // In het midden toetst de formule nauwkeurig; bovenaan (rond 1 kHz) halen de reactietijd van de
-  // comparator (LM311-model, Schakeling 1.35.x) en de belaste uitgang er meer af: daar alleen een
-  // ruime grens (M2-ELECTRONICA 13-12: 878 Hz met 1.35.1, 952 Hz met 1.35.2, ngspice 941 Hz).
-  for (const [pos, rint, marge] of [[0.5, 22e3 + 110e3, 0.05], [1, 22e3, 0.2]]) {
+  // Zonder hulp-RC op de uitgang (sinds de deelstappen van de live motor, 13-12): midden 176 Hz
+  // (formule 172), bovenaan 1020 Hz (formule 1033, ngspice 1014), en geen monster zonder oplossing.
+  for (const [pos, rint, marge] of [[0.5, 22e3 + 110e3, 0.05], [1, 22e3, 0.05]]) {
     const t = simulatieNetlijst(v.elements, { duur: 1, stand: Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos }])) }).tekst;
     const live = maakLive(t, { knopen: ["DRIEHOEK", "BLOK"], stap: 1 / 48000 });
     const u = live.verder(48000);
@@ -216,6 +215,7 @@ test("live: de oscillator geeft een driehoek op de toon van de formule", () => {
     const verwacht = 20e3 / (4 * 10e3 * rint * 22e-9);
     assert.ok(Math.abs(f / verwacht - 1) < marge, `P1 ${pos}: ${f} Hz, formule ${verwacht}`);
     assert.ok(Math.max(...d) < 9 && Math.min(...d) > -7, `driehoek ${Math.min(...d)} tot ${Math.max(...d)}`);
+    assert.equal(live.teller().nietGeconvergeerd, 0, `P1 ${pos}: monsters zonder oplossing`);
   }
 });
 
@@ -262,4 +262,47 @@ test("live: de phaser zwaait met de LFO, en het verschoven signaal dooft deels u
   let top = 0;
   for (const x of u[`v(${UIT.toLowerCase()})`].slice(48000)) top = Math.max(top, Math.abs(x));
   assert.ok(top > 0.3 && top < 1.5, `uitgang ${top} V`);
+});
+
+test("live: de phaser met JFET's zwaait de gates rond de afknijpspanning, zoals ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "phaser-jfet");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:phaser-jfet:IN.1"], UIT = n0.knoopVan["vb:phaser-jfet:UIT.1"];
+  const t = metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand: Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: 0.5 }])) }).tekst, { knoop: IN, vorm: "sinus", f: 1000, ampl: 1 });
+  const live = maakLive(t, { knopen: [UIT, "VG"], stap: 1 / 48000 });
+  const u = live.verder(96000);
+  let lo = Infinity, hi = -Infinity;
+  for (const x of u["v(vg)"].slice(48000)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  // Rond Vto (-0,595 V) van de J201: -0,52 tot -0,27 V.
+  assert.ok(lo > -0.6 && lo < -0.45 && hi > -0.35 && hi < -0.2, `VG ${lo} tot ${hi}`);
+  // Een toon van 1 kHz valt telkens in een dal: de effectieve waarde per 50 ms loopt van ruim
+  // 30 mV tot onder 3 mV (ngspice, 10 µs: dezelfde reeks, 1,0 tot 33,7 mV).
+  const o = u[`v(${UIT.toLowerCase()})`];
+  const r = [];
+  for (let a = 48000; a < 96000; a += 2400) { let s2 = 0; for (let i = a; i < a + 2400; i++) s2 += o[i] * o[i]; r.push(Math.sqrt(s2 / 2400)); }
+  assert.ok(Math.max(...r) > 0.03 && Math.min(...r) < 0.003, `rms ${Math.min(...r)} tot ${Math.max(...r)}`);
+});
+
+test("live: de sequencer telt vier stappen, elk met een eigen toon", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "sequencer");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const stand = {};
+  for (const [naam, pos] of [["P1", 0.15], ["P2", 0.45], ["P3", 0.7], ["P4", 0.95]]) stand[n0.bedienbaar.find((b) => b.naam === naam).id] = { pos };
+  const live = maakLive(simulatieNetlijst(v.elements, { duur: 1, stand }).tekst, { knopen: ["SQV"], stap: 1 / 48000 });
+  const y = live.verder(48000 * 3)["v(sqv)"];
+  // Per tiende seconde de toon (nuldoorgangen omhoog); de klok (P5 midden) zet elke ~0,55 s een stap.
+  const tonen = [];
+  for (let i = 4800; i + 4800 <= y.length; i += 4800) {
+    let n = 0;
+    for (let k = i + 1; k < i + 4800; k++) if (y[k - 1] < 0 && y[k] >= 0) n++;
+    tonen.push(n * 10);
+  }
+  // Vier stappen: vier duidelijk verschillende tonen (13-12: ≈60, 335, 560 en 780 Hz).
+  const groepen = [];
+  for (const f of tonen.filter((f) => f > 0).sort((a, b) => a - b)) if (!groepen.length || f > groepen.at(-1) * 1.25) groepen.push(f);
+  assert.ok(groepen.length >= 4, `tonen ${tonen.join(" ")}`);
+  // Rond de omklap van de twee LM311's blijven een paar monsters zonder oplossing (13-12: 23 in 3 s), onhoorbaar.
+  assert.ok(live.teller().nietGeconvergeerd < 60, `monsters zonder oplossing: ${live.teller().nietGeconvergeerd}`);
 });

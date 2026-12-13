@@ -844,10 +844,9 @@ function bouwSallenKey() {
  * integrator maakt daar een driehoek van, en zodra die de drempel (±7,5 V, door R2 en R3) haalt,
  * klapt de comparator om. f ≈ R3 / (4 · R2 · (R1 + P1) · C1): P1 (regelbaar) zet de toonhoogte,
  * van ongeveer 95 Hz tot 1 kHz (met R1 = 22k; lager laat de live motor op 48 kHz bij de hoogste
- * tonen ontsporen, met 4× overbemonsteren gaat 4,7k tot ruim 3 kHz). R5 en C2 (470 Ω, 10n) belasten de uitgang: zonder die blijft
- * ngspice in rust staan of loopt het vast op de flank van de comparator. Een condensator recht
- * op de uitgang helpt ngspice wel, maar laat de live motor ontsporen (20 ns tegen een stap van
- * 21 µs); met R5 ervoor werken beide.
+ * tonen ontsporen, met 4× overbemonsteren gaat 4,7k tot ruim 3 kHz). Tot 13-12 zaten er nog R5 en C2 (470 Ω, 10n)
+ * achter de uitgang, alleen voor de simulatie; sinds de live motor een monster zonder oplossing in
+ * deelstappen narekent, volgt hij de omklap van de LM311 zonder die hulp.
  */
 function bouwOscillator() {
   const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
@@ -866,8 +865,6 @@ function bouwOscillator() {
       ["U2", "lm311", "LM311", 52, 17],
       ["R4", "weerstand", "4.7k", 60, 13, { rot: 90 }],
       ["DRIEHOEK", "aansluiting", "", 37, 22, { rot: 270 }],
-      ["R5", "weerstand", "470", 63, 23, { rot: 90 }],
-      ["C2", "condensator", "10n", 63, 29, { rot: 90 }],
       ["BLOK", "aansluiting", "", 68, 18, { rot: 180 }],
     ],
     netten: [
@@ -875,13 +872,12 @@ function bouwOscillator() {
       net("", [24, 14], "P1.2", "A1.−", ["C1.1", [24, 8]]),
       lab("DRIEHOEK", [[37, 16], "A1.uit", ["C1.2", [37, 8]], "R2.1", "DRIEHOEK.1"]),
       net("", [46, 16], "R2.2", "U2.IN+", ["R3.1", [46, 6]]),
-      lab("BLOK", [[60, 18], "U2.OUT", "R4.2", ["R5.1", [63, 18]], "BLOK.1"], [[57, 6], "R3.2"], [[6, 14], "R1.1"]),
+      lab("BLOK", [[60, 18], "U2.OUT", "R4.2", "BLOK.1"], [[57, 6], "R3.2"], [[6, 14], "R1.1"]),
       voeding("+15V", "R4.1", "U2.V+"),
       voedingBij("-15V", [49, 23], "U2.GND"),
       voedingBij("-15V", [56, 23], "U2.V-"),
       aardeBij([45, 20], "U2.IN-"),
-      net("", [63, 26], "R5.2", "C2.1"),
-      aarde("A1.+", "C2.2"),
+      aarde("A1.+"),
     ],
     notities: [[2, 24, 24, "P1 = toonhoogte. Luister naar DRIEHOEK of BLOK."]],
   });
@@ -1015,24 +1011,21 @@ function bouwPhaser() {
     ["R53", "weerstand", "20k", 52, Y - 10],
     ["U5", "lm311", "LM311", 52, Y + 1],
     ["R54", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
-    ["R55", "weerstand", "470", 63, Y + 5, { rot: 90 }],
-    ["C52", "condensator", "10n", 63, Y + 11, { rot: 90 }],
   );
   netten.push(
     net("", [16, Y - 2], "R51.2", "P1.1", ["P1.loper", [20, Y - 6], [16, Y - 6]]),
     net("", [24, Y - 2], "P1.2", "A5.−", ["C51.1", [24, Y - 8]]),
     net("", [46, Y], "R52.2", "U5.IN+", ["R53.1", [46, Y - 10]]),
-    net("", [63, Y + 8], "R55.2", "C52.1"),
     voedingBij("-15V", [49, Y + 7], "U5.GND"),
     voedingBij("-15V", [56, Y + 7], "U5.V-"),
     voeding("+15V", "R54.1", "U5.V+"),
     aardeBij([45, Y + 4], "U5.IN-"),
   );
   label("LFO", [37, Y], "A5.uit", ["C51.2", [37, Y - 8]], "R52.1");
-  label("SQ", [60, Y + 2], "U5.OUT", "R54.2", ["R55.1", [63, Y + 2]]);
+  label("SQ", [60, Y + 2], "U5.OUT", "R54.2");
   label("SQ", [57, Y - 10], "R53.2");
   label("SQ", [6, Y - 2], "R51.1");
-  aardes.push("A5.+", "C52.2");
+  aardes.push("A5.+");
   // De stuurspanning: A6 telt de LFO en het midden (P2) op (inverterend, alles 22k), en VC voedt
   // de vier IABC-ingangen via 100k: Iabc = (VC + 13,8 V) / 100k.
   const X = 74;
@@ -1078,6 +1071,258 @@ function bouwPhaser() {
   return v;
 }
 
+/**
+ * Een phaser met JFET's, naar het idee van de MXR Phase 90: vier allpass-trappen, elk een opamp,
+ * een condensator en een JFET als regelbare weerstand naar aarde (uit = 2·P − in, met
+ * f = 1 / (2π · Rds · C)). De weerstand van een JFET hangt af van de spanning op zijn gate: dicht
+ * bij de afknijpspanning (Vto, −0,6 V voor de J201) is hij groot, bij 0 V klein. De LFO (de
+ * oscillator, langzaam) en P2 (het midden) sturen de gates via een deler met een voorspanning;
+ * per gate 470k, zoals in het origineel. De ingang gaat via een deler (47k / 4,7k) naar ongeveer 90 mV: groter maakt de
+ * JFET-weerstand ongelijk over een periode. Model J201 (CC-SPICE 13-12): Beta 1,304m, Vto −0,5952.
+ * Anders dan de Phase 90: ±15 V met ideale opamps, geen terugkoppeling (resonantie).
+ */
+function bouwPhaserJfet() {
+  const pre = "vb:phaser-jfet";
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const onderdelen = [];
+  const netten = [];
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const aardes = [];
+  const trap = (k, x, y, van) => {
+    onderdelen.push(
+      [`RI${k}`, "weerstand", "10k", x + 3, y],
+      [`RF${k}`, "weerstand", "10k", x + 13, y - 4],
+      [`A${k}`, "opamp", "", x + 13, y + 2],
+      [`C${k}`, "condensator", "47n", x + 3, y + 8],
+      [`Q${k}`, "njfet", "J201", x + 9, y + 13],
+      [`RG${k}`, "weerstand", "470k", x, y + 14],
+    );
+    netten.push(net("", [x + 8, y], `RI${k}.2`, `A${k}.−`, [`RF${k}.1`, [x + 8, y - 4]]));
+    label(van, [x - 2, y], `RI${k}.1`);
+    label(van, [x - 2, y + 8], `C${k}.1`);
+    label(`F${k}`, [x + 20, y + 2], `A${k}.uit`, [`RF${k}.2`, [x + 20, y - 4]]);
+    label(`P${k}`, [x + 7, y + 4], `A${k}.+`);
+    label(`P${k}`, [x + 10, y + 8], `C${k}.2`, `Q${k}.D`);
+    label("VG", [x - 5, y + 14], `RG${k}.1`);
+    netten.push(net("", [x + 4, y + 14], `RG${k}.2`, [`Q${k}.G`, [x + 4, y + 13.8]]));
+    aardes.push(`Q${k}.S`);
+  };
+  trap(1, 8, 8, "IN2");
+  trap(2, 40, 8, "F1");
+  trap(3, 8, 34, "F2");
+  trap(4, 40, 34, "F3");
+  // De ingang via een deler naar ongeveer 90 mV, en de menging van droog (IN2) en nat (F4).
+  onderdelen.push(
+    ["IN", "aansluiting", "", 72, 6],
+    ["RV1", "weerstand", "47k", 78, 6],
+    ["RV2", "weerstand", "4.7k", 83, 11, { rot: 90 }],
+    ["RM1", "weerstand", "10k", 80, 20],
+    ["RM2", "weerstand", "10k", 80, 24],
+    ["UIT", "aansluiting", "", 92, 22, { rot: 180 }],
+  );
+  netten.push(net("", [75, 6], "IN.1", "RV1.1"), net("", [86, 22], "RM1.2", "RM2.2", "UIT.1"));
+  label("IN2", [83, 6], "RV1.2", "RV2.1");
+  label("IN2", [76, 20], "RM1.1");
+  label("F4", [76, 24], "RM2.1");
+  aardes.push("RV2.2");
+  // De LFO, zoals in de phaser met OTA's.
+  const Y = 66;
+  onderdelen.push(
+    ["R51", "weerstand", "22k", 12, Y - 2],
+    ["P1", "potmeter", "1M", 20, Y - 2],
+    ["C51", "condensator", "1µ", 30, Y - 8],
+    ["A5", "opamp", "", 30, Y],
+    ["R52", "weerstand", "10k", 42, Y],
+    ["R53", "weerstand", "20k", 52, Y - 10],
+    ["U5", "lm311", "LM311", 52, Y + 1],
+    ["R54", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
+  );
+  netten.push(
+    net("", [16, Y - 2], "R51.2", "P1.1", ["P1.loper", [20, Y - 6], [16, Y - 6]]),
+    net("", [24, Y - 2], "P1.2", "A5.−", ["C51.1", [24, Y - 8]]),
+    net("", [46, Y], "R52.2", "U5.IN+", ["R53.1", [46, Y - 10]]),
+    voedingBij("-15V", [49, Y + 7], "U5.GND"),
+    voedingBij("-15V", [56, Y + 7], "U5.V-"),
+    voeding("+15V", "R54.1", "U5.V+"),
+    aardeBij([45, Y + 4], "U5.IN-"),
+  );
+  label("LFO", [37, Y], "A5.uit", ["C51.2", [37, Y - 8]], "R52.1");
+  label("SQ", [60, Y + 2], "U5.OUT", "R54.2");
+  label("SQ", [57, Y - 10], "R53.2");
+  label("SQ", [6, Y - 2], "R51.1");
+  aardes.push("A5.+");
+  // De gates: VG = deler van de LFO (220k), het midden (P2 via 47k) en een voorspanning (150k
+  // naar −15 V), naar aarde (4,7k). In het midden van P2 is VG −0,41 V; de LFO zwaait ±0,12 V,
+  // zodat Vgs − Vto van ongeveer 0,07 tot 0,3 V loopt: Rds van 6k tot 1,3k, 570 Hz tot 2,7 kHz.
+  const X = 74;
+  onderdelen.push(
+    ["P2", "potmeter", "10k", X, Y + 8],
+    ["R61", "weerstand", "220k", X + 6, Y - 2],
+    ["R62", "weerstand", "47k", X + 6, Y + 2],
+    ["R63", "weerstand", "4.7k", X + 12, Y + 5, { rot: 90 }],
+    ["R64", "weerstand", "150k", X + 16, Y + 5, { rot: 90 }],
+  );
+  label("LFO", [X + 1, Y - 2], "R61.1");
+  netten.push(net("", [X, Y + 2], "R62.1", ["P2.loper", [X, Y + 4]]), voeding("+15V", "P2.2"), voeding("-15V", "P2.1"));
+  label("VG", [X + 12, Y], "R61.2", ["R62.2", [X + 10, Y + 2], [X + 10, Y]], "R63.1", ["R64.1", [X + 16, Y]]);
+  netten.push(voeding("-15V", "R64.2"));
+  aardes.push("R63.2");
+  netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
+  const v = bouwSchakeling({
+    id: "phaser-jfet",
+    naam: "Phaser met JFET's",
+    rubriek: "Transistorschakelingen",
+    beschrijving:
+      "Naar het idee van de MXR Phase 90: vier allpass-trappen met een JFET als regelbare weerstand, en een langzame oscillator die de gates laat zwaaien. Gemengd met het droge signaal schuiven twee dalen heen en weer. P1 zet de snelheid, P2 het midden (rond het midden van P2 werkt hij; aan de randen staan de JFET's dicht of helemaal open). Zet een toon op IN en luister naar UIT.",
+    onderdelen,
+    netten,
+    notities: [[72, 30, 24, "P1 = snelheid, P2 = midden. Toon op IN, luister naar UIT."]],
+  });
+  const did = `${pre}:def:J201`;
+  v.elements[did] = { id: did, naam: "J201", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "N-kanaal-JFET J201 (model van CC-SPICE, 13-12).", sim: { device: "NJFET", name: "J201" }, simModel: ".model J201 NJF(Beta=1.304m Vto=-0.5952 Lambda=2.5m Rd=1 Rs=1 Is=114.5f)" } };
+  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:Q${k}`].data.definitie = did;
+  return v;
+}
+
+/**
+ * Een sequencer met vier stappen: een klok (de oscillator, langzaam), een decadeteller 4017 die na
+ * vier stappen terug naar nul gaat (Q4 aan RESET), per stap een led en een potmeter, en een VCO met
+ * een OTA die de stappen hoorbaar maakt.
+ * - De klok schakelt tussen −15 en +15 V; een deler (10k / 10k naar +15 V) maakt er 0 tot 15 V van
+ *   voor de 4017 (VDD 15 V). P5 zet het tempo (ongeveer 1 tot 10 stappen per seconde).
+ * - De hoge uitgang Q0..Q3 zet 15 V op zijn potmeter; via een diode (OR) komt de stand op CV.
+ * - A3 maakt van CV de stuurspanning VI = 2·CV − 15 V, zodat de stroom in IABC (via 100k, de
+ *   ingang zit op −13,8 V) van nul tot ongeveer 270 µA loopt.
+ * - De VCO: de OTA laadt C3 met ±Iabc (zijn ingang staat via de deler 100k / 1k vol uitgestuurd
+ *   door het blok), A4 buffert de driehoek en U4 (LM311 met hysterese) keert om bij ±7,5 V.
+ *   f = Iabc / (2 · C3 · 15 V): bij 270 µA ongeveer 900 Hz.
+ */
+function bouwSequencer() {
+  const pre = "vb:sequencer";
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const onderdelen = [];
+  const netten = [];
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const aardes = [];
+  // ── De klok (zoals de oscillator, met 1µ) ──
+  let Y = 12;
+  onderdelen.push(
+    ["R51", "weerstand", "47k", 12, Y - 2],
+    ["P5", "potmeter", "470k", 20, Y - 2],
+    ["C51", "condensator", "1µ", 30, Y - 8],
+    ["A5", "opamp", "", 30, Y],
+    ["R52", "weerstand", "10k", 42, Y],
+    ["R53", "weerstand", "20k", 52, Y - 10],
+    ["U5", "lm311", "LM311", 52, Y + 1],
+    ["R54", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
+    ["R55", "weerstand", "10k", 64, Y + 6, { rot: 90 }],
+    ["R56", "weerstand", "10k", 70, Y + 10],
+  );
+  netten.push(
+    net("", [16, Y - 2], "R51.2", "P5.1", ["P5.loper", [20, Y - 6], [16, Y - 6]]),
+    net("", [24, Y - 2], "P5.2", "A5.−", ["C51.1", [24, Y - 8]]),
+    net("", [46, Y], "R52.2", "U5.IN+", ["R53.1", [46, Y - 10]]),
+    voedingBij("-15V", [49, Y + 7], "U5.GND"),
+    voedingBij("-15V", [56, Y + 7], "U5.V-"),
+    voeding("+15V", "R54.1", "U5.V+", "R56.2"),
+    aardeBij([45, Y + 4], "U5.IN-"),
+  );
+  label("TRIK", [37, Y], "A5.uit", ["C51.2", [37, Y - 8]], "R52.1");
+  label("SQK", [60, Y + 2], "U5.OUT", "R54.2", "R55.1");
+  label("SQK", [57, Y - 10], "R53.2");
+  label("SQK", [6, Y - 2], "R51.1");
+  label("CLK", [64, Y + 10], "R55.2", "R56.1");
+  aardes.push("A5.+");
+  // ── De teller ──
+  onderdelen.push(["U1", "cd4017", "CD4017", 30, 40, { nc: ["Q5", "Q6", "Q7", "Q8", "Q9", "CO"] }]);
+  label("CLK", [21, 30], "U1.CLK");
+  label("Q4", [21, 34], "U1.RST");
+  label("Q4", [39, 38], "U1.Q4");
+  netten.push(voeding("+15V", "U1.VDD"), aardeBij([19, 32], "U1.CKEN"), aarde("U1.VSS"));
+  [0, 1, 2, 3].forEach((i) => label(`Q${i}`, [39, 30 + 2 * i], `U1.Q${i}`));
+  // ── De vier stappen: een led die laat zien welke stap speelt, en een potmeter met een diode ──
+  [0, 1, 2, 3].forEach((i) => {
+    const y = 28 + 8 * i, n = i + 1;
+    onderdelen.push(
+      [`P${n}`, "potmeter", "10k", 56, y, { spiegel: true }],
+      [`D${n}`, "diode", "1N4148", 63, y - 3],
+      [`R${n}`, "weerstand", "4.7k", 56, y + 4],
+      [`L${n}`, "led", "groen", 63, y + 4],
+    );
+    label(`Q${i}`, [51, y], `P${n}.2`, ["R" + n + ".1", [51, y + 4]]);
+    netten.push(net("", [56, y - 3 - 0.001 + 0.001], [`P${n}.loper`], `D${n}.A`), net("", [60, y + 4], `R${n}.2`, `L${n}.A`));
+    label("CV", [67, y - 3], `D${n}.K`);
+    aardes.push(`P${n}.1`, `L${n}.K`);
+  });
+  // ── CV naar de stroom in IABC ──
+  onderdelen.push(
+    ["R61", "weerstand", "100k", 74, 34, { rot: 90 }],
+    ["A3", "opamp", "", 82, 30],
+    ["R62", "weerstand", "10k", 78, 22, { rot: 90 }],
+    ["R63", "weerstand", "10k", 83, 24],
+    ["R64", "weerstand", "100k", 93, 30],
+  );
+  label("CV", [74, 32], "A3.+", "R61.1");
+  netten.push(net("", [78, 26], "A3.−", "R62.2", ["R63.1", [78, 24]]), voeding("+15V", "R62.1"));
+  label("VI", [88, 30], "A3.uit", ["R63.2", [88, 24]], "R64.1");
+  label("IABC", [97, 30], "R64.2");
+  aardes.push("R61.2");
+  // ── De VCO ──
+  Y = 66;
+  onderdelen.push(
+    ["U3", "ota", "LM13700", 18, Y + 1],
+    ["R71", "weerstand", "100k", 6, Y + 6],
+    ["R72", "weerstand", "1k", 11, Y + 11, { rot: 90 }],
+    ["C3", "condensator", "10n", 26, Y + 7, { rot: 90 }],
+    ["A4", "opamp", "", 32, Y],
+    ["R73", "weerstand", "10k", 42, Y - 2],
+    ["R74", "weerstand", "20k", 52, Y - 10],
+    ["U4", "lm311", "LM311", 52, Y + 1],
+    ["R75", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
+    ["UIT", "aansluiting", "", 70, Y + 2, { rot: 180 }],
+  );
+  netten.push(
+    net("", [26, Y + 2], "U3.OUT", "C3.1", ["A4.+", [26, Y + 2]]),
+    net("", [11, Y + 6], "R71.2", "R72.1", ["U3.IN-", [11, Y + 2]]),
+    net("", [46, Y], "R73.2", "U4.IN+", ["R74.1", [46, Y - 10]]),
+    voedingBij("-15V", [24, Y + 7], "U3.V-"),
+    voedingBij("-15V", [49, Y + 7], "U4.GND"),
+    voedingBij("-15V", [56, Y + 7], "U4.V-"),
+    voeding("+15V", "R75.1", "U4.V+"),
+    aardeBij([45, Y + 4], "U4.IN-"),
+    aardeBij([11, Y - 2], "U3.IN+"),
+  );
+  label("IABC", [17, Y + 8], "U3.IABC");
+  label("TRI", [38, Y - 2], "A4.uit", ["A4.−", [28, Y - 2], [28, Y - 5], [38, Y - 5]], "R73.1");
+  label("SQV", [60, Y + 2], "U4.OUT", "R75.2", "UIT.1");
+  label("SQV", [57, Y - 10], "R74.2");
+  label("SQV", [1, Y + 6], "R71.1");
+  aardes.push("R72.2", "C3.2");
+  netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
+  const v = bouwSchakeling({
+    id: "sequencer",
+    naam: "Sequencer met vier stappen",
+    rubriek: "Digitale schakelingen",
+    beschrijving:
+      "Een klok, een decadeteller 4017 die na vier stappen opnieuw begint, en per stap een led en een potmeter. De stand van de stap gaat via een diode naar een VCO met een OTA: elke stap een eigen toon. P1 tot P4 zetten de vier tonen, P5 het tempo. Luister naar UIT.",
+    onderdelen,
+    netten,
+    notities: [[76, 40, 24, "P1–P4 = de vier tonen, P5 = tempo. Luister naar UIT."]],
+  });
+  const did = `${pre}:def:OTA13700`;
+  v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
+  v.elements[`${pre}:U3`].data.definitie = did;
+  return v;
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
 export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
   bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
@@ -1088,6 +1333,8 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwOscillator(),
   bouwVca(),
   bouwPhaser(),
+  bouwPhaserJfet(),
+  bouwSequencer(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
