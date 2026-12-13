@@ -74,3 +74,10 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   (Sallen-Key)* (`sallen-key`) is met `voorbeeld-naar-server.mjs` toegevoegd onder
   *3 Opampschakelingen*, in een eigen map (sessie SIMSCH, op verzoek van Mark). P1 en P2 samen de
   afsnijfrequentie (een dubbele potmeter is gevraagd aan M2-ELECTRONICA), P3 de resonantie.
+  Later die dag bijgewerkt naar één dubbele potmeter (P1, Schakeling 1.35.0) en P2 voor de
+  resonantie: 21 elementen gezet, 7 gewist (met een eenmalig script naar het voorbeeld van
+  `voorbeeld-naar-server.mjs`, dat alleen toevoegt).
+- **13-12-2026 — oscillator, VCA en phaser.** De voorbeelden *Oscillator met driehoek en blok*
+  (`oscillator`), *VCA met een omhullende* (`vca`) en *Phaser met OTA's* (`phaser`) zijn met
+  `voorbeeld-naar-server.mjs` toegevoegd onder *3 Opampschakelingen*, elk in een eigen map (sessie
+  SIMSCH, op verzoek van Mark). Het project telt nu 30 diagrammen en ruim 2270 elementen.
