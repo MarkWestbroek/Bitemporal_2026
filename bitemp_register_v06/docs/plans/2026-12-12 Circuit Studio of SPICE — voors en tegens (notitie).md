@@ -332,9 +332,13 @@ Op 96 kHz is de geoptimaliseerde kern 66 keer sneller dan realtime, op 192 kHz 3
   - Buiten de wissels: −71 tot −84 dB tegenover ngspice (192 kHz). In de eenpolige stand zit 99% van
     de fout bij de flank van de zaagtand (10 µs, korter dan een monster): dat is de bemonsterde
     ingang, niet de schakelaar.
-  - Rond een wissel zit een korte afwijking (−32 dB over 4 ms). Oorzaak niet uitgezocht;
-    vermoedelijk het tijdstip van de wissel (op een heel monster) en de trapeziumregel over een
-    sprong (gangbaar: één stap achterwaarts Euler na een wissel).
+  - Rond een wissel zit de afwijking (−32 dB over 4 ms) in precies één monster: dat waarin de
+    uitgang springt (hier 3,6 V). Het model is dan al om, ngspice zit halverwege de sprong
+    (−0,76 V tegen −1,85 V). De monsters ervoor zijn gelijk; die erna schelen ongeveer 1 mV, en dat
+    sterft uit. Het is dus geen fout van de schakelaarregel maar het bemonsteren van een sprong,
+    net als bij de flank van de zaagtand. Er rinkelt niets na: de mux zit achter het filter, dus
+    de condensatoren springen niet mee. Een schakelaar die wél een condensatorspanning laat
+    springen is niet beproefd; daar kan een stap achterwaarts Euler na de wissel nodig zijn.
   - Een multiplexer met acht standen past zo (drie stuurlijnen of acht schakelaars waarvan er één
     aan staat); de matrix van 8 × 16 uit de Matrix-kaart niet: daar moet de kern bij een wissel
     opnieuw oplossen in plaats van uit een tabel kiezen.

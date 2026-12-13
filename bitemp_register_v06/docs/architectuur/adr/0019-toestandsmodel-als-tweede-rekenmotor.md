@@ -71,7 +71,9 @@ Voorgesteld, nog niet besloten:
   realtime in de proef).
 - Vastlopen binnen een schakeling (een opamp tegen de voeding, midden in een lus) is met de
   opamp-regel niet gemodelleerd. Vastlopen van de uitgangstrap wel: bij ±5 V gelijk aan ngspice.
-- Rond een wissel van een schakelaar zit een korte afwijking (−32 dB over 4 ms); nog uit te zoeken.
+- Een sprong (de flank van een zaagtand, de wissel van een schakelaar) valt op een heel monster:
+  in dat ene monster wijkt het model af van ngspice, daarvoor en daarna niet. Een schakelaar die een
+  condensatorspanning laat springen is niet beproefd.
 - Voor een microcontroller is de kern nog te duur (tientallen tanh per monster); voor een pc of de
   browser niet. Een vast aantal Newton-rondes maakt de rekentijd per monster voorspelbaar: twee
   rondes kosten in de proef 0,6% toonhoogte en 0,05 V niveau bij zelfoscillatie.
