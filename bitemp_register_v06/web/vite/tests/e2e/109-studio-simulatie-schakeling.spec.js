@@ -416,6 +416,34 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect.poll(nu, { timeout: 15_000 }).toBeGreaterThan(stil + 0.3);
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
   console.log("[geluid]", await status.textContent(), "niveau", await niveau());
+  // Zoomen zoals het canvas: de knoppen, het wiel rond de muis, en "passend".
+  const vak = page.getByTestId("simulatie-schakeling-schema");
+  const zoom = async () => Number(await vak.getAttribute("data-zoom"));
+  const begin = await zoom();
+  expect(begin).toBeGreaterThan(0);
+  await page.getByTestId("simulatie-zoom-in").click();
+  expect(await zoom()).toBeCloseTo(begin * 1.25, 3);
+  const doos = await vak.boundingBox();
+  await page.mouse.move(doos.x + 30, doos.y + 30);
+  await page.mouse.wheel(0, 200);
+  expect(await zoom()).toBeLessThan(begin * 1.25);
+  await page.getByTestId("simulatie-zoom-passend").click();
+  expect(await zoom()).toBeCloseTo(begin, 3);
+  // Slepen op een leeg stuk schuift de tekening, zonder een meter te prikken.
+  const voorSchuif = await vak.locator("svg").boundingBox();
+  await page.mouse.move(doos.x + 8, doos.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(doos.x + 60, doos.y + 40, { steps: 5 });
+  await page.mouse.up();
+  const naSchuif = await vak.locator("svg").boundingBox();
+  expect(naSchuif.x - voorSchuif.x).toBeCloseTo(52, 0);
+  await expect(schema.locator("[data-meter]")).toHaveCount(2);
+  // De maat van een meter: L is groter dan M.
+  const meterM = await schema.locator("[data-meter]").first().boundingBox();
+  const eerste = await schema.locator("[data-meter]").first().getAttribute("data-meter");
+  await page.getByTestId(`simulatie-metermaat-${eerste}`).selectOption("L");
+  const meterL = await schema.locator(`[data-meter="${eerste}"]`).boundingBox();
+  expect(meterL.width).toBeGreaterThan(meterM.width * 1.3);
   // Een meter weghalen: het kruisje bij de meter op het schema, of dat in de inspector.
   await schema.locator("[data-meter-weg]").first().click();
   await expect(schema.locator("[data-meter]")).toHaveCount(1);
