@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Meters heten naar hun plek en zijn weg te halen op het schema** (13-12, Mark). In de simulatie
+  van een schakeling heet een meter naar de pootjes die aan zijn knoop zitten ("R1.2 · C1.1") of
+  naar het net (de voeding), niet meer naar de knoop uit de netlijst (N13). Bij elke meter op het
+  schema staat een kruisje om hem weg te halen; dat in de inspector is duidelijker geworden.
 - **Geluid uit de simulatie van een schakeling** (13-12, Mark). Bij *Rekenen: Live* zet het vinkje
   *Geluid* de kern in een AudioWorklet: hij rekent op de audiodraad (48 kHz) en de knoop waar je
   naar luistert gaat naar de geluidsuitgang, met volume, een niveaumeter en een begrenzer. De
