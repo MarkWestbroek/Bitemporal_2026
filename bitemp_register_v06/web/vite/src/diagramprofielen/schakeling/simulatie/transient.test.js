@@ -81,3 +81,21 @@ test("een led is zo fel als de stroom erdoor: 0 bij sperren, vol vanaf 5 mA", ()
   assert.equal(indexOpTijd(u.tijd, 99), 3);
   assert.equal(indexOpTijd([], 1), 0);
 });
+
+test("bedienen: de schakelaar is open of dicht, de potmeter staat op zijn loper (ook met de loper op naam)", () => {
+  const dimmer = VOORBEELDEN.find((v) => v.id === "led-dimmer");
+  const id = (naam) => Object.keys(dimmer.elements).find((k) => k.endsWith(`:${naam}`));
+  const open = simulatieNetlijst(dimmer.elements, { duur: 0.1 });
+  assert.deepEqual(open.overgeslagen, []);
+  assert.deepEqual(open.bedienbaar.map((b) => [b.naam, b.soort, b.pos ?? b.dicht]), [["P1", "potmeter", 0.5], ["S1", "schakelaar", false]]);
+  // Open: een heel grote weerstand. De potmeter van 4k7 in het midden: twee helften van 2350 ohm,
+  // met de loper (pootje 3, "loper") tussen de einden 1 en 2.
+  assert.match(open.tekst, /^RS1 P5V N1 1G$/m);
+  assert.match(open.tekst, /^RP1_a N1 N2 2350$/m);
+  assert.match(open.tekst, /^RP1_b N2 N2 2350$/m);
+  const dicht = simulatieNetlijst(dimmer.elements, { duur: 0.1, stand: { [id("S1")]: { dicht: true }, [id("P1")]: { pos: 0.25 } } });
+  assert.match(dicht.tekst, /^RS1 P5V N1 0\.01$/m);
+  assert.match(dicht.tekst, /^RP1_a N1 N2 1175$/m);
+  assert.match(dicht.tekst, /^RP1_b N2 N2 3525$/m);
+  assert.deepEqual(dicht.bedienbaar.map((b) => b.pos ?? b.dicht), [0.25, true]);
+});

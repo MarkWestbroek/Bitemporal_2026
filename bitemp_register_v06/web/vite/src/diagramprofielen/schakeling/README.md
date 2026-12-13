@@ -117,8 +117,16 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     het scherm (`studio/activities/simulatieSchakeling.jsx`) importeert het, dus het komt niet
     in de bundel van de render-service.
   - De motor leest alleen ASCII: de netlijst gaat zonder streepjes en µ naar de worker.
-  Nog niet: stimuli in de tijd (een schakelaar, een potmeter), andere zichtbare onderdelen dan
-  de led, een scenario als bron, en het bewaren van een run. Plan: *Simulatie van software en
+  **Bedienen** (1.28.0): een schakelaar met twee pootjes en een potmeter staan in de zijbalk onder
+  *Bediening* (een vinkje, een schuif); een schakelaar zet je ook om door erop te klikken in het
+  schema. Na elke wijziging wordt opnieuw gerekend en loopt het afspelen door. In de netlijst:
+  `naarSpice(…, { stand: { <element-id>: { dicht, pos } } })`; een schakelaar is open 1 GΩ en dicht
+  0,01 Ω (zonder stand: open), een potmeter twee weerstanden rond de loper. De **led kleurt zelf**
+  (de driehoek van zijn symbool, dof als hij uit is) met een gloed erachter. Het tekenen over het
+  diagram gaat via `studio/activities/simulatieTekens.js` (gedeeld met de proces-simulatie).
+  Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
+  stimuli in de tijd, een probe, andere zichtbare onderdelen dan de led, een scenario als bron,
+  en het bewaren van een run. Plan: *Simulatie van software en
   hardware* §5.9.
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
   krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`
