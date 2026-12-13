@@ -654,3 +654,37 @@ test("schakelmatrix 8×16 (128 schakelaars, de maat van de Matrix) is af te leid
     assert.ok(Math.abs(r[1][n] - (g * (r[5][n] + r[6][n])) / (2 * g + last + 6 * lek)) < 1e-5, `uit5 op ${n}`);
   }
 });
+
+test("blokken: een klok die een flipflop stuurt die een led stuurt, rekent per blok wat één groot stelsel rekent", () => {
+  // Drie delen die elkaar maar één kant op beïnvloeden: klok → flipflop (tanh, met geheugen) → led.
+  // Per blok een eigen Newton; het antwoord moet gelijk zijn aan het oplossen van alles tegelijk.
+  const net = [
+    "klok, flipflop, led",
+    "Vk k 0 PULSE(0 5 1m 10u 10u 2m 4m)",
+    "Rk k 0 1Meg",
+    "Bm m 0 V = 0.5*(1+tanh(20*(V(k)-2.5)))",
+    "Cq q 0 1n",
+    "Bq 0 q I = 50u*(V(m)*(1-V(q)) - (1-V(m))*V(q)) + 5u*(0.5*(1+tanh(10*(V(q)-0.5)))-V(q))",
+    "Bo o 0 V = 5*V(q)",
+    "Ro o l 470",
+    "Dl l 0 LED",
+    ".model LED D(is=6e-20 n=2 rs=5)",
+  ].join("\n");
+  const N = Math.round(0.012 * FS);
+  const reken = (opties) => {
+    const kern = maakKern(leidAf(net, { fs: FS, uitgangen: ["q", "l"] }), opties);
+    kern.werkpunt();
+    const r = [new Float64Array(N), new Float64Array(N)];
+    kern.blok(N, r);
+    return { r, teller: { ...kern.teller } };
+  };
+  const met = reken({}), zonder = reken({ zonderBlokken: true });
+  for (let j = 0; j < 2; j++) for (let n = 0; n < N; n++) assert.ok(Math.abs(met.r[j][n] - zonder.r[j][n]) < 1e-6, `uitgang ${j}, monster ${n}: ${met.r[j][n]} tegen ${zonder.r[j][n]}`);
+  assert.ok(hoogste(met.r[0]) > 0.99, `de flipflop klapt om (hoogste ${hoogste(met.r[0])}, laagste ${Math.min(...met.r[0])})`);
+  assert.ok(hoogste(met.r[1]) > 1.5, "de led brandt");
+  assert.equal(met.teller.nietGeconvergeerd, 0);
+  // Het stelsel valt echt uiteen: meer dan één Newton-lus in de code, en één zonder blokken.
+  const lussen = (opties) => schrijfModule(leidAf(net, { fs: FS, uitgangen: ["q", "l"] }), { ...opties, zonderWerkpunt: true }).split("let nbest = 1e300").length - 1;
+  assert.ok(lussen({}) > 1, `blokken: ${lussen({})}`);
+  assert.equal(lussen({ zonderBlokken: true }), 1);
+});
