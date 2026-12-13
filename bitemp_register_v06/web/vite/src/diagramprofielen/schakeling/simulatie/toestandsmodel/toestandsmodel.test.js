@@ -145,6 +145,22 @@ test("MOSFET level 1: een CMOS-inverter, de stroom volgt KP/2·W/L·(Vgs − Vt)
   assert.equal(r.kern.teller.nietGeconvergeerd, 0);
 });
 
+test("stroombron: polariteit zoals SPICE, een vaste stroom laadt een condensator lineair, en het werkpunt telt hem mee", () => {
+  // I a b: de stroom gaat van a door de bron naar b; I 0 x duwt dus stroom in x.
+  const net = "i\nI1 0 a DC 1m\nR1 a 0 2k\nI2 b 0 DC 0\nC2 b 0 1n\nR2 b 0 1G\n";
+  const kern = maakKern(leidAf(net, { fs: FS, uitgangen: ["a", "b"] }));
+  assert.equal(kern.werkpunt(), true);
+  kern.stap();
+  assert.ok(Math.abs(kern.y[0] - 2) < 1e-12, `a = ${kern.y[0]}`);
+  // 1 µA uit b: −1 µA·t/1 nF. De trapeziumregel middelt in het eerste monster de oude (0) en de
+  // nieuwe stroom: 47,5 monsters lading na 48. Het lek van 1 GΩ (RC = 1 s) neemt er na 1 ms 0,05 % af.
+  kern.zet("I2", 1e-6);
+  const y = new Float64Array(48);
+  kern.blok(48, [new Float64Array(48), y]);
+  assert.ok(Math.abs(y[47] - -1e-6 * (47.5 / FS) / 1e-9) < 1e-3, `b = ${y[47]}`);
+  assert.deepEqual(kern.ingangen, ["I1", "I2"]);
+});
+
 test("schakelaar: per stand een stel matrices, gekozen uit de stuuringang", () => {
   const net = "schakelaar\nV1 in 0 DC 1\nVs s 0 PULSE(0 1 10m 1u 1u 10m 20m)\nR1 in uit 1k\nC1 uit 0 1n\nS1 uit 0 s 0 SWM\n.model SWM SW(ron=1k roff=1e9 vt=0.5)\n";
   const model = leidAf(net, { fs: FS, uitgangen: ["uit"] });
