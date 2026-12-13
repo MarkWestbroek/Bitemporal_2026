@@ -33,11 +33,12 @@ class OmniumLiveKern extends AudioWorkletProcessor {
           const k = new Function(d.bron)();
           if (d.toestand) k.zetToestand(d.toestand);
           else if (this.kern) { k.neemOver(this.kern.toestand()); this.eerder += this.kern.teller.nietGeconvergeerd; }
+          k.filterAlleen([this.luister]);
           this.kern = k;
           this.rijen = Array.from({ length: k.y.length }, () => new Float64Array(128));
         } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
       } else if (d.soort === "loop") this.loopt = !!d.aan;
-      else if (d.soort === "luister") this.luister = d.index;
+      else if (d.soort === "luister") { this.luister = d.index; if (this.kern) this.kern.filterAlleen([d.index]); }
     };
   }
   process(_in, uit) {
@@ -70,14 +71,14 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  * De live motor met geluid starten. Vraagt een gebaar van de gebruiker (een klik) vlak ervoor:
  * de browser laat anders geen geluid toe.
  * @param {string} netlijst
- * @param {{knopen: string[], stromen?: string[], stap: number, toestand?: any, luister?: string|null, volume?: number,
+ * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, toestand?: any, luister?: string|null, volume?: number,
  *   opPunten: (nieuw: Record<string, number[]>, nietGeconvergeerd: number) => void, opFout: (fout: string) => void}} opties
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
-  const opzet = liveOpzet(netlijst, { knopen, stromen, stap });
-  const bron = schrijfJs(opzet.model(netlijst)); // gooit NietAfleidbaar vóór er een AudioContext is
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
+  const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster });
+  const bron = schrijfJs(opzet.model(netlijst), opzet.kernOpties); // gooit NietAfleidbaar vóór er een AudioContext is
   const Ctx = /** @type {typeof AudioContext} */ (window.AudioContext || /** @type {any} */ (window).webkitAudioContext);
   const ctx = new Ctx({ sampleRate: opzet.fs, latencyHint: "interactive" });
   if (ctx.sampleRate !== opzet.fs) {
@@ -117,11 +118,12 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, toestand
   opPunten = (nieuw, niet) => { nietGeconvergeerd = niet; vorigePunten(nieuw, niet); };
   return {
     fs: opzet.fs,
+    overbemonster: opzet.overbemonster,
     stap: opzet.stap,
     namen: opzet.namen,
     /** Een netlijst met een andere stand: afleiden in de pagina, overnemen in de worklet. */
     wissel(/** @type {string} */ tekst) {
-      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst)) });
+      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst), opzet.kernOpties) });
       return [];
     },
     /** De klok aan of uit (pauze): uit rekent de kern niet en is het stil. */

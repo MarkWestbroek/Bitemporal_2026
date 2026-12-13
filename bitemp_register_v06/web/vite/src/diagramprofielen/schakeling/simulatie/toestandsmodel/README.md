@@ -124,6 +124,7 @@ volgorde die weinig nullen vult.
 | `zet(naam, waarde)` | Een ingang vastzetten of (met `null`) teruggeven aan haar bron |
 | `werkpunt()` | Begint in het werkpunt (gelijkstroom, condensatoren open), zoals ngspice; `false` als het niet gevonden is |
 | `inslingeren(s)` | Rekenen op de beginwaarden; de klok blijft op nul |
+| `filterAlleen(lijst)` | Bij overbemonsteren: welke uitgangen door het filter gaan (`null` is alle) |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
 | `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²) |
@@ -156,6 +157,31 @@ verschil op 5,5 V, de basdrum 4 µV, de multivibrator 1 µV; daarna volgt de tra
 4 mV op een zwaai van 2,5 V, vanaf het eerste monster. De multivibrator staat in zijn werkpunt in
 een labiel evenwicht: het model begint 25 ms eerder te knipperen dan ngspice (52 tegen 77 ms),
 daarna lopen de flanken gelijk op. `inslingeren` blijft voor wie vanaf nul wil beginnen.
+
+**Overbemonsteren.** Op 48 kHz vervormt de trapeziumregel de frequentie-as: een filter dat hoog
+zingt klinkt te laag, en boventonen boven 24 kHz vouwen terug. Leid het model af op een veelvoud
+en geef dat veelvoud aan de kern mee:
+
+```js
+const kern = maakKern(leidAf(netlijst, { fs: 4 * 48000, uitgangen }), { overbemonster: 4 });
+kern.fs;                    // 48000: naar buiten blijft het de frequentie van de uitvoer
+kern.filterAlleen([0]);     // alleen de uitgang waar je naar luistert door het filter
+```
+
+`blok` rekent dan vier monsters per monster dat het afgeeft, met een laagdoorlaatfilter ertussen
+(een sinc met een Blackman-venster). Een gefilterde uitgang komt precies acht monsters later; een
+uitgang zonder filter krijgt het monster van zijn eigen tijdstip. Gemeten op de zelfoscillatie van
+stem 1, tegenover ngspice:
+
+| Toonhoogte (ngspice) | 1× | 4× | 8× |
+|---|---|---|---|
+| 307 Hz | +2 cent | +2 cent | +2 cent |
+| 1200 Hz | 0 cent | +2 cent | +2 cent |
+| 2374 Hz | −6 cent | +1 cent | +2 cent |
+| 4695 Hz | −65 cent | −4 cent | +1 cent |
+
+Een blok van 128 monsters van stem 1 kost in Chromium (Worker) 90 µs op 1× en 330 µs op 4×
+(mediaan; p99 145 en 600 µs) van de 2667 µs.
 
 ## Getoetst
 

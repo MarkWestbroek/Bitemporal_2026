@@ -465,3 +465,70 @@ test("lineaire bronnen buiten Newton: een OTA-cel achter een 4051, gelijk aan al
   // Het stelsel van Newton is kleiner: alleen de cel, niet de acht schakelaars.
   assert.ok(snel.teller.rondes > 0);
 });
+
+// ── Overbemonsteren ──
+
+/** De sterkte van één frequentie in een rij (Goertzel), als amplitude. */
+function sterkteOp(rij, f, fs) {
+  let re = 0, im = 0;
+  for (let n = 0; n < rij.length; n++) { const a = 2 * Math.PI * f * n / fs; re += rij[n] * Math.cos(a); im -= rij[n] * Math.sin(a); }
+  return 2 * Math.hypot(re, im) / rij.length;
+}
+
+test("overbemonsteren: de kern geeft dezelfde frequentie af, acht monsters later, en een lage toon komt er ongeschonden door", () => {
+  const net = "rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n";
+  const een = maakKern(leidAf(net, { fs: FS, uitgangen: ["uit", "in"] }));
+  const vier = maakKern(leidAf(net, { fs: 4 * FS, uitgangen: ["uit", "in"] }), { overbemonster: 4 });
+  assert.equal(vier.fs, FS);
+  assert.equal(vier.fsIntern, 4 * FS);
+  const N = 4800, a = [new Float64Array(N), new Float64Array(N)], b = [new Float64Array(N), new Float64Array(N)];
+  een.blok(N, a); vier.blok(N, b);
+  assert.equal(vier.monster, N);
+  // De ingang (een sinus van 1 kHz) komt acht monsters later, op 1e-4 na gelijk.
+  let d = 0;
+  for (let n = 100; n < N; n++) d = Math.max(d, Math.abs(b[1][n] - Math.sin(2 * Math.PI * 1000 * (n - 8) / FS)));
+  assert.ok(d < 1e-4, `ingang na het filter: ${d}`);
+  // De uitgang van het filter: dezelfde sterkte als zonder overbemonsteren (het trapezium vervormt de frequentie-as iets minder).
+  const s1 = sterkteOp(a[0].subarray(2400), 1000, FS), s4 = sterkteOp(b[0].subarray(2400), 1000, FS);
+  assert.ok(Math.abs(s4 / s1 - 1) < 2e-3, `sterkte ${s1} en ${s4}`);
+  // Zonder filter krijgt een uitgang het monster van zijn eigen tijdstip: geen vertraging.
+  vier.filterAlleen([0]);
+  vier.blok(480, b);
+  const nu = vier.monster - 1;
+  assert.ok(Math.abs(b[1][479] - Math.sin(2 * Math.PI * 1000 * nu / FS)) < 1e-9);
+});
+
+test("overbemonsteren: boventonen van een vervormer vouwen niet meer terug", () => {
+  // Een sinus van 5 kHz door een tanh: de zevende boventoon (35 kHz) vouwt op 48 kHz terug naar 13 kHz.
+  const net = "vervormer\nV1 in 0 SIN(0 1 5k)\nB1 0 uit I=1e-3*tanh(8*V(in))\nR1 uit 0 1k\n";
+  const N = 9600;
+  const meet = (os) => {
+    const k = maakKern(leidAf(net, { fs: os * FS, uitgangen: ["uit"] }), { overbemonster: os });
+    const y = new Float64Array(N + 480);
+    k.blok(N + 480, y);
+    const r = y.subarray(480);
+    return { grond: sterkteOp(r, 5000, FS), vouw: sterkteOp(r, 13000, FS) };
+  };
+  const een = meet(1), vier = meet(4), acht = meet(8);
+  assert.ok(Math.abs(vier.grond / een.grond - 1) < 0.01);
+  assert.ok(een.vouw > 0.05 * een.grond, `zonder overbemonsteren: ${een.vouw} naast ${een.grond}`);
+  assert.ok(vier.vouw < een.vouw / 20, `vier keer: ${vier.vouw} tegen ${een.vouw}`);
+  assert.ok(acht.vouw < een.vouw / 100, `acht keer: ${acht.vouw} tegen ${een.vouw}`);
+});
+
+test("overbemonsteren: de toestand (met het filter) gaat mee bij bewaren en bij overnemen", () => {
+  const net = (r) => `rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit ${r}\nC1 uit 0 100n\n`;
+  const maak = (r) => maakKern(leidAf(net(r), { fs: 4 * FS, uitgangen: ["uit"] }), { overbemonster: 4 });
+  const a = maak("1k"), b = maak("1k"), c = maak("2k");
+  const weg = new Float64Array(1000), ya = new Float64Array(500), yb = new Float64Array(500), yc = new Float64Array(500);
+  a.blok(1000, weg);
+  const s = JSON.parse(JSON.stringify(a.toestand()));
+  a.blok(500, ya);
+  b.zetToestand(s); b.blok(500, yb);
+  assert.equal(grootsteVerschil(ya, yb), 0);
+  assert.deepEqual(c.neemOver(s), []);
+  c.blok(500, yc);
+  assert.equal(c.monster, 1500);
+  assert.ok(Math.abs(yc[0] - weg[999]) < 0.15, `geen sprong: ${weg[999]} naar ${yc[0]}`);
+  assert.throws(() => maakKern(leidAf(net("1k"), { fs: FS, uitgangen: ["uit"] })).neemOver(s), /Hz/);
+});

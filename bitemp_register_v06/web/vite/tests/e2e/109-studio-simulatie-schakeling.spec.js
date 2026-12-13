@@ -507,6 +507,48 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect(schema.locator("[data-meter]")).toHaveCount(0);
 });
 
+test("live met geluid, vier keer overbemonsterd: de kern rekent fijner, het scherm en het geluid lopen gewoon door", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "rc-filter");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const status = page.getByTestId("simulatie-schakeling-status");
+  const klok = page.getByTestId("simulatie-schakeling-klok");
+  const nu = async () => Number((await klok.textContent()).split("/")[0]);
+  const niveau = async () => Number(await page.getByTestId("simulatie-niveau").getAttribute("data-niveau"));
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-overbemonster").selectOption("4");
+  await page.getByTestId("simulatie-geluid-aan").check();
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("live op 48 kHz (toestandsmodel, 4× overbemonsterd), met geluid", { timeout: 30_000 });
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(0.5);
+  // Een toon op de ingang is aan de uitgang te horen; de klok loopt gelijk met de audio.
+  await schema.locator('[data-prik="vb:rc-filter:R1.1:d"]').click({ force: true });
+  await schema.locator('[data-prik="vb:rc-filter:R1.2:d"]').click({ force: true });
+  await expect(schema.locator("[data-meter]")).toHaveCount(2);
+  await page.getByTestId("simulatie-invoer-knoop").selectOption({ index: 1 });
+  await page.getByTestId("simulatie-luister-knoop").selectOption({ index: 1 });
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  const [t0, k0] = [await nu(), Date.now()];
+  await page.waitForTimeout(2000);
+  const tempo = (await nu() - t0) / ((Date.now() - k0) / 1000);
+  console.log("[geluid 4x]", await status.textContent(), "niveau", await niveau(), "tempo", tempo.toFixed(2));
+  expect(tempo, "de simulatie houdt de klok bij").toBeGreaterThan(0.85);
+  expect(tempo).toBeLessThan(1.15);
+});
+
 test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));

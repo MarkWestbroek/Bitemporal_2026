@@ -26,10 +26,13 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
- *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken)
+ *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
+ *   overbemonster: het model is afgeleid op dit veelvoud van de frequentie die de kern naar buiten
+ *   geeft; `blok` rekent zoveel monsters per monster dat het afgeeft, met een laagdoorlaatfilter
+ *   ertussen (tegen het terugvouwen van boventonen). Standaard 1: geen filter
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -44,6 +47,11 @@ export function schrijfJs(model, opties = {}) {
   const spanning = model.oplosser === "spanning";
   const MAXIT = opties.maxRondes ?? (spanning ? 40 : 30);
   const TOLV = opties.tolerantie ?? 1e-9;
+  const OS = Math.max(1, Math.round(opties.overbemonster ?? 1));
+  // Het filter terug: een sinc met een Blackman-venster, ruim 16 monsters van de uitvoer lang. De
+  // lengte is zo gekozen dat de vertraging precies acht monsters van de uitvoer is, voor elke
+  // factor: monster s van de uitvoer hoort bij tijdstip (s − 8) / fs.
+  const TAPS = 18 * OS - 1;
   const kolommen = { WL: NIN, CL: NIN, YL: NIN, WI: M, CI: M, YI: M };
 
   const coef = (mat, r, k) => (meer ? `${mat}[${r * kolommen[mat] + k}]` : lit(standen[0][mat][r][k]));
@@ -347,6 +355,13 @@ export function schrijfJs(model, opties = {}) {
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
     `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0 };`,
     `let n = 0;`,
+    ...(OS > 1 ? [
+      `const OS = ${OS}, TAPS = ${TAPS}, kraan = new Float64Array(TAPS), lijn = new Float64Array(${NY} * TAPS), gefilterd = new Uint8Array(${NY}).fill(1), eerst = new Float64Array(${NY});`,
+      `{ const f = ${lit(0.45 / OS)}, m = (TAPS - 1) / 2; let som = 0;`,
+      `  for (let k = 0; k < TAPS; ++k) { const x = k - m, v = (x === 0 ? 2 * f : Math.sin(2 * Math.PI * f * x) / (Math.PI * x)) * (0.42 - 0.5 * Math.cos(2 * Math.PI * k / (TAPS - 1)) + 0.08 * Math.cos(4 * Math.PI * k / (TAPS - 1))); kraan[k] = v; som += v; }`,
+      `  for (let k = 0; k < TAPS; ++k) kraan[k] /= som; }`,
+      `let lijnP = 0;`,
+    ] : []),
     ...(meer ? ["WL", "WI", "CL", "CI", "YL", "YI"].map((mat) => `const ${mat}c = ${plat(mat)};`) : []),
     ...pwl,
     ...extra,
@@ -372,7 +387,7 @@ export function schrijfJs(model, opties = {}) {
     `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `return {`,
-    `  fs: FS, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
+    `  fs: ${OS > 1 ? "FS / OS" : "FS"}, fsIntern: FS, overbemonster: ${OS}, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
     `  /** Zet een ingang vast op een waarde (bedienen); null geeft haar terug aan de bron uit de netlijst. */`,
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
@@ -411,14 +426,31 @@ export function schrijfJs(model, opties = {}) {
     `  /** Rekent 'aantal' monsters verder. uit: een rij per uitgang (of één rij voor de eerste uitgang), vanaf plek 'vanaf'. */`,
     `  blok(aantal, uit, vanaf = 0) {`,
     `    const rijen = uit && typeof uit[0] === "number" ? [uit] : uit || [];`,
-    `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); stap(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
+    ...(OS > 1 ? [
+      `    for (let s = 0; s < aantal; ++s) {`,
+      `      for (let o = 0; o < OS; ++o) { bronnen(n / FS); stap(); ++n; if (o === 0) eerst.set(y); for (let j = 0; j < ${NY}; ++j) lijn[j * TAPS + lijnP] = y[j]; if (++lijnP === TAPS) lijnP = 0; }`,
+      `      for (let j = 0; j < rijen.length; ++j) {`,
+      `        if (!gefilterd[j]) { rijen[j][vanaf + s] = eerst[j]; continue; }`,
+      `        let som = 0, p = lijnP; const basis = j * TAPS;`,
+      `        for (let k = 0; k < TAPS; ++k) { som += kraan[k] * lijn[basis + p]; if (++p === TAPS) p = 0; }`,
+      `        rijen[j][vanaf + s] = som;`,
+      `      }`,
+      `    }`,
+    ] : [
+      `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); stap(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
+    ]),
     `  },`,
-    `  /** Het monster waar de klok staat. */`,
-    `  get monster() { return n; },`,
-    `  set monster(m) { n = m; },`,
+    `  /**`,
+    `   * Bij overbemonsteren: welke uitgangen door het filter gaan (de nummers; null is alle). De andere`,
+    `   * krijgen het monster van hun eigen tijdstip, zonder vertraging: goed genoeg voor een meter of een led, en goedkoper.`,
+    `   */`,
+    `  filterAlleen(lijst) { ${OS > 1 ? `gefilterd.fill(lijst ? 0 : 1); for (const j of lijst || []) if (j >= 0 && j < ${NY}) gefilterd[j] = 1;` : ""} },`,
+    `  /** Het monster (van de uitvoer) waar de klok staat. */`,
+    `  get monster() { return n${OS > 1 ? " / OS" : ""}; },`,
+    `  set monster(m) { n = m${OS > 1 ? " * OS" : ""}; },`,
     `  /** De hele toestand van de kern, om later vanaf hier verder te rekenen. */`,
-    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet) }; },`,
-    `  zetToestand(s) { n = s.monster; h.set(s.h); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet); },`,
+    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet)${OS > 1 ? ", lijn: Array.from(lijn), lijnP" : ""} }; },`,
+    `  zetToestand(s) { n = s.monster; h.set(s.h); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet);${OS > 1 ? " if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }" : ""} },`,
     `  /**`,
     `   * Neemt de toestand over van een kern uit een andere afleiding van (bijna) dezelfde schakeling: een`,
     `   * schakelaar die omging, een potmeter die verdraaid is. Alles gaat op naam: condensatoren, stromen,`,
@@ -431,6 +463,7 @@ export function schrijfJs(model, opties = {}) {
     `    zetOm(h, s.h, "h"); zetOm(i, s.i, "i"); zetOm(i1, s.i1, "i"); zetOm(wv, s.wv, "wv");`,
     `    namen.u.forEach((naam, k) => { const j = s.namen.u.indexOf(naam); if (j >= 0) { pwlJ[k] = s.pwlJ[j]; vastgezet[k] = s.vastgezet[j]; if (vastgezet[k]) u[k] = s.u[j]; } });`,
     `    n = s.monster;`,
+    ...(OS > 1 ? [`    if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }`] : []),
     `    return [...new Set(nieuw)];`,
     `  },`,
     `};`,

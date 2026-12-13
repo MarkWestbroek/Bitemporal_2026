@@ -68,3 +68,19 @@ test("live: een knoop die niet in de netlijst staat valt af (een overgeslagen on
   assert.ok(!opzet.namen.includes("v(bestaat_niet)"));
   assert.doesNotThrow(() => maakLive(n.tekst, { knopen, stromen, stap: n.stap }));
 });
+
+test("live, vier keer overbemonsterd: naar buiten dezelfde frequentie en hetzelfde raster; een wissel loopt door", () => {
+  const id = "multivibrator-instelbaar";
+  const open = van(id);
+  const s1 = open.n.bedienbaar.find((b) => b.soort === "schakelaar");
+  const live = maakLive(open.n.tekst, { knopen: open.knopen, stromen: open.stromen, stap: open.n.stap, overbemonster: 4 });
+  assert.equal(live.fs, 48000);
+  assert.equal(live.overbemonster, 4);
+  assert.equal(live.werkpunt, true);
+  live.verder(100);
+  assert.deepEqual(live.wissel(van(id, { [s1.id]: { dicht: true } }).n.tekst), []);
+  const na = live.verder(600);
+  const leds = open.n.zichtbaar.map((z) => z.vector.toLowerCase());
+  assert.ok(leds.every((v) => Math.max(...na[v]) > 2e-3), "S1 dicht: beide leds branden om de beurt");
+  assert.equal(live.teller().stappen, 700 * 240 * 4);
+});

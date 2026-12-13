@@ -20,12 +20,15 @@ export const LIVE_FS = 48000;
  * Het raster van het scherm wordt een geheel aantal monsters: `stap` kan dus iets afwijken van
  * wat gevraagd is.
  * @param {string} netlijst de tekst van `simulatieNetlijst` (.tran/.save worden genegeerd)
- * @param {{knopen: string[], stromen?: string[], stap: number}} opties
+ * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number}} opties
+ *   `overbemonster`: de kern rekent intern op dit veelvoud van 48 kHz en filtert terug (tegen het
+ *   terugvouwen van boventonen; nodig voor een filter dat hoog zingt); naar buiten blijft het 48 kHz.
  *   `knopen`: de knopen waarvan het scherm de spanning wil (wat niet in de netlijst voorkomt,
  *   bv. een knoop aan een overgeslagen onderdeel, valt af); `stromen`: in de spelling van
  *   ngspice (`@dd1[id]`); `stap`: het raster van het scherm in seconden.
  */
-export function liveOpzet(netlijst, { knopen, stromen = [], stap }) {
+export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster = 1 }) {
+  const os = Math.max(1, Math.round(overbemonster));
   const perPunt = Math.max(1, Math.round(stap * LIVE_FS));
   const fs = LIVE_FS;
   // De knopen die in de netlijst staan (de regels van onderdelen, zonder commentaar en richtlijnen).
@@ -39,8 +42,11 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap }) {
     uitgangen,
     /** Onder welke naam het scherm elke uitgang verwacht (zoals ngspice ze geeft). */
     namen: [...echte.map((k) => `v(${k.toLowerCase()})`), ...stromen.map((x) => `i(${x.toLowerCase()})`)],
+    overbemonster: os,
+    /** De opties waarmee `maakKern` en `schrijfJs` de kern van dit model bouwen. */
+    kernOpties: { overbemonster: os },
     /** De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`. */
-    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs, uitgangen, inslingeren: 0 }),
+    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0 }),
   };
 }
 
@@ -58,7 +64,8 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap }) {
 export function maakLive(netlijst, opties) {
   const opzet = liveOpzet(netlijst, opties);
   const { perPunt, namen } = opzet;
-  const bouw = (tekst) => maakKern(opzet.model(tekst));
+  // Het scherm krijgt per rasterpunt één monster: daar hoeft het filter van het overbemonsteren niet voor.
+  const bouw = (tekst) => { const k = maakKern(opzet.model(tekst), opzet.kernOpties); k.filterAlleen([]); return k; };
   let kern = bouw(netlijst);
   // Beginnen in het werkpunt, zoals ngspice; lukt dat niet, dan begint de schakeling vanaf nul.
   const werkpunt = kern.werkpunt();
@@ -67,6 +74,7 @@ export function maakLive(netlijst, opties) {
   const eerder = { stappen: 0, nietGeconvergeerd: 0 };
   return {
     fs: opzet.fs,
+    overbemonster: opzet.overbemonster,
     stap: opzet.stap,
     namen,
     werkpunt,

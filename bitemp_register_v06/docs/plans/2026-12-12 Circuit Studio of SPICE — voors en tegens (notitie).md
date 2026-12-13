@@ -508,6 +508,14 @@ schakelaars van de 4051) gaan uit Newton: de kern lost ze samen op als een linea
 alleen bij een andere stand opnieuw berekend wordt (11 → 30 keer). Newton hield 9 van de 17
 onbekenden over. De oudere netlijsten rekenen onveranderd.
 
+**Vervolg 13-12: overbemonsteren.** De kern kan intern op een veelvoud van 48 kHz rekenen en
+filtert dan terug (optie `overbemonster`; in de Studio de keuze *Fijner* bij Live). Gemeten op de
+zelfoscillatie van stem 1 uit de Studio, tegenover ngspice: bij 4695 Hz zit 1× er 65 cent onder,
+4× nog 4 cent, 8× 1 cent; tot 1200 Hz maakt het niets uit. Dat is het terugslaan dat in de proef
+van 12-12 al bleek, nu met getallen in cent. Een vervormer van 5 kHz geeft op 1× een terugvouwende
+boventoon op 13 kHz; op 4× is die ruim twintig keer zwakker. Stem 1 op 4× kost in Chromium 330 µs
+per blok van 2667 µs (mediaan; p99 600 µs): het past, dankzij de versnelling hierboven.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling
