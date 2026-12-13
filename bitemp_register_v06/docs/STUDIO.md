@@ -2809,9 +2809,15 @@ dag vervangen).
 - **Midden**: de bediening, het open gat met een formulier naar de verwachte velden, het procesdiagram met het
   token, en het log (een klik op een regel spoelt terug). **Stap** zet één stap, **Afspelen** stapt in een
   gekozen tempo door tot een gat of het einde (pauzeerbaar; de klok leeft in `simulatieRun.js`, dus wisselen
-  van activiteit laat hem doorlopen), **Doorlopen** gaat in één keer. Het beeld volgt het token naar een ander
+  van activiteit laat hem doorlopen; wisselen naar het subject *Schakeling* pauzeert hem, 13-12), **Doorlopen**
+  gaat in één keer. Het beeld volgt het token naar een ander
   proces; een melding boven het diagram zegt waar het naartoe ging (en via welk bericht). Na afloop blijft het
   proces van de laatste stap in beeld.
+- **Tekens over het diagram** (13-12): de rand om een taak, de bollen en de versies van een data-object zijn
+  SVG-elementen met de klasse `sim-teken` in de tekening van `tekenDiagram`. De hulpjes (`maakTeken`, `groepVan`,
+  `omvangVan`, `wisTekens`) staan in `studio/activities/simulatieTekens.js`, gedeeld met de simulatie van een
+  schakeling. `omvangVan` telt de transform van een kind mee (een event of gateway is geschaald; een onderdeel
+  kan gedraaid zijn).
 - **Scenario's** hebben een `naam` en een `beschrijving`; de keuzelijst toont de naam, onder de lijst staat de
   beschrijving van het scenario in de tekst.
 - **Ingebakken scenario's:** de vijf **GPK**-scenario's; ze brengen de beslistabel en het e-dienstmodel van het

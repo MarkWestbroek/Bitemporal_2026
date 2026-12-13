@@ -115,6 +115,15 @@ test("GPK: eigen activiteit, token op het diagram, gat met de hand, doorlopen to
   await page.getByTestId("sim-veld-beoordeling").selectOption("toegekend");
   await page.getByTestId("sim-veld-beoordelingToelichting").fill("Advies positief.");
   await page.getByTestId("sim-vul").click();
+  // Wisselen naar de schakeling pauzeert een proces-run die afspeelt (13-12); terug bij het proces
+  // staat hij stil en kan hij verder.
+  await page.getByTestId("sim-snelheid").selectOption("langzaam");
+  await page.getByTestId("sim-afspelen").click();
+  await expect(page.getByTestId("sim-pauze")).toBeVisible();
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await page.getByTestId("simulatie-subject-proces").click();
+  await expect(page.getByTestId("sim-afspelen")).toBeVisible();
+  await expect(page.getByTestId("sim-pauze")).toHaveCount(0);
   // Afspelen: stap voor stap tot het einde; het beeld blijft bij het proces van de laatste stap
   // staan, en de melding boven het diagram zegt waar het token naartoe sprong.
   await page.getByTestId("sim-snelheid").selectOption("snel");
