@@ -372,9 +372,15 @@ export function pasInvoerToe() {
  * Bedienen op de live motor: de netlijst met de nieuwe stand wordt opnieuw afgeleid (een paar
  * milliseconden) en de nieuwe kern neemt de toestand van de oude over. Het gaat in op het
  * moment waarop de motor is (het eind van de uitkomst); wie had teruggespoeld, springt daarheen.
+ * Een potmeter glijdt: oude en nieuwe stand rekenen 8 ms naast elkaar en alle uitgangen vloeien
+ * over (`glijden`, CC-SPICE), zodat het stapje van de schuif geen tik geeft. Een schakelaar of
+ * drukknop springt direct om.
  * @param {string} id
  * @param {{naam: string, stand: {pos?: number, dicht?: boolean}}} wat
  */
+/** Hoe lang een potmeter glijdt (s): kort genoeg om de knop direct te voelen, lang genoeg tegen een tik. */
+const GLIJDEN = 0.008;
+
 function bedienLive(id, wat) {
   const s = useSchakelingRun.getState();
   const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
@@ -382,7 +388,7 @@ function bedienLive(id, wat) {
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
   const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
   try {
-    liveMotor.wissel(n.tekst);
+    liveMotor.wissel(n.tekst, wat.stand.pos != null ? { glijden: GLIJDEN } : undefined);
   } catch (e) {
     return zet({ status: "fout", speelt: false, fout: `Live kan deze stand niet rekenen (${String(/** @type {any} */ (e)?.reden || /** @type {any} */ (e)?.message || e)}).` });
   }

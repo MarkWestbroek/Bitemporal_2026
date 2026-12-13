@@ -12,6 +12,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
   reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
   latere digitale onderdelen.
+- **Een potmeter glijdt** (14-12). Bij live rekenen geeft het scherm bij een potmeter
+  `glijden: 0.008` mee aan de motor (CC-SPICE, cad062ab): oude en nieuwe stand rekenen 8 ms naast
+  elkaar en geluid, meters en oscilloscoop vloeien over. Een stapje van de schuif geeft zo geen
+  tik meer; een schakelaar of drukknop springt direct om. In de browser gemeten op het 12 dB-filter
+  (P2 van 0,5 naar 0,95): direct een piek van 1160 × de gewone kromming, glijdend geen.
 - **Phaser met JFET's tikt niet meer** (13-12). De tikken bij het draaien aan P2 kwamen van de
   schakeling, niet van de motor: P2 verspringt in stapjes en de gatespanning sprong in één monster
   mee; dicht bij de afknijpspanning van de J201 is dat een hoorbare sprong. C61 (1µ, τ ≈ 4 ms) op
