@@ -66,3 +66,7 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   is met `voorbeeld-naar-server.mjs` toegevoegd onder *2 Transistorschakelingen*, in een eigen map
   met 92 elementen en één diagram (sessie SIMSCH, op verzoek van Mark). Naar de Fuzz Face
   (silicium, NPN); P1 fuzz, P2 volume. Het project telt nu 25 diagrammen en 1467 elementen.
+- **13-12-2026 — filter van de MS-20.** Het voorbeeld *Filter van de MS-20* (`ms20-filter`) is
+  met `voorbeeld-naar-server.mjs` toegevoegd onder *3 Opampschakelingen*, in een eigen map met
+  192 elementen en één diagram (sessie SIMSCH, op verzoek van Mark). De tweede versie met OTA's;
+  P1 afsnijfrequentie, P2 resonantie. Het project telt nu 26 diagrammen en 1659 elementen.
