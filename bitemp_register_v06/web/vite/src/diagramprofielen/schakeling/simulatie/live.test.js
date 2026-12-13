@@ -357,6 +357,28 @@ test("live, in de worklet: de processor (met de menger als tekst) rekent, wissel
   assert.ok(!berichten.some((m) => m.soort === "fout"), JSON.stringify(berichten.find((m) => m.soort === "fout")));
 });
 
+test("live: een externe ingang (VINVOER) vervangt de bron uit de netlijst, monster voor monster", () => {
+  // Een buffer van buiten (ruis, een microfoon) moet hetzelfde geven als die waarden als PWL in de netlijst.
+  const N = 4800, perPunt = 4, fs = 48000;
+  let zaad = 7;
+  const ruis = Float64Array.from({ length: N }, () => { zaad = (zaad * 1103515245 + 12345) % 2147483648; return zaad / 1073741824 - 1; });
+  ruis[0] = 0; // beide beginnen in het werkpunt bij 0 V
+  const net = (bron) => `* rc\nVINVOER IN 0 ${bron}\nR1 IN UIT 1k\nC1 UIT 0 100n\n.end\n`;
+  // De kern rekent monster n op tijdstip n/fs: de PWL met dezelfde waarden op die tijdstippen.
+  // Bij overbemonsteren interpoleert de kern tussen twee monsters van buiten: één monster later.
+  const pwl = (later) => `PWL(${Array.from(ruis, (w, k) => `${(k + later) / fs} ${w}`).join(" ")})`;
+  for (const overbemonster of [1, 4]) {
+    const a = maakLive(net("DC 0"), { knopen: ["UIT"], stap: perPunt / fs, overbemonster });
+    const b = maakLive(net(pwl(overbemonster > 1 ? 1 : 0)), { knopen: ["UIT"], stap: perPunt / fs, overbemonster });
+    assert.equal(a.perPunt, perPunt);
+    const ya = a.verder(N / perPunt, { extern: { Vinvoer: ruis } })["v(uit)"], yb = b.verder(N / perPunt)["v(uit)"];
+    const top = Math.max(...yb.map(Math.abs));
+    const verschil = Math.max(...ya.map((w, k) => Math.abs(w - yb[k])));
+    assert.ok(top > 0.05, `de ruis komt door het filter (${top})`);
+    assert.ok(verschil < 1e-9, `${overbemonster}×: verschil ${verschil} op een top van ${top}`);
+  }
+});
+
 test("live: de sequencer telt vier stappen, elk met een eigen toon", () => {
   const v = VOORBEELDEN.find((x) => x.id === "sequencer");
   const n0 = simulatieNetlijst(v.elements, { duur: 1 });
