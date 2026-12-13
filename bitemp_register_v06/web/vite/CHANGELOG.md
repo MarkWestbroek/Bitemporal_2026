@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling 1.34.0: blokken naar KiCad** (13-12, Mark). Een hier getekend schema met blokken
+  (subschakelingen) gaat met *Exporteer diagram naar KiCad* als zip: het diagram als hoofdblad en
+  de binnenkant van elk blok als eigen bestand. In KiCad is het blok een bladsymbool en de poort
+  binnen een hiërarchisch label. Daarmee gaat ook de buizenversterker, het laatste voorbeeld dat
+  niet kon. Hersteld: een aarde- of voedingssymbool midden op een doorgaande draad hing in KiCad
+  los van die draad; de draad eindigt daar nu.
 - **De grafiek bouwt op als een oscilloscoop** (13-12, Mark). In de simulatie van een schakeling
   lopen de lijnen van de meters tot het gekozen tijdstip en groeien ze mee tijdens het afspelen:
   wie aan een knop kan draaien, kan niet weten wat er komt. Met het vinkje *Toon wat komt* staat

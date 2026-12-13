@@ -9,7 +9,7 @@ import { registreerSchakeling, schakelingDiagramType, maakElement } from "../../
 import { leesKicad } from "../../diagramprofielen/schakeling/kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "../../diagramprofielen/schakeling/kicad/naarCoreModel.js";
 import { netlijstTekst } from "../../diagramprofielen/schakeling/controle.js";
-import { exporteerKicad, exporteerSchemaKicad, schemaVanDiagram } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
+import { exporteerKicad, exporteerSchemaKicad, exporteerBlokkenKicad, heeftBlokken, schemaVanDiagram } from "../../diagramprofielen/schakeling/kicad/naarKicad.js";
 import { maakZip } from "../../diagramprofielen/schakeling/kicad/zip.js";
 import { naarSpice, spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { vergelijkKicad, werkKicadBij, planSamenvatting } from "../../diagramprofielen/schakeling/kicad/bijwerken.js";
@@ -71,6 +71,20 @@ async function importeerKicad(tekst, bestandsnaam) {
  */
 function exporteerNaarKicad(useStore) {
   const s = useStore.getState();
+  // Een hier getekend schema met blokken: het diagram en de binnenkant van elk blok, als één zip.
+  if (heeftBlokken(s, s.actiefDiagramId)) {
+    let alles;
+    try {
+      alles = exporteerBlokkenKicad(s, s.actiefDiagramId);
+    } catch (e) {
+      toonMelding({ titel: "Exporteren naar KiCad", tekst: String(e?.message || e) });
+      return;
+    }
+    geefBestand(maakZip(alles.bestanden), `${alles.naam}.zip`, "application/zip");
+    const samenvatting = `${alles.bestanden.length} bestanden: het diagram en de binnenkant van elk blok. Open in KiCad ${alles.bestanden[0].naam}.`;
+    toonMelding({ titel: alles.diagnostiek.length ? "Geëxporteerd naar KiCad, met opmerkingen" : "Geëxporteerd naar KiCad", tekst: [samenvatting, ...alles.diagnostiek.map((d) => d.tekst)].join(" ") });
+    return;
+  }
   let uit;
   try {
     uit = exporteerKicad(s, s.actiefDiagramId);
