@@ -44,3 +44,10 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   zien (Schakeling 1.31.0): de stroom loopt van 9,7 mA (rood) tot 6,2 mA (blauw). Het project
   telt nu twintig diagrammen. De beschrijving van het dimmer-voorbeeld is in de code aangepast
   (9 mA in plaats van 13 mA); op de server staat daar nog de oude tekst.
+- **13-12-2026 — knipperlicht met instelbare tijden.** Het voorbeeld *Knipperlicht met instelbare
+  tijden* (id `multivibrator-instelbaar`) is toegevoegd onder *2 Transistorschakelingen*, in een
+  eigen map: 84 elementen en één diagram (projectsync: `nieuweMap`, `patchElementen`,
+  `patchDiagrammen`, `plaatsPerMap`; operaties 76–79, sessie SIMSCH). De multivibrator om in de
+  simulatie te bespelen: S1 in de voeding, P1 en P2 (100k met een vaste 4k7) stellen elk een
+  halve periode in, 22µ maakt hem langzamer (een ronde van 1,4 s met de potmeters in het
+  midden). Het project telt nu 21 diagrammen.
