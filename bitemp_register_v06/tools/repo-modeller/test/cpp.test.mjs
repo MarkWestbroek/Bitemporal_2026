@@ -341,3 +341,22 @@ test("raster met partners: een klasse naast wat zij gebruikt, groepjes ver uit e
   const vak = [...plek.values()];
   for (const p of vak) for (const q of vak) if (p !== q) assert.ok(!(p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h), "geen overlap");
 });
+
+test("naar-project --bijwerken: een relatie met een ander id op de server krijgt haar route onder dat id", () => {
+  const deel = deelVoorMap(w, { mapNaam: "9 Firmware" });
+  const U = deel.profielen.puurUml05;
+  const [dId, d] = Object.entries(U.diagrams).find(([, x]) => Object.keys(x.lijnen || {}).some((l) => U.elements[l]?.source)) || [];
+  assert.ok(dId, "de fixture heeft een diagram met lijndata van een relatie");
+  const rId = Object.keys(d.lijnen).find((l) => U.elements[l]?.source);
+  // op de server: dezelfde relatie onder een oud id, zonder lijndata
+  const server = { mappen: Object.fromEntries(deel.mappen.map((m) => [m.id, m])), profielen: structuredClone(deel.profielen), links: [] };
+  const S = server.profielen.puurUml05;
+  S.elements.oud_id = S.elements[rId];
+  delete S.elements[rId];
+  S.diagrams[dId].lijnen = {};
+  const { ops, telling } = bijwerkOperaties(deel, server, "9 Firmware");
+  const zet = Object.assign({}, ...ops.filter((o) => o.op === "patchDiagrammen" && o.store === "model:puurUml05").map((o) => o.args[0].zet));
+  assert.equal(telling.alAanwezig, 1);
+  assert.deepEqual(zet[dId].lijnen.oud_id, d.lijnen[rId], "route onder het id van de server");
+  assert.ok(!zet[dId].lijnen[rId], "niet onder het nieuwe id, dat op de server niet bestaat");
+});
