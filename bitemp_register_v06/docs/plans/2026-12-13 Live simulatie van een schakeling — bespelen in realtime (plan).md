@@ -540,6 +540,20 @@ weerstand van 500 Ω (midden = 250 Ω, de fabrieksstand), en de weggelaten mengb
 - **Opgenomen in de browser** (E2E zonder venster): de uitvoer naar de luidspreker ging ook naar
   een MediaRecorder, terwijl de test de knop aansloeg. Niet op een geluidskaart beluisterd.
 
+### 8.12 Fuzz met twee transistors (SIMSCH, 13-12)
+
+*Fuzz met twee transistors* (`fuzz`), naar de Fuzz Face (siliciumversie, NPN), onder
+*Transistorschakelingen*. Afwijkingen van het origineel: R2 4,7k in plaats van 8,2k (met de
+standaardtransistor van het profiel, versterking 200, stond Q2 anders in verzadiging: 1,05 V op de
+collector; nu 3,7 V) en een deler 22k / 2,2k voor de ingang (de toon van 1 V naar ongeveer 90 mV).
+P1 overbrugt de emitterweerstand van Q2 met C2 (fuzz), P2 is het volume (500k, zoals het origineel;
+met 100k sneed de uitgang onder 160 Hz af).
+
+- **Live tegenover ngspice** (2,6 µs), P1 en P2 in het midden, sinus 110 Hz: −1,962 tot 3,018 V,
+  effectief 1,653 V, in beide (`live.test.js`).
+- **In de browser opgenomen**, met fuzz open draaien, de toonhoogte omhoog en een zaagtand. Bij de
+  zaagtand vond de oplosser een enkel monster geen oplossing (de flank van de bron).
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

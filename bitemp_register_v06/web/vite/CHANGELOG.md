@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: fuzz met twee transistors** (13-12, Mark), onder *Transistorschakelingen*. Naar de
+  Fuzz Face in de siliciumversie met NPN: twee trappen met terugkoppeling via R4 die hard
+  afknippen, P1 zet de fuzz en P2 het volume, en een deler voor de ingang brengt de toon naar
+  gitaarniveau. R2 is 4,7k in plaats van 8,2k, zodat Q2 met de standaardtransistor van het
+  profiel niet verzadigt. Live tegenover ngspice (beide knoppen in het midden, 110 Hz): gelijk
+  tot op de millivolt (−1,962 tot 3,018 V).
 - **Voorbeelden: basdrum (CR-78) en tom** (13-12, Mark), onder *Transistorschakelingen*. Eén
   transistor met een overbrugde T als gedempte oscillator, zoals de basdrum van de Roland CR-78;
   een drukknop S1 laat hem slaan en VR58 zet hoe lang hij naklinkt (in het midden de
