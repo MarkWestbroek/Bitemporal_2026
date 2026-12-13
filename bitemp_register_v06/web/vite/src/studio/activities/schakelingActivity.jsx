@@ -78,13 +78,12 @@ function exporteerNaarKicad(useStore) {
     toonMelding({ titel: "Exporteren naar KiCad", tekst: String(e?.message || e) });
     return;
   }
-  const blob = new Blob([uit.tekst], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = uit.bestandsnaam;
-  a.click();
-  URL.revokeObjectURL(url);
+  if (uit.bijlagen?.length) {
+    // Met modelbestanden (Sim.Library) erbij: één zip, zodat ze naast het schema blijven staan.
+    geefBestand(maakZip([{ naam: uit.bestandsnaam, tekst: uit.tekst }, ...uit.bijlagen]), `${uit.bestandsnaam.replace(/\.kicad_sch$/i, "")}.zip`, "application/zip");
+  } else {
+    geefBestand(uit.tekst, uit.bestandsnaam, "text/plain;charset=utf-8");
+  }
   if (uit.diagnostiek.length) toonMelding({ titel: "Geëxporteerd naar KiCad, met opmerkingen", tekst: uit.diagnostiek.map((d) => d.tekst).join(" ") });
 }
 
