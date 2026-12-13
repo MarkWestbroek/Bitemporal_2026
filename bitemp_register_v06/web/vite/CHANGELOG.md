@@ -8,6 +8,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: knipperlicht met instelbare tijden** (13-12, Mark). De multivibrator om te
+  bespelen: S1 in de voeding, P1 en P2 (100k, met een vaste 4k7) stellen elk een halve periode in,
+  22µ maakt hem langzamer. Met beide potmeters in het midden een ronde van 1,4 s; P1 op 10% en P2
+  op 90% geeft dezelfde ronde, maar D1 brandt 0,2 s en is 1,2 s uit (nagerekend in ngspice).
+- **Simulatieweergaven over het schema** (13-12, Mark). In de simulatie van een schakeling staat
+  over een potmeter een draaiknop (slepen, wieltje) of schuif, over een schakelaar een
+  tuimelschakelaar; een meter is digitaal of, met een klik op de meter, analoog met een wijzer.
+  Het schema zelf blijft abstract: de simulatie kiest de vorm uit een eigen bibliotheek
+  (`studio/simulatie-weergaven/`, overgenomen uit de MusicBrain-editor). Notitie
+  *Simulatieweergaven — onderdelen tonen en bedienen in de simulatie*.
 - **Voorbeeld: leds in vier kleuren** (13-12, Mark). Een rode, gele, groene en blauwe led met elk
   dezelfde weerstand aan 5 V: in de simulatie zie je per kleur een andere spanning en stroom.
 - **Leds en transistors rekenen echter** (13-12, Mark; Schakeling 1.31.0). Een led zonder eigen
