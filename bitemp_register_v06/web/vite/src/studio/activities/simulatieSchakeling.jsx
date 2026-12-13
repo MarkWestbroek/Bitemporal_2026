@@ -20,7 +20,7 @@
  * store hier; `simulatieRun.js` is van de proces-simulatie en blijft ongemoeid. Het schema is een
  * tekening (dezelfde tekenaar als de documenten); per tijdstap verandert alleen de laag eroverheen.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -651,12 +651,18 @@ function Status() {
   );
 }
 
-/** De meters in de tijd: per meter een lijn, met een streep op het gekozen tijdstip. */
+/**
+ * De meters in de tijd, als een oscilloscoop: de lijnen bouwen op tot het gekozen tijdstip. Wat
+ * daarna komt is een voorspelling: wie aan een knop draait, verandert haar. Ze blijft daarom weg,
+ * tenzij het vinkje "Toon wat komt" aan staat; dan staat ze er licht en gestippeld achter.
+ */
 function Metergrafiek() {
   const stimuli = useSchakelingRun((s) => s.stimuli);
   const meters = useSchakelingRun((s) => s.meters);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
+  const [vooruit, setVooruit] = useState(false);
+  const knipId = useId();
   const lijnen = useMemo(() => {
     if (!uitkomst || !meters.length) return null;
     const reeksen = meters.map((m) => ({ ...m, v: spanningVan(uitkomst, m.knoop) })).filter((m) => m.v);
@@ -670,23 +676,37 @@ function Metergrafiek() {
     return { min, max, eind, X, reeksen: reeksen.map((r) => ({ ...r, punten: r.v.map((v, i) => `${X(uitkomst.tijd[i]).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") })) };
   }, [meters, uitkomst]);
   if (!meters.length) return null;
+  const nu = lijnen ? lijnen.X(Math.min(t, lijnen.eind)) : 0;
   return (
     <div data-testid="simulatie-schakeling-grafiek" style={{ borderTop: "1px solid var(--s-border, #e2e8f0)", padding: "4px 12px 8px" }}>
+      {lijnen && (
+        <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, justifyContent: "flex-end" }} title="Toont licht en gestippeld wat er komt als niemand iets bedient">
+          <input type="checkbox" data-testid="simulatie-schakeling-vooruit" checked={vooruit} onChange={(e) => setVooruit(e.target.checked)} />
+          Toon wat komt
+        </label>
+      )}
       {lijnen ? (
         <svg viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
           <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
           <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
           <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>
           <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
+          <defs>
+            <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="0" y="0" width={nu} height="100" /></clipPath>
+            <clipPath id={`${knipId}-komt`}><rect x={nu} y="0" width={600 - nu} height="100" /></clipPath>
+          </defs>
+          {vooruit && lijnen.reeksen.map((r) => (
+            <polyline key={r.knoop} data-voorspelling-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1" strokeDasharray="3 3" opacity="0.45" clipPath={`url(#${knipId}-komt)`} />
+          ))}
           {lijnen.reeksen.map((r) => (
-            <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" />
+            <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId}-was)`} />
           ))}
           {stimuli.map((x, i) => (
             <line key={i} data-stimulus={x.t.toFixed(3)} x1={lijnen.X(x.t)} x2={lijnen.X(x.t)} y1="4" y2="96" stroke="#f59e0b" strokeWidth="1">
               <title>{`${x.t.toFixed(2)} s: ${x.naam} ${stimulusTekst(x.stand)}`}</title>
             </line>
           ))}
-          <line x1={lijnen.X(Math.min(t, lijnen.eind))} x2={lijnen.X(Math.min(t, lijnen.eind))} y1="8" y2="92" stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
+          <line x1={nu} x2={nu} y1="8" y2="92" stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
         </svg>
       ) : (
         <p style={{ ...zacht, margin: 0 }}>De meters tonen hun lijn na het simuleren.</p>
