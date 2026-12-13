@@ -94,7 +94,7 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, gen);
     return tmp(body, "t", `${FN[n.t]}(${gen(n.a)})`);
   };
-  const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens;
+  const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens[k];
   // De volgorde van de onbekenden in het stelsel: telkens de bron die op de minste andere inwerkt
   // (kleinste graad), zodat het vegen weinig nullen vult. Het antwoord verandert er niet door.
   const R = (() => {
@@ -145,60 +145,75 @@ export function schrijfJs(model, opties = {}) {
   const lineair = (k) => stromen[k].df.every(([q, dq]) => vast[q] || stuurVan(dq).every((x) => vast[x]));
   const Ln = spanning || opties.zonderLineair ? [] : R.filter(lineair);
   const extra = [];                                  // extra regels bovenaan de kern (rijen voor het lineaire deel)
+  /** @type {null | {Ln: number[], Nn: number[], nL: number, nN: number}} */
+  let linPad = null;
   if (Ln.length > 1) {
     // ── Lineaire bronnen eruit, dan Newton over de rest ──
     // Voor de lineaire bronnen geldt x_L = G·w + c, met G en c vast per monster. Ingevuld in
-    // w = w0 + W·x geeft dat x_L = a + K·x_N: een stelsel dat alleen opnieuw opgelost wordt als G
-    // verandert (een andere stand), niet per monster. Newton houdt alleen de echt niet-lineaire
-    // bronnen over, met een koppeling We die het lineaire deel al bevat.
+    // w = w0 + W·x geeft dat x_L = Bi·r + K·x_N. De matrices Bi en K, en wat ze betekenen voor de
+    // stuurgrootheden van Newton (We, Tc), de uitgangen (YB, YK) en de toestanden (CB, CK), rekent
+    // de kern alleen opnieuw uit als G verandert (een andere stand), niet per monster. Per monster
+    // blijft over: het rechterlid r, een paar producten met die matrices, en Newton over de echt
+    // niet-lineaire bronnen. De lineaire bronnen zelf rekent hij niet meer één voor één uit.
     const Nn = R.filter((k) => !lineair(k));
     const nL = Ln.length, nN = Nn.length;
     N = nN;
-    const S = nN + 1;
+    const S = nN + 1, B2 = 2 * nL;
     const UN = [...new Set(Nn.flatMap((k) => stuurVan(stromen[k].f)))].filter((q) => !vast[q]);
     const nU = UN.length;
     // G: per lineaire bron haar afgeleiden naar de stuurgrootheden die Newton zoekt.
     const G = Ln.flatMap((k, l) => stromen[k].df.filter(([q]) => !vast[q]).map(([q, dq]) => ({ l, q, code: kaal(dq) })));
+    const nG = G.length;
     const nul = (n) => (n.t === "w" && !vast[n.q] ? { t: "c", v: 0 } : { ...n, ...(n.a ? { a: nul(n.a) } : {}), ...(n.b ? { b: nul(n.b) } : {}) });
-    extra.push(`const Gv = new Float64Array(${G.length}).fill(NaN), Bi = new Float64Array(${nL * nL}), Kc = new Float64Array(${nL * nN}), We = new Float64Array(${nU * nN}), Tc = new Float64Array(${nU * nL});`);
-    extra.push(`const Mm = new Float64Array(${nL * 2 * nL}), GWN = new Float64Array(${nL * nN}), WUL = new Float64Array(${nU * nL}), WUN = new Float64Array(${nU * nN}), rl = new Float64Array(${nL});`, `let cfgC = -1;`);
-    G.forEach((g, e) => stap.push(`const g${e} = ${g.code};`));
-    stap.push(`if (${G.map((_, e) => `g${e} !== Gv[${e}]`).join(" || ")}${meer ? " || cfg !== cfgC" : ""}) {`);
-    stap.push(`  ${G.map((_, e) => `Gv[${e}] = g${e};`).join(" ")}${meer ? " cfgC = cfg;" : ""}`);
-    // Mm = [I − G·W_LL | I], GWN = G·W_LN
-    for (let l = 0; l < nL; l++) {
-      const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
-      for (let m2 = 0; m2 < nL; m2++) stap.push(`  Mm[${l * 2 * nL + m2}] = ${l === m2 ? 1 : 0}${van.filter((g) => koppelt(g.q, Ln[m2])).map((g) => ` - g${g.e} * ${coef("WI", g.q, Ln[m2])}`).join("")}; Mm[${l * 2 * nL + nL + m2}] = ${l === m2 ? 1 : 0};`);
-      for (let k = 0; k < nN; k++) stap.push(`  GWN[${l * nN + k}] = ${van.filter((g) => koppelt(g.q, Nn[k])).map((g) => `g${g.e} * ${coef("WI", g.q, Nn[k])}`).join(" + ") || "0"};`);
-    }
-    UN.forEach((q, u) => {
-      stap.push(`  ${Ln.map((k, l) => `WUL[${u * nL + l}] = ${koppelt(q, k) ? coef("WI", q, k) : "0"};`).join(" ")}`);
-      if (nN) stap.push(`  ${Nn.map((k, c) => `WUN[${u * nN + c}] = ${koppelt(q, k) ? coef("WI", q, k) : "0"};`).join(" ")}`);
-    });
+    linPad = { Ln, Nn, nL, nN };
+    const F = (n) => `new Float64Array(${n})`, I = (lijst) => `new Int32Array(${JSON.stringify(lijst)})`;
+    extra.push(
+      `const Gl = ${I(G.map((g) => g.l))}, Gq = ${I(G.map((g) => g.q))}, Lk = ${I(Ln)}, Nk = ${I(Nn)}, UNq = ${I(UN)};`,
+      `const Gv = ${F(nG)}.fill(NaN), gn = ${F(nG)}, Bi = ${F(nL * nL)}, Kc = ${F(nL * nN)}, We = ${F(nU * nN)}, Tc = ${F(nU * nL)}, Mm = ${F(nL * B2)}, GWN = ${F(nL * nN)};`,
+      `const rl = ${F(nL)}, w0e = ${F(nU)}, YB = ${F(NY * nL)}, YK = ${F(NY * nN)}, CB = ${F(NC * nL)}, CK = ${F(NC * nN)};`,
+      `let cfgC = -1;`,
+      ...(meer ? [] : ["WI", "YI", "CI"].map((mat) => `const ${mat}p = new Float64Array(${JSON.stringify(standen[0][mat].flat())});`)),
+    );
+    if (meer) stap.push(`const WIp = WI, YIp = YI, CIp = CI;`);
+    G.forEach((g, e) => stap.push(`gn[${e}] = ${g.code};`));
     stap.push(
+      `{ let anders = ${meer ? "cfg !== cfgC" : "false"}; for (let e = 0; e < ${nG} && !anders; ++e) anders = gn[e] !== Gv[e];`,
+      `  if (anders) {`,
+      `    Gv.set(gn);${meer ? " cfgC = cfg;" : ""} Mm.fill(0); GWN.fill(0);`,
+      `    for (let l = 0; l < ${nL}; ++l) { Mm[l * ${B2} + l] = 1; Mm[l * ${B2} + ${nL} + l] = 1; }`,
+      `    for (let e = 0; e < ${nG}; ++e) {`,
+      `      const l = Gl[e], g = gn[e], rij = Gq[e] * ${M};`,
+      `      for (let m = 0; m < ${nL}; ++m) Mm[l * ${B2} + m] -= g * WIp[rij + Lk[m]];`,
+      `      for (let c = 0; c < ${nN}; ++c) GWN[l * ${nN} + c] += g * WIp[rij + Nk[c]];`,
+      `    }`,
       // Gauss-Jordan met rijverwisseling: Bi = (I − G·W_LL)⁻¹
-      `  for (let k = 0; k < ${nL}; ++k) {`,
-      `    let p = k, pw = Math.abs(Mm[k * ${2 * nL} + k]);`,
-      `    for (let r = k + 1; r < ${nL}; ++r) { const x = Math.abs(Mm[r * ${2 * nL} + k]); if (x > pw) { pw = x; p = r; } }`,
-      `    if (p !== k) for (let c = 0; c < ${2 * nL}; ++c) { const x = Mm[k * ${2 * nL} + c]; Mm[k * ${2 * nL} + c] = Mm[p * ${2 * nL} + c]; Mm[p * ${2 * nL} + c] = x; }`,
-      `    const piv = 1 / Mm[k * ${2 * nL} + k];`,
-      `    for (let c = 0; c < ${2 * nL}; ++c) Mm[k * ${2 * nL} + c] *= piv;`,
-      `    for (let r = 0; r < ${nL}; ++r) { if (r === k) continue; const g = Mm[r * ${2 * nL} + k]; if (g !== 0) for (let c = 0; c < ${2 * nL}; ++c) Mm[r * ${2 * nL} + c] -= g * Mm[k * ${2 * nL} + c]; }`,
-      `  }`,
-      `  for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nL}; ++c) Bi[r * ${nL} + c] = Mm[r * ${2 * nL} + ${nL} + c];`,
-      `  for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += Bi[r * ${nL} + j] * GWN[j * ${nN} + c]; Kc[r * ${nN} + c] = x; }`,
-      `  for (let r = 0; r < ${nU}; ++r) {`,
-      `    for (let c = 0; c < ${nN}; ++c) { let x = WUN[r * ${nN} + c]; for (let j = 0; j < ${nL}; ++j) x += WUL[r * ${nL} + j] * Kc[j * ${nN} + c]; We[r * ${nN} + c] = x; }`,
-      `    for (let c = 0; c < ${nL}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += WUL[r * ${nL} + j] * Bi[j * ${nL} + c]; Tc[r * ${nL} + c] = x; }`,
+      `    for (let k = 0; k < ${nL}; ++k) {`,
+      `      let p = k, pw = Math.abs(Mm[k * ${B2} + k]);`,
+      `      for (let r = k + 1; r < ${nL}; ++r) { const x = Math.abs(Mm[r * ${B2} + k]); if (x > pw) { pw = x; p = r; } }`,
+      `      if (p !== k) for (let c = 0; c < ${B2}; ++c) { const x = Mm[k * ${B2} + c]; Mm[k * ${B2} + c] = Mm[p * ${B2} + c]; Mm[p * ${B2} + c] = x; }`,
+      `      const piv = 1 / Mm[k * ${B2} + k];`,
+      `      for (let c = 0; c < ${B2}; ++c) Mm[k * ${B2} + c] *= piv;`,
+      `      for (let r = 0; r < ${nL}; ++r) { if (r === k) continue; const g = Mm[r * ${B2} + k]; if (g !== 0) for (let c = 0; c < ${B2}; ++c) Mm[r * ${B2} + c] -= g * Mm[k * ${B2} + c]; }`,
+      `    }`,
+      `    for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nL}; ++c) Bi[r * ${nL} + c] = Mm[r * ${B2} + ${nL} + c];`,
+      `    for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += Bi[r * ${nL} + j] * GWN[j * ${nN} + c]; Kc[r * ${nN} + c] = x; }`,
+      // Wat het lineaire deel betekent voor een rij van W, Y of C: rij·Bi en rij·K.
+      `    const vouw = (P, rij, DB, DK, r) => {`,
+      `      for (let c = 0; c < ${nL}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) { const w = P[rij + Lk[j]]; if (w !== 0) x += w * Bi[j * ${nL} + c]; } DB[r * ${nL} + c] = x; }`,
+      `      for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) { const w = P[rij + Lk[j]]; if (w !== 0) x += w * Kc[j * ${nN} + c]; } DK[r * ${nN} + c] = x; }`,
+      `    };`,
+      `    for (let r = 0; r < ${nU}; ++r) { vouw(WIp, UNq[r] * ${M}, Tc, We, r); for (let c = 0; c < ${nN}; ++c) We[r * ${nN} + c] += WIp[UNq[r] * ${M} + Nk[c]]; }`,
+      `    for (let r = 0; r < ${NY}; ++r) vouw(YIp, r * ${M}, YB, YK, r);`,
+      `    for (let r = 0; r < ${NC}; ++r) vouw(CIp, r * ${M}, CB, CK, r);`,
       `  }`,
       `}`,
     );
     // Per monster: het rechterlid van het lineaire deel, en wat het aan de stuurgrootheden van Newton toevoegt.
     Ln.forEach((k, l) => {
       const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
-      stap.push(`rl[${l}] = ${[...van.map((g) => `g${g.e} * w0_${g.q}`), kaal(nul(stromen[k].f))].join(" + ")};`);
+      stap.push(`rl[${l}] = ${[...van.map((g) => `gn[${g.e}] * w0_${g.q}`), kaal(nul(stromen[k].f))].join(" + ")};`);
     });
-    UN.forEach((q, u) => stap.push(`const w0e_${q} = w0_${q}${Ln.map((_, l) => ` + Tc[${u * nL + l}] * rl[${l}]`).join("")};`));
+    if (nU) stap.push(`for (let r = 0; r < ${nU}; ++r) { let x = 0; for (let m = 0; m < ${nL}; ++m) x += Tc[r * ${nL} + m] * rl[m]; w0e[r] = x; }`);
     const fC = Nn.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
     const aC = [];
     Nn.forEach((r, ri) => {
@@ -211,15 +226,13 @@ export function schrijfJs(model, opties = {}) {
     stap.push(`let it = 0;`);
     if (nN) {
       stap.push(`for (; it < ${MAXIT}; ++it) {`);
-      UN.forEach((q, u) => stap.push(`  const w_${q} = w0e_${q}${Nn.map((k, c) => ` + We[${u * nN + c}] * i[${k}]`).join("")};`));
+      UN.forEach((q, u) => stap.push(`  const w_${q} = w0_${q} + w0e[${u}]${Nn.map((k, c) => ` + We[${u * nN + c}] * i[${k}]`).join("")};`));
       stap.push(...[...body, ...fC, ...aC, ...gauss(nN)].map((r) => "  " + r));
       stap.push(`  let grootste = 0, schaal = 0;`);
       Nn.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
       stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
       stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
     }
-    // De lineaire bronnen volgen uit de rest: x_L = Bi·r + K·x_N.
-    Ln.forEach((k, l) => stap.push(`i[${k}] = ${[...Ln.map((_, m2) => `Bi[${l * nL + m2}] * rl[${m2}]`), ...Nn.map((kn, c) => `Kc[${l * nN + c}] * i[${kn}]`)].join(" + ")};`));
   } else if (R.length > 0 && !spanning) {
     // ── Newton in de bronwaarden (stromen, en de spanning van een B met V=) ──
     N = R.length;
@@ -301,11 +314,21 @@ export function schrijfJs(model, opties = {}) {
   if (R.length > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
   stap.push(`++teller.stappen;`);
   // Uitgangen en de nieuwe toestanden: eerst alles uitrekenen op de oude toestand, dan pas bijwerken.
+  // Met lineaire bronnen buiten Newton: hun bijdrage komt uit de gevouwen matrices (rij·Bi·r + rij·K·x_N).
+  const lijn2 = (matL, r, matI, DB, DK) => {
+    if (!linPad) return lin(matL, r, matI);
+    const t = [];
+    for (let k = 0; k < NIN; k++) if (nietNul(matL, r, k)) t.push(`${coef(matL, r, k)} * ${inNaam(k)}`);
+    for (let k = 0; k < M; k++) if (!linPad.Ln.includes(k) && nietNul(matI, r, k)) t.push(`${coef(matI, r, k)} * i[${k}]`);
+    linPad.Nn.forEach((k, c) => t.push(`${DK}[${r * linPad.nN + c}] * i[${k}]`));
+    return `${som(t)} + vouwRl(${DB}, ${r * linPad.nL})`;
+  };
+  if (linPad) extra.push(`function vouwRl(DB, van) { let x = 0; for (let m = 0; m < ${linPad.nL}; ++m) x += DB[van + m] * rl[m]; return x; }`);
   uitgangen.forEach((uit, j) => {
-    const v = lin("YL", j, "YI");
+    const v = lijn2("YL", j, "YI", "YB", "YK");
     stap.push(uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`);
   });
-  toestanden.forEach((_, c) => stap.push(`const vc${c} = ${lin("CL", c, "CI")};`));
+  toestanden.forEach((_, c) => stap.push(`const vc${c} = ${lijn2("CL", c, "CI", "CB", "CK")};`));
   toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`};`));
   stap.push(`return y[0];`);
 

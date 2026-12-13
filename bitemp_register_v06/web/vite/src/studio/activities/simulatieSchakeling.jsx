@@ -814,7 +814,7 @@ function GeluidBlok() {
       {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
       {run.motor === "live" && (
         <>
-          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title="De live motor rekent dan intern op een veelvoud van 48 kHz en filtert terug. Zonder klinkt een filter dat hoog zingt te laag (65 cent bij 4,7 kHz) en vouwen boventonen terug; met kost het evenveel keer zoveel rekentijd. Geldt vanaf de volgende keer Simuleer.">
+          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title="De live motor rekent dan intern op een veelvoud van 48 kHz en filtert terug. Zonder klinkt een filter dat hoog zingt te laag (72 cent bij 4,7 kHz) en vouwen boventonen terug; met kost het evenveel keer zoveel rekentijd. Geldt vanaf de volgende keer Simuleer.">
             <span style={{ minWidth: 52 }}>Fijner</span>
             <select data-testid="simulatie-overbemonster" style={{ ...veld, flex: 1 }} value={run.overbemonster} onChange={(e) => zet({ overbemonster: Number(e.target.value) })}>
               <option value={1}>48 kHz (1×)</option>

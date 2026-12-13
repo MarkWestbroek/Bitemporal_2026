@@ -532,3 +532,55 @@ test("overbemonsteren: de toestand (met het filter) gaat mee bij bewaren en bij 
   assert.ok(Math.abs(yc[0] - weg[999]) < 0.15, `geen sprong: ${weg[999]} naar ${yc[0]}`);
   assert.throws(() => maakKern(leidAf(net("1k"), { fs: FS, uitgangen: ["uit"] })).neemOver(s), /Hz/);
 });
+
+// ── Een schakelmatrix: meer schakelaars dan er in een tabel per stand passen ──
+
+/** Een matrix van `rijen` ingangen (sinussen) naar `kolommen` uitgangen, elk kruispunt een schakelaar. */
+function matrix(rijen, kolommen, dicht = []) {
+  const r = ["matrix", ".model KP SW(ron=65 roff=1G vt=0.5)"];
+  for (let i = 0; i < rijen; i++) r.push(`Vin${i} in${i} 0 SIN(0 ${1 + i} ${200 * (i + 1)})`);
+  for (let j = 0; j < kolommen; j++) r.push(`Rl${j} uit${j} 0 10k`);
+  for (let i = 0; i < rijen; i++) for (let j = 0; j < kolommen; j++) r.push(`S${i}_${j} in${i} uit${j} c${i}_${j} 0 KP`, `Vc${i}_${j} c${i}_${j} 0 DC ${dicht.includes(`${i}_${j}`) ? 1 : 0}`);
+  return r.join("\n") + "\n";
+}
+
+test("schakelmatrix 4×4: zestien schakelaars, elke uitgang mengt de ingangen die erop staan", () => {
+  const model = leidAf(matrix(4, 4, ["0_0", "1_0", "2_1"]), { fs: FS, uitgangen: ["uit0", "uit1", "uit2", "in0", "in1", "in2", "in3"] });
+  assert.equal(model.standen.length, 1);                              // geen tabel van 65536 standen
+  assert.equal(model.stromen.length, 16);
+  const kern = maakKern(model);
+  assert.equal(kern.werkpunt(), true);
+  const N = 960, rijen = Array.from({ length: 7 }, () => new Float64Array(N));
+  // Wat een uitgang hoort te zijn: de ingangen wegen met de geleiding van hun kruispunt, tegen de last.
+  const hoort = (n, j, dicht) => {
+    let teller = 0, noemer = 1 / 10e3;
+    for (let i = 0; i < 4; i++) { const g = dicht.includes(`${i}_${j}`) ? 1 / 65 : 1e-9; teller += g * rijen[3 + i][n]; noemer += g; }
+    return teller / noemer;
+  };
+  const controleer = (dicht, wat) => {
+    for (let n = 0; n < N; n++) for (let j = 0; j < 3; j++) assert.ok(Math.abs(rijen[j][n] - hoort(n, j, dicht)) < 1e-9, `${wat}, uit${j}, monster ${n}: ${rijen[j][n]} in plaats van ${hoort(n, j, dicht)}`);
+  };
+  kern.blok(N, rijen);
+  controleer(["0_0", "1_0", "2_1"], "begin");
+  assert.ok(hoogste(rijen[0]) > 1 && hoogste(rijen[1]) > 2 && hoogste(rijen[2]) < 1e-3);
+  // Een kruispunt erbij en een eraf, terwijl het loopt.
+  kern.zet("Vc3_2", 1);
+  kern.zet("Vc1_0", 0);
+  kern.blok(N, rijen);
+  controleer(["0_0", "2_1", "3_2"], "na het omzetten");
+  assert.equal(kern.teller.nietGeconvergeerd, 0);
+  assert.equal(kern.teller.rondes, 0);                                // alles lineair: geen Newton
+});
+
+test("schakelmatrix 8×16 (128 schakelaars, de maat van de Matrix) is af te leiden en rekent", () => {
+  const dicht = ["0_0", "1_0", "2_5", "7_15", "3_5"];
+  const kern = maakKern(leidAf(matrix(8, 16, dicht), { fs: FS, uitgangen: ["uit0", "uit5", "uit15", "in0", "in1", "in2", "in3", "in7"] }));
+  const N = 480, r = Array.from({ length: 8 }, () => new Float64Array(N));
+  kern.blok(N, r);
+  const g = 1 / 65, last = 1 / 10e3, lek = 1e-9;
+  for (let n = 0; n < N; n++) {
+    // uit15: alleen ingang 7 staat erop; de zeven open kruispunten lekken een fractie (enkele µV).
+    assert.ok(Math.abs(r[2][n] - (g * r[7][n]) / (g + last + 7 * lek)) < 1e-5, `uit15 op ${n}`);
+    assert.ok(Math.abs(r[1][n] - (g * (r[5][n] + r[6][n])) / (2 * g + last + 6 * lek)) < 1e-5, `uit5 op ${n}`);
+  }
+});

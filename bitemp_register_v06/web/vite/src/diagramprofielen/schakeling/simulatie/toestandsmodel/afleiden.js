@@ -19,7 +19,12 @@
 import { leesNetlijst, NietAfleidbaar } from "./netlijst.js";
 import { leesUitdrukking, leidAfNaar, isNul, loopAf, stuurVan } from "./uitdrukking.js";
 
-/** Meer schakelaars geeft een tabel van meer dan 64 standen. */
+/**
+ * Tot zoveel schakelaars krijgt elke stand een eigen stel matrices (hooguit 64). Zijn het er meer
+ * (een schakelmatrix), dan wordt elke schakelaar een lineaire bron: stroom = spanning × geleiding,
+ * met de geleiding uit zijn stuuringang. Die bronnen lost de kern samen op, en alleen opnieuw als
+ * er een omgaat (zie schrijfJs, lineaire bronnen).
+ */
 export const MAX_SCHAKELAARS = 6;
 
 /** Lost A·X = RHS op (RHS: lijst kolommen) met Gauss en rijverwisseling. Geeft de lijst kolommen. */
@@ -65,7 +70,17 @@ export function losOp(A, RHS) {
  * @returns {object} de tussenvorm (zie README.md)
  */
 export function leidAf(tekst, opties) {
-  const { R, C, V, E, B, SW, richtlijnen, apparaten } = leesNetlijst(tekst);
+  const gelezen = leesNetlijst(tekst);
+  const { R, C, V, E, B, richtlijnen, apparaten } = gelezen;
+  let SW = gelezen.SW;
+  if (SW.length > MAX_SCHAKELAARS) {
+    for (const e of SW) {
+      const [aan, uit] = [1 / e.ron, 1 / e.roff];
+      // De stuuringang boven de drempel: dicht. Een steile helling tussen 0 en 1 in plaats van een sprong.
+      B.push({ naam: e.naam, a: e.a, b: e.b, u: `V(${e.a},${e.b})*(${uit}+${aan - uit}*min(max((V(${e.stuur})-(${e.vt}))*1e9+0.5,0),1))`, spanning: false, params: {} });
+    }
+    SW = [];
+  }
   const fs = Number(opties?.fs);
   if (!(fs > 0)) throw new Error("leidAf: de bemonsteringsfrequentie (fs) ontbreekt");
   const uitgangen = opties.uitgangen ?? (richtlijnen.uitgang ? [richtlijnen.uitgang] : []);
@@ -118,7 +133,6 @@ export function leidAf(tekst, opties) {
     }
     throw new NietAfleidbaar(m[1], `de stroom ${naam} kan het toestandsmodel niet leveren (wel: @d…[id], @r…[i], @q…[ic|ib|ie])`);
   });
-  if (SW.length > MAX_SCHAKELAARS) throw new NietAfleidbaar(SW[MAX_SCHAKELAARS].naam, `meer dan ${MAX_SCHAKELAARS} schakelaars: een tabel per stand wordt te groot`);
 
   const nk = knopen.size;
   // Elke tak brengt een onbekende stroom mee: een spanningsbron, een E, en een B met V=.
@@ -235,14 +249,17 @@ export function leidAf(tekst, opties) {
 /**
  * De koppeling van de stromen naar de stuurspanningen over alle standen heen (per plek de grootste
  * waarde), en welke stuurspanningen daar niet van afhangen: die liggen per monster vast.
- * @returns {{WI: number[][], grens: number, vast: boolean[]}}
+ * Wat verwaarloosbaar is, geldt per bron (per kolom): haar eenheid en haar grootste werking zijn
+ * de maat. Eén drempel voor alles laat de kleine versterking van een spanningsbron wegvallen
+ * naast een stroombron op een knoop van een gigaohm.
+ * @returns {{WI: number[][], grens: number[], vast: boolean[]}}
  */
 export function koppeling(model) {
   const nw = model.stuurspanningen.length, m = model.stromen.length;
   const WI = Array.from({ length: nw }, (_, q) => Array.from({ length: m }, (_, k) =>
     model.standen.reduce((beste, st) => (Math.abs(st.WI[q][k]) > Math.abs(beste) ? st.WI[q][k] : beste), model.standen[0].WI[q][k])));
-  const grens = 1e-13 * Math.max(0, ...WI.flat().map(Math.abs));
-  return { WI, grens, vast: WI.map((rij) => rij.every((x) => Math.abs(x) <= grens)) };
+  const grens = Array.from({ length: m }, (_, k) => 1e-13 * WI.reduce((g, rij) => Math.max(g, Math.abs(rij[k])), 0));
+  return { WI, grens, vast: WI.map((rij) => rij.every((x, k) => Math.abs(x) <= grens[k])) };
 }
 
 /**
@@ -251,7 +268,7 @@ export function koppeling(model) {
  * die alleen van zulke grootheden afhangt (de frequentiestroom van een filterchip uit zijn
  * stuurspanning, de logica van een multiplexer) is dan ook bekend, en daarmee weer de grootheden
  * waar alleen zij op inwerkt. Zo valt een keten van bronnen weg uit het stelsel.
- * @returns {{WI: number[][], grens: number, wVast: boolean[], xVoor: boolean[],
+ * @returns {{WI: number[][], grens: number[], wVast: boolean[], xVoor: boolean[],
  *   stappen: ({w: number} | {x: number})[]}} `stappen`: de volgorde waarin het vaste deel uit te rekenen is
  */
 export function volgorde(model) {
@@ -264,7 +281,7 @@ export function volgorde(model) {
   for (let erbij = true; erbij;) {
     erbij = false;
     for (let q = 0; q < nw; q++) {
-      if (!wVast[q] && WI[q].every((x, k) => xVoor[k] || Math.abs(x) <= grens)) { wVast[q] = true; stappen.push({ w: q }); erbij = true; }
+      if (!wVast[q] && WI[q].every((x, k) => xVoor[k] || Math.abs(x) <= grens[k])) { wVast[q] = true; stappen.push({ w: q }); erbij = true; }
     }
     for (let k = 0; k < m; k++) {
       if (!xVoor[k] && hangtAf[k].every((q) => wVast[q])) { xVoor[k] = true; stappen.push({ x: k }); erbij = true; }

@@ -175,10 +175,10 @@ stem 1, tegenover ngspice:
 
 | Toonhoogte (ngspice) | 1× | 4× | 8× |
 |---|---|---|---|
-| 307 Hz | +2 cent | +2 cent | +2 cent |
-| 1200 Hz | 0 cent | +2 cent | +2 cent |
-| 2374 Hz | −6 cent | +1 cent | +2 cent |
-| 4695 Hz | −65 cent | −4 cent | +1 cent |
+| 307 Hz | 0 cent | 0 cent | 0 cent |
+| 1200 Hz | 0 cent | 0 cent | 0 cent |
+| 2374 Hz | −10 cent | −2 cent | −1 cent |
+| 4695 Hz | −72 cent | −4 cent | −1 cent |
 
 Een blok van 128 monsters van stem 1 kost in Chromium (Worker) 90 µs op 1× en 330 µs op 4×
 (mediaan; p99 145 en 600 µs) van de 2667 µs.
@@ -216,11 +216,11 @@ bronnen, waarvan 14 vooraf en 17 in Newton. Tegenover ngspice (stap 1/384000 s) 
 
 | Instelling | Grootste verschil | Op een piek van |
 |---|---|---|
-| Sinus 220 Hz, 1 V, zonder resonantie | 1,4 mV | 0,69 V |
-| Afsnijfrequentie omhoog (VCUT −2 V) | 0,7 mV | 0,97 V |
-| Andere filterstand (MODE0 hoog) | 1,3 mV | 0,75 V |
-| Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 4,1 mV | 0,96 V |
-| 5 V op de ingang, tegen de klem van ±1 V | 2,5 mV | 0,99 V |
+| Sinus 220 Hz, 1 V, zonder resonantie | 0,09 mV | 0,69 V |
+| Afsnijfrequentie omhoog (VCUT −2 V) | 0,17 mV | 0,97 V |
+| Andere filterstand (MODE0 hoog) | 0,08 mV | 0,75 V |
+| Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 0,65 mV | 0,96 V |
+| 5 V op de ingang, tegen de klem van ±1 V | 1,0 mV | 0,99 V |
 
 Newton convergeert overal (hooguit drie rondes). De rekentijd is 30 keer realtime in Node (eerst
 7 keer; de acht schakelaars van de 4051 zijn lineair en staan niet meer in Newton, dat van 17 naar
@@ -229,9 +229,25 @@ spanningsreferentie uit `chipmodellen.js` zijn af te leiden; een LM311 met terug
 (relaxatie-oscillator) oscilleert tussen de juiste drempels, waar ngspice zonder aanzet in het
 labiele werkpunt blijft staan.
 
+**Schakelmatrix.** Tot zes `S`-schakelaars krijgt elke stand een eigen stel matrices. Zijn het er
+meer, dan wordt elke schakelaar een lineaire bron en lost de kern ze samen op; de stand komt uit
+de stuuringangen. Een matrix van 4×4 geeft op elke uitgang precies het mengsel van de ingangen
+die erop staan (toets). Rekentijd in Node, met een OTA-cel achter één uitgang:
+
+| Matrix | Schakelaars | Rekentijd | Een kruispunt omzetten |
+|---|---|---|---|
+| 4×4 | 16 | 80× realtime | 0,3 ms |
+| 8×8 | 64 | 32× realtime | 1,6 ms |
+| 8×16 | 128 | 17× realtime | 1 tot 5 ms |
+
+Het omzetten kost een keer het opnieuw oplossen van het lineaire stelsel; bij 128 schakelaars is
+dat langer dan een audioblok (2,7 ms) en zou je het horen als een tik. Niet getoetst: een
+schakelmatrix tegenover ngspice, en het echte model van de matrixchip uit de Matrix.
+
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
 - Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
-- Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
+- Een kruispunt van een grote schakelmatrix omzetten zonder tik (het stelsel bijwerken in plaats van
+  opnieuw oplossen).
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.

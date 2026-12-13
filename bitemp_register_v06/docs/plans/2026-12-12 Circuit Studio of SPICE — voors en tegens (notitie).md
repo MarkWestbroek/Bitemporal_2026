@@ -510,11 +510,26 @@ onbekenden over. De oudere netlijsten rekenen onveranderd.
 
 **Vervolg 13-12: overbemonsteren.** De kern kan intern op een veelvoud van 48 kHz rekenen en
 filtert dan terug (optie `overbemonster`; in de Studio de keuze *Fijner* bij Live). Gemeten op de
-zelfoscillatie van stem 1 uit de Studio, tegenover ngspice: bij 4695 Hz zit 1× er 65 cent onder,
+zelfoscillatie van stem 1 uit de Studio, tegenover ngspice: bij 4695 Hz zit 1× er 72 cent onder,
 4× nog 4 cent, 8× 1 cent; tot 1200 Hz maakt het niets uit. Dat is het terugslaan dat in de proef
 van 12-12 al bleek, nu met getallen in cent. Een vervormer van 5 kHz geeft op 1× een terugvouwende
 boventoon op 13 kHz; op 4× is die ruim twintig keer zwakker. Stem 1 op 4× kost in Chromium 330 µs
 per blok van 2667 µs (mediaan; p99 600 µs): het past, dankzij de versnelling hierboven.
+
+**Vervolg 13-12: de schakelmatrix, en een fout in de drempel.** Meer dan zes schakelaars gaf een
+tabel van te veel standen. Nu wordt elke schakelaar dan een lineaire bron (stroom = spanning ×
+geleiding, de geleiding uit de stuuringang), en lost de kern ze samen op. Het lineaire deel is
+daarvoor herschreven: de kern rekent de lineaire bronnen niet meer één voor één uit, maar vouwt
+ze in de matrices voor de uitgangen en de toestanden. Een matrix van 4×4 geeft precies het
+verwachte mengsel; 8×16 (128 schakelaars, de maat van de Matrix) rekent 17 keer realtime. Een
+kruispunt omzetten kost bij 128 schakelaars 1 tot 5 ms: dat is langer dan een audioblok en zou
+een tik geven.
+
+Onderweg bleek dat de afleiding kleine koppelingen wegliet tegen één drempel voor de hele
+schakeling. Naast een stroombron op een knoop van een gigaohm (de open uitgang van de 4051) viel
+zo de kleine versterking van een spanningsbron weg. De drempel geldt nu per bron. Stem 1 volgt
+ngspice daarmee binnen 0,1 tot 1,0 mV (was 0,7 tot 4,1 mV), en de zelfoscillatie staat op lage
+tonen precies gelijk (was 2 cent te hoog). De oudere netlijsten rekenen onveranderd.
 
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
