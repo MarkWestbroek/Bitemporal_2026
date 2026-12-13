@@ -4,7 +4,7 @@
  *
  * Een PropertyType is declaratief {key, datatype, referenceTypes?}; de widget
  * die hem bewerkt wordt hier op datatype opgezocht. De core levert de
- * standaard-datatypes (string, tekst, boolean, colour); profielen registreren
+ * standaard-datatypes (string, tekst, boolean, integer, colour); profielen registreren
  * er eigen bij (bv. "cel-expressie" → de CEL-editor van canoniek-uml) zonder
  * dat de core-inspector verandert.
  *
@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { alleShapeTypeIds } from "../types/shapeType.js";
 import { VormVoorbeeld } from "../canvas/VormVoorbeeld.jsx";
 import { TypeIcoon, alleIcoonIds } from "../shapes/typeIconen.jsx";
+import { naarGeheelGetal } from "./geheelGetal.js";
 
 const _editors = new Map();
 
@@ -42,6 +43,26 @@ function StringEditor({ regel, waarde, onChange }) {
       value={waarde ?? ""}
       placeholder={regel.placeholder || regel.label || regel.key}
       onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+/**
+ * Geheel getal (datatype "integer", 14-12): slaat een getal op, geen tekst; leeg = het veld weg.
+ * Een oude waarde die nog als tekst ("5") bewaard is, toont hij gewoon; bij de eerste wijziging
+ * wordt het een getal. `regel.min` / `regel.max` gaan als grenzen naar het invoerveld.
+ */
+function GeheelGetalEditor({ regel, waarde, onChange }) {
+  const getoond = naarGeheelGetal(waarde);
+  return (
+    <input
+      type="number"
+      step={1}
+      min={regel.min}
+      max={regel.max}
+      value={getoond ?? ""}
+      placeholder={regel.placeholder || regel.label || regel.key}
+      onChange={(e) => onChange(naarGeheelGetal(e.target.value))}
     />
   );
 }
@@ -243,6 +264,7 @@ registreerPropertyTypeEditor("shape-keuze", ShapeKeuzeEditor);
 registreerPropertyTypeEditor("icoon-keuze", IcoonKeuzeEditor);
 registreerPropertyTypeEditor("tekst", TekstEditor);
 registreerPropertyTypeEditor("boolean", BooleanEditor);
+registreerPropertyTypeEditor("integer", GeheelGetalEditor);
 registreerPropertyTypeEditor("colour", ColourEditor);
 registreerPropertyTypeEditor("keuze", KeuzeEditor);
 registreerPropertyTypeEditor("diagram-verwijzing", DiagramVerwijzingEditor);
