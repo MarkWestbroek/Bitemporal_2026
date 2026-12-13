@@ -401,6 +401,36 @@ Een blok duurt 2667 µs. Native was het 120 (1×) en 35 (4×, zonder filter) kee
 
 Voor één stem is er dus ruim marge, ook met 4× overbemonsteren.
 
+*Luisterpagina.* `toestandsmodel/worklet/luister.html` (starten met `node luister.mjs`, dan
+`http://127.0.0.1:5188/`): dezelfde kern naar de echte geluidsuitgang, met een bron (zaagtand,
+blok, ruis), schuiven voor afsnijfrequentie en resonantie en de keuze 1× of 4×. De stuurspanningen
+lopen per monster glad naar de ingestelde waarde. De pagina toont de belasting van de audiodraad
+als de browser die meldt. Zonder venster gecontroleerd (start, signaal, wisselen); op een echte
+geluidskaart nog niet beluisterd.
+
+**Vervolg 13-12: de multivibrator** (twee transistors die elkaar omklappen, twee leds, een
+doorslagdiode over elke basis; de netlijst zoals de Studio hem schrijft, Schakeling 1.31.0).
+
+| | Periode | Collector hoog | Collector min / max | Basis min / max |
+|---|---|---|---|---|
+| ngspice (referentie) | 556,2 ms | 268,9 ms | 0,031 / 7,672 V | −6,337 / 0,932 V |
+| toestandsmodel 48 kHz | 555,9 ms | 270,3 ms | 0,030 / 7,673 V | −6,306 / 0,926 V |
+| toestandsmodel 192 kHz | 557,0 ms | 269,0 ms | 0,031 / 7,673 V | −6,328 / 0,932 V |
+
+- *Rekentijd op 48 kHz:* ongeveer 70 keer realtime; ngspice op dezelfde stap 0,75 keer.
+- *De omklap zelf convergeert niet.* Rond elke flank blijft Newton ongeveer 60 monsters (1,3 ms)
+  hangen: de oude oplossing verdwijnt daar en de nieuwe ligt ver weg. De kern neemt dan de beste
+  tussenstand (restfout hooguit 0,09 V) en komt vanzelf op de nieuwe tak uit. Dat volstaat voor
+  een knipperlicht; de flank zelf is niet betrouwbaar. De rekentijd per monster is daar 40 rondes
+  in plaats van 2,6.
+- *Wat niet hielp:* de stap halveren als de fout groeit (werkt de begrenzing van SPICE tegen),
+  opnieuw beginnen vanaf nul, en beginpunten met één junctie dicht. Alle komen in hetzelfde dal uit.
+- *Nieuw in het script:* doorslag van de diode (`bv`, `ibv`), `.options rshunt`, begrenzing van
+  de stap ook aan de doorslagkant, en de beste tussenstand bij mislukken.
+- *Een fout die dit opleverde:* de convergentietoets zag afronding aan voor begrenzing en stopte
+  dan nooit. Hersteld; de basdrum en stem 1 rekenen hetzelfde als daarvoor.
+- *Niet vergeleken:* het begin (ngspice start in het werkpunt), de ledstromen, de vorm van de flank.
+
 **Conclusie van de proef:** voor deze soort schakeling (opamps, OTA-cellen, RC) is de
 vereenvoudiging een klein, deterministisch programma, en de uitkomst is zo goed als ngspice op
 dezelfde stap. De moeite zit niet in de afleiding maar in de onderdeelmodellen en in de regels per

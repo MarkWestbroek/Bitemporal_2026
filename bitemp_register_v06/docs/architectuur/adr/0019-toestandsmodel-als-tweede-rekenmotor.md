@@ -80,8 +80,13 @@ Voorgesteld, nog niet besloten:
   browser niet. Een vast aantal Newton-rondes maakt de rekentijd per monster voorspelbaar: twee
   rondes kosten in de proef 0,6% toonhoogte en 0,05 V niveau bij zelfoscillatie.
 - Twee modules zijn beproefd: stem 1 van de VCF8 (ook met schakelaars) en de basdrum van de CR-78
-  (één transistor, één diode; gelijk aan ngspice, ook bij vastlopen). Niet beproefd: transistors
-  die elkaar omklappen (de multivibrator), PNP, ruis.
+  (één transistor, één diode; gelijk aan ngspice, ook bij vastlopen). Niet beproefd: PNP, ruis.
+- Transistors die elkaar omklappen (de multivibrator) lukken ten dele: periode, duur en niveaus
+  kloppen met ngspice binnen 0,5%, maar rond elke flank convergeert Newton ongeveer 1,3 ms niet en
+  neemt de kern de beste tussenstand. De rekentijd per monster is daar niet twee maar veertig
+  rondes. Genoeg voor een knipperlicht, niet voor een flank die ertoe doet.
+- Als WASM in een AudioWorklet (Chromium, desktop) kost stem 1 één tot vijf procent van een blok,
+  ook met 4× overbemonsteren.
 - Het model begint met inslingeren in plaats van in het werkpunt. Bij een schakeling die zelf
   oscilleert verschilt het begin daardoor van ngspice; de eindtoestand niet.
 
