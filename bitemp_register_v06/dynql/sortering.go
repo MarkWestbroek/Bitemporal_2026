@@ -327,6 +327,7 @@ func laadIDsOpWaarde(ctx context.Context, meta model.TypeMeta, v LijstVraag, w *
 			ColumnExpr("?TableAlias.?", bun.Ident(meta.IDKolom)).
 			Where("?TableAlias.opvoer <= ?", moment).
 			Where("(?TableAlias.afvoer IS NULL OR ?TableAlias.afvoer > ?)", moment)
+		q = metLeesResidu(ctx, q, meta, moment) // toegangsbeleid (residu.go)
 		return pasFilterToeMetToegang(q, meta, v.Filter, &moment, mag)
 	}
 	// Een hub met data staat als geneste join: "JOIN (hub JOIN data ON …) ON …".

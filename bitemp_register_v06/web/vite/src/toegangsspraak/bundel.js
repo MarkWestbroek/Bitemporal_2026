@@ -12,6 +12,8 @@
  *     standaard: "weigeren"|"toestaan", // superpolicy: wat geldt zonder passende regel
  *     conflict: "verbod-wint"|"toestemming-wint"|"eerste-geldt", // afweging bij tegenspraak;
  *                                       // eerste-geldt = de volgorde van de regels is de prioriteit
+ *     reikwijdte: ["NatuurlijkPersoon", …] | ["*"], // typen waarvoor het beleid geldt; daarbuiten
+ *                                       // zegt het niets (afgeleid uit de gegevenspaden)
  *     regels: [{
  *       id, naam, effect: "toestaan"|"verbieden", handeling: "bekijken"|…,
  *       subject: null | { kenmerken: [{ kenmerk, waarde }] },   // null = iedereen (ook anoniem)
@@ -89,6 +91,23 @@ function en(a, b) {
 }
 
 /**
+ * `Doel:` in de kop is een **binding** (besluit Mark 20-11-2026, TOEGANGSSPRAAK.md): elke
+ * toestemming geldt alleen voor een aanvraag met dat doel, zoals de ODRL-export het schrijft
+ * (odrl:purpose eq op de handeling). Alleen op toestemmingen: een verbod met een doelvoorwaarde
+ * zou minder vaak gelden, dus ruimer. De API leest het doel van de aanvraag uit de header
+ * X-Omnium-Doel (pep/pep.go). Staat dezelfde voorwaarde al in de regel (bovenaan in een
+ * en-blok), dan komt ze er niet nog eens bij.
+ */
+function metDoelbinding(v, doel) {
+  if (!doel) return v;
+  const binding = { links: { anker: "aanvraag", pad: "doel" }, op: "eq", rechts: { waarde: doel, type: "tekst" } };
+  const sleutel = JSON.stringify(binding);
+  const delen = !v ? [] : v.en ? v.en : [v];
+  if (delen.some((d) => JSON.stringify(d) === sleutel)) return v;
+  return en(binding, v);
+}
+
+/**
  * @param beleid  een (bij voorkeur met resolveerBeleid geresolved) beleid uit parseBeleid
  * @param opties  { index? } — veldindex (maakVeldIndex) om betrokkene-paden volledig op te lossen
  * @returns {{ bundel: object, meldingen: string[] }}
@@ -144,6 +163,7 @@ export function compileerBundel(beleid, { index = null } = {}) {
     // De entiteit waarover de regel gaat (voor betrokkene-paden); alleen als die eenduidig is.
     const entiteiten = [...new Set(g.paden.map((p) => p.pad.split(".")[0]).filter((e) => e !== "*"))];
     const ctx = { index, entiteit: entiteiten.length === 1 ? entiteiten[0] : null };
+    const eigen = en(voorwaarde(regel.voorwaarden, ctx), g.extra);
     return {
       id,
       naam: regel.naam,
@@ -151,17 +171,21 @@ export function compileerBundel(beleid, { index = null } = {}) {
       handeling: regel.actie,
       subject: subjectVan(regel.wie, regel.naam),
       gegevens: g.paden,
-      voorwaarden: en(voorwaarde(regel.voorwaarden, ctx), g.extra),
+      voorwaarden: regel.verbod ? eigen : metDoelbinding(eigen, beleid.doel),
       plichten: (regel.plichten || []).map((p) => p.nlgov || p.zin),
     };
   });
 
-  // `Doel:` is een binding (besluit Mark 20-11): elke toestemming geldt alleen voor een aanvraag
-  // met dat doel, zoals de ODRL-export het schrijft. De API geeft het doel van de aanvraag nog niet
-  // door (dat wordt een header); tot dan schrijft de bundel het niet als voorwaarde uit, want dan
-  // zou geen toestemming meer gelden. Het verschil wordt gemeld, niet verzwegen.
-  if (beleid.doel) {
-    meldingen.push(`Het doel in de kop ("{doel}") wordt in de API nog niet getoetst: de bundel is op dit punt ruimer dan het beleid en de ODRL. Dat volgt zodra de API het doel van de aanvraag doorgeeft (een header).`.replace("{doel}", beleid.doel));
+  // Reikwijdte (besluit Mark 24-11-2026): het beleid geldt alleen voor de entiteittypen die het
+  // noemt — het eerste segment van elk gegevenspad, van toestemmingen én verboden. Typen buiten
+  // de reikwijdte vallen niet onder dit beleid (de rol- en leestoegang beslist), zodat een beleid
+  // over persoonsgegevens het beheer- en inrichtingsdomein niet dichtzet. "*" = het hele register.
+  const wortels = new Set(regels.flatMap((r) => r.gegevens.map((g) => g.pad.split(".")[0])).filter(Boolean));
+  const reikwijdte = wortels.has("*") ? ["*"] : [...wortels].sort();
+  if (wortels.has("*")) {
+    meldingen.push(
+      "Een regel dekt alle gegevens (*): het beleid geldt dan voor het hele register, ook voor beheer en inrichting."
+    );
   }
 
   return {
@@ -176,6 +200,7 @@ export function compileerBundel(beleid, { index = null } = {}) {
       },
       standaard: beleid.standaard || "weigeren",
       conflict: beleid.conflict || "verbod-wint",
+      reikwijdte,
       regels,
     },
     meldingen,

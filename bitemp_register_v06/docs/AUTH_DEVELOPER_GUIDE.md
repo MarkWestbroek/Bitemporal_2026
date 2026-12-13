@@ -658,17 +658,23 @@ toegangsspraak dit over met rijcondities (plan 2026-09-22 §7.7 stap 4).
 *Sinds 12 oktober 2026 (fase 1b, standaard uit).* Pad naar een **gecompileerde
 Toegangsspraak-beleidsbundel** (`omnium-toegangsbundel/1`, zie `docs/TOEGANGSSPRAAK.md`
 §Uitvoeren). Zonder deze variabele gedraagt de API zich als voorheen. Met een bundel dwingt de
-**PEP** (`pep/`) het beleid af op het leespad, met de ingebouwde **PDP** (`toegang/`):
+**PEP** (`pep/`) het beleid af op het leespad, met de ingebouwde **PDP** (`toegang/`). Dat geldt
+alleen voor de entiteittypen binnen de **reikwijdte** van het beleid (de typen die het noemt; sinds
+24-11, besluit Mark): andere typen leest de API zoals zonder bundel. De startregel
+`toegang: beleid … reikwijdte …` noemt ze.
 
 | Oppervlak | Gedrag met bundel |
 |---|---|
-| `/full/{padnaam}`, `/full/{padnaam}/:id` | per record gesnoeid tot de velden die het subject mag bekijken (voorwaarden over de betrokkene met de gegevens van het record zelf); records zonder zichtbare inhoud vallen weg (detail: 404); van dit type zeker niets mogen zien → 403 |
-| `/{padnaam}`, `/{padnaam}/:id` (ook GE-/data-typen) | idem; `?q=` zoekt alleen in toegestane kolommen, `filter.<kolom>` en `sort=` op een niet-toegestane kolom → 403 (geen zijkanaal) |
-| GraphQL (entiteit, lijst, volledige lijst, relaties heen/terug) | idem, als laatste stap ná afgeleide velden en relaties; `filter` op een niet-toegestaan veld → fout |
+| `/full/{padnaam}`, `/full/{padnaam}/:id` | **vóór de query** (sinds 08-11): niets van de route toegestaan → 403; een voorwaarde over de betrokkene gaat als WHERE mee in lijst, telling (`total_count`/`has_more` kloppen) en detail (voldoet het record niet: 404). Daarna per record gesnoeid tot de velden die het subject mag bekijken; records zonder zichtbare inhoud vallen weg (detail: 404) |
+| `/{padnaam}`, `/{padnaam}/:id` (ook GE-/data-typen) | idem, zonder residu op GE-/data-tabellen (geen entiteitstabel; telling vóór het snoeien); `?q=` zoekt alleen in toegestane kolommen, `filter.<kolom>` en `sort=` op een niet-toegestane kolom → 403 (geen zijkanaal) |
+| GraphQL (entiteit, lijst, volledige lijst, relaties heen/terug) | **vóór de query** (sinds 07-11): het document wordt afgebeeld op modelpaden en herschreven tot de toegestane velden; niets toegestaan of `filter` op een niet-toegestaan veld → 403; een rootveld zonder iets zichtbaars verdwijnt en staat als fout in het antwoord. Een voorwaarde over de betrokkene gaat bij lijsten als WHERE mee (residu, sinds 08-11), zodat telling en paginering kloppen; per record wordt alleen nog gesnoeid als velden verschillende voorwaarden hebben of een voorwaarde niet naar SQL kan (logregel `toegang: residu … niet naar SQL`). `TOEGANG_VOORAF=uit` → alleen snoeien op het antwoord, als laatste stap ná afgeleide velden en relaties |
 | `/registraties`, `/wijzigingen`, `/full/registraties`, bestanden, `max-id`, `secondaire-ids` | alleen ingelogd (tussenstap; nog geen beleid per veld) |
 
 Subject: anoniem zonder geldige cookie; anders kenmerk `rol` (met hiërarchie: admin ⊃ editor ⊃
-viewer) en `gebruikersnaam`. Met `AUTH_ENABLED=false` is dus iedereen anoniem. Een kapotte of
+viewer) en `gebruikersnaam`. Met `AUTH_ENABLED=false` is dus iedereen anoniem. Aanvraag: het doel
+uit de header **`X-Omnium-Doel`** (sinds 21-11, besluit Mark 20-11); een beleid met `Doel:` in de
+kop geeft zonder dat doel (of met een ander) geen toestemming — zie `docs/TOEGANGSSPRAAK.md`
+§Voorbeeld. Andere kenmerken van de aanvraag (grondslag, …) geeft de API nog niet door. Een kapotte of
 onleesbare bundel stopt de start (fail-closed). Bekende beperkingen staan in het plan
 `docs/plans/2026-10-12 Toegang op beleid — PAP, PDP en PEP (plan).md` §6.
 ## 8. Rollen en hiërarchie

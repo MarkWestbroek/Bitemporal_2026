@@ -64,8 +64,9 @@ func corsMiddleware() gin.HandlerFunc {
 			// "Naar server sturen mislukt: Failed to fetch" (gemeld door Mark 13-11). In productie
 			// is het één origin, dus geen preflight.
 			// X-Omnium-Studio: de Studio van een instantie stuurt haar versie mee naar de centrale
-			// (middleware/studio_versiebewaking.go).
-			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, "+middleware.StudioVersieHeader)
+			// (middleware/studio_versiebewaking.go). X-Omnium-Doel: het doel van de aanvraag voor
+			// het toegangsbeleid (pep.DoelHeader, besluit Mark 20-11).
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, "+middleware.StudioVersieHeader+", X-Omnium-Doel")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}

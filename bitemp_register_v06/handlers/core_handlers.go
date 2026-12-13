@@ -265,7 +265,15 @@ func MakeGetEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 
 		// Optionele zoekterm: als ?q= is opgegeven, doorzoek alle string-kolommen
 		// met ILIKE (case-insensitive). Handig voor combobox/autocomplete in de frontend.
-		bundel := pep.Actief() // toegangsbeleid (fase 1b); nil = PEP uit
+		bundel := pep.Actief() // toegangsbeleid; nil = PEP uit
+		if bundel != nil {
+			// Verzoekzijde (stap E'): 403 vóór de query als niets van deze route toegestaan is
+			// of als filter/sort een verboden kolom raakt; het oordeel blijft in de context.
+			if _, err := pep.BeoordeelREST(c, bundel, meta, false); err != nil {
+				pep.WeigerFout(c, err)
+				return
+			}
+		}
 		if q := strings.TrimSpace(c.Query("q")); q != "" {
 			cols := zoekbareKolommen(meta)
 			if bundel != nil {
@@ -402,10 +410,18 @@ func MakeGetEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		}
 
 		entity := meta.DBFactory()
-		err := DB.NewSelect().
-			Model(entity).
-			Where(meta.IDKolom+" = ?", entityID).
-			Scan(c.Request.Context())
+		query := DB.NewSelect().Model(entity).Where(meta.IDKolom+" = ?", entityID)
+		bundel := pep.Actief()
+		if bundel != nil {
+			// Verzoekzijde (stap E'): 403 vóór de query als niets van deze route mag; het residu
+			// van voorwaardelijke regels als WHERE, zodat een record dat niet voldoet 404 geeft.
+			if _, err := pep.BeoordeelREST(c, bundel, meta, false); err != nil {
+				pep.WeigerFout(c, err)
+				return
+			}
+			query = pep.PasResiduToe(c, query, meta, nil)
+		}
+		err := query.Scan(c.Request.Context())
 		// §4.2: bun geeft sql.ErrNoRows bij een onbekend ID → 404 (geen 500).
 		if scanFoutNaar404OfInterneFout(c, err, meta.Typenaam) {
 			return
@@ -416,7 +432,7 @@ func MakeGetEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 			return
 		}
 
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel != nil {
 			uit, magType, zichtbaar, err := pep.FilterEen(c, bundel, meta, entity)
 			if err != nil {
 				interneFout(c, "kon antwoord niet filteren op toegangsbeleid", err)

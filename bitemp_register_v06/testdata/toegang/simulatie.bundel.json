@@ -9,6 +9,9 @@
   },
   "standaard": "weigeren",
   "conflict": "verbod-wint",
+  "reikwijdte": [
+    "Run"
+  ],
   "regels": [
     {
       "id": "runs-zien",

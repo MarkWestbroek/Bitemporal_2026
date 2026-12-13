@@ -6,16 +6,20 @@ package dynql
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/pep"
 	"github.com/gin-gonic/gin"
 	"github.com/graphql-go/graphql"
+	"github.com/graphql-go/graphql/gqlerrors"
 	"github.com/graphql-go/graphql/language/ast"
 	"github.com/graphql-go/graphql/language/parser"
+	"github.com/graphql-go/graphql/language/source"
 )
 
 // MutatieGuard beslist of een verzoek met een mutatie door mag. Bij false heeft de guard
@@ -80,23 +84,72 @@ func GraphQLHandler(schema *graphql.Schema, magMuteren, magIntern, magLezen Muta
 			return
 		}
 
-		if magMuteren != nil && BevatMutatie(params.Query) && !magMuteren(c) {
+		// Eén keer parsen: de guards, de PEP (afbeelder) en de uitvoering werken op dezelfde AST.
+		doc, err := parseDocument(params.Query)
+		if err != nil {
+			c.JSON(http.StatusOK, &graphql.Result{Errors: gqlerrors.FormatErrors(err)})
 			return
 		}
-		if magLezen != nil && !IsIntrospectieDocument(params.Query) && !magLezen(c) {
+		if magMuteren != nil && bevatMutatie(doc) && !magMuteren(c) {
 			return
 		}
-
-		result := graphql.Do(graphql.Params{
-			Schema:         *schema,
-			RequestString:  params.Query,
-			OperationName:  params.OperationName,
-			VariableValues: params.Variables,
-			Context:        c.Request.Context(),
-		})
-
-		c.JSON(http.StatusOK, result)
+		if magLezen != nil && !isIntrospectie(doc) && !magLezen(c) {
+			return
+		}
+		voerDocumentUit(c, schema, doc, params.OperationName, params.Variables)
 	}
+}
+
+// parseDocument parset zoals graphql.Do dat doet (zelfde bronnaam in foutmeldingen).
+func parseDocument(query string) (*ast.Document, error) {
+	src := source.NewSource(&source.Source{Body: []byte(query), Name: "GraphQL request"})
+	return parser.Parse(parser.ParseParams{Source: src})
+}
+
+// voerDocumentUit valideert en voert een geparsed document uit — wat graphql.Do doet, met
+// daartussen de PEP op de verzoekzijde (plan 2026-11-07 stap E): met een actieve bundel
+// beeldt pep.BeoordeelGraphQL het document af op modelpaden, beslist per pad uit het
+// subschema en herschrijft de selectieset tot het toegestane deel vóór er iets gelezen
+// wordt. Niets toegestaan (of een filter op een verboden veld) → 403. Rootvelden die
+// helemaal verdwenen staan als fout in het antwoord; de resolvers snoeien alleen nog waar
+// een pad per record beslist moet worden (voorwaardelijk) of iets niet af te beelden was.
+// Mutaties en introspectie gaan ongewijzigd door (schrijfpad: fase 2). TOEGANG_VOORAF=uit
+// schakelt terug naar alleen snoeien op het antwoord.
+func voerDocumentUit(c *gin.Context, schema *graphql.Schema, doc *ast.Document, operationName string, variabelen map[string]interface{}) {
+	if vr := graphql.ValidateDocument(schema, doc, nil); !vr.IsValid {
+		c.JSON(http.StatusOK, &graphql.Result{Errors: vr.Errors})
+		return
+	}
+	// Kenmerken van de aanvraag (het doel, header X-Omnium-Doel) voor de PEP en de resolvers.
+	ctx := pep.MetAanvraag(c.Request.Context(), c.Request.Header)
+	var oordeel *pep.Oordeel
+	if b := pep.Actief(); b != nil && pep.VoorafActief() && !bevatMutatie(doc) && !isIntrospectie(doc) {
+		o, err := pep.BeoordeelGraphQL(ctx, b, schema, doc, variabelen, operationName)
+		var w *pep.Weigering
+		if errors.As(err, &w) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "geen toegang volgens het actieve toegangsbeleid", "reden": w.Reden})
+			return
+		}
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		oordeel = o
+		ctx = o.Context(ctx)
+	}
+	result := graphql.Execute(graphql.ExecuteParams{
+		Schema:        *schema,
+		AST:           doc,
+		OperationName: operationName,
+		Args:          variabelen,
+		Context:       ctx,
+	})
+	if oordeel != nil {
+		for _, w := range oordeel.Weggelaten {
+			result.Errors = append(result.Errors, gqlerrors.NewFormattedError(w+": geen toegang volgens het actieve toegangsbeleid"))
+		}
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 // voerOpgeslagenDocumentUit zoekt het document op naam en voert het uit met de variabelen
@@ -142,18 +195,16 @@ func voerOpgeslagenDocumentUit(c *gin.Context, schema *graphql.Schema, naam, ope
 	if !d.IsPubliek() && magIntern != nil && !magIntern(c) {
 		return // de guard heeft het verzoek al afgebroken (401/403)
 	}
-	if BevatMutatie(d.Document) {
+	doc, err := parseDocument(d.Document)
+	if err != nil {
+		c.JSON(http.StatusOK, &graphql.Result{Errors: gqlerrors.FormatErrors(err)})
+		return
+	}
+	if bevatMutatie(doc) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "opgeslagen document bevat een mutatie", "documentId": naam})
 		return
 	}
-	result := graphql.Do(graphql.Params{
-		Schema:         *schema,
-		RequestString:  d.Document,
-		OperationName:  operationName,
-		VariableValues: variabelen,
-		Context:        c.Request.Context(),
-	})
-	c.JSON(http.StatusOK, result)
+	voerDocumentUit(c, schema, doc, operationName, variabelen)
 }
 
 // ValideerDocumentHandler retourneert een handler die een GraphQL-document tegen het schema
@@ -191,6 +242,10 @@ func IsIntrospectieDocument(query string) bool {
 	if err != nil {
 		return false
 	}
+	return isIntrospectie(doc)
+}
+
+func isIntrospectie(doc *ast.Document) bool {
 	gezien := false
 	for _, def := range doc.Definitions {
 		op, ok := def.(*ast.OperationDefinition)
@@ -220,6 +275,10 @@ func BevatMutatie(query string) bool {
 	if err != nil {
 		return false
 	}
+	return bevatMutatie(doc)
+}
+
+func bevatMutatie(doc *ast.Document) bool {
 	for _, def := range doc.Definitions {
 		if op, ok := def.(*ast.OperationDefinition); ok && op.Operation == ast.OperationTypeMutation {
 			return true

@@ -4,92 +4,30 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
-	"sync"
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/modelpad"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/toegang"
 	"github.com/gin-gonic/gin"
 )
 
 // IsTechnisch: sleutels die geen beleidspad zijn maar plumbing (identiteit en formele tijd).
-// Gelijk aan isTechnischVeldnaam in web/vite/src/modelpicker/modelTree.js, plus de formele
-// tijdvelden die de Studio niet als veld toont.
-func IsTechnisch(sleutel string) bool {
-	s := strings.ToLower(sleutel)
-	switch s {
-	case "id", "rel_id", "versie", "opvoer", "afvoer":
-		return true
-	}
-	return strings.HasSuffix(s, "_id")
-}
+// De regel staat in modelpad (één plek voor de padnotatie, docs/MODELPADEN.md).
+func IsTechnisch(sleutel string) bool { return modelpad.IsTechnisch(sleutel) }
 
 // Prefix geeft het registerpad waaronder de velden van een type vallen, of "" als dat niet
-// eenduidig af te leiden is (dan weigert de PEP, behalve bij standaard toestaan):
-// het pad van de ouder + "." + de JSON-rolnaam waaronder het type daar hangt — precies de
-// sleutel in een /full-antwoord. De rol "data" (Hub+_Data) telt niet mee.
-//   - NatuurlijkPersoon            → "NatuurlijkPersoon"
-//   - NatuurlijkPersoon_Naam       → "NatuurlijkPersoon.namen"
-//   - NatuurlijkPersoon_Naam_Data  → "NatuurlijkPersoon.namen"
+// eenduidig af te leiden is (dan weigert de PEP, behalve bij standaard toestaan). De afleiding
+// staat in modelpad.PrefixVanType: het pad van de ouder + "." + de JSON-rolnaam waaronder het
+// type daar hangt — precies de sleutel in een /full-antwoord; de rol "data" telt niet mee.
 func Prefix(meta model.TypeMeta) string {
-	return prefix(meta.Typenaam, 0)
+	return modelpad.PrefixVanType(meta.Typenaam)
 }
 
-type ouderRol struct{ ouder, rol string }
-
-var (
-	oudersOnce sync.Once
-	ouders     map[string][]ouderRol // doeltype → waar het onder hangt
-)
-
-func ouderIndex() map[string][]ouderRol {
-	oudersOnce.Do(func() {
-		ouders = map[string][]ouderRol{}
-		for naam, meta := range model.MetaRegistry {
-			for _, o := range meta.OnderliggendeGegevenselementen {
-				rol := o.JSONRolnaam
-				if rol == "" {
-					rol = o.Rolnaam
-				}
-				ouders[o.Doeltype] = append(ouders[o.Doeltype], ouderRol{ouder: naam, rol: rol})
-			}
-		}
-	})
-	return ouders
-}
-
-func prefix(typenaam string, diepte int) string {
-	meta, ok := model.MetaRegistry.GetTypeMeta(typenaam)
-	if !ok || diepte > 8 {
-		return ""
-	}
-	if meta.Metatype == model.MetatypeEntiteit {
-		return meta.Typenaam
-	}
-	kandidaten := map[string]bool{}
-	for _, or := range ouderIndex()[typenaam] {
-		basis := prefix(or.ouder, diepte+1)
-		if basis == "" || or.rol == "" {
-			continue
-		}
-		if strings.EqualFold(or.rol, "data") {
-			kandidaten[basis] = true
-		} else {
-			kandidaten[basis+"."+or.rol] = true
-		}
-	}
-	if len(kandidaten) == 0 && meta.BovenliggendTypenaam != "" {
-		if basis := prefix(meta.BovenliggendTypenaam, diepte+1); basis != "" {
-			kandidaten[basis] = true
-		}
-	}
-	if len(kandidaten) != 1 {
-		return "" // onbekend of dubbelzinnig: fail-closed
-	}
-	for k := range kandidaten {
-		return k
-	}
-	return ""
+// zonderPrefixOpen: mag een type zonder af te leiden registerpad toch gelezen worden? Ja bij
+// standaard toestaan, of als het type buiten de reikwijdte van het beleid valt (dan zegt het
+// beleid er niets over). Anders fail-closed.
+func zonderPrefixOpen(b *toegang.Bundel, meta model.TypeMeta) bool {
+	return b.Standaard == "toestaan" || !b.Omvat(meta.Typenaam)
 }
 
 // naarJSON zet structs (zoals de handlers ze teruggeven) om naar generieke JSON-waarden, zodat
@@ -106,15 +44,23 @@ func naarJSON(x any) (any, error) {
 	return uit, nil
 }
 
-// recordFilter beslist voor één record; de beslissingen per pad worden gecachet omdat
-// meervoudige GE's hetzelfde pad vaak herhalen.
+// recordFilter beslist voor één record. Wat voor dit subject vaststaat komt uit het
+// subschema van de bundel (toegang.Subschema, gedeeld over verzoeken en records); alleen
+// voorwaardelijke paden worden met de gegevens van het record beslist, en die per record
+// gecachet omdat meervoudige GE's hetzelfde pad vaak herhalen.
 type recordFilter struct {
-	bundel *toegang.Bundel
-	v      toegang.Verzoek
-	cache  map[string]bool
+	sub   *toegang.Subschema
+	v     toegang.Verzoek
+	cache map[string]bool
+	// oordeel van de verzoekzijde (stap E/E'), als dat er is: geweigerde contextpaden
+	// (doorkijk waarvan het eigen pad weigert) blijven geweigerd.
+	oordeel *Oordeel
+	// dekt: de lijst-query droeg een dekkend residu als WHERE (stap C/E'), dus elk record
+	// voldoet op de voorwaardelijke paden; die tellen dan als toegestaan zonder beslissing.
+	dekt bool
 }
 
-func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any) *recordFilter {
+func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, o *Oordeel, dekt bool) *recordFilter {
 	waarden := map[string][]any{}
 	verzamel(record, prefix, waarden)
 	v := basis
@@ -125,14 +71,24 @@ func nieuwRecordFilter(b *toegang.Bundel, basis toegang.Verzoek, prefix string, 
 		}
 		return w, true
 	}
-	return &recordFilter{bundel: b, v: v, cache: map[string]bool{}}
+	return &recordFilter{sub: b.SubschemaVoor(basis), v: v, cache: map[string]bool{}, oordeel: o, dekt: dekt}
 }
 
 func (f *recordFilter) mag(pad string) bool {
+	if f.oordeel != nil && f.oordeel.geweigerd[pad] {
+		return false
+	}
+	pb := f.sub.Beslis(pad)
+	if pb.Uitkomst != toegang.Voorwaardelijk {
+		return pb.Uitkomst == toegang.Toegestaan
+	}
+	if f.dekt {
+		return true
+	}
 	if m, ok := f.cache[pad]; ok {
 		return m
 	}
-	m := f.bundel.Beslis(f.v, pad).Toegestaan
+	m := f.sub.BeslisMet(f.v, pad).Toegestaan
 	f.cache[pad] = m
 	return m
 }
@@ -236,8 +192,8 @@ func (f *recordFilter) snoei(x any, pad string) (uit any, zichtbaar, inhoud bool
 
 // filterRecord: het gesnoeide record en of het zichtbaar blijft. Een record zonder enige
 // inhoud (alleen technische velden) is zichtbaar als het subject van dit type iets mag zien.
-func filterRecord(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, magType bool) (any, bool) {
-	f := nieuwRecordFilter(b, basis, prefix, record)
+func filterRecord(b *toegang.Bundel, basis toegang.Verzoek, prefix string, record any, magType bool, o *Oordeel, dekt bool) (any, bool) {
+	f := nieuwRecordFilter(b, basis, prefix, record, o, dekt)
 	uit, zichtbaar, inhoud := f.snoei(record, prefix)
 	if !inhoud {
 		if !magType {
@@ -255,7 +211,7 @@ func FilterLijst(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, records
 	basis := verzoekUit(c)
 	pre := Prefix(meta)
 	magType := pre != "" && b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
-	if pre == "" && b.Standaard == "toestaan" {
+	if pre == "" && zonderPrefixOpen(b, meta) {
 		magType = true
 	}
 	if !magType {
@@ -267,8 +223,9 @@ func FilterLijst(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, records
 	}
 	lijst, _ := j.([]any)
 	uit := make([]any, 0, len(lijst))
+	o, dekt := oordeelUitGin(c), residuDekt(c, meta)
 	for _, r := range lijst {
-		if nv, z := filterRecord(b, basis, pre, r, magType); z {
+		if nv, z := filterRecord(b, basis, pre, r, magType, o, dekt); z {
 			uit = append(uit, nv)
 		}
 	}
@@ -280,7 +237,7 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 	basis := verzoekUit(c)
 	pre := Prefix(meta)
 	magType = pre != "" && b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
-	if pre == "" && b.Standaard == "toestaan" {
+	if pre == "" && zonderPrefixOpen(b, meta) {
 		magType = true
 	}
 	if !magType {
@@ -290,7 +247,7 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 	if err != nil {
 		return nil, true, false, fmt.Errorf("pep: antwoord omzetten: %w", err)
 	}
-	uit, zichtbaar = filterRecord(b, basis, pre, j, magType)
+	uit, zichtbaar = filterRecord(b, basis, pre, j, magType, oordeelUitGin(c), residuDekt(c, meta))
 	return uit, true, zichtbaar, nil
 }
 
@@ -300,9 +257,10 @@ func FilterEen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, record an
 func MagKolom(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, kolom string) bool {
 	pre := Prefix(meta)
 	if pre == "" {
-		return b.Standaard == "toestaan"
+		return zonderPrefixOpen(b, meta)
 	}
-	return b.Beslis(verzoekUit(c), pre+"."+kolom).Toegestaan
+	v := verzoekUit(c)
+	return b.SubschemaVoor(v).BeslisMet(v, pre+"."+kolom).Toegestaan
 }
 
 // ToegestaneKolommen beperkt een lijst kolommen tot wat het subject mag bekijken.
@@ -318,9 +276,9 @@ func ToegestaneKolommen(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, 
 
 // ── Context-varianten (GraphQL) ──────────────────────────────────────────────
 
-func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, pre string) bool {
+func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, meta model.TypeMeta, pre string) bool {
 	if pre == "" {
-		return b.Standaard == "toestaan"
+		return zonderPrefixOpen(b, meta)
 	}
 	return b.KanIetsZien(basis.Subject, basis.Handeling, pre, basis.Peilmoment)
 }
@@ -328,15 +286,18 @@ func magTypeVoor(b *toegang.Bundel, basis toegang.Verzoek, pre string) bool {
 // FilterMapsCtx snoeit records die al als JSON-map voorliggen (vóór het flatten van hub+data
 // in GraphQL). ok=false: het subject mag van dit type zeker niets zien.
 func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, records []map[string]any) ([]map[string]any, bool) {
-	basis := verzoekUitContext(ctx)
 	pre := Prefix(meta)
-	magType := magTypeVoor(b, basis, pre)
+	if o := oordeelUit(ctx); o != nil && !o.VangnetNodigCtx(ctx, pre) {
+		return records, true // verzoekzijde (stap E) heeft al alles beslist en het document herschreven
+	}
+	basis := verzoekUitContext(ctx)
+	magType := magTypeVoor(b, basis, meta, pre)
 	if !magType {
 		return nil, false
 	}
 	uit := make([]map[string]any, 0, len(records))
 	for _, r := range records {
-		if nv, z := filterRecord(b, basis, pre, map[string]any(r), magType); z {
+		if nv, z := filterRecord(b, basis, pre, map[string]any(r), magType, oordeelUit(ctx), false); z {
 			if m, ok := nv.(map[string]any); ok {
 				uit = append(uit, m)
 			}
@@ -347,17 +308,21 @@ func FilterMapsCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, 
 
 // FilterMapCtx snoeit één record. magType=false → geen toegang; zichtbaar=false → niet gevonden.
 func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, record map[string]any) (map[string]any, bool, bool) {
-	basis := verzoekUitContext(ctx)
 	pre := Prefix(meta)
-	if !magTypeVoor(b, basis, pre) {
+	if o := oordeelUit(ctx); o != nil && !o.VangnetNodigCtx(ctx, pre) {
+		return record, true, record != nil
+	}
+	basis := verzoekUitContext(ctx)
+	if !magTypeVoor(b, basis, meta, pre) {
 		return nil, false, false
 	}
-	nv, z := filterRecord(b, basis, pre, record, true)
+	nv, z := filterRecord(b, basis, pre, record, true, oordeelUit(ctx), false)
 	m, _ := nv.(map[string]any)
 	return m, true, z && m != nil
 }
 
 // MagPadCtx: mag het subject dit registerpad bekijken (voor filterargumenten)?
 func MagPadCtx(ctx context.Context, b *toegang.Bundel, pad string) bool {
-	return b.Beslis(verzoekUitContext(ctx), pad).Toegestaan
+	v := verzoekUitContext(ctx)
+	return b.SubschemaVoor(v).BeslisMet(v, pad).Toegestaan
 }

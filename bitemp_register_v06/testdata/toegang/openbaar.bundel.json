@@ -9,6 +9,9 @@
   },
   "standaard": "weigeren",
   "conflict": "verbod-wint",
+  "reikwijdte": [
+    "NatuurlijkPersoon"
+  ],
   "regels": [
     {
       "id": "namen-openbaar",
@@ -21,7 +24,17 @@
           "pad": "NatuurlijkPersoon.namen"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "dienstverlening",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -42,7 +55,17 @@
           "pad": "NatuurlijkPersoon"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "dienstverlening",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -84,7 +107,17 @@
           "pad": "NatuurlijkPersoon"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "dienstverlening",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     }
   ]
