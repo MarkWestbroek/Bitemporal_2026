@@ -9,6 +9,8 @@
  *  - "spanning": Newton in de junctiespanningen met de stapbegrenzing van SPICE (pnjlim), voor
  *    diode en transistor. Convergeert een monster niet, dan geldt de beste tussenstand en telt de
  *    kern dat (`teller.nietGeconvergeerd`, `teller.slechtste`).
+ * Beide lossen het stelsel per blok op: delen die elkaar maar één kant op beïnvloeden (klok →
+ * teller → decoder → led) krijgen elk een eigen Newton, in volgorde (zie README, Blokken).
  *
  * `schrijfJs` geeft de romp van een functie die de kern teruggeeft; `maakKern` voert die uit. In
  * een AudioWorklet of onder een streng beveiligingsbeleid kan de tekst ook als module geladen
@@ -67,9 +69,15 @@ export function schrijfJs(model, opties = {}) {
   };
 
   // ── uitdrukkingen: tussenresultaten per monster (p…) en per Newton-ronde (t…) ──
-  const pre = [], body = [], memo = new Map();
-  const tmp = (lijst, voor, code) => {
-    if (!memo.has(code)) { memo.set(code, `${voor}${memo.size}`); lijst.push(`const ${memo.get(code)} = ${code};`); }
+  // pre: per monster, buiten Newton (p…); voor: per blok, met wat eerdere blokken al opgelost hebben
+  // (v…); body: per Newton-ronde (t…). Elk blok krijgt een eigen body en voor.
+  const pre = [], memoP = new Map();
+  let body = [], memoT = new Map(), voor = [], memoV = new Map(), volgnr = 0;
+  /** Stuurgrootheden die dit monster al opgelost zijn door een eerder blok. */
+  let klaar = new Set();
+  const tmp = (lijst, voorvoegsel, code) => {
+    const memo = voorvoegsel === "p" ? memoP : voorvoegsel === "v" ? memoV : memoT;
+    if (!memo.has(code)) { memo.set(code, `${voorvoegsel}${volgnr++}`); lijst.push(`const ${memo.get(code)} = ${code};`); }
     return memo.get(code);
   };
   const kaal = (n) => {
@@ -84,11 +92,21 @@ export function schrijfJs(model, opties = {}) {
   const keuze = (n, hoe) => (n.t === "kies"
     ? `(${hoe(n.a)} ${n.w === "max" ? ">=" : "<="} ${hoe(n.b)} ? ${hoe(n.da)} : ${hoe(n.db)})`
     : `Math.${n.t}(${hoe(n.a)}, ${hoe(n.b)})`);
+  /** Als kaal, maar een stuurgrootheid die niet vast is heet w_q (opgelost door een eerder blok). */
+  const half = (n) => {
+    if (n.t === "c") return lit(n.v);
+    if (n.t === "w") return vast[n.q] ? `w0_${n.q}` : `w_${n.q}`;
+    if (n.t === "neg") return `(-${half(n.a)})`;
+    if (OP[n.t]) return `(${half(n.a)} ${OP[n.t]} ${half(n.b)})`;
+    if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, half);
+    return `${FN[n.t]}(${half(n.a)})`;
+  };
   const gen = (n) => {
     if (n.t === "c") return lit(n.v);
     if (n.t === "w") return vast[n.q] ? `w0_${n.q}` : `w_${n.q}`;
     const ws = stuurVan(n);
     if (ws.length && ws.every((q) => vast[q])) return tmp(pre, "p", kaal(n));
+    if (ws.length && ws.every((q) => vast[q] || klaar.has(q))) return tmp(voor, "v", half(n));
     if (n.t === "neg") return `(-${gen(n.a)})`;
     if (OP[n.t]) return `(${gen(n.a)} ${OP[n.t]} ${gen(n.b)})`;
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, gen);
@@ -127,6 +145,138 @@ export function schrijfJs(model, opties = {}) {
       `for (let r = ${N - 1}; r >= 0; --r) { let s = A[r * ${S} + ${N}]; for (let c = r + 1; c < ${N}; ++c) s -= A[r * ${S} + c] * d[c]; d[r] = s / A[r * ${S} + r]; }`,
     ];
   };
+
+  /**
+   * Sterk samenhangende componenten (Tarjan) van een gerichte graaf op 0..n-1, in de volgorde
+   * waarin ze op te lossen zijn: een component komt na alle componenten waar hij van afhangt.
+   * @param {number} n @param {(v: number) => number[]} naar de knopen die van v afhangen
+   */
+  const componenten = (n, naar) => {
+    const index = Array(n).fill(-1), laag = Array(n).fill(0), op = Array(n).fill(false), stapel = [], uit = [];
+    let teller = 0;
+    const bezoek = (v0) => {
+      // zonder recursie: een stapel van [knoop, volgende buur]
+      const werk = [[v0, 0]];
+      index[v0] = laag[v0] = teller++; stapel.push(v0); op[v0] = true;
+      while (werk.length) {
+        const top = werk[werk.length - 1], v = top[0], buren = naar(v);
+        if (top[1] < buren.length) {
+          const w = buren[top[1]++];
+          if (index[w] < 0) { index[w] = laag[w] = teller++; stapel.push(w); op[w] = true; werk.push([w, 0]); }
+          else if (op[w]) laag[v] = Math.min(laag[v], index[w]);
+        } else {
+          werk.pop();
+          if (werk.length) { const u = werk[werk.length - 1][0]; laag[u] = Math.min(laag[u], laag[v]); }
+          if (laag[v] === index[v]) { const c = []; let w; do { w = stapel.pop(); op[w] = false; c.push(w); } while (w !== v); uit.push(c.sort((x, y) => x - y)); }
+        }
+      }
+    };
+    for (let v = 0; v < n; v++) if (index[v] < 0) bezoek(v);
+    return uit.reverse();                            // Tarjan geeft ze afnemers eerst
+  };
+  /** Spanning: blokken van stuurgrootheden. q → p als een bron die van q afhangt op p inwerkt. */
+  function blokkenSpanning() {
+    const naar = U.map((q) => {
+      const p = new Set();
+      for (const k of R) if (stromen[k].df.some(([x]) => x === q)) for (const [j, x] of U.entries()) if (koppelt(x, k)) p.add(j);
+      return [...p];
+    });
+    return componenten(U.length, (v) => naar[v]).map((c) => c.map((j) => U[j]));
+  }
+  /** Stroom: blokken van bronnen. k → r als k inwerkt op een stuurgrootheid waar r van afhangt. */
+  function blokkenStroom() {
+    const naar = R.map((k) => R.flatMap((r, j) => (stromen[r].df.some(([q]) => !vast[q] && koppelt(q, k)) ? [j] : [])));
+    // binnen een blok de volgorde van R (kleinste graad eerst) houden
+    return componenten(R.length, (v) => naar[v]).map((c) => c.map((j) => R[j]));
+  }
+  /** Newton in de junctiespanningen van één blok, met pnjlim; Ub: de stuurgrootheden van het blok. */
+  function blokSpanning(Ub) {
+    const Rb = R.filter((k) => Ub.some((q) => koppelt(q, k)));
+    const Nb = Ub.length, S = Nb + 1;
+    const fC = Rb.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
+    /** @type {Map<string, string>} */
+    const Dn = new Map();
+    for (const r of Rb) for (const [q, dq] of stromen[r].df) if (Ub.includes(q)) Dn.set(`${r},${q}`, tmp(body, "t", gen(dq)));
+    const aC = [], iC = [], upd = [];
+    Ub.forEach((q, ai) => {
+      Ub.forEach((pq, bi) => {
+        const t = Rb.filter((k) => Dn.has(`${k},${pq}`) && koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * ${Dn.get(`${k},${pq}`)}`).join("");
+        aC.push(`A[${ai * S + bi}] = ${ai === bi ? 1 : 0}${t};`);
+      });
+      aC.push(`A[${ai * S + Nb}] = -(w_${q} - w0_${q}${Rb.filter((k) => koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * f${k}`).join("")});`);
+    });
+    for (const k of Rb) iC.push(`i[${k}] = f${k}${Ub.map((q, ai) => (Dn.has(`${k},${q}`) ? ` + ${Dn.get(`${k},${q}`)} * d[${ai}]` : "")).join("")};`);
+    Ub.forEach((q, ai) => {
+      const vt = vtq.get(q), bv = bvq.get(q);
+      const nieuw = vt === undefined ? null
+        : bv === undefined ? `pnjlim(w_${q} + d[${ai}], w_${q}, ${lit(vt)}, ${lit(20 * vt)})`
+        : `${lit(-bv[0])} - pnjlim(${lit(-bv[0])} - pnjlim(w_${q} + d[${ai}], w_${q}, ${lit(vt)}, ${lit(20 * vt)}), ${lit(-bv[0])} - w_${q}, ${lit(bv[1])}, ${lit(2 * bv[1])})`;
+      if (nieuw === null) upd.push(`{ const a = Math.abs(d[${ai}]); if (a > grootste) grootste = a; w_${q} += d[${ai}]; }`);
+      else upd.push(`{ const wn = ${nieuw}; const a = Math.abs(wn - w_${q}); if (a > grootste) grootste = a; if (Math.abs(wn - (w_${q} + d[${ai}])) > 1e-12) begrensd = true; w_${q} = wn; }`);
+    });
+    const regels = [`let nbest = 1e300, it = 0;`, `for (; it < ${MAXIT}; ++it) {`];
+    regels.push(...[...body, ...fC, ...aC].map((r) => "  " + r));
+    regels.push(`  { let nrm = 0; for (let r = 0; r < ${Nb}; ++r) { const x = A[r * ${S} + ${Nb}]; nrm += x * x; }`);
+    regels.push(`    if (nrm < nbest) { nbest = nrm; ${Ub.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${Rb.map((k) => `ib[${k}] = f${k};`).join(" ")} } }`);
+    regels.push(...gauss(Nb).map((r) => "  " + r));
+    regels.push(`  let grootste = 0, begrensd = false;`);
+    regels.push(...[...iC, ...upd].map((r) => "  " + r));
+    regels.push(`  if (!begrensd && grootste < ${lit(TOLV)}) { ++it; break; }`, `}`);
+    // Niet geconvergeerd (een omklap): de beste tussenstand geldt.
+    regels.push(`if (it >= ${MAXIT}) { ${Ub.map((q) => `w_${q} = wb[${q}];`).join(" ")} ${Rb.map((k) => `i[${k}] = ib[${k}];`).join(" ")} if (nbest > teller.slechtste) teller.slechtste = nbest; mis = true; }`);
+    regels.push(`if (it > ronde) ronde = it;`);
+    for (const q of Ub) klaar.add(q);
+    return regels;
+  }
+  /** Newton in de bronwaarden van één blok; Rb: de bronnen van het blok. */
+  function blokStroom(Rb) {
+    const Nb = Rb.length, S = Nb + 1;
+    const nodig = [...new Set(Rb.flatMap((k) => stromen[k].df.map(([q]) => q)))].filter((q) => !vast[q] && !klaar.has(q));
+    const wC = nodig.map((q) => `w_${q} = w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`);
+    const fC = Rb.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
+    const aC = [];
+    Rb.forEach((r, ri) => {
+      /** @type {Map<number, string[]>} */
+      const termen = new Map();
+      for (const [q, dq] of stromen[r].df) {
+        if (vast[q] || klaar.has(q)) continue;
+        const naam = tmp(body, "t", gen(dq));
+        Rb.forEach((c, ci) => { if (koppelt(q, c)) termen.set(ci, [...(termen.get(ci) || []), `${naam} * ${coef("WI", q, c)}`]); });
+      }
+      for (let ci = 0; ci < Nb; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${(termen.get(ci) || []).map((t) => ` - ${t}`).join("")};`);
+      aC.push(`A[${ri * S + Nb}] = f${r} - i[${r}];`);
+    });
+    const regels = [`let it = 0;`, `for (; it < ${MAXIT}; ++it) {`];
+    regels.push(...[...wC, ...body, ...fC, ...aC, ...gauss(Nb)].map((r) => "  " + r));
+    regels.push(`  let grootste = 0, schaal = 0;`);
+    Rb.forEach((k, j) => regels.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
+    regels.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
+    regels.push(`if (it >= ${MAXIT}) mis = true;`, `if (it > ronde) ronde = it;`);
+    // Stuurgrootheden waarvan nu alle bronnen opgelost zijn: hun eindwaarde, voor de blokken hierna.
+    const af = new Set([...klaarBronnen, ...Rb]);
+    for (const k of Rb) klaarBronnen.add(k);
+    for (const q of U) {
+      if (klaar.has(q) || !R.every((k) => !koppelt(q, k) || af.has(k))) continue;
+      regels.push(`w_${q} = w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`);
+      klaar.add(q);
+    }
+    return regels;
+  }
+  const klaarBronnen = new Set();
+  // pnjlim: de thermische spanning per stuurgrootheid uit de exponenten in de bronnen
+  /** @type {Map<number, number>} */
+  const vtq = new Map();
+  /** @type {Map<number, [number, number]>} */
+  const bvq = new Map();
+  for (const s of stromen) {
+    loopAf(s.f, (x) => {
+      if (x.t !== "exp" || x.a.t !== "/" || x.a.b.t !== "c") return;
+      const t = x.a.a;
+      if (t.t === "w") vtq.set(t.q, Math.min(vtq.get(t.q) ?? 1e9, x.a.b.v));
+      // Doorslag: exp((0 − w − BV) / c)
+      if (t.t === "-" && t.b.t === "c" && t.a.t === "-" && t.a.b.t === "w") bvq.set(t.a.b.q, [t.b.v, x.a.b.v]);
+    });
+  }
 
   const stap = [];
   if (meer) {
@@ -233,83 +383,42 @@ export function schrijfJs(model, opties = {}) {
       stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
       stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
     }
-  } else if (R.length > 0 && !spanning) {
-    // ── Newton in de bronwaarden (stromen, en de spanning van een B met V=) ──
-    N = R.length;
-    const S = N + 1;
-    const fC = R.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
-    const aC = [];
-    R.forEach((r, ri) => {
-      /** @type {Map<number, string[]>} */
-      const termen = new Map();
-      for (const [q, dq] of stromen[r].df) {
-        if (vast[q]) continue;
-        const naam = tmp(body, "t", gen(dq));
-        R.forEach((c, ci) => { if (koppelt(q, c)) termen.set(ci, [...(termen.get(ci) || []), `${naam} * ${coef("WI", q, c)}`]); });
-      }
-      for (let ci = 0; ci < N; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${(termen.get(ci) || []).map((t) => ` - ${t}`).join("")};`);
-      aC.push(`A[${ri * S + N}] = f${r} - i[${r}];`);
-    });
-    stap.push(...pre);
-    // Startwaarde uit de vorige twee monsters.
-    for (const k of R) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
-    stap.push(`let it = 0;`, `for (; it < ${MAXIT}; ++it) {`);
-    for (const q of U) stap.push(`  const w_${q} = w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` + ${coef("WI", q, k)} * i[${k}]`).join("")};`);
-    stap.push(...[...body, ...fC, ...aC, ...gauss(N)].map((r) => "  " + r));
-    stap.push(`  let grootste = 0, schaal = 0;`);
-    R.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
-    stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
-    stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
   } else if (R.length > 0) {
-    // ── Newton in de junctiespanningen, met pnjlim ──
-    N = U.length;
-    const S = N + 1;
-    /** @type {Map<number, number>} */
-    const vtq = new Map();
-    /** @type {Map<number, [number, number]>} */
-    const bvq = new Map();
-    for (const s of stromen) {
-      loopAf(s.f, (x) => {
-        if (x.t !== "exp" || x.a.t !== "/" || x.a.b.t !== "c") return;
-        const t = x.a.a;
-        if (t.t === "w") vtq.set(t.q, Math.min(vtq.get(t.q) ?? 1e9, x.a.b.v));
-        // Doorslag: exp((0 − w − BV) / c)
-        if (t.t === "-" && t.b.t === "c" && t.a.t === "-" && t.a.b.t === "w") bvq.set(t.a.b.q, [t.b.v, x.a.b.v]);
-      });
+    // ── Newton per blok ──
+    // Het stelsel valt uiteen in blokken die elkaar maar één kant op beïnvloeden (de sterk
+    // samenhangende componenten van de koppeling): een klok stuurt een teller, de teller een
+    // decoder, de decoder een led. Elk blok krijgt zijn eigen Newton, in de volgorde waarin ze
+    // bekend worden; wat een eerder blok al opgelost heeft is voor een later blok een vast getal,
+    // en wat daar alleen van afhangt staat buiten zijn lus (v…). Een blok dat stilstaat (een
+    // teller tussen twee klokflanken) is na één ronde klaar. Het antwoord is hetzelfde als met
+    // één groot stelsel: de blokken maken alleen de nullen in de Jacobiaan zichtbaar.
+    const blokken = opties.zonderBlokken ? [spanning ? U : R] : (spanning ? blokkenSpanning() : blokkenStroom());
+    // pre groeit nog terwijl de blokken geschreven worden: eerst de blokken in een eigen lijst.
+    const st = [];
+    st.push(`let ronde = 0, mis = false;`);
+    if (spanning) st.push(`let ${U.map((q) => `w_${q} = wv[${q}]`).join(", ")};`);
+    else {
+      // Startwaarde uit de vorige twee monsters.
+      for (const k of R) st.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
+      st.push(`let ${U.map((q) => `w_${q} = 0`).join(", ")};`);
     }
-    const fC = R.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
-    /** @type {Map<string, string>} */
-    const Dn = new Map();
-    for (const r of R) for (const [q, dq] of stromen[r].df) if (!vast[q]) Dn.set(`${r},${q}`, tmp(body, "t", gen(dq)));
-    const aC = [], iC = [], upd = [];
-    U.forEach((q, ai) => {
-      U.forEach((pq, bi) => {
-        const t = R.filter((k) => Dn.has(`${k},${pq}`) && koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * ${Dn.get(`${k},${pq}`)}`).join("");
-        aC.push(`A[${ai * S + bi}] = ${ai === bi ? 1 : 0}${t};`);
-      });
-      aC.push(`A[${ai * S + N}] = -(w_${q} - w0_${q}${R.filter((k) => koppelt(q, k)).map((k) => ` - ${coef("WI", q, k)} * f${k}`).join("")});`);
-    });
-    for (const k of R) iC.push(`i[${k}] = f${k}${U.map((q, ai) => (Dn.has(`${k},${q}`) ? ` + ${Dn.get(`${k},${q}`)} * d[${ai}]` : "")).join("")};`);
-    U.forEach((q, ai) => {
-      const vt = vtq.get(q), bv = bvq.get(q);
-      const nieuw = vt === undefined ? null
-        : bv === undefined ? `pnjlim(w_${q} + d[${ai}], w_${q}, ${lit(vt)}, ${lit(20 * vt)})`
-        : `${lit(-bv[0])} - pnjlim(${lit(-bv[0])} - pnjlim(w_${q} + d[${ai}], w_${q}, ${lit(vt)}, ${lit(20 * vt)}), ${lit(-bv[0])} - w_${q}, ${lit(bv[1])}, ${lit(2 * bv[1])})`;
-      if (nieuw === null) upd.push(`{ const a = Math.abs(d[${ai}]); if (a > grootste) grootste = a; w_${q} += d[${ai}]; }`);
-      else upd.push(`{ const wn = ${nieuw}; const a = Math.abs(wn - w_${q}); if (a > grootste) grootste = a; if (Math.abs(wn - (w_${q} + d[${ai}])) > 1e-12) begrensd = true; w_${q} = wn; }`);
-    });
-    stap.push(...pre);
-    stap.push(`let ${U.map((q) => `w_${q} = wv[${q}]`).join(", ")};`, `let nbest = 1e300, it = 0;`, `for (; it < ${MAXIT}; ++it) {`);
-    stap.push(...[...body, ...fC, ...aC].map((r) => "  " + r));
-    stap.push(`  { let nrm = 0; for (let r = 0; r < ${N}; ++r) { const x = A[r * ${S} + ${N}]; nrm += x * x; }`);
-    stap.push(`    if (nrm < nbest) { nbest = nrm; ${U.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${R.map((k) => `ib[${k}] = f${k};`).join(" ")} } }`);
-    stap.push(...gauss(N).map((r) => "  " + r));
-    stap.push(`  let grootste = 0, begrensd = false;`);
-    stap.push(...[...iC, ...upd].map((r) => "  " + r));
-    stap.push(`  if (!begrensd && grootste < ${lit(TOLV)}) { ++it; break; }`, `}`);
-    // Niet geconvergeerd (een omklap): de beste tussenstand geldt.
-    stap.push(`if (it >= ${MAXIT}) { ${U.map((q) => `w_${q} = wb[${q}];`).join(" ")} ${R.map((k) => `i[${k}] = ib[${k}];`).join(" ")} if (nbest > teller.slechtste) teller.slechtste = nbest; ++teller.nietGeconvergeerd; }`);
-    stap.push(U.map((q) => `wv[${q}] = w_${q};`).join(" "));
+    for (const blok of blokken) {
+      body = []; memoT = new Map(); voor = []; memoV = new Map();
+      const regels = spanning ? blokSpanning(blok) : blokStroom(blok);
+      N = Math.max(N, blok.length);
+      st.push(`{`, ...[...voor, ...regels].map((r) => "  " + r), `}`);
+    }
+    if (spanning) {
+      // Bronnen die op geen enkele stuurgrootheid van Newton inwerken (alleen op uitgangen en toestanden).
+      body = []; memoT = new Map(); voor = []; memoV = new Map();
+      const rest = R.filter((k) => !U.some((q) => koppelt(q, k)));
+      const regels = rest.map((k) => `i[${k}] = ${gen(stromen[k].f)};`);
+      if (rest.length) st.push(`{`, ...[...voor, ...body, ...regels].map((r) => "  " + r), `}`);
+      st.push(U.map((q) => `wv[${q}] = w_${q};`).join(" "));
+    }
+    st.push(`if (mis) ++teller.nietGeconvergeerd;`);
+    st.push(`const it = ronde;`);
+    stap.push(...pre, ...st);
   }
   if (R.length > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
   stap.push(`++teller.stappen;`);

@@ -85,7 +85,6 @@ Drie dingen weet de motor wél zelf, en dat zijn de plekken waar hij aan een mod
   uitdrukking. Een model dat een diode anders opschrijft, rekent wel maar zonder die begrenzing.
 
 ## De tussenvorm
-## De tussenvorm
 
 Het ijkpunt tussen de afleidingen: `afleiden.py` (de proef, buiten deze repo) schrijft op dezelfde
 netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`) komen.
@@ -116,6 +115,19 @@ in Newton. De kern lost die bronnen samen op als een lineair stelsel en verwerkt
 koppeling van de rest; dat stelsel rekent hij alleen opnieuw als een factor verandert (een andere
 stand), niet per monster. Verder slaat het vegen nullen over en staan de onbekenden in een
 volgorde die weinig nullen vult.
+
+**Blokken.** Wat overblijft, valt meestal uiteen in delen die elkaar maar één kant op beïnvloeden:
+een klok stuurt een teller, de teller een decoder, de decoder een led en een VCO. De kern zoekt die
+delen bij het schrijven (de sterk samenhangende componenten van de koppeling, Tarjan) en geeft elk
+blok een eigen Newton, in de volgorde waarin ze bekend worden. Wat een eerder blok heeft opgelost,
+is voor een later blok een vast getal; wat daar alleen van afhangt, staat buiten zijn lus. Een blok
+dat stilstaat (een teller tussen twee klokflanken) is na één ronde klaar, en het vegen gaat over
+kleine stelsels in plaats van één groot. Het antwoord is hetzelfde als bij één stelsel: de blokken
+maken alleen zichtbaar waar de Jacobiaan nul is. Dat geldt voor elk gedragsmodel uit C en B-bronnen
+in de netlijst, zonder eigen element in de kern (ADR-0018: de netlijst blijft het contract).
+`zonderBlokken: true` rekent alles in één stelsel (ter vergelijking). Bij lineaire bronnen buiten
+Newton (hierboven) blijft het één stelsel. `teller.rondes` telt per monster het blok met de meeste
+rondes.
 
 ## De kern
 
@@ -274,6 +286,16 @@ Tegen ngspice 46 (48 kHz): DC in een RC 4·10⁻¹² V, een SIN in een weerstand
 Een PULSE van 200 µs in 1 nF: 12 mV op 0,21 V, op de flanken; op 192 kHz 2,9 mV (het tijdstip van
 de flank, zoals bij een `V`). Een puls korter dan één monster valt ertussen. Netlijsten:
 `D:\Git\Muziek\Omnium-musicbrain\simulatie\toestandsmodel\ibron\`.
+
+### Blokken: de sequencer (14-12-2026)
+
+De sequencer van SIMSCH (LM311-klok, 4017, vier stappen met potmeters en leds, een VCO met OTA en
+LM311; 43 niet-lineaire bronnen, 40 stuurgrootheden): van 1,24× naar 11× sneller dan realtime
+(2,6 s in 0,24 s, één kern). De andere voorbeelden rekenen tot op het bit hetzelfde als zonder
+blokken (één blok, of blokken die op dezelfde getallen uitkomen); de 4017 alleen werd 1,6× sneller
+(de Johnson-teller is zelf één blok). Bij de sequencer schuift de klok een paar monsters, door de
+omklap van de LM311: over twee perioden 52.843 monsters tegen 52.861 zonder blokken, en ngspice
+geeft 2 × 26.422 = 52.844. ngspice doet 43 s over dezelfde 2,6 s.
 
 ## Wat nog niet
 
