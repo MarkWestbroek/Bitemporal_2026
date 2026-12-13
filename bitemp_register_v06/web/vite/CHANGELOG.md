@@ -56,6 +56,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   - De contractbundel `testdata/toegang/simulatie.*` volgt nu het gebouwde domein Simulatie
     (SimulatieRun, SimulatieModeldeel), met de regel voor modeldelen en twee vectoren erbij.
 ### Hersteld
+- **Bewaar run alleen bij een project op de server** (13-12). De knop stond ook aan bij een
+  project dat alleen lokaal bestaat; zo'n run kon daarna niemand teruglezen, omdat het register
+  alleen projecten op de server kent. Nu meldt de knop dat het project eerst op de server moet.
 - **Schakeling: transistor en led goed om in de SPICE-netlijst** (13-12; profiel 1.26.2). Bij een
   onderdeel dat in Omnium getekend is (niet uit KiCad) stonden collector en basis verwisseld en
   kwam een led omgekeerd in de netlijst. De vertaler volgt nu de naam van het pootje.

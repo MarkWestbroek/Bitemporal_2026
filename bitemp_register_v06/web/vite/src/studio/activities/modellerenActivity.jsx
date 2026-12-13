@@ -100,7 +100,7 @@ import { importeerQeaInProject } from "../../diagramprofielen/ea/importQeaProjec
 import { plaatsEaInProjectboomPlan } from "../../diagramprofielen/ea/eaProjectboom.js";
 import { importeerV3InProject } from "./v3ImportProject.js";
 import { weergaveNaam } from "../../diagramcore/model/weergaveNaam.js";
-import { zetWerkprojectBron } from "../projectContext.js";
+import { zetWerkprojectBron, zetWerkprojectOpServerBron } from "../projectContext.js";
 import { houdGebruiktBij, beheerGebruikteProjecten, gebruiktOverzicht, zetWerkstores } from "../gebruikt/gebruiktActies.js";
 import { GebruikteProjectenSectie } from "../gebruikt/GebruikteProjectenSectie.jsx";
 import { zetToolVersie, noteerGebruikt, soortVan, vergelijkGebruikt, gebruiktMelding, geladen, beschrijf, afhankelijkVan, SOORT_MODEL } from "../projectGebruik.js";
@@ -1550,6 +1550,7 @@ useModellerenStore.subscribe((s) => zetKlembordProject(s.project));
 // werkproject is, en de geladen inhoud volgt de regels van het werkproject (bij openen, bij een
 // wijziging van jou of van een ander via de projectsync).
 zetWerkprojectBron(() => useModellerenStore.getState().project?.id || null);
+zetWerkprojectOpServerBron(() => useModellerenStore.getState().project?.serverVersie != null);
 zetWerkstores(() => getProfieltypen().filter((p) => !p.klassiek && p.useStore).map((p) => p.useStore.getState()));
 useModellerenStore.subscribe((s, vorige) => {
   if (s.gebruikt !== vorige.gebruikt || s.project?.id !== vorige.project?.id) houdGebruiktBij(s.gebruikt);

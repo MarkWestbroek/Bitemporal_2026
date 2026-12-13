@@ -233,7 +233,12 @@ test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie
   const knop = page.getByTestId("simulatie-schakeling-bewaar");
   const melding = page.getByTestId("simulatie-schakeling-bewaar-melding");
   // Het project van de run is het werkproject; of de gebruiker daar mag schrijven beslist het register.
+  // Een project dat alleen lokaal bestaat heeft ook een id, maar daar kan de run niet bij bewaard worden.
   await page.evaluate((pad) => window.__e2eModules[pad].zetWerkprojectBron(() => "proj-test"), CONTEXT);
+  await knop.click();
+  await expect(melding).toContainText("Bewaren kan alleen in een project dat op de server staat.");
+  expect(gezien.bestanden).toEqual([]);
+  await page.evaluate((pad) => window.__e2eModules[pad].zetWerkprojectOpServerBron(() => true), CONTEXT);
   await expect(knop).toBeEnabled();
   await knop.click();
   await expect(melding).toContainText("Bewaard als run 5: 2 bestanden, 1 nieuw vastgelegd, 1 al bekend", { timeout: 30_000 });
