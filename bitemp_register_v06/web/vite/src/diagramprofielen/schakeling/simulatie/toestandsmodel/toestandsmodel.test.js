@@ -431,13 +431,20 @@ test("de ingebouwde chipmodellen van de Studio: 4051, LM311 en een spanningsrefe
   assert.equal(km.teller.nietGeconvergeerd, 0);
   // LM311: open collector met een optrekweerstand; de uitgang gaat laag als de min-ingang hoger is.
   const cmp = ["cmp", chip("LM311").tekst, "Vref inn 0 DC 1", "Vin inp 0 SIN(0 3 100)", "Vcc vcc 0 DC 5", "Rp vcc uit 10k", "XU1 inp inn uit 0 vcc 0 CMP311", ""].join("\n");
+  // Het model heeft een reactietijd van 20 µs (chipmodellen.js, 1.35.1): ongeveer één monster bij
+  // 48 kHz. Daarom vanuit het werkpunt, en een monster pas na twee monsters aan dezelfde kant.
   const kc = maakKern(leidAf(cmp, { fs: FS, uitgangen: ["uit", "inp"] }));
+  assert.equal(kc.werkpunt(), true);
   const uit = new Float64Array(960), inp = new Float64Array(960);
   kc.blok(960, [uit, inp]);
-  for (let n = 0; n < 960; n++) {
-    if (inp[n] > 1.01) assert.ok(uit[n] > 4.9, `hoog verwacht op ${n}: ${uit[n]}`);
-    if (inp[n] < 0.99) assert.ok(uit[n] < 0.02, `laag verwacht op ${n}: ${uit[n]}`);
+  for (let n = 2; n < 960; n++) {
+    if (inp[n - 2] > 1.01 && inp[n] > 1.01) assert.ok(uit[n] > 4.9, `hoog verwacht op ${n}: ${uit[n]}`);
+    if (inp[n - 2] < 0.99 && inp[n] < 0.99) assert.ok(uit[n] < 0.02, `laag verwacht op ${n}: ${uit[n]}`);
   }
+  // Twee perioden van 100 Hz: precies vier flanken, geen geklapper rond de drempel (voorstel CC-SPICE).
+  let flanken = 0;
+  for (let n = 1; n < 960; n++) if ((uit[n] > 2.5) !== (uit[n - 1] > 2.5)) flanken++;
+  assert.equal(flanken, 4);
   assert.equal(kc.teller.nietGeconvergeerd, 0);
   // Referentie 5 V: volgt de ingang min 0,5 V tot hij op 5 V staat.
   const ref = (vin) => { const k = maakKern(leidAf(["ref", chip("ADR425").tekst, `Vin vin 0 DC ${vin}`, "XU1 vin 0 uit VREF_5", "Rl uit 0 10k", ""].join("\n"), { fs: FS, uitgangen: ["uit"] })); k.blok(4, new Float64Array(4)); return k.y[0]; };

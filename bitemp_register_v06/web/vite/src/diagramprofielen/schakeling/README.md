@@ -90,7 +90,11 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   hardware* §5.7.
 - **Chipmodellen in de netlijst** (1.26.0; `chipmodellen.js`). Een chip zonder `Sim.*`-velden en
   zonder modeltekst krijgt, als zijn typenaam in de catalogus staat, een eigen gedragsmodel:
-  multiplexer 4051, comparator LM311 (open collector), spanningsreferentie ADR420/421/423/425. De
+  multiplexer 4051, comparator LM311 (open collector), spanningsreferentie ADR420/421/423/425.
+  De LM311 heeft sinds 1.35.1 een **reactietijd** van 20 µs (trager dan echt, ~200 ns, maar niet
+  ver onder de stap van de live motor) en een zwakke vergrendeling, zodat een oscillator met
+  terugkoppeling in ngspice niet vastloopt of in het werkpunt blijft staan; ngspice en live geven
+  dezelfde frequentie. De
   pootjes gaan **op naam** naar het model (`Y0`, `X0` of `CH0`; streepjes erboven tellen niet), niet
   op nummer. Een **DAC** (AD5724/34/54, DAC088/108/128S085) staat op de grens met de software: elke
   aangesloten uitgang wordt een spanningsbron met de sleutel `U31.VOUTA`. De waarde komt uit

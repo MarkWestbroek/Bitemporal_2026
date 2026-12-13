@@ -165,7 +165,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling: transistor en led goed om in de SPICE-netlijst** (13-12; profiel 1.26.2). Bij een
   onderdeel dat in Omnium getekend is (niet uit KiCad) stonden collector en basis verwisseld en
   kwam een led omgekeerd in de netlijst. De vertaler volgt nu de naam van het pootje.
-
+- **Schakeling 1.35.1: comparator LM311 met reactietijd** (13-12, bevinding SIMSCH). In een
+  oscillator met terugkoppeling liep ngspice vast op de flank of bleef het in rust staan. Het model
+  reageert nu in 20 µs en vergrendelt zwak; ngspice en de live motor geven ~172 Hz, zoals de formule.
 
 ## [studio/v0.65.0] — 2026-12-12
 ### Hersteld
