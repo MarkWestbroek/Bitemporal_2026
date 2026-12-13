@@ -206,7 +206,7 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 		if p.Gebruik != afbeelder.GebruikFilter {
 			continue
 		}
-		if !ss.BeslisMet(v, p.Pad).Toegestaan || (p.Eigen != p.Pad && !ss.BeslisMet(v, p.Eigen).Toegestaan) {
+		if !magFilteren(b, ss, v, p.Pad) || (p.Eigen != p.Pad && !magFilteren(b, ss, v, p.Eigen)) {
 			return nil, &Weigering{Reden: "filter op " + p.Plek}
 		}
 	}
@@ -358,4 +358,28 @@ func (o *Oordeel) berekenResidu(b *toegang.Bundel, v toegang.Verzoek, beeld *afb
 		}
 		o.residu[w.Typenaam] = residuInfo{formule: f, dekt: dekt}
 	}
+}
+
+// magFilteren: mag het subject op dit pad filteren? Toegestaan als het pad vaststaat als
+// toegestaan, of als het voorwaardelijk is onder precies dezelfde voorwaarde als het hele record
+// (het residu van het pad = dat van de entiteit, en niet "nooit"). Dat residu staat dan als WHERE
+// op de query, dus het filter kiest alleen tussen records die je al helemaal mag zien en zegt niets
+// over andere (13-12-2026: filteren op project en scenario van een simulatierun). Een veld met een
+// eigen, strengere voorwaarde blijft dicht (zijkanaal).
+func magFilteren(b *toegang.Bundel, ss *toegang.Subschema, v toegang.Verzoek, pad string) bool {
+	if ss.BeslisMet(v, pad).Toegestaan {
+		return true
+	}
+	if ss.Beslis(pad).Uitkomst != toegang.Voorwaardelijk {
+		return false
+	}
+	wortel := pad
+	if i := strings.IndexByte(pad, '.'); i >= 0 {
+		wortel = pad[:i]
+	}
+	fp, fw := b.Residu(v, pad), b.Residu(v, wortel)
+	if fw.Soort == toegang.FormuleOnwaar || fw.IsOnvertaalbaar() {
+		return false
+	}
+	return fp.String() == fw.String()
 }

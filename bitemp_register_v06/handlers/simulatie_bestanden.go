@@ -170,6 +170,48 @@ func MaakSimulatieBestandDownloadHandler() gin.HandlerFunc {
 	}
 }
 
+// MaakSimulatieModeldeelOpHashHandler — GET /api/simulatie/modeldelen/hash/:hash → {id}
+//
+// Een modeldeel wordt aan zijn hash herkend en gedeeld tussen runs (plan §2.2). Wie een run
+// bewaart, moet een bestaand modeldeel kunnen hergebruiken, ook als hij het nog niet mag zien (het
+// leesbeleid laat een modeldeel pas zien als een van zijn runs zichtbaar is). Daarom geeft deze
+// route alleen het id, aan wie op minstens één project mag schrijven; wie de hash kent, heeft de
+// inhoud al (besluit Mark 13-12: dat lek is geaccepteerd). 404 = nog geen modeldeel met die hash.
+func MaakSimulatieModeldeelOpHashHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		_, mag, err := magSimulatieUploaden(c)
+		if err != nil {
+			interneFout(c, "rechten bepalen", err)
+			return
+		}
+		if !mag {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Alleen voor wie op minstens één project mag schrijven."})
+			return
+		}
+		stand, ok1 := model.MetaRegistry.GetTypeMeta("SimulatieModeldeel_SimulatieModeldeelStand_Data")
+		ent, ok2 := model.MetaRegistry.GetTypeMeta("SimulatieModeldeel")
+		if !ok1 || !ok2 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Domein simulatie niet gebouwd."})
+			return
+		}
+		var ids []int64
+		err = DB.NewSelect().TableExpr("? AS d", bun.Ident(stand.Tabelnaam)).
+			Join("JOIN ? AS e ON e.id = d.?", bun.Ident(ent.Tabelnaam), bun.Ident(stand.EntiteitIDKolom)).
+			ColumnExpr("DISTINCT d.?", bun.Ident(stand.EntiteitIDKolom)).
+			Where("d.hash = ?", strings.TrimSpace(c.Param("hash"))).Where("d.afvoer IS NULL").Where("e.afvoer IS NULL").
+			Limit(1).Scan(c.Request.Context(), &ids)
+		if err != nil {
+			interneFout(c, "modeldeel zoeken", err)
+			return
+		}
+		if len(ids) == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Geen modeldeel met deze hash."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"id": ids[0]})
+	}
+}
+
 func simulatieBestandUit(r *model.SimulatieBestand, bestond bool) gin.H {
 	return gin.H{"id": r.ID, "hash": r.Hash, "grootte": r.Grootte, "naam": r.Naam, "mediatype": r.Mediatype, "bestond": bestond}
 }
