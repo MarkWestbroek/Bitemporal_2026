@@ -48,10 +48,11 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap }) {
  * De live motor in de pagina: het scherm vraagt telkens een paar rasterpunten verder.
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
- * @returns {{fs: number, stap: number, namen: string[], verder: (punten: number) => Record<string, number[]>,
+ * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number) => Record<string, number[]>,
  *   wissel: (netlijst: string) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden; `wissel`
- *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon).
+ *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon); `werkpunt`
+ *   zegt of de run in het werkpunt begon (anders vanaf nul).
  *   Gooit `NietAfleidbaar` (uit het toestandsmodel) als de schakeling buiten de woordenschat valt.
  */
 export function maakLive(netlijst, opties) {
@@ -59,6 +60,8 @@ export function maakLive(netlijst, opties) {
   const { perPunt, namen } = opzet;
   const bouw = (tekst) => maakKern(opzet.model(tekst));
   let kern = bouw(netlijst);
+  // Beginnen in het werkpunt, zoals ngspice; lukt dat niet, dan begint de schakeling vanaf nul.
+  const werkpunt = kern.werkpunt();
   const rijen = namen.map(() => new Float64Array(perPunt));
   // Tellers van eerdere kernen (na een wissel begint de teller van de nieuwe kern op nul).
   const eerder = { stappen: 0, nietGeconvergeerd: 0 };
@@ -66,6 +69,7 @@ export function maakLive(netlijst, opties) {
     fs: opzet.fs,
     stap: opzet.stap,
     namen,
+    werkpunt,
     verder(punten) {
       /** @type {Record<string, number[]>} */
       const uit = Object.fromEntries(namen.map((n) => [n, []]));

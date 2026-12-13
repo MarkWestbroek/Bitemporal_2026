@@ -11,8 +11,8 @@
  */
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, g: 1e9, t: 1e12 };
-/** kT/q bij 27 graden, zoals ngspice. */
-export const VT = 0.025852;
+/** kT/q bij 27 graden (300,15 K), zoals ngspice. */
+export const VT = 0.0258649;
 
 /** Dit schema past niet in de woordenschat van het toestandsmodel. */
 export class NietAfleidbaar extends Error {

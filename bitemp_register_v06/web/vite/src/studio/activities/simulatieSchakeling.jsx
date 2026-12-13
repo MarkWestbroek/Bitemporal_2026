@@ -30,6 +30,7 @@ import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { ZoomVak } from "../simulatie-weergaven/ZoomVak.jsx";
 import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
+import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
@@ -93,6 +94,15 @@ export const useSchakelingRun = create(() => ({
    */
   /** @type {null | {knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number}} */
   invoer: null,
+  /**
+   * Een live run nagerekend met ngspice (de scheidsrechter, ADR-0018): de uitkomst van ngspice op
+   * hetzelfde raster, tot welk tijdstip, en per vector hoe ver de twee uit elkaar liggen.
+   */
+  /** @type {null | {uitkomst: {tijd: number[], vectoren: Record<string, number[]>}, tot: number, rekentijd: number, verschillen: {naam: string, grootste: number, op: number, gemiddeld: number, bereik: number}[]}} */
+  referentie: null,
+  /** Loopt het narekenen, dan welk deel (0..1) er klaar is; anders null. */
+  /** @type {number|null} */
+  narekenen: null,
   duur: 3,
   status: "leeg",
   fout: "",
@@ -189,7 +199,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   sluitLive();
@@ -306,6 +316,31 @@ function liveVerder(punten) {
 }
 
 /**
+ * Een live run narekenen met ngspice en ernaast leggen. De tijd staat zolang stil. ngspice krijgt
+ * dezelfde netlijsten als de live motor: die van het begin, en bij elke bediening die met de
+ * nieuwe stand, vanaf de knoopspanningen van dat moment.
+ */
+export async function vergelijkMetSpice() {
+  const s = useSchakelingRun.getState();
+  const opname = /** @type {any} */ (s).opname;
+  if (!s.live || s.status !== "klaar" || !s.uitkomst || !opname || s.narekenen != null) return;
+  const live = s.uitkomst;
+  const tot = live.tijd[live.tijd.length - 1];
+  const volgnr = laatsteRun;
+  const begin = performance.now();
+  zet({ speelt: false, narekenen: 0, fout: "" });
+  try {
+    const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
+    const uitkomst = await rekenNa({ netlijst: opname.netlijst, vervolgen: opname.vervolgen || [], tot, stap: stapVan(live), draai: draaiSpice, voortgang: (deel) => volgnr === laatsteRun && zet({ narekenen: deel }) });
+    if (volgnr !== laatsteRun) return;                 // intussen is er een nieuwe run begonnen
+    zet({ narekenen: null, referentie: { uitkomst, tot, rekentijd: (performance.now() - begin) / 1000, verschillen: verschil(live, uitkomst) } });
+  } catch (e) {
+    if (volgnr !== laatsteRun) return;
+    zet({ narekenen: null, fout: `Narekenen met ngspice lukte niet: ${String(/** @type {any} */ (e)?.message || e)}` });
+  }
+}
+
+/**
  * De invoer (de toon) is veranderd: live is dat een nieuwe netlijst voor de lopende kern.
  */
 export function pasInvoerToe() {
@@ -318,6 +353,10 @@ export function pasInvoerToe() {
   const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
   try {
     liveMotor.wissel(n.tekst);
+    // Ook de opname in: wie de run narekent of bewaart, heeft de netlijst met de nieuwe toon nodig.
+    const t0 = s.uitkomst ? s.uitkomst.tijd[s.uitkomst.tijd.length - 1] : 0;
+    const opname = /** @type {any} */ (s).opname;
+    if (opname) zet({ opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => v.vanaf < t0 - 0.2), { vanaf: t0, netlijst: n.tekst }] } });
   } catch (e) {
     zet({ status: "fout", speelt: false, fout: `Live kan deze invoer niet rekenen (${String(/** @type {any} */ (e)?.reden || /** @type {any} */ (e)?.message || e)}).` });
   }
@@ -596,6 +635,50 @@ function useAfspelen() {
   }, [speelt]);
 }
 
+/** Een spanning of stroom als tekst: 1,2 V, 35 mV, 4 µA. */
+function metEenheid(x, eenheid) {
+  const a = Math.abs(x);
+  const [f, voor] = a >= 1 ? [1, ""] : a >= 1e-3 ? [1e3, "m"] : [1e6, "µ"];
+  return `${(x * f).toPrecision(3).replace(".", ",")} ${voor}${eenheid}`;
+}
+
+/**
+ * Live naast ngspice: een knop die de live run tot nu toe narekent, en daaronder hoe ver de twee
+ * uit elkaar liggen op de meters (zonder meters: de knoop met het grootste verschil). De lijn van
+ * ngspice staat gestippeld in de grafiek.
+ */
+function VergelijkBlok() {
+  const run = useSchakelingRun(useShallow((s) => ({ live: !!s.live, status: s.status, narekenen: s.narekenen, referentie: s.referentie, meters: s.meters, fout: s.fout })));
+  const knoopNaam = useKnoopNaam();
+  if (!run.live || run.status !== "klaar") return null;
+  const ref = run.referentie;
+  const spanningen = ref ? ref.verschillen.filter((v) => v.naam.startsWith("v(")) : [];
+  const opMeters = spanningen.filter((v) => run.meters.some((m) => `v(${m.knoop.toLowerCase()})` === v.naam));
+  const toon = opMeters.length ? opMeters : [...spanningen].sort((a, b) => b.grootste - a.grootste).slice(0, 1);
+  const naamVan = (v) => { const k = v.naam.slice(2, -1); const m = run.meters.find((x) => x.knoop.toLowerCase() === k); return m ? knoopNaam(m.knoop) : k.toUpperCase(); };
+  return (
+    <div data-testid="simulatie-schakeling-vergelijk">
+      <button type="button" data-testid="simulatie-schakeling-vergelijk-knop" style={{ ...knop, width: "100%" }} disabled={run.narekenen != null} title="Rekent de live run tot nu toe na met ngspice (dezelfde netlijsten en bedieningen) en legt de twee naast elkaar. De tijd staat zolang stil." onClick={() => vergelijkMetSpice()}>
+        {run.narekenen != null ? `ngspice rekent na… ${Math.round(run.narekenen * 100)}%` : "Vergelijk met ngspice"}
+      </button>
+      {ref && (
+        <div style={{ ...zacht, margin: "4px 0 0" }} data-testid="simulatie-schakeling-vergelijk-uitkomst">
+          <p style={{ margin: 0 }}>Nagerekend tot {ref.tot.toFixed(2).replace(".", ",")} s in {ref.rekentijd.toFixed(1).replace(".", ",")} s. Grootste verschil met ngspice:</p>
+          {toon.map((v) => (
+            <p key={v.naam} style={{ margin: 0 }} data-verschil-van={v.naam}>
+              {naamVan(v)}: {metEenheid(v.grootste, "V")} op {v.op.toFixed(2).replace(".", ",")} s (gemiddeld {metEenheid(v.gemiddeld, "V")}, op een zwaai van {metEenheid(v.bereik, "V")})
+            </p>
+          ))}
+          {toon.some((v) => v.grootste > 0.5 * v.bereik && v.bereik > 0.1) && (
+            <p style={{ margin: 0 }} data-testid="simulatie-schakeling-vergelijk-flank">Een verschil zo groot als de zwaai zelf betekent dat een flank in de twee motoren niet op hetzelfde moment valt; kijk in de grafiek hoeveel dat scheelt.</p>
+          )}
+          {!opMeters.length && <p style={{ margin: 0 }}>Prik een meter om een knoop te vergelijken; ngspice staat er gestippeld bij.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * De duur in seconden. De tekst staat lokaal, zodat je "0.5" kunt typen zonder dat de
  * tussenstand "0." meteen iets anders wordt; de duur geldt bij Enter of bij het verlaten van
@@ -823,6 +906,7 @@ export function Sidebar() {
         {run.motor === "live" && <p style={{ ...zacht, margin: "4px 0 0" }}>Rekent per monster met de klok mee. Geldt vanaf de volgende keer Simuleer.</p>}
       </div>
       <GeluidBlok />
+      <VergelijkBlok />
       <button type="button" data-testid="simulatie-schakeling-start" style={hoofdknop} disabled={!run.diagramId || run.status === "rekent"} onClick={() => simuleer()}>
         {run.status === "rekent" ? "Rekent…" : "Simuleer"}
       </button>
@@ -1141,6 +1225,7 @@ function Metergrafiek() {
   const [vooruitAan, setVooruit] = useState(false);
   // De live motor rekent niet vooruit: er is niets dat komt.
   const live = useSchakelingRun((s) => !!s.live);
+  const referentie = useSchakelingRun((s) => s.referentie?.uitkomst || null);
   const vooruit = vooruitAan && !live;
   const knipId = useId();
   // De schaal volgt alles wat er tot nu toe gemeten is (zo verspringt ze niet bij het schuiven).
@@ -1150,9 +1235,14 @@ function Metergrafiek() {
     if (!reeksen.length) return null;
     let min = Infinity, max = -Infinity;
     for (const r of reeksen) for (const x of r.v) { if (x < min) min = x; if (x > max) max = x; }
+    // De nagerekende run (ngspice) telt mee in de schaal, zodat zijn lijn niet buiten beeld valt.
+    for (const r of reeksen) {
+      r.ref = referentie ? spanningVan(referentie, r.knoop) : null;
+      for (const x of r.ref || []) { if (x < min) min = x; if (x > max) max = x; }
+    }
     if (max - min < 1e-6) { min -= 0.5; max += 0.5; }
     return { min, max, reeksen };
-  }, [meters, uitkomst]);
+  }, [meters, uitkomst, referentie]);
   // Het venster schuift mee: de aanwijzer staat rechts (met ruimte voor wat komt als dat aan staat).
   let lijnen = null;
   if (schaal && uitkomst) {
@@ -1168,7 +1258,9 @@ function Metergrafiek() {
       reeksen: schaal.reeksen.map((r) => {
         let punten = "";
         for (let i = i0; i <= i1; i++) punten += `${X(uitkomst.tijd[i]).toFixed(1)},${Y(r.v[i]).toFixed(1)} `;
-        return { ...r, punten };
+        let refPunten = "";
+        if (r.ref && referentie) for (let i = i0; i <= Math.min(i1, r.ref.length - 1); i++) refPunten += `${X(referentie.tijd[i]).toFixed(1)},${Y(r.ref[i]).toFixed(1)} `;
+        return { ...r, punten, refPunten };
       }),
     };
   }
@@ -1197,6 +1289,12 @@ function Metergrafiek() {
           ))}
           {lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId}-was)`} />
+          ))}
+          {/* De nagerekende run van ngspice: donker en gestippeld, over de live lijn heen. */}
+          {lijnen.reeksen.filter((r) => r.refPunten).map((r) => (
+            <polyline key={`ref-${r.knoop}`} data-referentie-van={r.knoop} points={r.refPunten} fill="none" stroke="var(--s-fg, #1f2937)" strokeWidth="0.8" strokeDasharray="2 2" clipPath={`url(#${knipId}-was)`}>
+              <title>ngspice (nagerekend)</title>
+            </polyline>
           ))}
           <text x="44" y="99" fontSize="8" fill="var(--s-fg-muted, #64748b)">{lijnen.begin.toFixed(1)} s</text>
           <text x="592" y="99" fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{(lijnen.begin + venster).toFixed(1)} s</text>

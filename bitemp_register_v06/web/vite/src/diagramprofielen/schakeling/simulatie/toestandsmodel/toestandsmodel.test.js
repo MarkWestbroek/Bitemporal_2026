@@ -309,3 +309,66 @@ test("toestand overnemen in een schakeling met transistors: de multivibrator loo
   // Halve weerstand: ruwweg de halve periode (0,69 · R · C per helft), en hij blijft omklappen.
   assert.ok(pb > 0.4 * pa && pb < 0.6 * pa, `periode ${pa} ms naar ${pb} ms`);
 });
+
+// Een versterkertrap met gemeenschappelijke emitter: koppelcondensatoren en een ontkoppelde emitter.
+const TRAP = `trap
+Vcc vcc 0 DC 12
+Vin in 0 SIN(0 0.01 1k)
+C1 in b 1u
+R1 vcc b 47k
+R2 b 0 10k
+Rc vcc c 4.7k
+Re e 0 1k
+Ce e 0 100u
+C2 c uit 1u
+Rl uit 0 100k
+Q1 c b e QN
+.model QN NPN(is=1e-14 bf=200)
+`;
+
+test("werkpunt: de kern begint in rust, zonder inslingeren", () => {
+  const model = leidAf(TRAP.replace("SIN(0 0.01 1k)", "DC 0"), { fs: FS, uitgangen: ["c", "e", "b", "uit"] });
+  const kern = maakKern(model);
+  assert.equal(kern.werkpunt(), true);
+  const rijen = Array.from({ length: 4 }, () => new Float64Array(FS / 10));
+  kern.blok(FS / 10, rijen);
+  const [c, e, b, uit] = rijen;
+  // In rust: de emitter een diodespanning onder de basis, de collector tussen de rails, de uitgang op nul.
+  assert.ok(b[0] - e[0] > 0.55 && b[0] - e[0] < 0.75, `Vbe = ${b[0] - e[0]}`);
+  assert.ok(c[0] > 3 && c[0] < 9, `collector ${c[0]}`);
+  assert.ok(Math.abs(uit[0]) < 1e-6);
+  // Kirchhoff in rust: de stroom door Rc is de collectorstroom, die door Re de emitterstroom.
+  const ic = (12 - c[0]) / 4700, ie = e[0] / 1000;
+  assert.ok(Math.abs(ic / ie - 200 / 201) < 1e-6, `ic/ie = ${ic / ie}`);
+  // En het blijft rust: geen drift in 0,1 s.
+  for (const r of rijen) assert.ok(hoogste(r) - laagste(r) < 1e-9, `drift ${hoogste(r) - laagste(r)}`);
+  // Inslingeren komt op hetzelfde punt uit, maar heeft daar seconden voor nodig (Ce met Re: 0,1 s).
+  const traag = maakKern(model);
+  traag.inslingeren(3);
+  traag.stap();
+  assert.ok(Math.abs(traag.y[0] - c[0]) < 1e-6, `na inslingeren ${traag.y[0]}, werkpunt ${c[0]}`);
+});
+
+test("werkpunt: ook met een schakelaar in de stand van het begin, en bij een vastgezette ingang", () => {
+  const net = "s\nV1 in 0 DC 1\nVs s 0 DC 1\nR1 in uit 1k\nC1 uit 0 1u\nS1 uit 0 s 0 SWM\n.model SWM SW(ron=1k roff=1G vt=0.5)\n";
+  const kern = maakKern(leidAf(net, { fs: FS, uitgangen: ["uit"] }));
+  assert.equal(kern.werkpunt(), true);
+  kern.stap();
+  assert.ok(Math.abs(kern.y[0] - 0.5) < 1e-9);
+  kern.zet("Vs", 0);
+  assert.equal(kern.werkpunt(), true);
+  kern.stap();
+  assert.ok(Math.abs(kern.y[0] - 1) < 1e-5);
+});
+
+test("werkpunt van de multivibrator: beide transistors geleiden, zoals ngspice (N3 0,1218 V, N6 0,8254 V)", () => {
+  const kern = maakKern(leidAf(MULTIVIBRATOR, { fs: FS, uitgangen: ["N3", "N6"] }));
+  assert.equal(kern.werkpunt(), true);
+  kern.stap();
+  assert.ok(Math.abs(kern.y[0] - 0.121772) < 1e-5, `N3 = ${kern.y[0]}`);
+  assert.ok(Math.abs(kern.y[1] - 0.825433) < 1e-5, `N6 = ${kern.y[1]}`);
+  // Het evenwicht is labiel: vanuit het werkpunt begint hij vanzelf te knipperen.
+  const N = 2 * FS, c = new Float64Array(N);
+  kern.blok(N, [c]);
+  assert.ok(hoogste(c) > 7 && laagste(c.subarray(N / 2)) < 0.1);
+});

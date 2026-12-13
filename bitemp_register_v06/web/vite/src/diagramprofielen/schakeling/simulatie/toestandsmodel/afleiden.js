@@ -119,7 +119,9 @@ export function leidAf(tekst, opties) {
   const n = nk + takken.length;
   const nu = V.length, nc = C.length, m = B.length, nw = stuur.length, nin = nu + nc;
 
-  const bouw = (bits) => {
+  // rust: het werkpunt (gelijkstroom). Een condensator is dan open (1e15 Ω, zodat geen knoop zweeft)
+  // en de toestanden doen niet mee: alleen de ingangen en de niet-lineaire stromen.
+  const bouw = (bits, rust = false) => {
     const A = Array.from({ length: n }, () => new Float64Array(n));
     const g = (a, b, w) => {                       // geleiding w tussen a en b
       if (a >= 0) A[a][a] += w;
@@ -128,7 +130,7 @@ export function leidAf(tekst, opties) {
     };
     for (const e of R) g(kn(e.a), kn(e.b), 1 / e.w);
     SW.forEach((e, k) => g(kn(e.a), kn(e.b), 1 / (bits[k] ? e.ron : e.roff)));
-    for (const e of C) g(kn(e.a), kn(e.b), ((e.stijf ? 1 : 2) * e.w) / T);
+    for (const e of C) g(kn(e.a), kn(e.b), rust ? 1e-15 : ((e.stijf ? 1 : 2) * e.w) / T);
     for (const e of E) {
       if (!e.stroom) continue;                     // stroom w·(Vc−Vd) van a door de bron naar b
       const c = kn(e.c), d = kn(e.d);
@@ -150,7 +152,7 @@ export function leidAf(tekst, opties) {
         if (d >= 0) A[rij][d] += /** @type {any} */ (e).w;
       }
     });
-    const kolH = C.map((e) => {                    // condensator: stroom uit a = (2C/T)·vC − h
+    const kolH = (rust ? [] : C).map((e) => {                    // condensator: stroom uit a = (2C/T)·vC − h
       const k = new Float64Array(n);
       if (kn(e.a) >= 0) k[kn(e.a)] += 1;
       if (kn(e.b) >= 0) k[kn(e.b)] -= 1;
@@ -164,9 +166,11 @@ export function leidAf(tekst, opties) {
     });
     const S = losOp(A, [...kolU, ...kolH, ...kolI]);  // S[kolom][onbekende]
     const rij = (a, b) => S.map((kol) => (a >= 0 ? kol[a] : 0) - (b >= 0 ? kol[b] : 0));
-    const deel = (rijen) => [rijen.map((r) => r.slice(0, nin)), rijen.map((r) => r.slice(nin))];
+    const nl = rust ? nu : nin;
+    const deel = (rijen) => [rijen.map((r) => r.slice(0, nl)), rijen.map((r) => r.slice(nl))];
     const [CL, CI] = deel(C.map((e) => rij(kn(e.a), kn(e.b))));
     const [WL, WI] = deel(stuur.map(([a, b]) => rij(kn(a), kn(b))));
+    if (rust) return { WL, WI, CL, CI };
     const [YL, YI] = deel(uit.map((u) => {
       if (u.grootheid === "spanning") return rij(kn(u.knoop), -1);
       if (u.weerstand) return rij(kn(u.weerstand.a), kn(u.weerstand.b)).map((x) => x / u.weerstand.w);
@@ -174,7 +178,7 @@ export function leidAf(tekst, opties) {
       for (const [k, f] of u.termen) r[nin + k] += f;
       return r;
     }));
-    return { WL, WI, CL, CI, YL, YI };
+    return { WL, WI, CL, CI, YL, YI, rust: bouw(bits, true) };
   };
   const standen = [];
   for (let c = 0; c < 1 << SW.length; c++) standen.push(bouw(SW.map((_, k) => (c >> k) & 1)));

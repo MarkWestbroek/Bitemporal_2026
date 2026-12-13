@@ -18,6 +18,7 @@ test("live: de multivibrator knippert, onder de vectornamen van ngspice", () => 
   const { n, knopen, stromen } = van("multivibrator");
   const live = maakLive(n.tekst, { knopen, stromen, stap: n.stap });
   assert.equal(live.fs, 48000);
+  assert.equal(live.werkpunt, true);
   const uit = live.verder(600); // 3 s
   const [d1, d2] = n.zichtbaar.map((z) => uit[z.vector.toLowerCase()]);
   assert.equal(d1.length, 600);

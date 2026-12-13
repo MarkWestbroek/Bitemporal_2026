@@ -118,8 +118,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     in de bundel van de render-service.
   - `simulatie/toestandsmodel/` (puur, zonder afhankelijkheden): de tweede rekenmotor voor live
     rekenen (ADR-0019, voorgesteld). Netlijst in, tussenvorm (JSON) uit, en daaruit een kern in
-    JavaScript die ook in een AudioWorklet draait. Nog niet aangesloten op het scherm; zie de
+    JavaScript die ook in een AudioWorklet draait, beginnend in het werkpunt; zie de
     [README](simulatie/toestandsmodel/README.md) daar.
+  - `simulatie/narekenen.js` (puur): een live run naast ngspice leggen. Dezelfde netlijsten (het begin,
+    en bij elke bediening die met de nieuwe stand) gaan door ngspice, elk stuk vanaf de
+    knoopspanningen van het vorige; `verschil` geeft per vector het grootste en het gemiddelde
+    verschil. In het scherm: de knop *Vergelijk met ngspice* bij Live; ngspice staat dan gestippeld
+    in de metergrafiek.
   - De motor leest alleen ASCII: de netlijst gaat zonder streepjes en µ naar de worker.
   **Bedienen** (1.28.0): een schakelaar met twee pootjes en een potmeter staan in de zijbalk onder
   *Bediening* (een vinkje, een schuif); een schakelaar zet je ook om door erop te klikken in het
