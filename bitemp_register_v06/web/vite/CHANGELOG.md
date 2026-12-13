@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Zoomen en verschuiven in de simulatie van een schakeling** (13-12, Mark), zoals het canvas: het
+  muiswiel zoomt rond de muis, slepen op een leeg stuk schuift de tekening (tot 6 px is het een
+  klik), linksonder staan −, + en *passend*. Op een knop of meter krijgt die voorrang. Het beeld
+  blijft per schema bewaard. Nieuw onderdeel `studio/simulatie-weergaven/ZoomVak.jsx`.
+- **Maat per meter** (S, M, L) in de inspector van de simulatie.
 - **Meters heten naar hun plek en zijn weg te halen op het schema** (13-12, Mark). In de simulatie
   van een schakeling heet een meter naar de pootjes die aan zijn knoop zitten ("R1.2 · C1.1") of
   naar het net (de voeding), niet meer naar de knoop uit de netlijst (N13). Bij elke meter op het
