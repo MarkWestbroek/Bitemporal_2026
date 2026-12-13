@@ -424,5 +424,11 @@ een vorm (boom, of met de hand) blijft. Op MusicBrain: 13 routes op de klassendi
 bouweenheden; map 9 op app bijgewerkt. Een fout onderweg: de router liep eerst vóór de maten van de blokken
 gezet waren en zag dus geen hindernissen.
 
-**Nog open:** op een plaat zonder overerving houdt het raster nog geen rekening met partners (UsbMidi staat
-niet naast MidiEffect); de vier relaties die op app hun oude id houden, hebben nog geen route.
+**Plaat zonder overerving (13-12).** Ook daar gelden regels 15 en 16: `rasterMetPartners` maakt eerst
+groepjes van klassen die bij elkaar horen (een klasse met wat zij gebruikt en wie haar gebruikt, geneste
+typen en enums eronder), elk rond een anker: de klasse die zelf geen partner heeft. Is de plek naast de
+partner bezet, dan komt een klasse eronder in dezelfde kolom (geen trap). De groepjes liggen in rijen,
+de grootste eerst, met twee keer zoveel ruimte ertussen als binnen een groepje; losse klassen achteraan.
+Zo staat UsbMidi naast MidiEffect, Patch naast PatchBank en CurveId naast CvSegment.
+
+**Nog open:** de vier relaties die op app hun oude id houden, hebben nog geen route.

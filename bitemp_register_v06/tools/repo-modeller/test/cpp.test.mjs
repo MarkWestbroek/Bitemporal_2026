@@ -309,9 +309,35 @@ test("naar-project --opstelling: nieuwe plaatsen alleen waar de server nog de ou
   for (const id of [a, b]) for (const n of nieuw.profielen.puurUml05.diagrams[id].nodes) n.position = { x: n.position.x + 5, y: n.position.y };
   const server = { mappen: Object.fromEntries(oud.mappen.map((m) => [m.id, m])), profielen: structuredClone(oud.profielen), links: [] };
   server.profielen.puurUml05.diagrams[b].nodes[0].position = { x: 1, y: 1 }; // met de hand verschoven
+  // routes op diagram a: r1 staat nog zoals na de vorige run, r2 heeft iemand verlegd
+  const route = (y) => ({ vorm: "hoekig", knikken: [{ x: 10, y }] });
+  oud.profielen.puurUml05.diagrams[a].lijnen = { r1: route(1), r2: route(1) };
+  nieuw.profielen.puurUml05.diagrams[a].lijnen = { r1: route(2), r2: route(2) };
+  server.profielen.puurUml05.diagrams[a].lijnen = { r1: route(1), r2: route(9) };
   const { ops, telling } = bijwerkOperaties(nieuw, server, "9 Firmware", oud);
   const zet = Object.assign({}, ...ops.filter((o) => o.op === "patchDiagrammen").map((o) => o.args[0].zet));
   assert.equal(zet[a].nodes[0].position.x, oud.profielen.puurUml05.diagrams[a].nodes[0].position.x + 5, "onveranderd diagram krijgt de nieuwe plaats");
   assert.ok(!zet[b] || zet[b].nodes[0].position.x === 1, "met de hand verschoven: blijft");
+  assert.equal(zet[a].lijnen.r1.knikken[0].y, 2, "een route uit de vorige run volgt de nieuwe opstelling");
+  assert.equal(zet[a].lijnen.r2.knikken[0].y, 9, "een verlegde route blijft");
   assert.ok(telling.opstelling >= 1 && telling.metDeHand === 1);
+});
+
+// ── plaat zonder overerving: groepjes rond hun partner (plan C++ als UML §6.7) ──
+import { rasterMetPartners } from "../bouwers/cpp.mjs";
+
+test("raster met partners: een klasse naast wat zij gebruikt, groepjes ver uit elkaar", () => {
+  const maat = () => ({ w: 100, h: 60 });
+  // A gebruikt B (A links van B), C hoort onder B, D en E staan los
+  const partners = { A: { id: "B", kant: "links" }, C: { id: "B", kant: "onder" } };
+  const plek = rasterMetPartners(["D", "A", "E", "B", "C"], maat, (i) => partners[i] ?? null);
+  const [a, b, c] = ["A", "B", "C"].map((i) => plek.get(i));
+  assert.equal(a.y, b.y, "A en B op één rij");
+  assert.equal(b.x - (a.x + a.w), 60, "A direct links van B");
+  assert.equal(c.x, b.x, "C onder B");
+  assert.ok(c.y > b.y + b.h);
+  // het groepje staat vooraan; de losse klassen erachter, met meer ruimte dan binnen het groepje
+  assert.ok(plek.get("D").x >= b.x + b.w + 120 || plek.get("D").y > c.y);
+  const vak = [...plek.values()];
+  for (const p of vak) for (const q of vak) if (p !== q) assert.ok(!(p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h), "geen overlap");
 });
