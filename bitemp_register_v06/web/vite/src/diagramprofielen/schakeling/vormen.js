@@ -76,6 +76,7 @@ const STANDAARD = {
   diode: { vlak: "M 22 6 L 38 15 L 22 24 Z", d: "M 0 15 H 22 M 38 15 H 60 M 38 6 V 24" },
   transistor: { vlak: "M 30 15 m -13 0 a 13 13 0 1 0 26 0 a 13 13 0 1 0 -26 0", d: "M 0 15 H 26 M 26 7 V 23 M 26 11 L 36 4 V 0 M 26 19 L 36 26 V 30" },
   potmeter: { vlak: "M 12 12 H 48 V 26 H 12 Z", d: "M 0 19 H 12 M 48 19 H 60 M 30 0 V 10 M 26.5 6 L 30 11 L 33.5 6" },
+  dubbelepotmeter: { vlak: "M 4 14 H 24 V 24 H 4 Z M 36 14 H 56 V 24 H 36 Z", d: "M 0 19 H 4 M 24 19 H 36 M 56 19 H 60 M 14 2 V 12 M 46 2 V 12 M 11 8 L 14 13 L 17 8 M 43 8 L 46 13 L 49 8 M 14 4 H 46" },
   spoel: { d: "M 0 15 H 12 a 4.5 4.5 0 0 1 9 0 a 4.5 4.5 0 0 1 9 0 a 4.5 4.5 0 0 1 9 0 a 4.5 4.5 0 0 1 9 0 H 60" },
   led: { vlak: "M 22 8 L 38 17 L 22 26 Z", d: "M 0 17 H 22 M 38 17 H 60 M 38 8 V 26 M 32 5 L 37 0 M 38 7 L 43 2" },
   buis: { vlak: "M 30 15 m -14 0 a 14 14 0 1 0 28 0 a 14 14 0 1 0 -28 0", d: "M 24 8 H 36 M 30 8 V 0 M 21 15 H 25 M 28 15 H 32 M 35 15 H 39 M 0 15 H 21 M 24 22 H 36 M 30 22 V 30" },

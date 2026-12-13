@@ -10,7 +10,7 @@
  *  2. die van zijn onderdeeldefinitie in de bibliotheek (`data.sim`), met eventueel een eigen
  *     modeltekst (`data.simModel`: een `.subckt` of `.model`, bv. een gedragsmodel uit de datasheet);
  *  3. zonder velden een ingebouwd model voor de eenvoudige soorten: weerstand, condensator, spoel,
- *     potmeter (loper in het midden), diode en led (standaarddiode), transistor (standaard NPN/PNP)
+ *     potmeter (loper in het midden), dubbele potmeter (twee potmeters, één stand), diode en led (standaarddiode), transistor (standaard NPN/PNP)
  *     en opamp (ideaal, per deel); en voor een paar gangbare chips een gedragsmodel op typenaam
  *     (`chipmodellen.js`: multiplexer 4051, comparator LM311, referentie ADR42x, DAC-uitgangen
  *     als stuurbare bron);
@@ -286,6 +286,21 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       kaart.push(`${naam}: potmeter ${waarde || r}, loper op ${pos}`);
       bedienbaar.push({ id: e.id, naam, soort: "potmeter", pos: Number(ingesteld) });
     };
+    // ── Dubbele potmeter: twee potmeters op één as, beide helften op dezelfde stand ──
+    // De pootjes op nummer, zoals R_Potentiometer_Dual van KiCad en ons eigen symbool: 1-2-3 helft
+    // A (loper op 2), 4-5-6 helft B (loper op 5). Eén regel in `bedienbaar`, dus één knop.
+    const dubbelePotmeter = () => {
+      const opNummer = new Map(u.pootjes.map((p) => [String(p.data?.nummer ?? ""), p]));
+      const k = ["1", "2", "3", "4", "5", "6"].map((nr) => knopen.get(opNummer.get(nr)?.id));
+      if (!k.every(Boolean)) return nietAan();
+      const r = Number(spiceWaarde(params.r || waarde).replace(/Meg$/, "e6").replace(/k$/, "e3")) || 10e3;
+      const ingesteld = stand[e.id]?.pos ?? params.pos ?? 0.5;
+      const pos = Math.min(0.999, Math.max(0.001, Number(ingesteld)));
+      const [ra, rb] = [+(r * pos).toPrecision(4), +(r * (1 - pos)).toPrecision(4)];
+      regels.push(`R${ref}A_a ${k[0]} ${k[1]} ${ra}`, `R${ref}A_b ${k[1]} ${k[2]} ${rb}`, `R${ref}B_a ${k[3]} ${k[4]} ${ra}`, `R${ref}B_b ${k[4]} ${k[5]} ${rb}`);
+      kaart.push(`${naam}: dubbele potmeter ${waarde || r}, beide lopers op ${pos}`);
+      bedienbaar.push({ id: e.id, naam, soort: "potmeter", pos: Number(ingesteld) });
+    };
     // ── Schakelaar met twee pootjes: dicht een kleine weerstand, open een heel grote ──
     const schakelaar = () => {
       const ps = [...u.pootjes].sort((a, b) => String(a.data?.nummer ?? a.naam).localeCompare(String(b.data?.nummer ?? b.naam), "en", { numeric: true }));
@@ -452,6 +467,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "condensator") tweePool("C", "c");
     else if (soort === "spoel") tweePool("L", "l");
     else if (soort === "potmeter") potmeter();
+    else if (soort === "dubbelepotmeter") dubbelePotmeter();
     else if (soort === "diode" || soort === "led") diode();
     else if (soort === "transistor") transistor(/PNP|^BC5[56]\d|^2N3906/i.test(`${e.data?.bibliotheek || ""} ${waarde}`));
     else if (soort === "opamp") opamp();
@@ -482,6 +498,11 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
         }
       } else if (eigen.length && eigen.every((r) => r[0][0] === "R" && r.length === 4 && spiceGetal(r[3]))) {
         grens.delen = eigen.map((r) => ({ plus: r[1], min: r[2], ohm: /** @type {number} */ (spiceGetal(r[3])) }));
+        // Een dubbele potmeter: het vermogen geldt per helft, dus één grens per helft (A en B).
+        if (soort === "dubbelepotmeter" && grens.delen.length === 4) {
+          grenzen.push({ ...grens, naam: `${g.naam} (A)`, delen: grens.delen.slice(0, 2) }, { ...grens, naam: `${g.naam} (B)`, delen: grens.delen.slice(2) });
+          continue;
+        }
       }
       grenzen.push(grens);
     }

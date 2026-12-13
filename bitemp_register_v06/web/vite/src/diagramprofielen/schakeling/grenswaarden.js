@@ -82,6 +82,7 @@ export function grenzenVanDefinitie(definitie) {
 const EIGEN = {
   weerstand: [["vermogen", "vermogen", "vermogen"]],
   potmeter: [["vermogen", "vermogen", "vermogen"]],
+  dubbelepotmeter: [["vermogen", "vermogen", "vermogen"]],
   condensator: [["maxSpanning", "spanning", "maximale spanning"]],
   spoel: [["maxStroom", "stroom", "maximale stroom"]],
 };

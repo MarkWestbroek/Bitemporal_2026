@@ -27,6 +27,8 @@ const GLYPHS = {
   "sch-transistor": (m) => basis(m, <path d="M1.5 7 H6 M6 3.5 V10.5 M6 5.5 L10.5 2.5 M6 8.5 L10.5 11.5" />),
   /** Potmeter: weerstand met een loper van boven. */
   "sch-potmeter": (m) => basis(m, <><rect x="3.5" y="6.5" width="7" height="4" /><path d="M1 8.5 H3.5 M10.5 8.5 H13 M7 1.5 V5.5 M5.6 4 L7 5.8 L8.4 4" /></>),
+  /** Dubbele potmeter: twee helften met de lopers aan één as. */
+  "sch-dubbelepotmeter": (m) => basis(m, <><rect x="1.5" y="7.5" width="4" height="3" /><rect x="8.5" y="7.5" width="4" height="3" /><path d="M0.5 9 H1.5 M5.5 9 H8.5 M12.5 9 H13.5 M3.5 3 V7 M10.5 3 V7 M3.5 3 H10.5" /></>),
   /** Spoel: drie windingen. */
   "sch-spoel": (m) => basis(m, <path d="M1 8 H2.5 a1.5 1.5 0 0 1 3 0 a1.5 1.5 0 0 1 3 0 a1.5 1.5 0 0 1 3 0 H13" />),
   /** Led: diode met twee pijltjes. */

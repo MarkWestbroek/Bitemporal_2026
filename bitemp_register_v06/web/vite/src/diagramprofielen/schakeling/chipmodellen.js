@@ -130,7 +130,7 @@ const CATALOGUS = [
  *   | {id: string, soort: "bronnen", uitgang: RegExp, uitleg: string}}
  */
 export function chipmodelVoor(onderdeel) {
-  if (!onderdeel || /^(weerstand|condensator|spoel|potmeter)$/.test(onderdeel.elementType)) return null;
+  if (!onderdeel || /^(weerstand|condensator|spoel|potmeter|dubbelepotmeter)$/.test(onderdeel.elementType)) return null;
   const bieb = String(onderdeel.data?.bibliotheek || "");
   const namen = [onderdeel.data?.waarde, bieb.slice(bieb.indexOf(":") + 1)].map((n) => String(n || "")).filter(Boolean);
   for (const c of CATALOGUS) {

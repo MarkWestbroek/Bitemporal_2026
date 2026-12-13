@@ -51,7 +51,7 @@ const schoneNaam = (naam) => String(naam || "").replace(/~\{([^}]*)\}/g, (_, t) 
  * Het elementtype van een geplaatst symbool: eerst uit het bibliotheeksymbool en de waarde (een
  * opamp en een regelaar heten allebei U), dan uit de letters van de referentie (R1 → weerstand).
  */
-const EIGEN_TYPEN = new Set(["weerstand", "potmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "onderdeel", "schakelaar", "kristal", "zekering", "relais", "stekker"]);
+const EIGEN_TYPEN = new Set(["weerstand", "potmeter", "dubbelepotmeter", "condensator", "spoel", "diode", "led", "transistor", "buis", "trafo", "opamp", "regelaar", "ic", "onderdeel", "schakelaar", "kristal", "zekering", "relais", "stekker"]);
 
 export function typeVan(sym) {
   const lib = String(sym.libId || "");
@@ -63,6 +63,9 @@ export function typeVan(sym) {
   if (/Regulator|Reference_Voltage/i.test(lib) || /^(78[LM]?\d\d|79[LM]?\d\d|LM78|LM79|AMS1117|LD1117|LM317|LM337|LM1117|MCP1700|AP2112|LP29|XC62|TPS7|REF\d|LM4040|TL431)/i.test(waarde)) return "regelaar";
   if (/^Valve|(^|:)(ECC|EL|EF|GZ|EZ|PCC)d/i.test(lib) || /^(ECCd|ELd|EFd|GZd|EZd|12A[XTU]7|6L6|6V6|5Y3|KTd)/i.test(waarde)) return "buis";
   if (/Transformer/i.test(lib)) return "trafo";
+  // R_Potentiometer_Dual: één symbool met zes pootjes. De variant _Separate (twee eenheden) blijft
+  // een potmeter per eenheid; een behuizing met delen leest de lezer nog niet als één onderdeel.
+  if (/(^|:)R_Potentiometer_Dual(_MountingPin)?$/i.test(lib)) return "dubbelepotmeter";
   if (/(^|:)R_Pot|Potentiometer/i.test(lib)) return "potmeter";
   if (/(^|:)LED/i.test(lib)) return "led";
   if (/^Switch|(^|:)SW_/i.test(lib)) return "schakelaar";

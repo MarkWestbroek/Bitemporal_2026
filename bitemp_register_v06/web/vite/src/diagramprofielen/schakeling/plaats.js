@@ -100,6 +100,7 @@ export function tekenOnderdeel(symbool, x, y, opties = {}) {
 const STANDAARD = {
   weerstand: "weerstand",
   potmeter: "potmeter",
+  dubbelepotmeter: "dubbelepotmeter",
   condensator: "condensator",
   spoel: "spoel",
   diode: "diode",
@@ -153,7 +154,7 @@ export function variantSymbool(element) {
 }
 
 /** De letters van de referentie per soort (R1, C2, T3). */
-const LETTERS = { weerstand: "R", potmeter: "RV", condensator: "C", spoel: "L", diode: "D", led: "D", transistor: "T", buis: "V", trafo: "TR", opamp: "U", regelaar: "U", ic: "U", onderdeel: "U", schakelaar: "SW", kristal: "Y", zekering: "F", relais: "K", stekker: "J" };
+const LETTERS = { weerstand: "R", potmeter: "RV", dubbelepotmeter: "RV", condensator: "C", spoel: "L", diode: "D", led: "D", transistor: "T", buis: "V", trafo: "TR", opamp: "U", regelaar: "U", ic: "U", onderdeel: "U", schakelaar: "SW", kristal: "Y", zekering: "F", relais: "K", stekker: "J" };
 
 /**
  * De volgende vrije referentie voor dit soort onderdeel: R7 als R1 t/m R6 er zijn (ook als er
