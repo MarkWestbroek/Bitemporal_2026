@@ -188,3 +188,74 @@ test("decadeteller 4017 in de live motor: telt op de opgaande flank, reset naar 
   assert.deepEqual(co, [1, 1, 1, 1, 0, 0, 0, 0, 0, 1]); // hoog bij 0..4
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+test("pulsen in de chipmodellen gebeuren één keer: de periode is lang (1.36.1, bevinding SIMSCH)", () => {
+  for (const waarde of ["CD4017", "LM311", "74HC4051", "ADR421"]) {
+    const tekst = chipmodelVoor({ elementType: "ic", data: { waarde } }).tekst;
+    for (const m of tekst.matchAll(/PULSE\(([^)]*)\)/g)) {
+      const per = Number(m[1].trim().split(/\s+/)[6]);
+      assert.ok(per >= 1e6, `${waarde}: ${m[0]} herhaalt zich`);
+    }
+  }
+});
+
+test("decadeteller 4017 telt ook na 1 en 2 seconden door: geen tweede startreset (1.36.1)", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  const Q = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const net = ["teller", chipmodelVoor({ elementType: "ic", data: { waarde: "CD4017" } }).tekst,
+    "Vdd vdd 0 DC 5",
+    "Vclk clk 0 PULSE(0 5 0.1 10u 10u 0.1 0.2)", // opgaand op 0,1 + 0,2·k s
+    `XU1 clk 0 0 ${Q.map((n) => `q${n}`).join(" ")} co vdd 0 CNT4017`,
+    ...Q.map((n) => `Rl${n} q${n} 0 10k`), ".tran 1e-3 2.4", ".end", ""].join("\n");
+  const live = maakLive(net, { knopen: Q.map((n) => `q${n}`), stap: 1 / 48000 });
+  const u = live.verder(Math.ceil(2.4 * 48000));
+  const stand = (t) => Q.find((n) => u[`v(q${n})`][Math.round(t * 48000)] > 2.5);
+  // Flanken t/m 0,9 s: 5; op 1,05 s nog steeds 5 (geen reset op 1 s); t/m 2,1 s: 11 → 1; t/m 2,3 s: 12 → 2.
+  assert.deepEqual([0.95, 1.05, 2.15, 2.35].map(stand), [5, 5, 1, 2]);
+});
+
+/** De klok van de sequencer van SIMSCH: integrator van 1 µF met een LM311, periode ~0,55 s. */
+const LFO = (lm311) => ["lfo", lm311,
+  ".subckt OPAMP_IDEAAL inp inn out", "E1 int 0 inp inn 2e5", "R1 int out 50", ".ends OPAMP_IDEAAL",
+  "Vp p 0 DC 15", "Vm m 0 DC -15",
+  "XA5 0 N2 TRIK OPAMP_IDEAAL", "CC51 N2 TRIK 1u", "RP5 N1 N2 235k", "RR51 SQK N1 47k",
+  "RR52 TRIK N3 10k", "RR53 N3 SQK 20k", "RR54 p SQK 4.7k",
+  "XU5 N3 0 SQK m p m CMP311"].join("\n");
+/**
+ * Het aantal echte omslagen vóór `tot` (seconden): van onder −7 V naar boven +7 V en terug. Een
+ * uitgang die rond 0 V blijft hangen (het werkpunt op de omslag) wisselt wel van teken, maar slaat
+ * niet om.
+ */
+const wisselingen = (tijd, v, tot) => {
+  let n = 0;
+  let kant = 0;
+  for (let k = 0; k < v.length && tijd[k] < tot; k++) {
+    const nu = v[k] > 7 ? 1 : v[k] < -7 ? -1 : kant;
+    if (kant && nu !== kant) n++;
+    kant = nu;
+  }
+  return n;
+};
+
+test("ngspice: een trage oscillator met LM311 en integrator loopt meteen aan, al ligt het werkpunt op de omslag (1.36.1)", async () => {
+  // Het werkpunt van zo'n oscillator ligt precies op de omslag; met alleen een klein duwtje (1.35.2)
+  // bleef ngspice er seconden staan. De comparator staat nu de eerste 20 µs uit.
+  const { Simulation } = await import("eecircuit-engine");
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(`${LFO(chipmodelVoor({ elementType: "ic", data: { waarde: "LM311" } }).tekst)}\n.tran 1e-4 0.9 0 2e-5\n.end\n`);
+  const r = await sim.runSim();
+  const tijd = r.data.find((d) => d.name === "time").values;
+  const sqk = r.data.find((d) => d.name.toLowerCase() === "v(sqk)").values;
+  assert.ok(wisselingen(tijd, sqk, 0.9) >= 3, `${wisselingen(tijd, sqk, 0.9)} flanken in 0,9 s`);
+});
+
+test("live: dezelfde trage oscillator loopt aan (1.36.1)", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  // De klok van de sequencer van SIMSCH: integrator van 1 µF, periode ~0,55 s.
+  const net = `${LFO(chipmodelVoor({ elementType: "ic", data: { waarde: "LM311" } }).tekst)}\n.tran 1e-3 0.9\n.end\n`;
+  const live = maakLive(net, { knopen: ["SQK"], stap: 1 / 48000 });
+  const sqk = live.verder(Math.round(0.9 * 48000))["v(sqk)"];
+  const n = wisselingen(sqk.map((_, k) => k / 48000), sqk, 0.9);
+  assert.ok(n >= 3, `${n} flanken in 0,9 s`);
+});

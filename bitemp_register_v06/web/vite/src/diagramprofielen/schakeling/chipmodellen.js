@@ -68,10 +68,12 @@ function mux4051() {
  * slingeren (regel van CC-SPICE); 20 µs (1.35.1) maakte een oscillator van 1 kHz 7 % te laag.
  *
  * Een zwakke **vergrendeling** op `c` (5 µS, ruim onder C/dt) houdt hem bij 0 of 1, zodat hij rond
- * de drempel niet klappert. Een **duwtje** bij de start (1 µA gedurende 20 µs, als puls van 1 V
- * achter 1 MΩ: de live motor kent geen stroombron) doet wat ruis in een echte schakeling doet: valt
- * het werkpunt van een oscillator precies op de omslag, dan blijft hij daar niet staan. Een
- * comparator die vast aan of uit staat, merkt het duwtje niet. Getoetst op de oscillator met
+ * de drempel niet klappert. **De eerste 20 µs staat hij uit** (1.36.1). In een oscillator met een
+ * integrator ligt het werkpunt noodzakelijk precies op de omslag (alleen daar loopt er geen stroom
+ * in de integrator), en bij een trage oscillator groeit een klein duwtje (1.35.2: 1 µA) daar pas
+ * na seconden uit; een duwtje dat elke seconde terugkwam hield de klok van de sequencer toevallig
+ * gaande (bevinding SIMSCH). Uit bij de start zet de schakeling duidelijk aan één kant van de
+ * omslag; een comparator die aan hoort te staan, gaat na 20 µs weer aan. Getoetst op de oscillator met
  * integrator (voorbeeld `oscillator`, P1 van 0 tot 1, 96 tot 950 Hz): ngspice met een stap van
  * 2 µs en de live motor komen bij alle tien standen op dezelfde toon (binnen ~1 %). Een stap
  * groter dan een halve periode volgt zo'n oscillator in geen enkel model.
@@ -85,9 +87,10 @@ function comparator311() {
       "Rin inp inn 10Meg",
       `Bc0 c0 0 V = ${drempel("V(inn,inp)", 200)}`,
       "Ct c 0 1n",
-      `Bt 0 c I = 200u*(V(c0)-V(c)) + 5u*(${drempel("V(c)-0.5", 10)}-V(c))`,
-      "Vduw duw 0 PULSE(0 1 0 1n 1n 20u 1)",
-      "Rduw duw c 1Meg",
+      // De eerste 20 µs is het doel van `c` 0 (de comparator uit), daarna de drempel. De periode
+      // van de puls is 1e9 s: een PULSE herhaalt zich.
+      `Bt 0 c I = 200u*((1-V(start))*V(c0)-V(c)) + 5u*(${drempel("V(c)-0.5", 10)}-V(c))`,
+      "V_start start 0 PULSE(0 1 0 1n 1n 20u 1e9)",
       // De uitgang schakelt op de helft van `c`: ook de staart van de reactietijd houdt hem niet laag.
       `Bs out emit I = V(out,emit)*(${drempel("V(c)-0.5", 20)}/20+1e-9)`,
       "Rl_out out emit 1G",
@@ -178,8 +181,9 @@ function teller4017() {
       logisch("inh", "cken"),
       logisch("rl", "rst"),
       // Reset bij het aanzetten (de eerste 50 µs): zonder kiest het werkpunt van ngspice zelf een
-      // stand van de flipflops. In het werkpunt staat de puls op 1.
-      "V_por por 0 PULSE(1 0 50u 1u 1u 1 2)",
+      // stand van de flipflops. In het werkpunt staat de puls op 1. Een PULSE herhaalt zich: de
+      // breedte en de periode zijn daarom 1e9 s (1.36.1; met 1 en 2 s kwam de reset elke 2 s terug).
+      "V_por por 0 PULSE(1 0 50u 1u 1u 1e9 2e9)",
       "B_r r 0 V = 1-(1-V(rl))*(1-V(por))",
       "B_k k 0 V = V(kl)*(1-V(inh))",
       ...klokFasen("k"),
