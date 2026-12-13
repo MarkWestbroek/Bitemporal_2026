@@ -22,6 +22,7 @@ import { useSimulatieSubject, SubjectKeuze } from "../simulatieSubject.jsx";
 import { IconSimulatie } from "../icons";
 import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
+import { groepVan, maakTeken, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { vraagBevestiging, toonMelding } from "../naamDialog.jsx";
 import { willekeurig } from "../../simulatie/gaten.js";
 import { PROCESINSTANTIE, versiesVan } from "../../simulatie/store.js";
@@ -180,7 +181,6 @@ function GatFormulier({ gat, zaadje, onVul }) {
   );
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
  * Het procesdiagram als tekening, met het token erop: een rand om het element
@@ -203,43 +203,13 @@ function DiagramMetToken({ diagramId, beeld, versie, objecten = {}, lijnToets = 
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
     if (!wortel) return;
-    wortel.querySelectorAll(".sim-teken").forEach((n) => n.remove());
+    wisTekens(wortel);
     wortel.style.maxWidth = "100%";
     wortel.style.height = "auto";
-    const maak = (naam, attrs, tekst) => {
-      const n = document.createElementNS(SVG_NS, naam);
-      n.setAttribute("class", "sim-teken");
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-      if (tekst) n.textContent = tekst;
-      return n;
-    };
-    const groep = (id) => wortel.querySelector(`g.dc-voorkomen[data-element-id="${CSS.escape(id)}"]`);
-    // De omvang van de vorm: de vereniging van alles wat de vorm tekent, zonder het buitenlabel en
-    // zonder eerdere simulatietekens, in de ruimte van de groep. getBBox() van een kind telt de
-    // eigen transform van dat kind niet mee; een event of gateway is een <g transform="scale(1.8)">,
-    // dus zonder die transform viel de rand te klein en linksboven de vorm (gemeld door Mark 13-11).
-    const omvang = (g) => {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const kind of g.children) {
-        if (kind.classList.contains("sim-teken") || kind.classList.contains("dc-buitenlabel")) continue;
-        const b = /** @type {SVGGraphicsElement} */ (kind).getBBox?.();
-        if (!b || (!b.width && !b.height)) continue;
-        const m = /** @type {SVGGraphicsElement} */ (kind).transform?.baseVal?.consolidate()?.matrix;
-        const hoeken = [
-          [b.x, b.y],
-          [b.x + b.width, b.y],
-          [b.x, b.y + b.height],
-          [b.x + b.width, b.y + b.height],
-        ].map(([x, y]) => (m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y]));
-        for (const [x, y] of hoeken) {
-          x0 = Math.min(x0, x);
-          y0 = Math.min(y0, y);
-          x1 = Math.max(x1, x);
-          y1 = Math.max(y1, y);
-        }
-      }
-      return x0 === Infinity ? g.getBBox() : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-    };
+    // De hulpjes staan in simulatieTekens.js, gedeeld met de schakeling (13-12).
+    const maak = maakTeken;
+    const groep = (id) => groepVan(wortel, id);
+    const omvang = omvangVan;
     const rand = (g, kleur, dikte) => {
       const b = omvang(g);
       g.appendChild(maak("rect", { x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8, rx: 8, fill: "none", stroke: kleur, "stroke-width": dikte, "pointer-events": "none" }));
@@ -1171,6 +1141,13 @@ function Inspector() {
     </div>
   );
 }
+
+// Wie naar de schakeling wisselt, ziet het proces niet meer: een proces-run die afspeelt, pauzeert
+// dan (13-12). Niet bij het verdwijnen van Main: bij een wissel van activiteit loopt het afspelen
+// bewust door, zodat je het token ook in Modelleren ziet (zie speelAf in simulatieRun.js).
+useSimulatieSubject.subscribe((s, voor) => {
+  if (s.subject === "schakeling" && voor.subject !== "schakeling" && speeltAf()) pauzeer();
+});
 
 /**
  * Het subject van de simulatie (13-12): een proces, zoals het was, of een schakeling. Bij
