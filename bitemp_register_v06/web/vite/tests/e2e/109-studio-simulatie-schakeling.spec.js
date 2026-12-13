@@ -363,6 +363,10 @@ test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie
   await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
   const knop = page.getByTestId("simulatie-schakeling-bewaar");
   const melding = page.getByTestId("simulatie-schakeling-bewaar-melding");
+  // De run speelt vanzelf af en rekent dan bij (de simulatie loopt door): op pauze ligt vast wat er bewaard wordt.
+  const speel = page.getByTestId("simulatie-schakeling-speel");
+  if ((await speel.textContent())?.includes("Pauze")) await speel.click();
+  await expect(speel).toHaveText("Speel af");
   // Het project van de run is het werkproject; of de gebruiker daar mag schrijven beslist het register.
   // Een project dat alleen lokaal bestaat heeft ook een id, maar daar kan de run niet bij bewaard worden.
   await page.evaluate((pad) => window.__e2eModules[pad].zetWerkprojectBron(() => "proj-test"), CONTEXT);
@@ -388,10 +392,18 @@ test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie
   expect(van("simulatiemodeldeelstand")).toEqual([{ simulatiemodeldeel_id: "$nieuw.md1", rol: "schakeling", naam: "Led met schakelaar en dimmer", hash: gezien.hashes[0], onderwerp: "vb:led-dimmer:diagram", inhoud: "bestand-3" }]);
   expect(van("simulatierundraaideop").map((d) => d.simulatiemodeldeel_id)).toEqual(["$nieuw.md1", 7]);
   expect(van("simulatierunkenmerk")[0]).toEqual({ simulatierun_id: "$nieuw.run", soort: "schakeling", project: "proj-test", scenario: "vb:led-dimmer:diagram", scenarionaam: "Led met schakelaar en dimmer", motor: "ngspice (eecircuit-engine 1.9.0)" });
-  expect(van("simulatierunverloop")[0]).toMatchObject({ simulatietijd: 0.2, einde: "zakelijke-uitkomst", eindtoestand: '{"leds":{"D1":"aan"}}' });
+  // De simulatietijd is het eind van de uitkomst: minstens het eerste stuk, meer als de run al doorliep.
+  expect(van("simulatierunverloop")[0].simulatietijd).toBeGreaterThanOrEqual(0.2);
+  expect(van("simulatierunverloop")[0]).toMatchObject({ einde: "zakelijke-uitkomst", eindtoestand: '{"leds":{"D1":"aan"}}' });
   expect(van("simulatierun_aanvang")[0].datum).toMatch(/^20\d\d-\d\d-\d\dT/);
   expect(van("simulatierunbestand").map((b) => [b.soort, b.naam, b.inhoud])).toEqual([["netlijst", "Led_met_schakelaar_en_dimmer.cir", "bestand-1"], ["golfvorm", "Led_met_schakelaar_en_dimmer.csv", "bestand-2"]]);
   expect(van("simulatierunuitgevoerddoor")[0]).toEqual({ simulatierun_id: "$nieuw.run", gebruiker_id: 3, gebruikersnaam: "test" });
+
+  // Loopt de run daarna vanzelf door, dan is wat bewaard is korter dan wat er ligt: opnieuw te bewaren.
+  await speel.click();
+  await expect(knop).toHaveText("Bewaar opnieuw", { timeout: 60_000 });
+  await expect(knop).toBeEnabled();
+  await page.getByTestId("simulatie-schakeling-speel").click();
 
   // Na het omzetten van de schakelaar is het een nieuwe run: die kan opnieuw bewaard worden.
   await page.getByTestId("simulatie-bedien-S1").uncheck();

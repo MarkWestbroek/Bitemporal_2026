@@ -24,18 +24,41 @@ const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px 
 const zacht = { fontSize: 12, color: "var(--s-fg-muted, #64748b)" };
 
 /**
- * Waaraan je één toestand van een run herkent: wanneer hij begon, plus hoe vaak er sindsdien
- * verder gerekend is (bedienen terwijl de tijd loopt: `opname.vervolgen`). Een run die na het
- * bewaren een vervolg kreeg, is opnieuw te bewaren.
+ * Waaraan je één toestand van een run herkent: wanneer hij begon, op welke tijdstippen er
+ * bediend is (`opname.vervolgen`) en tot waar hij gerekend is (`gerekendTot`). Een run die na
+ * het bewaren een vervolg kreeg, of alleen vanzelf doorliep (SIMSCH, 13-12: de simulatie rekent
+ * tijdens het afspelen bij zonder dat er een vervolg bij komt), is opnieuw te bewaren. De
+ * tijdstippen en niet het aantal: wie terugspoelt en opnieuw bedient houdt soms evenveel
+ * vervolgen over, met een andere inhoud.
  * @param {any} opname
+ * @param {number} [gerekendTot] - het eind van de uitkomst (s)
  */
-export const sleutelVan = (opname) => `${opname?.gestart}#${opname?.vervolgen?.length || 0}`;
+export const sleutelVan = (opname, gerekendTot = 0) => `${opname?.gestart}#${(opname?.vervolgen || []).map((v) => v?.vanaf).join(",")}#${gerekendTot || 0}`;
+/** Dezelfde run, afgezien van hoe ver hij vanzelf is doorgelopen. */
+const zonderEind = (sleutel) => String(sleutel || "").replace(/#[^#]*$/, "");
+
+/** Het eind van de run in simulatietijd: tot waar gerekend is, niet de breedte van het eerste stuk. */
+const eindVan = (s) => Number(/** @type {any} */ (s).gerekendTot) || s.uitkomst?.tijd?.at(-1) || s.duur;
+
+/**
+ * Een vervolg-netlijst met op de tweede regel (de eerste is in SPICE de titel) van wanneer tot
+ * wanneer ze gold. De `.tran`-duur in de tekst is alleen de lengte van het stuk van toen; wie
+ * narekent, rekent elke netlijst over haar eigen interval.
+ */
+function metInterval(tekst, van, tot) {
+  const regels = String(tekst).split("\n");
+  regels.splice(1, 0, `* Omnium: deze netlijst gold van t=${van} s tot t=${tot} s; reken haar over dat interval (de .tran-duur hieronder is de stuklengte van toen).`);
+  return regels.join("\n");
+}
 
 /**
  * De run uit de store als invoer voor `bewaarRun`. Bij een run met vervolgen (SIMSCH, 13-12):
  * het modeldeel "standen" is de stand waarmee de run **begon** (`opname.beginstand`), elke
  * bediening onderweg (`opname.stimuli`) is een stap op zijn tijdstip, en elke vervolg-netlijst
- * gaat als bestand mee.
+ * gaat als bestand mee, met erin van wanneer tot wanneer ze gold. De simulatietijd is het eind
+ * van de uitkomst (`gerekendTot`): een run die doorliep is langer dan zijn eerste stuk.
+ * Narekenen uit de netlijsten kan een fractie afwijken van de bewaarde golfvorm: de Studio
+ * herstartte onderweg per stuk vanaf de knoopspanningen (SIMSCH mat 1,16377 tegen 1,16376 s).
  * @param {ReturnType<typeof useSchakelingRun.getState>} s
  * @param {string} project
  */
@@ -44,6 +67,8 @@ export function runUitStore(s, project) {
   const standen = standenSubject(opname.beginstand || s.bedienbaar);
   const stimuli = Array.isArray(opname.stimuli) ? opname.stimuli : [];
   const vervolgen = Array.isArray(opname.vervolgen) ? opname.vervolgen : [];
+  const eind = eindVan(s);
+  const metNetlijst = vervolgen.filter((v) => v?.netlijst);
   const naam = opname.titel || "Schakeling";
   const bestand = String(naam).replace(/[^\w.-]+/g, "_");
   return {
@@ -55,7 +80,7 @@ export function runUitStore(s, project) {
       motor: MOTOR,
       gestart: opname.gestart,
       duur: Number(s.rekentijd.toFixed(3)),
-      simulatietijd: s.duur,
+      simulatietijd: Number(Number(eind).toFixed(6)),
       einde: /** @type {const} */ ("zakelijke-uitkomst"),
       eindtoestand: { leds: Object.fromEntries(s.zichtbaar.map((z) => [z.naam, (s.sterkte[z.id]?.at(-1) ?? 0) > 0.5 ? "aan" : "uit"])) },
       ...(stimuli.length ? { stappen: stimuli.map((st, i) => ({ volgnummer: i + 1, tijd: Number(st.t), plek: String(st.id), mutaties: { naam: st.naam, stand: st.stand } })) } : {}),
@@ -67,7 +92,7 @@ export function runUitStore(s, project) {
       ],
       bestanden: [
         { soort: "netlijst", naam: `${bestand}.cir`, tekst: opname.netlijst },
-        ...vervolgen.filter((v) => v?.netlijst).map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: v.netlijst })),
+        ...metNetlijst.map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: metInterval(v.netlijst, v.vanaf, metNetlijst[i + 1]?.vanaf ?? eind) })),
         ...(s.uitkomst ? [{ soort: "golfvorm", naam: `${bestand}.csv`, tekst: uitkomstAlsCsv(s.uitkomst), mediatype: "text/csv" }] : []),
       ],
     },
@@ -75,12 +100,15 @@ export function runUitStore(s, project) {
 }
 
 export function BewaarRun() {
-  const { status, opname } = useSchakelingRun(useShallow((s) => ({ status: s.status, opname: /** @type {any} */ (s).opname })));
+  const { status, opname, gerekendTot } = useSchakelingRun(useShallow((s) => ({ status: s.status, opname: /** @type {any} */ (s).opname, gerekendTot: /** @type {any} */ (s).gerekendTot })));
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState("");
   const [bewaard, setBewaard] = useState(/** @type {string|null} */ (null));
   if (status !== "klaar" || !opname) return null;
-  const alBewaard = bewaard === sleutelVan(opname);
+  const alBewaard = bewaard === sleutelVan(opname, gerekendTot);
+  // Bewaard, en daarna alleen vanzelf doorgelopen (het afspelen rekent bij): de bewaarde run is
+  // korter dan wat er nu ligt. Geen nieuwe run, wel opnieuw te bewaren.
+  const liepDoor = !alBewaard && bewaard != null && zonderEind(bewaard) === zonderEind(sleutelVan(opname, gerekendTot));
   const bewaar = async () => {
     // Het project op het moment van bewaren (niet dat van het laatste tekenen), en alleen een
     // project dat op de server staat: het beleid "simulatie volgt het project" kent alleen die,
@@ -90,9 +118,12 @@ export function BewaarRun() {
     setBezig(true);
     setMelding("");
     try {
-      const { run, erbij } = runUitStore(useSchakelingRun.getState(), project);
+      // Eén momentopname van de store: wat bewaard wordt en de sleutel horen bij dezelfde stand,
+      // ook als de simulatie tijdens het bewaren doorrekent.
+      const stand = useSchakelingRun.getState();
+      const { run, erbij } = runUitStore(stand, project);
       const r = await bewaarRun(run, erbij);
-      setBewaard(sleutelVan(useSchakelingRun.getState().opname));
+      setBewaard(sleutelVan(/** @type {any} */ (stand).opname, /** @type {any} */ (stand).gerekendTot));
       setMelding(`Bewaard${r.runId != null ? ` als run ${r.runId}` : ""}: ${r.bestanden} bestanden, ${r.nieuweModeldelen} nieuw vastgelegd, ${r.hergebruikt} al bekend (zelfde stand als een eerdere run).`);
     } catch (e) {
       setMelding(String(e?.message || e));
@@ -103,7 +134,7 @@ export function BewaarRun() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "2px 12px 6px", flexWrap: "wrap" }} data-testid="simulatie-schakeling-bewaren">
       <button type="button" data-testid="simulatie-schakeling-bewaar" style={knop} disabled={bezig || alBewaard} onClick={bewaar} title="Bewaart deze run in het register: het schema en de standen waarop hij draaide, de netlijst en de golfvormen">
-        {bezig ? "Bewaart…" : alBewaard ? "Bewaard" : "Bewaar run"}
+        {bezig ? "Bewaart…" : alBewaard ? "Bewaard" : liepDoor ? "Bewaar opnieuw" : "Bewaar run"}
       </button>
       <span style={zacht} data-testid="simulatie-schakeling-bewaar-melding">
         {melding}
