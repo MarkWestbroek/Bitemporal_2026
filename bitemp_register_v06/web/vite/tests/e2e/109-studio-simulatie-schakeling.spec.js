@@ -9,6 +9,7 @@ test.use({ viewport: { width: 1500, height: 950 } });
 
 const VOORBEELDEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/schakelingen.js";
 const REGISTER = "/viz/react/src/studio/profieltypeRegistry.js";
+const SCHERM = "/viz/react/src/studio/activities/simulatieSchakeling.jsx";
 const naar = (page, activiteit) => page.locator(`.studio-activitybar [title^='${activiteit}']`).first().click();
 
 test("de multivibrator knippert: twee leds lichten om en om op in het schema", async ({ page }) => {
@@ -359,6 +360,61 @@ test("live: het toestandsmodel rekent met de klok mee; S1 dicht en het knipperli
   await page.waitForTimeout(400);
   expect(await nu()).toBe(stil);
   console.log("[live]", await status.textContent());
+});
+
+test("live naast ngspice: de run wordt nagerekend, met de bediening, en ngspice staat gestippeld in de grafiek", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "multivibrator-instelbaar");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const klok = page.getByTestId("simulatie-schakeling-klok");
+  const nu = async () => Number((await klok.textContent()).split("/")[0]);
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 30_000 });
+  // Een meter op een pootje van T1; S1 dicht rond 0,6 s, dan nog ruim een seconde knipperen.
+  await schema.locator('[data-prik="vb:multivibrator-instelbaar:T1.1:d"]').click({ force: true });
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(0.6);
+  await schema.locator('[data-bedien="vb:multivibrator-instelbaar:S1"]').click();
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 dicht");
+  const op = Number((await page.getByTestId("simulatie-schakeling-stimuli").textContent()).match(/(\d+\.\d+) s/)[1]);
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(op + 1.2);
+  // Narekenen: de tijd staat stil, ngspice rekent beide stukken (voor en na S1), de uitkomst staat eronder.
+  await page.getByTestId("simulatie-schakeling-vergelijk-knop").click();
+  await expect(page.getByTestId("simulatie-schakeling-speel")).toHaveText("Speel af");
+  const uit = page.getByTestId("simulatie-schakeling-vergelijk-uitkomst");
+  await expect(uit).toContainText("Nagerekend tot", { timeout: 120_000 });
+  await expect(page.getByTestId("simulatie-schakeling-grafiek").locator("[data-referentie-van]")).toHaveCount(1);
+  // Wat de twee motoren vonden, uit de run zelf: voor S1 is alles in rust en gelijk; daarna knippert het in beide.
+  const run = await page.evaluate((pad) => {
+    const s = window.__e2eModules[pad].useSchakelingRun.getState();
+    const naam = `v(${s.meters[0].knoop.toLowerCase()})`;
+    const a = s.uitkomst.vectoren[naam], b = s.referentie.uitkomst.vectoren[naam], tijd = s.uitkomst.tijd;
+    const tot = (t) => tijd.findIndex((x) => x >= t);
+    const zwaai = (w, i, j) => Math.max(...w.slice(i, j)) - Math.min(...w.slice(i, j));
+    const k = tot(s.stimuli[0].t) - 2;
+    let voor = 0;
+    for (let i = 0; i < k; i++) voor = Math.max(voor, Math.abs(a[i] - b[i]));
+    return { punten: [a.length, b.length], voor, zwaaiLive: zwaai(a, k, a.length), zwaaiRef: zwaai(b, k, b.length), vervolgen: s.opname.vervolgen.length, v: s.referentie.verschillen.find((x) => x.naam === naam) };
+  }, SCHERM);
+  console.log("[live naast ngspice]", JSON.stringify(run), await uit.textContent());
+  expect(run.punten[1]).toBe(run.punten[0]);
+  expect(run.vervolgen).toBe(1);
+  expect(run.voor, "voor S1: beide in rust op dezelfde spanning").toBeLessThan(0.01);
+  expect(run.zwaaiRef, "na S1 knippert het ook in ngspice").toBeGreaterThan(0.5 * run.zwaaiLive);
+  expect(run.zwaaiLive).toBeGreaterThan(0.3);
 });
 
 test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uitgang te horen", async ({ page }) => {

@@ -479,6 +479,14 @@ hangt aan afronding, in beide motoren. Het werkpunt wordt gevonden voor alle ach
 voorbeeldschakelingen en voor stem 1. Onderweg bleek de thermische spanning 0,05% te laag
 (300 K in plaats van de 300,15 K van ngspice); dat is hersteld, ook in `afleiden.py`.
 
+**Vervolg 13-12: live naast ngspice in de Studio.** Bij *Rekenen: Live* staat een knop *Vergelijk
+met ngspice*. Die rekent de live run tot dat moment na met ngspice, met dezelfde netlijsten en
+bedieningen (`simulatie/narekenen.js`), en zet de lijn van ngspice gestippeld in de metergrafiek,
+met per meter het grootste en het gemiddelde verschil. Gemeten in de Studio (E2E, het
+knipperlicht met een schakelaar): tot de schakelaar dichtgaat liggen de twee 5 µV uit elkaar;
+daarna knipperen beide met dezelfde zwaai (7,0 V), maar de flanken vallen niet gelijk, zodat het
+grootste verschil zo groot is als de zwaai zelf. Narekenen van 3 s kostte ruim 4 s.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling
