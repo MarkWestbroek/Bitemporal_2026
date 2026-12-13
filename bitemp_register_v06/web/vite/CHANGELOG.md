@@ -8,6 +8,28 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: leds in vier kleuren** (13-12, Mark). Een rode, gele, groene en blauwe led met elk
+  dezelfde weerstand aan 5 V: in de simulatie zie je per kleur een andere spanning en stroom.
+- **Leds en transistors rekenen echter** (13-12, Mark; Schakeling 1.31.0). Een led zonder eigen
+  model krijgt in de simulatie de doorlaatspanning van zijn kleur (1,8 V rood tot 3,0 V blauw
+  en wit) in plaats van de 0,7 V van een gewone diode, dus de ledstroom klopt. De
+  standaardtransistor slaat door bij 6 V sperspanning op de basis, zoals een echte: in de
+  multivibrator zakt de basis tot −6,3 V (was −7,7 V) en duurt een ronde 0,56 s (was 0,65 s).
+- **Een run van een schakeling bewaren** (13-12, Mark; Schakeling 1.30.0). Na het simuleren
+  staat er *Bewaar run*: de run gaat naar het register met het schema en de standen waarop hij
+  draaide, de netlijst en de golfvormen. Een schema dat niet veranderd is wordt niet opnieuw
+  bewaard. Werkt met een api die het domein simulatie heeft (na api 0.44.0).
+- **Bewaarbeleid van simulaties op het project** (13-12, plan *Simulaties bewaren in het register*
+  stap 1a). Menu *Project → Bewaarbeleid van simulaties…*: alle runs bewaren, per scenario de laatste
+  n, of runs ouder dan n dagen opruimen. Staat in het werkbestand als `project.simulatie` en gaat met
+  de projectsync mee. Een scenario met een eigen beleid gaat voor; de opruimtaak op de server
+  (BACKEND) voert runs af als registratie.
+- **Projectmetamodel: bewaarbeleid van simulaties** (13-12). `Project.simulatie` met
+  `bewaarbeleid` (alles, laatste, ouderdan) en `bewaarAantal` (runs of dagen); een scenario met een
+  eigen bewaarbeleid gaat voor. Zie `docs/metamodel/README.md`.
+- **Bewaarbeleid op het scenario** (13-12, Simulatiemodel 1.1.0). Een scenario zegt hoeveel runs
+  het register bewaart: alles, alleen de laatste zoveel, of runs ouder dan zoveel dagen opruimen.
+  Leeg volgt de instelling van het project.
 - **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
   schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
   schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.

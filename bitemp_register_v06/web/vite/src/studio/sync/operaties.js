@@ -626,7 +626,7 @@ export const STRUCTUUR_OPS = {
 };
 
 /** `bundels`: de gedeelde diagrambundels van het project (06-11); alleen via het vangnet. */
-export const STRUCTUUR_VELDEN = ["mappen", "plaatsing", "bundels", "gebruikt"];
+export const STRUCTUUR_VELDEN = ["mappen", "plaatsing", "bundels", "gebruikt", "simulatie"];
 
 /**
  * Vangnet structuur: structuur-undo/redo en laadStructuur. De volgorde in de
@@ -642,10 +642,13 @@ export function structuurNet(voor, na) {
   const b = diffMap(voor.bundels, na.bundels);
   // Gebruikte projecten (10-12): net als de bundels alleen via dit vangnet.
   const g = diffMap(voor.gebruikt, na.gebruikt);
-  if (m.leeg && p.leeg && b.leeg && g.leeg && !volgordeAnders) return [];
+  // Bewaarbeleid van simulaties (13-12): een klein object, heel mee als `zetSimulatie` (null = alles).
+  const simAnders = !gelijk(voor.simulatie ?? null, na.simulatie ?? null);
+  if (m.leeg && p.leeg && b.leeg && g.leeg && !volgordeAnders && !simAnders) return [];
   const patch = { zetMappen: m.zet, wisMappen: m.wis, zetPlaatsing: p.zet, wisPlaatsing: p.wis };
   if (!b.leeg) Object.assign(patch, { zetBundels: b.zet, wisBundels: b.wis });
   if (!g.leeg) Object.assign(patch, { zetGebruikt: g.zet, wisGebruikt: g.wis });
+  if (simAnders) patch.zetSimulatie = na.simulatie ?? null;
   if (volgordeAnders) patch.volgordePlaatsing = Object.keys(na.plaatsing || {});
   return [{ store: "structuur", op: "patchStructuur", args: [patch] }];
 }

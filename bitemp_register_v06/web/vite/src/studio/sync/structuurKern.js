@@ -53,6 +53,8 @@ export function maakStructuurStore(begin = {}) {
     bundels: begin.bundels || {},
     /** Gebruikte projecten (10-12, plan Gebruikte projecten): id → {id, naam, versie?, concept?, bron?}. */
     gebruikt: begin.gebruikt || {},
+    // Bewaarbeleid van simulaties (13-12): {bewaarbeleid, bewaarAantal} of null (= alles).
+    simulatie: begin.simulatie || null,
 
     nieuweMap: (naam, ouderId = null, mapId = null) => {
       const id = mapId || nieuwMapIdNode();
@@ -152,7 +154,7 @@ export function maakStructuurStore(begin = {}) {
         [sleutels[i], sleutels[j]] = [sleutels[j], sleutels[i]];
         return { plaatsing: herschikOpVolgorde(s.plaatsing, sleutels) };
       }),
-    patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = {}, wisBundels = [], zetGebruikt = {}, wisGebruikt = [] } = {}) =>
+    patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = {}, wisBundels = [], zetGebruikt = {}, wisGebruikt = [], zetSimulatie } = {}) =>
       set((s) => {
         const mappen = { ...s.mappen, ...zetMappen };
         for (const id of wisMappen) delete mappen[id];
@@ -163,9 +165,11 @@ export function maakStructuurStore(begin = {}) {
         for (const id of wisBundels) delete bundels[id];
         const gebruikt = { ...s.gebruikt, ...zetGebruikt };
         for (const id of wisGebruikt) delete gebruikt[id];
-        return { mappen, plaatsing, bundels, gebruikt };
+        const simulatie = zetSimulatie === undefined ? s.simulatie ?? null : zetSimulatie;
+        return { mappen, plaatsing, bundels, gebruikt, simulatie };
       }),
-    laadStructuur: ({ mappen, plaatsing, bundels, gebruikt } = {}) => set({ mappen: mappen || {}, plaatsing: plaatsing || {}, bundels: bundels || {}, gebruikt: gebruikt || {} }),
+    laadStructuur: ({ mappen, plaatsing, bundels, gebruikt, simulatie } = {}) =>
+      set({ mappen: mappen || {}, plaatsing: plaatsing || {}, bundels: bundels || {}, gebruikt: gebruikt || {}, simulatie: simulatie || null }),
   }));
 }
 

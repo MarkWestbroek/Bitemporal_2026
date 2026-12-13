@@ -143,7 +143,7 @@ test("ingebouwde modellen volgen de naam van het pootje (B C E, A K), niet allee
   ], ["GND", "BASIS", "COL", "PLUS"]);
   const { tekst } = naarSpice(E);
   assert.match(tekst, /^QT1 COL BASIS 0 QNPN$/m);
-  assert.match(tekst, /^DD1 PLUS COL DSTANDAARD$/m);
+  assert.match(tekst, /^DD1 PLUS COL LED_ROOD$/m); // een led zonder kleur rekent als rood
   assert.match(tekst, /^QT2 COL BASIS 0 QNPN$/m);
   assert.match(tekst, /^DD2 PLUS COL DSTANDAARD$/m);
 });

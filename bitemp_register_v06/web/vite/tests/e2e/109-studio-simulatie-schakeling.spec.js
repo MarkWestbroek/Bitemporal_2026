@@ -183,3 +183,82 @@ test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleur
   await page.getByTestId("simulatie-bedien-S1").uncheck();
   await expect.poll(sterkte, { timeout: 60_000 }).toBeLessThan(0.02);
 });
+
+test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  // Een nagebootst register: bestanden krijgen een id, het schema is nieuw, de standen bestaan al.
+  const gezien = { bestanden: [], hashes: [], registraties: [] };
+  await page.route("**/api/simulatie/bestanden", async (r) => {
+    const naam = /filename="([^"]+)"/.exec(r.request().postData() || "")?.[1] || "?";
+    gezien.bestanden.push(naam);
+    await r.fulfill({ status: 201, json: { id: `bestand-${gezien.bestanden.length}`, hash: `hash-${gezien.bestanden.length}`, grootte: 10, naam, bestond: false } });
+  });
+  await page.route("**/api/simulatie/modeldelen/hash/*", async (r) => {
+    gezien.hashes.push(r.request().url().split("/").pop());
+    // Het tweede modeldeel (de standen) kent het register al, als nummer 7.
+    if (gezien.hashes.length === 2) await r.fulfill({ json: { id: 7 } });
+    else await r.fulfill({ status: 404, json: { error: "niet gevonden" } });
+  });
+  await page.route("**/api/auth/me", (r) => r.fulfill({ json: { gebruikersnaam: "test", gebruiker_id: 3 } }));
+  await page.route("**/registratie/", async (r) => {
+    gezien.registraties.push(r.request().postDataJSON());
+    await r.fulfill({ status: 201, json: { toegekendeIds: { "$nieuw.md1": 11, "$nieuw.run": 5 } } });
+  });
+  const CONTEXT = "/viz/react/src/studio/projectContext.js";
+  for (const pad of [VOORBEELDEN, REGISTER, CONTEXT]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "led-dimmer");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  // Vóór het rekenen is er niets te bewaren.
+  await expect(page.getByTestId("simulatie-schakeling-bewaren")).toHaveCount(0);
+  // Schakelaar dicht en de potmeter helemaal open: de led brandt vol.
+  await page.getByTestId("simulatie-bedien-S1").check();
+  await page.getByTestId("simulatie-bedien-P1").evaluate((el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, "0");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.getByTestId("simulatie-schakeling-duur").fill("0.2");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  const knop = page.getByTestId("simulatie-schakeling-bewaar");
+  const melding = page.getByTestId("simulatie-schakeling-bewaar-melding");
+  // Het project van de run is het werkproject; of de gebruiker daar mag schrijven beslist het register.
+  await page.evaluate((pad) => window.__e2eModules[pad].zetWerkprojectBron(() => "proj-test"), CONTEXT);
+  await expect(knop).toBeEnabled();
+  await knop.click();
+  await expect(melding).toContainText("Bewaard als run 5: 2 bestanden, 1 nieuw vastgelegd, 1 al bekend", { timeout: 30_000 });
+  await expect(knop).toBeDisabled();
+  await expect(knop).toHaveText("Bewaard");
+
+  // Wat er naar het register ging.
+  expect(gezien.bestanden).toEqual(["Led_met_schakelaar_en_dimmer.cir", "Led_met_schakelaar_en_dimmer.csv", expect.stringMatching(/^schakeling-[0-9a-f]{12}\.json$/)]);
+  expect(gezien.hashes).toHaveLength(2);
+  for (const h of gezien.hashes) expect(h).toMatch(/^[0-9a-f]{64}$/);
+  expect(gezien.registraties).toHaveLength(1);
+  const w = gezien.registraties[0].wijzigingen.map((x) => x.opvoer);
+  const van = (type) => w.filter((x) => x[type]).map((x) => x[type]);
+  // Eén nieuw modeldeel (het schema, met zijn momentopname); de standen bestaan al en worden hergebruikt.
+  expect(van("simulatiemodeldeel")).toEqual([{ id: "$nieuw.md1" }]);
+  expect(van("simulatiemodeldeelstand")).toEqual([{ simulatiemodeldeel_id: "$nieuw.md1", rol: "schakeling", naam: "Led met schakelaar en dimmer", hash: gezien.hashes[0], onderwerp: "vb:led-dimmer:diagram", inhoud: "bestand-3" }]);
+  expect(van("simulatierundraaideop").map((d) => d.simulatiemodeldeel_id)).toEqual(["$nieuw.md1", 7]);
+  expect(van("simulatierunkenmerk")[0]).toEqual({ simulatierun_id: "$nieuw.run", soort: "schakeling", project: "proj-test", scenario: "vb:led-dimmer:diagram", scenarionaam: "Led met schakelaar en dimmer", motor: "ngspice (eecircuit-engine 1.9.0)" });
+  expect(van("simulatierunverloop")[0]).toMatchObject({ simulatietijd: 0.2, einde: "zakelijke-uitkomst", eindtoestand: '{"leds":{"D1":"aan"}}' });
+  expect(van("simulatierun_aanvang")[0].datum).toMatch(/^20\d\d-\d\d-\d\dT/);
+  expect(van("simulatierunbestand").map((b) => [b.soort, b.naam, b.inhoud])).toEqual([["netlijst", "Led_met_schakelaar_en_dimmer.cir", "bestand-1"], ["golfvorm", "Led_met_schakelaar_en_dimmer.csv", "bestand-2"]]);
+  expect(van("simulatierunuitgevoerddoor")[0]).toEqual({ simulatierun_id: "$nieuw.run", gebruiker_id: 3, gebruikersnaam: "test" });
+
+  // Na het omzetten van de schakelaar is het een nieuwe run: die kan opnieuw bewaard worden.
+  await page.getByTestId("simulatie-bedien-S1").uncheck();
+  await expect(knop).toBeEnabled({ timeout: 60_000 });
+  await expect(knop).toHaveText("Bewaar run");
+});

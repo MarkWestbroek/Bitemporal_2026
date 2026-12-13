@@ -31,6 +31,8 @@ import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, 
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
+import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
+import { BewaarRun } from "./simulatieSchakelingBewaren.jsx";
 
 const PROFIEL = "schakeling05";
 
@@ -79,6 +81,12 @@ export const useSchakelingRun = create(() => ({
   /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
   bedienbaar: [],
+  /**
+   * Wat er gold op het moment van rekenen, voor het bewaren van de run
+   * (simulatieSchakelingBewaren.jsx): de netlijst, het begin, en het schema zoals het toen was.
+   */
+  /** @type {null | {netlijst: string, gestart: string, titel: string, subject: {elements: Record<string, any>}}} */
+  opname: null,
   /** Op welke knoop elk pootje, net en elke draad zit (uit de netlijst). */
   /** @type {Record<string, string>} */
   knoopVan: {},
@@ -123,7 +131,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen) }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
@@ -265,7 +273,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -610,6 +618,7 @@ export function Main() {
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }} data-testid="simulatie-schakeling">
       <Bediening />
       <Status />
+      <BewaarRun />
       <SchemaMetLicht diagramId={diagramId} />
       <Metergrafiek />
     </div>

@@ -2824,6 +2824,13 @@ dag vervangen).
   GPK-voorbeeld mee (`VOORBEELDEN` in `simulatieRun.js`). De Waterstede-scenario's (buurtfeest, jaarmarkt,
   festival) stonden hier op 16-11 ook; ze staan nu als model in het demo-project *Omnium demo — gemeente
   Waterstede* (map "9 Simulatie") en verschijnen daar onder *Uit het project*.
+- **Bewaarbeleid van simulaties** (13-12, plan *Simulaties bewaren in het register* stap 1a). Op het
+  project via *Project → Bewaarbeleid van simulaties…* (`studio/simulatieBewaarbeleid.js`):
+  `project.simulatie = {bewaarbeleid: "laatste" | "ouderdan", bewaarAantal}`; ontbreekt = alles. In de
+  Studio staat het bij de structuur (`useModellerenStore.simulatie`), zodat het met de projectsync
+  meegaat (`patchStructuur` met `zetSimulatie`) en een snapshot van een andere tab het niet terugzet.
+  Een scenario (profiel simulatie) met `data.bewaarbeleid` gaat voor, ook bij "alles"; leeg volgt het
+  project. De opruimtaak van BACKEND zoekt het scenario op element-id of `data.uuid`.
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.
@@ -2835,6 +2842,11 @@ dag vervangen).
     M1-model). Het elementtype heeft de M3-aard `instantie`; *instantie van* wijst naar een element met de
     aard `gegevens`. Het object uit het object-profiel heeft dezelfde aard (profiel Object 1.1.0). De aard
     staat op het elementtype, niet op het profiel, en is één waarde (`AARD_ELEMENT` in `layoutStijl.js`).
+  - **Bewaarbeleid** (13-12, profiel 1.1.0; plan "Simulaties bewaren in het register", stap 1a): hoeveel runs
+    van een scenario het register bewaart. `bewaarbeleid` is `alles`, `laatste` of `ouderdan`, met
+    `bewaarAantal` als aantal runs (laatste) of aantal dagen (ouder dan). Een waarde op het scenario gaat voor
+    het project, ook `alles`; leeg volgt `werkbestand.project.simulatie`, en zonder projectinstelling geldt
+    `alles`. De opruimtaak van de backend vindt het scenario op element-id of `data.uuid`.
   - **Bewaar in het project** (onder het scenario): zet het scenario uit het tekstvak in het model. Een
     scenario met dezelfde naam wordt bijgewerkt; de instantie, de verwachting en de stubs blijven dezelfde
     elementen, zodat hun plek op het diagram blijft. De eerste keer ontstaat de simulatie, met de processen

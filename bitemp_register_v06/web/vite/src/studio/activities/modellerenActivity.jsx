@@ -25,6 +25,7 @@ import { useMarksStore, marksVanProject, marksVoorWerkruimte, laadMarksUitWerkru
 import { heeftMarks } from "../../marks/marks.js";
 import { veldCompartimenten } from "../assistent/assistentKern.js";
 import { vraagNaam, vraagBevestiging, vraagKeuze, toonMelding } from "../naamDialog.jsx";
+import { normaliseerBewaarbeleid, BEWAARBELEIDEN, bewaarbeleidTekst } from "../simulatieBewaarbeleid.js";
 import { ELEMENT_REF_MIME } from "../../diagramcore/canvas/externDrop.js";
 import { LosGetoondContext } from "../vreemdeSelectie.js";
 import { gebruikInHetProject } from "../gebruikInProject.js";
@@ -198,6 +199,7 @@ function schrijfOpslag(state) {
         plaatsing: state.plaatsing,
         bundels: state.bundels,
         gebruikt: state.gebruikt,
+        simulatie: state.simulatie,
         project: state.project,
       })
     );
@@ -355,6 +357,18 @@ export const useModellerenStore = create((set, get) => ({
   // `studio/gebruikt/gebruikteProjectenStore.js`. Project-laag, gaat mee als patchStructuur.
   /** @type {Record<string, {id:string, naam:string, versie?:string, concept?:boolean, bron?:string}>} */
   gebruikt: opgeslagen.gebruikt || {},
+  // Bewaarbeleid van simulatieruns (13-12, plan "Simulaties bewaren in het register" stap 1a):
+  // {bewaarbeleid, bewaarAantal} of null (= alles). In het werkbestand `project.simulatie`; hier bij
+  // de structuur, zodat het met de projectsync meegaat (patchStructuur) en een snapshot van een
+  // andere tab het niet terugzet. Zie studio/simulatieBewaarbeleid.js.
+  simulatie: normaliseerBewaarbeleid(opgeslagen.simulatie),
+  /** Zet het bewaarbeleid van het project (null of "alles" = alle runs bewaren). */
+  zetSimulatieBewaarbeleid: (inst) =>
+    set((s) => {
+      const simulatie = normaliseerBewaarbeleid(inst);
+      schrijfOpslag({ ...s, simulatie });
+      return { simulatie };
+    }),
   /** Een project gaan gebruiken, of zijn regel bijwerken. */
   zetGebruiktProject: (regel) =>
     set((s) => {
@@ -933,8 +947,18 @@ export const useModellerenStore = create((set, get) => ({
    * Patch-operatie (projectsync-vangnet): mappen/plaatsingen van een ander
    * upserten of wissen. Buiten de structuur-undo (die staat dan uit).
    */
-  patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = null, wisBundels = null, zetGebruikt = null, wisGebruikt = null } = {}) =>
+  patchStructuur: ({ zetMappen = {}, wisMappen = [], zetPlaatsing = {}, wisPlaatsing = [], volgordePlaatsing = null, zetBundels = null, wisBundels = null, zetGebruikt = null, wisGebruikt = null, zetSimulatie } = {}) =>
     set((s) => {
+      // Bewaarbeleid van simulaties (13-12): `undefined` = niet aangeraakt, null = alles.
+      if (zetSimulatie !== undefined) {
+        const simulatie = normaliseerBewaarbeleid(zetSimulatie);
+        s = { ...s, simulatie };
+        const alleenSimulatie = !zetGebruikt && !wisGebruikt && !zetBundels && !wisBundels && !Object.keys(zetMappen).length && !wisMappen.length && !Object.keys(zetPlaatsing).length && !wisPlaatsing.length && !volgordePlaatsing;
+        if (alleenSimulatie) {
+          schrijfOpslag(s);
+          return { simulatie };
+        }
+      }
       // Gebruikte projecten: zoals de bundels geen boomstap, dus buiten de structuur-undo.
       if (zetGebruikt || wisGebruikt) {
         const gebruikt = { ...s.gebruikt, ...(zetGebruikt || {}) };
@@ -943,7 +967,7 @@ export const useModellerenStore = create((set, get) => ({
         const alleenGebruikt = !zetBundels && !wisBundels && !Object.keys(zetMappen).length && !wisMappen.length && !Object.keys(zetPlaatsing).length && !wisPlaatsing.length && !volgordePlaatsing;
         if (alleenGebruikt) {
           schrijfOpslag(s);
-          return { gebruikt };
+          return { gebruikt, simulatie: s.simulatie };
         }
       }
       // Gedeelde diagrambundels: geen boomstap, dus niet in de structuur-undo.
@@ -953,7 +977,7 @@ export const useModellerenStore = create((set, get) => ({
         const alleenBundels = !Object.keys(zetMappen).length && !wisMappen.length && !Object.keys(zetPlaatsing).length && !wisPlaatsing.length && !volgordePlaatsing;
         if (alleenBundels) {
           schrijfOpslag({ ...s, bundels });
-          return { bundels, gebruikt: s.gebruikt };
+          return { bundels, gebruikt: s.gebruikt, simulatie: s.simulatie };
         }
         s = { ...s, bundels };
       }
@@ -967,11 +991,11 @@ export const useModellerenStore = create((set, get) => ({
       plaatsing = herschikOpVolgorde(plaatsing, volgordePlaatsing);
       const next = { ...s, mappen, plaatsing };
       schrijfOpslag(next);
-      return { mappen, plaatsing, bundels: s.bundels, gebruikt: s.gebruikt };
+      return { mappen, plaatsing, bundels: s.bundels, gebruikt: s.gebruikt, simulatie: s.simulatie };
     }),
 
   /** Vervang de projectstructuur (project-werkbestand-import). */
-  laadStructuur: ({ mappen, plaatsing, bundels, gebruikt, tabs, actieveTab }) =>
+  laadStructuur: ({ mappen, plaatsing, bundels, gebruikt, simulatie, tabs, actieveTab }) =>
     set((s) => {
       legStructuurVast(s);
       const next = {
@@ -980,6 +1004,7 @@ export const useModellerenStore = create((set, get) => ({
         plaatsing: plaatsing || {},
         bundels: bundels || {},
         gebruikt: gebruikt || {},
+        simulatie: normaliseerBewaarbeleid(simulatie),
         tabs: tabs || [],
         actieveTab: actieveTab || null,
         mapSelectie: null,
@@ -3971,6 +3996,8 @@ function bouwProjectData() {
       naam: s.project.naam,
       ...(soortVan(s.project) !== SOORT_MODEL ? { soort: s.project.soort, ...(s.project.versie ? { versie: s.project.versie } : {}), ...(s.project.klant ? { klant: s.project.klant } : {}), ...(s.project.onderhoudslijn ? { onderhoudslijn: s.project.onderhoudslijn } : {}) } : {}),
       gebruikt: noteerGebruikt(soortVan(s.project)),
+      // Bewaarbeleid van simulatieruns; ontbreekt = alles (13-12, studio/simulatieBewaarbeleid.js).
+      ...(s.simulatie ? { simulatie: s.simulatie } : {}),
     },
     // plaatsingVolgorde: de boomvolgorde expliciet — jsonb op de server bewaart
     // de sleutelvolgorde van `plaatsing` niet (gemeld 2026-10-08).
@@ -4099,6 +4126,7 @@ function pasProjectToe(data, { serverVersie = null, laatsteVolgnummer = 0, herko
       plaatsing: herschikOpVolgorde(data.structuur?.plaatsing || {}, data.structuur?.plaatsingVolgorde),
       bundels: data.structuur?.bundels || {},
       gebruikt: data.structuur?.gebruikt || {},
+      simulatie: data.project?.simulatie || null,
       tabs,
       actieveTab: tabs.some((t) => t.id === gewenstActief) ? gewenstActief : tabs[0]?.id || null,
     });
@@ -4348,6 +4376,33 @@ async function verwijderMapMetInhoud(map) {
 }
 
 // ── Projectacties in het menu ─────────────────────────────────────────
+
+/**
+ * Bewaarbeleid van simulatieruns voor het hele project (13-12, plan "Simulaties bewaren in het
+ * register" stap 1a). Een scenario met een eigen beleid gaat voor; de opruimtaak op de server
+ * (BACKEND) voert runs af als registratie, dus de geschiedenis blijft.
+ */
+async function kiesSimulatieBewaarbeleid() {
+  const { simulatie, zetSimulatieBewaarbeleid } = useModellerenStore.getState();
+  const huidig = normaliseerBewaarbeleid(simulatie);
+  const beleid = await vraagKeuze({
+    titel: "Bewaarbeleid van simulaties",
+    label: `Nu: ${bewaarbeleidTekst(huidig)}. Een scenario met een eigen beleid gaat voor.`,
+    opties: BEWAARBELEIDEN,
+    waarde: huidig?.bewaarbeleid || "alles",
+  });
+  if (beleid == null) return;
+  if (beleid === "alles") return zetSimulatieBewaarbeleid(null);
+  const tekst = await vraagNaam({
+    titel: "Bewaarbeleid van simulaties",
+    label: beleid === "laatste" ? "Hoeveel runs per scenario bewaren?" : "Runs ouder dan hoeveel dagen opruimen?",
+    waarde: String(huidig?.bewaarbeleid === beleid ? huidig.bewaarAantal : beleid === "laatste" ? 10 : 30),
+  });
+  if (tekst == null) return;
+  const nieuw = normaliseerBewaarbeleid({ bewaarbeleid: beleid, bewaarAantal: tekst });
+  if (!nieuw) return toonMelding({ titel: "Bewaarbeleid van simulaties", tekst: "Vul een heel getal van 1 of meer in." });
+  zetSimulatieBewaarbeleid(nieuw);
+}
 
 async function hernoemProject() {
   const { project, zetProject } = useModellerenStore.getState();
@@ -4918,6 +4973,7 @@ function menus(ctx) {
           ]
         : []),
       { id: "proj-hernoem", label: "Hernoem project…", onClick: hernoemProject },
+      { id: "proj-simulatie-bewaren", label: "Bewaarbeleid van simulaties…", uitleg: "Hoe lang bewaarde simulatieruns blijven staan; een scenario kan het zelf anders zeggen.", onClick: kiesSimulatieBewaarbeleid },
       { id: "proj-gebruikt", label: "Gebruikte projecten…", uitleg: "Een ander project gebruiken (bv. een bibliotheek): zijn elementen staan hier alleen-lezen en je verwijst ernaar, zonder kopiëren.", onClick: openGebruikteProjecten },
       { id: "proj-info", label: "Projectinformatie…", uitleg: "Soort, versie en welke profielen en weergaven dit project gebruikt.", onClick: toonProjectInformatie },
       // De centrale plek (plan Sidecar-project §8, stap 5; centraalActies.jsx). Sinds 11-12 ook

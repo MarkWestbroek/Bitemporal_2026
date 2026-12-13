@@ -111,7 +111,7 @@ test("meten: elk pootje, elk net en elke draad kent zijn knoop; aarde is 0 V", (
   assert.match(knoop, /^N\d+$/);
   assert.equal(n.knoopVan[draad.id], knoop);
   assert.equal(n.knoopVan[draad.target], knoop);
-  assert.match(n.tekst, new RegExp(`^DD1 N\\d+ ${knoop} DSTANDAARD$`, "m"));
+  assert.match(n.tekst, new RegExp(`^DD1 N\\d+ ${knoop} LED_ROOD$`, "m"));
   assert.equal(n.knoopVan[emitter.id], "0");
   const u = { tijd: [0, 1], vectoren: { [`v(${knoop.toLowerCase()})`]: [9, 0.1] } };
   assert.deepEqual(spanningVan(u, knoop), [9, 0.1]);
