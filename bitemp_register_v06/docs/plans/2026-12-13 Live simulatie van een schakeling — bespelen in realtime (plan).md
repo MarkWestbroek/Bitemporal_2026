@@ -182,7 +182,8 @@ van zichzelf bij een andere stap). De weergaven en de bediening blijven dezelfde
 | 8 | Opnemen, narekenen met ngspice, bewaren als run | SIMSCH; M2-ELECTRONICA op verzoek | De scheidsrechter in de Studio |
 | 9 | Later: gescripte bediening uit een scenario, MIDI en een controller, een paneel, meer stemmen (SIMD), de uitvoer als `mmb-dsp` | SIMULATIE, MODULES, CC-SPICE | |
 
-Stap 1 eerst: zonder dat getal is de rest een gok. Stap 2 kan ernaast.
+**Stap 1 is gedaan (CC-SPICE, 13-12): het kan, met ruime marge** op een desktop-pc; de cijfers
+staan in §8.3. Stap 2 en 3 zijn nu aan de beurt.
 
 ## 7. Wat het niet is, en wat onzeker is
 
@@ -200,7 +201,9 @@ Stap 1 eerst: zonder dat getal is de rest een gok. Stap 2 kan ernaast.
   terug (ADR-0019). Voor een led maakt dat niet uit, voor audio wel.
 - **Vertraging en haperen** hangen af van de browser en de geluidskaart; een AudioWorklet deelt
   de processor met de rest van de pagina niet, maar de weergaven op het schema wel.
-- **De processor van een telefoon of tablet** is niet gemeten.
+- **Gemeten is alleen een desktop-pc zonder geluidskaart** (§8.3). Niet gemeten: de vertraging
+  van een echte geluidskaart, een pagina die tegelijk het schema tekent, en een laptop, tablet
+  of telefoon.
 
 ## 8. Afstemming
 
@@ -285,11 +288,47 @@ Mark), toestandsmodel tegenover ngspice met hetzelfde kale transistormodel:
   Er moet een **werkpuntberekening** bij.
 - Nog niet beproefd: twee transistors die elkaar omklappen (de multivibrator), PNP, ruis.
 
+### 8.3 Stap 1 gemeten (CC-SPICE, 13-12)
+
+De kern van stem 1 (VCF8) draait als WASM in een AudioWorklet mee met de klok, ook bij 4×
+overbemonsteren. Opzet: `afleiden.py` → C++ → clang naar wasm32 zonder C-bibliotheek (7 kB);
+Chromium 147 zonder venster, desktop-pc met 20 logische kernen. Een blok is 128 monsters op
+48 kHz, dus 2667 µs. Bij 4× rekent de kern op 192 kHz en brengt een filter van 64 punten het
+terug; dat filter zit in de getallen.
+
+Rekentijd per blok, gemeten in een Web Worker:
+
+| Variant | × realtime | mediaan | 99% | grootste |
+|---|---|---|---|---|
+| 1×, tanh in de kern | 93 | 25 µs | 50 µs | 310 µs (1% van het blok) |
+| 1×, tanh uit JavaScript | 60 | 40 µs | 100 µs | 550 µs |
+| 4×, tanh in de kern | 27 | 95 µs | 175 µs | 480 µs (3,6%) |
+| 4×, tanh uit JavaScript | 18 | 140 µs | 255 µs | 695 µs (5%) |
+
+Native was het 120 × (1×) en 35 × (4×, zonder filter).
+
+- **In de AudioWorklet** draaiden alle acht varianten 6 s mee (2250 blokken), zonder
+  niet-geconvergeerde monsters. In zeven runs geen overgeslagen blok, in één run één; de
+  oorzaak is niet uitgezocht.
+- **De uitkomst is gelijk aan de native kern**: −148 dB met `Math.tanh`, −101 dB met de
+  benaderde tanh in de kern.
+- **De tanh hoort in de kern.** Een aanroep van WASM naar `Math.tanh` is duur; de exp (één
+  keer per monster) maakt weinig uit.
+- **In de AudioWorklet is geen fijne klok** (geen `performance.now`, `Date.now` per ms). De
+  rekentijd per blok is daar niet te meten; reken met de getallen uit de Worker.
+- **Laden kan synchroon**: `WebAssembly.Module` en `Instance` in de constructor van de
+  processor, de bytes via `processorOptions`.
+- **Niet gemeten**: de uitkomst van vast twee rekenrondes (alleen de snelheid), en wat in §7
+  staat.
+
+De scripts staan bij MusicBrain: `Omnium-musicbrain/simulatie/toestandsmodel/worklet/`
+(`bouw.py`, `worklet-run.mjs`).
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
 - Mag CC-SPICE stap 1 (meten) doen? Zonder dat getal is de rest een gok.
-  **Ja (Mark 13-12).** CC-SPICE meet of de kern in de browser snel genoeg is.
+  **Ja (Mark 13-12), en gedaan:** het kan, zie §8.3.
 - Bouwt CC-SPICE de afleiding in JavaScript (hun advies), en SIMSCH alles eromheen?
 - Is audio uit de Studio het doel, of vooral het bespelen met leds en meters, met audio als extra?
 - ADR-0019 aanvaarden, en de ongecommitte versie in de basismap laten vastleggen?
