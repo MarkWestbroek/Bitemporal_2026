@@ -63,6 +63,22 @@ test("live: een toon op de ingang van het RC-filter komt gedempt uit de uitgang"
   assert.equal(metInvoer(n.tekst, null), n.tekst);
 });
 
+test("live: ruis op de invoer komt via de externe ingang; ngspice krijgt TRNOISE", () => {
+  const { n } = van("rc-filter");
+  const IN = n.knoopVan["vb:rc-filter:IN.1"], UIT = n.knoopVan["vb:rc-filter:UIT.1"];
+  const invoer = { knoop: IN, vorm: /** @type {const} */ ("ruis"), f: 220, ampl: 1 };
+  assert.equal(invoerRegel(invoer, { live: true }), `Vinvoer ${IN} 0 DC 0`);
+  assert.match(invoerRegel(invoer), new RegExp(`^Vinvoer ${IN} 0 DC 0 TRNOISE\\(0\\.57735\\d* 0\\.0000208333 0 0\\)$`));
+  const live = maakLive(metInvoer(n.tekst, invoer, { live: true }), { knopen: [IN, UIT], stap: n.stap });
+  const k = 200, buf = Float64Array.from({ length: k * live.perPunt }, () => Math.random() * 2 - 1);
+  const u = live.verder(k, { extern: { VINVOER: buf } });
+  const inn = u[`v(${IN.toLowerCase()})`], uit = u[`v(${UIT.toLowerCase()})`];
+  // Op de ingang staat de ruis (de rasterpunten zijn monsters ervan), de uitgang is gladder.
+  const rms = (y) => Math.sqrt(y.reduce((s, x) => s + x * x, 0) / y.length);
+  assert.ok(rms(inn) > 0.45 && rms(inn) < 0.7, `ingang ${rms(inn)}`);
+  assert.ok(rms(uit) > 0 && rms(uit) < rms(inn), `uitgang ${rms(uit)}`);
+});
+
 test("live: een knoop die niet in de netlijst staat valt af (een overgeslagen onderdeel)", () => {
   const { n, knopen, stromen } = van("buizenvoeding");
   const opzet = liveOpzet(n.tekst, { knopen: [...knopen, "BESTAAT_NIET"], stromen, stap: n.stap });

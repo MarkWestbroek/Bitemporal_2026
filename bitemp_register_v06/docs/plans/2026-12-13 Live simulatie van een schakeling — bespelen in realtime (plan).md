@@ -688,6 +688,25 @@ Q4 aan reset, per stap een potmeter, diode en led, en een VCO met een OTA en een
   verzetten van P1–P4 tijdens het lopen: 85 monsters zonder oplossing in 15 s (was 711), onhoorbaar.
 - `live.test.js` toetst vier verschillende tonen; tonen in de opname ≈60, 335, 560 en 780 Hz.
 
+### 8.20 Opnemen, ruis en midi (SIMSCH en CC-SPICE, 14-12)
+
+Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
+
+- **Neem op** in de zijbalk (bij live met geluid): de worklet stuurt de monsters van de
+  luisterknoop mee met de rasterpunten; bij stoppen wordt het een wav (16 bit, hoogdoorlaat 20 Hz,
+  piek −1 dBFS) met INAM/ICMT: schema, luisterknoop, invoer en bedieningen. Een schuif die sleept
+  telt als één bediening (de laatste stand), zoals in de run.
+- **Ruis**: CC-SPICE bouwde een externe ingang in de kern (een bron die `VINVOER` heet; waarde per
+  monster van buiten, ook in de menger en in `live.verder(punten, { extern })`). De worklet vult
+  die met witte ruis (±ampl); de netlijst houdt `Vinvoer <knoop> 0 DC 0`. Voor ngspice TRNOISE
+  met ampl/√3. Gemeten: ruis door het MS-20-filter met resonantie, P1 gezwaaid — de piek loopt
+  zichtbaar mee in het spectrogram (rond 4500 monsters zonder oplossing in 10 s: de diodes van de
+  resonantie, onhoorbaar).
+- **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
+  wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
+- Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
+  ruis met de opgenomen invoer als PWL.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

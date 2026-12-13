@@ -30,6 +30,8 @@ import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { ZoomVak } from "../simulatie-weergaven/ZoomVak.jsx";
 import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
+import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
+import { maakWav, bedieningenTekst } from "../../diagramprofielen/schakeling/simulatie/opnameWav.js";
 import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
@@ -93,6 +95,9 @@ export const useSchakelingRun = create(() => ({
   /** @type {string|null} */
   luister: null,
   volume: 0.2,
+  /** Een lopende opname van het geluid: vanaf welk moment van de simulatie (s); anders null. */
+  /** @type {null | {van: number}} */
+  opneemt: null,
   /**
    * De vaste invoer: een toon op een knoop (plan Live simulatie §4.1). De simulatie voegt haar
    * toe aan de netlijst; het schema weet er niet van.
@@ -183,8 +188,16 @@ const zet = (deel) => useSchakelingRun.setState(deel);
 /** De netlijst van de simulatie, met de toon erin als er een invoer gekozen is. */
 function netlijstVan(elements, opties) {
   const n = simulatieNetlijst(elements, opties);
-  const invoer = useSchakelingRun.getState().invoer;
-  return invoer ? { ...n, tekst: metInvoer(n.tekst, invoer) } : n;
+  const { invoer, motor } = useSchakelingRun.getState();
+  return invoer ? { ...n, tekst: metInvoer(n.tekst, invoer, { live: motor === "live" }) } : n;
+}
+
+/** Ruis op de invoer van de live motor (de worklet, of de kern in de pagina): amplitude, of 0. */
+let paginaRuis = 0;
+function zetRuis() {
+  const inv = useSchakelingRun.getState().invoer;
+  paginaRuis = inv?.vorm === "ruis" ? inv.ampl : 0;
+  liveMotor?.ruis?.(paginaRuis);
 }
 
 function useSchakeling() {
@@ -266,6 +279,7 @@ async function startLive(n, begin, volgnr) {
       if (volgnr !== laatsteRun) return motor.sluit();
     }
     liveMotor = motor;
+    zetRuis();
     inHalen = false;
     zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, overbemonster: motor.overbemonster || 1, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
     motor.loop?.(true);
@@ -277,10 +291,47 @@ async function startLive(n, begin, volgnr) {
   }
 }
 
-/** De live motor loslaten (en het geluid sluiten). */
+/** De live motor loslaten (en het geluid sluiten). Een lopende opname vervalt. */
 function sluitLive() {
   /** @type {any} */ (liveMotor)?.sluit?.();
   liveMotor = null;
+  if (useSchakelingRun.getState().opneemt) zet({ opneemt: null });
+}
+
+/**
+ * Opnemen: de monsters van de knoop waar je naar luistert, vanaf nu. Stoppen maakt er een
+ * wav-bestand van (16 bit, genormaliseerd, de gelijkspanning eraf) met de naam van het schema en de
+ * bedieningen in de INFO, en biedt het aan om te bewaren.
+ */
+export async function neemOp() {
+  const s = useSchakelingRun.getState();
+  if (!liveMotor?.neemOp) return;
+  if (!s.opneemt) {
+    liveMotor.neemOp();
+    zet({ opneemt: { van: s.gerekendTot || 0 } });
+    return;
+  }
+  const { van } = s.opneemt;
+  const motor = liveMotor;
+  const monsters = await motor.stopOpname();
+  const nu = useSchakelingRun.getState();
+  zet({ opneemt: null });
+  if (!monsters.length) return;
+  const titel = /** @type {any} */ (nu).opname?.titel || "Simulatie";
+  const luister = luisterNaam(nu);
+  const opmerking = [luister ? `Luister: ${luister.replace(/^v\((.*)\)$/, "$1").toUpperCase()}` : "", nu.invoer?.knoop ? `Toon op ${nu.invoer.knoop}: ${nu.invoer.vorm === "ruis" ? "ruis" : `${nu.invoer.vorm} ${Math.round(nu.invoer.f)} Hz`}` : "", bedieningenTekst(nu.stimuli || [], van)].filter(Boolean).join(". ");
+  const wav = maakWav(monsters, motor.fs, { naam: titel, opmerking });
+  const d = new Date();
+  const twee = (/** @type {number} */ x) => String(x).padStart(2, "0");
+  const stempel = `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())} ${twee(d.getHours())}.${twee(d.getMinutes())}.${twee(d.getSeconds())}`;
+  const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${titel.replace(/[\\/:*?"<>|]/g, "-")} (opname ${stempel}).wav`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** Met geluid: speelt het afspelen eerst de geschiedenis af tot het heden van de motor? */
 let inHalen = false;
@@ -318,7 +369,8 @@ function hangAan(nieuw, nietGeconvergeerd) {
 /** De live motor in de pagina `punten` rasterpunten verder laten rekenen. */
 function liveVerder(punten) {
   if (!liveMotor?.verder || punten < 1) return;
-  hangAan(liveMotor.verder(punten), liveMotor.teller().nietGeconvergeerd);
+  const extern = paginaRuis > 0 ? { VINVOER: Float64Array.from({ length: punten * liveMotor.perPunt }, () => (Math.random() * 2 - 1) * paginaRuis) } : undefined;
+  hangAan(liveMotor.verder(punten, extern ? { extern } : undefined), liveMotor.teller().nietGeconvergeerd);
 }
 
 /**
@@ -358,7 +410,9 @@ export function pasInvoerToe() {
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
   const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
   try {
-    liveMotor.wissel(n.tekst);
+    // Glijdend, net als een potmeter: een andere toonhoogte (of een midi-toets) geeft geen tik.
+    liveMotor.wissel(n.tekst, { glijden: GLIJDEN });
+    zetRuis();
     // Ook de opname in: wie de run narekent of bewaart, heeft de netlijst met de nieuwe toon nodig.
     const t0 = s.uitkomst ? s.uitkomst.tijd[s.uitkomst.tijd.length - 1] : 0;
     const opname = /** @type {any} */ (s).opname;
@@ -755,7 +809,7 @@ function useKnoopNaam() {
   }, [elements, knoopVan]);
 }
 
-const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
+const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"], ["ruis", "ruis"]];
 
 /**
  * Invoer en geluid: een toon op een knoop zetten en naar een knoop luisteren. De knopen kies je
@@ -763,7 +817,7 @@ const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
  * bij Live.
  */
 function GeluidBlok() {
-  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status })));
+  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status, opneemt: !!s.opneemt, opnameDuur: s.opneemt ? Math.floor((s.gerekendTot || 0) - s.opneemt.van) : 0 })));
   const knopen = run.meters.filter((m) => m.knoop !== "0");
   const knoopNaam = useKnoopNaam();
   const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
@@ -785,10 +839,34 @@ function GeluidBlok() {
     return () => cancelAnimationFrame(frame);
   }, [run.klinkt]);
   const zetInvoer = (deel) => {
-    const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...run.invoer, ...deel };
+    // Uit de store, niet uit `run`: de midi roept dit aan vanuit een oudere weergave.
+    const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...useSchakelingRun.getState().invoer, ...deel };
     zet({ invoer: nu.knoop ? nu : null });
     pasInvoerToe();
   };
+  // Een midi-keyboard zet de toonhoogte; zonder ingedrukte toets is de toon stil (ampl 0).
+  const [midi, zetMidi] = useState(false);
+  const [midiMelding, zetMidiMelding] = useState("");
+  const [noot, zetNoot] = useState(/** @type {number|null} */ (null));
+  useEffect(() => {
+    if (!midi) return undefined;
+    let stop = () => {};
+    let weg = false;
+    zetInvoer({ ampl: 0 });
+    luisterMidi(
+      (n) => {
+        zetNoot(n);
+        zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
+      },
+      zetMidiMelding
+    ).then((s) => (weg ? s() : (stop = s)));
+    return () => {
+      weg = true;
+      stop();
+      zetNoot(null);
+      if (useSchakelingRun.getState().invoer) zetInvoer({ ampl: 1 });
+    };
+  }, [midi]);
   const kleurVan = (m) => <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: m.kleur }} />;
   return (
     <div data-testid="simulatie-schakeling-geluid">
@@ -815,9 +893,22 @@ function GeluidBlok() {
               </option>
             ))}
           </select>
-          <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
-          <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{run.invoer.f} Hz</span>
+          {run.invoer.vorm === "ruis" ? (
+            <span style={{ ...zacht, flex: 1 }}>{run.motor === "live" ? "witte ruis, ±1 V" : "witte ruis (ngspice: TRNOISE)"}</span>
+          ) : (
+            <>
+              <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
+              <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{midi && noot != null ? nootNaam(noot) : `${Math.round(run.invoer.f)} Hz`}</span>
+            </>
+          )}
         </div>
+      )}
+      {run.invoer && run.motor === "live" && (
+        <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="Een midi-keyboard zet de toonhoogte van de toon; zonder ingedrukte toets is hij stil. Eén stem: de laatste toets klinkt.">
+          <input type="checkbox" data-testid="simulatie-midi" checked={midi} onChange={(e) => zetMidi(e.target.checked)} />
+          Midi-keyboard
+          {midi && <span data-testid="simulatie-midi-melding" style={{ ...zacht, marginLeft: 4 }}>{midiMelding}</span>}
+        </label>
       )}
       {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
       {run.motor === "live" && (
@@ -867,6 +958,18 @@ function GeluidBlok() {
               <div style={{ height: 4, background: "var(--s-border, #e2e8f0)", borderRadius: 2, overflow: "hidden" }} title="Het niveau naar de geluidsuitgang">
                 <div ref={balk} data-testid="simulatie-niveau" data-niveau="0" style={{ height: "100%", width: "0%", background: "#22d3ee" }} />
               </div>
+              {run.klinkt && (
+                <button
+                  type="button"
+                  data-testid="simulatie-neem-op"
+                  data-opneemt={run.opneemt ? "ja" : "nee"}
+                  onClick={() => neemOp()}
+                  title="Neem op wat je hoort (de knoop bij Luister, los van het volume) en bewaar het als wav; de bedieningen staan in het bestand"
+                  style={{ ...veld, marginTop: 6, width: "100%", cursor: "pointer", color: run.opneemt ? "#ef4444" : undefined }}
+                >
+                  {run.opneemt ? `■ Stop en bewaar (${run.opnameDuur} s)` : "● Neem op"}
+                </button>
+              )}
             </>
           )}
         </>
