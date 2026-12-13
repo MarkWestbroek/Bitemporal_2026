@@ -180,7 +180,9 @@ test("live: het Sallen-Key-filter, 12 dB per octaaf met een resonantiepiek, zoal
   const n0 = simulatieNetlijst(v.elements, { duur: 1 });
   assert.deepEqual(n0.overgeslagen, []);
   const IN = n0.knoopVan["vb:sallen-key:IN.1"], UIT = n0.knoopVan["vb:sallen-key:UIT.1"];
-  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P3" ? 1 : 0.5 }]));
+  // P1 is één dubbele potmeter: één bediening voor beide weerstanden.
+  assert.deepEqual(n0.bedienbaar.map((b) => b.naam), ["P1", "P2"]);
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P2" ? 1 : 0.5 }]));
   const t = simulatieNetlijst(v.elements, { duur: 1, stand }).tekst;
   const db = (f) => {
     const live = maakLive(metInvoer(t, { knoop: IN, vorm: "sinus", f, ampl: 1 }), { knopen: [UIT], stap: 1 / 48000 });
@@ -192,4 +194,69 @@ test("live: het Sallen-Key-filter, 12 dB per octaaf met een resonantiepiek, zoal
   assert.ok(Math.abs(db(1600) + 20.3) < 0.5);
   // Twee polen: boven de afsnijfrequentie zakt hij 12 dB per octaaf.
   assert.ok(Math.abs(db(1600) - db(3200) - 12) < 1);
+});
+
+test("live: de oscillator geeft een driehoek op de toon van de formule", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "oscillator");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  for (const [pos, rint] of [[0.5, 22e3 + 110e3], [1, 22e3]]) {
+    const t = simulatieNetlijst(v.elements, { duur: 1, stand: Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos }])) }).tekst;
+    const live = maakLive(t, { knopen: ["DRIEHOEK", "BLOK"], stap: 1 / 48000 });
+    const u = live.verder(48000);
+    const b = u["v(blok)"].slice(24000), d = u["v(driehoek)"].slice(24000);
+    const op = [];
+    for (let k = 1; k < b.length; k++) if (b[k - 1] < 0 && b[k] >= 0) op.push(k);
+    const f = 48000 / ((op[op.length - 1] - op[0]) / (op.length - 1));
+    // f = R3 / (4 R2 Rint C1) = 20k / (4 * 10k * Rint * 22n); het blok haalt niet helemaal +15 V
+    // (de pull-up R4 wordt belast), dus een paar procent marge.
+    const verwacht = 20e3 / (4 * 10e3 * rint * 22e-9);
+    assert.ok(Math.abs(f / verwacht - 1) < 0.08, `P1 ${pos}: ${f} Hz, formule ${verwacht}`);
+    assert.ok(Math.max(...d) < 9 && Math.min(...d) > -7, `driehoek ${Math.min(...d)} tot ${Math.max(...d)}`);
+  }
+});
+
+test("live: de VCA is dicht tot je drukt, gaat open en sterft na loslaten uit", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "vca");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:vca:IN.1"], UIT = n0.knoopVan["vb:vca:UIT.1"];
+  const s1 = n0.bedienbaar.find((b) => b.naam === "S1"), p1 = n0.bedienbaar.find((b) => b.naam === "P1");
+  const tekst = (dicht) => metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand: { [s1.id]: { dicht }, [p1.id]: { pos: 0.8 } } }).tekst, { knoop: IN, vorm: "sinus", f: 440, ampl: 1 });
+  const naam = `v(${UIT.toLowerCase()})`;
+  const top = (y) => Math.max(...y.map(Math.abs));
+  const live = maakLive(tekst(false), { knopen: [UIT], stap: 1 / 48000 });
+  assert.ok(top(live.verder(4800)[naam]) < 1e-3, "zonder drukken is het stil");
+  live.wissel(tekst(true));
+  const aan = top(live.verder(14400)[naam].slice(9600));
+  assert.ok(aan > 0.5, `ingedrukt: ${aan} V`);
+  live.wissel(tekst(false));
+  const na = live.verder(96000)[naam];
+  assert.ok(top(na.slice(21600, 26400)) < aan && top(na.slice(86400)) < 0.01, "na loslaten sterft hij uit");
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});
+
+test("live: de phaser zwaait met de LFO, en het verschoven signaal dooft deels uit", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "phaser");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:phaser:IN.1"], UIT = n0.knoopVan["vb:phaser:UIT.1"];
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: 0.5 }]));
+  const t = metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand }).tekst, { knoop: IN, vorm: "zaagtand", f: 110, ampl: 1 });
+  const live = maakLive(t, { knopen: [UIT, "LFO", "VC"], stap: 1 / 48000 });
+  const u = live.verder(3 * 48000);
+  const lfo = u["v(lfo)"], vc = u["v(vc)"];
+  // De LFO: P1 in het midden, Rint = 22k + 500k en 1µ: ongeveer 1 Hz.
+  const op = [];
+  for (let i = 1; i < lfo.length; i++) if (lfo[i - 1] < 0 && lfo[i] >= 0) op.push(i);
+  const periode = (op[op.length - 1] - op[0]) / (op.length - 1) / 48000;
+  assert.ok(Math.abs(periode - 1.0) < 0.1, `LFO-periode ${periode} s`);
+  // De stuurspanning zwaait mee (A6 keert om): de IABC-stroom loopt van ongeveer 60 tot 200 µA.
+  let lo = Infinity, hi = -Infinity;
+  for (const x of vc.slice(48000)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  assert.ok(lo < -6 && hi > 5, `VC ${lo} tot ${hi}`);
+  // De menging: droog plus allpass, dus nooit meer dan het droge signaal.
+  let top = 0;
+  for (const x of u[`v(${UIT.toLowerCase()})`].slice(48000)) top = Math.max(top, Math.abs(x));
+  assert.ok(top > 0.3 && top < 1.5, `uitgang ${top} V`);
 });
