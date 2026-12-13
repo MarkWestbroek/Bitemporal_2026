@@ -51,3 +51,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   simulatie te bespelen: S1 in de voeding, P1 en P2 (100k met een vaste 4k7) stellen elk een
   halve periode in, 22µ maakt hem langzamer (een ronde van 1,4 s met de potmeters in het
   midden). Het project telt nu 21 diagrammen.
+- **13-12-2026 — spanningsgestuurd filter met de SSI2140.** Het voorbeeld *Spanningsgestuurd
+  filter met de SSI2140* (id `vcf-ssi2140`) is met `voorbeeld-naar-server.mjs` toegevoegd onder
+  *3 Opampschakelingen*, in een eigen map: 206 elementen en één diagram (sessie SIMSCH, op
+  verzoek van Mark). Vier polen met resonantie zoals stem 1 van de VCF8-kern van MusicBrain;
+  P1 afsnijfrequentie, P2 resonantie. De SSI2140 heeft een onderdeeldefinitie met het
+  gedragsmodel uit de datasheet. Het project telt nu 22 diagrammen en 1105 elementen.
