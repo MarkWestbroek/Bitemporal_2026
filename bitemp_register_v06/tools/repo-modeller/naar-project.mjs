@@ -131,7 +131,7 @@ export function bijwerkOperaties(deel, server, mapNaam, oud = null) {
       if (!oud) { zetDia[id] = d; telling.nieuweDiagrammen++; plaatsing[`${pid}::${id}`] = opId.get(deel.plaatsing[`${pid}::${id}`]) || wortel.id; continue; }
       const lijnen = { ...(oud.lijnen || {}) };
       let n = 0;
-      for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[lid]) { lijnen[lid] = l; n++; }
+      for (const [lid, l] of Object.entries(d.lijnen || {})) if (!lijnen[lid] && (sm.elements[lid] || zetEl[lid])) { lijnen[lid] = l; n++; }
       const op = new Set((oud.nodes || []).map((x) => x.elementId));
       const erbij = (d.nodes || []).filter((x) => !op.has(x.elementId));
       // Nieuwe opstelling alleen als de server nog de oude run toont (niemand heeft geschoven).
