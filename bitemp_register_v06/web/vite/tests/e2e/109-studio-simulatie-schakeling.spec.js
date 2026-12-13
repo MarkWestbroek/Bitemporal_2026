@@ -394,6 +394,9 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await schema.locator('[data-prik="vb:rc-filter:R1.2:d"]').click({ force: true });
   await expect(schema.locator("[data-meter]")).toHaveCount(2);
   expect(await niveau(), "zonder toon is het stil").toBeLessThan(0.005);
+  // De plekken heten naar wat eraan zit, niet naar de knoop in de netlijst.
+  await expect(page.getByTestId("simulatie-invoer-knoop").locator("option")).toHaveText(["geen", "IN.1 · R1.1", "C1.1 · R1.2 · UIT.1"]);
+  await expect(page.getByTestId("simulatie-schakeling-meters")).toContainText("IN.1 · R1.1");
   await page.getByTestId("simulatie-invoer-knoop").selectOption({ index: 1 });
   await expect(page.getByTestId("simulatie-invoer-vorm")).toHaveValue("zaagtand");
   await page.getByTestId("simulatie-luister-knoop").selectOption({ index: 1 });
@@ -413,6 +416,11 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect.poll(nu, { timeout: 15_000 }).toBeGreaterThan(stil + 0.3);
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
   console.log("[geluid]", await status.textContent(), "niveau", await niveau());
+  // Een meter weghalen: het kruisje bij de meter op het schema, of dat in de inspector.
+  await schema.locator("[data-meter-weg]").first().click();
+  await expect(schema.locator("[data-meter]")).toHaveCount(1);
+  await page.getByTestId("simulatie-schakeling-meters").getByRole("button", { name: "Meter weghalen" }).click();
+  await expect(schema.locator("[data-meter]")).toHaveCount(0);
 });
 
 test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {

@@ -616,6 +616,36 @@ function DuurVeld() {
   );
 }
 
+/**
+ * Een knoop bij een naam die je op het schema terugvindt: de naam van het net als het er een
+ * heeft (een voeding), anders de pootjes die eraan zitten ("R1.2 · C1.1"). De naam uit de
+ * netlijst (N13) zegt de gebruiker niets.
+ * @returns {(knoop: string) => string}
+ */
+function useKnoopNaam() {
+  const { elements } = useSchakeling();
+  const knoopVan = useSchakelingRun((s) => s.knoopVan);
+  return useMemo(() => {
+    /** @type {Record<string, {net: string, pootjes: string[]}>} */
+    const per = {};
+    for (const [id, knoop] of Object.entries(knoopVan)) {
+      const e = elements[id];
+      if (!e) continue; // de draad aan een pootje (`…:d`) is geen element
+      const k = (per[knoop] ||= { net: "", pootjes: [] });
+      if (e.elementType === "net") k.net ||= e.naam || "";
+      else if (e.elementType === "pootje") k.pootjes.push(`${elements[e.data?.randVan]?.naam || "?"}.${e.naam || e.data?.nummer || "?"}`);
+    }
+    return (knoop) => {
+      if (knoop === "0") return "aarde";
+      const k = per[knoop];
+      if (!k) return knoop;
+      if (k.net) return k.net;
+      const p = [...new Set(k.pootjes)].sort((a, b) => a.localeCompare(b, "nl", { numeric: true }));
+      return p.length ? `${p.slice(0, 3).join(" · ")}${p.length > 3 ? " …" : ""}` : knoop;
+    };
+  }, [elements, knoopVan]);
+}
+
 const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
 
 /**
@@ -626,6 +656,7 @@ const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
 function GeluidBlok() {
   const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status })));
   const knopen = run.meters.filter((m) => m.knoop !== "0");
+  const knoopNaam = useKnoopNaam();
   const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
   // De worklet volgt de keuze (ook als de eerste meter wisselt).
   useEffect(() => {
@@ -653,14 +684,14 @@ function GeluidBlok() {
   return (
     <div data-testid="simulatie-schakeling-geluid">
       <p style={kop}>Invoer en geluid</p>
-      {knopen.length === 0 && <p style={{ ...zacht, margin: "0 0 4px" }}>Prik een meter op het schema: op die knoop kun je een toon zetten of ernaar luisteren.</p>}
+      <p style={{ ...zacht, margin: "0 0 4px" }}>{knopen.length === 0 ? "Prik een meter op het schema (klik op een draad): op die plek kun je een toon zetten of ernaar luisteren." : "De plekken zijn je meters op het schema; de kleur is die van de meter."}</p>
       <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
         <span style={{ minWidth: 52 }}>Toon op</span>
         <select data-testid="simulatie-invoer-knoop" style={{ ...veld, flex: 1 }} value={run.invoer?.knoop || ""} onChange={(e) => zetInvoer({ knoop: e.target.value })}>
           <option value="">geen</option>
           {knopen.map((m) => (
             <option key={m.knoop} value={m.knoop}>
-              meter op {m.knoop}
+              {knoopNaam(m.knoop)}
             </option>
           ))}
         </select>
@@ -690,11 +721,12 @@ function GeluidBlok() {
             <>
               <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
                 <span style={{ minWidth: 52 }}>Luister</span>
+                {kleurVan(knopen.find((m) => m.knoop === luister) || { kleur: "transparent" })}
                 <select data-testid="simulatie-luister-knoop" style={{ ...veld, flex: 1 }} value={luister} onChange={(e) => zet({ luister: e.target.value })}>
                   {knopen.length === 0 && <option value="">(geen meter)</option>}
                   {knopen.map((m) => (
                     <option key={m.knoop} value={m.knoop}>
-                      meter op {m.knoop}
+                      {knoopNaam(m.knoop)}
                     </option>
                   ))}
                 </select>
@@ -943,7 +975,7 @@ function SchemaMetLicht({ diagramId }) {
         const o = omvangVan(g);
         [x, y] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
       } else continue;
-      lijst.push({ sleutel: `meter:${m.knoop}`, wat: "meter", knoop: m.knoop, x, y, weergave: { ...standaardMeter(), stijl: m.stijl ?? "digitaal", kleur: m.kleur } });
+      lijst.push({ sleutel: `meter:${m.knoop}`, wat: "meter", knoop: m.knoop, plek: m.plek, x, y, weergave: { ...standaardMeter(), stijl: m.stijl ?? "digitaal", kleur: m.kleur } });
     }
     setLaag(l);
     setPlekken(lijst);
@@ -1011,6 +1043,12 @@ function SchemaWeergaven({ plekken }) {
       <g key={p.sleutel} data-meter={p.knoop} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${M})`}>
         {/* De stip ligt op de draad: een klik daar haalt de meter weg (de prikplek eronder). */}
         <circle cx={0} cy={0} r={4 / M} fill={p.weergave.kleur} stroke="#fff" strokeWidth={1 / M} pointerEvents="none" />
+        {/* Het kruisje boven de stip haalt de meter weg. */}
+        <g data-meter-weg={p.knoop} style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); prik(p.plek); }}>
+          <title>Meter weghalen</title>
+          <circle cx={0} cy={-3.2} r={1.3} fill="var(--s-bg, #fff)" stroke="var(--s-fg-muted, #64748b)" strokeWidth={0.2} />
+          <path d="M -0.6 -3.8 L 0.6 -2.6 M 0.6 -3.8 L -0.6 -2.6" stroke="var(--s-fg, #1f2937)" strokeWidth={0.3} strokeLinecap="round" />
+        </g>
         {/* Een klik op de meter zelf wisselt tussen digitaal en analoog. */}
         <g style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); zetMeterStijl(p.knoop, analoog ? "digitaal" : "analoog"); }}>
           <title>{`Klik: ${analoog ? "digitaal" : "analoog"}`}</title>
@@ -1224,6 +1262,7 @@ function WeergaveKeuze() {
 export function Inspector() {
   const run = useSchakelingRun();
   const { elements } = useSchakeling();
+  const knoopNaam = useKnoopNaam();
   if (!run.uitkomst) return <p style={{ ...zacht, padding: 10 }}>Na het simuleren staan hier de leds en de spanningen op het gekozen tijdstip.</p>;
   const i = indexOpTijd(run.uitkomst.tijd, run.t);
   const spanningen = Object.entries(run.uitkomst.vectoren).filter(([naam]) => /^v\(/.test(naam));
@@ -1263,13 +1302,13 @@ export function Inspector() {
           run.meters.map((m) => (
             <p key={m.knoop} style={{ fontSize: 12, margin: "0 0 2px", display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
               <span style={{ width: 10, height: 10, borderRadius: 5, background: m.kleur }} />
-              <span style={{ flex: 1 }}>{m.knoop === "0" ? "aarde" : m.knoop}</span>
+              <span style={{ flex: 1 }} title={`Knoop ${m.knoop} in de netlijst`}>{knoopNaam(m.knoop)}</span>
               <span>{(spanningVan(run.uitkomst, m.knoop)?.[i] ?? 0).toFixed(2)} V</span>
               <select data-testid={`simulatie-meterstijl-${m.knoop}`} title="Hoe de meter op het schema staat" style={{ ...veld, padding: "0 2px" }} value={m.stijl ?? "digitaal"} onChange={(e) => zetMeterStijl(m.knoop, /** @type {any} */ (e.target.value))}>
                 <option value="digitaal">digitaal</option>
                 <option value="analoog">analoog</option>
               </select>
-              <button type="button" title="Meter weghalen" onClick={() => prik(m.plek)} style={{ border: "none", background: "none", cursor: "pointer", color: "var(--s-fg-muted, #64748b)", padding: 0 }}>
+              <button type="button" data-testid={`simulatie-meter-weg-${m.knoop}`} title="Meter weghalen" aria-label="Meter weghalen" onClick={() => prik(m.plek)} style={{ border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 4, background: "none", cursor: "pointer", color: "var(--s-fg, #1f2937)", padding: "0 5px", lineHeight: "16px" }}>
                 ×
               </button>
             </p>
