@@ -498,8 +498,8 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   const meterM = await schema.locator("[data-meter]").first().boundingBox();
   const eerste = await schema.locator("[data-meter]").first().getAttribute("data-meter");
   await page.getByTestId(`simulatie-metermaat-${eerste}`).selectOption("L");
-  const meterL = await schema.locator(`[data-meter="${eerste}"]`).boundingBox();
-  expect(meterL.width).toBeGreaterThan(meterM.width * 1.3);
+  // Wachten tot de nieuwe maat getekend is: direct na de keuze kan de oude nog staan.
+  await expect.poll(async () => (await schema.locator(`[data-meter="${eerste}"]`).boundingBox()).width, { timeout: 5000 }).toBeGreaterThan(meterM.width * 1.3);
   // Een meter weghalen: het kruisje bij de meter op het schema, of dat in de inspector.
   await schema.locator("[data-meter-weg]").first().click();
   await expect(schema.locator("[data-meter]")).toHaveCount(1);

@@ -118,6 +118,26 @@ export const SYMBOLEN = {
     ],
     pennen: [["A", "1", -2, 0, 1, 0, 1.2], ["K", "2", 2, 0, -1, 0, 1.2]],
   },
+  // N-kanaal-JFET: het kanaal als dikke streep, drain boven, source onder, de gate met een pijl
+  // naar binnen. De pootjes heten D, G en S (zo vindt de vertaler ze bij een NJFET-definitie).
+  njfet: {
+    type: "transistor",
+    vormen: [
+      cirkel(0.4, 0, 1.7, "vlak"),
+      lijn([0.3, -1.1], [0.3, 1.1]),
+      lijn([0.3, -0.8], [1, -0.8]),
+      lijn([1, -0.8], [1, -1.6]),
+      lijn([0.3, 0.8], [1, 0.8]),
+      lijn([1, 0.8], [1, 1.6]),
+      lijn([-1.3, 0.8], [0.3, 0.8]),
+      vlak("rand", [0.3, 0.8], [-0.3, 0.5], [-0.3, 1.1]),
+    ],
+    pennen: [
+      ["G", "2", -3, 0.8, 1, 0, 1.7],
+      ["D", "1", 1, -3, 0, 1, 1.4],
+      ["S", "3", 1, 3, 0, -1, 1.4],
+    ],
+  },
   npn: transistor(false),
   pnp: transistor(true),
   opamp: {
@@ -281,6 +301,15 @@ SYMBOLEN.lm311 = icSymbool("ic", {
   boven: [["V+", "8"]],
   onder: [["GND", "1"], ["V-", "4"]],
   breedte: 6,
+});
+
+// De decadeteller CD4017 (DIP-16): het profiel kent zijn gedrag (chipmodellen.js, Schakeling 1.36.0).
+SYMBOLEN.cd4017 = icSymbool("ic", {
+  links: [["CLK", "14"], ["CKEN", "13"], ["RST", "15"]],
+  rechts: [["Q0", "3"], ["Q1", "2"], ["Q2", "4"], ["Q3", "7"], ["Q4", "10"], ["Q5", "1"], ["Q6", "5"], ["Q7", "6"], ["Q8", "9"], ["Q9", "11"], ["CO", "12"]],
+  boven: [["VDD", "16"]],
+  onder: [["VSS", "8"]],
+  breedte: 8,
 });
 
 SYMBOLEN.attiny85 = icSymbool("ic", {
