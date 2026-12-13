@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { maakLive, liveOpzet } from "./live.js";
-import { metInvoer, invoerRegel } from "./liveGeluid.js";
+import { metInvoer, invoerRegel, PROCESSOR } from "./liveGeluid.js";
+import { schrijfJs, leidAf } from "./toestandsmodel/index.js";
 import { simulatieNetlijst } from "./transient.js";
 import { VOORBEELDEN } from "../voorbeelden/schakelingen.js";
 
@@ -301,6 +302,59 @@ test("live: phaser met JFET's tikt niet als je aan P2 draait", () => {
   const bij = [];
   for (const p of [0.48, 0.46, 0.44, 0.42]) { bij.push(o.length); live.wissel(tekst(p)); o.push(...live.verder(2400)[naam]); }
   for (const w of bij) for (let i = w - 1; i < w + 3; i++) assert.ok(kromming(i) < 2 * gewoon, `bij ${w}: ${kromming(i)} tegen ${gewoon}`);
+});
+
+test("live: een potmeter glijdt (overvloeien in 8 ms); ook de oude phaser met JFET's tikt dan niet", () => {
+  // De phaser zoals hij was vóór C61 (13-12): VG springt mee met P2, en dicht bij de afknijpspanning
+  // tikt dat. Direct omzetten tikt (3 tot 7 × de gewone kromming); met glijden blijft het glad.
+  const v = structuredClone(VOORBEELDEN.find((x) => x.id === "phaser-jfet"));
+  v.elements["vb:phaser-jfet:C61"].data.waarde = "1p";
+  v.elements["vb:phaser-jfet:R62"].data.waarde = "47k";
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  const IN = n0.knoopVan["vb:phaser-jfet:IN.1"], UIT = n0.knoopVan["vb:phaser-jfet:UIT.1"];
+  const id = (n) => n0.bedienbaar.find((b) => b.naam === n).id;
+  const tekst = (p2) => metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand: { [id("P1")]: { pos: 0.5 }, [id("P2")]: { pos: p2 } } }).tekst, { knoop: IN, vorm: "sinus", f: 1000, ampl: 1 });
+  const naam = `v(${UIT.toLowerCase()})`;
+  const proef = (glijden) => {
+    const live = maakLive(tekst(0.5), { knopen: [UIT], stap: 1 / 48000 });
+    const o = [...live.verder(24000)[naam]];
+    const kromming = (i) => Math.abs(o[i + 1] - 2 * o[i] + o[i - 1]);
+    let gewoon = 0;
+    for (let i = 12000; i < 23999; i++) gewoon = Math.max(gewoon, kromming(i));
+    let ergst = 0;
+    for (const p of [0.48, 0.46, 0.44, 0.42]) {
+      const w = o.length;
+      live.wissel(tekst(p), { glijden });
+      o.push(...live.verder(2400)[naam]);
+      for (let i = w; i < w + 2399; i++) ergst = Math.max(ergst, kromming(i) / gewoon);
+    }
+    return ergst;
+  };
+  const direct = proef(0), glad = proef(0.008);
+  assert.ok(direct > 3, `direct: ${direct}`);
+  assert.ok(glad < 1.5, `met glijden: ${glad}`);
+});
+
+test("live, in de worklet: de processor (met de menger als tekst) rekent, wisselt en glijdt", () => {
+  /** @type {any} */ let Klasse = null;
+  class Basis { constructor() { this.port = { onmessage: null, postMessage: (m) => berichten.push(m) }; } }
+  const berichten = [];
+  new Function("AudioWorkletProcessor", "registerProcessor", PROCESSOR)(Basis, (_n, K) => { Klasse = K; });
+  const rc = (r) => `* rc\nV1 IN 0 SIN(0 1 1000)\nR1 IN UIT ${r}\nC1 UIT 0 100n\n.end\n`;
+  const bron = (r) => schrijfJs(leidAf(rc(r), { fs: 48000, uitgangen: ["UIT"] }));
+  const p = new Klasse({ processorOptions: { perPunt: 64, luister: 0, schaal: 1 } });
+  p.port.onmessage({ data: { soort: "kern", bron: bron("1k") } });
+  p.port.onmessage({ data: { soort: "loop", aan: true } });
+  const uit = [[new Float32Array(128)]];
+  const y = [];
+  for (let b = 0; b < 20; b++) { p.process([], uit); y.push(...uit[0][0]); }
+  p.port.onmessage({ data: { soort: "kern", bron: bron("2k"), glijden: 384 } });
+  assert.equal(p.menger.lagen.length, 2);
+  for (let b = 0; b < 10; b++) { p.process([], uit); y.push(...uit[0][0]); }
+  assert.equal(p.menger.lagen.length, 1, "na het glijden blijft één kern over");
+  assert.ok(y.every((w) => Number.isFinite(w)) && Math.max(...y.map(Math.abs)) > 0.3);
+  assert.ok(berichten.some((m) => m.soort === "punten"));
+  assert.ok(!berichten.some((m) => m.soort === "fout"), JSON.stringify(berichten.find((m) => m.soort === "fout")));
 });
 
 test("live: de sequencer telt vier stappen, elk met een eigen toon", () => {

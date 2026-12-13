@@ -10,6 +10,7 @@
  * zodat de weergaven niet weten welke motor er rekent.
  */
 import { leidAf, maakKern } from "./toestandsmodel/index.js";
+import { Menger } from "./toestandsmodel/menger.js";
 
 /** De frequentie waar de kern op mikt (Hz); de echte is een geheel aantal monsters per rasterpunt. */
 export const LIVE_FS = 48000;
@@ -55,9 +56,11 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
  * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number) => Record<string, number[]>,
- *   wissel: (netlijst: string) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number}}}
+ *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden; `wissel`
- *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon); `werkpunt`
+ *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon); met
+ *   `glijden` (seconden, bv. 0.008 bij een potmeter) vloeit de uitgang in die tijd van de oude naar
+ *   de nieuwe stand, anders springt hij meteen om (een schakelaar); `werkpunt`
  *   zegt of de run in het werkpunt begon (anders vanaf nul).
  *   Gooit `NietAfleidbaar` (uit het toestandsmodel) als de schakeling buiten de woordenschat valt.
  */
@@ -66,12 +69,13 @@ export function maakLive(netlijst, opties) {
   const { perPunt, namen } = opzet;
   // Het scherm krijgt per rasterpunt één monster: daar hoeft het filter van het overbemonsteren niet voor.
   const bouw = (tekst) => { const k = maakKern(opzet.model(tekst), opzet.kernOpties); k.filterAlleen([]); return k; };
-  let kern = bouw(netlijst);
+  const eerste = bouw(netlijst);
   // Beginnen in het werkpunt, zoals ngspice; lukt dat niet, dan begint de schakeling vanaf nul.
-  const werkpunt = kern.werkpunt();
+  const werkpunt = eerste.werkpunt();
+  // De menger laat een potmeter glijden: oude en nieuwe kern rekenen even naast elkaar (menger.js).
+  const menger = new Menger(eerste);
+  menger.filterAlleen([]);
   const rijen = namen.map(() => new Float64Array(perPunt));
-  // Tellers van eerdere kernen (na een wissel begint de teller van de nieuwe kern op nul).
-  const eerder = { stappen: 0, nietGeconvergeerd: 0 };
   return {
     fs: opzet.fs,
     overbemonster: opzet.overbemonster,
@@ -82,20 +86,15 @@ export function maakLive(netlijst, opties) {
       /** @type {Record<string, number[]>} */
       const uit = Object.fromEntries(namen.map((n) => [n, []]));
       for (let p = 0; p < punten; p++) {
-        kern.blok(perPunt, rijen);
+        menger.blok(perPunt, rijen);
         for (let k = 0; k < namen.length; k++) uit[namen[k]].push(rijen[k][perPunt - 1]);
       }
       return uit;
     },
-    wissel(tekst) {
-      const nieuw = bouw(tekst);
-      const opNul = nieuw.neemOver(kern.toestand());
-      eerder.stappen += kern.teller.stappen;
-      eerder.nietGeconvergeerd += kern.teller.nietGeconvergeerd;
-      kern = nieuw;
-      return opNul;
+    wissel(tekst, { glijden = 0 } = {}) {
+      return menger.glijd(bouw(tekst), Math.round(glijden * opzet.fs));
     },
-    toestand: () => kern.toestand(),
-    teller: () => ({ stappen: eerder.stappen + kern.teller.stappen, nietGeconvergeerd: eerder.nietGeconvergeerd + kern.teller.nietGeconvergeerd }),
+    toestand: () => menger.toestand(),
+    teller: () => { const t = menger.teller; return { stappen: t.stappen, nietGeconvergeerd: t.nietGeconvergeerd }; },
   };
 }

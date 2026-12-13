@@ -7,45 +7,48 @@
  *
  * De afleiding gebeurt in de pagina (daar hoort ook de foutmelding van een schema dat niet kan);
  * de worklet krijgt de kern als tekst (`schrijfJs`) en bouwt hem met `new Function`. Een nieuwe
- * stand is een nieuwe kern die de toestand van de oude overneemt (`neemOver`), in de worklet.
+ * stand is een nieuwe kern die de toestand van de oude overneemt (`neemOver`), in de worklet; bij
+ * een potmeter vloeien oude en nieuwe kern even in elkaar over (`Menger`, toestandsmodel/menger.js).
  *
  * Keten: kern → 20 Hz hoogdoorlaat (de gelijkspanning eraf) → volume → begrenzer → uitgang.
  */
 import { schrijfJs } from "./toestandsmodel/index.js";
 import { liveOpzet } from "./live.js";
+import { Menger } from "./toestandsmodel/menger.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
 
-// De processor, als tekst: een worklet-module laadt geen modules van de bundel.
-const PROCESSOR = `
+// De processor, als tekst: een worklet-module laadt geen modules van de bundel. De menger gaat
+// mee als tekst (een klasse-uitdrukking, dus ook goed als de bundel haar hernoemt).
+export const PROCESSOR = `
+const Menger = ${Menger.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
   constructor(opties) {
     super();
     const p = opties.processorOptions;
     this.per = p.perPunt; this.luister = p.luister; this.schaal = p.schaal;
-    this.kern = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
-    this.eerder = 0;
+    this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.soort === "kern") {
         try {
           const k = new Function(d.bron)();
           if (d.toestand) k.zetToestand(d.toestand);
-          else if (this.kern) { k.neemOver(this.kern.toestand()); this.eerder += this.kern.teller.nietGeconvergeerd; }
-          k.filterAlleen([this.luister]);
-          this.kern = k;
+          if (this.menger && !d.toestand) this.menger.glijd(k, d.glijden || 0);
+          else this.menger = new Menger(k);
+          this.menger.filterAlleen([this.luister]);
           this.rijen = Array.from({ length: k.y.length }, () => new Float64Array(128));
         } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
       } else if (d.soort === "loop") this.loopt = !!d.aan;
-      else if (d.soort === "luister") { this.luister = d.index; if (this.kern) this.kern.filterAlleen([d.index]); }
+      else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
     };
   }
   process(_in, uit) {
     const kanaal = uit[0][0], n = kanaal.length;
-    if (!this.kern || !this.loopt) return true;
+    if (!this.menger || !this.loopt) return true;
     if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
-    this.kern.blok(n, this.rijen);
+    this.menger.blok(n, this.rijen);
     const r = this.rijen[this.luister];
     if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
     for (let i = 0; i < n; i++) {
@@ -58,7 +61,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     }
     if (++this.blokken >= 4 && this.partij.length) {
       this.blokken = 0;
-      this.port.postMessage({ soort: "punten", punten: this.partij, nietGeconvergeerd: this.eerder + this.kern.teller.nietGeconvergeerd });
+      this.port.postMessage({ soort: "punten", punten: this.partij, nietGeconvergeerd: this.menger.teller.nietGeconvergeerd });
       this.partij = [];
     }
     return true;
@@ -121,9 +124,12 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     overbemonster: opzet.overbemonster,
     stap: opzet.stap,
     namen: opzet.namen,
-    /** Een netlijst met een andere stand: afleiden in de pagina, overnemen in de worklet. */
-    wissel(/** @type {string} */ tekst) {
-      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst), opzet.kernOpties) });
+    /**
+     * Een netlijst met een andere stand: afleiden in de pagina, overnemen in de worklet. `glijden`
+     * (seconden, bv. 0.008 bij een potmeter): zo lang vloeien oude en nieuwe stand in elkaar over.
+     */
+    wissel(/** @type {string} */ tekst, { glijden = 0 } = {}) {
+      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst), opzet.kernOpties), glijden: Math.round(glijden * opzet.fs) });
       return [];
     },
     /** De klok aan of uit (pauze): uit rekent de kern niet en is het stil. */

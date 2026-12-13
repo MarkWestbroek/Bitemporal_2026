@@ -210,6 +210,35 @@ stem 1, tegenover ngspice:
 Een blok van 128 monsters van stem 1 kost in Chromium (Worker) 90 µs op 1× en 330 µs op 4×
 (mediaan; p99 145 en 600 µs) van de 2667 µs.
 
+## Glijden: een potmeter zonder tik (`menger.js`)
+
+Een potmeter verdraaien is een nieuwe afleiding: andere getallen in de matrices. Rekent de nieuwe
+kern meteen alleen verder, dan verspringt een stuurspanning in één monster, en dicht bij een knik
+(Vto van een JFET) is dat hoorbaar ("zipper"). Opnieuw afleiden per tussenstand kost 7–12 ms per keer.
+
+`Menger` laat daarom oude en nieuwe kern even naast elkaar rekenen: de nieuwe neemt de toestand
+over (`neemOver`), en elke uitgang (geluid, meters, oscilloscoop) vloeit lineair over. Een nieuwe
+stand tijdens het overvloeien vloeit over de lopende menging heen; na afloop blijft één kern over
+(hooguit vier tegelijk). `live.wissel(tekst, { glijden: 0.008 })` en dezelfde optie in
+`liveGeluid.js` (de worklet neemt de klasse als tekst over); zonder `glijden` springt de stand
+meteen om, zoals bij een schakelaar.
+
+Fysisch is het een benadering, maar gemeten (14-12-2026) gelijk aan een echte helling van de waarde
+(16 tussenstanden van 0,5 ms):
+
+| Proef | Kromming na een wissel (× de gewone toon) |
+|---|---|
+| phaser-jfet zonder C61, P2 in stappen van 0,02: direct | 3,5 – 7,3 |
+| idem, glijden 8 ms | 0,7 – 1,0 |
+| idem, echte helling | 0,7 – 1,0 |
+| Sallen-Key P2 0,9 → 0,98: direct | 9,3 – 12,9 |
+| idem, glijden 8 ms en echte helling | 1,1 – 1,7 (de toon zelf groeit met de resonantie) |
+
+Na het overvloeien wijkt de uitgang even veel af van de echte helling als na een directe sprong
+(Sallen-Key 0,5 → 1: 8,5 % van de top, bij zelfoscillatie vooral fase). Dat is geen tik maar een
+iets andere naslinger; een echte helling (afleiden per tussenstand) zou dat wegnemen, tegen
+afleidtijd. Niet nodig gebleken.
+
 ## Getoetst
 
 `node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/toestandsmodel.test.js`
