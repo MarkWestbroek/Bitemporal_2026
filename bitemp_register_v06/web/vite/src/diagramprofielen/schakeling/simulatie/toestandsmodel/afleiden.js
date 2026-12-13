@@ -71,7 +71,7 @@ export function losOp(A, RHS) {
  */
 export function leidAf(tekst, opties) {
   const gelezen = leesNetlijst(tekst);
-  const { R, C, V, E, B, richtlijnen, apparaten } = gelezen;
+  const { R, C, V, I, E, B, richtlijnen, apparaten } = gelezen;
   let SW = gelezen.SW;
   if (SW.length > MAX_SCHAKELAARS) {
     for (const e of SW) {
@@ -96,7 +96,7 @@ export function leidAf(tekst, opties) {
     if (!knopen.has(naam)) knopen.set(naam, knopen.size);
     return /** @type {number} */ (knopen.get(naam));
   };
-  for (const lijst of [R, C, V, SW]) for (const e of lijst) { kn(e.a); kn(e.b); }
+  for (const lijst of [R, C, V, I, SW]) for (const e of lijst) { kn(e.a); kn(e.b); }
   for (const e of E) { kn(e.a); kn(e.b); kn(e.c); kn(e.d); }
   /** @type {[string, string][]} */
   const stuur = [];
@@ -138,7 +138,8 @@ export function leidAf(tekst, opties) {
   // Elke tak brengt een onbekende stroom mee: een spanningsbron, een E, en een B met V=.
   const takken = [...V, ...E.filter((e) => !e.stroom), ...B.filter((e) => e.spanning)];
   const n = nk + takken.length;
-  const nu = V.length, nc = C.length, m = B.length, nw = stuur.length, nin = nu + nc;
+  // Ingangen: eerst de spanningsbronnen (elk een tak), dan de stroombronnen (een stroom op twee knopen).
+  const nV = V.length, nu = nV + I.length, nc = C.length, m = B.length, nw = stuur.length, nin = nu + nc;
 
   // rust: het werkpunt (gelijkstroom). Een condensator is dan open (1e15 Ω, zodat geen knoop zweeft)
   // en de toestanden doen niet mee: alleen de ingangen en de niet-lineaire stromen.
@@ -166,13 +167,17 @@ export function leidAf(tekst, opties) {
       const rij = nk + t, a = kn(e.a), b = kn(e.b);
       if (a >= 0) { A[a][rij] += 1; A[rij][a] += 1; }
       if (b >= 0) { A[b][rij] -= 1; A[rij][b] -= 1; }
-      if (t < nu) kolU[t][rij] = 1;                // Va − Vb = u
+      if (t < nV) kolU[t][rij] = 1;                // Va − Vb = u
       else if (/** @type {any} */ (e).spanning) { /* Va − Vb = f(w): de kolom staat bij de niet-lineaire bronnen */ }
       else {
         const c = kn(/** @type {any} */ (e).c), d = kn(/** @type {any} */ (e).d);
         if (c >= 0) A[rij][c] -= /** @type {any} */ (e).w;
         if (d >= 0) A[rij][d] += /** @type {any} */ (e).w;
       }
+    });
+    I.forEach((e, j) => {                          // stroombron a→b: verlaat a, komt binnen in b
+      if (kn(e.a) >= 0) kolU[nV + j][kn(e.a)] -= 1;
+      if (kn(e.b) >= 0) kolU[nV + j][kn(e.b)] += 1;
     });
     const kolH = (rust ? [] : C).map((e) => {                    // condensator: stroom uit a = (2C/T)·vC − h
       const k = new Float64Array(n);
@@ -229,7 +234,7 @@ export function leidAf(tekst, opties) {
     fs,
     inslingeren,
     telling: { knopen: nk, onbekenden: n },
-    ingangen: V.map((e) => ({ naam: e.naam, knoop: e.a, tegen: e.b, bron: e.bron })),
+    ingangen: [...V, ...I.map((e) => ({ ...e, stroom: true }))].map((e) => ({ naam: e.naam, knoop: e.a, tegen: e.b, bron: e.bron, ...(e.stroom ? { stroom: true } : {}) })),
     toestanden: C.map((e) => ({ naam: e.naam, regel: e.stijf ? "euler" : "trapezium", ha: ((e.stijf ? 1 : 4) * e.w) / T, hb: e.stijf ? 0 : -1 })),
     stuurspanningen: stuur,
     stromen,

@@ -1,7 +1,7 @@
 /**
  * Leest een SPICE-netlijst tot de onderdelen waar het toestandsmodel mee kan rekenen.
  *
- * Woordenschat: R, C, V (DC, SIN, PULSE, PWL), E, G, B met `I=` of `V=<uitdrukking>`, `.param`, S met een SW-model,
+ * Woordenschat: R, C, V en I (DC, SIN, PULSE, PWL), E, G, B met `I=` of `V=<uitdrukking>`, `.param`, S met een SW-model,
  * D, Q (NPN en PNP), J (NJF en PJF), M (NMOS en PMOS, level 1) en X. Een X wordt uitgeschreven uit zijn `.subckt` (genest mag); alleen de
  * opamp `TL07X` heeft een vaste lineaire vorm met een klem (zie hieronder). Alles wat hier niet
  * in past geeft een {@link NietAfleidbaar} met het onderdeel dat het tegenhoudt.
@@ -70,6 +70,7 @@ function leesBron(naam, tekst) {
  * @property {{naam: string, a: string, b: string, w: number}[]} R
  * @property {{naam: string, a: string, b: string, w: number, stijf: boolean}[]} C  stijf: de pool van een opamp (achterwaarts Euler)
  * @property {{naam: string, a: string, b: string, bron: any}[]} V
+ * @property {{naam: string, a: string, b: string, bron: any}[]} I  stroombron: de stroom van a door de bron naar b
  * @property {{naam: string, a: string, b: string, c: string, d: string, w: number, stroom: boolean}[]} E  E (spanning) en G (stroom van a naar b)
  * @property {{naam: string, a: string, b: string, u: string, spanning: boolean, params: Record<string, number>}[]} B
  *   niet-lineaire bron: de stroom van a door de bron naar b, of (spanning) de spanning V(a) − V(b); params: uit `.param`
@@ -84,7 +85,7 @@ function leesBron(naam, tekst) {
  */
 export function leesNetlijst(tekst) {
   /** @type {Onderdelen} */
-  const o = { R: [], C: [], V: [], E: [], B: [], SW: [], richtlijnen: {}, apparaten: new Map() };
+  const o = { R: [], C: [], V: [], I: [], E: [], B: [], SW: [], richtlijnen: {}, apparaten: new Map() };
   for (const m of tekst.matchAll(/^\*\s*@(\w+)\s+(\S+)/gm)) o.richtlijnen[m[1]] = m[2];
 
   // Regels: de titel eraf, vervolgregels (+) aan elkaar, commentaar weg.
@@ -152,7 +153,7 @@ export function leesNetlijst(tekst) {
     const k = naam[0].toUpperCase();
     if (k === "R") { eis(3); o.R.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]) }); o.apparaten.set(naam.toLowerCase(), { soort: "R", ...o.R[o.R.length - 1] }); }
     else if (k === "C") { eis(3); o.C.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]), stijf: false }); }
-    else if (k === "V") o.V.push({ naam, a: kn(d[0]), b: kn(d[1]), bron: leesBron(naam, d.slice(2).join(" ")) });
+    else if (k === "V" || k === "I") o[k].push({ naam, a: kn(d[0]), b: kn(d[1]), bron: leesBron(naam, d.slice(2).join(" ")) });
     else if (k === "E" || k === "G") { eis(5); o.E.push({ naam, a: kn(d[0]), b: kn(d[1]), c: kn(d[2]), d: kn(d[3]), w: getal(d[4]), stroom: k === "G" }); }
     else if (k === "S") {
       eis(5);
@@ -260,7 +261,7 @@ export function leesNetlijst(tekst) {
       const binnen = (knoop) => (knoop === "0" ? "0" : op.get(knoop) ?? `${naam}.${knoop}`);
       for (const rr of s.regels) kaart(rr, binnen, "." + naam, diepte + 1, { ...globaal, ...s.params });
     } else {
-      const wat = { L: "een spoel", I: "een stroombron" }[k] || `een onderdeel van soort ${k}`;
+      const wat = { L: "een spoel" }[k] || `een onderdeel van soort ${k}`;
       throw new NietAfleidbaar(naam, `${wat} kent het toestandsmodel nog niet`);
     }
   };
@@ -270,7 +271,7 @@ export function leesNetlijst(tekst) {
     // Zoals ngspice: een lek op elke knoop, zodat een open ingang niet zweeft. Ook op een knoop
     // die alleen een stuuringang is (de + van een opamp waar niets aan hangt).
     const knopen = new Set();
-    for (const lijst of [o.R, o.C, o.V, o.B, o.E, o.SW]) for (const e of lijst) { knopen.add(e.a); knopen.add(e.b); }
+    for (const lijst of [o.R, o.C, o.V, o.I, o.B, o.E, o.SW]) for (const e of lijst) { knopen.add(e.a); knopen.add(e.b); }
     for (const e of o.E) { knopen.add(e.c); knopen.add(e.d); }
     for (const e of o.SW) knopen.add(e.stuur);
     for (const e of o.B) for (const m of e.u.replace(/\bI\([^()]*\)/gi, "0").matchAll(/\bV\(([^,()]+)(?:,([^,()]+))?\)/g)) { knopen.add(m[1]); if (m[2]) knopen.add(m[2]); }

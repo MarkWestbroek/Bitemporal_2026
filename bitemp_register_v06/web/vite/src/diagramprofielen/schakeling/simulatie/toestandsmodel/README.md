@@ -39,6 +39,7 @@ try {
 |---|---|
 | `R`, `C` | Weerstand; condensator (een toestand, trapeziumregel) |
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
+| `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
 | `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /`, `exp`, `tanh`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
 | `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
@@ -49,7 +50,7 @@ try {
 | `X` | Uitgeschreven uit zijn `.subckt` (genest mag); `TL07X` heeft een vaste lineaire vorm |
 | `.options rshunt` | Een lek op elke knoop, zoals ngspice |
 
-Wat er niet in zit (spoel, stroombron, een MOSFET boven level 1 of met body-effect los van de
+Wat er niet in zit (spoel, een MOSFET boven level 1 of met body-effect los van de
 source, een JFET met doping-staart `B ≠ 1`, een functie buiten dit rijtje, `.include`) geeft een
 `NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
 `* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
@@ -264,6 +265,15 @@ omgekeerd: beide zoals ngspice. Tegen ngspice 46 (48 kHz, werkpunt als begin):
 Het verschil op een snelle flank zakt met de stap in het kwadraat (trapezium): het model klopt,
 de stap is grof. Geen monster zonder oplossing. Scripts en netlijsten:
 `D:\Git\Muziek\Omnium-musicbrain\simulatie\toestandsmodel\fet\`.
+
+### Stroombron tegen ngspice (14-12-2026)
+
+Een `I` is een ingang zoals een `V`, met een stroom op twee knopen in plaats van een tak; de
+stroombronnen komen na de spanningsbronnen, zodat de nummers van bestaande ingangen gelijk blijven.
+Tegen ngspice 46 (48 kHz): DC in een RC 4·10⁻¹² V, een SIN in een weerstand met diode 0,14 mV op 5 V.
+Een PULSE van 200 µs in 1 nF: 12 mV op 0,21 V, op de flanken; op 192 kHz 2,9 mV (het tijdstip van
+de flank, zoals bij een `V`). Een puls korter dan één monster valt ertussen. Netlijsten:
+`D:\Git\Muziek\Omnium-musicbrain\simulatie\toestandsmodel\ibron\`.
 
 ## Wat nog niet
 
