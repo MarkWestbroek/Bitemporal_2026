@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **De grafiek bouwt op als een oscilloscoop** (13-12, Mark). In de simulatie van een schakeling
+  lopen de lijnen van de meters tot het gekozen tijdstip en groeien ze mee tijdens het afspelen:
+  wie aan een knop kan draaien, kan niet weten wat er komt. Met het vinkje *Toon wat komt* staat
+  de voorspelling er licht en gestippeld achter.
 - **Het simulatiemodel gaat mee naar KiCad** (13-12, Mark; Schakeling 1.32.0). Een model dat je
   hier bij een onderdeel of zijn definitie kiest, staat na het exporteren als Sim-velden op het
   symbool, ook bij een onderdeel dat uit KiCad kwam. Een eigen modeltekst gaat als bestand mee;

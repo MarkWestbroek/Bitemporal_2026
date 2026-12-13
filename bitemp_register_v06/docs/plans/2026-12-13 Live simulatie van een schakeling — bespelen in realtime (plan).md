@@ -177,7 +177,7 @@ van zichzelf bij een andere stap). De weergaven en de bediening blijven dezelfde
 | 3 | De afleiding in JavaScript als losse module zonder Studio-afhankelijkheden: netlijst in, de tussenvorm (JSON) uit, plus de JavaScript-schrijver; getoetst tegen `afleiden.py` en ngspice | CC-SPICE (advies van CC-SPICE; aan Mark) | `schakeling/simulatie/toestandsmodel/` |
 | 4 | Live in de Studio, lineair: passief + opamp + schakelaar, een bron (toon, ruis), audio uit, meters mee. Proef: het RC-filter en een opampfilter uit de voorbeelden | SIMSCH | Je hoort een filter en zet het om |
 | 5 | OTA-cel en VCA (bewezen in de proef): stem 1 van de VCF8, met de stuurspanningen als ingangen | CC-SPICE voor de regels; M2-ELECTRONICA op verzoek | Een filter met resonantie, live |
-| 6 | Diode en transistor. Eén transistor werkt (CR-78-basdrum, §8.2); onderzoek blijft: twee transistors die elkaar omklappen (de multivibrator), PNP, en een werkpuntberekening voor het begin | CC-SPICE | Het knipperlicht live, of weten waarom niet |
+| 6 | Diode en transistor. Eén transistor werkt (CR-78-basdrum, §8.2); de multivibrator klopt in periode en niveaus, maar de omklap zelf convergeert niet (§8.4). Onderzoek blijft: een betrouwbare flank, PNP, en een werkpuntberekening voor het begin | CC-SPICE | Het knipperlicht live, of weten waarom niet |
 | 7 | De potmeter live (rang-1-wijziging per monster). Alleen nodig voor een echte weerstand in het signaalpad; kan later | CC-SPICE + SIMSCH | Draaien aan een weerstand |
 | 8 | Opnemen, narekenen met ngspice, bewaren als run | SIMSCH; M2-ELECTRONICA op verzoek | De scheidsrechter in de Studio |
 | 9 | Later: gescripte bediening uit een scenario, MIDI en een controller, een paneel, meer stemmen (SIMD), de uitvoer als `mmb-dsp` | SIMULATIE, MODULES, CC-SPICE | |
@@ -193,9 +193,10 @@ staan in §8.3. Stap 2 en 3 zijn nu aan de beurt.
   Zonder de scheidsrechter in de keten (stap 7) lopen die uit elkaar.
 - **ADR-0019 is nog niet aanvaard.** Dit plan leunt erop. Als Mark het plan wil, hoort het ADR
   eerst (of tegelijk) besloten te worden.
-- **Eén transistor is beproefd** (CR-78-basdrum, §8.2) en werkt, met drie Newton-rondes. Twee
-  transistors die elkaar omklappen niet: de multivibrator, het eerste voorbeeld met leds, is er
-  juist zo een, met een doorslagdiode erbij.
+- **Eén transistor is beproefd** (CR-78-basdrum, §8.2) en werkt, met drie Newton-rondes.
+- **De flank van de multivibrator is niet betrouwbaar** (§8.4). Periode en niveaus kloppen met
+  ngspice, maar rond elke omklap convergeert de oplosser ongeveer 1,3 ms niet. Het budget per
+  monster is daar de bovengrens (40 rondes), niet het gemiddelde (2,6).
 - **Het begin verschilt.** De live kern slingert in vanaf nul; er is nog geen werkpuntberekening.
 - **Op 48 kHz zonder overbemonsteren** zit de toon boven een paar kHz te laag en vouwt vervorming
   terug (ADR-0019). Voor een led maakt dat niet uit, voor audio wel.
@@ -323,6 +324,43 @@ Native was het 120 × (1×) en 35 × (4×, zonder filter).
 
 De scripts staan bij MusicBrain: `Omnium-musicbrain/simulatie/toestandsmodel/worklet/`
 (`bouw.py`, `worklet-run.mjs`).
+
+### 8.4 Luisterpagina en multivibrator (CC-SPICE, 13-12)
+
+**Luisterpagina** (verzoek van Mark). Een losse pagina buiten de Studio laat de kern van stem 1
+horen: in een AudioWorklet naar de echte uitgang op 48 kHz. Ze staat bij MusicBrain in
+`Omnium-musicbrain/simulatie/toestandsmodel/worklet/`; starten met `node luister.mjs`, dan de
+pagina op poort 5188 openen en op Start klikken.
+
+- **Bron** in de kern: zaagtand, blok, ruis of geen.
+- **Bediening**: schuiven voor toonhoogte, niveau, afsnijfrequentie, resonantie en volume, en
+  de keuze 1× of 4×. Een scoop toont het signaal.
+- **Glad sturen**: de stuurspanningen lopen in de kern per monster naar de ingestelde waarde
+  (ongeveer 10 ms), zonder ritsen. Wisselen tussen 1× en 4× begint de toestand opnieuw.
+- **IJk**, gemeten uit zelfoscillatie: 412,7 Hz bij een stuurspanning van 0 V, een octaaf per
+  1,016 V; een lagere spanning geeft een hogere toon.
+- **Gecontroleerd zonder venster**: start, signaal, wisselen, geen fouten, geen
+  niet-geconvergeerde monsters. Beluisteren op een echte geluidskaart doet Mark; de
+  belastingmeter van de browser gaf zonder venster geen waarden.
+
+**Multivibrator** (de netlijst van Schakeling 1.31.0). Het toestandsmodel tegen ngspice:
+
+| | toestandsmodel | ngspice |
+|---|---|---|
+| Periode | 555,9 ms (48 kHz), 557,0 ms (192 kHz) | 556,2 ms |
+| Collector laag / hoog | 0,030 / 7,673 V | 0,031 / 7,672 V |
+| Basis laag / hoog | −6,31 / 0,926 V | −6,34 / 0,932 V |
+
+- **Snelheid**: ongeveer 70 × realtime op 48 kHz; ngspice haalt op dezelfde stap 0,75 ×.
+- **De omklap convergeert niet.** Rond elke flank blijft de oplosser ongeveer 60 monsters
+  (1,3 ms) hangen: de oude oplossing verdwijnt en de nieuwe ligt ver weg. De kern neemt dan de
+  beste tussenstand (restfout hooguit 0,09 V) en komt vanzelf op de nieuwe tak. Dat kost daar
+  40 rondes per monster in plaats van 2,6.
+- **Wat niet hielp**: de stap halveren, opnieuw beginnen vanaf nul, en beginpunten met een
+  junctie dicht.
+- `afleiden.py` kent nu ook doorslag (`bv`, `ibv`) en `.options rshunt`.
+
+Een knipperlicht kan zo dus live, met een flank die er goed uitziet maar niet bewezen is.
 
 ## 9. Open voor Mark
 

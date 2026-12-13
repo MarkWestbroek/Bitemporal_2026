@@ -91,6 +91,19 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
   }
   expect(Math.min(...volt), `collector T1: ${volt}`).toBeLessThan(1);
   expect(Math.max(...volt), `collector T1: ${volt}`).toBeGreaterThan(7);
+  // De grafiek bouwt op als een oscilloscoop: de lijn loopt tot het gekozen tijdstip, niet verder.
+  const grafiek = page.getByTestId("simulatie-schakeling-grafiek");
+  await zetTijd("0.50");
+  await expect(grafiek.locator("[data-grafiek-tot]")).toHaveAttribute("data-grafiek-tot", "0.500");
+  const breedte = async () => Number(await grafiek.locator("[data-grafiek-tot]").getAttribute("width"));
+  const opHalf = await breedte();
+  await zetTijd("1.50");
+  expect(await breedte(), "de lijn groeit mee met de tijd").toBeGreaterThan(opHalf + 100);
+  // Wat komt is een voorspelling en blijft weg, tot het vinkje aan staat: dan licht en gestippeld.
+  await expect(grafiek.locator("[data-voorspelling-van]")).toHaveCount(0);
+  await page.getByTestId("simulatie-schakeling-vooruit").check();
+  await expect(grafiek.locator("[data-voorspelling-van]")).toHaveCount(1);
+  await page.getByTestId("simulatie-schakeling-vooruit").uncheck();
   // De meter is een weergave uit de bibliotheek (digitaal, met voorvoegsel: 8.52 V of 105 mV).
   await expect(meter.locator('[data-weergave="meter"][data-stijl="digitaal"]')).toHaveCount(1);
   await expect(meter.locator("text")).toHaveText(/^-?\d+(\.\d+)? [mµ]?V$/);
