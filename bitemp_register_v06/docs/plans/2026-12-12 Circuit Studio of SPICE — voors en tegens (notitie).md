@@ -487,6 +487,19 @@ knipperlicht met een schakelaar): tot de schakelaar dichtgaat liggen de twee 5 Â
 daarna knipperen beide met dezelfde zwaai (7,0 V), maar de flanken vallen niet gelijk, zodat het
 grootste verschil zo groot is als de zwaai zelf. Narekenen van 3 s kostte ruim 4 s.
 
+**Vervolg 13-12: de bibliotheekmodellen live.** Stem 1 langs de route van de Studio (KiCad-blad,
+`naarSpice`, het gedragsmodel van de SSI2140 uit de bibliotheek, de 4051 uit `chipmodellen.js`)
+werd geweigerd: die modellen gebruiken spanningsbronnen met een formule, klemmen (`min`, `max`),
+de stroom door een bron en `.param`. De afleiding kent die nu. Een B met `V=` is een tak waarvan
+de waarde een niet-lineaire onbekende is, naast de stromen; `I(Vx)` is een rij uit de takstromen.
+Wat alleen van ingangen afhangt (de frequentiestroom, de adreslogica van de multiplexer) rekent
+de kern vooraf uit, buiten Newton om: van de 31 bronnen blijven er 17 in het stelsel.
+
+Tegenover ngspice, op 48 kHz: 0,7 tot 4,1 mV verschil op een piek van 0,7 tot 1,0 V, in vijf
+instellingen (zonder en met resonantie, zelfoscillatie, een andere afsnijfrequentie en filterstand,
+en 5 V op de ingang tegen de klem). Newton convergeert overal in hooguit drie rondes: de vrees dat
+een klem in een lus hem zou laten klappen kwam niet uit. Rekentijd 6 tot 7 keer realtime in Node.
+
 ## 6. Zelfoscillatie van de MS-20 in Circuit Studio (12-12)
 
 Vraag van Mark: zingt de MS-20 van Circuit Studio ook te laag? Gemeten op hun galerijschakeling

@@ -8,6 +8,9 @@
  *   { t: "neg", a }               min
  *   { t: "+" | "-" | "*" | "/", a, b }
  *   { t: "exp" | "tanh", a }
+ *   { t: "min" | "max", a, b }
+ *   { t: "kies", w: "min" | "max", a, b, da, db }   de afgeleide van min/max: da als a de kleinste
+ *                                                   (grootste) is, anders db
  *
  * Geen afhankelijkheden: deze module draait in de Studio, in een worker en in Node.
  */
@@ -16,14 +19,17 @@
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
 const FUNCTIES = new Set(["exp", "tanh"]);
+const TWEE = new Set(["min", "max"]);
 
 /**
- * Leest een uitdrukking. `stuur(a, b)` geeft het nummer van de stuurspanning V(a) − V(b).
+ * Leest een uitdrukking. `stuur(a, b)` geeft het nummer van de stuurspanning V(a) − V(b); de
+ * stroom door een spanningsbron, `I(Vx)`, vraagt het aan als `stuur("I(Vx)", "0")`.
  * @param {string} tekst
  * @param {(a: string, b: string) => number} stuur
+ * @param {Record<string, number>} [params] namen uit `.param` (kleine letters) met hun waarde
  * @returns {Boom}
  */
-export function leesUitdrukking(tekst, stuur) {
+export function leesUitdrukking(tekst, stuur, params = {}) {
   let p = 0;
   const fout = (wat) => new Error(`uitdrukking "${tekst}": ${wat} op plek ${p}`);
   const wit = () => { while (p < tekst.length && /\s/.test(tekst[p])) p++; };
@@ -61,7 +67,11 @@ export function leesUitdrukking(tekst, stuur) {
       return { t: "c", v: Number(g[1] + (g[2] || "")) * (g[3] ? SUFFIX[g[3].toLowerCase()] : 1) };
     }
     const n = /^([A-Za-z_]\w*)\s*\(/.exec(rest);
-    if (!n) throw fout("getal, V(...) of functie verwacht");
+    if (!n) {
+      const p0 = /^[A-Za-z_]\w*/.exec(rest);
+      if (p0 && Object.hasOwn(params, p0[0].toLowerCase())) { p += p0[0].length; return { t: "c", v: params[p0[0].toLowerCase()] }; }
+      throw fout(p0 ? `onbekende naam ${p0[0]}` : "getal, V(...) of functie verwacht");
+    }
     p += n[0].length;
     const naam = n[1];
     if (naam === "V" || naam === "v") {
@@ -71,6 +81,21 @@ export function leesUitdrukking(tekst, stuur) {
       p = eind + 1;
       if (knopen.length > 2 || knopen.some((k) => !k)) throw fout("V(a) of V(a,b) verwacht");
       return { t: "w", q: stuur(knopen[0], knopen[1] ?? "0") };
+    }
+    if (naam === "I" || naam === "i") {
+      const eind = tekst.indexOf(")", p);
+      if (eind < 0) throw fout("')' verwacht");
+      const bron = tekst.slice(p, eind).trim();
+      p = eind + 1;
+      if (!bron) throw fout("I(Vx) verwacht");
+      return { t: "w", q: stuur(`I(${bron})`, "0") };
+    }
+    if (TWEE.has(naam.toLowerCase())) {
+      const a = som();
+      eis(",");
+      const b = som();
+      eis(")");
+      return { t: naam.toLowerCase(), a, b };
     }
     if (!FUNCTIES.has(naam.toLowerCase())) throw fout(`functie ${naam} wordt niet ondersteund`);
     const a = som();
@@ -133,6 +158,12 @@ export function leidAfNaar(n, k) {
     }
     case "exp": return s({ t: "*", a: n, b: leidAfNaar(n.a, k) });
     case "tanh": return s({ t: "*", a: { t: "-", a: C(1), b: { t: "*", a: n, b: n } }, b: leidAfNaar(n.a, k) });
+    case "min":
+    case "max": {
+      const da = leidAfNaar(n.a, k), db = leidAfNaar(n.b, k);
+      if (isNul(da) && isNul(db)) return C(0);
+      return { t: "kies", w: n.t, a: n.a, b: n.b, da, db };
+    }
     default: throw new Error(`onbekende knoop ${n.t}`);
   }
 }
@@ -142,6 +173,8 @@ export function loopAf(n, doe) {
   doe(n);
   if (n.a) loopAf(n.a, doe);
   if (n.b) loopAf(n.b, doe);
+  if (n.da) loopAf(n.da, doe);
+  if (n.db) loopAf(n.db, doe);
 }
 
 /** De nummers van de stuurspanningen waar een boom van afhangt. */

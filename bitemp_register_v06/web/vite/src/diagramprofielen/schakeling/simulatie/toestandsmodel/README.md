@@ -40,13 +40,15 @@ try {
 | `R`, `C` | Weerstand; condensator (een toestand, trapeziumregel) |
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
-| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /`, `exp`, `tanh`, `V(a)`, `V(a,b)` |
+| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /`, `exp`, `tanh`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
+| `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
+| `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
 | `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
 | `D`, `Q` (NPN, PNP) | Shockley (met doorslag bij `bv`) en Ebers-Moll; zonder Early-effect en capaciteiten |
 | `X` | Uitgeschreven uit zijn `.subckt` (genest mag); `TL07X` heeft een vaste lineaire vorm |
 | `.options rshunt` | Een lek op elke knoop, zoals ngspice |
 
-Wat er niet in zit (spoel, stroombron, FET, een B-bron met `V=`, `.include`) geeft een
+Wat er niet in zit (spoel, stroombron, FET, een functie buiten dit rijtje, `.include`) geeft een
 `NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
 `* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
 
@@ -60,8 +62,8 @@ netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`
 | `fs`, `inslingeren` | De stap waarvoor de matrices gelden; seconden inslingeren |
 | `ingangen` | Per V-bron: naam, knopen, en de bron uit de netlijst |
 | `toestanden` | Per condensator: naam, integratieregel, en `ha`, `hb` (h ← ha·vC + hb·h) |
-| `stuurspanningen` | De paren (a, b) waar de niet-lineaire stromen van afhangen |
-| `stromen` | Per niet-lineaire stroom: de uitdrukking `f` en haar afgeleiden `df` als boom |
+| `stuurspanningen` | De paren (a, b) waar de niet-lineaire bronnen van afhangen; `["I(Vx)", "0"]` is de stroom door een bron |
+| `stromen` | Per niet-lineaire bron: de uitdrukking `f` en haar afgeleiden `df` als boom; `spanning: true` bij een B met `V=` |
 | `uitgangen`, `schakelaars` | Knoop en klem; per schakelaar de ingang die hem stuurt en de drempel |
 | `standen` | Per stand van de schakelaars de matrices `WL`, `WI`, `CL`, `CI`, `YL`, `YI` |
 | `oplosser` | `stroom` (Newton in de stromen) of `spanning` (in de junctiespanningen, met pnjlim) |
@@ -69,6 +71,11 @@ netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`
 
 Per monster: `w = WL·[u; h] + WI·i`, `i = f(w)` (Newton), `y = YL·[u; h] + YI·i`,
 `vC = CL·[u; h] + CI·i`, en dan de toestanden bijwerken.
+
+**Wat vooraf kan.** Een stuurgrootheid waar geen niet-lineaire bron op inwerkt, ligt per monster
+vast; een bron die alleen van zulke grootheden afhangt is dan ook bekend, en zo verder (`volgorde`).
+Die keten rekent de kern één keer per monster uit, buiten Newton om: de frequentiestroom van een
+filterchip uit zijn stuurspanning, de adreslogica van een multiplexer.
 
 ## De kern
 
@@ -140,9 +147,29 @@ monsters kost in een Worker 50 µs (mediaan; p99 95 µs) van de 2667 µs; de WAS
 deed 25 µs. Niet getoetst: andere browsers, en een beveiligingsbeleid (CSP) dat `new Function` of
 blob-URL's verbiedt (de Studio heeft er nu geen).
 
+**Bibliotheekmodellen (13-12-2026).** Stem 1 van de VCF8 zoals de Studio haar schrijft, met het
+gedragsmodel van de SSI2140 uit de bibliotheek en de 4051 uit `chipmodellen.js`: 31 niet-lineaire
+bronnen, waarvan 14 vooraf en 17 in Newton. Tegenover ngspice (stap 1/384000 s) op 48 kHz:
+
+| Instelling | Grootste verschil | Op een piek van |
+|---|---|---|
+| Sinus 220 Hz, 1 V, zonder resonantie | 1,4 mV | 0,69 V |
+| Afsnijfrequentie omhoog (VCUT −2 V) | 0,7 mV | 0,97 V |
+| Andere filterstand (MODE0 hoog) | 1,3 mV | 0,75 V |
+| Resonantie (VQ 2,5 V) en zelfoscillatie (3,5 V) | 4,1 mV | 0,96 V |
+| 5 V op de ingang, tegen de klem van ±1 V | 2,5 mV | 0,99 V |
+
+Newton convergeert overal (hooguit drie rondes). De rekentijd is 6 tot 7 keer realtime in Node:
+genoeg voor het scherm en voor geluid, niet voor vier keer overbemonsteren. Ook de LM311 en de
+spanningsreferentie uit `chipmodellen.js` zijn af te leiden; een LM311 met terugkoppeling
+(relaxatie-oscillator) oscilleert tussen de juiste drempels, waar ngspice zonder aanzet in het
+labiele werkpunt blijft staan.
+
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
 - Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
 - Meer dan zes schakelaars (de 8×16-matrix): opnieuw oplossen bij een wissel.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
+- Een bibliotheekmodel sneller rekenen: de acht schakelaars van een 4051 staan alle in Newton, ook de
+  zeven die open zijn.
