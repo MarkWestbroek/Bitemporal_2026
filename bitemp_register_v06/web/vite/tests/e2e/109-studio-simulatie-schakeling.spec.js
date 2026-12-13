@@ -77,6 +77,32 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
   await expect(page.getByTestId("simulatie-schakeling-inspector")).toContainText("D1:");
   await expect(page.getByTestId("simulatie-schakeling-inspector")).toContainText("P9V");
 
+  // Meten: prik op de draad aan de collector van T1. Er staat een meter met de spanning op het
+  // schema, een lijn in de grafiek en een regel in de inspector; de spanning wisselt met het knipperen.
+  await expect(page.getByTestId("simulatie-schakeling-meters")).toContainText("Klik in het schema");
+  await schema.locator('[data-prik="vb:multivibrator:T1.2:d"]').click({ force: true });
+  const meter = schema.locator("[data-meter]");
+  await expect(meter).toHaveCount(1);
+  await expect(page.getByTestId("simulatie-schakeling-grafiek").locator("polyline")).toHaveCount(1);
+  const volt = [];
+  for (let t = 0.4; t <= 1.95; t += 0.1) {
+    await zetTijd(t.toFixed(2));
+    volt.push(Number(await meter.getAttribute("data-volt")));
+  }
+  expect(Math.min(...volt), `collector T1: ${volt}`).toBeLessThan(1);
+  expect(Math.max(...volt), `collector T1: ${volt}`).toBeGreaterThan(7);
+  await expect(meter.locator("text")).toHaveText(/^-?\d+\.\d\d V$/);
+  // De emitter hangt aan aarde: 0 V. Nog een keer prikken op dezelfde knoop haalt de meter weg.
+  await schema.locator('[data-prik="vb:multivibrator:T1.3"]').click({ force: true });
+  await expect(meter).toHaveCount(2);
+  await expect(page.getByTestId("simulatie-schakeling-meters")).toContainText("aarde");
+  await schema.locator('[data-prik="vb:multivibrator:T1.3"]').click({ force: true });
+  await expect(meter).toHaveCount(1);
+  if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) {
+    await zetTijd("1.00");
+    await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-meter.png` });
+  }
+
   // Terug naar het proces: de oude simulatie staat er weer.
   await page.getByTestId("simulatie-subject-proces").click();
   await expect(page.getByTestId("sim-paneel")).toBeVisible();

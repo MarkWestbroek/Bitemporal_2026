@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { voedingsSpanning, simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd } from "./transient.js";
+import { voedingsSpanning, simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan } from "./transient.js";
 import { VOORBEELDEN } from "../voorbeelden/schakelingen.js";
 
 const multivibrator = VOORBEELDEN.find((v) => v.id === "multivibrator");
@@ -98,4 +98,23 @@ test("bedienen: de schakelaar is open of dicht, de potmeter staat op zijn loper 
   assert.match(dicht.tekst, /^RP1_a N1 N2 1175$/m);
   assert.match(dicht.tekst, /^RP1_b N2 N2 3525$/m);
   assert.deepEqual(dicht.bedienbaar.map((b) => b.pos ?? b.dicht), [0.25, true]);
+});
+
+test("meten: elk pootje, elk net en elke draad kent zijn knoop; aarde is 0 V", () => {
+  const n = simulatieNetlijst(multivibrator.elements, { duur: 1 });
+  const E = multivibrator.elements;
+  const collector = Object.values(E).find((e) => e.elementType === "pootje" && e.data?.randVan?.endsWith(":T1") && e.naam === "C");
+  const emitter = Object.values(E).find((e) => e.elementType === "pootje" && e.data?.randVan?.endsWith(":T1") && e.naam === "E");
+  const draad = Object.values(E).find((e) => e.elementType === "draad" && e.source === collector.id);
+  // De collector van T1, zijn draad en het net waar die op uitkomt zijn één knoop; de led-kathode zit er ook op.
+  const knoop = n.knoopVan[collector.id];
+  assert.match(knoop, /^N\d+$/);
+  assert.equal(n.knoopVan[draad.id], knoop);
+  assert.equal(n.knoopVan[draad.target], knoop);
+  assert.match(n.tekst, new RegExp(`^DD1 N\\d+ ${knoop} DSTANDAARD$`, "m"));
+  assert.equal(n.knoopVan[emitter.id], "0");
+  const u = { tijd: [0, 1], vectoren: { [`v(${knoop.toLowerCase()})`]: [9, 0.1] } };
+  assert.deepEqual(spanningVan(u, knoop), [9, 0.1]);
+  assert.deepEqual(spanningVan(u, "0"), [0, 0]);
+  assert.equal(spanningVan(u, "BESTAATNIET"), null);
 });

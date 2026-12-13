@@ -277,9 +277,9 @@ Voorstel, in drie lagen:
    bus (SPI, I2C). Dat is hetzelfde vraagstuk als de DAC op de grens (§5.2): een stukje code dat
    berichten omzet, hier naar pixels in plaats van naar een spanning. Het model hoort bij de
    onderdeeldefinitie in de bibliotheek.
-3. **Een probe**: een meter die je op een net of pootje prikt en die de spanning op dat punt
-   toont, op het schema en als lijn in de tijd. Omgekeerd aan bedienen; de uitkomst heeft alle
-   knoopspanningen al.
+3. **Een probe**: een meter die je op een draad, net of pootje prikt en die de spanning op dat
+   punt toont, op het schema en als lijn in de tijd. **Gebouwd in 1.29.0** (13-12), nog als
+   schermwerk; een stroommeter en het declaratieve deel (laag 1) volgen.
 
 MODULES (de sessie van de MusicBrain-panelen) raadt aan het kanaal van de motor terug naar de
 weergave meteen in het contract op te nemen (id, eenheid, bereik, hoe vaak); in hun editor

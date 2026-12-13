@@ -124,9 +124,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   0,01 Ω (zonder stand: open), een potmeter twee weerstanden rond de loper. De **led kleurt zelf**
   (de driehoek van zijn symbool, dof als hij uit is) met een gloed erachter. Het tekenen over het
   diagram gaat via `studio/activities/simulatieTekens.js` (gedeeld met de proces-simulatie).
+  **Meten** (1.29.0): klik in het schema op een draad, pootje of net en er staat een **meter**
+  met de spanning op die plek; onder het schema loopt de lijn in de tijd, rechts staat de waarde.
+  Nog een keer op dezelfde knoop haalt de meter weg; meters blijven staan als je opnieuw rekent.
+  `naarSpice` geeft daarvoor `knoopVan` terug (pootje, net en draad op id → knoop); `spanningVan`
+  in `simulatie/transient.js` leest de spanning uit de uitkomst (aarde is 0 V).
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
-  stimuli in de tijd, een probe, andere zichtbare onderdelen dan de led, een scenario als bron,
-  en het bewaren van een run. Plan: *Simulatie van software en
+  stimuli in de tijd, een stroommeter, andere zichtbare onderdelen dan de led, een scenario als
+  bron, en het bewaren van een run. Plan: *Simulatie van software en
   hardware* §5.9.
 - **Binnenkant uit de bibliotheek** (1.24.0). Komt de definitie uit een gebruikt project, dan
   krijgt een geplaatst onderdeel de binnenkant als `{projectId, profielId, diagramId}`

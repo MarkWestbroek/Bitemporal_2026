@@ -4,7 +4,8 @@
  * en je ziet de uitkomst op het schema zelf. Een led licht op naar de stroom erdoor.
  *
  *   Sidebar    welk schema, hoe lang, de bediening (schakelaars en potmeters), de voedingen
- *   (ook)      een schakelaar zet je om door erop te klikken in het schema
+ *   (ook)      een schakelaar zet je om door erop te klikken in het schema; klik op een draad,
+ *              pootje of net en er staat een meter (probe) met de spanning op die plek
  *   Main       afspelen en tijdbalk, het schema met de oplichtende leds
  *   Inspector  de zichtbare onderdelen en de spanningen op dit tijdstip
  *
@@ -19,7 +20,7 @@ import { useShallow } from "zustand/react/shallow";
 import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
-import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd } from "../../diagramprofielen/schakeling/simulatie/transient.js";
+import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 
 const PROFIEL = "schakeling05";
@@ -35,6 +36,8 @@ const LEDKLEUR = [[/rood|red/i, "#ef4444"], [/groen|green/i, "#22c55e"], [/geel|
 const kleurVan = (waarde) => LEDKLEUR.find(([re]) => re.test(String(waarde || "")))?.[1] || "#fbbf24";
 
 const SNELHEDEN = [0.25, 0.5, 1, 2];
+/** De kleuren van de meters, in de volgorde waarin je ze prikt. */
+const METERKLEUR = ["#f97316", "#06b6d4", "#a855f7", "#84cc16", "#ec4899", "#eab308"];
 
 /**
  * De run van een schakeling: wat er gekozen is, de uitkomst en waar het afspelen staat.
@@ -58,6 +61,12 @@ export const useSchakelingRun = create(() => ({
   /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
   bedienbaar: [],
+  /** Op welke knoop elk pootje, net en elke draad zit (uit de netlijst). */
+  /** @type {Record<string, string>} */
+  knoopVan: {},
+  /** De meters: waar je geprikt hebt (id van draad, pootje of net), op welke knoop, in welke kleur. */
+  /** @type {{plek: string, knoop: string, kleur: string}[]} */
+  meters: [],
   /** Hoe de gebruiker een potmeter of schakelaar heeft gezet (element-id → stand). */
   /** @type {Record<string, {pos?: number, dicht?: boolean}>} */
   stand: {},
@@ -87,7 +96,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, onderdelen: n.kaart.length, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
@@ -118,6 +127,19 @@ export function bedien(id, stand) {
 }
 /** @type {any} */
 let bedienKlok = null;
+
+/**
+ * Prik een meter op een draad, pootje of net; nog een keer op dezelfde knoop haalt hem weg.
+ * @param {string} plek het id van wat er aangeklikt is
+ */
+export function prik(plek) {
+  const s = useSchakelingRun.getState();
+  const knoop = s.knoopVan[plek];
+  if (!knoop) return;
+  if (s.meters.some((m) => m.knoop === knoop)) return zet({ meters: s.meters.filter((m) => m.knoop !== knoop) });
+  const kleur = METERKLEUR.find((k) => !s.meters.some((m) => m.kleur === k)) || METERKLEUR[s.meters.length % METERKLEUR.length];
+  zet({ meters: [...s.meters, { plek, knoop, kleur }] });
+}
 
 /** Het afspelen: de tijd loopt mee met de klok, en begint aan het eind opnieuw. */
 function useAfspelen() {
@@ -188,14 +210,15 @@ export function Sidebar() {
     const st = useSchakelingRun.getState();
     if (st.status !== "leeg" || !run.diagramId || !diagrams?.[run.diagramId]) return;
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
-    zet({ bedienbaar: simulatieNetlijst(elements, { onderdelen, stand: st.stand }).bedienbaar });
+    const n = simulatieNetlijst(elements, { onderdelen, stand: st.stand });
+    zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan });
   }, [run.diagramId, run.status, elements, diagrams]);
   return (
     <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 12 }} data-testid="simulatie-schakeling-zijbalk">
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -272,6 +295,8 @@ function SchemaMetLicht({ diagramId }) {
   const t = useSchakelingRun((s) => s.t);
   const svg = useMemo(() => (diagramId ? tekenDiagram(PROFIEL, diagramId) : ""), [diagramId, elements, diagrams]);
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
+  const knoopVan = useSchakelingRun((s) => s.knoopVan);
+  const meters = useSchakelingRun((s) => s.meters);
   // De laag: één keer per tekening of run opbouwen…
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
@@ -315,7 +340,50 @@ function SchemaMetLicht({ diagramId }) {
       vlak.addEventListener("click", () => bedien(s.id, { dicht: !s.dicht }));
       g.appendChild(vlak);
     }
-  }, [svg, zichtbaar, bedienbaar, elements]);
+    // Meten: elke draad, elk pootje en elk net is een plek om op te prikken.
+    for (const lijn of wortel.querySelectorAll("path.dc-lijn[data-connector-id]")) {
+      const id = lijn.getAttribute("data-connector-id") || "";
+      if (!knoopVan[id]) continue;
+      const raak = maakTeken("path", { "data-prik": id, d: lijn.getAttribute("d") || "", fill: "none", stroke: "transparent", "stroke-width": 9 });
+      raak.style.cursor = "crosshair";
+      raak.appendChild(maakTeken("title", {}, "Klik om hier de spanning te meten"));
+      raak.addEventListener("click", () => prik(id));
+      lijn.parentNode?.appendChild(raak);
+    }
+    for (const g of wortel.querySelectorAll('g.dc-voorkomen[data-element-type="pootje"], g.dc-voorkomen[data-element-type="net"], g.dc-voorkomen[data-element-type="voeding"], g.dc-voorkomen[data-element-type="aarde"]')) {
+      const id = g.getAttribute("data-element-id") || "";
+      if (!knoopVan[id]) continue;
+      const b = omvangVan(/** @type {SVGGElement} */ (g));
+      const raak = maakTeken("rect", { "data-prik": id, x: b.x - 3, y: b.y - 3, width: b.width + 6, height: b.height + 6, fill: "transparent" });
+      raak.style.cursor = "crosshair";
+      raak.appendChild(maakTeken("title", {}, "Klik om hier de spanning te meten"));
+      raak.addEventListener("click", () => prik(id));
+      g.appendChild(raak);
+    }
+    // De meters zelf: een stip op de plek en de spanning ernaast (de waarde volgt per tijdstap).
+    for (const m of meters) {
+      const lijn = wortel.querySelector(`path.dc-lijn[data-connector-id="${CSS.escape(m.plek)}"]`);
+      const g = lijn ? null : groepVan(wortel, m.plek);
+      let ouder, x, y;
+      if (lijn) {
+        const p = /** @type {SVGPathElement} */ (lijn).getPointAtLength(/** @type {SVGPathElement} */ (lijn).getTotalLength() / 2);
+        ouder = lijn.parentNode;
+        x = p.x;
+        y = p.y;
+      } else if (g) {
+        const b = omvangVan(g);
+        ouder = g;
+        x = b.x + b.width / 2;
+        y = b.y + b.height / 2;
+      } else continue;
+      const groep = maakTeken("g", { "data-meter": m.knoop, "pointer-events": "none" });
+      groep.appendChild(maakTeken("circle", { cx: x, cy: y, r: 4, fill: m.kleur, stroke: "#fff", "stroke-width": 1 }));
+      const tekst = maakTeken("text", { x: x + 7, y: y - 6, "font-size": 11, "font-weight": 700, fill: m.kleur, stroke: "var(--s-bg, #fff)", "stroke-width": 3, "paint-order": "stroke" }, "");
+      tekst.classList.add("sim-meterwaarde");
+      groep.appendChild(tekst);
+      ouder?.appendChild(groep);
+    }
+  }, [svg, zichtbaar, bedienbaar, knoopVan, meters, elements]);
   // …en per tijdstap alleen de sterkte bijwerken.
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
@@ -331,7 +399,14 @@ function SchemaMetLicht({ diagramId }) {
       const w = sterkte[vlak.getAttribute("data-sim-vul") || ""]?.[i] ?? 0;
       /** @type {SVGElement} */ (vlak).style.fillOpacity = String(0.18 + 0.82 * w);
     }
-  }, [svg, zichtbaar, bedienbaar, sterkte, uitkomst, t]);
+    // De meters: de spanning op dit tijdstip.
+    for (const g of wortel.querySelectorAll("[data-meter]")) {
+      const v = uitkomst ? spanningVan(uitkomst, g.getAttribute("data-meter") || "")?.[i] : null;
+      const tekst = g.querySelector(".sim-meterwaarde");
+      if (tekst) tekst.textContent = v == null ? "– V" : `${v.toFixed(2)} V`;
+      g.setAttribute("data-volt", v == null ? "" : v.toFixed(3));
+    }
+  }, [svg, zichtbaar, bedienbaar, knoopVan, meters, sterkte, uitkomst, t]);
   if (!svg) return <p style={{ ...zacht, padding: 16 }}>Kies een schema in de zijbalk.</p>;
   return <div ref={doos} data-testid="simulatie-schakeling-schema" style={{ padding: 16, overflow: "auto", flex: 1 }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
@@ -385,6 +460,44 @@ function Status() {
   );
 }
 
+/** De meters in de tijd: per meter een lijn, met een streep op het gekozen tijdstip. */
+function Metergrafiek() {
+  const meters = useSchakelingRun((s) => s.meters);
+  const uitkomst = useSchakelingRun((s) => s.uitkomst);
+  const t = useSchakelingRun((s) => s.t);
+  const lijnen = useMemo(() => {
+    if (!uitkomst || !meters.length) return null;
+    const reeksen = meters.map((m) => ({ ...m, v: spanningVan(uitkomst, m.knoop) })).filter((m) => m.v);
+    if (!reeksen.length) return null;
+    let min = Infinity, max = -Infinity;
+    for (const r of reeksen) for (const x of r.v) { if (x < min) min = x; if (x > max) max = x; }
+    if (max - min < 1e-6) { min -= 0.5; max += 0.5; }
+    const eind = uitkomst.tijd[uitkomst.tijd.length - 1] || 1;
+    const X = (s) => 44 + (s / eind) * 548;
+    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
+    return { min, max, eind, X, reeksen: reeksen.map((r) => ({ ...r, punten: r.v.map((v, i) => `${X(uitkomst.tijd[i]).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") })) };
+  }, [meters, uitkomst]);
+  if (!meters.length) return null;
+  return (
+    <div data-testid="simulatie-schakeling-grafiek" style={{ borderTop: "1px solid var(--s-border, #e2e8f0)", padding: "4px 12px 8px" }}>
+      {lijnen ? (
+        <svg viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
+          <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
+          <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
+          <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>
+          <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
+          {lijnen.reeksen.map((r) => (
+            <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" />
+          ))}
+          <line x1={lijnen.X(Math.min(t, lijnen.eind))} x2={lijnen.X(Math.min(t, lijnen.eind))} y1="8" y2="92" stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
+        </svg>
+      ) : (
+        <p style={{ ...zacht, margin: 0 }}>De meters tonen hun lijn na het simuleren.</p>
+      )}
+    </div>
+  );
+}
+
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
   useAfspelen();
@@ -393,6 +506,7 @@ export function Main() {
       <Bediening />
       <Status />
       <SchemaMetLicht diagramId={diagramId} />
+      <Metergrafiek />
     </div>
   );
 }
@@ -400,7 +514,7 @@ export function Main() {
 export function Inspector() {
   const run = useSchakelingRun();
   const { elements } = useSchakeling();
-  if (run.status !== "klaar" || !run.uitkomst) return <p style={{ ...zacht, padding: 10 }}>Na het simuleren staan hier de leds en de spanningen op het gekozen tijdstip.</p>;
+  if (!run.uitkomst) return <p style={{ ...zacht, padding: 10 }}>Na het simuleren staan hier de leds en de spanningen op het gekozen tijdstip.</p>;
   const i = indexOpTijd(run.uitkomst.tijd, run.t);
   const spanningen = Object.entries(run.uitkomst.vectoren).filter(([naam]) => /^v\(/.test(naam));
   return (
@@ -419,6 +533,23 @@ export function Inspector() {
           })}
         </div>
       )}
+      <div data-testid="simulatie-schakeling-meters">
+        <p style={kop}>Meters</p>
+        {run.meters.length ? (
+          run.meters.map((m) => (
+            <p key={m.knoop} style={{ fontSize: 12, margin: "0 0 2px", display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ width: 10, height: 10, borderRadius: 5, background: m.kleur }} />
+              <span style={{ flex: 1 }}>{m.knoop === "0" ? "aarde" : m.knoop}</span>
+              <span>{(spanningVan(run.uitkomst, m.knoop)?.[i] ?? 0).toFixed(2)} V</span>
+              <button type="button" title="Meter weghalen" onClick={() => prik(m.plek)} style={{ border: "none", background: "none", cursor: "pointer", color: "var(--s-fg-muted, #64748b)", padding: 0 }}>
+                ×
+              </button>
+            </p>
+          ))
+        ) : (
+          <p style={{ ...zacht, margin: 0 }}>Klik in het schema op een draad, pootje of net om daar de spanning te meten.</p>
+        )}
+      </div>
       <div>
         <p style={kop}>Spanningen</p>
         {spanningen.map(([naam, w]) => (

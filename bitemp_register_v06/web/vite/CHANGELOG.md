@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
+  schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
+  schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.
 - **Schakeling bedienen in de simulatie** (13-12, Mark; Schakeling 1.28.0). Een schakelaar en een
   potmeter staan in de zijbalk onder *Bediening*; een schakelaar zet je ook om door erop te
   klikken in het schema. Na elke wijziging wordt opnieuw gerekend. De led kleurt nu zelf (dof
