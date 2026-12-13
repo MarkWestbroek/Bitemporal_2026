@@ -57,3 +57,8 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   verzoek van Mark). Vier polen met resonantie zoals stem 1 van de VCF8-kern van MusicBrain;
   P1 afsnijfrequentie, P2 resonantie. De SSI2140 heeft een onderdeeldefinitie met het
   gedragsmodel uit de datasheet. Het project telt nu 22 diagrammen en 1105 elementen.
+- **13-12-2026 — basdrum (CR-78) en tom.** De voorbeelden *Basdrum (CR-78)* (`cr78-basdrum`) en
+  *Tom (naar de CR-78-basdrum)* (`cr78-tom`) zijn met `voorbeeld-naar-server.mjs` toegevoegd onder
+  *2 Transistorschakelingen*, elk in een eigen map met 135 elementen en één diagram (sessie
+  SIMSCH, op verzoek van Mark). Eén transistor met een overbrugde T; S1 is een drukknop die hem
+  laat slaan, VR58 zet het naklinken. Het project telt nu 24 diagrammen en 1375 elementen.
