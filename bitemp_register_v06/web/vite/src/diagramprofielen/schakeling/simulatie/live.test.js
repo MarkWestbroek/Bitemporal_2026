@@ -132,3 +132,23 @@ test("live: de CR-78-basdrum slaat aan op de drukknop, met de toon en het naklin
   assert.ok(eind > 0.09 && eind < 0.16, `naklinken ${eind} s`);
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+test("live: de fuzz knipt een toon van gitaarniveau af, zoals ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "fuzz");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:fuzz:IN.1"], UIT = n0.knoopVan["vb:fuzz:UIT.1"];
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: 0.5 }]));
+  const t = metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand }).tekst, { knoop: IN, vorm: "sinus", f: 110, ampl: 1 });
+  const live = maakLive(t, { knopen: [UIT], stap: 1 / 48000 });
+  const u = live.verder(48000)[`v(${UIT.toLowerCase()})`].slice(24000);
+  let rms = 0;
+  for (const x of u) rms += x * x;
+  rms = Math.sqrt(rms / u.length);
+  // ngspice (2,6 µs, 13-12-2026), P1 en P2 in het midden, 110 Hz: -1,962 tot 3,018 V, rms 1,653 V.
+  assert.ok(Math.abs(Math.min(...u) + 1.962) < 0.05 && Math.abs(Math.max(...u) - 3.018) < 0.05, `uitgang ${Math.min(...u)} tot ${Math.max(...u)}`);
+  assert.ok(Math.abs(rms - 1.653) < 0.03, `rms ${rms}`);
+  // Afgeknipt en scheef: de positieve top is anderhalf keer de negatieve (een sinus is symmetrisch).
+  assert.ok(Math.max(...u) > 1.3 * -Math.min(...u));
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});

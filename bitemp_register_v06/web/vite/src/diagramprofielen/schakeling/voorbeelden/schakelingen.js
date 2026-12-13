@@ -636,10 +636,61 @@ function bouwTrommel({ id, naam, beschrijving, ct, cb }) {
   return v;
 }
 
+/**
+ * Een fuzz met twee transistors, naar de Fuzz Face (Arbiter, 1966) in de siliciumversie met NPN:
+ * Q1 versterkt, Q2 versterkt nog eens en stuurt via R4 (100k) de instelling van Q1 terug. De
+ * uitgang knipt hard af. P1 (fuzz) overbrugt de emitterweerstand van Q2 met C2 voor wisselspanning:
+ * hoe verder open, hoe meer versterking en vervorming. P2 is het volume. Voor de ingang zit een
+ * deler (22k / 2,2k) die de toon van 1 V terugbrengt naar ongeveer gitaarniveau (90 mV).
+ * Anders dan het origineel (8,2k) is R2 hier 4,7k: met de standaardtransistor van het profiel
+ * (versterking 200) zou Q2 anders in verzadiging staan; zo ligt zijn collector rond 4 V.
+ */
+function bouwFuzz() {
+  return bouwSchakeling({
+    id: "fuzz",
+    naam: "Fuzz met twee transistors",
+    rubriek: "Transistorschakelingen",
+    beschrijving: "Naar de Fuzz Face, in de siliciumversie met NPN-transistors: twee versterkertrappen met terugkoppeling via R4, die hard afknippen. P1 zet de fuzz, P2 het volume. Zet een toon op IN (de deler R11/R12 brengt hem naar gitaarniveau) en luister naar UIT.",
+    onderdelen: [
+      ["IN", "aansluiting", "", 3, 32],
+      ["R11", "weerstand", "22k", 9, 32],
+      ["R12", "weerstand", "2.2k", 14, 37, { rot: 90 }],
+      ["C1", "elco", "2.2µ", 18, 32],
+      ["Q1", "npn", "BC108", 26, 32],
+      ["R1", "weerstand", "33k", 27, 23, { rot: 90 }],
+      ["R4", "weerstand", "100k", 33, 42],
+      ["Q2", "npn", "BC109", 36, 24],
+      ["R3", "weerstand", "470", 37, 15, { rot: 90 }],
+      ["R2", "weerstand", "4.7k", 37, 7, { rot: 90 }],
+      ["P1", "potmeter", "1k", 44, 30, { rot: 180 }],
+      ["C2", "elco", "22µ", 44, 37, { rot: 90 }],
+      ["C3", "condensator", "10n", 42, 19],
+      ["P2", "potmeter", "500k", 53, 24, { rot: 90, spiegel: true }],
+      ["UIT", "aansluiting", "", 64, 24, { rot: 180 }],
+    ],
+    netten: [
+      net("", [14, 32], "R11.2", "R12.1", "C1.+"),
+      net("", [21, 32], "C1.-", "Q1.B", ["R4.1", [21, 42]]),
+      net("", [27, 27], "R1.2", "Q1.C", ["Q2.B", [31, 24], [31, 27]]),
+      net("", [37, 19], "Q2.C", "R3.2", "C3.1"),
+      net("", [37, 11], "R3.1", "R2.2"),
+      net("", [38, 30], "Q2.E", "P1.2", ["R4.2", [38, 42]]),
+      net("", [44, 34], "P1.loper", "C2.+"),
+      net("", [53, 19], "C3.2", "P2.2"),
+      net("", [60, 24], "P2.loper", "UIT.1"),
+      voeding("+9V", "R2.1", "R1.1"),
+      aarde("R12.2", "Q1.E", "C2.-", "P1.1", "P2.1"),
+      net("", [6, 32], "IN.1", "R11.1"),
+    ],
+    notities: [[46, 4, 22, "P1 = fuzz, P2 = volume. Toon op IN, luister naar UIT."]],
+  });
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
 export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
   bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
   bouwTrommel({ id: "cr78-tom", naam: "Tom (naar de CR-78-basdrum)", ct: "33n", cb: "27n", beschrijving: "Dezelfde schakeling als de basdrum met kleinere condensatoren in de overbrugde T: een hogere toon. Deze waarden zijn gekozen, niet uit de CR-78. Druk op S1; VR58 zet hoe lang hij naklinkt." }),
+  bouwFuzz(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
