@@ -654,8 +654,17 @@ aarde (4,7k): VG −0,52 tot −0,27 V. De ingang via 47k / 4,7k naar ongeveer 9
   motoren op een ander moment (`live.test.js` toetst het bereik).
 - **Snelheid**: ongeveer 5 × realtime in Node (de JFET's vragen meer Newton-rondes dan de OTA's);
   in de browser hield de klok bij.
-- **Opname**: bij P2 iets onder het midden (de JFET's dichter bij afknijpen) zijn tikken te horen
-  en rekent de kern meer monsters zonder oplossing (121 in 15 s). Nog niet uitgezocht.
+- **Opname**: bij P2 iets onder het midden (de JFET's dichter bij afknijpen) waren tikken te horen.
+  **Uitgezocht (13-12):** geen rekenfout. Een `wissel` met dezelfde stand laat de uitgang glad
+  (de toestand gaat goed over); een stap van P2 met 0,02 gaf een sprong van 7 tot 40 × de gewone
+  kromming van de toon. P2 verspringt in stapjes, VG sprong in één monster mee, en dicht bij Vto
+  hangt de JFET-weerstand daar sterk van af. Bovendien lag VG met R62 = 47k al bij P2 = 0,36
+  geheel onder Vto: de JFET's dicht, geen zwaai meer. Opgelost in de schakeling: C61 (1µ) op VG en
+  R62 = 220k. Sprongen nu op het niveau van de gewone toon; de monsters zonder oplossing waren al
+  grotendeels weg door de deelstappen (2–4 per 4 s).
+- **Algemeen**: elke knop verspringt in stapjes van de schuif. Bij filters en phasers kan dat
+  "zipper"-ruis geven. Een gladde overgang in de motor (een knopwaarde over enkele ms laten
+  meelopen) zou dat voor alle voorbeelden oplossen; nu is het per schakeling met een RC.
 
 ### 8.19 Sequencer, blokken en deelstappen (SIMSCH en CC-SPICE, 13-12)
 
