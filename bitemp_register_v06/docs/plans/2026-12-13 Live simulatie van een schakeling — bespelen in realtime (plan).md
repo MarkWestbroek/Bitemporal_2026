@@ -423,6 +423,30 @@ Wat de kern van de naad (§8.5) vraagt:
 - **Raster**: de kern rekent op zijn eigen frequentie en het scherm neemt per rasterpunt een
   monster. Zonder audio hoeft dat geen 48 kHz te zijn, maar lager is niet gemeten.
 
+### 8.7 De live motor achter het scherm (SIMSCH, 13-12)
+
+De kern van §8.6 staat achter het doorlopende scherm van §8.5, als keuze *Rekenen: Nauwkeurig |
+Live* in de zijbalk. Nauwkeurig blijft de standaard.
+
+- **De tussenlaag** is `schakeling/simulatie/live.js` (`maakLive`): ze leidt de netlijst af, laat
+  de kern per rasterpunt van het scherm een blok monsters rekenen en geeft het laatste monster
+  af onder de vectornamen van ngspice. De weergaven weten zo niet welke motor er rekent.
+- **Met de klok mee, in de pagina.** Elk beeldje rekent de kern tot waar de klok is; er is geen
+  voorsprong en dus geen wachttijd bij het bedienen. Een worker of AudioWorklet is hiervoor niet
+  nodig gebleken; voor geluid wel (stap 4).
+- **Bedienen** is een nieuwe afleiding met de nieuwe stand; de nieuwe kern neemt de toestand over
+  (`neemOver`). Het gaat in op het heden van de motor. Teruggaan naar een eerder tijdstip en
+  vanaf daar anders verder rekenen kan live niet (er is geen toestand van toen); dat kan met
+  Nauwkeurig.
+- **Begin**: de schakeling gaat aan op t = 0, alles op nul met de voeding erop, zonder
+  inslingeren. ngspice begint in het werkpunt; de eerste tienden van een seconde verschillen dus.
+- **De opname** draagt `motor: "toestandsmodel"`; de netlijsten van de vervolgen hebben live geen
+  `.ic` (de toestand zit in de kern, niet in knoopspanningen).
+- **Getoetst**: `live.test.js` (het knipperlicht knippert; een schakelaar omzetten loopt door) en
+  E2E 109 "live" (S1 dicht tijdens het lopen, een led gaat aan, pauze zet de tijd stil).
+- **Niet gedaan**: geluid, de uitkomst van live naast ngspice leggen in de Studio (*Reken na*),
+  en een meting op een trage machine of met een groot schema.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

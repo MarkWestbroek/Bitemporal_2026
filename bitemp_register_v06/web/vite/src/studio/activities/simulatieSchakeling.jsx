@@ -27,6 +27,7 @@ import { useShallow } from "zustand/react/shallow";
 import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
+import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
@@ -67,6 +68,15 @@ const METERKLEUR = ["#f97316", "#06b6d4", "#a855f7", "#84cc16", "#ec4899", "#eab
  */
 export const useSchakelingRun = create(() => ({
   diagramId: /** @type {string|null} */ (null),
+  /**
+   * Welke motor rekent: `nauwkeurig` is ngspice (een run, in stukken verlengd), `live` het
+   * toestandsmodel dat per monster met de klok mee rekent (plan Live simulatie).
+   */
+  /** @type {"nauwkeurig" | "live"} */
+  motor: "nauwkeurig",
+  /** Hoe de live motor loopt: zijn frequentie en hoeveel monsters niet convergeerden; anders null. */
+  /** @type {null | {fs: number, nietGeconvergeerd: number}} */
+  live: null,
   duur: 3,
   status: "leeg",
   fout: "",
@@ -159,6 +169,9 @@ export async function simuleer() {
   zet({ status: "rekent", fout: "", vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
+  liveMotor = null;
+  if (useSchakelingRun.getState().motor === "live") return startLive(n, begin);
+  zet({ live: null });
   try {
     // De motor (20 MB) komt pas hier binnen.
     const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
@@ -172,6 +185,82 @@ export async function simuleer() {
   }
 }
 let laatsteRun = 0;
+
+/** De live motor van de lopende run (null bij ngspice). */
+/** @type {ReturnType<typeof maakLive> | null} */
+let liveMotor = null;
+/** De knopen en stromen die het scherm van een netlijst wil zien. */
+const liveUitgangen = (n) => ({
+  knopen: [...new Set([...Object.values(n.knoopVan), ...n.voedingen.map((v) => v.knoop)])].filter((k) => k && k !== "0"),
+  stromen: n.zichtbaar.map((z) => z.bewaar),
+  stap: n.stap,
+});
+
+/**
+ * Een run op de live motor beginnen: de schakeling gaat aan op t = 0 (alles op nul, de voeding
+ * erop) en loopt daarna met de klok mee (`liveVerder`). Valt het schema buiten de woordenschat
+ * van het toestandsmodel, dan staat dat er als fout, met het onderdeel en de reden.
+ */
+function startLive(n, begin) {
+  try {
+    liveMotor = maakLive(n.tekst, liveUitgangen(n));
+    const eerste = liveMotor.verder(1);
+    // Twee punten (0 en één stap): het eerste monster staat er ook op t = 0.
+    const uitkomst = { tijd: [0, n.stap], vectoren: Object.fromEntries(Object.entries(eerste).map(([naam, w]) => [naam, [w[0], w[0]]])) };
+    zet({ status: "klaar", uitkomst, gerekendTot: n.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: liveMotor.fs, nietGeconvergeerd: 0 }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
+  } catch (e) {
+    liveMotor = null;
+    const waar = /** @type {any} */ (e)?.onderdeel ? `${/** @type {any} */ (e).onderdeel}: ${/** @type {any} */ (e).reden}` : String(/** @type {any} */ (e)?.message || e);
+    zet({ status: "fout", live: null, fout: `Live kan dit schema niet rekenen (${waar}). Kies Nauwkeurig.`, rekentijd: (performance.now() - begin) / 1000 });
+  }
+}
+
+/**
+ * De live motor `punten` rasterpunten verder laten rekenen en ze aan de uitkomst hangen. De rijen
+ * groeien op hun plek (een kopie per beeldje wordt te duur); het omhulsel is nieuw, zodat het
+ * scherm de wijziging ziet.
+ * @param {number} punten
+ */
+function liveVerder(punten) {
+  const s = useSchakelingRun.getState();
+  if (!liveMotor || !s.uitkomst || punten < 1) return;
+  const { tijd, vectoren } = s.uitkomst;
+  const stap = liveMotor.stap;
+  const nieuw = liveMotor.verder(punten);
+  const n0 = tijd.length;
+  for (let k = 0; k < punten; k++) tijd.push((n0 + k) * stap);
+  for (const [naam, w] of Object.entries(nieuw)) (vectoren[naam] ||= Array(n0).fill(0)).push(...w);
+  const erbij = sterkteVan({ tijd: [], vectoren: nieuw }, s.zichtbaar);
+  for (const [id, w] of Object.entries(erbij)) (s.sterkte[id] ||= Array(n0).fill(0)).push(...w);
+  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: tijd[tijd.length - 1], live: { fs: liveMotor.fs, nietGeconvergeerd: liveMotor.teller().nietGeconvergeerd } });
+}
+
+/**
+ * Bedienen op de live motor: de netlijst met de nieuwe stand wordt opnieuw afgeleid (een paar
+ * milliseconden) en de nieuwe kern neemt de toestand van de oude over. Het gaat in op het
+ * moment waarop de motor is (het eind van de uitkomst); wie had teruggespoeld, springt daarheen.
+ * @param {string} id
+ * @param {{naam: string, stand: {pos?: number, dicht?: boolean}}} wat
+ */
+function bedienLive(id, wat) {
+  const s = useSchakelingRun.getState();
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  if (!liveMotor || !s.uitkomst || !staat?.diagrams?.[s.diagramId || ""]) return;
+  const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
+  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
+  try {
+    liveMotor.wissel(n.tekst);
+  } catch (e) {
+    return zet({ status: "fout", speelt: false, fout: `Live kan deze stand niet rekenen (${String(/** @type {any} */ (e)?.reden || /** @type {any} */ (e)?.message || e)}).` });
+  }
+  const t0 = s.uitkomst.tijd[s.uitkomst.tijd.length - 1];
+  // Een schuif die sleept is één bediening: binnen 0,2 s vervangt een nieuwe stand de vorige.
+  const kort = (x) => x > t0 - 0.2;
+  const stimuli = [...s.stimuli.filter((x) => !(x.id === id && kort(x.t))), { t: t0, id, naam: wat.naam, stand: wat.stand }];
+  const opname = /** @type {any} */ (s).opname;
+  const metVervolg = opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => !kort(v.vanaf)), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};
+  zet({ stimuli, ...(s.t < t0 ? { t: t0 } : {}), ...metVervolg });
+}
 
 /**
  * Zet een potmeter of schakelaar in een andere stand (kort uitgesteld, zodat het slepen van een
@@ -187,6 +276,7 @@ export function bedien(id, stand) {
   zet({ stand: { ...s.stand, [id]: { ...s.stand[id], ...stand } }, bedienbaar: s.bedienbaar.map((b) => (b.id === id ? { ...b, ...stand } : b)) });
   clearTimeout(bedienKlok);
   if (s.status === "leeg") return;
+  if (liveMotor && s.status === "klaar") return bedienLive(id, { naam: s.bedienbaar.find((x) => x.id === id)?.naam || id, stand });
   // Het tijdstip van de eerste beweging telt (een schuif slepen is één bediening).
   if (s.uitkomst && bedienVanaf == null) bedienVanaf = s.vanaf ?? s.t;
   const b = s.bedienbaar.find((x) => x.id === id);
@@ -365,6 +455,16 @@ function useAfspelen() {
     let frame = requestAnimationFrame(function stap(nu) {
       const { t, snelheid, uitkomst, duur, wissel, status } = useSchakelingRun.getState();
       const eind = uitkomst?.tijd?.[uitkomst.tijd.length - 1] ?? duur;
+      if (liveMotor && uitkomst && status === "klaar") {
+        // Live: de motor rekent tot waar de klok is. Hooguit een kwart seconde per beeldje (een
+        // tabblad dat sliep haalt niet alles in), en niet voorbij de grens van het geheugen.
+        const doel = Math.min(t + Math.min(0.25, (nu - vorige) / 1000) * snelheid, MAX_DOORLOPEND);
+        vorige = nu;
+        if (doel > eind) liveVerder(Math.ceil((doel - eind) / liveMotor.stap));
+        if (doel !== t) zet({ t: doel });
+        frame = requestAnimationFrame(stap);
+        return;
+      }
       const volgende = Math.min(t + ((nu - vorige) / 1000) * snelheid, eind, wissel ?? Infinity);
       vorige = nu;
       if (volgende !== t) zet({ t: volgende });
@@ -410,7 +510,7 @@ function DuurVeld() {
 export function Sidebar() {
   const { elements, diagrams } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
-  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, bedienbaar: s.bedienbaar })));
+  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, bedienbaar: s.bedienbaar })));
   // De schema's: diagrammen van het profiel; die met een led eerst (daar is iets te zien).
   const keuzes = useMemo(() => {
     const metLed = (d) => (d.nodes || []).some((n) => elements[n.elementId]?.elementType === "led");
@@ -434,7 +534,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -449,6 +549,14 @@ export function Sidebar() {
       <div>
         <p style={kop}>Duur</p>
         <DuurVeld />
+      </div>
+      <div>
+        <p style={kop}>Rekenen</p>
+        <select data-testid="simulatie-schakeling-motor" style={{ ...veld, width: "100%" }} value={run.motor} title="Nauwkeurig: ngspice rekent een run uit en verlengt die in stukken. Live: het toestandsmodel rekent per monster met de klok mee; sneller op een bediening, minder nauwkeurig rond een flank." onChange={(e) => zet({ motor: /** @type {any} */ (e.target.value) })}>
+          <option value="nauwkeurig">Nauwkeurig (ngspice)</option>
+          <option value="live">Live (toestandsmodel)</option>
+        </select>
+        {run.motor === "live" && <p style={{ ...zacht, margin: "4px 0 0" }}>Rekent per monster met de klok mee. Geldt vanaf de volgende keer Simuleer.</p>}
       </div>
       <button type="button" data-testid="simulatie-schakeling-start" style={hoofdknop} disabled={!run.diagramId || run.status === "rekent"} onClick={() => simuleer()}>
         {run.status === "rekent" ? "Rekent…" : "Simuleer"}
@@ -729,7 +837,7 @@ function Bediening() {
 
 /** Wat er gebeurt of gebeurd is, in één regel. */
 function Status() {
-  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length, vanaf: s.vanaf, stuk: s.stuk, snelheid: s.snelheid })));
+  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length, vanaf: s.vanaf, stuk: s.stuk, snelheid: s.snelheid, live: s.live, tot: s.live ? s.gerekendTot : 0 })));
   // Doorlopend: hoe het rekenen van een stuk zich verhoudt tot de klok.
   const door = run.stuk
     ? ` Loopt door in stukken van ${run.stuk.lengte.toFixed(2)} s (rekentijd ${(run.stuk.rekentijd * 1000).toFixed(0)} ms per stuk${run.stuk.rekentijd * run.snelheid > run.stuk.lengte ? "; dat houdt de klok niet bij, het beeld wacht af en toe" : ""}).`
@@ -740,7 +848,9 @@ function Status() {
       {run.status === "rekent" && run.vanaf == null && "De schakeling wordt doorgerekend (de eerste keer laadt de simulator, dat duurt even)…"}
       {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
-      {run.status === "klaar" &&
+      {run.status === "klaar" && run.live &&
+        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel).${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
+      {run.status === "klaar" && !run.live &&
         `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${door}${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
     </p>
   );
@@ -757,7 +867,10 @@ function Metergrafiek() {
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
   const venster = useSchakelingRun((s) => s.duur);
-  const [vooruit, setVooruit] = useState(false);
+  const [vooruitAan, setVooruit] = useState(false);
+  // De live motor rekent niet vooruit: er is niets dat komt.
+  const live = useSchakelingRun((s) => !!s.live);
+  const vooruit = vooruitAan && !live;
   const knipId = useId();
   // De schaal volgt alles wat er tot nu toe gemeten is (zo verspringt ze niet bij het schuiven).
   const schaal = useMemo(() => {
@@ -792,9 +905,9 @@ function Metergrafiek() {
   const nu = lijnen ? lijnen.X(Math.min(t, lijnen.eind)) : 0;
   return (
     <div data-testid="simulatie-schakeling-grafiek" style={{ borderTop: "1px solid var(--s-border, #e2e8f0)", padding: "4px 12px 8px" }}>
-      {lijnen && (
+      {lijnen && !live && (
         <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, justifyContent: "flex-end" }} title="Toont licht en gestippeld wat er komt als niemand iets bedient">
-          <input type="checkbox" data-testid="simulatie-schakeling-vooruit" checked={vooruit} onChange={(e) => setVooruit(e.target.checked)} />
+          <input type="checkbox" data-testid="simulatie-schakeling-vooruit" checked={vooruitAan} onChange={(e) => setVooruit(e.target.checked)} />
           Toon wat komt
         </label>
       )}
