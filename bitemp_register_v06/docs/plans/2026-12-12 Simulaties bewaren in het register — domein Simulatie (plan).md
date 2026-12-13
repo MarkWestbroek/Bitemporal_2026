@@ -464,7 +464,7 @@ de schrijfhandelingen in de API, want die dwingt alleen bekijken af.
 | Stap | Wat | Wie |
 |---|---|---|
 | 1 | ~~Dit model als canoniek M1-model, domein `simulatie`~~ Klaar als V3-JSON (12-12, `docs/plans/simulatie/`, §2); in de Studio importeren kan daarna | M2-ELECTRONICA |
-| 1a | Scenario-profiel: elementtype *preconditie* en veld *bewaarbeleid* (M2); de auteur komt uit de Stempel (§4a) | OMNIUM-UI / simulatie |
+| 1a | Scenario-profiel: elementtype *preconditie* en veld *bewaarbeleid* (M2); de auteur komt uit de Stempel (§4a). **Bewaarbeleid gebouwd 13-12** (Simulatiemodel 1.1.0: `bewaarbeleid`, `bewaarAantal`); preconditie open | OMNIUM-UI / simulatie |
 | 2 | Codegen (`--mode additive --domein simulatie --prefix simulatie`) en backend-rebuild | BACKEND |
 | 2a | Toegang via policy (§4b: a–c, e; §4c 2–5, 7); bucket `simulatie`; opruimtaak volgens het bewaarbeleid (§6) | BACKEND |
 | 2b | De bundel met de regel van §4c, gecompileerd met de veldindex van `simulatie` | ODRL |

@@ -25,9 +25,11 @@
       "el::puurUml05::m__Kruisverband": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Koppelsoort": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Project": "map__Omnium_projectmetamodel",
+      "el::puurUml05::m__SimulatieInstellingen": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__DiagramRef": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__ElementRef": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__Stempel": "map__Omnium_projectmetamodel",
+      "el::puurUml05::m__Bewaarbeleid": "map__Omnium_projectmetamodel",
       "el::puurUml05::m__KoppelStijl": "map__Omnium_projectmetamodel",
       "el::puurUml05::pkg__Model": "map__Omnium_projectmetamodel",
       "puurUml05::dg__Model": "el::puurUml05::pkg__Model",
@@ -66,9 +68,11 @@
       "el::puurUml05::m__Kruisverband",
       "el::puurUml05::m__Koppelsoort",
       "el::puurUml05::m__Project",
+      "el::puurUml05::m__SimulatieInstellingen",
       "el::puurUml05::m__DiagramRef",
       "el::puurUml05::m__ElementRef",
       "el::puurUml05::m__Stempel",
+      "el::puurUml05::m__Bewaarbeleid",
       "el::puurUml05::m__KoppelStijl",
       "el::puurUml05::pkg__Model",
       "puurUml05::dg__Model",
@@ -215,12 +219,54 @@
                   "data": {
                     "typeLabel": "string"
                   }
+                },
+                {
+                  "naam": "simulatie",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "SimulatieInstellingen",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Instellingen voor de simulaties van dit project; leeg = alles bewaren."
+                  }
                 }
               ]
             }
           ],
           "data": {
             "beschrijving": "De identiteit. Een branch draagt daarnaast `herkomst` (ouderProject, basis); die staat in het serverrecord, niet in het bestand."
+          }
+        },
+        "m__SimulatieInstellingen": {
+          "id": "m__SimulatieInstellingen",
+          "naam": "SimulatieInstellingen",
+          "elementType": "datatype",
+          "compartimenten": [
+            {
+              "compartmentType": "attributen",
+              "velden": [
+                {
+                  "naam": "bewaarbeleid",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "Bewaarbeleid",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Leeg = \"alles\"."
+                  }
+                },
+                {
+                  "naam": "bewaarAantal",
+                  "fieldType": "attribuut",
+                  "data": {
+                    "typeLabel": "number",
+                    "kardinaliteit": "0..1",
+                    "beschrijving": "Bij \"laatste\" het aantal runs dat blijft, bij \"ouderdan\" het aantal dagen; bij \"alles\" niet gebruikt."
+                  }
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Hoe lang het register de simulatieruns van dit project bewaart (plan \"Simulaties bewaren in het register\", stap 1a, 13-12-2026). Dit is de standaard voor het project: een scenario met een eigen `data.bewaarbeleid` (profiel simulatie) gaat voor. De opruimtaak van de backend voert runs die buiten het beleid vallen af als registratie, dus de geschiedenis blijft op te vragen (tijdreizen); er wordt niets hard verwijderd."
           }
         },
         "m__Structuur": {
@@ -1724,6 +1770,36 @@
             "beschrijving": "Een connector met velden als doos of als lijn."
           }
         },
+        "m__Bewaarbeleid": {
+          "id": "m__Bewaarbeleid",
+          "naam": "Bewaarbeleid",
+          "elementType": "enumeratie",
+          "compartimenten": [
+            {
+              "compartmentType": "literals",
+              "velden": [
+                {
+                  "naam": "alles",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "laatste",
+                  "fieldType": "literal",
+                  "data": {}
+                },
+                {
+                  "naam": "ouderdan",
+                  "fieldType": "literal",
+                  "data": {}
+                }
+              ]
+            }
+          ],
+          "data": {
+            "beschrijving": "Welke simulatieruns het register bewaart: alle, de laatste `bewaarAantal`, of die niet ouder zijn dan `bewaarAantal` dagen."
+          }
+        },
         "m__KoppelStijl": {
           "id": "m__KoppelStijl",
           "naam": "KoppelStijl",
@@ -2094,6 +2170,15 @@
           "compartimenten": [],
           "data": {}
         },
+        "bv__Werkbestand__SimulatieInstellingen": {
+          "id": "bv__Werkbestand__SimulatieInstellingen",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Werkbestand",
+          "target": "m__SimulatieInstellingen",
+          "compartimenten": [],
+          "data": {}
+        },
         "bv__Werkbestand__Structuur": {
           "id": "bv__Werkbestand__Structuur",
           "naam": "",
@@ -2172,6 +2257,15 @@
           "elementType": "bevat",
           "source": "pkg__Werkbestand",
           "target": "m__Koppelsoort",
+          "compartimenten": [],
+          "data": {}
+        },
+        "bv__Werkbestand__Bewaarbeleid": {
+          "id": "bv__Werkbestand__Bewaarbeleid",
+          "naam": "",
+          "elementType": "bevat",
+          "source": "pkg__Werkbestand",
+          "target": "m__Bewaarbeleid",
           "compartimenten": [],
           "data": {}
         },
@@ -2465,6 +2559,17 @@
               },
               "size": {
                 "width": 180,
+                "height": 100
+              }
+            },
+            {
+              "elementId": "m__SimulatieInstellingen",
+              "position": {
+                "x": 40,
+                "y": 1150
+              },
+              "size": {
+                "width": 193,
                 "height": 84
               }
             },
@@ -2499,6 +2604,17 @@
               "size": {
                 "width": 180,
                 "height": 116
+              }
+            },
+            {
+              "elementId": "m__Bewaarbeleid",
+              "position": {
+                "x": 281,
+                "y": 1150
+              },
+              "size": {
+                "width": 180,
+                "height": 100
               }
             },
             {
