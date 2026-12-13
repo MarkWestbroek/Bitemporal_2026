@@ -28,6 +28,7 @@ import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
+import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
@@ -75,8 +76,20 @@ export const useSchakelingRun = create(() => ({
   /** @type {"nauwkeurig" | "live"} */
   motor: "nauwkeurig",
   /** Hoe de live motor loopt: zijn frequentie en hoeveel monsters niet convergeerden; anders null. */
-  /** @type {null | {fs: number, nietGeconvergeerd: number}} */
+  /** @type {null | {fs: number, nietGeconvergeerd: number, geluid?: boolean}} */
   live: null,
+  /** Wil de gebruiker geluid bij Live? Geldt vanaf de volgende keer Simuleer. */
+  geluid: false,
+  /** De knoop waar je naar luistert (null: de eerste meter). */
+  /** @type {string|null} */
+  luister: null,
+  volume: 0.2,
+  /**
+   * De vaste invoer: een toon op een knoop (plan Live simulatie §4.1). De simulatie voegt haar
+   * toe aan de netlijst; het schema weet er niet van.
+   */
+  /** @type {null | {knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number}} */
+  invoer: null,
   duur: 3,
   status: "leeg",
   fout: "",
@@ -149,6 +162,13 @@ export const useSchakelingRun = create(() => ({
 }));
 const zet = (deel) => useSchakelingRun.setState(deel);
 
+/** De netlijst van de simulatie, met de toon erin als er een invoer gekozen is. */
+function netlijstVan(elements, opties) {
+  const n = simulatieNetlijst(elements, opties);
+  const invoer = useSchakelingRun.getState().invoer;
+  return invoer ? { ...n, tekst: metInvoer(n.tekst, invoer) } : n;
+}
+
 function useSchakeling() {
   const useStore = getProfieltype(PROFIEL)?.useStore;
   const elements = useStore ? useStore((s) => s.elements) : {};
@@ -162,15 +182,15 @@ export async function simuleer() {
   const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
   if (!diagramId || !staat?.diagrams?.[diagramId]) return;
   const { titel, onderdelen } = spiceBereik(staat, diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur, stand });
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur, stand });
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
   zet({ status: "rekent", fout: "", vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
-  liveMotor = null;
-  if (useSchakelingRun.getState().motor === "live") return startLive(n, begin);
+  sluitLive();
+  if (useSchakelingRun.getState().motor === "live") return startLive(n, begin, volgnr);
   zet({ live: null });
   try {
     // De motor (20 MB) komt pas hier binnen.
@@ -187,8 +207,12 @@ export async function simuleer() {
 let laatsteRun = 0;
 
 /** De live motor van de lopende run (null bij ngspice). */
-/** @type {ReturnType<typeof maakLive> | null} */
+/** @type {any} */
 let liveMotor = null;
+// Een ander schema (de run is leeg): de motor en zijn geluid gaan dicht.
+useSchakelingRun.subscribe((s) => {
+  if (s.status === "leeg" && liveMotor) sluitLive();
+});
 /** De knopen en stromen die het scherm van een netlijst wil zien. */
 const liveUitgangen = (n) => ({
   knopen: [...new Set([...Object.values(n.knoopVan), ...n.voedingen.map((v) => v.knoop)])].filter((k) => k && k !== "0"),
@@ -201,38 +225,99 @@ const liveUitgangen = (n) => ({
  * erop) en loopt daarna met de klok mee (`liveVerder`). Valt het schema buiten de woordenschat
  * van het toestandsmodel, dan staat dat er als fout, met het onderdeel en de reden.
  */
-function startLive(n, begin) {
+async function startLive(n, begin, volgnr) {
   try {
-    liveMotor = maakLive(n.tekst, liveUitgangen(n));
-    const eerste = liveMotor.verder(1);
+    const wens = useSchakelingRun.getState();
+    const pagina = maakLive(n.tekst, liveUitgangen(n));
+    const eerste = pagina.verder(1);
     // Twee punten (0 en één stap): het eerste monster staat er ook op t = 0.
-    const uitkomst = { tijd: [0, n.stap], vectoren: Object.fromEntries(Object.entries(eerste).map(([naam, w]) => [naam, [w[0], w[0]]])) };
-    zet({ status: "klaar", uitkomst, gerekendTot: n.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: liveMotor.fs, nietGeconvergeerd: 0 }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
+    const uitkomst = { tijd: [0, pagina.stap], vectoren: Object.fromEntries(Object.entries(eerste).map(([naam, w]) => [naam, [w[0], w[0]]])) };
+    /** @type {any} */
+    let motor = pagina;
+    if (wens.geluid) {
+      // Met geluid rekent de kern in een AudioWorklet verder, vanaf de toestand van dit eerste punt.
+      motor = await maakLiveGeluid(n.tekst, {
+        ...liveUitgangen(n),
+        toestand: pagina.toestand(),
+        luister: luisterNaam(wens),
+        volume: wens.volume,
+        opPunten: (nieuw, niet) => volgnr === laatsteRun && hangAan(nieuw, niet),
+        opFout: (fout) => volgnr === laatsteRun && zet({ status: "fout", speelt: false, fout: `De live motor stopte: ${fout}` }),
+      });
+      if (volgnr !== laatsteRun) return motor.sluit();
+    }
+    liveMotor = motor;
+    inHalen = false;
+    zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
+    motor.loop?.(true);
   } catch (e) {
-    liveMotor = null;
+    if (volgnr !== laatsteRun) return;
+    sluitLive();
     const waar = /** @type {any} */ (e)?.onderdeel ? `${/** @type {any} */ (e).onderdeel}: ${/** @type {any} */ (e).reden}` : String(/** @type {any} */ (e)?.message || e);
     zet({ status: "fout", live: null, fout: `Live kan dit schema niet rekenen (${waar}). Kies Nauwkeurig.`, rekentijd: (performance.now() - begin) / 1000 });
   }
 }
 
+/** De live motor loslaten (en het geluid sluiten). */
+function sluitLive() {
+  /** @type {any} */ (liveMotor)?.sluit?.();
+  liveMotor = null;
+}
+/** Met geluid: speelt het afspelen eerst de geschiedenis af tot het heden van de motor? */
+let inHalen = false;
+/** De vectornaam waar je naar luistert: de gekozen knoop, anders de eerste meter. */
+const luisterNaam = (s) => {
+  const knoop = s.luister && s.meters.some((m) => m.knoop === s.luister) ? s.luister : s.meters[0]?.knoop;
+  return knoop && knoop !== "0" ? `v(${String(knoop).toLowerCase()})` : null;
+};
+
 /**
- * De live motor `punten` rasterpunten verder laten rekenen en ze aan de uitkomst hangen. De rijen
- * groeien op hun plek (een kopie per beeldje wordt te duur); het omhulsel is nieuw, zodat het
- * scherm de wijziging ziet.
- * @param {number} punten
+ * Nieuwe rasterpunten van de live motor aan de uitkomst hangen. De rijen groeien op hun plek (een
+ * kopie per beeldje wordt te duur); het omhulsel is nieuw, zodat het scherm de wijziging ziet.
+ * Met geluid is de audioklok de klok: de tijd op het scherm volgt het eind van de uitkomst.
+ * @param {Record<string, number[]>} nieuw per vector de nieuwe waarden
+ * @param {number} nietGeconvergeerd
  */
-function liveVerder(punten) {
+function hangAan(nieuw, nietGeconvergeerd) {
   const s = useSchakelingRun.getState();
+  const punten = Object.values(nieuw)[0]?.length || 0;
   if (!liveMotor || !s.uitkomst || punten < 1) return;
   const { tijd, vectoren } = s.uitkomst;
   const stap = liveMotor.stap;
-  const nieuw = liveMotor.verder(punten);
   const n0 = tijd.length;
   for (let k = 0; k < punten; k++) tijd.push((n0 + k) * stap);
   for (const [naam, w] of Object.entries(nieuw)) (vectoren[naam] ||= Array(n0).fill(0)).push(...w);
   const erbij = sterkteVan({ tijd: [], vectoren: nieuw }, s.zichtbaar);
   for (const [id, w] of Object.entries(erbij)) (s.sterkte[id] ||= Array(n0).fill(0)).push(...w);
-  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: tijd[tijd.length - 1], live: { fs: liveMotor.fs, nietGeconvergeerd: liveMotor.teller().nietGeconvergeerd } });
+  const eind = tijd[tijd.length - 1];
+  const geluid = !!(/** @type {any} */ (liveMotor).loop);
+  const vol = eind >= MAX_DOORLOPEND;
+  if (vol) /** @type {any} */ (liveMotor).loop?.(false);
+  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: eind, live: { fs: liveMotor.fs, nietGeconvergeerd, geluid }, ...(geluid && s.speelt && !inHalen ? { t: eind } : {}), ...(vol && geluid ? { speelt: false } : {}) });
+}
+
+/** De live motor in de pagina `punten` rasterpunten verder laten rekenen. */
+function liveVerder(punten) {
+  if (!liveMotor?.verder || punten < 1) return;
+  hangAan(liveMotor.verder(punten), liveMotor.teller().nietGeconvergeerd);
+}
+
+/**
+ * De invoer (de toon) is veranderd: live is dat een nieuwe netlijst voor de lopende kern.
+ */
+export function pasInvoerToe() {
+  const s = useSchakelingRun.getState();
+  // Bij ngspice geldt de toon vanaf de volgende keer Simuleer (een run per schuifbeweging is te veel).
+  if (s.status !== "klaar" || !liveMotor) return;
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  if (!staat?.diagrams?.[s.diagramId || ""]) return;
+  const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
+  try {
+    liveMotor.wissel(n.tekst);
+  } catch (e) {
+    zet({ status: "fout", speelt: false, fout: `Live kan deze invoer niet rekenen (${String(/** @type {any} */ (e)?.reden || /** @type {any} */ (e)?.message || e)}).` });
+  }
 }
 
 /**
@@ -247,7 +332,7 @@ function bedienLive(id, wat) {
   const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
   if (!liveMotor || !s.uitkomst || !staat?.diagrams?.[s.diagramId || ""]) return;
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
   try {
     liveMotor.wissel(n.tekst);
   } catch (e) {
@@ -315,7 +400,7 @@ export async function simuleerVanaf(t0, wat = []) {
   if (!s.diagramId || !staat?.diagrams?.[s.diagramId] || !s.uitkomst) return;
   const oud = s.uitkomst;
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stap: stapVan(oud), stand: s.stand, begin: toestandOp(oud, t0) });
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: stapVan(oud), stand: s.stand, begin: toestandOp(oud, t0) });
   // Wat na t0 bediend was, is met het oude vervolg weg; op t0 zelf telt de laatste stand.
   const stimuli = [...s.stimuli.filter((x) => x.t < t0 - 1e-9 || (Math.abs(x.t - t0) < 1e-9 && !wat.some(([id]) => id === x.id))), ...wat.map(([id, w]) => ({ t: t0, id, naam: w.naam, stand: w.stand }))].sort((a, b) => a.t - b.t);
   const speelde = s.speelt || (s.status === "rekent" && s.vanaf != null && hervat);
@@ -380,7 +465,7 @@ export async function rekenDoor(wat = []) {
   const vertraging = Math.max(0.05, 1.5 * (s.stuk?.rekentijd ?? 0.15)) * s.snelheid;
   const t0 = wat.length ? oud.tijd[indexOpTijd(oud.tijd, Math.min(eind, (s.wissel != null ? Math.min(s.wissel, s.t) : s.t) + vertraging))] : eind;
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: lengte, stap, stand: s.stand, begin: toestandOp(oud, t0) });
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur: lengte, stap, stand: s.stand, begin: toestandOp(oud, t0) });
   const stimuli = wat.length
     ? [...s.stimuli.filter((x) => x.t < t0 - 1e-9 || (Math.abs(x.t - t0) < 1e-9 && !wat.some(([id]) => id === x.id))), ...wat.map(([id, w]) => ({ t: t0, id, naam: w.naam, stand: w.stand }))].sort((a, b) => a.t - b.t)
     : s.stimuli;
@@ -451,10 +536,31 @@ function useAfspelen() {
   const speelt = useSchakelingRun((s) => s.speelt);
   useEffect(() => {
     if (!speelt) return undefined;
+    if (liveMotor?.loop) {
+      const s = useSchakelingRun.getState();
+      const eind = s.uitkomst?.tijd?.[s.uitkomst.tijd.length - 1] ?? 0;
+      inHalen = s.t < eind - 2 * liveMotor.stap;
+      if (!inHalen) liveMotor.loop(true);
+    }
     let vorige = performance.now();
     let frame = requestAnimationFrame(function stap(nu) {
       const { t, snelheid, uitkomst, duur, wissel, status } = useSchakelingRun.getState();
       const eind = uitkomst?.tijd?.[uitkomst.tijd.length - 1] ?? duur;
+      if (liveMotor?.loop && uitkomst && status === "klaar") {
+        // Met geluid is de audioklok de klok (`hangAan` zet de tijd). Alleen wie had teruggespoeld
+        // speelt eerst op de gewone klok de geschiedenis af; aan het eind gaat de motor weer aan.
+        if (inHalen) {
+          const doel = t + ((nu - vorige) / 1000) * snelheid;
+          if (doel >= eind) {
+            inHalen = false;
+            liveMotor.loop(true);
+          }
+          zet({ t: Math.min(doel, eind) });
+        }
+        vorige = nu;
+        frame = requestAnimationFrame(stap);
+        return;
+      }
       if (liveMotor && uitkomst && status === "klaar") {
         // Live: de motor rekent tot waar de klok is. Hooguit een kwart seconde per beeldje (een
         // tabblad dat sliep haalt niet alles in), en niet voorbij de grens van het geheugen.
@@ -471,7 +577,10 @@ function useAfspelen() {
       if (uitkomst && status === "klaar" && !stukBezig && eind < MAX_DOORLOPEND && eind - volgende < stukLengte(duur, stapVan(uitkomst))) rekenDoor();
       frame = requestAnimationFrame(stap);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      liveMotor?.loop?.(false); // pauze: de kern staat stil en het is stil
+    };
   }, [speelt]);
 }
 
@@ -507,6 +616,117 @@ function DuurVeld() {
   );
 }
 
+const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"]];
+
+/**
+ * Invoer en geluid: een toon op een knoop zetten en naar een knoop luisteren. De knopen kies je
+ * uit de meters (prik er een op het schema). De toon werkt bij beide motoren; luisteren alleen
+ * bij Live.
+ */
+function GeluidBlok() {
+  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status })));
+  const knopen = run.meters.filter((m) => m.knoop !== "0");
+  const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
+  // De worklet volgt de keuze (ook als de eerste meter wisselt).
+  useEffect(() => {
+    if (run.klinkt) liveMotor?.luister?.(luister ? `v(${luister.toLowerCase()})` : null);
+  }, [luister, run.klinkt]);
+  const balk = useRef(/** @type {HTMLDivElement|null} */ (null));
+  useEffect(() => {
+    if (!run.klinkt) return undefined;
+    let frame = requestAnimationFrame(function meet() {
+      const piek = Math.min(1, liveMotor?.niveau?.() ?? 0);
+      if (balk.current) {
+        balk.current.style.width = `${(piek * 100).toFixed(0)}%`;
+        balk.current.setAttribute("data-niveau", piek.toFixed(3));
+      }
+      frame = requestAnimationFrame(meet);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [run.klinkt]);
+  const zetInvoer = (deel) => {
+    const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...run.invoer, ...deel };
+    zet({ invoer: nu.knoop ? nu : null });
+    pasInvoerToe();
+  };
+  const kleurVan = (m) => <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: m.kleur }} />;
+  return (
+    <div data-testid="simulatie-schakeling-geluid">
+      <p style={kop}>Invoer en geluid</p>
+      {knopen.length === 0 && <p style={{ ...zacht, margin: "0 0 4px" }}>Prik een meter op het schema: op die knoop kun je een toon zetten of ernaar luisteren.</p>}
+      <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+        <span style={{ minWidth: 52 }}>Toon op</span>
+        <select data-testid="simulatie-invoer-knoop" style={{ ...veld, flex: 1 }} value={run.invoer?.knoop || ""} onChange={(e) => zetInvoer({ knoop: e.target.value })}>
+          <option value="">geen</option>
+          {knopen.map((m) => (
+            <option key={m.knoop} value={m.knoop}>
+              meter op {m.knoop}
+            </option>
+          ))}
+        </select>
+      </label>
+      {run.invoer && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 4px", fontSize: 12 }}>
+          {kleurVan(knopen.find((m) => m.knoop === run.invoer.knoop) || { kleur: "transparent" })}
+          <select data-testid="simulatie-invoer-vorm" style={veld} value={run.invoer.vorm} onChange={(e) => zetInvoer({ vorm: e.target.value })}>
+            {VORMEN.map(([v, naam]) => (
+              <option key={v} value={v}>
+                {naam}
+              </option>
+            ))}
+          </select>
+          <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
+          <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{run.invoer.f} Hz</span>
+        </div>
+      )}
+      {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
+      {run.motor === "live" && (
+        <>
+          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="De kern rekent dan in een AudioWorklet en de gekozen knoop gaat naar de geluidsuitgang. Geldt vanaf de volgende keer Simuleer.">
+            <input type="checkbox" data-testid="simulatie-geluid-aan" checked={run.geluid} onChange={(e) => zet({ geluid: e.target.checked })} />
+            Geluid{run.geluid !== run.klinkt && run.status === "klaar" ? " (na Simuleer)" : ""}
+          </label>
+          {run.geluid && (
+            <>
+              <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+                <span style={{ minWidth: 52 }}>Luister</span>
+                <select data-testid="simulatie-luister-knoop" style={{ ...veld, flex: 1 }} value={luister} onChange={(e) => zet({ luister: e.target.value })}>
+                  {knopen.length === 0 && <option value="">(geen meter)</option>}
+                  {knopen.map((m) => (
+                    <option key={m.knoop} value={m.knoop}>
+                      meter op {m.knoop}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+                <span style={{ minWidth: 52 }}>Volume</span>
+                <input
+                  data-testid="simulatie-volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={run.volume}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    zet({ volume: v });
+                    liveMotor?.volume?.(v);
+                  }}
+                  style={{ flex: 1 }}
+                />
+              </label>
+              <div style={{ height: 4, background: "var(--s-border, #e2e8f0)", borderRadius: 2, overflow: "hidden" }} title="Het niveau naar de geluidsuitgang">
+                <div ref={balk} data-testid="simulatie-niveau" data-niveau="0" style={{ height: "100%", width: "0%", background: "#22d3ee" }} />
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Sidebar() {
   const { elements, diagrams } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
@@ -526,7 +746,7 @@ export function Sidebar() {
     const st = useSchakelingRun.getState();
     if (st.status !== "leeg" || !run.diagramId || !diagrams?.[run.diagramId]) return;
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
-    const n = simulatieNetlijst(elements, { onderdelen, stand: st.stand });
+    const n = netlijstVan(elements, { onderdelen, stand: st.stand });
     zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan });
   }, [run.diagramId, run.status, elements, diagrams]);
   return (
@@ -534,7 +754,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -558,6 +778,7 @@ export function Sidebar() {
         </select>
         {run.motor === "live" && <p style={{ ...zacht, margin: "4px 0 0" }}>Rekent per monster met de klok mee. Geldt vanaf de volgende keer Simuleer.</p>}
       </div>
+      <GeluidBlok />
       <button type="button" data-testid="simulatie-schakeling-start" style={hoofdknop} disabled={!run.diagramId || run.status === "rekent"} onClick={() => simuleer()}>
         {run.status === "rekent" ? "Rekent…" : "Simuleer"}
       </button>
@@ -802,6 +1023,7 @@ function SchemaWeergaven({ plekken }) {
 
 /** Afspelen, de schuif en de klok: het enige deel van het hoofdvlak dat met de tijd meeloopt. */
 function Bediening() {
+  const metGeluid = useSchakelingRun((s) => !!s.live?.geluid);
   const { status, speelt, snelheid, t, duur, eind } = useSchakelingRun(
     useShallow((s) => ({ status: s.status, speelt: s.speelt, snelheid: s.snelheid, t: s.t, duur: s.duur, eind: s.uitkomst?.tijd?.[s.uitkomst.tijd.length - 1] ?? s.duur }))
   );
@@ -824,7 +1046,7 @@ function Bediening() {
       <span style={{ ...zacht, minWidth: 96, textAlign: "right", fontVariantNumeric: "tabular-nums" }} data-testid="simulatie-schakeling-klok">
         {t.toFixed(2)} / {(eind ?? duur).toFixed(2)} s
       </span>
-      <select style={veld} title="Afspeelsnelheid" value={snelheid} onChange={(e) => zet({ snelheid: Number(e.target.value) })}>
+      <select style={veld} title={metGeluid ? "Met geluid loopt de simulatie op de audioklok: altijd 1×" : "Afspeelsnelheid"} disabled={metGeluid} value={metGeluid ? 1 : snelheid} onChange={(e) => zet({ snelheid: Number(e.target.value) })}>
         {SNELHEDEN.map((x) => (
           <option key={x} value={x}>
             {x}×
@@ -849,7 +1071,7 @@ function Status() {
       {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
       {run.status === "klaar" && run.live &&
-        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel).${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
+        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel)${run.live.geluid ? ", met geluid" : ""}.${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
       {run.status === "klaar" && !run.live &&
         `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${door}${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
     </p>

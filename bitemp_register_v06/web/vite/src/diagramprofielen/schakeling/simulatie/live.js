@@ -15,30 +15,56 @@ import { leidAf, maakKern } from "./toestandsmodel/index.js";
 export const LIVE_FS = 48000;
 
 /**
+ * Wat beide vormen van de live motor delen (in de pagina, of in een AudioWorklet met geluid): de
+ * frequentie, het raster, welke uitgangen de kern levert en onder welke naam het scherm ze kent.
+ * Het raster van het scherm wordt een geheel aantal monsters: `stap` kan dus iets afwijken van
+ * wat gevraagd is.
  * @param {string} netlijst de tekst van `simulatieNetlijst` (.tran/.save worden genegeerd)
  * @param {{knopen: string[], stromen?: string[], stap: number}} opties
- *   `knopen`: de knopen waarvan het scherm de spanning wil; `stromen`: in de spelling van ngspice
- *   (`@dd1[id]`); `stap`: het raster van het scherm in seconden.
+ *   `knopen`: de knopen waarvan het scherm de spanning wil (wat niet in de netlijst voorkomt,
+ *   bv. een knoop aan een overgeslagen onderdeel, valt af); `stromen`: in de spelling van
+ *   ngspice (`@dd1[id]`); `stap`: het raster van het scherm in seconden.
+ */
+export function liveOpzet(netlijst, { knopen, stromen = [], stap }) {
+  const perPunt = Math.max(1, Math.round(stap * LIVE_FS));
+  const fs = LIVE_FS;
+  // De knopen die in de netlijst staan (de regels van onderdelen, zonder commentaar en richtlijnen).
+  const inNetlijst = new Set(netlijst.split("\n").filter((r) => r && !/^[*.+]/.test(r)).flatMap((r) => r.split(/[\s(),=]+/)).map((w) => w.toUpperCase()));
+  const echte = [...new Set(knopen)].filter((k) => k && k !== "0" && inNetlijst.has(k.toUpperCase()));
+  const uitgangen = [...echte, ...stromen];
+  return {
+    fs,
+    perPunt,
+    stap: perPunt / fs,
+    uitgangen,
+    /** Onder welke naam het scherm elke uitgang verwacht (zoals ngspice ze geeft). */
+    namen: [...echte.map((k) => `v(${k.toLowerCase()})`), ...stromen.map((x) => `i(${x.toLowerCase()})`)],
+    /** De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`. */
+    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs, uitgangen, inslingeren: 0 }),
+  };
+}
+
+/**
+ * De live motor in de pagina: het scherm vraagt telkens een paar rasterpunten verder.
+ * @param {string} netlijst
+ * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
  * @returns {{fs: number, stap: number, namen: string[], verder: (punten: number) => Record<string, number[]>,
- *   wissel: (netlijst: string) => string[], teller: () => {stappen: number, nietGeconvergeerd: number}}}
+ *   wissel: (netlijst: string) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden; `wissel`
  *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon).
  *   Gooit `NietAfleidbaar` (uit het toestandsmodel) als de schakeling buiten de woordenschat valt.
  */
-export function maakLive(netlijst, { knopen, stromen = [], stap }) {
-  const perPunt = Math.max(1, Math.round(stap * LIVE_FS));
-  const fs = perPunt / stap;
-  const uitgangen = [...knopen.filter((k) => k !== "0"), ...stromen];
-  // Onder welke naam het scherm elke uitgang verwacht.
-  const namen = [...knopen.filter((k) => k !== "0").map((k) => `v(${k.toLowerCase()})`), ...stromen.map((s) => `i(${s.toLowerCase()})`)];
-  const bouw = (tekst) => maakKern(leidAf(tekst, { fs, uitgangen, inslingeren: 0 }));
+export function maakLive(netlijst, opties) {
+  const opzet = liveOpzet(netlijst, opties);
+  const { perPunt, namen } = opzet;
+  const bouw = (tekst) => maakKern(opzet.model(tekst));
   let kern = bouw(netlijst);
-  const rijen = uitgangen.map(() => new Float64Array(perPunt));
+  const rijen = namen.map(() => new Float64Array(perPunt));
   // Tellers van eerdere kernen (na een wissel begint de teller van de nieuwe kern op nul).
   const eerder = { stappen: 0, nietGeconvergeerd: 0 };
   return {
-    fs,
-    stap,
+    fs: opzet.fs,
+    stap: opzet.stap,
     namen,
     verder(punten) {
       /** @type {Record<string, number[]>} */
@@ -57,6 +83,7 @@ export function maakLive(netlijst, { knopen, stromen = [], stap }) {
       kern = nieuw;
       return opNul;
     },
+    toestand: () => kern.toestand(),
     teller: () => ({ stappen: eerder.stappen + kern.teller.stappen, nietGeconvergeerd: eerder.nietGeconvergeerd + kern.teller.nietGeconvergeerd }),
   };
 }

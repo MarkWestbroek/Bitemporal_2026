@@ -1,0 +1,163 @@
+// @ts-check
+/**
+ * liveGeluid — de live motor (live.js) in een AudioWorklet, met geluid. De kern rekent op de
+ * audiodraad, 128 monsters per blok op 48 kHz: het monster van de knoop waar je naar luistert gaat
+ * naar de uitgang, en per rasterpunt van het scherm gaat één monster van elke uitgang terug naar
+ * de pagina. De audioklok is hier de klok van de simulatie.
+ *
+ * De afleiding gebeurt in de pagina (daar hoort ook de foutmelding van een schema dat niet kan);
+ * de worklet krijgt de kern als tekst (`schrijfJs`) en bouwt hem met `new Function`. Een nieuwe
+ * stand is een nieuwe kern die de toestand van de oude overneemt (`neemOver`), in de worklet.
+ *
+ * Keten: kern → 20 Hz hoogdoorlaat (de gelijkspanning eraf) → volume → begrenzer → uitgang.
+ */
+import { schrijfJs } from "./toestandsmodel/index.js";
+import { liveOpzet } from "./live.js";
+
+/** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
+export const GELUID_VOL_VOLT = 5;
+
+// De processor, als tekst: een worklet-module laadt geen modules van de bundel.
+const PROCESSOR = `
+class OmniumLiveKern extends AudioWorkletProcessor {
+  constructor(opties) {
+    super();
+    const p = opties.processorOptions;
+    this.per = p.perPunt; this.luister = p.luister; this.schaal = p.schaal;
+    this.kern = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
+    this.eerder = 0;
+    this.port.onmessage = (e) => {
+      const d = e.data;
+      if (d.soort === "kern") {
+        try {
+          const k = new Function(d.bron)();
+          if (d.toestand) k.zetToestand(d.toestand);
+          else if (this.kern) { k.neemOver(this.kern.toestand()); this.eerder += this.kern.teller.nietGeconvergeerd; }
+          this.kern = k;
+          this.rijen = Array.from({ length: k.y.length }, () => new Float64Array(128));
+        } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
+      } else if (d.soort === "loop") this.loopt = !!d.aan;
+      else if (d.soort === "luister") this.luister = d.index;
+    };
+  }
+  process(_in, uit) {
+    const kanaal = uit[0][0], n = kanaal.length;
+    if (!this.kern || !this.loopt) return true;
+    if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
+    this.kern.blok(n, this.rijen);
+    const r = this.rijen[this.luister];
+    if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
+    for (let i = 0; i < n; i++) {
+      if (++this.inPunt >= this.per) {
+        this.inPunt = 0;
+        const punt = new Float64Array(this.rijen.length);
+        for (let k = 0; k < punt.length; k++) punt[k] = this.rijen[k][i];
+        this.partij.push(punt);
+      }
+    }
+    if (++this.blokken >= 4 && this.partij.length) {
+      this.blokken = 0;
+      this.port.postMessage({ soort: "punten", punten: this.partij, nietGeconvergeerd: this.eerder + this.kern.teller.nietGeconvergeerd });
+      this.partij = [];
+    }
+    return true;
+  }
+}
+registerProcessor("omnium-live-kern", OmniumLiveKern);
+`;
+
+/**
+ * De live motor met geluid starten. Vraagt een gebaar van de gebruiker (een klik) vlak ervoor:
+ * de browser laat anders geen geluid toe.
+ * @param {string} netlijst
+ * @param {{knopen: string[], stromen?: string[], stap: number, toestand?: any, luister?: string|null, volume?: number,
+ *   opPunten: (nieuw: Record<string, number[]>, nietGeconvergeerd: number) => void, opFout: (fout: string) => void}} opties
+ *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
+ *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
+ */
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
+  const opzet = liveOpzet(netlijst, { knopen, stromen, stap });
+  const bron = schrijfJs(opzet.model(netlijst)); // gooit NietAfleidbaar vóór er een AudioContext is
+  const Ctx = /** @type {typeof AudioContext} */ (window.AudioContext || /** @type {any} */ (window).webkitAudioContext);
+  const ctx = new Ctx({ sampleRate: opzet.fs, latencyHint: "interactive" });
+  if (ctx.sampleRate !== opzet.fs) {
+    await ctx.close();
+    throw new Error(`De geluidsuitgang draait op ${ctx.sampleRate} Hz; de live motor rekent op ${opzet.fs} Hz.`);
+  }
+  const url = URL.createObjectURL(new Blob([PROCESSOR], { type: "text/javascript" }));
+  try {
+    await ctx.audioWorklet.addModule(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const index = (/** @type {string|null} */ naam) => (naam ? opzet.namen.indexOf(naam.toLowerCase()) : -1);
+  const knoop = new AudioWorkletNode(ctx, "omnium-live-kern", {
+    numberOfInputs: 0,
+    outputChannelCount: [1],
+    processorOptions: { perPunt: opzet.perPunt, luister: index(luister), schaal: 1 / GELUID_VOL_VOLT },
+  });
+  const hoog = new BiquadFilterNode(ctx, { type: "highpass", frequency: 20 });
+  const sterkte = new GainNode(ctx, { gain: volume });
+  const begrenzer = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 6, ratio: 20, attack: 0.002, release: 0.1 });
+  const meter = new AnalyserNode(ctx, { fftSize: 1024 });
+  knoop.connect(hoog).connect(sterkte).connect(begrenzer).connect(meter).connect(ctx.destination);
+  const venster = new Float32Array(meter.fftSize);
+  knoop.port.onmessage = (e) => {
+    const d = e.data;
+    if (d.soort === "fout") return opFout(d.fout);
+    if (d.soort !== "punten") return;
+    /** @type {Record<string, number[]>} */
+    const nieuw = Object.fromEntries(opzet.namen.map((n) => [n, []]));
+    for (const punt of d.punten) for (let k = 0; k < opzet.namen.length; k++) nieuw[opzet.namen[k]].push(punt[k]);
+    opPunten(nieuw, d.nietGeconvergeerd);
+  };
+  knoop.port.postMessage({ soort: "kern", bron, toestand });
+  let nietGeconvergeerd = 0;
+  const vorigePunten = opPunten;
+  opPunten = (nieuw, niet) => { nietGeconvergeerd = niet; vorigePunten(nieuw, niet); };
+  return {
+    fs: opzet.fs,
+    stap: opzet.stap,
+    namen: opzet.namen,
+    /** Een netlijst met een andere stand: afleiden in de pagina, overnemen in de worklet. */
+    wissel(/** @type {string} */ tekst) {
+      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst)) });
+      return [];
+    },
+    /** De klok aan of uit (pauze): uit rekent de kern niet en is het stil. */
+    loop(/** @type {boolean} */ aan) {
+      if (aan && ctx.state === "suspended") ctx.resume();
+      knoop.port.postMessage({ soort: "loop", aan });
+    },
+    luister: (/** @type {string|null} */ naam) => knoop.port.postMessage({ soort: "luister", index: index(naam) }),
+    volume: (/** @type {number} */ v) => sterkte.gain.setTargetAtTime(v, ctx.currentTime, 0.02),
+    /** De piek van wat er nu naar de uitgang gaat (0–1). */
+    niveau() {
+      meter.getFloatTimeDomainData(venster);
+      let piek = 0;
+      for (let i = 0; i < venster.length; i++) piek = Math.max(piek, Math.abs(venster[i]));
+      return piek;
+    },
+    teller: () => ({ stappen: 0, nietGeconvergeerd }),
+    sluit: () => ctx.close().catch(() => {}),
+  };
+}
+
+/**
+ * De regel voor de netlijst die een toon op een knoop zet (de vaste invoer van het plan Live
+ * simulatie §4.1): een spanningsbron van de knoop naar aarde.
+ * @param {{knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number}} invoer
+ */
+export function invoerRegel({ knoop, vorm, f, ampl }) {
+  const per = 1 / f, a = ampl;
+  const g = (/** @type {number} */ x) => Number(x.toPrecision(9));
+  const golf = vorm === "sinus" ? `SIN(0 ${a} ${f})` : vorm === "blok" ? `PULSE(${-a} ${a} 0 1u 1u ${g(per / 2 - 1e-6)} ${g(per)})` : `PULSE(${-a} ${a} 0 ${g(per - 1e-6)} 1u 0 ${g(per)})`;
+  return `Vinvoer ${knoop} 0 ${golf}`;
+}
+
+/** De netlijst met de invoer erin (vóór `.save`, of vóór `.end` als die er niet is). */
+export function metInvoer(tekst, invoer) {
+  if (!invoer?.knoop || invoer.knoop === "0") return tekst;
+  const regel = invoerRegel(invoer);
+  return /^\.save/m.test(tekst) ? tekst.replace(/^\.save/m, `${regel}\n.save`) : tekst.replace(/\.end\n?$/, `${regel}\n.end\n`);
+}
