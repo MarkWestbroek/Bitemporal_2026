@@ -96,13 +96,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   stroombronnen (τ = 20 µs, zwakke vergrendeling; vorm afgestemd met CC-SPICE), master en slave
   nooit tegelijk open, uitgangen naar VDD of VSS achter 500 Ω, drempels op VDD/2. Hij telt op de
   opgaande flank van CLK zolang CKEN laag is, RESET zet hem op 0, en de eerste 50 µs staat hij in
-  reset (anders kiest het werkpunt zelf een stand). Geen schmitt-trigger op CLK. Een toestand als
+  reset (anders kiest het werkpunt zelf een stand). Een PULSE in een model herhaalt zich: breedte
+  en periode zijn daarom 1e9 s (1.36.1; de startreset kwam eerst elke 2 s terug). Geen schmitt-trigger op CLK. Een toestand als
   toestandsdiagram (gedrag van een onderdeeldefinitie, met een vertaler naar zo'n netlijst) is een
   latere stap (besluit Mark 13-12).
   De LM311 heeft een **reactietijd** van 5 µs (1.35.2; trager dan echt, ~200 ns, maar niet ver
-  onder de stap van de live motor), een zwakke vergrendeling tegen klapperen, en een **duwtje** bij
-  de start (1 µA gedurende 20 µs, zoals ruis): een oscillator met terugkoppeling loopt in ngspice
-  niet meer vast en blijft niet in het werkpunt staan. Ngspice en live geven dezelfde toon (binnen
+  onder de stap van de live motor), een zwakke vergrendeling tegen klapperen, en hij staat **de
+  eerste 20 µs uit** (1.36.1): een oscillator met een integrator heeft zijn werkpunt precies op de
+  omslag en bleef daar in ngspice staan; nu loopt hij meteen aan, ook een trage klok van seconden. Ngspice en live geven dezelfde toon (binnen
   ~1 %, getoetst van 96 tot 950 Hz). De
   pootjes gaan **op naam** naar het model (`Y0`, `X0` of `CH0`; streepjes erboven tellen niet), niet
   op nummer. Een **DAC** (AD5724/34/54, DAC088/108/128S085) staat op de grens met de software: elke
