@@ -796,12 +796,55 @@ function bouwMs20() {
   return v;
 }
 
+/**
+ * Een laagdoorlaatfilter van 12 dB per octaaf met één opamp (Sallen-Key, gelijke onderdelen): om
+ * te horen hoe het verschilt van de 24 dB van de SSI2140. De afsnijfrequentie hangt van R1 + P1
+ * én R2 + P2 af; het profiel kent nog geen dubbele potmeter, dus het zijn twee knoppen (zet ze
+ * gelijk). P3 zet de versterking K = 1 + P3/R4 en daarmee de resonantie, Q = 1 / (3 − K): van 0,5
+ * tot ongeveer 5,5. Een hogere Q laat de ideale opamp (zonder voedingsgrenzen) niet toe.
+ */
+function bouwSallenKey() {
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  return bouwSchakeling({
+    id: "sallen-key",
+    naam: "Laagdoorlaatfilter 12 dB (Sallen-Key)",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Twee polen, 12 dB per octaaf, met één opamp. P1 en P2 zetten samen de afsnijfrequentie (zet ze gelijk: van ongeveer 150 Hz tot 3,4 kHz), P3 de resonantie. Zet een toon op IN en luister naar UIT; vergelijk met het filter met de SSI2140 (24 dB).",
+    onderdelen: [
+      ["IN", "aansluiting", "", 2, 18],
+      ["R1", "weerstand", "4.7k", 8, 18],
+      ["P1", "potmeter", "100k", 16, 18],
+      ["R2", "weerstand", "4.7k", 26, 18],
+      ["P2", "potmeter", "100k", 34, 18],
+      ["C1", "condensator", "10n", 22, 13, { rot: 90 }],
+      ["C2", "condensator", "10n", 40, 23, { rot: 90 }],
+      ["A1", "opamp", "", 47, 16],
+      ["UIT", "aansluiting", "", 62, 16, { rot: 180 }],
+      ["P3", "potmeter", "20k", 52, 28],
+      ["R4", "weerstand", "11k", 46, 33, { rot: 90 }],
+    ],
+    netten: [
+      net("", [5, 18], "IN.1", "R1.1"),
+      net("", [12, 18], "R1.2", "P1.1", ["P1.loper", [16, 14], [12, 14]]),
+      net("", [22, 18], "P1.2", "R2.1", "C1.2"),
+      net("", [30, 18], "R2.2", "P2.1", ["P2.loper", [34, 14], [30, 14]]),
+      net("", [40, 18], "P2.2", "C2.1", "A1.+"),
+      lab("UIT", [[56, 16], "A1.uit", "UIT.1", ["C1.1", [22, 8], [56, 8]]], [[58, 28], "P3.2", ["P3.loper", [52, 24], [58, 24]]]),
+      lab("FB", [[41, 14], "A1.−"], [[46, 28], "P3.1", "R4.1"]),
+      aarde("C2.2", "R4.2"),
+    ],
+    notities: [[2, 26, 30, "P1 en P2 = afsnijfrequentie (zet ze gelijk), P3 = resonantie."]],
+  });
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
 export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
   bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
   bouwTrommel({ id: "cr78-tom", naam: "Tom (naar de CR-78-basdrum)", ct: "33n", cb: "27n", beschrijving: "Dezelfde schakeling als de basdrum met kleinere condensatoren in de overbrugde T: een hogere toon. Deze waarden zijn gekozen, niet uit de CR-78. Druk op S1; VR58 zet hoe lang hij naklinkt." }),
   bouwFuzz(),
   bouwMs20(),
+  bouwSallenKey(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

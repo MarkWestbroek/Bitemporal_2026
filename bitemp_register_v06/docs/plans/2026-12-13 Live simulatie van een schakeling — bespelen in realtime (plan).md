@@ -574,6 +574,19 @@ tot ongeveer 290 µA), P2 (47k) de resonantie.
   loopt hier hoog op; dat is een punt voor de kern (CC-SPICE), niet voor dit voorbeeld.
 - **Opgenomen in de browser** met 4× overbemonsteren: geen gaten, de klok hield bij.
 
+### 8.14 Laagdoorlaatfilter 12 dB (SIMSCH, 13-12)
+
+*Laagdoorlaatfilter 12 dB (Sallen-Key)* (`sallen-key`), onder *Opampschakelingen*: gelijke
+onderdelen (4,7k + 100k regelbaar, 10n), versterking K = 1 + P3/11k, Q = 1 / (3 − K) van 0,5 tot
+ongeveer 5,5. De ideale opamp kent geen voedingsgrenzen; een hogere Q zou zonder grens oplopen.
+
+- **Twee knoppen voor de frequentie.** Het profiel kent geen dubbele potmeter; P1 en P2 moeten
+  gelijk staan. Een dubbele (gekoppelde) potmeter in het profiel is werk voor M2-ELECTRONICA.
+- **Live tegenover ngspice** (AC), P1 = P2 = 0,5 en P3 vol: +14,3 dB bij 200 Hz in beide, −20,4
+  tegen −20,3 dB bij 1600 Hz, 12 dB per octaaf daarboven (`live.test.js`).
+- **Opname**: met een te hoog volume drukt de begrenzer achter de geluidsuitgang (−6 dB, 20:1) de
+  sterke stukken terug; de opname is daarom op laag volume gemaakt en achteraf harder gezet.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

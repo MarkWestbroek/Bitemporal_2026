@@ -174,3 +174,22 @@ test("live: het MS-20-filter schreeuwt bij volle resonantie, op de toon van ngsp
   assert.ok(Math.abs(f - 2907) < 60, `toon ${f} Hz`);
   assert.ok(Math.abs(Math.max(...o) - 1.006) < 0.03, `top ${Math.max(...o)} V`);
 });
+
+test("live: het Sallen-Key-filter, 12 dB per octaaf met een resonantiepiek, zoals ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "sallen-key");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const IN = n0.knoopVan["vb:sallen-key:IN.1"], UIT = n0.knoopVan["vb:sallen-key:UIT.1"];
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P3" ? 1 : 0.5 }]));
+  const t = simulatieNetlijst(v.elements, { duur: 1, stand }).tekst;
+  const db = (f) => {
+    const live = maakLive(metInvoer(t, { knoop: IN, vorm: "sinus", f, ampl: 1 }), { knopen: [UIT], stap: 1 / 48000 });
+    const o = live.verder(12000)[`v(${UIT.toLowerCase()})`].slice(6000);
+    return 20 * Math.log10(Math.max(...o.map(Math.abs)));
+  };
+  // ngspice (AC, 13-12-2026), P1 = P2 = 0,5 en P3 vol: +14,3 dB bij 200 Hz, -20,3 dB bij 1600 Hz.
+  assert.ok(Math.abs(db(200) - 14.3) < 0.3);
+  assert.ok(Math.abs(db(1600) + 20.3) < 0.5);
+  // Twee polen: boven de afsnijfrequentie zakt hij 12 dB per octaaf.
+  assert.ok(Math.abs(db(1600) - db(3200) - 12) < 1);
+});
