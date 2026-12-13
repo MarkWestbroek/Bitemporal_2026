@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: laagdoorlaatfilter 12 dB (Sallen-Key)** (13-12, Mark), onder *Opampschakelingen*.
+  Twee polen met één opamp, om naast de 24 dB van de SSI2140 te horen. P1 en P2 zetten samen de
+  afsnijfrequentie (het profiel kent nog geen dubbele potmeter; zet ze gelijk), P3 de resonantie
+  (Q van 0,5 tot ongeveer 5,5). Live tegenover ngspice (AC): +14,3 dB bij 200 Hz in beide.
 - **Voorbeeld: filter van de MS-20** (13-12, Mark), onder *Opampschakelingen*. De tweede versie
   (met OTA's): twee OTA-trappen met buffers en een resonantieversterker met drie paar diodes die
   de resonantie begrenzen; P1 zet de afsnijfrequentie via de stroom in IABC, P2 de resonantie.
