@@ -62,3 +62,7 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   *2 Transistorschakelingen*, elk in een eigen map met 135 elementen en één diagram (sessie
   SIMSCH, op verzoek van Mark). Eén transistor met een overbrugde T; S1 is een drukknop die hem
   laat slaan, VR58 zet het naklinken. Het project telt nu 24 diagrammen en 1375 elementen.
+- **13-12-2026 — fuzz met twee transistors.** Het voorbeeld *Fuzz met twee transistors* (`fuzz`)
+  is met `voorbeeld-naar-server.mjs` toegevoegd onder *2 Transistorschakelingen*, in een eigen map
+  met 92 elementen en één diagram (sessie SIMSCH, op verzoek van Mark). Naar de Fuzz Face
+  (silicium, NPN); P1 fuzz, P2 volume. Het project telt nu 25 diagrammen en 1467 elementen.
