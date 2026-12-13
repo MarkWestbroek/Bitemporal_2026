@@ -157,7 +157,22 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     die bij 6 V sperspanning doorslaat (`EB_DOORSLAG`; een BC547 doet dat ook). Het
     transistormodel van SPICE kent die doorslag zelf niet.
   - **diode**: `DSTANDAARD` (ongeveer 0,7 V).
-  Grenswaarden uit een datasheet (maximale stroom, spanning) kent de vertaler nog niet.
+  **Grenswaarden** (1.33.0, `grenswaarden.js`): wat een onderdeel hooguit verdraagt. Twee bronnen:
+  - de **onderdeeldefinitie**: het compartiment `grenswaarden`, één regel per grens uit de
+    datasheet, met naam (VEBO), grootheid (spanning, stroom of vermogen), de grootte ("6 V",
+    "100 mA", "1/4 W") en de pootjes. Een spanning staat van het ene pootje naar het andere
+    (VEBO: van E naar B; zonder tweede pootje ten opzichte van aarde) en geldt in die richting,
+    tenzij "in beide richtingen" aan staat; een stroom loopt door één pootje;
+  - het **onderdeel zelf**: het vermogen van een weerstand of potmeter, de maximale spanning van
+    een condensator, de maximale stroom van een spoel (de velden die er al waren).
+  `naarSpice` geeft ze terug als `grenzen`: per grens het onderdeel, de grootte in volt, ampère
+  of watt, en waar hij in de netlijst te meten is: `plus` en `min` (knopen) voor een spanning,
+  `vector` voor een stroom (`@qt1[ic]`, `@rr1[i]`, `@dd1[id]`, `ll1#branch`; de simulatie moet
+  hem met `.save` bewaren), `delen` (knopen en ohm) voor het vermogen van een weerstand.
+  `meetGrenzen(grenzen, spanning, stroom)` rekent ze na op één moment en zegt per grens de waarde
+  en of hij overschreden is; een grens die niet te meten is (het vermogen van een transistor, een
+  stroom zonder bewaarde vector) krijgt waarde `null`, niet "goed". De waarschuwing op het scherm
+  is aan de simulatie. Grenswaarden gaan niet naar KiCad: KiCad heeft er geen plek voor.
   **Bewaren** (1.30.0): na een run staat er *Bewaar run*. De run gaat als één registratie naar
   het register (domein `simulatie`; plan *Simulaties bewaren in het register*): soort, project,
   het schema als scenario (zolang er geen scenario boven staat), motor, begin, rekentijd,

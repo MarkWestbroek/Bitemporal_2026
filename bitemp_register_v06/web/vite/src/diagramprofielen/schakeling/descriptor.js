@@ -25,7 +25,8 @@ import { onderdeelMetDelen, draaiOnderdeel } from "./plaats.js";
 import { zetInPatroon } from "./patronen.js";
 import { draaiGeimporteerd } from "./kicad/draaiKicad.js";
 import { maakSchemaVoorDiagram } from "./schema.js";
-import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie } from "./bibliotheek/definitie.js";
+import { DEFINITIE_TYPE, POOTJES_COMPARTIMENT, POOTJE_VELDTYPE, KANTEN, controleerDefinitie, onderdeelVoorDefinitie, pootjesVan } from "./bibliotheek/definitie.js";
+import { GRENSWAARDEN_COMPARTIMENT, GRENSWAARDE_VELDTYPE, GROOTHEDEN, controleerGrenswaarden } from "./grenswaarden.js";
 import { werkBij, werkAllesBij, controleerPootjeTegenDefinitie, controleerOnderdeelTegenDefinitie } from "./bibliotheek/bijwerken.js";
 import { vastleggen } from "./bibliotheek/vastleggen.js";
 import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
@@ -143,6 +144,22 @@ const FIELD_TYPES = [
       { key: "plek", label: "plek op die kant", datatype: "string", placeholder: "1, 2, 3 …" },
       { key: "eenheid", label: "eenheid (deel)", datatype: "string" },
       { key: "verborgen", label: "verborgen", datatype: "boolean" },
+    ],
+  },
+  // Een grenswaarde uit de datasheet (1.33.0, grenswaarden.js): wat het onderdeel hooguit
+  // verdraagt. Een spanning staat van het ene pootje naar het andere (VEBO: van E naar B), een
+  // stroom loopt door één pootje, een vermogen geldt voor het hele onderdeel.
+  {
+    id: GRENSWAARDE_VELDTYPE,
+    viewer: "naam-type",
+    properties: [
+      { key: "naam", label: "naam", datatype: "string", verplicht: true, placeholder: "VEBO, IC, Ptot" },
+      { key: "grootheid", label: "grootheid", datatype: "keuze", verplicht: true, opties: GROOTHEDEN.map((g) => ({ waarde: g, label: g })) },
+      { key: "max", label: "hoogstens", datatype: "string", verplicht: true, placeholder: "6 V, 100 mA, 500 mW" },
+      { key: "van", label: "pootje (van)", datatype: "string", placeholder: "nummer of naam" },
+      { key: "naar", label: "ten opzichte van pootje", datatype: "string", placeholder: "leeg = aarde" },
+      { key: "absoluut", label: "in beide richtingen", datatype: "boolean" },
+      { key: "omschrijving", label: "omschrijving", datatype: "string" },
     ],
   },
 ];
@@ -508,7 +525,10 @@ export const elementTypes = [
       { key: "simModel", label: "simulatiemodel (SPICE)", datatype: "tekst" },
       { key: "versie", label: "versie", datatype: "string" },
     ],
-    compartments: [{ id: POOTJES_COMPARTIMENT, label: "pootjes", fieldType: POOTJE_VELDTYPE }],
+    compartments: [
+      { id: POOTJES_COMPARTIMENT, label: "pootjes", fieldType: POOTJE_VELDTYPE },
+      { id: GRENSWAARDEN_COMPARTIMENT, label: "grenswaarden", fieldType: GRENSWAARDE_VELDTYPE },
+    ],
     // Het binnenwerk (1.13.0): een schakeling op een eigen diagram, met de pootjes als poorten.
     acties: [
       {
@@ -520,7 +540,7 @@ export const elementTypes = [
       },
     ],
     hooks: {
-      valideer: controleerDefinitie,
+      valideer: (el) => [...controleerDefinitie(el), ...controleerGrenswaarden(el, pootjesVan(el))],
       // Uit de boom op een schakeling slepen = een onderdeel plaatsen dat naar deze definitie
       // verwijst (kiezen bij plaatsen, 1.9.0); de definitie zelf komt niet op de schakeling.
       neerzettenAls: (def, { diagramTypeId, projectId }) => (diagramTypeId && diagramTypeId !== SCHAKELING_ID ? null : onderdeelVoorDefinitie(def, { soorten: ONDERDEEL_SOORTEN, projectId })),
@@ -613,6 +633,12 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.33.0 (13-12): grenswaarden (grenswaarden.js). De onderdeeldefinitie krijgt een compartiment
+  // `grenswaarden` (veldtype `grenswaarde`): wat het onderdeel hooguit verdraagt, uit de datasheet
+  // (VEBO 6 V van E naar B, IC 100 mA door C). `naarSpice` geeft ze terug als `grenzen`, in knopen
+  // en stroomvectoren van de netlijst, samen met het vermogen van een weerstand of potmeter, de
+  // maximale spanning van een condensator en de maximale stroom van een spoel; `meetGrenzen`
+  // rekent ze na op een uitkomst. De waarschuwing op het scherm is aan de simulatie (SIMSCH).
   // 1.32.1 (13-12): de voorbeeldschakelingen gaan naar KiCad. De bouwer (voorbeelden/bouw.js) legt
   // de stand vast (`data.stand`) en, als het symbool niet het standaardsymbool van de soort is, de
   // variant (`data.symboolVariant`: elco, zener, pnp, ne555); `symboolVoor` neemt die variant.
@@ -651,7 +677,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.32.1",
+  versie: "1.33.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

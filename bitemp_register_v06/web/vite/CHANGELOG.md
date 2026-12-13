@@ -12,6 +12,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   lopen de lijnen van de meters tot het gekozen tijdstip en groeien ze mee tijdens het afspelen:
   wie aan een knop kan draaien, kan niet weten wat er komt. Met het vinkje *Toon wat komt* staat
   de voorspelling er licht en gestippeld achter.
+- **Schakeling 1.33.0: grenswaarden bij een onderdeel.** Een onderdeeldefinitie heeft nu een lijst grenswaarden uit de datasheet: wat het onderdeel hooguit verdraagt aan spanning tussen twee pootjes, stroom door een pootje en vermogen (bij een BC547: 6 V van emitter naar basis, 100 mA door de collector). De vertaler naar SPICE geeft ze mee, samen met het vermogen van een weerstand, de maximale spanning van een condensator en de maximale stroom van een spoel, zodat de simulatie kan waarschuwen als een schakeling een onderdeel te zwaar belast. De waarschuwing zelf volgt in de simulatie.
 - **Het simulatiemodel gaat mee naar KiCad** (13-12, Mark; Schakeling 1.32.0). Een model dat je
   hier bij een onderdeel of zijn definitie kiest, staat na het exporteren als Sim-velden op het
   symbool, ook bij een onderdeel dat uit KiCad kwam. Een eigen modeltekst gaat als bestand mee;
