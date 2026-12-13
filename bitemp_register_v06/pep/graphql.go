@@ -378,7 +378,13 @@ func magFilteren(b *toegang.Bundel, ss *toegang.Subschema, v toegang.Verzoek, pa
 		wortel = pad[:i]
 	}
 	fp, fw := b.Residu(v, pad), b.Residu(v, wortel)
-	if fw.Soort == toegang.FormuleOnwaar || fw.IsOnvertaalbaar() {
+	if fw.Soort == toegang.FormuleOnwaar {
+		// De aanvrager ziet van dit type niets (bv. nog geen enkel leesproject): de lijst wordt
+		// hoe dan ook leeg, dus het filter kan niets verraden. Toestaan geeft een lege lijst in
+		// plaats van een 403, zodat een client "nog geen runs" kan tonen (proef M2-ELECTRONICA 13-12).
+		return true
+	}
+	if fw.IsOnvertaalbaar() {
 		return false
 	}
 	return fp.String() == fw.String()
