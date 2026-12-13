@@ -133,7 +133,8 @@ test("alles bijwerken op een diagram: alleen wat niet bij is, in één wijziging
 test("descriptor: elementtype onderdeeldefinitie niet in het palet, handelingen op onderdeel en diagram", () => {
   const def = elementTypes.find((t) => t.id === DEFINITIE_TYPE);
   assert.equal(def?.inPalet, false);
-  assert.deepEqual(def?.compartments, [{ id: "pootjes", label: "pootjes", fieldType: "pootje" }]);
+  // Na de pootjes kwamen in 1.33.0 de grenswaarden erbij (grenswaarden.js).
+  assert.deepEqual(def?.compartments?.[0], { id: "pootjes", label: "pootjes", fieldType: "pootje" });
   assert.ok(schakelingDiagramType.fieldTypes?.some((f) => f.id === "pootje"));
   const onderdeel = elementTypes.find((t) => t.id === "onderdeel");
   assert.ok(onderdeel?.acties?.some((a) => a.id === "bijwerken-uit-bibliotheek"));

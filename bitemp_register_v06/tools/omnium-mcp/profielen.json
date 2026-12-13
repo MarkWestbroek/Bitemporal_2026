@@ -12117,6 +12117,11 @@
        "id": "pootjes",
        "soort": "attribuut",
        "fieldType": "pootje"
+      },
+      {
+       "id": "grenswaarden",
+       "soort": "attribuut",
+       "fieldType": "grenswaarde"
       }
      ]
     },
@@ -13226,7 +13231,9 @@
       "vulwijze_dienst",
       "vulwijze_expressie",
       "vulwijze_partner",
-      "toevalsgetal"
+      "toevalsgetal",
+      "bewaarbeleid",
+      "bewaarAantal"
      ],
      "velden": [
       {

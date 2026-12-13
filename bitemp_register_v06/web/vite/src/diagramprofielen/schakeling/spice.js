@@ -23,6 +23,7 @@
 import { definitieVan } from "./bibliotheek/definitie.js";
 import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
+import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
 
 /** De velden van KiCad en onze sleutels in `data.sim`. */
 export const SIM_VELDEN = { "Sim.Device": "device", "Sim.Type": "type", "Sim.Pins": "pins", "Sim.Params": "params", "Sim.Library": "library", "Sim.Name": "name", "Sim.Enable": "enable" };
@@ -168,7 +169,10 @@ export function ledModel(tekst) {
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
  *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
  *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
- *   voedingen: {naam: string, knoop: string}[], knoopVan: Record<string, string>}}
+ *   voedingen: {naam: string, knoop: string}[], knoopVan: Record<string, string>,
+ *   grenzen: import("./grenswaarden.js").GrensInNetlijst[]}}
+ *   `grenzen`: wat elk onderdeel hooguit verdraagt (grenswaarden.js), met de knopen en de
+ *   stroomvector van de netlijst; `meetGrenzen` rekent ze na op een uitkomst.
  *   `apparaten`: welk SPICE-element bij welk onderdeel hoort (nu diode en led; voor de
  *   simulatie, die de stroom erdoor opvraagt). `voedingen`: de voedingsnetten met hun knoop.
  *   `knoopVan`: de knoop van elk pootje, elk net en elke draad (op id), zodat je op een plek in
@@ -196,6 +200,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
   const apparaten = [];
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
   const bedienbaar = [];
+  /** @type {import("./grenswaarden.js").GrensInNetlijst[]} */
+  const grenzen = [];
 
   // Een meerdelig onderdeel (U21A…D) is één onderdeel: zijn behuizing.
   /** @type {Map<string, {id: string, naam: string, element: any, pootjes: any[], delen: any[]}>} */
@@ -427,6 +433,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       return true;
     };
 
+    const voorRegels = regels.length;
     if (device === "R" && (sim.type || "").toUpperCase() === "POT") potmeter();
     else if (device === "R") tweePool("R", "r");
     else if (device === "C") tweePool("C", "c");
@@ -450,6 +457,34 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "opamp") opamp();
     else if (soort === "schakelaar" && schakelaar()) { /* twee pootjes: open of dicht */ }
     else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
+
+    // ── Grenswaarden (1.33.0): wat dit onderdeel hooguit verdraagt, in knopen en vectoren ──
+    const eigen = regels.slice(voorRegels).map((r) => r.split(/\s+/));
+    const eerste = eigen[0] || [];
+    const letter = (eerste[0] || "")[0] || "";
+    for (const g of grenzenVan(e, elements)) {
+      const [pv, pn] = [pootjeBij(u.pootjes, g.van), pootjeBij(u.pootjes, g.naar)];
+      /** @type {import("./grenswaarden.js").GrensInNetlijst} */
+      const grens = { id: u.id, onderdeel: naam, naam: g.naam, grootheid: g.grootheid, max: g.max, tekst: g.tekst, absoluut: g.absoluut, plus: null, min: null, vector: null, delen: [] };
+      if (g.grootheid === "spanning") {
+        if (pv) [grens.plus, grens.min] = [knopen.get(pv.id) || null, g.naar ? (pn && knopen.get(pn.id)) || null : "0"];
+        else if (!g.van && "RCL".includes(letter) && eigen.length === 1) [grens.plus, grens.min] = [eerste[1], eerste[2]];
+      } else if (g.grootheid === "stroom") {
+        const apparaat = (eerste[0] || "").toLowerCase();
+        if (eigen.length === 1 && "RD".includes(letter) && letter) grens.vector = `@${apparaat}[${letter === "D" ? "id" : "i"}]`;
+        else if (eigen.length === 1 && letter === "L") grens.vector = `${apparaat}#branch`;
+        else if (letter === "Q" && pv) {
+          // Welke modelpin is dit pootje: op de knoop als die er maar één keer staat, anders op naam.
+          const k = knopen.get(pv.id);
+          const plekken = [1, 2, 3].filter((i) => eerste[i] === k);
+          const pin = plekken.length === 1 ? "cbe"[plekken[0] - 1] : /^[CBE]$/.test(kaleNaam(pv.naam)) ? kaleNaam(pv.naam).toLowerCase() : null;
+          if (pin) grens.vector = `@${apparaat}[i${pin}]`;
+        }
+      } else if (eigen.length && eigen.every((r) => r[0][0] === "R" && r.length === 4 && spiceGetal(r[3]))) {
+        grens.delen = eigen.map((r) => ({ plus: r[1], min: r[2], ohm: /** @type {number} */ (spiceGetal(r[3])) }));
+      }
+      grenzen.push(grens);
+    }
   }
 
   const tekst = [
@@ -484,7 +519,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const k = knoopVan[d.source] || knoopVan[d.target];
     if (k) knoopVan[d.id] = k;
   }
-  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()], knoopVan };
+  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()], knoopVan, grenzen };
 }
 
 /**
