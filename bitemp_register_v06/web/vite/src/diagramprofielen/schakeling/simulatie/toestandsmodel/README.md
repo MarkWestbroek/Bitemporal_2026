@@ -100,6 +100,7 @@ netlijst dezelfde JSON. Uit dezelfde vorm kan later een C++-schrijver (`mmb-dsp`
 | `standen` | Per stand van de schakelaars de matrices `WL`, `WI`, `CL`, `CI`, `YL`, `YI` |
 | `oplosser` | `stroom` (Newton in de stromen) of `spanning` (in de junctiespanningen, met pnjlim) |
 | `standen[].rust` | Dezelfde matrices voor het werkpunt: condensatoren open, zonder toestanden (alleen hier, niet in `afleiden.py`) |
+| `deelstappen`, `fijn` | K en dezelfde tussenvorm op K × fs, voor de monsters zonder oplossing (alleen hier) |
 
 Per monster: `w = WL·[u; h] + WI·i`, `i = f(w)` (Newton), `y = YL·[u; h] + YI·i`,
 `vC = CL·[u; h] + CI·i`, en dan de toestanden bijwerken.
@@ -142,11 +143,22 @@ rondes.
 | `filterAlleen(lijst)` | Bij overbemonsteren: welke uitgangen door het filter gaan (`null` is alle) |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
-| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²) |
+| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²), `deelstappen` |
 
-De toestand is de **eigen** vector van het model (de geschiedenis van elke condensator, de laatste
-stromen en junctiespanningen), geen lijst knoopspanningen: een stand van ngspice is er niet in te
-zetten.
+De toestand is de **eigen** vector van het model (de geschiedenis van elke condensator, de spanning
+erover, de laatste stromen en junctiespanningen), geen lijst knoopspanningen: een stand van ngspice
+is er niet in te zetten.
+
+**Deelstappen.** Vindt Newton voor een monster geen oplossing, dan zet de kern de toestand terug en
+rekent dat monster opnieuw in 32 stappen van een 32e (`leidAf`-optie `deelstappen`; 1 is uit), met
+de ingangen lineair van het vorige naar dit monster. Dat is een omklap: een comparator waarvan de
+uitgang binnen één stap over 30 V springt en in dezelfde stap terugkomt op zijn eigen ingang. Zo'n
+lus heeft op de grote stap geen eenduidige oplossing; op de kleine stap houdt de condensator in de
+comparator de vorige stand vast. De tussenvorm draagt daarvoor een tweede model (`fijn`, dezelfde
+netlijst op 32 × fs) en de kern een tweede kern; die rekent alleen bij zo'n monster. De toestand
+van een condensator gaat om naar de kleine stap en terug: `h = g·v + i` (trapezium), `h = g·v`
+(Euler), met g evenredig met 1/T. `teller.deelstappen` telt de monsters die zo gerekend zijn;
+`nietGeconvergeerd` telt alleen nog wat ook in de deelstappen geen oplossing vond.
 
 **Bedienen.** Een V-bron zet je live met `kern.zet`. Een schakelaar of potmeter schrijft
 `naarSpice` als weerstand; een andere stand is dus een andere netlijst. Leid die opnieuw af (enkele
@@ -297,10 +309,23 @@ blokken (één blok, of blokken die op dezelfde getallen uitkomen); de 4017 alle
 omklap van de LM311: over twee perioden 52.843 monsters tegen 52.861 zonder blokken, en ngspice
 geeft 2 × 26.422 = 52.844. ngspice doet 43 s over dezelfde 2,6 s.
 
+### Deelstappen: de omklap van een comparator (14-12-2026)
+
+De relaxatieoscillator van SIMSCH met de LM311 (chipmodel 1.35.2) zonder R5/C2 op de uitgang
+rekende 10.148 Hz, met 10.006 van de 24.000 monsters zonder oplossing; met deelstappen 1.020 Hz,
+zonder één (ngspice: 1.014 Hz; met R5/C2 954 tegen 940 Hz). Over alle voorbeelden van SIMSCH
+(1 s): de oscillator van 71 naar 0 monsters zonder oplossing, de phaser met JFET van 6 naar 0, de
+phaser van 8 naar 1, de sequencer van 3 naar 1; twintig voorbeelden ongewijzigd tot op het bit. De
+multivibrator met transistors van 161 naar 39: die klapt sneller om dan een 32e stap; de periode
+blijft binnen 0,1 % van ngspice. Bij 8 deelstappen bleef de klok van de sequencer (de LM311 met
+20k hysterese) soms zonder oplossing, bij 128 nooit; 32 is de standaard. De rekentijd verschilt
+binnen de meetruis; het afleiden duurt twee keer zo lang (de sequencer 7 → 10 ms).
+
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
-- Een betrouwbare flank bij een omklap; Early-effect en junctiecapaciteiten.
+- Een flank van een transistor die sneller omklapt dan een 32e stap (de multivibrator); Early-effect
+  en junctiecapaciteiten.
 - Een kruispunt van een grote schakelmatrix omzetten zonder tik (het stelsel bijwerken in plaats van
   opnieuw oplossen).
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
