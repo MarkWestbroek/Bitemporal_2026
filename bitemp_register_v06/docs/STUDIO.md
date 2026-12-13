@@ -2824,6 +2824,13 @@ dag vervangen).
   GPK-voorbeeld mee (`VOORBEELDEN` in `simulatieRun.js`). De Waterstede-scenario's (buurtfeest, jaarmarkt,
   festival) stonden hier op 16-11 ook; ze staan nu als model in het demo-project *Omnium demo — gemeente
   Waterstede* (map "9 Simulatie") en verschijnen daar onder *Uit het project*.
+- **Bewaarbeleid van simulaties** (13-12, plan *Simulaties bewaren in het register* stap 1a). Op het
+  project via *Project → Bewaarbeleid van simulaties…* (`studio/simulatieBewaarbeleid.js`):
+  `project.simulatie = {bewaarbeleid: "laatste" | "ouderdan", bewaarAantal}`; ontbreekt = alles. In de
+  Studio staat het bij de structuur (`useModellerenStore.simulatie`), zodat het met de projectsync
+  meegaat (`patchStructuur` met `zetSimulatie`) en een snapshot van een andere tab het niet terugzet.
+  Een scenario (profiel simulatie) met `data.bewaarbeleid` gaat voor, ook bij "alles"; leeg volgt het
+  project. De opruimtaak van BACKEND zoekt het scenario op element-id of `data.uuid`.
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.

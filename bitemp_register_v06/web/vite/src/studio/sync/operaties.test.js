@@ -300,3 +300,14 @@ test("actie in een andere store tíjdens een actie: niet vastgelegd; als microta
     g.klaar();
   }
 });
+
+test("structuurNet: het bewaarbeleid van simulaties reist mee als zetSimulatie (13-12)", () => {
+  const basis = { mappen: {}, plaatsing: {}, bundels: {}, gebruikt: {}, simulatie: null };
+  assert.deepEqual(structuurNet(basis, { ...basis }), []);
+  const aan = { ...basis, simulatie: { bewaarbeleid: "laatste", bewaarAantal: 5 } };
+  const [op] = structuurNet(basis, aan);
+  assert.equal(op.op, "patchStructuur");
+  assert.deepEqual(op.args[0].zetSimulatie, { bewaarbeleid: "laatste", bewaarAantal: 5 });
+  assert.equal(structuurNet(aan, basis)[0].args[0].zetSimulatie, null, "terug naar alles");
+  assert.deepEqual(structuurNet(aan, { ...aan, simulatie: { bewaarbeleid: "laatste", bewaarAantal: 5 } }), [], "zelfde inhoud: niets");
+});

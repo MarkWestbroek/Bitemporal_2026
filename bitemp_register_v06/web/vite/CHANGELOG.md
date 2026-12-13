@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Bewaarbeleid van simulaties op het project** (13-12, plan *Simulaties bewaren in het register*
+  stap 1a). Menu *Project → Bewaarbeleid van simulaties…*: alle runs bewaren, per scenario de laatste
+  n, of runs ouder dan n dagen opruimen. Staat in het werkbestand als `project.simulatie` en gaat met
+  de projectsync mee. Een scenario met een eigen beleid gaat voor; de opruimtaak op de server
+  (BACKEND) voert runs af als registratie.
 - **Meten in de simulatie van een schakeling** (13-12, Mark; Schakeling 1.29.0). Klik in het
   schema op een draad, pootje of net: er staat een meter met de spanning op die plek, onder het
   schema loopt de lijn in de tijd. Nog een keer klikken haalt de meter weg.
