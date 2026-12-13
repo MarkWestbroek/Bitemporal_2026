@@ -32,3 +32,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   elementen en het diagram van dit ene voorbeeld zijn gezet (projectsync, `patchElementen` en
   `patchDiagrammen`); de rest van het project is ongemoeid. De symbolen van dit voorbeeld zijn
   daarmee ook die van de huidige code; de andere voorbeelden hebben nog de tekening van 09-12.
+- **13-12-2026 — led met schakelaar en dimmer.** Het voorbeeld *Led met schakelaar en dimmer*
+  (`voorbeelden/schakelingen.js`, id `led-dimmer`) is toegevoegd onder *1 Basisschakelingen*, in
+  een eigen map zoals de andere voorbeelden: 27 elementen en één diagram (projectsync:
+  `patchElementen`, `patchDiagrammen`, `nieuweMap`, `plaatsPerMap`). Bedoeld om in de simulatie
+  te bedienen (schakelaar omzetten, potmeter verdraaien). Het project telt nu negentien
+  diagrammen.
