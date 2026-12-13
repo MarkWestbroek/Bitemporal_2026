@@ -52,6 +52,36 @@ Wat er niet in zit (spoel, stroombron, FET, een functie buiten dit rijtje, `.inc
 `NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
 `* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
 
+## Waar het model van een onderdeel vandaan komt
+
+De motor kent **kaarten, geen onderdelen**. Wat een chip doet staat in de netlijst die hij krijgt,
+niet in deze map:
+
+| Waar | Wat daar staat | Voorbeeld |
+|---|---|---|
+| De definitie of de bibliotheek van het onderdeel (M1, in het project) | De modeltekst: een `.subckt` met het gedrag | het gedragsmodel van de SSI2140 |
+| `chipmodellen.js` (profiel Schakeling) | Ingebouwde gedragsmodellen voor gangbare chips | 4051, LM311, spanningsreferentie |
+| `spice.js`, `naarSpice` | Zet het schema om in kaarten en voegt de modelteksten in | de ideale opamp, de led per kleur |
+| Deze map | Leest de kaarten, schrijft elk subcircuit uit en rekent | — |
+
+Een nieuwe chip live laten rekenen is dus een model schrijven (bij de definitie of in
+`chipmodellen.js`), geen werk aan de motor, zolang het model binnen de woordenschat blijft. Valt
+het erbuiten, dan zegt `NietAfleidbaar` welke kaart het tegenhoudt, en is de keus: de
+woordenschat uitbreiden (zoals op 13-12 met `V=`, `min`/`max`, `I(Vx)` en `.param`, voor de
+SSI2140) of het model anders schrijven.
+
+Drie dingen weet de motor wél zelf, en dat zijn de plekken waar hij aan een model vastzit:
+
+- **Diode en transistor** (`D`, `Q`): de vergelijkingen staan in `netlijst.js` (Shockley,
+  Ebers-Moll); alleen de getallen komen uit de `.model`-kaart. Wat ngspice daar meer van kent
+  (Early-effect, capaciteiten) rekent de motor niet.
+- **De opamp `TL07X`**: op naam herkend en vervangen door een lineaire vorm met een klem, omdat
+  zijn eigen subcircuit (een tanh in een lus met grote versterking) Newton liet klappen. Dit is
+  de enige chip die de motor bij naam kent; de ideale opamp van de Studio is een gewoon subcircuit.
+- **De vorm van een junctie**: de stapbegrenzing (pnjlim) herkent `exp(V/c)` aan de vorm van de
+  uitdrukking. Een model dat een diode anders opschrijft, rekent wel maar zonder die begrenzing.
+
+## De tussenvorm
 ## De tussenvorm
 
 Het ijkpunt tussen de afleidingen: `afleiden.py` (de proef, buiten deze repo) schrijft op dezelfde
