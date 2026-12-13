@@ -25,7 +25,7 @@
  * shared/celEvaluator.js.
  */
 import { geefOperatoren, vindActie, geefActies, vindPlicht, geefPlichten } from "./operatoren.js";
-import { camelNaarWoorden, woordenNaarTypenaam, woordenNaarVeldnaam, lidwoordVoor, maakIsoDatum, isMaand } from "./woorden.js";
+import { camelNaarWoorden, woordenNaarTypenaam, woordenNaarVeldnaam, lidwoordVoor, maakIsoDatum, isMaand, groepNaarSegment, terugGroep } from "./woorden.js";
 
 export const ANKERS = ["aanvrager", "gegevens", "betrokkene", "aanvraag"];
 
@@ -797,6 +797,9 @@ class Parser {
       break;
     }
     const laatste = groepen.pop();
+    if (laatste.eenVan) {
+      this.fout('Na "een van de …" hoort nog van wie of wat: bijvoorbeeld "een van de runs van de betrokkene".', startTok);
+    }
     let basis;
     if (laatste.woorden.length === 1 && ANKERS.includes(laatste.woorden[0].toLowerCase())) {
       basis = { soort: "anker", lidwoord: laatste.lidwoord, anker: laatste.woorden[0].toLowerCase() };
@@ -809,6 +812,14 @@ class Parser {
   }
 
   parseBasisGroep(stop) {
+    // "een van de simulatie runs (van de betrokkene)": de weg terug over een relatie. Aan het
+    // begin van een groep kan "een van" niet de vergelijking "is een van" zijn.
+    let eenVan = false;
+    if (this.isWoord(this.kijk(), "een", "één") && this.isWoord(this.kijk(1), "van") && this.isWoord(this.kijk(2), "de", "het")) {
+      this.pak();
+      this.pak();
+      eenVan = true;
+    }
     const lidwoord = this.pakWoord("Een verwijzing begint met De, Het of Een.", ...LIDWOORDEN).toLowerCase();
     const woorden = [];
     while (
@@ -821,7 +832,7 @@ class Parser {
       woorden.push(this.pak().waarde);
     }
     if (!woorden.length) this.fout("Hier hoort de naam van een gegeven of type.");
-    return { lidwoord, woorden };
+    return eenVan ? { lidwoord, woorden, eenVan: true } : { lidwoord, woorden };
   }
 
   // ── Plichten ──
@@ -855,6 +866,8 @@ export function padNaarVerwijzing(pad) {
     .slice()
     .reverse()
     .map((segment) => {
+      const terug = terugGroep(segment);
+      if (terug) return terug;
       const woorden = camelNaarWoorden(segment);
       return { lidwoord: lidwoordVoor(woorden[0]), woorden };
     });
@@ -869,11 +882,7 @@ export function padNaarVerwijzing(pad) {
 export function verwijzingNaarPad(verwijzing) {
   if (verwijzing.basis.soort !== "type") return null;
   const binnenNaarBuiten = verwijzing.keten.slice().reverse();
-  const segmenten = binnenNaarBuiten.map((groep, i) =>
-    i === binnenNaarBuiten.length - 1
-      ? woordenNaarVeldnaam(groep.woorden)
-      : woordenNaarTypenaam(groep.woorden)
-  );
+  const segmenten = binnenNaarBuiten.map((groep, i) => groepNaarSegment(groep, i !== binnenNaarBuiten.length - 1));
   return [woordenNaarTypenaam(verwijzing.basis.woorden), ...segmenten].join(".");
 }
 
@@ -887,7 +896,7 @@ export function verwijzingNaarGroepPad(verwijzing) {
   const binnenNaarBuiten = verwijzing.keten.slice().reverse();
   return [
     woordenNaarTypenaam(verwijzing.basis.woorden),
-    ...binnenNaarBuiten.map((groep) => woordenNaarTypenaam(groep.woorden)),
+    ...binnenNaarBuiten.map((groep) => groepNaarSegment(groep, true)),
   ].join(".");
 }
 

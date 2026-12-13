@@ -8,7 +8,8 @@ import { toegangsspraakNaarOdrl } from "./odrlExport.js";
 const odrlKnopen = (beleid) => Object.fromEntries(toegangsspraakNaarOdrl(beleid).jsonld["@graph"].map((k) => [k["@id"], k]));
 const lijst = (w) => [w ?? []].flat().map((x) => x?.["@id"] ?? x);
 import { maakVeldIndex, resolveerVerwijzing, resolveerBeleid, suggereerVanVormen, suggereerBases, isGroepPad } from "./metamodel.js";
-import { padNaarVerwijzing } from "./parser.js";
+import { padNaarVerwijzing, verwijzingNaarPad } from "./parser.js";
+import { renderVerwijzing } from "./renderer.js";
 
 // Kleine metamodel-fixture in de vorm van de schema-API (veldpad met
 // jsonRolnaam-casing, OAS type/format, enums).
@@ -186,4 +187,48 @@ test("isGroepPad: entiteit en gegevenselement zijn een groep, een veld niet", ()
   assert.equal(isGroepPad("NatuurlijkPersoon.naam.achternaam", INDEX), false);
   assert.equal(isGroepPad("Onbekend.iets", INDEX), false);
   assert.equal(isGroepPad("NatuurlijkPersoon.naam", null), false, "zonder canoniek model: geen gok");
+});
+
+// ── De weg terug over een relatie: "een van de …" ────────────────────────────
+
+const TERUG_INDEX = maakVeldIndex([
+  { veldpad: "SimulatieRun.simulatie_run_kenmerken.project", type: "string" },
+  { veldpad: "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project", type: "string" },
+  { veldpad: "SimulatieModeldeel.simulatie_modeldeel_standen.naam", type: "string" },
+  { veldpad: "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project", type: "string" },
+]);
+
+const verwijzingUitTekst = (zin) => {
+  const r = parseBeleid(`Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een simulatie run bekijken\n    als ${zin} "p1" is.\n`);
+  assert.ok(r.ok, JSON.stringify(r.fouten));
+  return r.beleid.regels[0].voorwaarden.links;
+};
+
+test('"een van de simulatie runs" is de weg terug: het pad krijgt gerelateerde_simulatie_runs', () => {
+  const v = verwijzingUitTekst("het project van een van de simulatie runs van een simulatie modeldeel");
+  assert.deepEqual(v.keten[1], { lidwoord: "de", woorden: ["simulatie", "runs"], eenVan: true });
+  assert.equal(resolveerVerwijzing(v, TERUG_INDEX).pad, "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project");
+  // Ook "één van", en met de tussenstap erbij.
+  const lang = verwijzingUitTekst("het project van de simulatie run kenmerken van één van de simulatie runs van een simulatie modeldeel");
+  assert.equal(resolveerVerwijzing(lang, TERUG_INDEX).pad, "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project");
+});
+
+test("de weg terug mag niet worden overgeslagen: zonder 'een van de …' telt alleen het eigen veld", () => {
+  // Het modeldeel heeft zelf geen project: de keten-verkorting springt niet stil over de relatie.
+  const kort = resolveerVerwijzing(verwijzingUitTekst("het project van een simulatie modeldeel"), TERUG_INDEX);
+  assert.match(kort.fout, /geen veld "project"/);
+  // De run heeft een eigen project én deelruns met een project: zonder "een van" is het eigen veld bedoeld.
+  assert.equal(resolveerVerwijzing(verwijzingUitTekst("het project van een simulatie run"), TERUG_INDEX).pad, "SimulatieRun.simulatie_run_kenmerken.project");
+  assert.equal(
+    resolveerVerwijzing(verwijzingUitTekst("het project van een van de simulatie runs van een simulatie run"), TERUG_INDEX).pad,
+    "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project",
+  );
+});
+
+test("pad met gerelateerde_ leest als 'een van de …', en de suggesties schrijven het zo", () => {
+  const v = padNaarVerwijzing("SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project");
+  assert.equal(renderVerwijzing(v), "het project van de simulatie run kenmerken van een van de simulatie runs van een simulatie modeldeel");
+  assert.equal(verwijzingNaarPad(v).split(".")[1], "gerelateerde_simulatie_runs");
+  const s = suggereerVanVormen("proj", TERUG_INDEX).map((x) => x.lang);
+  assert.ok(s.includes("het project van de simulatie run kenmerken van een van de simulatie runs van een simulatie modeldeel"), JSON.stringify(s));
 });

@@ -22,7 +22,7 @@
  */
 import { vindOperator } from "./operatoren.js";
 import { renderVerwijzing } from "./renderer.js";
-import { camelNaarWoorden, lidwoordVoor } from "./woorden.js";
+import { camelNaarWoorden, lidwoordVoor, TERUG_PREFIX, terugGroep } from "./woorden.js";
 
 // ── Normalisatie ─────────────────────────────────────────────────────────────
 // Woorden en padsegmenten worden vergeleken op een genormaliseerde sleutel:
@@ -36,6 +36,13 @@ function sleutelVanWoorden(woorden) {
 function sleutelVanSegment(segment) {
   return String(segment).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
+
+// Een ketengroep "een van de simulatie runs" hoort bij het padsegment gerelateerde_simulatie_runs.
+function sleutelVanGroep(groep) {
+  return (groep.eenVan ? sleutelVanSegment(TERUG_PREFIX) : "") + sleutelVanWoorden(groep.woorden);
+}
+
+const isTerugSegment = (segment) => String(segment).toLowerCase().startsWith(TERUG_PREFIX);
 
 /** OAS-type/format → Toegangsspraak-waardetype. */
 export function bepaalWaardetype({ type, format, datatype } = {}) {
@@ -71,6 +78,8 @@ export function maakVeldIndex(velden) {
       pad: segmenten.join("."),
       bladSleutel: sleutelVanSegment(segmenten[segmenten.length - 1]),
       tussenSleutels: segmenten.slice(1, -1).map(sleutelVanSegment),
+      // De weg terug over een relatie mag niet worden overgeslagen: "een van de …" hoort in de tekst.
+      terugSleutels: segmenten.slice(1, -1).filter(isTerugSegment).map(sleutelVanSegment),
       waardetype: bepaalWaardetype(veld),
       enum: Array.isArray(veld.enum) ? veld.enum : [],
     });
@@ -79,7 +88,12 @@ export function maakVeldIndex(velden) {
       const groepPad = segmenten.slice(0, n).join(".");
       const laatste = sleutelVanSegment(segmenten[n - 1]);
       if (!ent.groepen.has(groepPad)) {
-        ent.groepen.set(groepPad, { pad: groepPad, bladSleutel: laatste, tussenSleutels: segmenten.slice(1, n - 1).map(sleutelVanSegment) });
+        ent.groepen.set(groepPad, {
+          pad: groepPad,
+          bladSleutel: laatste,
+          tussenSleutels: segmenten.slice(1, n - 1).map(sleutelVanSegment),
+          terugSleutels: segmenten.slice(1, n - 1).filter(isTerugSegment).map(sleutelVanSegment),
+        });
       }
     }
   }
@@ -113,11 +127,12 @@ export function resolveerVerwijzing(verwijzing, index) {
 
   // keten is buiten-naar-binnen: [blad, …tussenstappen]; zoeken gebeurt
   // binnen-naar-buiten.
-  const bladKey = sleutelVanWoorden(verwijzing.keten[0].woorden);
-  const tussenKeys = verwijzing.keten.slice(1).reverse().map((groep) => sleutelVanWoorden(groep.woorden));
+  const bladKey = sleutelVanGroep(verwijzing.keten[0]);
+  const tussenKeys = verwijzing.keten.slice(1).reverse().map(sleutelVanGroep);
 
   const kandidaten = ent.velden.filter(
-    (veld) => veld.bladSleutel === bladKey && isDeelrij(tussenKeys, veld.tussenSleutels)
+    (veld) => veld.bladSleutel === bladKey && isDeelrij(tussenKeys, veld.tussenSleutels) &&
+      veld.terugSleutels.every((k) => tussenKeys.includes(k))
   );
   if (kandidaten.length === 1) return { pad: kandidaten[0].pad, veld: kandidaten[0] };
   const bladNaam = verwijzing.keten[0].woorden.join(" ");
@@ -161,10 +176,11 @@ export function resolveerGroep(verwijzing, index) {
     return { fout: `Onbekend gegevenstype "${basisNaam}" — niet gevonden in het canonieke model.` };
   }
   if (!verwijzing.keten.length) return { pad: ent.naam };
-  const bladKey = sleutelVanWoorden(verwijzing.keten[0].woorden);
-  const tussenKeys = verwijzing.keten.slice(1).reverse().map((groep) => sleutelVanWoorden(groep.woorden));
+  const bladKey = sleutelVanGroep(verwijzing.keten[0]);
+  const tussenKeys = verwijzing.keten.slice(1).reverse().map(sleutelVanGroep);
   const kandidaten = [...ent.groepen.values()].filter(
-    (groep) => groep.bladSleutel === bladKey && isDeelrij(tussenKeys, groep.tussenSleutels)
+    (groep) => groep.bladSleutel === bladKey && isDeelrij(tussenKeys, groep.tussenSleutels) &&
+      groep.terugSleutels.every((k) => tussenKeys.includes(k))
   );
   if (kandidaten.length === 1) return { pad: kandidaten[0].pad };
   const bladNaam = verwijzing.keten[0].woorden.join(" ");
@@ -181,6 +197,8 @@ export function resolveerGroep(verwijzing, index) {
 // universele projectboom), daartoe beperkt de autocomplete zich vanzelf.
 
 function groepTekst(segment) {
+  const terug = terugGroep(segment);
+  if (terug) return `een van ${terug.lidwoord} ${terug.woorden.join(" ")}`;
   const woorden = camelNaarWoorden(segment);
   return `${lidwoordVoor(woorden[0])} ${woorden.join(" ")}`;
 }

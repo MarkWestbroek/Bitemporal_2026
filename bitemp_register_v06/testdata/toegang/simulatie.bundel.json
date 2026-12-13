@@ -10,7 +10,8 @@
   "standaard": "weigeren",
   "conflict": "verbod-wint",
   "reikwijdte": [
-    "Run"
+    "SimulatieModeldeel",
+    "SimulatieRun"
   ],
   "regels": [
     {
@@ -21,13 +22,39 @@
       "subject": null,
       "gegevens": [
         {
-          "pad": "Run"
+          "pad": "SimulatieRun"
         }
       ],
       "voorwaarden": {
         "links": {
           "anker": "betrokkene",
-          "pad": "Run.uitvoering.project"
+          "pad": "SimulatieRun.simulatie_run_kenmerken.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "leesprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "modeldelen-zien",
+      "naam": "modeldelen zien",
+      "effect": "toestaan",
+      "handeling": "bekijken",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "SimulatieModeldeel"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project"
         },
         "op": "isAnyOf",
         "lijst": [
@@ -47,13 +74,13 @@
       "subject": null,
       "gegevens": [
         {
-          "pad": "Run"
+          "pad": "SimulatieRun"
         }
       ],
       "voorwaarden": {
         "links": {
           "anker": "betrokkene",
-          "pad": "Run.uitvoering.project"
+          "pad": "SimulatieRun.simulatie_run_kenmerken.project"
         },
         "op": "isAnyOf",
         "lijst": [
@@ -73,13 +100,13 @@
       "subject": null,
       "gegevens": [
         {
-          "pad": "Run"
+          "pad": "SimulatieRun"
         }
       ],
       "voorwaarden": {
         "links": {
           "anker": "betrokkene",
-          "pad": "Run.uitvoering.project"
+          "pad": "SimulatieRun.simulatie_run_kenmerken.project"
         },
         "op": "isAnyOf",
         "lijst": [
@@ -99,13 +126,13 @@
       "subject": null,
       "gegevens": [
         {
-          "pad": "Run"
+          "pad": "SimulatieRun"
         }
       ],
       "voorwaarden": {
         "links": {
           "anker": "betrokkene",
-          "pad": "Run.uitvoering.project"
+          "pad": "SimulatieRun.simulatie_run_kenmerken.project"
         },
         "op": "isAnyOf",
         "lijst": [
@@ -125,13 +152,91 @@
       "subject": null,
       "gegevens": [
         {
-          "pad": "Run"
+          "pad": "SimulatieRun"
         }
       ],
       "voorwaarden": {
         "links": {
           "anker": "betrokkene",
-          "pad": "Run.uitvoering.project"
+          "pad": "SimulatieRun.simulatie_run_kenmerken.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "modeldeel-registreren",
+      "naam": "modeldeel registreren",
+      "effect": "toestaan",
+      "handeling": "registreren",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "SimulatieModeldeel"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "modeldeel-corrigeren",
+      "naam": "modeldeel corrigeren",
+      "effect": "toestaan",
+      "handeling": "corrigeren",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "SimulatieModeldeel"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project"
+        },
+        "op": "isAnyOf",
+        "lijst": [
+          {
+            "anker": "aanvrager",
+            "pad": "schrijfprojecten"
+          }
+        ]
+      },
+      "plichten": []
+    },
+    {
+      "id": "modeldeel-ongedaan-maken",
+      "naam": "modeldeel ongedaan maken",
+      "effect": "toestaan",
+      "handeling": "ongedaan maken",
+      "subject": null,
+      "gegevens": [
+        {
+          "pad": "SimulatieModeldeel"
+        }
+      ],
+      "voorwaarden": {
+        "links": {
+          "anker": "betrokkene",
+          "pad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project"
         },
         "op": "isAnyOf",
         "lijst": [

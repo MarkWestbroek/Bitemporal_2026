@@ -22,6 +22,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   ngspice in de browser (pakket `eecircuit-engine`, 20 MB, pas geladen bij de eerste run).
   Probeer het met de astabiele multivibrator uit het voorbeeldproject Schematics.
 
+- **Toegangsspraak: de weg terug over een relatie, "een van de …"** (13-12; vraag van BACKEND op
+  Marks woord, voor de leesregel van modeldelen in het domein Simulatie). "… als het project van
+  een van de simulatie runs van de betrokkene een van de leesprojecten van de aanvrager is": je
+  mag een modeldeel zien als je een van zijn runs mag zien.
+  - De groep "een van de <bron>" in een van-keten wordt het padsegment
+    `gerelateerde_<padnaam>` (gelijk aan GraphQL en de API). De stap mag niet worden overgeslagen.
+  - `bouwModelTree` / `verzamelVelden`: optie `omgekeerdeRelaties`; de toegang-activity gebruikt
+    hem voor de veldindex.
+  - De compiler meldt een gegeven van de betrokkene dat niet in het model staat.
+  - De contractbundel `testdata/toegang/simulatie.*` volgt nu het gebouwde domein Simulatie
+    (SimulatieRun, SimulatieModeldeel), met de regel voor modeldelen en twee vectoren erbij.
 ### Hersteld
 - **Schakeling: transistor en led goed om in de SPICE-netlijst** (13-12; profiel 1.26.2). Bij een
   onderdeel dat in Omnium getekend is (niet uit KiCad) stonden collector en basis verwisseld en

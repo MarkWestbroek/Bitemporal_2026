@@ -61,7 +61,7 @@ async function laadVelden({ api, velden }) {
   const res = await fetch(`${api}/api/schema/model/code`);
   if (!res.ok) throw new Error(`schema van ${api}: HTTP ${res.status}`);
   const data = await res.json();
-  return verzamelVelden(Array.isArray(data?.types) ? data.types : [], { relatieDiepte: RELATIE_DIEPTE });
+  return verzamelVelden(Array.isArray(data?.types) ? data.types : [], { relatieDiepte: RELATIE_DIEPTE, omgekeerdeRelaties: true });
 }
 
 async function main() {

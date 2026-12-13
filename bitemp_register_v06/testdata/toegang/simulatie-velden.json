@@ -1,7 +1,760 @@
 [
- { "veldpad": "Run.uitvoering.project", "type": "string", "format": "", "enum": [] },
- { "veldpad": "Run.uitvoering.scenarionaam", "type": "string", "format": "", "enum": [] },
- { "veldpad": "Run.uitvoering.soort", "type": "string", "format": "", "enum": ["bpmn-dmn", "schakeling", "keten"] },
- { "veldpad": "Run.uitvoering.gestart", "type": "string", "format": "date-time", "enum": [] },
- { "veldpad": "Run.uitvoering.einde", "type": "string", "format": "", "enum": ["zakelijke-uitkomst", "uitzondering", "vastgelopen", "afgebroken"] }
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.rol",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "scenario",
+   "cm",
+   "proces",
+   "beslissingen",
+   "edienst",
+   "schakeling",
+   "onderdeeldefinitie",
+   "firmware",
+   "invoer"
+  ]
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.naam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.hash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.onderwerp",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.herkomst",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.versienummer",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.simulatie_modeldeel_standen.inhoud",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "bpmn-dmn",
+   "schakeling",
+   "keten"
+  ]
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.projectversie",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.scenario",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.scenarionaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.motor",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verlopen.duur",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verlopen.simulatietijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verlopen.eindtoestand",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_vastgezet.vastgezet",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.tekst",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.gehaald",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.gemeten",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_invoeren.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_invoeren.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "sinus",
+   "blok",
+   "ruis-wit",
+   "ruis-roze",
+   "constante-spanning",
+   "audiobestand",
+   "midibestand"
+  ]
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_invoeren.gegevens",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_invoeren.bestandshash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_stappen.volgnummer",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_stappen.tijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_stappen.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_stappen.mutaties",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_bestanden.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "invoer",
+   "netlijst",
+   "golfvorm",
+   "audio",
+   "log",
+   "afbeelding",
+   "overig"
+  ]
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_bestanden.naam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_bestanden.hash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_bestanden.grootte",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_bestanden.inhoud",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_uitgevoerd_door.gebruikersnaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.aanvang.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieModeldeel.gerelateerde_simulatie_runs.einde.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "bpmn-dmn",
+   "schakeling",
+   "keten"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.project",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.projectversie",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.scenario",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.scenarionaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_kenmerken.motor",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verlopen.duur",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verlopen.simulatietijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verlopen.eindtoestand",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_vastgezet.vastgezet",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verwachtingen.tekst",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verwachtingen.gehaald",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_verwachtingen.gemeten",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_invoeren.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_invoeren.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "sinus",
+   "blok",
+   "ruis-wit",
+   "ruis-roze",
+   "constante-spanning",
+   "audiobestand",
+   "midibestand"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_invoeren.gegevens",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_invoeren.bestandshash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_stappen.volgnummer",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_stappen.tijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_stappen.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_stappen.mutaties",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_bestanden.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "invoer",
+   "netlijst",
+   "golfvorm",
+   "audio",
+   "log",
+   "afbeelding",
+   "overig"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_bestanden.naam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_bestanden.hash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_bestanden.grootte",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_bestanden.inhoud",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruikersnaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_identiteiten.gebruikersnaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_identiteiten.weergavenaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_identiteiten.email",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_statussen.status",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "actief",
+   "geblokkeerd"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_statussen.toelichting",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_roltoewijzingen.rol",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "viewer",
+   "editor",
+   "admin",
+   "lezer",
+   "modelleur",
+   "ontwerper",
+   "bouwer",
+   "beheerder"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_roltoewijzingen.domein",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.gebruiker_roltoewijzingen.toelichting",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.aanvang.datum",
+  "type": "string",
+  "format": "date",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_uitgevoerd_door.einde.datum",
+  "type": "string",
+  "format": "date",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.rol",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "scenario",
+   "cm",
+   "proces",
+   "beslissingen",
+   "edienst",
+   "schakeling",
+   "onderdeeldefinitie",
+   "firmware",
+   "invoer"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.naam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.hash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.onderwerp",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.herkomst",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.versienummer",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.simulatie_run_draaide_op.simulatie_modeldeel_standen.inhoud",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.aanvang.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.einde.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "bpmn-dmn",
+   "schakeling",
+   "keten"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.projectversie",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.scenario",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.scenarionaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_kenmerken.motor",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verlopen.duur",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verlopen.simulatietijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verlopen.eindtoestand",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_vastgezet.vastgezet",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.tekst",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.gehaald",
+  "type": "boolean",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_verwachtingen.gemeten",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_invoeren.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_invoeren.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "sinus",
+   "blok",
+   "ruis-wit",
+   "ruis-roze",
+   "constante-spanning",
+   "audiobestand",
+   "midibestand"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_invoeren.gegevens",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_invoeren.bestandshash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_stappen.volgnummer",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_stappen.tijd",
+  "type": "number",
+  "format": "float64",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_stappen.plek",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_stappen.mutaties",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_bestanden.soort",
+  "type": "string",
+  "format": "",
+  "enum": [
+   "invoer",
+   "netlijst",
+   "golfvorm",
+   "audio",
+   "log",
+   "afbeelding",
+   "overig"
+  ]
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_bestanden.naam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_bestanden.hash",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_bestanden.grootte",
+  "type": "integer",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_bestanden.inhoud",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.simulatie_run_uitgevoerd_door.gebruikersnaam",
+  "type": "string",
+  "format": "",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.aanvang.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ },
+ {
+  "veldpad": "SimulatieRun.gerelateerde_simulatie_runs.einde.datum",
+  "type": "string",
+  "format": "date-time",
+  "enum": []
+ }
 ]

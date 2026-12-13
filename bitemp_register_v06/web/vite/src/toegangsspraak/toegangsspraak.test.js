@@ -425,3 +425,22 @@ test('de handeling "ongedaan maken": twee woorden, ook in een verbod; in ODRL é
   assert.deepEqual(vw["odrl:operator"], { "@id": "odrl:isAnyOf" });
   assert.deepEqual(vw["odrl:rightOperandReference"], { "@id": "ts:aanvrager.leesprojecten" });
 });
+
+test('"een van de … van de betrokkene": de weg terug over een relatie, naast de vergelijking "is een van"', () => {
+  const tekst = 'Beleid "x".\n\n  Regel "modeldelen zien".\n    Iedereen mag alle gegevens van een simulatie modeldeel bekijken\n    als het project van één van de simulatie runs van de betrokkene één van de leesprojecten van de aanvrager is.\n';
+  const r = parseBeleid(tekst);
+  assert.ok(r.ok, JSON.stringify(r.fouten));
+  const v = r.beleid.regels[0].voorwaarden;
+  assert.equal(v.operator, "isAnyOf");
+  assert.deepEqual(v.links.keten, [{ lidwoord: "het", woorden: ["project"] }, { lidwoord: "de", woorden: ["simulatie", "runs"], eenVan: true }]);
+  assert.equal(v.links.basis.anker, "betrokkene");
+  assert.equal(v.rechts.basis.anker, "aanvrager");
+  // Canoniek: "een van", twee keer; en dat leest weer hetzelfde.
+  const canoniek = renderBeleid(r.beleid);
+  assert.match(canoniek, /als het project van een van de simulatie runs van de betrokkene een van de leesprojecten van de aanvrager is\./);
+  assert.equal(renderBeleid(parseBeleid(canoniek).beleid), canoniek);
+  // "Een van de runs" zonder van wie: geen verwijzing.
+  const fout = parseBeleid('Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een run bekijken\n    als het project van een van de runs "p1" is.\n');
+  assert.equal(fout.ok, false);
+  assert.match(fout.fouten[0].bericht, /Na "een van de …" hoort nog van wie of wat/);
+});

@@ -21,7 +21,8 @@ function cap(tekst) {
 }
 
 function renderGroep(groep) {
-  return `${groep.lidwoord} ${groep.woorden.join(" ")}`;
+  // "een van de simulatie runs": de weg terug over een relatie (woorden.js, TERUG_PREFIX).
+  return `${groep.eenVan ? "een van " : ""}${groep.lidwoord} ${groep.woorden.join(" ")}`;
 }
 
 /** Verwijzing-AST → van-vorm: "de achternaam van de naam van een natuurlijk persoon". */

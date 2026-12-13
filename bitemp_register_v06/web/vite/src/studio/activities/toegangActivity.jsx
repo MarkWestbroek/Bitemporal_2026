@@ -130,7 +130,8 @@ function ToegangProvider({ children }) {
   // autocomplete. Zonder backend blijft alles werken, alleen zonder controle.
   const { types } = useSchemaModel({ baseUrl: apiBase() });
   const veldIndex = useMemo(() => {
-    const velden = verzamelVelden(types || [], { relatieDiepte: RELATIE_DIEPTE });
+    // Met de weg terug over relaties ("een van de simulatie runs van de betrokkene").
+    const velden = verzamelVelden(types || [], { relatieDiepte: RELATIE_DIEPTE, omgekeerdeRelaties: true });
     return velden.length ? maakVeldIndex(velden) : null;
   }, [types]);
 

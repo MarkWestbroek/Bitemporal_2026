@@ -2,21 +2,37 @@ Beleid "Simulatie volgt het project".
   Standaard: weigeren.
 
   Regel "runs zien".
-    Iedereen mag alle gegevens van een run bekijken
+    Iedereen mag alle gegevens van een simulatie run bekijken
     als het project van de betrokkene een van de leesprojecten van de aanvrager is.
 
+  Regel "modeldelen zien".
+    Iedereen mag alle gegevens van een simulatie modeldeel bekijken
+    als het project van een van de simulatie runs van de betrokkene een van de leesprojecten van de aanvrager is.
+
   Regel "run registreren".
-    Iedereen mag alle gegevens van een run registreren
+    Iedereen mag alle gegevens van een simulatie run registreren
     als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
 
   Regel "run corrigeren".
-    Iedereen mag alle gegevens van een run corrigeren
+    Iedereen mag alle gegevens van een simulatie run corrigeren
     als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
 
   Regel "run ongedaan maken".
-    Iedereen mag alle gegevens van een run ongedaan maken
+    Iedereen mag alle gegevens van een simulatie run ongedaan maken
     als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
 
   Regel "deelrun afvoeren".
-    Iedereen mag alle gegevens van een run afvoeren
+    Iedereen mag alle gegevens van een simulatie run afvoeren
     als het project van de betrokkene een van de schrijfprojecten van de aanvrager is.
+
+  Regel "modeldeel registreren".
+    Iedereen mag alle gegevens van een simulatie modeldeel registreren
+    als het project van een van de simulatie runs van de betrokkene een van de schrijfprojecten van de aanvrager is.
+
+  Regel "modeldeel corrigeren".
+    Iedereen mag alle gegevens van een simulatie modeldeel corrigeren
+    als het project van een van de simulatie runs van de betrokkene een van de schrijfprojecten van de aanvrager is.
+
+  Regel "modeldeel ongedaan maken".
+    Iedereen mag alle gegevens van een simulatie modeldeel ongedaan maken
+    als het project van een van de simulatie runs van de betrokkene een van de schrijfprojecten van de aanvrager is.

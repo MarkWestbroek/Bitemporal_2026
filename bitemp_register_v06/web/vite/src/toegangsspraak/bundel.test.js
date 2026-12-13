@@ -25,8 +25,8 @@ const MAP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..
 const laadIndex = (bestand) => maakVeldIndex(JSON.parse(readFileSync(path.join(MAP, bestand), "utf8")));
 const index = laadIndex("np-loc-velden.json");
 // Veldenfixture per beleid (standaard np-loc); uit verzamelVelden op het schema van app.
-// simulatie-velden.json is een proefopstelling naar het plan voor het domein Simulatie (12-12); het
-// domein zelf bestaat nog niet, de groepsnaam "uitvoering" is dus voorlopig.
+// simulatie-velden.json: de velden van SimulatieRun en SimulatieModeldeel uit het gebouwde domein
+// Simulatie (verzamelVelden met omgekeerdeRelaties), dus met de weg terug van modeldeel naar run.
 const INDEX_PER_BELEID = {
   "cg-portfolio": laadIndex("cg-velden.json"),
   simulatie: laadIndex("simulatie-velden.json"),
@@ -170,4 +170,24 @@ test("reikwijdte: de typen die het beleid noemt, uit toestemmingen én verboden"
   const { bundel, meldingen } = compileerBundel(resolveerBeleid(p.beleid, index).beleid, { index });
   assert.deepEqual(bundel.reikwijdte, ["*"]);
   assert.ok(meldingen.some((m) => /hele register/.test(m)), JSON.stringify(meldingen));
+});
+
+test('de weg terug: "een van de simulatie runs van de betrokkene" wordt het pad met gerelateerde_', () => {
+  const { bundel } = compileer("simulatie");
+  const regel = bundel.regels.find((r) => r.id === "modeldelen-zien");
+  assert.deepEqual(regel.gegevens, [{ pad: "SimulatieModeldeel" }]);
+  assert.deepEqual(regel.voorwaarden, {
+    links: { anker: "betrokkene", pad: "SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project" },
+    op: "isAnyOf",
+    lijst: [{ anker: "aanvrager", pad: "leesprojecten" }],
+  });
+});
+
+test("een gegeven van de betrokkene dat niet in het model staat, wordt gemeld", () => {
+  const idx = INDEX_PER_BELEID.simulatie;
+  // Het modeldeel heeft zelf geen project: zonder "een van de simulatie runs" kan de voorwaarde niet gelden.
+  const p = parseBeleid('Beleid "x".\n\n  Regel "r".\n    Iedereen mag alle gegevens van een simulatie modeldeel bekijken\n    als het project van de betrokkene een van de leesprojecten van de aanvrager is.\n');
+  assert.ok(p.ok, JSON.stringify(p.fouten));
+  const { meldingen } = compileerBundel(resolveerBeleid(p.beleid, idx).beleid, { index: idx });
+  assert.deepEqual(meldingen, ['Regel "r": "het project van de betrokkene" is onder simulatie modeldeel niet gevonden in het model; de voorwaarde kan zo niet gelden.']);
 });

@@ -45,7 +45,7 @@
 import { verwijzingNaarPad, verwijzingNaarGroepPad } from "./parser.js";
 import { renderBeleid, renderVerwijzing, renderVoorwaarde } from "./renderer.js";
 import { vindOperator, actieTerm } from "./operatoren.js";
-import { slug, woordenNaarVeldnaam, camelNaarWoorden, lidwoordVoor } from "./woorden.js";
+import { slug, woordenNaarVeldnaam, camelNaarWoorden, lidwoordVoor, groepNaarSegment } from "./woorden.js";
 
 const NIVEAUS = ["entiteit", "gegevenselement", "veld"];
 const DEFINITIE = {
@@ -60,7 +60,7 @@ const DEFINITIE = {
 /** Literal uit de AST → getypeerde waarde. */
 const getypeerd = (term) =>
   term.soort !== "literal" ? { letterlijk: renderVerwijzing(term) } : term.type === "getal" ? Number(term.waarde) : term.type === "datum" ? { datum: String(term.waarde) } : { letterlijk: String(term.waarde) };
-const ketenSubpad = (keten) => keten.slice().reverse().map((g) => woordenNaarVeldnaam(g.woorden)).join(".");
+const ketenSubpad = (keten) => keten.slice().reverse().map((g) => groepNaarSegment(g)).join(".");
 
 /**
  * @param {any} beleid  de AST uit parseBeleid
