@@ -87,3 +87,6 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   (R5 en C2 weg: 11 gewist) en de phaser (R55 en C52 weg uit de LFO: 6 gezet, 11 gewist)
   bijgewerkt. Het project telt nu 32 diagrammen en 2824 elementen (sessie SIMSCH, op verzoek van
   Mark).
+- **13-12-2026 — phaser met JFET's zonder tikken.** Met het eenmalige bijwerkscript bijgewerkt
+  (C61 1µ op VG erbij, R62 47k → 220k): 6 gezet, 0 gewist. Het project telt nu 2829 elementen
+  (sessie SIMSCH, op verzoek van Mark).
