@@ -684,7 +684,36 @@ test("blokken: een klok die een flipflop stuurt die een led stuurt, rekent per b
   assert.ok(hoogste(met.r[1]) > 1.5, "de led brandt");
   assert.equal(met.teller.nietGeconvergeerd, 0);
   // Het stelsel valt echt uiteen: meer dan één Newton-lus in de code, en één zonder blokken.
-  const lussen = (opties) => schrijfModule(leidAf(net, { fs: FS, uitgangen: ["q", "l"] }), { ...opties, zonderWerkpunt: true }).split("let nbest = 1e300").length - 1;
+  const lussen = (opties) => schrijfModule(leidAf(net, { fs: FS, uitgangen: ["q", "l"] }), { ...opties, zonderWerkpunt: true, zonderDeelstappen: true }).split("let nbest = 1e300").length - 1;
   assert.ok(lussen({}) > 1, `blokken: ${lussen({})}`);
   assert.equal(lussen({ zonderBlokken: true }), 1);
+});
+
+test("deelstappen: een relaxatieoscillator met een comparator zonder belasting op de uitgang klopt met ngspice", () => {
+  // De uitgang van de LM311 springt binnen één monster over 30 V en komt in dezelfde stap terug op
+  // zijn eigen ingang: zonder deelstappen vindt Newton daar geen oplossing en rekent de kern 10 kHz.
+  // ngspice geeft 1014 Hz (14-12-2026).
+  const net = [
+    "oscillator zonder belasting",
+    ".options rshunt=1e12",
+    ".subckt OPAMP_IDEAAL inp inn out", "E1 int 0 inp inn 2e5", "R1 int out 50", ".ends OPAMP_IDEAAL",
+    ".subckt CMP311 inp inn out emit vp vm", "Rin inp inn 10Meg", "Bc0 c0 0 V = 0.5*(1+tanh(200*(V(inn,inp))))", "Ct c 0 1n",
+    "Bt 0 c I = 200u*(V(c0)-V(c)) + 5u*(0.5*(1+tanh(10*(V(c)-0.5)))-V(c))", "Vduw duw 0 PULSE(0 1 0 1n 1n 20u 1)", "Rduw duw c 1Meg",
+    "Bs out emit I = V(out,emit)*(0.5*(1+tanh(20*(V(c)-0.5)))/20+1e-9)", "Rl_out out emit 1G", "Rl_vp vp emit 1G", "Rl_vm vm emit 1G", ".ends CMP311",
+    "XA1 0 N2 DRIEHOEK OPAMP_IDEAAL", "CC1 N2 DRIEHOEK 22n", "RP1 N1 N2 220", "RR1 BLOK N1 22k", "RR2 DRIEHOEK N3 10k", "RR3 N3 BLOK 20k",
+    "RR4 P15V BLOK 4.7k", "XU2 N3 0 BLOK M15V P15V M15V CMP311", "Vp P15V 0 DC 15", "Vm M15V 0 DC -15",
+  ].join("\n");
+  const toon = (deelstappen) => {
+    const kern = maakKern(leidAf(net, { fs: FS, uitgangen: ["BLOK"], klem: null, deelstappen }));
+    kern.werkpunt();
+    const N = FS / 4, r = new Float64Array(N);
+    kern.blok(N, r);
+    let op = 0; for (let n = 1; n < N; n++) if (r[n] > 7 && r[n - 1] <= 7) op++;
+    return { hz: op * 4, teller: kern.teller };
+  };
+  const zonder = toon(1), met = toon(undefined);
+  assert.ok(zonder.hz > 5000, `zonder deelstappen: ${zonder.hz} Hz`);       // het bekende ontsporen
+  assert.ok(Math.abs(met.hz - 1014) < 20, `met deelstappen: ${met.hz} Hz`);
+  assert.equal(met.teller.nietGeconvergeerd, 0);
+  assert.ok(met.teller.deelstappen > 100);
 });

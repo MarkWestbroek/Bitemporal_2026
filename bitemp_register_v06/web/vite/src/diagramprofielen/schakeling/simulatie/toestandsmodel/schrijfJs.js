@@ -11,6 +11,8 @@
  *    kern dat (`teller.nietGeconvergeerd`, `teller.slechtste`).
  * Beide lossen het stelsel per blok op: delen die elkaar maar één kant op beïnvloeden (klok →
  * teller → decoder → led) krijgen elk een eigen Newton, in volgorde (zie README, Blokken).
+ * Een monster zonder oplossing rekent de kern opnieuw in deelstappen, met een tweede kern op een
+ * kleinere stap (`model.fijn`; zie README, Deelstappen).
  *
  * `schrijfJs` geeft de romp van een functie die de kern teruggeeft; `maakKern` voert die uit. In
  * een AudioWorklet of onder een streng beveiligingsbeleid kan de tekst ook als module geladen
@@ -438,7 +440,7 @@ export function schrijfJs(model, opties = {}) {
     stap.push(uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`);
   });
   toestanden.forEach((_, c) => stap.push(`const vc${c} = ${lijn2("CL", c, "CI", "CB", "CK")};`));
-  toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`};`));
+  toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`}; vcl[${c}] = vc${c};`));
   stap.push(`return y[0];`);
 
   // ── bronnen ──
@@ -459,6 +461,11 @@ export function schrijfJs(model, opties = {}) {
   });
   // ── het werkpunt: dezelfde schakeling in rust, als een tweede kern zonder toestanden waarvan de
   // uitgangen de spanningen over de condensatoren zijn ──
+  // ── deelstappen: dezelfde schakeling op een K keer kleinere stap, als een kern hierbinnen ──
+  const K = !opties.zonderDeelstappen && model.fijn ? model.deelstappen : 1;
+  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, zonderDeelstappen: true }) : null;
+  // Per condensator de geleiding g van de begeleidende bron bij de grove stap: h = g·v + i (trapezium), h = g·v (Euler).
+  const gC = toestanden.map((t) => (t.hb === 0 ? t.ha : t.ha / 2));
   const metRust = !opties.zonderWerkpunt && standen.every((st) => st.rust);
   const rust = !metRust ? null : schrijfJs({
     ...model,
@@ -468,9 +475,9 @@ export function schrijfJs(model, opties = {}) {
     standen: standen.map((st) => ({ WL: st.rust.WL, WI: st.rust.WI, CL: [], CI: [], YL: st.rust.CL, YI: st.rust.CI })),
   // In rust blijft Newton bij een verzadigde transistor rond de oplossing springen met stappen van enkele
   // nV (afronding); 0,1 µV in een junctiespanning is voor een beginpunt ruim genoeg.
-  }, { ...opties, maxRondes: 100, tolerantie: 1e-7, zonderWerkpunt: true });
+  }, { ...opties, maxRondes: 100, tolerantie: 1e-7, zonderWerkpunt: true, zonderDeelstappen: true });
   // In rust loopt er geen stroom door een condensator: h = (2C/T)·vC bij het trapezium, (C/T)·vC bij Euler.
-  const rustH = toestanden.map((t, c) => `h[${c}] = ${lit(t.hb === 0 ? t.ha : t.ha / 2)} * rust.y[${c}];`).join(" ");
+  const rustH = toestanden.map((t, c) => `h[${c}] = ${lit(t.hb === 0 ? t.ha : t.ha / 2)} * rust.y[${c}]; vcl[${c}] = rust.y[${c}];`).join(" ");
   const pwl = ingangen.flatMap((ing, k) => (ing.bron.soort === "PWL" ? [`const pwlT${k} = new Float64Array(${JSON.stringify(ing.bron.tijden)}), pwlV${k} = new Float64Array(${JSON.stringify(ing.bron.waarden)});`] : []));
   const plat = (mat) => `[${standen.map((st) => `new Float64Array(${JSON.stringify(st[mat].flat())})`).join(", ")}]`;
 
@@ -483,9 +490,10 @@ export function schrijfJs(model, opties = {}) {
     `const i = new Float64Array(${M}), i1 = new Float64Array(${M}), wv = new Float64Array(${NW}), wb = new Float64Array(${NW}), ib = new Float64Array(${M});`,
     `const A = new Float64Array(${N * (N + 1)}), d = new Float64Array(${N});`,
     `const vastgezet = new Uint8Array(${NU}), pwlJ = new Int32Array(${NU});`,
+    `const vcl = new Float64Array(${NC});            // de spanning over elke condensator na het laatste monster`,
     `const ingangen = ${JSON.stringify(ingangen.map((x) => x.naam))}, uitgangen = ${JSON.stringify(uitgangen.map((x) => x.naam))};`,
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
-    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0 };`,
+    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0 };`,
     `let n = 0;`,
     ...(OS > 1 ? [
       `const OS = ${OS}, TAPS = ${TAPS}, kraan = new Float64Array(TAPS), lijn = new Float64Array(${NY} * TAPS), gefilterd = new Uint8Array(${NY}).fill(1), eerst = new Float64Array(${NY});`,
@@ -511,15 +519,51 @@ export function schrijfJs(model, opties = {}) {
     ...bron.map((r) => "  " + r),
     `}`,
     `/** Rekent één monster uit de ingangen u; de uitgangen staan daarna in y. */`,
-    `function stap() {`,
+    `function ${K > 1 ? "stapGrof" : "stap"}() {`,
     ...stap.map((r) => "  " + r),
     `}`,
+    ...(K > 1 ? [
+      `// Deelstappen: vindt Newton voor een monster geen oplossing (een omklap: binnen één stap is de lus`,
+      `// sterker dan 1), dan rekent de kern dat monster opnieuw in ${K} stappen van een ${K}e, met de ingangen`,
+      `// lineair van het vorige naar dit monster. De toestand van een condensator gaat daarvoor om naar de`,
+      `// kleine stap en terug: h = g·v + i (trapezium), h = g·v (Euler), met g evenredig met 1/T.`,
+      `const fijn = (function () {`,
+      ...fijn.split("\n").map((r) => "  " + r),
+      `})();`,
+      `const gC = new Float64Array(${JSON.stringify(gC)}), euler = new Uint8Array(${JSON.stringify(toestanden.map((t) => (t.hb === 0 ? 1 : 0)))});`,
+      `const hS = new Float64Array(${NC}), vS = new Float64Array(${NC}), iS = new Float64Array(${M}), i1S = new Float64Array(${M}), wvS = new Float64Array(${NW}), uV = new Float64Array(${NU});`,
+      `let heeftUV = false;`,
+      `function stap() {`,
+      `  hS.set(h); vS.set(vcl); iS.set(i); i1S.set(i1); wvS.set(wv);`,
+      `  const voor = teller.nietGeconvergeerd;`,
+      `  stapGrof();`,
+      `  if (teller.nietGeconvergeerd !== voor) {`,
+      `    teller.nietGeconvergeerd = voor; ++teller.deelstappen;`,
+      `    const f = fijn.intern;`,
+      `    for (let c = 0; c < ${NC}; ++c) { const v = vS[c]; f.h[c] = euler[c] ? ${K} * hS[c] : ${K} * gC[c] * v + (hS[c] - gC[c] * v); f.vcl[c] = v; }`,
+      `    f.i.set(iS); f.i1.set(iS); f.wv.set(wvS);`,
+      `    const mis = fijn.teller.nietGeconvergeerd;`,
+      `    for (let j = 1; j <= ${K}; ++j) {`,
+      `      const a = j / ${K};`,
+      `      for (let k = 0; k < ${NU}; ++k) fijn.u[k] = heeftUV ? uV[k] + (u[k] - uV[k]) * a : u[k];`,
+      `      fijn.stap();`,
+      `    }`,
+      `    if (fijn.teller.nietGeconvergeerd !== mis) ++teller.nietGeconvergeerd;`,
+      `    for (let c = 0; c < ${NC}; ++c) { const v = f.vcl[c]; h[c] = euler[c] ? f.h[c] / ${K} : gC[c] * v + (f.h[c] - ${K} * gC[c] * v); vcl[c] = v; }`,
+      `    i.set(f.i); i1.set(iS); wv.set(f.wv); y.set(fijn.y);`,
+      `  }`,
+      `  uV.set(u); heeftUV = true;`,
+      `  return y[0];`,
+      `}`,
+    ] : []),
     ...(metRust ? [`const rust = (function () {`, .../** @type {string} */ (rust).split("\n").map((r) => "  " + r), `})();`] : []),
     ...(metRust ? [`const leeg = rust.toestand();`] : []),
-    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = 0; }`,
+    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `return {`,
     `  fs: ${OS > 1 ? "FS / OS" : "FS"}, fsIntern: FS, overbemonster: ${OS}, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
+    `  /** De rekenrijen zelf, voor een kern die deze als deelstap gebruikt. */`,
+    `  intern: { h, i, i1, wv, vcl },`,
     `  /** Zet een ingang vast op een waarde (bedienen); null geeft haar terug aan de bron uit de netlijst. */`,
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
@@ -581,8 +625,8 @@ export function schrijfJs(model, opties = {}) {
     `  get monster() { return n${OS > 1 ? " / OS" : ""}; },`,
     `  set monster(m) { n = m${OS > 1 ? " * OS" : ""}; },`,
     `  /** De hele toestand van de kern, om later vanaf hier verder te rekenen. */`,
-    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet)${OS > 1 ? ", lijn: Array.from(lijn), lijnP" : ""} }; },`,
-    `  zetToestand(s) { n = s.monster; h.set(s.h); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet);${OS > 1 ? " if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }" : ""} },`,
+    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), vc: Array.from(vcl), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet)${OS > 1 ? ", lijn: Array.from(lijn), lijnP" : ""} }; },`,
+    `  zetToestand(s) { n = s.monster; h.set(s.h); if (s.vc) vcl.set(s.vc); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet);${OS > 1 ? " if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }" : ""} },`,
     `  /**`,
     `   * Neemt de toestand over van een kern uit een andere afleiding van (bijna) dezelfde schakeling: een`,
     `   * schakelaar die omging, een potmeter die verdraaid is. Alles gaat op naam: condensatoren, stromen,`,
@@ -592,7 +636,7 @@ export function schrijfJs(model, opties = {}) {
     `    if (s.fs !== FS) throw new Error("neemOver: de toestand hoort bij " + s.fs + " Hz, deze kern rekent op " + FS + " Hz");`,
     `    const nieuw = [];`,
     `    const zetOm = (doel, bron, soort) => namen[soort].forEach((naam, k) => { const j = s.namen[soort].indexOf(naam); if (j < 0) nieuw.push(naam); else doel[k] = bron[j]; });`,
-    `    zetOm(h, s.h, "h"); zetOm(i, s.i, "i"); zetOm(i1, s.i1, "i"); zetOm(wv, s.wv, "wv");`,
+    `    zetOm(h, s.h, "h"); if (s.vc) zetOm(vcl, s.vc, "h"); zetOm(i, s.i, "i"); zetOm(i1, s.i1, "i"); zetOm(wv, s.wv, "wv");`,
     `    namen.u.forEach((naam, k) => { const j = s.namen.u.indexOf(naam); if (j >= 0) { pwlJ[k] = s.pwlJ[j]; vastgezet[k] = s.vastgezet[j]; if (vastgezet[k]) u[k] = s.u[j]; } });`,
     `    n = s.monster;`,
     ...(OS > 1 ? [`    if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }`] : []),

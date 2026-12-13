@@ -62,6 +62,8 @@ export function losOp(A, RHS) {
  *   `@qt1[ic]`, `[ib]`, `[ie]` (transistor, de stroom het pootje in). Standaard de richtlijn `@uitgang`
  * @property {number|null} [klem] harde begrenzing van elke uitgang in volt (de voeding van een opamp); standaard de richtlijn `@klem`, anders geen
  * @property {number} [inslingeren] seconden rekenen op de beginwaarden voor het eerste monster; standaard `@inslingeren`, anders 0,2
+ * @property {number} [deelstappen] een monster waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel
+ *   kleinere stappen (een omklap van een comparator); de tussenvorm krijgt daarvoor een tweede model (`fijn`). Standaard 32; 1 is uit
  */
 
 /**
@@ -248,7 +250,14 @@ export function leidAf(tekst, opties) {
     oplosser: "stroom",
   };
   model.oplosser = kiesOplosser(model);
-  return JSON.parse(JSON.stringify(model, (_, v) => (ArrayBuffer.isView(v) ? Array.from(/** @type {any} */ (v)) : v)));
+  const klaar = JSON.parse(JSON.stringify(model, (_, v) => (ArrayBuffer.isView(v) ? Array.from(/** @type {any} */ (v)) : v)));
+  // Deelstappen: dezelfde schakeling op een K keer kleinere stap, voor de monsters die niet convergeren.
+  const K = Math.round(opties?.deelstappen ?? 32);
+  if (K > 1) {
+    klaar.deelstappen = K;
+    klaar.fijn = leidAf(tekst, { ...opties, fs: fs * K, deelstappen: 1 });
+  }
+  return klaar;
 }
 
 /**
