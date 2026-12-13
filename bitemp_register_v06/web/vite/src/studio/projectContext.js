@@ -27,6 +27,21 @@ export function zetWerkprojectBron(fn) {
 
 export const werkprojectId = () => _werkprojectId();
 
+/** @type {() => boolean} */
+let _werkprojectOpServer = () => false;
+
+/** De Modelleren-activiteit meldt hier of het werkproject op de server staat. */
+export function zetWerkprojectOpServerBron(fn) {
+  _werkprojectOpServer = typeof fn === "function" ? fn : () => false;
+}
+
+/**
+ * Het id van het werkproject **als het op de server staat**, anders null. Ook een project dat
+ * alleen lokaal bestaat heeft een id; wie iets bij het project in het register bewaart (een
+ * simulatierun, 13-12) heeft het id nodig waaronder de server het project kent.
+ */
+export const werkprojectIdOpServer = () => (_werkprojectOpServer() ? _werkprojectId() : null);
+
 /** Is dit het werkproject (of geen project genoemd)? */
 export const isWerkproject = (projectId) => !projectId || projectId === _werkprojectId();
 
