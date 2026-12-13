@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling 1.36.0: decadeteller 4017 in de simulatie** (13-12, Mark, voor een sequencer). Een
+  gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
+  reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
+  latere digitale onderdelen.
 - **Nauwkeurig rekent fijner** (13-12): ngspice neemt in de simulatie van een schakeling geen
   stap groter dan 50 µs meer (was de duur / 600, bij 3 s dus 5 ms, langer dan een halve periode
   van een toon). De uitkomst blijft op hetzelfde raster. Een stuk van 0,25 s bij het doorlopend
