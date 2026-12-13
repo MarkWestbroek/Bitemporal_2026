@@ -398,6 +398,8 @@ Besluiten Mark 12/13-12 (plan *Simulaties bewaren in het register* §4a–§4c).
 - **Filteren** op een voorwaardelijk veld mag als zijn residu gelijk is aan dat van de hele
   entiteit (`pep.magFilteren`): het residu staat als WHERE op de query, dus het filter kiest alleen
   tussen records die je helemaal mag zien. Een veld met een eigen, strengere voorwaarde blijft dicht.
+  Zie je van het type niets (residu onwaar, bv. nog geen enkel leesproject; ook een beheerder heeft
+  alleen de projecten die bestaan), dan mag het filter ook: de lijst is leeg, geen 403.
 - **Groepen met alleen technische velden** (een relatie zonder eigen gegevens, zoals draaide-op)
   blijven in het antwoord als het beleid het pad van de groep toestaat.
 - **Rol per domein.** `/registratie/` en GraphQL-mutaties laten de laagste schrijfrol door
