@@ -300,7 +300,8 @@ Afspraken met SIMULATIE voor het vervolg:
 
 Eerste proef: de **astabiele multivibrator** in het voorbeeldproject Schematics, sinds 13-12 met
 een led in elke collectorleiding. Met ngspice 46 nagerekend uit de netlijst van Omnium: de leds
-gaan om en om aan en een ronde duurt 0,65 s. Een
+gaan om en om aan en een ronde duurt 0,65 s (sinds Schakeling 1.31.0, met een ledmodel per
+kleur en de doorslag van de basis bij 6 V: 0,56 s, basis tot −6,3 V, ledstroom 7,2 mA). Een
 oscillator start in SPICE niet vanzelf: de proef geeft een begintoestand mee (`.ic`); de
 simulatie in de Studio moet dat zelf doen (een kleine verstoring of `uic`).
 

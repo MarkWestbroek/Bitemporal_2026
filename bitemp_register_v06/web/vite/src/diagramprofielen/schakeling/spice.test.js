@@ -116,3 +116,35 @@ test("een opamp met vier eenheden in één symbool wordt vier ideale opamps; voe
   assert.match(tekst, /^XU5_1 P1 M1 U1 OPAMP_IDEAAL$/m);
   assert.match(tekst, /^XU5_2 P2 M2 U2 OPAMP_IDEAAL$/m);
 });
+
+test("een led krijgt het standaardmodel van zijn kleur; een gewone diode niet", async () => {
+  const { ledModel } = await import("./spice.js");
+  const vt = 0.025852;
+  for (const [tekst, kleur, vf] of [["rood", "rood", 1.8], ["LED_Green", "groen", 2.1], ["blauw 5mm", "blauw", 3.0], ["", "rood", 1.8]]) {
+    const m = ledModel(tekst);
+    assert.equal(m.kleur, kleur);
+    assert.equal(m.naam, `LED_${kleur.toUpperCase()}`);
+    // Bij 10 mA staat de doorlaatspanning van de kleur over de led (diodevergelijking + serieweerstand).
+    const is = Number(/is=([\d.e+-]+)/.exec(m.model)[1]);
+    const v = 2 * vt * Math.log(0.01 / is) + 0.01 * 5;
+    assert.ok(Math.abs(v - vf) < 0.005, `${kleur}: ${v}`);
+    assert.match(m.model, /bv=5/);
+  }
+});
+
+test("de standaardtransistor slaat door op de basis-emitterovergang; een eigen model niet", async () => {
+  const { VOORBEELDEN } = await import("./voorbeelden/schakelingen.js");
+  const { EB_DOORSLAG } = await import("./spice.js");
+  const mv = VOORBEELDEN.find((v) => v.id === "multivibrator");
+  const { tekst, kaart } = naarSpice(mv.elements);
+  assert.equal(EB_DOORSLAG, 6);
+  assert.match(tekst, /^\.model DEBDOORSLAG D\(is=1e-18 bv=6 ibv=1e-6\)$/m);
+  // NPN: anode op de basis, kathode op de emitter (hier aarde); twee transistors, één model.
+  assert.equal(tekst.match(/^DT\d_eb N\d+ 0 DEBDOORSLAG$/gm).length, 2);
+  assert.equal(tekst.match(/^\.model DEBDOORSLAG/gm).length, 1);
+  // De leds van het voorbeeld: rood en groen, elk met hun eigen doorlaatspanning.
+  assert.match(tekst, /^\.model LED_ROOD /m);
+  assert.match(tekst, /^\.model LED_GROEN /m);
+  assert.ok(kaart.some((r) => /led groen, 2\.1 V bij 10 mA/.test(r)));
+  assert.doesNotMatch(tekst, /DSTANDAARD/);
+});

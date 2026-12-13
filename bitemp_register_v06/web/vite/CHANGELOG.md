@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Leds en transistors rekenen echter** (13-12, Mark; Schakeling 1.31.0). Een led zonder eigen
+  model krijgt in de simulatie de doorlaatspanning van zijn kleur (1,8 V rood tot 3,0 V blauw
+  en wit) in plaats van de 0,7 V van een gewone diode, dus de ledstroom klopt. De
+  standaardtransistor slaat door bij 6 V sperspanning op de basis, zoals een echte: in de
+  multivibrator zakt de basis tot −6,3 V (was −7,7 V) en duurt een ronde 0,56 s (was 0,65 s).
 - **Een run van een schakeling bewaren** (13-12, Mark; Schakeling 1.30.0). Na het simuleren
   staat er *Bewaar run*: de run gaat naar het register met het schema en de standen waarop hij
   draaide, de netlijst en de golfvormen. Een schema dat niet veranderd is wordt niet opnieuw

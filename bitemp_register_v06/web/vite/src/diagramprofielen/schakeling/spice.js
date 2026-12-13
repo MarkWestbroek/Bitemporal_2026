@@ -121,6 +121,39 @@ export function knopenVan(elements) {
 /** Soorten zonder simulatiegedrag: die laten we stil weg. */
 const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"]);
 
+/** Sperspanning (V) waarbij de basis-emitterovergang van een standaardtransistor doorslaat. */
+export const EB_DOORSLAG = 6;
+
+/**
+ * Doorlaatspanning (V) van een led bij 10 mA, per kleur. Typische waarden voor een gewone
+ * 5 mm-led; een led met een eigen model (`Sim.Name` of `simModel`) gebruikt dat.
+ * @type {[RegExp, string, number][]}
+ */
+const LEDKLEUREN = [
+  [/infra|\bIR\b/i, "infrarood", 1.2],
+  [/rood|red/i, "rood", 1.8],
+  [/oranje|orange/i, "oranje", 2.0],
+  [/geel|yellow|amber/i, "geel", 2.0],
+  [/groen|green/i, "groen", 2.1],
+  [/blauw|blue/i, "blauw", 3.0],
+  [/wit|white/i, "wit", 3.0],
+];
+
+/**
+ * Het standaardmodel van een led: een diode met N=2 en 5 ohm in serie, waarvan de lekstroom
+ * zo gekozen is dat er bij 10 mA de doorlaatspanning van de kleur over staat. In sperrichting
+ * slaat hij bij 5 V door, zoals een echte led. Onbekende kleur: rood.
+ * @param {string} tekst waarde en bibliotheek van de led ("groen", "LED_Blue", …)
+ * @returns {{naam: string, kleur: string, vf: number, model: string}}
+ */
+export function ledModel(tekst) {
+  const [, kleur, vf] = LEDKLEUREN.find(([re]) => re.test(String(tekst || ""))) || LEDKLEUREN[1];
+  const N = 2, RS = 5, VT = 0.025852, I = 0.01;
+  const is = I / Math.exp((vf - I * RS) / (N * VT));
+  const naam = `LED_${kleur.toUpperCase()}`;
+  return { naam, kleur, vf, model: `.model ${naam} D(is=${is.toExponential(3)} n=${N} rs=${RS} bv=5 ibv=1e-5)` };
+}
+
 /**
  * De schakeling als SPICE-netlijst.
  * @param {Record<string, any>} elements
@@ -263,12 +296,17 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const diode = () => {
       const k = opModelpin(["A", "K"], [["1", "K"], ["2", "A"]]);
       if (!k) return nietAan();
-      const m = sim.name || (sim.library ? "" : "DSTANDAARD");
+      // Een led zonder eigen model krijgt het standaardmodel van zijn kleur: een gewone diode
+      // (0,7 V) geeft te veel stroom en een te lage spanning over de led.
+      const led = soort === "led" || /\bLED/i.test(`${e.data?.bibliotheek || ""}`);
+      const kleur = led && !sim.name && !sim.library ? ledModel(`${waarde} ${e.data?.bibliotheek || ""}`) : null;
+      const m = sim.name || (sim.library ? "" : kleur ? kleur.naam : "DSTANDAARD");
       if (!m) return overgeslagen.push({ naam, reden: "bibliotheek zonder modelnaam (Sim.Name)" });
-      if (m === "DSTANDAARD") voegModel("DSTANDAARD", ".model DSTANDAARD D");
+      if (kleur) voegModel(kleur.naam, kleur.model);
+      else if (m === "DSTANDAARD") voegModel("DSTANDAARD", ".model DSTANDAARD D");
       regels.push(`D${ref} ${k[0]} ${k[1]} ${m}`);
       apparaten.push({ id: e.id, naam, soort, spice: `D${ref}` });
-      kaart.push(`${naam}: diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`);
+      kaart.push(`${naam}: ${kleur ? `led ${kleur.kleur}, ${kleur.vf} V bij 10 mA (standaardmodel)` : `diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`}`);
     };
     // ── Transistor ──
     const transistor = (pnp) => {
@@ -278,6 +316,14 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       const m = sim.name || std;
       if (m === std) voegModel(std, `.model ${std} ${pnp ? "PNP" : "NPN"}(bf=200)`);
       regels.push(`Q${ref} ${k[0]} ${k[1]} ${k[2]} ${m}`);
+      if (m === std) {
+        // Het transistormodel van SPICE kent geen doorslag van de basis-emitterovergang. Een
+        // kleine transistor slaat rond 6 V sperspanning door (BC547: 6 V); zonder dat zakt de
+        // basis in bv. een multivibrator verder dan een echte ooit doet. Een diode naast de
+        // overgang, met een verwaarloosbare doorlaatstroom, geeft alleen die doorslag.
+        voegModel("DEBDOORSLAG", `.model DEBDOORSLAG D(is=1e-18 bv=${EB_DOORSLAG} ibv=1e-6)`);
+        regels.push(pnp ? `D${ref}_eb ${k[2]} ${k[1]} DEBDOORSLAG` : `D${ref}_eb ${k[1]} ${k[2]} DEBDOORSLAG`);
+      }
       kaart.push(`${naam}: ${pnp ? "PNP" : "NPN"} ${m === std ? "(standaardmodel)" : m}`);
     };
     // ── FET ──
