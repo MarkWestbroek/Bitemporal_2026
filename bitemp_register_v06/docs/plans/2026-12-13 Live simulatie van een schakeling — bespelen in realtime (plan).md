@@ -624,6 +624,21 @@ ongeveer 5,5 (P2). De ideale opamp kent geen voedingsgrenzen; een hogere Q zou z
   M2-ELECTRONICA; een JFET en een vorm voor digitaal geheugen in de live motor aan CC-SPICE, met de
   vraag aan beide om af te stemmen. De sequencer wacht daarop.
 
+### 8.17 De grootste stap van ngspice (SIMSCH, 13-12)
+
+M2-ELECTRONICA wees erop dat de Studio ngspice liet rekenen met een grootste stap gelijk aan het
+raster (de duur / 600: 5 ms bij 3 s). Dat is langer dan een halve periode van een toon; de
+oscillator kwam zo op 191–202 Hz uit waar het 172 Hz is. `simulatieNetlijst` begrenst die stap
+nu op 50 µs (`MAX_STAP`); het raster van de uitkomst blijft. Afweging: 20 µs is nauwkeuriger maar
+kost in de browser rond 110 ms per stuk van 0,25 s (de klok haalt het bij 1×, niet bij 2×); 50 µs
+kost 41 ms (knipperlicht in rust) tot 114 ms (knipperend). Voor geluid is Live de motor; Nauwkeurig
+hoeft geen hoge tonen te volgen.
+
+Met het huidige LM311-model blijft ngspice bij sommige standen nog in rust staan; het nieuwe model
+van M2-ELECTRONICA (Schakeling 1.35.1, met reactietijd) lost dat op (bij hen gemeten: 172,3 Hz
+met 2 µs, live 171,4 Hz zonder monsters zonder oplossing). Daarna kunnen R5 en C2 uit de
+oscillator en de LFO van de phaser.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
