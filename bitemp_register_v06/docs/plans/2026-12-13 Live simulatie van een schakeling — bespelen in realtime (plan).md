@@ -1,0 +1,295 @@
+# Live simulatie van een schakeling — bespelen in realtime (plan)
+
+**Status:** voorstel, 13-12-2026, sessie SIMSCH. Niets gebouwd. Afgestemd met CC-SPICE (het
+toestandsmodel) en M2-ELECTRONICA (de vertaler en het bewaren); hun antwoorden staan in §8 en zijn
+in §3, §4 en §6 verwerkt. De getallen over het toestandsmodel zijn native gemeten op één pc;
+wat hier "schatting" heet is niet gemeten.
+
+**Aanleiding (Mark, 13-12):** bedienen terwijl de tijd loopt is "het begin van een live
+simulatie". Het onderzoek van CC-SPICE wijst uit dat niet te ingewikkelde schema's (ook audio van
+MusicBrain) met wat benaderingen waarschijnlijk in realtime te rekenen zijn. Dus:
+
+1. eventueel een vast bepaalde invoer (dat kan ook een toon of ruis zijn);
+2. live of gescripte bediening;
+3. realtime rekenen, op de bemonsteringsfrequentie, met overbemonsteren waar nodig;
+4. de waarden naar buiten, ook als audio.
+
+Dit plan bouwt op: [het simulatieplan](<2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan).md>)
+§5.9, de notitie [Circuit Studio of SPICE](<2026-12-12 Circuit Studio of SPICE — voors en tegens (notitie).md>)
+§3–5, ADR-0018 (de netlijst is het contract, ngspice de referentie; aanvaard) en ADR-0019 (een
+toestandsmodel als tweede rekenmotor; voorgesteld), en de notitie
+[Simulatieweergaven](<2026-12-13 Simulatieweergaven — onderdelen tonen en bedienen in de simulatie (notitie).md>).
+Het simulatieplan zegt in §5.6 "realtime spelen is geen doel"; dit plan stelt voor dat bij te
+stellen. Dat is aan Mark.
+
+## 1. Waar we staan
+
+| Wat | Stand 13-12 |
+|---|---|
+| Rekenen in de Studio | ngspice als WASM in een Web Worker; een netlijst in één keer, daarna afspelen |
+| Bedienen | Na een run rekent een bediening verder vanaf dat moment (`simuleerVanaf`: `.ic` + plakken). Elke bediening is een **stimulus** met een tijdstip |
+| Weergaven | Knop, schuif, schakelaar, led, meter over het schema, uit een eigen bibliotheek |
+| Snelheid ngspice | Stem 1 van de VCF8: 0,65 × realtime op 48 kHz in de browser; de multivibrator ruim 2 × de gesimuleerde tijd. De rekentijd per stap ligt niet vast, en het pakket kan niet per blok stoppen en hervatten |
+| Toestandsmodel (CC-SPICE) | `afleiden.py` (Python, buiten de repo): netlijst → knooppuntanalyse → vaste stap → C++-kern. Stem 1: 120 × realtime op 48 kHz, 35 × bij 4× overbemonsteren. Schakelaars: per stand een stel matrices (hooguit 6). Getoetst tegen ngspice |
+
+Wat er nu staat is dus het niet-realtime deel van een live simulatie: de bediening en de weergave
+zijn er, de motor rekent achteraf.
+
+## 2. Wat "live" hier betekent
+
+De tijd in de simulatie loopt gelijk op met de klok. Je draait aan een knop en hoort en ziet
+binnen enkele tientallen milliseconden wat het doet. De audio hapert niet.
+
+Dat stelt drie eisen die ngspice niet haalt: rekenen **per blok** (128 monsters) met behoud van de
+toestand, een **voorspelbare rekentijd** per monster, en **ruim sneller dan realtime** (er moet
+marge zijn voor overbemonsteren en voor de rest van de browser).
+
+## 3. Voorstel: twee motoren achter één naad
+
+| | Nauwkeurig (bestaat) | Live (nieuw) |
+|---|---|---|
+| Motor | ngspice (WASM, Web Worker) | het toestandsmodel uit dezelfde netlijst |
+| Tijd | achteraf, in stukken | per blok, gelijk met de klok |
+| Invoer | netlijst + stimuli | dezelfde netlijst + dezelfde stimuli |
+| Uitvoer | alle knopen en stromen, op een vaste stap | de gevraagde signalen: audio per monster, de rest langzamer |
+| Rol | de referentie (ADR-0018) | bespelen en luisteren |
+
+**Eén contract.** Beide motoren krijgen de netlijst van `naarSpice`, de standen bij het begin en
+de stimuli (tijdstip, onderdeel, stand). Beide leveren signalen op naam. De weergaven, de meters
+en het bewaren weten niet welke motor rekende; de run legt vast welke het was (*draaide op*).
+
+**ngspice blijft de scheidsrechter.** Een live sessie neemt haar stimuli op. Dezelfde stimuli
+kunnen daarna door ngspice (dat is wat `simuleerVanaf` nu al doet), en de twee uitkomsten leg je
+naast elkaar. Zo blijft de tweede waarheid geijkt.
+
+**Niet elk schema kan live.** Het toestandsmodel kent een smalle woordenschat. `afleiden.py` kent
+kaarten, geen onderdelen: R, C, V (DC, PULSE, PWL), E, een B-bron met een uitdrukking (tanh, exp),
+S met een SW-model, en het subcircuit van de opamp. Een OTA-cel of VCA bestaat alleen als de
+B-bronnen uit de netlijst van stem 1. Diode en NPN-transistor kent het sinds 13-12 (één
+transistor beproefd, zie §8.2); PNP niet. Het contract legt daarom
+ook de **vorm** van de netlijst vast: schrijft `naarSpice` een opamp anders, dan valt het schema
+buiten de woordenschat. Kan een schema niet worden afgeleid, dan zegt de Studio dat, met het onderdeel dat het
+tegenhoudt, en blijft de nauwkeurige motor over.
+
+## 4. De vier punten van Mark
+
+### 4.1 Een vaste invoer
+
+Een **bron** is een signaal dat de simulatie op een knoop zet: een toon (sinus, zaagtand, blok),
+ruis, een opgenomen wav, of een stuurspanning uit een scenario. In de netlijst is dat een
+spanningsbron; `naarSpice` kent dat al voor de DAC-uitgangen (`stuur`, een waarde of een verloop).
+
+- Nauwkeurig: de bron als `SIN`, `PULSE` of `PWL` in de netlijst.
+- Live: de kern krijgt per monster een waarde voor elke bron; de bron zelf is een klein
+  generatortje naast de kern (of de microfoon- of lijningang van de pc, later).
+
+Waar een bron aangesloten wordt, kiest de simulatie (zoals een meter): je prikt een bron op een
+net of een aansluiting. Het schema hoeft er geen onderdeel voor te krijgen. Dat past bij het
+uitgangspunt van de simulatieweergaven: de simulatie hangt af van het schema, niet andersom.
+
+### 4.2 Live of gescripte bediening
+
+Dezelfde stimuli als nu, langs twee wegen:
+
+- **Live:** de knoppen en schakelaars op het schema; later een paneel, MIDI of een echte
+  controller (MusicBrain heeft de Roto-koppeling al).
+- **Gescript:** een scenario met stimuli in de tijd (stap 6 van de notitie Simulatieweergaven,
+  afspraak met SIMULATIE). Een opgenomen live sessie is zelf een scenario.
+
+In de live motor komt een stimulus aan op een blokgrens (128 monsters = 2,7 ms op 48 kHz) of
+precies op zijn monster. Een **schakelaar** kiest een ander stel matrices; dat kan het
+toestandsmodel. Een **potmeter** verandert een weerstand, en daarmee de matrix: dat kan het nog
+niet. Advies van CC-SPICE: de potmeter buiten het vooraf opgeloste deel houden. Een weerstand die
+verandert is een wijziging van rang 1 in de matrix (een potmeter met loper rang 2), die je per
+monster bijrekent zonder opnieuw op te lossen. De waarde kan dan per monster glad verlopen, dus
+geen ritssluitergeluid. Niet gebouwd en niet gemeten. Opnieuw oplossen is de weg voor veel
+schakelaars tegelijk, buiten de audiodraad, met de nieuwe matrices op een blokgrens.
+
+In MusicBrain zijn afsnijfrequentie en resonantie stuurspanningen uit een DAC. Dat zijn gewone
+ingangen: die kunnen nu al per monster verlopen. De potmeter-stap is alleen nodig voor een echte
+weerstand in het signaalpad.
+
+**De beginstand** is voor de twee motoren niet gelijk te krijgen: de kern begint op nul en
+slingert ongeveer 0,2 s in, er is geen werkpuntberekening, en de inwendige toestand van de
+opamp-regel heeft geen tegenhanger in het SPICE-model. De spanning op de condensatoren is wel
+over te nemen.
+
+### 4.3 Realtime rekenen
+
+De kern draait als **WASM in een AudioWorklet**: de browser vraagt per blok om 128 monsters, de
+kern rekent ze met de toestand van het vorige blok. Overbemonsteren (2× of 4×) gebeurt binnen de
+kern, met een filter terug naar de uitvoerfrequentie.
+
+De rekentijd per monster moet vastliggen: een vast aantal Newton-rondes (ADR-0019: twee rondes
+kosten 0,6% toonhoogte bij zelfoscillatie). Wat WASM in een AudioWorklet haalt, is niet gemeten;
+native was 120 × realtime, ngspice verloor als WASM ongeveer 20%.
+
+**Hoe de kern in de browser komt** is de grootste open keuze:
+
+| Route | Hoe | Voor | Tegen |
+|---|---|---|---|
+| a. Vertolken | Het afleiden in JavaScript (in de Studio); de uitkomst is een stel matrices en een lijst uitdrukkingen, die een vaste WASM- of JS-kern uitvoert | Elk schema direct, geen compiler nodig | Trager dan gegenereerde code (hoeveel is niet gemeten); `afleiden.py` moet naar JavaScript |
+| b. Genereren | Het afleiden levert broncode, die tot WASM gecompileerd wordt | De snelste kern; dezelfde uitvoer als `mmb-dsp` (de digitale tweeling) | Een compiler in de keten: in de browser niet, dus vooraf of op een server; niet voor een schema dat je net tekende |
+| c. JavaScript genereren (CC-SPICE) | Het afleiden schrijft de stapfunctie als JavaScript-tekst; de browser compileert die zelf | Gegenereerde code zonder compiler in de keten, voor elk schema direct | Niet nagegaan: of het beveiligingsbeleid (CSP) van de Studio het toelaat, en of het in een AudioWorklet mag |
+
+Schatting van CC-SPICE, niet gemeten: gegenereerd JavaScript 1,5 tot 3 keer trager dan de
+C++-kern, een vertolker 3 tot 10 keer. Bij 10 keer blijft voor één stem 12 × realtime over op
+48 kHz en 3,5 × bij vier keer overbemonsteren: dat wordt krap.
+
+Voorstel: **één tussenvorm** (een JSON: toestanden, bronnen, uitgangen, per schakelaarstand de
+matrices, de niet-lineaire uitdrukkingen met hun afgeleiden als boom, de integratieregel per
+toestand). Daaruit komen de C++-schrijver (b, `mmb-dsp`), een JavaScript-schrijver (c) en zo nodig
+een vertolker (a). De JSON is ook het ijkpunt: `afleiden.py` en de afleiding in JavaScript moeten
+op dezelfde netlijst dezelfde JSON geven. **c voor de Studio als de CSP het toelaat, anders a.**
+
+Twee dingen die uit de afstemming komen: een AudioWorklet draait op de frequentie van het
+geluidsapparaat (44,1 of 48 kHz) en de matrices hangen van de stap af, dus afleiden kan pas als
+die frequentie bekend is. En de kern kan ontsporen (Newton convergeert niet): dan valt hij terug
+op de vorige stand of begint opnieuw, en meldt dat.
+
+### 4.4 De waarden naar buiten
+
+- **Audio:** de uitgang van de AudioWorklet. Welke knoop je hoort, kies je in de simulatie (een
+  luidspreker-weergave die je op een net prikt, zoals een meter), met een volume en een begrenzer:
+  een schakeling kan ±12 V geven.
+- **Weergaven:** leds en meters hoeven niet per monster. De kern geeft per blok (of 30 tot 60 keer
+  per seconde) voor elk gevraagd signaal een waarde, of een minimum, maximum en gemiddelde. Dit is
+  het kanaal terug waar MODULES om vroeg (id, eenheid, bereik, hoe vaak).
+- **Een scoop:** de metergrafiek toont dan een lopend venster in plaats van de hele run.
+- **Opnemen:** de stimuli (klein, altijd) en naar keuze de audio als wav. Bewaren als run: het
+  schema, de standen bij het begin, de stimuli, de motor en zijn versie, en de opname als bestand.
+
+## 5. Wat het van het scherm vraagt
+
+De activiteit krijgt een keuze **Nauwkeurig | Live** bij een schema dat live kan. In Live is er
+geen duur en geen tijdbalk: een knop Start/Stop, de klok loopt, de knoppen werken direct, de
+meters lopen mee. **Neem op** legt de stimuli en de audio vast; **Reken na** stuurt de opname door
+ngspice en toont het verschil: bij rustige signalen als verschil in dB; zodra iets zelf oscilleert
+als niveau en toon per venster (in de tijd vergelijken werkt dan niet, ook ngspice verschilt dan
+van zichzelf bij een andere stap). De weergaven en de bediening blijven dezelfde componenten.
+
+## 6. Stappen
+
+| # | Wat | Wie | Levert |
+|---|---|---|---|
+| 1 | Meten: de bestaande C++-kern van stem 1 als WASM in een AudioWorklet (rekentijd per blok, uitschieters, 1× en 4× met het filter terug, tanh/exp uit JavaScript of meegeleverd) | CC-SPICE levert de .wasm, een worklet en een meetpagina; SIMSCH draait haar in de Studio-omgeving | Het getal dat zegt of dit kan |
+| 2 | De naad: één contract voor beide motoren (netlijst en haar vorm, elementenlijst, voedingen, bronnen, beginstand, stimuli en hun raster in; signalen uit; *draaide op*). ngspice erachter zoals nu | SIMSCH; M2-ELECTRONICA op verzoek (`elementen`, `bronnen`, bewaren) | Geen zichtbaar verschil |
+| 3 | De afleiding in JavaScript als losse module zonder Studio-afhankelijkheden: netlijst in, de tussenvorm (JSON) uit, plus de JavaScript-schrijver; getoetst tegen `afleiden.py` en ngspice | CC-SPICE (advies van CC-SPICE; aan Mark) | `schakeling/simulatie/toestandsmodel/` |
+| 4 | Live in de Studio, lineair: passief + opamp + schakelaar, een bron (toon, ruis), audio uit, meters mee. Proef: het RC-filter en een opampfilter uit de voorbeelden | SIMSCH | Je hoort een filter en zet het om |
+| 5 | OTA-cel en VCA (bewezen in de proef): stem 1 van de VCF8, met de stuurspanningen als ingangen | CC-SPICE voor de regels; M2-ELECTRONICA op verzoek | Een filter met resonantie, live |
+| 6 | Diode en transistor. Eén transistor werkt (CR-78-basdrum, §8.2); onderzoek blijft: twee transistors die elkaar omklappen (de multivibrator), PNP, en een werkpuntberekening voor het begin | CC-SPICE | Het knipperlicht live, of weten waarom niet |
+| 7 | De potmeter live (rang-1-wijziging per monster). Alleen nodig voor een echte weerstand in het signaalpad; kan later | CC-SPICE + SIMSCH | Draaien aan een weerstand |
+| 8 | Opnemen, narekenen met ngspice, bewaren als run | SIMSCH; M2-ELECTRONICA op verzoek | De scheidsrechter in de Studio |
+| 9 | Later: gescripte bediening uit een scenario, MIDI en een controller, een paneel, meer stemmen (SIMD), de uitvoer als `mmb-dsp` | SIMULATIE, MODULES, CC-SPICE | |
+
+Stap 1 eerst: zonder dat getal is de rest een gok. Stap 2 kan ernaast.
+
+## 7. Wat het niet is, en wat onzeker is
+
+- **Geen algemene realtime-SPICE.** ADR-0018 wees dat af; de woordenschat blijft die van onze
+  schakelingen. Een schema daarbuiten rekent nauwkeurig, niet live.
+- **Een tweede waarheid.** Elk onderdeel heeft een SPICE-model en een regel in het toestandsmodel.
+  Zonder de scheidsrechter in de keten (stap 7) lopen die uit elkaar.
+- **ADR-0019 is nog niet aanvaard.** Dit plan leunt erop. Als Mark het plan wil, hoort het ADR
+  eerst (of tegelijk) besloten te worden.
+- **Eén transistor is beproefd** (CR-78-basdrum, §8.2) en werkt, met drie Newton-rondes. Twee
+  transistors die elkaar omklappen niet: de multivibrator, het eerste voorbeeld met leds, is er
+  juist zo een, met een doorslagdiode erbij.
+- **Het begin verschilt.** De live kern slingert in vanaf nul; er is nog geen werkpuntberekening.
+- **Op 48 kHz zonder overbemonsteren** zit de toon boven een paar kHz te laag en vouwt vervorming
+  terug (ADR-0019). Voor een led maakt dat niet uit, voor audio wel.
+- **Vertraging en haperen** hangen af van de browser en de geluidskaart; een AudioWorklet deelt
+  de processor met de rest van de pagina niet, maar de weergaven op het schema wel.
+- **De processor van een telefoon of tablet** is niet gemeten.
+
+## 8. Afstemming
+
+### 8.1 M2-ELECTRONICA (13-12)
+
+Het plan klopt met wat M2-ELECTRONICA aan Mark schreef. Mark heeft de simulatie uit die sessie
+gehaald: zij trekt de live simulatie niet, en levert de vertaler en het bewaren **op verzoek**.
+
+- **Bronnen** (§4.1): een nieuwe optie van `naarSpice`, niet via `stuur` (dat blijft voor
+  uitgangen van onderdelen) en niet als onderdeel: `bronnen: [{ id, op, verloop, rs? }]`. `op` is
+  een element-id (net, pootje of draad), `verloop` is `{ soort: sinus | blok | zaag | ruis | pwl |
+  dc, … }`; in de netlijst `Vbron_<id> knoop 0 SIN(…)`, `PULSE(…)`, `TRNOISE(…)` of `PWL(…)`. Een
+  wav wordt PWL en is dus alleen voor korte stukken geschikt. De SPICE-naam per bron komt terug,
+  zodat de live motor dezelfde ingangen kent. Een bron op een knoop die al hard gestuurd wordt
+  (opamp-uitgang, voeding) geeft een lus: daarom `rs` en een weigering met de naam van het
+  onderdeel dat de knoop al stuurt. Bij het bewaren is een bron een Invoer van de run.
+- **Het contract voor het toestandsmodel**: de tekst blijft het contract voor ngspice (ADR-0018).
+  Daarnaast, in dezelfde gang gemaakt, een gestructureerde lijst: `elementen: [{ spice, soort,
+  knopen, waarde?, model?, params?, van: element-id, rol? }]`. Gedragsmodellen worden op naam
+  herkend (`soort: "subckt"`, `model: "SSI2140"`, …) en niet ontleed; potmeter en schakelaar zijn
+  gemarkeerd (`rol`), zodat een stimulus op het element-id bij de juiste matrixrij uitkomt; de
+  EB-doorslagdiode heeft `rol: "eb-doorslag"` (weglaten of als begrenzing); een led is een diode met
+  `params`. `.options rshunt=1e12` heeft in het toestandsmodel een eigen tegenhanger nodig. Een
+  onbekende soort in de lijst is meteen de melding "kan niet live, door onderdeel X". Wordt
+  gebouwd zodra stap 2 of 3 begint; CC-SPICE zegt dan welke velden nodig zijn.
+- **Voedingen** horen in het contract: `simulatieNetlijst` zet de bronnen, niet `naarSpice`
+  (`voedingen` komt al terug).
+- **Bewaren** past in het recordformaat: schema en beginstand als modeldeel, stimuli als stappen,
+  de opname als bestand (1,2 MB is getest, een lange wav niet), bronnen als Invoer, einde
+  "afgebroken door de gebruiker". Voor de live motor de afgeleide kern als modeldeel met hash en
+  versie onder *draaide op*; of de rol-enum daar een waarde voor heeft is niet nagekeken (anders
+  een modelwijziging met BACKEND). Bewaren kan alleen bij een project dat op de server staat.
+- **Narekenen** (stap 7): ngspice krijgt een stimulus als nieuwe netlijst met `.ic`, de live motor
+  als matrixwissel midden in een blok. Een verschil rond het wisselmoment is dan geen modelfout.
+  Leg vast op welk raster een stimulus valt (monster of blok), voor beide motoren.
+- **De multivibrator** is sinds 1.31.0 lastiger dan toen CC-SPICE mat (doorslagdiode, leds met
+  serieweerstand): pas in stap 6, zoals gepland.
+- **KiCad**: een bron en een luidspreker zijn keuzes van de simulatie en gaan niet mee naar
+  KiCad. Het model bij een onderdeel (Sim-velden) gaat wel mee.
+- **ADR-0019** staat in de basismap ongecommit gewijzigd (CC-SPICE). Leunt het plan erop, dan moet
+  die versie eerst vast.
+
+### 8.2 CC-SPICE (13-12)
+
+Vooraf van CC-SPICE: de schattingen in dit onderzoek zaten drie keer te ruim. Wat hier schatting
+heet, moet gemeten worden.
+
+- **Getallen:** 120 × (48 kHz) en 35 × (192 kHz) zijn native, één stem, één desktop-pc, met
+  gemiddeld 2,5 Newton-rondes; vast twee rondes 147 ×. In de 35 × zit geen filter terug naar
+  48 kHz. "Twee rondes kosten 0,6% toonhoogte" is gemeten op 48 kHz zonder overbemonsteren.
+  Hooguit 6 schakelaars klopt (2^n stellen matrices).
+- **Niet beproefd:** transistors en diodes; een schakelaar binnen een lus of een die een
+  condensatorspanning laat springen; vastlopen midden in een lus; een tweede module; meer dan één
+  stem.
+- **Woordenschat, route, potmeter, beginstand, narekenen, ontsporen:** verwerkt in §3, §4.2,
+  §4.3 en §5.
+- **Transistors die hard schakelen** (verwachting, niet beproefd): met vast twee rondes niet.
+  Geen ander soort model, wel een zwaardere Newton: per transistor twee niet-lineaire onbekenden,
+  per led en doorslagdiode één (hier acht of negen, tegen vijf in stem 1), de spanning per ronde
+  begrenzen, en een bovengrens van bijvoorbeeld acht rondes. Het omklappen is een sprong binnen
+  één stap; daar kan Newton op een vaste stap falen.
+- **Stap 1** kan en wil CC-SPICE doen, op Marks woord (clang met wasm32 staat op de pc).
+- **Wie de afleiding bouwt:** advies CC-SPICE zelf, als losse module; SIMSCH alles eromheen (de
+  naad, de worklet in de Studio, bronnen, weergaven, opnemen). De valkuilen zitten in de
+  afleiding, en zo raken de sessies elkaars bestanden niet.
+- CC-SPICE bouwt of meet niets voordat Mark het zegt.
+
+**Aanvulling later op 13-12: één transistor beproefd** (de basdrum van de CR-78, op verzoek van
+Mark), toestandsmodel tegenover ngspice met hetzelfde kale transistormodel:
+
+- Fabrieksstand (de drum sterft uit): −52 dB op 48 kHz, −74 dB op 192 kHz; toon 62,96 Hz en
+  uitsterven na 124 ms in beide.
+- Zelfoscillatie, waarbij de transistor vastloopt en spert: eindtoestand gelijk (66,71 Hz,
+  0,519 V effectief). Geen enkel monster niet geconvergeerd.
+- Rekentijd op 48 kHz: ongeveer 250 × realtime (gemiddeld 1,8 rondes), 150 × bij zelfoscillatie
+  (3,4 rondes). Vast drie rondes: −101 dB tegenover vrij; twee: −38 dB.
+- Daarvoor was een andere oplosser nodig: in de junctiespanningen, met de stapbegrenzing van
+  SPICE. `afleiden.py` kent nu D en Q (NPN), zonder Early-effect en capaciteiten; die
+  vereenvoudiging kost hier meer (−30 dB, 0,25% toon) dan de methode zelf.
+- Nieuw gat voor het contract: het model begint met inslingeren, niet in het werkpunt. Een
+  schakeling die zelf oscilleert begint daardoor anders dan ngspice (de eindtoestand is gelijk).
+  Er moet een **werkpuntberekening** bij.
+- Nog niet beproefd: twee transistors die elkaar omklappen (de multivibrator), PNP, ruis.
+
+## 9. Open voor Mark
+
+- Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
+- Mag CC-SPICE stap 1 (meten) doen? Zonder dat getal is de rest een gok.
+  **Ja (Mark 13-12).** CC-SPICE meet of de kern in de browser snel genoeg is.
+- Bouwt CC-SPICE de afleiding in JavaScript (hun advies), en SIMSCH alles eromheen?
+- Is audio uit de Studio het doel, of vooral het bespelen met leds en meters, met audio als extra?
+- ADR-0019 aanvaarden, en de ongecommitte versie in de basismap laten vastleggen?
