@@ -113,6 +113,20 @@ export const useSchakelingRun = create(() => ({
   /** Rekent hij verder vanaf een tijdstip (na het bedienen), dan dat tijdstip; anders null. */
   /** @type {number|null} */
   vanaf: null,
+  /**
+   * Doorlopend rekenen: tijdens het afspelen is bediend en het vervolg vanaf dit tijdstip is nog
+   * onderweg. Het afspelen loopt tot hier door en wacht dan (zie `rekenDoor`).
+   */
+  /** @type {number|null} */
+  wissel: null,
+  /** Het laatste stuk van het doorlopend rekenen: hoeveel simulatietijd, en hoe lang het rekenen duurde (s). */
+  /** @type {null | {lengte: number, rekentijd: number}} */
+  stuk: null,
+  /**
+   * Tot welk tijdstip (s) de run gerekend is: het eind van de uitkomst. Groeit bij het doorlopend
+   * rekenen; het bewaren ziet hieraan of er sinds het bewaren is bijgerekend.
+   */
+  gerekendTot: 0,
   /** Hoe de gebruiker een potmeter of schakelaar heeft gezet (element-id → stand). */
   /** @type {Record<string, {pos?: number, dicht?: boolean}>} */
   stand: {},
@@ -142,7 +156,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", vanaf: null, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
@@ -151,7 +165,7 @@ export async function simuleer() {
     const r = await draaiSpice(n.tekst);
     const uitkomst = opVasteStap(leesUitkomst(r), n.stap, n.duur);
     if (volgnr !== laatsteRun) return; // intussen is er opnieuw bediend: die run telt
-    zet({ status: "klaar", uitkomst, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: opnieuw ? Math.min(vorigeT, n.duur) : 0, speelt: opnieuw ? speelde : n.zichtbaar.length > 0 });
+    zet({ status: "klaar", uitkomst, gerekendTot: uitkomst.tijd[uitkomst.tijd.length - 1], sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: opnieuw ? Math.min(vorigeT, n.duur) : 0, speelt: opnieuw ? speelde : n.zichtbaar.length > 0 });
   } catch (e) {
     if (volgnr !== laatsteRun) return;
     zet({ status: "fout", fout: String(e?.message || e), rekentijd: (performance.now() - begin) / 1000 });
@@ -177,14 +191,19 @@ export function bedien(id, stand) {
   if (s.uitkomst && bedienVanaf == null) bedienVanaf = s.vanaf ?? s.t;
   const b = s.bedienbaar.find((x) => x.id === id);
   if (b) bedienWat.set(id, { naam: b.naam, stand: { ...bedienWat.get(id)?.stand, ...stand } });
+  // Loopt de tijd, dan telt elke beweging kort na elkaar (de schakeling volgt de knop); staat hij
+  // stil, dan is slepen één bediening.
+  const loopt = s.speelt && s.status === "klaar" && !!s.uitkomst;
   bedienKlok = setTimeout(() => {
     const t0 = bedienVanaf;
     const wat = [...bedienWat.entries()];
     bedienVanaf = null;
     bedienWat.clear();
-    if (t0 == null || !useSchakelingRun.getState().uitkomst) return simuleer();
+    const nu = useSchakelingRun.getState();
+    if (t0 == null || !nu.uitkomst) return simuleer();
+    if (nu.speelt && nu.status === "klaar") return rekenDoor(wat);
     simuleerVanaf(t0, wat);
-  }, 200);
+  }, loopt ? 60 : 200);
 }
 /** @type {any} */
 let bedienKlok = null;
@@ -206,12 +225,12 @@ export async function simuleerVanaf(t0, wat = []) {
   if (!s.diagramId || !staat?.diagrams?.[s.diagramId] || !s.uitkomst) return;
   const oud = s.uitkomst;
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stand: s.stand, begin: toestandOp(oud, t0) });
+  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stap: stapVan(oud), stand: s.stand, begin: toestandOp(oud, t0) });
   // Wat na t0 bediend was, is met het oude vervolg weg; op t0 zelf telt de laatste stand.
   const stimuli = [...s.stimuli.filter((x) => x.t < t0 - 1e-9 || (Math.abs(x.t - t0) < 1e-9 && !wat.some(([id]) => id === x.id))), ...wat.map(([id, w]) => ({ t: t0, id, naam: w.naam, stand: w.stand }))].sort((a, b) => a.t - b.t);
   const speelde = s.speelt || (s.status === "rekent" && s.vanaf != null && hervat);
   hervat = speelde;
-  zet({ status: "rekent", fout: "", vanaf: t0, t: t0, speelt: false, stimuli });
+  zet({ status: "rekent", fout: "", vanaf: t0, wissel: null, t: t0, speelt: false, stimuli });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
@@ -224,7 +243,7 @@ export async function simuleerVanaf(t0, wat = []) {
     const opname = /** @type {any} */ (useSchakelingRun.getState()).opname;
     const metVervolg = opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => v.vanaf < t0 - 1e-9), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};
     // Op t0 zelf is de toestand die van vlak ervoor; twee stappen later zie je wat het bedienen doet.
-    zet({ status: "klaar", vanaf: null, uitkomst, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: Math.min(t0 + 2 * n.stap, uitkomst.tijd[uitkomst.tijd.length - 1]), speelt: speelde, ...metVervolg });
+    zet({ status: "klaar", vanaf: null, uitkomst, gerekendTot: uitkomst.tijd[uitkomst.tijd.length - 1], sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: Math.min(t0 + 2 * n.stap, uitkomst.tijd[uitkomst.tijd.length - 1]), speelt: speelde, ...metVervolg });
   } catch (e) {
     if (volgnr !== laatsteRun) return;
     zet({ status: "fout", vanaf: null, fout: String(e?.message || e), rekentijd: (performance.now() - begin) / 1000 });
@@ -232,6 +251,73 @@ export async function simuleerVanaf(t0, wat = []) {
 }
 /** Speelde het af vóór een vervolg-run? Dan gaat het daarna door (ook na een tweede bediening). */
 let hervat = false;
+
+/** De vaste tijdstap van een uitkomst (s). */
+const stapVan = (uitkomst) => uitkomst.tijd[1] - uitkomst.tijd[0] || 0.005;
+/** Na zoveel simulatietijd rekent hij niet vanzelf verder (het geheugen groeit mee). */
+const MAX_DOORLOPEND = 600;
+/**
+ * Hoe lang één stuk van het doorlopend rekenen is: een kwart van het venster, tussen 0,1 en 1 s,
+ * op het raster van de uitkomst. Kort genoeg om snel op een bediening te reageren, lang genoeg
+ * om de vaste kosten van een aanroep van de motor (netlijst lezen, begintoestand) te dragen.
+ */
+const stukLengte = (duur, stap) => Math.max(1, Math.round(Math.min(1, Math.max(0.1, duur / 4)) / stap)) * stap;
+/** Loopt er een stuk van het doorlopend rekenen? Dan start er geen tweede vanzelf. */
+let stukBezig = 0;
+
+/**
+ * Doorlopend rekenen: terwijl de tijd loopt een stuk verder rekenen, zonder dat het afspelen
+ * stopt. Zo werkt het:
+ * - **Vanzelf** (`wat` leeg): komt het afspelen binnen één stuk van het eind, dan rekent hij
+ *   vanaf het eind een stuk bij. De run heeft zo geen eind meer.
+ * - **Na een bediening**: de nieuwe stand gaat in op een tijdstip vlak vóór de klok uit (zo ver
+ *   als het rekenen van een stuk ongeveer duurt), niet met terugwerkende kracht: wat je al zag,
+ *   blijft waar. Tot dat tijdstip speelt hij wat er al lag; is het vervolg er dan nog niet, dan
+ *   wacht het afspelen daar (`wissel`).
+ * Elk stuk begint met de knoopspanningen van het vorige (`.ic`), zoals `simuleerVanaf`. Achter
+ * deze functie kan later een motor die per monster rekent (plan Live simulatie, de naad).
+ * @param {[string, {naam: string, stand: {pos?: number, dicht?: boolean}}][]} [wat] de bediening
+ */
+export async function rekenDoor(wat = []) {
+  const s = useSchakelingRun.getState();
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  if (!s.diagramId || !staat?.diagrams?.[s.diagramId] || !s.uitkomst) return;
+  const oud = s.uitkomst;
+  const stap = stapVan(oud);
+  const eind = oud.tijd[oud.tijd.length - 1];
+  const lengte = stukLengte(s.duur, stap);
+  // Waar het vervolg begint: vanzelf aan het eind; na een bediening vlak vóór de klok uit.
+  const vertraging = Math.max(0.05, 1.5 * (s.stuk?.rekentijd ?? 0.15)) * s.snelheid;
+  const t0 = wat.length ? oud.tijd[indexOpTijd(oud.tijd, Math.min(eind, (s.wissel != null ? Math.min(s.wissel, s.t) : s.t) + vertraging))] : eind;
+  const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
+  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: lengte, stap, stand: s.stand, begin: toestandOp(oud, t0) });
+  const stimuli = wat.length
+    ? [...s.stimuli.filter((x) => x.t < t0 - 1e-9 || (Math.abs(x.t - t0) < 1e-9 && !wat.some(([id]) => id === x.id))), ...wat.map(([id, w]) => ({ t: t0, id, naam: w.naam, stand: w.stand }))].sort((a, b) => a.t - b.t)
+    : s.stimuli;
+  if (wat.length) zet({ stimuli, wissel: t0 });
+  const volgnr = ++laatsteRun;
+  const begin = performance.now();
+  stukBezig++;
+  try {
+    const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
+    const r = await draaiSpice(n.tekst);
+    const vervolg = opVasteStap(leesUitkomst(r), n.stap, n.duur);
+    if (volgnr !== laatsteRun) return;
+    const nu = useSchakelingRun.getState();
+    if (nu.uitkomst !== oud) return; // intussen is de run vervangen (nieuwe Simuleer, ander schema)
+    const uitkomst = plakVast(oud, vervolg, t0);
+    // Alleen een stuk dat met een bediening begint gaat de opname in: de stukken die vanzelf
+    // volgen zijn dezelfde schakeling met dezelfde standen.
+    const opname = /** @type {any} */ (nu).opname;
+    const metVervolg = wat.length && opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => v.vanaf < t0 - 1e-9), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};
+    zet({ uitkomst, gerekendTot: uitkomst.tijd[uitkomst.tijd.length - 1], sterkte: sterkteVan(uitkomst, n.zichtbaar), punten: r.punten, wissel: null, stuk: { lengte, rekentijd: (performance.now() - begin) / 1000 }, ...metVervolg });
+  } catch (e) {
+    if (volgnr !== laatsteRun) return;
+    zet({ status: "fout", wissel: null, speelt: false, fout: String(e?.message || e) });
+  } finally {
+    stukBezig--;
+  }
+}
 
 /**
  * Prik een meter op een draad, pootje of net; nog een keer op dezelfde knoop haalt hem weg.
@@ -266,18 +352,23 @@ export function zetMeterStijl(knoop, stijl) {
   zet({ meters: useSchakelingRun.getState().meters.map((m) => (m.knoop === knoop ? { ...m, stijl } : m)) });
 }
 
-/** Het afspelen: de tijd loopt mee met de klok, en begint aan het eind opnieuw. */
+/**
+ * Het afspelen: de tijd loopt mee met de klok en houdt niet op. Vlak voor het eind van wat er
+ * gerekend is, rekent hij een stuk bij (`rekenDoor`); is dat er nog niet, of wacht er een
+ * bediening op haar vervolg (`wissel`), dan staat de tijd daar even stil.
+ */
 function useAfspelen() {
   const speelt = useSchakelingRun((s) => s.speelt);
   useEffect(() => {
     if (!speelt) return undefined;
     let vorige = performance.now();
     let frame = requestAnimationFrame(function stap(nu) {
-      const { t, snelheid, uitkomst, duur } = useSchakelingRun.getState();
+      const { t, snelheid, uitkomst, duur, wissel, status } = useSchakelingRun.getState();
       const eind = uitkomst?.tijd?.[uitkomst.tijd.length - 1] ?? duur;
-      const volgende = t + ((nu - vorige) / 1000) * snelheid;
+      const volgende = Math.min(t + ((nu - vorige) / 1000) * snelheid, eind, wissel ?? Infinity);
       vorige = nu;
-      zet({ t: volgende >= eind ? 0 : volgende });
+      if (volgende !== t) zet({ t: volgende });
+      if (uitkomst && status === "klaar" && !stukBezig && eind < MAX_DOORLOPEND && eind - volgende < stukLengte(duur, stapVan(uitkomst))) rekenDoor();
       frame = requestAnimationFrame(stap);
     });
     return () => cancelAnimationFrame(frame);
@@ -343,7 +434,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -638,7 +729,11 @@ function Bediening() {
 
 /** Wat er gebeurt of gebeurd is, in één regel. */
 function Status() {
-  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length, vanaf: s.vanaf })));
+  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length, vanaf: s.vanaf, stuk: s.stuk, snelheid: s.snelheid })));
+  // Doorlopend: hoe het rekenen van een stuk zich verhoudt tot de klok.
+  const door = run.stuk
+    ? ` Loopt door in stukken van ${run.stuk.lengte.toFixed(2)} s (rekentijd ${(run.stuk.rekentijd * 1000).toFixed(0)} ms per stuk${run.stuk.rekentijd * run.snelheid > run.stuk.lengte ? "; dat houdt de klok niet bij, het beeld wacht af en toe" : ""}).`
+    : "";
   return (
     <p style={{ ...zacht, margin: 0, padding: "4px 12px" }} data-testid="simulatie-schakeling-status">
       {run.status === "leeg" && "Kies een schema en druk op Simuleer."}
@@ -646,7 +741,7 @@ function Status() {
       {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
       {run.status === "klaar" &&
-        `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
+        `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${door}${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
     </p>
   );
 }
@@ -661,20 +756,38 @@ function Metergrafiek() {
   const meters = useSchakelingRun((s) => s.meters);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
+  const venster = useSchakelingRun((s) => s.duur);
   const [vooruit, setVooruit] = useState(false);
   const knipId = useId();
-  const lijnen = useMemo(() => {
+  // De schaal volgt alles wat er tot nu toe gemeten is (zo verspringt ze niet bij het schuiven).
+  const schaal = useMemo(() => {
     if (!uitkomst || !meters.length) return null;
     const reeksen = meters.map((m) => ({ ...m, v: spanningVan(uitkomst, m.knoop) })).filter((m) => m.v);
     if (!reeksen.length) return null;
     let min = Infinity, max = -Infinity;
     for (const r of reeksen) for (const x of r.v) { if (x < min) min = x; if (x > max) max = x; }
     if (max - min < 1e-6) { min -= 0.5; max += 0.5; }
-    const eind = uitkomst.tijd[uitkomst.tijd.length - 1] || 1;
-    const X = (s) => 44 + (s / eind) * 548;
-    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
-    return { min, max, eind, X, reeksen: reeksen.map((r) => ({ ...r, punten: r.v.map((v, i) => `${X(uitkomst.tijd[i]).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") })) };
+    return { min, max, reeksen };
   }, [meters, uitkomst]);
+  // Het venster schuift mee: de aanwijzer staat rechts (met ruimte voor wat komt als dat aan staat).
+  let lijnen = null;
+  if (schaal && uitkomst) {
+    const { min, max } = schaal;
+    const eind = uitkomst.tijd[uitkomst.tijd.length - 1] || 1;
+    const stap = uitkomst.tijd[1] - uitkomst.tijd[0] || eind;
+    const begin = Math.max(0, Math.min(t, eind) - (vooruit ? 0.75 : 0.95) * venster);
+    const X = (x) => 44 + ((x - begin) / venster) * 548;
+    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
+    const i0 = Math.max(0, Math.floor(begin / stap)), i1 = Math.min(uitkomst.tijd.length - 1, Math.ceil((begin + venster) / stap));
+    lijnen = {
+      min, max, eind, begin, X,
+      reeksen: schaal.reeksen.map((r) => {
+        let punten = "";
+        for (let i = i0; i <= i1; i++) punten += `${X(uitkomst.tijd[i]).toFixed(1)},${Y(r.v[i]).toFixed(1)} `;
+        return { ...r, punten };
+      }),
+    };
+  }
   if (!meters.length) return null;
   const nu = lijnen ? lijnen.X(Math.min(t, lijnen.eind)) : 0;
   return (
@@ -692,8 +805,8 @@ function Metergrafiek() {
           <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>
           <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
           <defs>
-            <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="0" y="0" width={nu} height="100" /></clipPath>
-            <clipPath id={`${knipId}-komt`}><rect x={nu} y="0" width={600 - nu} height="100" /></clipPath>
+            <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="44" y="0" width={Math.max(0, nu - 44)} height="100" /></clipPath>
+            <clipPath id={`${knipId}-komt`}><rect x={nu} y="0" width={Math.max(0, 592 - nu)} height="100" /></clipPath>
           </defs>
           {vooruit && lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-voorspelling-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1" strokeDasharray="3 3" opacity="0.45" clipPath={`url(#${knipId}-komt)`} />
@@ -701,7 +814,9 @@ function Metergrafiek() {
           {lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId}-was)`} />
           ))}
-          {stimuli.map((x, i) => (
+          <text x="44" y="99" fontSize="8" fill="var(--s-fg-muted, #64748b)">{lijnen.begin.toFixed(1)} s</text>
+          <text x="592" y="99" fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{(lijnen.begin + venster).toFixed(1)} s</text>
+          {stimuli.filter((x) => x.t >= lijnen.begin && x.t <= lijnen.begin + venster).map((x, i) => (
             <line key={i} data-stimulus={x.t.toFixed(3)} x1={lijnen.X(x.t)} x2={lijnen.X(x.t)} y1="4" y2="96" stroke="#f59e0b" strokeWidth="1">
               <title>{`${x.t.toFixed(2)} s: ${x.naam} ${stimulusTekst(x.stand)}`}</title>
             </line>

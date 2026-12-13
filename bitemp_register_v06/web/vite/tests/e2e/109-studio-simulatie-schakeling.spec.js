@@ -270,6 +270,51 @@ test("bedienen terwijl de tijd loopt: S1 dicht op 0,5 s en het knipperlicht begi
   if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-tijdens.png` });
 });
 
+test("doorlopend: de tijd loopt voorbij het eerste stuk, en bedienen stopt het afspelen niet", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "multivibrator-instelbaar");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const status = page.getByTestId("simulatie-schakeling-status");
+  const klok = page.getByTestId("simulatie-schakeling-klok");
+  const speel = page.getByTestId("simulatie-schakeling-speel");
+  const nu = async () => Number((await klok.textContent()).split("/")[0]);
+  await page.getByTestId("simulatie-schakeling-duur").fill("1");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  // Het afspelen start vanzelf en houdt niet op bij 1 s: hij rekent in stukken bij.
+  await expect(speel).toHaveText("Pauze");
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(1.6);
+  await expect(status).toContainText("Loopt door in stukken van 0.25 s");
+  console.log("[doorlopend]", await status.textContent());
+  // S1 dicht terwijl de tijd loopt: het afspelen gaat door, de bediening staat op een tijdstip
+  // vlak na de klik (niet met terugwerkende kracht), en daarna gaat er een led aan.
+  const voor = await nu();
+  await schema.locator('[data-bedien="vb:multivibrator-instelbaar:S1"]').click();
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 dicht", { timeout: 10_000 });
+  await expect(speel).toHaveText("Pauze");
+  const op = Number((await page.getByTestId("simulatie-schakeling-stimuli").textContent()).match(/(\d+\.\d+) s/)[1]);
+  expect(op, "de bediening gaat in na de klik").toBeGreaterThanOrEqual(voor);
+  expect(op - voor, "en niet lang erna").toBeLessThan(1.5);
+  const leds = async () => Math.max(...(await schema.locator(".sim-licht").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("data-sterkte"))))));
+  await expect.poll(leds, { timeout: 30_000 }).toBeGreaterThan(0.5);
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(op + 1);
+  await expect(speel).toHaveText("Pauze");
+  console.log("[doorlopend]", await status.textContent());
+});
+
 test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
