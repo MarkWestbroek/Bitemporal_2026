@@ -253,6 +253,38 @@ Het schema wordt doorgerekend door ngspice als WASM in een Web Worker; een led l
 stroom, met tijdbalk en afspelen. Gemeten in Chromium: de multivibrator, 2 s, in 4,6 s
 (34.000 tijdstappen van de motor, teruggebracht tot een vaste stap voor het afspelen).
 
+**Bedienen (13-12, Schakeling 1.28.0).** Een schakelaar en een potmeter zet je in de zijbalk of
+(de schakelaar) door erop te klikken in het schema; daarna wordt de hele duur opnieuw gerekend.
+De led kleurt zelf. Voorbeeld: *Led met schakelaar en dimmer*.
+
+**Actieve weergave van een onderdeel: richting (Mark 13-12, nog te ontwerpen).** In
+simulatiemodus heeft een onderdeel een weergave die iets *toont* (led, display, meter) of die je
+*bedient* (schakelaar, potmeter, drukknop). Wat er al is om van te leren:
+
+| Bron | Wat het is | Wat we ervan gebruiken |
+|---|---|---|
+| MusicBrain-editor (`editor/src/modular-mb/`, MIT, van Mark) | Een paneel is een **declaratieve lijst** bedienelementen (`kind`: knob, slider, toggle, switch, button, display, led, joystick; met bereik, eenheid, verloop lin/log/exp) die één component als SVG tekent. Een display tekent niet zelf: het **beschrijft** wat het toont (cijfers, stijl, gebonden aan een waarde, formaat of opzoektabel). Een led is aan of uit, gebonden aan een waarde | Het patroon: declaratief waar het kan. De soortenlijst en de velden per soort |
+| `@wokwi/elements` 1.9.2 (MIT, webcomponenten) | Getekende onderdelen zoals op een printplaat: led, RGB-led, zevensegment, LCD1602, SSD1306-OLED, NeoPixel, drukknop, schuifschakelaar, potmeter | Kandidaat voor een **paneel naast het schema**, niet voor het schema zelf (het zijn geen schemasymbolen). Niet nagelopen of ze zich laten sturen zoals wij nodig hebben |
+
+Voorstel, in drie lagen:
+
+1. **Declaratief in het profiel (M2)**: per elementtype wat het toont en wat je bedient. Bv. led:
+   *toont* de stroom door het onderdeel als helderheid, kleur uit de waarde (bij een RGB-led drie
+   stromen); schakelaar: *bedient* de stand open/dicht; potmeter: de loper 0..1 met een verloop.
+   Dat is wat 1.27.0 en 1.28.0 nu in code doen; het hoort als gegeven bij het elementtype, zodat
+   een nieuw zichtbaar onderdeel geen schermwerk vraagt.
+2. **Een gedragsmodel waar declaratief niet genoeg is**: een display heeft een resolutie en een
+   bus (SPI, I2C). Dat is hetzelfde vraagstuk als de DAC op de grens (§5.2): een stukje code dat
+   berichten omzet, hier naar pixels in plaats van naar een spanning. Het model hoort bij de
+   onderdeeldefinitie in de bibliotheek.
+3. **Een probe**: een meter die je op een net of pootje prikt en die de spanning op dat punt
+   toont, op het schema en als lijn in de tijd. Omgekeerd aan bedienen; de uitkomst heeft alle
+   knoopspanningen al.
+
+MODULES (de sessie van de MusicBrain-panelen) raadt aan het kanaal van de motor terug naar de
+weergave meteen in het contract op te nemen (id, eenheid, bereik, hoe vaak); in hun editor
+ontbreekt dat nog.
+
 Afspraken met SIMULATIE voor het vervolg:
 
 - **Van scenario naar schakeling** loopt via het simulatiemodel (profiel `simulatiemodel05`): een

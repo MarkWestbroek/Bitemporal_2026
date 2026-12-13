@@ -3,7 +3,8 @@
  * "Simulatie van software en hardware" §5.9, Mark 13-12): het schema wordt in de tijd doorgerekend
  * en je ziet de uitkomst op het schema zelf. Een led licht op naar de stroom erdoor.
  *
- *   Sidebar    welk schema, hoe lang, de voedingen, wat niet meedoet
+ *   Sidebar    welk schema, hoe lang, de bediening (schakelaars en potmeters), de voedingen
+ *   (ook)      een schakelaar zet je om door erop te klikken in het schema
  *   Main       afspelen en tijdbalk, het schema met de oplichtende leds
  *   Inspector  de zichtbare onderdelen en de spanningen op dit tijdstip
  *
@@ -19,9 +20,9 @@ import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd } from "../../diagramprofielen/schakeling/simulatie/transient.js";
+import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 
 const PROFIEL = "schakeling05";
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
 const hoofdknop = { ...knop, background: "linear-gradient(90deg, #60a5fa, #6366f1)", color: "#fff", border: "1px solid #6366f1" };
@@ -54,6 +55,12 @@ export const useSchakelingRun = create(() => ({
   voedingen: [],
   /** @type {{naam: string, reden: string}[]} */
   overgeslagen: [],
+  /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
+  /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
+  bedienbaar: [],
+  /** Hoe de gebruiker een potmeter of schakelaar heeft gezet (element-id → stand). */
+  /** @type {Record<string, {pos?: number, dicht?: boolean}>} */
+  stand: {},
   onderdelen: 0,
   rekentijd: 0,
   punten: 0,
@@ -72,23 +79,45 @@ function useSchakeling() {
 
 /** Reken de gekozen schakeling door. */
 export async function simuleer() {
-  const { diagramId, duur } = useSchakelingRun.getState();
+  const { diagramId, duur, stand, t: vorigeT, status: vorigeStatus, speelt: speelde } = useSchakelingRun.getState();
   const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
   if (!diagramId || !staat?.diagrams?.[diagramId]) return;
   const { titel, onderdelen } = spiceBereik(staat, diagramId);
-  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur });
-  zet({ status: "rekent", fout: "", speelt: false, t: 0, uitkomst: null, sterkte: {}, zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, onderdelen: n.kaart.length });
+  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur, stand });
+  // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
+  // nieuwe er is, en het afspelen gaat door waar het was.
+  const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
+  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, onderdelen: n.kaart.length, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
     // De motor (20 MB) komt pas hier binnen.
     const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
     const r = await draaiSpice(n.tekst);
     const uitkomst = opVasteStap(leesUitkomst(r), n.stap, n.duur);
-    zet({ status: "klaar", uitkomst, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: 0, speelt: n.zichtbaar.length > 0 });
+    if (volgnr !== laatsteRun) return; // intussen is er opnieuw bediend: die run telt
+    zet({ status: "klaar", uitkomst, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: opnieuw ? Math.min(vorigeT, n.duur) : 0, speelt: opnieuw ? speelde : n.zichtbaar.length > 0 });
   } catch (e) {
+    if (volgnr !== laatsteRun) return;
     zet({ status: "fout", fout: String(e?.message || e), rekentijd: (performance.now() - begin) / 1000 });
   }
 }
+let laatsteRun = 0;
+
+/**
+ * Zet een potmeter of schakelaar in een andere stand en reken opnieuw (kort uitgesteld, zodat
+ * het slepen van een schuif niet bij elke beweging een run start).
+ * @param {string} id
+ * @param {{pos?: number, dicht?: boolean}} stand
+ */
+export function bedien(id, stand) {
+  const s = useSchakelingRun.getState();
+  zet({ stand: { ...s.stand, [id]: { ...s.stand[id], ...stand } }, bedienbaar: s.bedienbaar.map((b) => (b.id === id ? { ...b, ...stand } : b)) });
+  clearTimeout(bedienKlok);
+  if (s.status !== "leeg") bedienKlok = setTimeout(() => simuleer(), 200);
+}
+/** @type {any} */
+let bedienKlok = null;
 
 /** Het afspelen: de tijd loopt mee met de klok, en begint aan het eind opnieuw. */
 function useAfspelen() {
@@ -143,7 +172,7 @@ function DuurVeld() {
 export function Sidebar() {
   const { elements, diagrams } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
-  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen })));
+  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, bedienbaar: s.bedienbaar })));
   // De schema's: diagrammen van het profiel; die met een led eerst (daar is iets te zien).
   const keuzes = useMemo(() => {
     const metLed = (d) => (d.nodes || []).some((n) => elements[n.elementId]?.elementType === "led");
@@ -154,12 +183,19 @@ export function Sidebar() {
   useEffect(() => {
     if ((!run.diagramId || !diagrams?.[run.diagramId]) && keuzes.length) zet({ diagramId: keuzes[0].id });
   }, [keuzes, run.diagramId, diagrams]);
+  // Wat er te bedienen valt staat er al vóór de eerste run (de netlijst maken kost niets).
+  useEffect(() => {
+    const st = useSchakelingRun.getState();
+    if (st.status !== "leeg" || !run.diagramId || !diagrams?.[run.diagramId]) return;
+    const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
+    zet({ bedienbaar: simulatieNetlijst(elements, { onderdelen, stand: st.stand }).bedienbaar });
+  }, [run.diagramId, run.status, elements, diagrams]);
   return (
     <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 12 }} data-testid="simulatie-schakeling-zijbalk">
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -178,6 +214,26 @@ export function Sidebar() {
       <button type="button" data-testid="simulatie-schakeling-start" style={hoofdknop} disabled={!run.diagramId || run.status === "rekent"} onClick={() => simuleer()}>
         {run.status === "rekent" ? "Rekent…" : "Simuleer"}
       </button>
+      {run.bedienbaar.length > 0 && (
+        <div data-testid="simulatie-schakeling-bediening">
+          <p style={kop}>Bediening</p>
+          {run.bedienbaar.map((b) =>
+            b.soort === "schakelaar" ? (
+              <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }}>
+                <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={!!b.dicht} onChange={(e) => bedien(b.id, { dicht: e.target.checked })} />
+                {b.naam}: {b.dicht ? "dicht" : "open"}
+              </label>
+            ) : (
+              <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+                <span style={{ minWidth: 28 }}>{b.naam}</span>
+                <input type="range" min="0" max="1" step="0.01" data-testid={`simulatie-bedien-${b.naam}`} value={b.pos ?? 0.5} onChange={(e) => bedien(b.id, { pos: Number(e.target.value) })} style={{ flex: 1 }} />
+                <span style={{ ...zacht, minWidth: 34, textAlign: "right" }}>{Math.round((b.pos ?? 0.5) * 100)}%</span>
+              </label>
+            )
+          )}
+          <p style={{ ...zacht, margin: 0 }}>Een schakelaar zet je ook om door erop te klikken in het schema. Na elke wijziging wordt opnieuw gerekend.</p>
+        </div>
+      )}
       {run.status !== "leeg" && (
         <div>
           <p style={kop}>Voeding</p>
@@ -215,30 +271,51 @@ function SchemaMetLicht({ diagramId }) {
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
   const svg = useMemo(() => (diagramId ? tekenDiagram(PROFIEL, diagramId) : ""), [diagramId, elements, diagrams]);
+  const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   // De laag: één keer per tekening of run opbouwen…
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
     if (!wortel) return;
-    wortel.querySelectorAll(".sim-licht").forEach((n) => n.remove());
+    wisTekens(wortel);
+    // Wat een eerdere ronde aan de tekening zelf kleurde, weer zoals het was.
+    for (const n of wortel.querySelectorAll("[data-sim-vul]")) {
+      /** @type {SVGElement} */ (n).style.fill = "";
+      /** @type {SVGElement} */ (n).style.fillOpacity = "";
+      n.removeAttribute("data-sim-vul");
+    }
     wortel.style.maxWidth = "100%";
     wortel.style.height = "auto";
     for (const z of zichtbaar) {
-      const g = wortel.querySelector(`g.dc-voorkomen[data-element-id="${CSS.escape(z.id)}"]`);
+      const g = groepVan(wortel, z.id);
       if (!g) continue;
-      const b = /** @type {SVGGraphicsElement} */ (g).getBBox();
-      const c = document.createElementNS(SVG_NS, "circle");
-      c.setAttribute("class", "sim-licht");
-      c.setAttribute("data-licht-van", z.id);
-      c.setAttribute("cx", String(b.x + b.width / 2));
-      c.setAttribute("cy", String(b.y + b.height / 2));
-      c.setAttribute("r", String(Math.max(b.width, b.height) * 0.6));
-      c.setAttribute("fill", kleurVan(elements[z.id]?.data?.waarde));
-      c.setAttribute("pointer-events", "none");
+      const kleur = kleurVan(elements[z.id]?.data?.waarde);
+      // De led kleurt zelf: de gevulde vlakken van zijn symbool (de driehoek)…
+      for (const vlak of g.querySelectorAll("path, polygon, circle, rect")) {
+        if (vlak.closest(".dc-buitenlabel") || getComputedStyle(vlak).fill === "none") continue;
+        vlak.setAttribute("data-sim-vul", z.id);
+        /** @type {SVGElement} */ (vlak).style.fill = kleur;
+      }
+      // …met een gloed erachter.
+      const b = omvangVan(g);
+      const c = maakTeken("circle", { "data-licht-van": z.id, cx: b.x + b.width / 2, cy: b.y + b.height / 2, r: Math.max(b.width, b.height) * 0.6, fill: kleur, "pointer-events": "none" });
+      c.classList.add("sim-licht");
       c.style.filter = "blur(3px)";
       c.style.opacity = "0";
       g.insertBefore(c, g.firstChild);
     }
-  }, [svg, zichtbaar, elements]);
+    // Een schakelaar zet je om door erop te klikken.
+    for (const s of bedienbaar) {
+      if (s.soort !== "schakelaar") continue;
+      const g = groepVan(wortel, s.id);
+      if (!g) continue;
+      const b = omvangVan(g);
+      const vlak = maakTeken("rect", { "data-bedien": s.id, x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8, rx: 4, fill: s.dicht ? "rgba(34, 197, 94, 0.18)" : "rgba(148, 163, 184, 0.12)", stroke: s.dicht ? "#22c55e" : "#94a3b8", "stroke-width": 1, "stroke-dasharray": s.dicht ? "" : "3 2" });
+      vlak.style.cursor = "pointer";
+      vlak.appendChild(maakTeken("title", {}, `${s.naam}: ${s.dicht ? "dicht" : "open"} (klik om om te zetten)`));
+      vlak.addEventListener("click", () => bedien(s.id, { dicht: !s.dicht }));
+      g.appendChild(vlak);
+    }
+  }, [svg, zichtbaar, bedienbaar, elements]);
   // …en per tijdstap alleen de sterkte bijwerken.
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
@@ -246,10 +323,15 @@ function SchemaMetLicht({ diagramId }) {
     const i = uitkomst ? indexOpTijd(uitkomst.tijd, t) : 0;
     for (const c of wortel.querySelectorAll(".sim-licht")) {
       const w = sterkte[c.getAttribute("data-licht-van") || ""]?.[i] ?? 0;
-      /** @type {SVGElement} */ (c).style.opacity = String(Math.round(w * 85) / 100);
+      /** @type {SVGElement} */ (c).style.opacity = String(Math.round(w * 60) / 100);
       c.setAttribute("data-sterkte", w.toFixed(2));
     }
-  }, [svg, zichtbaar, sterkte, uitkomst, t]);
+    // De led zelf: uit is hij dof, aan heeft hij zijn volle kleur.
+    for (const vlak of wortel.querySelectorAll("[data-sim-vul]")) {
+      const w = sterkte[vlak.getAttribute("data-sim-vul") || ""]?.[i] ?? 0;
+      /** @type {SVGElement} */ (vlak).style.fillOpacity = String(0.18 + 0.82 * w);
+    }
+  }, [svg, zichtbaar, bedienbaar, sterkte, uitkomst, t]);
   if (!svg) return <p style={{ ...zacht, padding: 16 }}>Kies een schema in de zijbalk.</p>;
   return <div ref={doos} data-testid="simulatie-schakeling-schema" style={{ padding: 16, overflow: "auto", flex: 1 }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

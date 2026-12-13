@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling bedienen in de simulatie** (13-12, Mark; Schakeling 1.28.0). Een schakelaar en een
+  potmeter staan in de zijbalk onder *Bediening*; een schakelaar zet je ook om door erop te
+  klikken in het schema. Na elke wijziging wordt opnieuw gerekend. De led kleurt nu zelf (dof
+  als hij uit is). Nieuw voorbeeld: *Led met schakelaar en dimmer*.
 - **Een schakeling simuleren, zichtbaar op het schema** (13-12, Mark; Schakeling 1.27.0). In de
   activiteit *Simulatie* kies je boven de zijbalk *Proces* of *Schakeling*. Bij een schakeling
   kies je een schema en een duur; na *Simuleer* lichten de leds op in de tekening, met een

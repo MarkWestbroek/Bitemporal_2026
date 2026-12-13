@@ -86,3 +86,58 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
     await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-schakeling.png` });
   }
 });
+
+test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleurt zelf", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "led-dimmer");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  // De bediening staat er al vóór de eerste run: een open schakelaar en een potmeter in het midden.
+  const bediening = page.getByTestId("simulatie-schakeling-bediening");
+  await expect(bediening).toContainText("S1: open");
+  await expect(page.getByTestId("simulatie-bedien-P1")).toHaveValue("0.5");
+
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const status = page.getByTestId("simulatie-schakeling-status");
+  const licht = schema.locator('.sim-licht[data-licht-van="vb:led-dimmer:D1"]');
+  const sterkte = async () => Number(await licht.getAttribute("data-sterkte"));
+  const duur = page.getByTestId("simulatie-schakeling-duur");
+  await duur.fill("0.2");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  // Schakelaar open: er loopt niets, de led is uit en dof.
+  expect(await sterkte()).toBeLessThan(0.02);
+  const driehoek = schema.locator('[data-sim-vul="vb:led-dimmer:D1"]').first();
+  expect(Number(await driehoek.evaluate((n) => n.style.fillOpacity))).toBeLessThan(0.25);
+
+  // Klik op de schakelaar in het schema: er wordt opnieuw gerekend en de led brandt (potmeter in het midden: zwak).
+  await schema.locator('[data-bedien="vb:led-dimmer:S1"]').click();
+  await expect(bediening).toContainText("S1: dicht");
+  await expect.poll(sterkte, { timeout: 60_000 }).toBeGreaterThan(0.2);
+  const midden = await sterkte();
+  expect(midden).toBeLessThan(0.6);
+
+  // De potmeter helemaal open: de led brandt vol en heeft zijn volle kleur.
+  await page.getByTestId("simulatie-bedien-P1").evaluate((el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, "0");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect.poll(sterkte, { timeout: 60_000 }).toBeGreaterThan(0.95);
+  expect(Number(await driehoek.evaluate((n) => n.style.fillOpacity))).toBeGreaterThan(0.9);
+  if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-bediening.png` });
+
+  // En weer uit via de zijbalk.
+  await page.getByTestId("simulatie-bedien-S1").uncheck();
+  await expect.poll(sterkte, { timeout: 60_000 }).toBeLessThan(0.02);
+});

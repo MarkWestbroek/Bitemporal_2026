@@ -68,6 +68,25 @@ const SPECS = [
     ],
     netten: [voeding("+5V", "R1.1"), net("", [20, 14], "R1.2", "D1.A"), aarde("D1.K")],
   },
+  {
+    id: "led-dimmer",
+    naam: "Led met schakelaar en dimmer",
+    rubriek: "Basisschakelingen",
+    beschrijving: "De schakelaar zet de led aan en uit; de potmeter (als regelbare weerstand, de loper aan één einde) dimt hem: van (5 V − 0,7 V) / 330 Ω ≈ 13 mA tot minder dan 1 mA. Bedoeld om in de simulatie te bedienen.",
+    onderdelen: [
+      ["S1", "schakelaar", "", 14, 12],
+      ["P1", "potmeter", "4k7", 26, 12],
+      ["R1", "weerstand", "330", 38, 12],
+      ["D1", "led", "geel", 48, 12],
+    ],
+    netten: [
+      voedingBij("+5V", [6, 12], "S1.1"),
+      net("", [20, 12], "S1.2", "P1.1"),
+      net("", [32, 12], "P1.2", "R1.1", ["P1.loper", [26, 7], [32, 7]]),
+      net("", [43, 12], "R1.2", "D1.A"),
+      aardeBij([54, 12], "D1.K"),
+    ],
+  },
 
   // ── Transistorschakelingen ─────────────────────────────────────────────
   {

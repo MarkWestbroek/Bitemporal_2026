@@ -25,16 +25,18 @@ export function voedingsSpanning(naam) {
  * voedingsnet waarvan de naam een spanning noemt, de analyse en wat er bewaard wordt.
  * @param {Record<string, any>} elements
  * @param {{titel?: string, onderdelen?: Iterable<string>, duur?: number, stap?: number,
- *   stuur?: Record<string, number|string>, voeding?: Record<string, number>}} [opties]
+ *   stuur?: Record<string, number|string>, voeding?: Record<string, number>,
+ *   stand?: Record<string, {pos?: number, dicht?: boolean}>}} [opties]
  *   `duur` en `stap` in seconden; `voeding`: de spanning van een voedingsnet op naam, als die
- *   niet uit de naam volgt (of anders moet)
+ *   niet uit de naam volgt (of anders moet); `stand`: hoe een potmeter of schakelaar staat
  * @returns {{tekst: string, duur: number, stap: number,
  *   zichtbaar: {id: string, naam: string, soort: string, bewaar: string, vector: string}[],
  *   voedingen: {naam: string, knoop: string, volt: number|null}[],
+ *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
  *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
  */
-export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {} } = {}) {
-  const uit = naarSpice(elements, { titel, onderdelen, stuur });
+export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand } = {}) {
+  const uit = naarSpice(elements, { titel, onderdelen, stuur, stand });
   const dt = stap || duur / 600;
   const voedingen = uit.voedingen.map((v) => ({ ...v, volt: voeding[v.naam] ?? voedingsSpanning(v.naam) }));
   const zichtbaar = uit.apparaten.filter((a) => a.soort === "led").map((a) => {
@@ -55,6 +57,7 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     stap: dt,
     zichtbaar,
     voedingen,
+    bedienbaar: uit.bedienbaar,
     overgeslagen: uit.overgeslagen,
     kaart: uit.kaart,
   };

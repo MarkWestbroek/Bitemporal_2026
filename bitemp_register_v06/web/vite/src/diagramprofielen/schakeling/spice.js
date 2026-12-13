@@ -124,18 +124,22 @@ const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"])
 /**
  * De schakeling als SPICE-netlijst.
  * @param {Record<string, any>} elements
- * @param {{titel?: string, onderdelen?: Iterable<string>, stuur?: Record<string, number|string>}} [opties]
+ * @param {{titel?: string, onderdelen?: Iterable<string>, stuur?: Record<string, number|string>,
+ *   stand?: Record<string, {pos?: number, dicht?: boolean}>}} [opties]
  *   `onderdelen`: alleen deze (ids; bv. die op één diagram); anders alle. `stuur`: de waarde van
  *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
  *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
+ *   `stand`: hoe een bedienbaar onderdeel staat, op element-id: `pos` (0..1) van de loper van een
+ *   potmeter, `dicht` van een schakelaar. Zonder stand: de loper in het midden, de schakelaar open.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
  *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
+ *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
  *   voedingen: {naam: string, knoop: string}[]}}
  *   `apparaten`: welk SPICE-element bij welk onderdeel hoort (nu diode en led; voor de
  *   simulatie, die de stroom erdoor opvraagt). `voedingen`: de voedingsnetten met hun knoop.
  */
-export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = {} } = {}) {
+export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = {}, stand = {} } = {}) {
   const knopen = knopenVan(elements);
   const alle = Object.values(elements || {});
   /** @type {Map<string, any[]>} onderdeel-id → pootjes */
@@ -155,6 +159,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
   const stuurbaar = [];
   /** @type {{id: string, naam: string, soort: string, spice: string}[]} */
   const apparaten = [];
+  /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
+  const bedienbaar = [];
 
   // Een meerdelig onderdeel (U21A…D) is één onderdeel: zijn behuizing.
   /** @type {Map<string, {id: string, naam: string, element: any, pootjes: any[], delen: any[]}>} */
@@ -226,12 +232,30 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     };
     // ── Potmeter: twee weerstanden, de loper op pos (0..1) ──
     const potmeter = () => {
-      const k = opModelpin(["r0", "wiper", "r1"], [["1", "r0"], ["2", "wiper"], ["3", "r1"]]);
+      // Een hier getekende potmeter noemt zijn loper bij naam (1, 2, loper); KiCad nummert 1, 2 (loper), 3.
+      const loper = !pins && u.pootjes.find((p) => /^(LOPER|WIPER|W)$/.test(kaleNaam(p.naam)));
+      const einden = loper ? u.pootjes.filter((p) => p !== loper).sort((a, b) => String(a.data?.nummer ?? a.naam).localeCompare(String(b.data?.nummer ?? b.naam), "en", { numeric: true })) : [];
+      const opNaam = loper && einden.length === 2 ? [einden[0], loper, einden[1]].map((p) => knopen.get(p.id)) : null;
+      const k = opNaam ? (opNaam.every(Boolean) ? opNaam : null) : opModelpin(["r0", "wiper", "r1"], [["1", "r0"], ["2", "wiper"], ["3", "r1"]]);
       if (!k) return nietAan();
       const r = Number(spiceWaarde(params.r || waarde).replace(/Meg$/, "e6").replace(/k$/, "e3")) || 10e3;
-      const pos = Math.min(0.999, Math.max(0.001, Number(params.pos ?? 0.5)));
+      const ingesteld = stand[e.id]?.pos ?? params.pos ?? 0.5;
+      const pos = Math.min(0.999, Math.max(0.001, Number(ingesteld)));
       regels.push(`R${ref}_a ${k[0]} ${k[1]} ${+(r * pos).toPrecision(4)}`, `R${ref}_b ${k[1]} ${k[2]} ${+(r * (1 - pos)).toPrecision(4)}`);
       kaart.push(`${naam}: potmeter ${waarde || r}, loper op ${pos}`);
+      bedienbaar.push({ id: e.id, naam, soort: "potmeter", pos: Number(ingesteld) });
+    };
+    // ── Schakelaar met twee pootjes: dicht een kleine weerstand, open een heel grote ──
+    const schakelaar = () => {
+      const ps = [...u.pootjes].sort((a, b) => String(a.data?.nummer ?? a.naam).localeCompare(String(b.data?.nummer ?? b.naam), "en", { numeric: true }));
+      if (ps.length !== 2) return false;
+      const k = ps.map((p) => knopen.get(p.id));
+      const dicht = Boolean(stand[e.id]?.dicht ?? e.data?.dicht ?? false);
+      bedienbaar.push({ id: e.id, naam, soort: "schakelaar", dicht });
+      if (!k.every(Boolean)) return true; // een los einde: er loopt niets
+      regels.push(`R${ref} ${k[0]} ${k[1]} ${dicht ? "0.01" : "1G"}`);
+      kaart.push(`${naam}: schakelaar ${dicht ? "dicht" : "open"}`);
+      return true;
     };
     // ── Diode ──
     const diode = () => {
@@ -376,6 +400,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "diode" || soort === "led") diode();
     else if (soort === "transistor") transistor(/PNP|^BC5[56]\d|^2N3906/i.test(`${e.data?.bibliotheek || ""} ${waarde}`));
     else if (soort === "opamp") opamp();
+    else if (soort === "schakelaar" && schakelaar()) { /* twee pootjes: open of dicht */ }
     else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
   }
 
@@ -398,7 +423,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const k = knopen.get(pootje);
     if (n?.elementType === "voeding" && k && k !== "0" && !voedingen.has(k)) voedingen.set(k, { naam: n.naam || k, knoop: k });
   }
-  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, voedingen: [...voedingen.values()] };
+  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()] };
 }
 
 /**
