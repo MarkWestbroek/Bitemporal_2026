@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Bedienen terwijl de tijd loopt** (13-12, Mark). Na een run rekent een bediening (schakelaar,
+  knop) niet meer de hele duur opnieuw: de simulatie rekent verder vanaf het moment waarop je
+  bedient, met de toestand van dat moment (de knoopspanningen als begin, `.ic`), en plakt het
+  vervolg aan wat ervoor lag. Elke bediening staat als stimulus met haar tijdstip in de inspector
+  en als streepje in de metergrafiek; Simuleer begint opnieuw bij 0. Nagerekend in ngspice: verder
+  rekenen vanaf 0,8 s geeft hetzelfde als in één keer (0,01 ms verschil).
 - **Voorbeeld: knipperlicht met instelbare tijden** (13-12, Mark). De multivibrator om te
   bespelen: S1 in de voeding, P1 en P2 (100k, met een vaste 4k7) stellen elk een halve periode in,
   22µ maakt hem langzamer. Met beide potmeters in het midden een ronde van 1,4 s; P1 op 10% en P2

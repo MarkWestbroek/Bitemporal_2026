@@ -26,9 +26,11 @@ export function voedingsSpanning(naam) {
  * @param {Record<string, any>} elements
  * @param {{titel?: string, onderdelen?: Iterable<string>, duur?: number, stap?: number,
  *   stuur?: Record<string, number|string>, voeding?: Record<string, number>,
- *   stand?: Record<string, {pos?: number, dicht?: boolean}>}} [opties]
+ *   stand?: Record<string, {pos?: number, dicht?: boolean}>, begin?: Record<string, number>}} [opties]
  *   `duur` en `stap` in seconden; `voeding`: de spanning van een voedingsnet op naam, als die
- *   niet uit de naam volgt (of anders moet); `stand`: hoe een potmeter of schakelaar staat
+ *   niet uit de naam volgt (of anders moet); `stand`: hoe een potmeter of schakelaar staat;
+ *   `begin`: de spanning per knoop waarmee de analyse begint (`.ic`), om verder te rekenen vanaf
+ *   een tijdstip van een eerdere run (zie `toestandOp`)
  * @returns {{tekst: string, duur: number, stap: number,
  *   zichtbaar: {id: string, naam: string, soort: string, bewaar: string, vector: string}[],
  *   voedingen: {naam: string, knoop: string, volt: number|null}[],
@@ -36,7 +38,7 @@ export function voedingsSpanning(naam) {
  *   knoopVan: Record<string, string>,
  *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
  */
-export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand } = {}) {
+export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand, begin } = {}) {
   const uit = naarSpice(elements, { titel, onderdelen, stuur, stand });
   const dt = stap || duur / 600;
   const voedingen = uit.voedingen.map((v) => ({ ...v, volt: voeding[v.naam] ?? voedingsSpanning(v.naam) }));
@@ -49,6 +51,10 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     ...voedingen.filter((v) => v.volt != null).map((v) => `Vvoed_${v.knoop} ${v.knoop} 0 DC ${v.volt}`),
     // Alle knopen, plus de stroom door elk zichtbaar onderdeel.
     `.save all ${zichtbaar.map((z) => z.bewaar).join(" ")}`.trim(),
+    // Verder rekenen vanaf een eerdere toestand: de knopen beginnen op hun spanning van toen.
+    // Zonder `uic`: ngspice zoekt een werkpunt met deze knopen vast, zodat de rest (de
+    // binnenkant van een transistor) erbij past. Acht knopen per regel.
+    ...icRegels(begin),
     `.tran ${dt} ${duur} 0 ${dt}`,
   ];
   return {
@@ -63,6 +69,54 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     overgeslagen: uit.overgeslagen,
     kaart: uit.kaart,
   };
+}
+
+/** `.ic`-regels voor een begintoestand (knoop → volt), acht knopen per regel. */
+function icRegels(begin) {
+  const paren = Object.entries(begin || {}).filter(([k, v]) => k !== "0" && Number.isFinite(v));
+  const regels = [];
+  for (let i = 0; i < paren.length; i += 8) regels.push(`.ic ${paren.slice(i, i + 8).map(([k, v]) => `v(${k})=${+v.toPrecision(6)}`).join(" ")}`);
+  return regels;
+}
+
+/**
+ * De toestand van de schakeling op tijdstip `t`: de spanning op elke knoop (zonder aarde en
+ * zonder de binnenkant van een subschakeling, `x1.n3`), om er een nieuwe analyse mee te beginnen.
+ * Wat de spanningen niet vastleggen (de stroom door een spoel) begint opnieuw.
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} uitkomst
+ * @param {number} t
+ * @returns {Record<string, number>} knoop (zoals in de netlijst, hoofdletters) → volt
+ */
+export function toestandOp(uitkomst, t) {
+  const i = indexOpTijd(uitkomst.tijd, t);
+  /** @type {Record<string, number>} */
+  const uit = {};
+  for (const [naam, w] of Object.entries(uitkomst.vectoren)) {
+    const m = /^v\(([^().#]+)\)$/.exec(naam);
+    if (m && m[1] !== "0" && Number.isFinite(w[i])) uit[m[1].toUpperCase()] = w[i];
+  }
+  return uit;
+}
+
+/**
+ * Een vervolg aan een eerdere uitkomst vastmaken: alles van `oud` vóór `vanaf`, daarna `nieuw`
+ * (dat bij 0 begint) verschoven naar `vanaf`. Vectoren die maar in één van de twee staan, worden
+ * aan de andere kant met 0 aangevuld.
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} oud
+ * @param {{tijd: number[], vectoren: Record<string, number[]>}} nieuw
+ * @param {number} vanaf
+ */
+export function plakVast(oud, nieuw, vanaf) {
+  let n = 0;
+  while (n < oud.tijd.length && oud.tijd[n] < vanaf - 1e-12) n++;
+  const tijd = [...oud.tijd.slice(0, n), ...nieuw.tijd.map((x) => x + vanaf)];
+  /** @type {Record<string, number[]>} */
+  const vectoren = {};
+  for (const naam of new Set([...Object.keys(oud.vectoren), ...Object.keys(nieuw.vectoren)])) {
+    const a = oud.vectoren[naam], b = nieuw.vectoren[naam];
+    vectoren[naam] = [...(a ? a.slice(0, n) : Array(n).fill(0)), ...(b || Array(nieuw.tijd.length).fill(0))];
+  }
+  return { tijd, vectoren };
 }
 
 /**
