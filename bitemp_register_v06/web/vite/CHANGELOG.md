@@ -14,6 +14,16 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
   reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
   latere digitale onderdelen.
+- **Neem op** (14-12): bij live met geluid neemt de knop *Neem op* de knoop bij *Luister* op (de
+  monsters van de kern, los van het volume) en bewaart ze als wav: 16 bit, de gelijkspanning eraf,
+  de piek op −1 dBFS, met de naam van het schema, de luisterknoop, de invoer en de bedieningen in
+  de RIFF-INFO (`simulatie/opnameWav.js`).
+- **Ruis als invoer** (14-12): de vorm *ruis* zet witte ruis (±1 V) op de gekozen knoop. Live via
+  de externe ingang VINVOER van de kern (CC-SPICE, b68b4319), die de worklet per blok vult;
+  ngspice krijgt TRNOISE met dezelfde effectieve waarde (andere monsters, dus narekenen wijkt af).
+- **Midi-keyboard** (14-12): bij live zet een midi-keyboard (Web MIDI) de toonhoogte van de toon;
+  zonder ingedrukte toets is hij stil, de laatste toets klinkt (monofoon). Werkt ook met ruis, als
+  poort. Een andere toonhoogte glijdt net als een potmeter (8 ms). `simulatieMidi.js`.
 - **Een potmeter glijdt** (14-12). Bij live rekenen geeft het scherm bij een potmeter
   `glijden: 0.008` mee aan de motor (CC-SPICE, cad062ab): oude en nieuwe stand rekenen 8 ms naast
   elkaar en geluid, meters en oscilloscoop vloeien over. Een stapje van de schuif geeft zo geen

@@ -3,6 +3,7 @@
 // in elke collectorleiding. ngspice rekent in een Web Worker (pas geladen bij Simuleer), en de
 // leds lichten om en om op in de tekening van het schema.
 import { test, expect } from "@playwright/test";
+import fs from "node:fs";
 import { openStudio, laadModule } from "./helpers/studio.js";
 
 test.use({ viewport: { width: 1500, height: 950 } });
@@ -420,6 +421,12 @@ test("live naast ngspice: de run wordt nagerekend, met de bediening, en ngspice 
 test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uitgang te horen", async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  // Een nagemaakt midi-keyboard (Web MIDI): window.__midi([0x90, 69, 100]) speelt een toets.
+  await page.addInitScript(() => {
+    const ingang = { name: "Test-keyboard", onmidimessage: null };
+    window.__midi = (data) => ingang.onmidimessage?.({ data: Uint8Array.from(data) });
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["1", ingang]]), onstatechange: null });
+  });
   await openStudio(page);
   for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
   await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
@@ -457,6 +464,38 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect(page.getByTestId("simulatie-invoer-vorm")).toHaveValue("zaagtand");
   await page.getByTestId("simulatie-luister-knoop").selectOption({ index: 1 });
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Opnemen: een seconde, dan stoppen en bewaren als wav (met de bedieningen in het bestand).
+  const neemOp = page.getByTestId("simulatie-neem-op");
+  await neemOp.click();
+  await expect(neemOp).toHaveAttribute("data-opneemt", "ja");
+  await expect(neemOp).toContainText(/Stop en bewaar \(1 s\)/, { timeout: 10_000 });
+  const [download] = await Promise.all([page.waitForEvent("download"), neemOp.click()]);
+  await expect(neemOp).toHaveAttribute("data-opneemt", "nee");
+  expect(download.suggestedFilename()).toMatch(/^RC.* \(opname \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\)\.wav$/i);
+  const wav = fs.readFileSync(await download.path());
+  expect(wav.subarray(0, 4).toString()).toBe("RIFF");
+  expect(wav.subarray(8, 12).toString()).toBe("WAVE");
+  expect(wav.toString("latin1")).toContain("Toon op");
+  // Ruim een seconde op 48 kHz, 16 bit.
+  expect(wav.length).toBeGreaterThan(48000 * 2);
+  // Een midi-keyboard: zonder toets stil, een toets zet de toonhoogte en klinkt, loslaten is stil.
+  await page.getByTestId("simulatie-midi").check();
+  await expect(page.getByTestId("simulatie-midi-melding")).toHaveText("Midi: Test-keyboard");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeLessThan(0.005);
+  await page.evaluate(() => window.__midi([0x90, 69, 100]));
+  await expect(page.getByTestId("simulatie-schakeling-geluid")).toContainText("A4");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  expect(Number(await page.getByTestId("simulatie-invoer-f").inputValue())).toBeCloseTo(Math.log10(440), 2);
+  await page.evaluate(() => window.__midi([0x80, 69, 0]));
+  await expect.poll(niveau, { timeout: 15_000 }).toBeLessThan(0.005);
+  // Midi uit: de toon klinkt weer gewoon.
+  await page.getByTestId("simulatie-midi").uncheck();
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Ruis op de ingang: ook te horen.
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("ruis");
+  await expect(page.getByTestId("simulatie-schakeling-geluid")).toContainText("witte ruis");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("zaagtand");
   // De meter op de uitgang beweegt mee, en de tijd blijft lopen.
   const voor = await nu();
   await expect.poll(nu, { timeout: 15_000 }).toBeGreaterThan(voor + 0.5);

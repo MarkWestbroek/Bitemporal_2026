@@ -11,6 +11,8 @@
  * een potmeter vloeien oude en nieuwe kern even in elkaar over (`Menger`, toestandsmodel/menger.js).
  *
  * Keten: kern → 20 Hz hoogdoorlaat (de gelijkspanning eraf) → volume → begrenzer → uitgang.
+ * Opnemen (`neemOp`): de worklet stuurt de monsters van de kern (vóór volume en begrenzer) mee met
+ * de rasterpunten; `opnameWav.js` maakt er een wav van.
  */
 import { schrijfJs } from "./toestandsmodel/index.js";
 import { liveOpzet } from "./live.js";
@@ -29,6 +31,8 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     const p = opties.processorOptions;
     this.per = p.perPunt; this.luister = p.luister; this.schaal = p.schaal;
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
+    this.neem = false; this.opname = [];
+    this.ruis = 0; this.extern = new Float64Array(128);
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.soort === "kern") {
@@ -42,15 +46,26 @@ class OmniumLiveKern extends AudioWorkletProcessor {
         } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
+      else if (d.soort === "ruis") this.ruis = d.ampl || 0;
+      else if (d.soort === "neem") {
+        this.neem = !!d.aan;
+        if (!this.neem) { this.port.postMessage({ soort: "opname", stukken: this.opname, klaar: true }); this.opname = []; }
+      }
     };
   }
   process(_in, uit) {
     const kanaal = uit[0][0], n = kanaal.length;
     if (!this.menger || !this.loopt) return true;
     if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
-    this.menger.blok(n, this.rijen);
+    if (this.ruis > 0) {
+      // Witte ruis op de externe ingang VINVOER (de invoer "ruis"), gelijkmatig tussen ±ampl.
+      if (this.extern.length < n) this.extern = new Float64Array(n);
+      for (let i = 0; i < n; i++) this.extern[i] = (Math.random() * 2 - 1) * this.ruis;
+      this.menger.blok(n, this.rijen, { VINVOER: this.extern });
+    } else this.menger.blok(n, this.rijen);
     const r = this.rijen[this.luister];
     if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
+    if (this.neem) this.opname.push(Float32Array.from(kanaal));
     for (let i = 0; i < n; i++) {
       if (++this.inPunt >= this.per) {
         this.inPunt = 0;
@@ -63,6 +78,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       this.blokken = 0;
       this.port.postMessage({ soort: "punten", punten: this.partij, nietGeconvergeerd: this.menger.teller.nietGeconvergeerd });
       this.partij = [];
+      if (this.opname.length) { this.port.postMessage({ soort: "opname", stukken: this.opname }); this.opname = []; }
     }
     return true;
   }
@@ -109,6 +125,11 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   knoop.port.onmessage = (e) => {
     const d = e.data;
     if (d.soort === "fout") return opFout(d.fout);
+    if (d.soort === "opname") {
+      if (opname) opname.stukken.push(...d.stukken);
+      if (d.klaar && opname) { const o = opname; opname = null; o.klaar(); }
+      return;
+    }
     if (d.soort !== "punten") return;
     /** @type {Record<string, number[]>} */
     const nieuw = Object.fromEntries(opzet.namen.map((n) => [n, []]));
@@ -116,6 +137,9 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     opPunten(nieuw, d.nietGeconvergeerd);
   };
   knoop.port.postMessage({ soort: "kern", bron, toestand });
+  /** De lopende opname: de stukken van 128 monsters, en wat er moet gebeuren als ze binnen zijn. */
+  /** @type {null | {stukken: Float32Array[], klaar: () => void}} */
+  let opname = null;
   let nietGeconvergeerd = 0;
   const vorigePunten = opPunten;
   opPunten = (nieuw, niet) => { nietGeconvergeerd = niet; vorigePunten(nieuw, niet); };
@@ -138,6 +162,31 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
       knoop.port.postMessage({ soort: "loop", aan });
     },
     luister: (/** @type {string|null} */ naam) => knoop.port.postMessage({ soort: "luister", index: index(naam) }),
+    /** Witte ruis op de invoer (VINVOER) met deze amplitude; 0 is uit. */
+    ruis: (/** @type {number} */ ampl) => knoop.port.postMessage({ soort: "ruis", ampl }),
+    /** Opnemen beginnen: de monsters van de knoop waar je naar luistert (vóór volume en begrenzer). */
+    neemOp() {
+      if (opname) return;
+      opname = { stukken: [], klaar: () => {} };
+      knoop.port.postMessage({ soort: "neem", aan: true });
+    },
+    /**
+     * Opnemen stoppen; geeft de monsters als ze allemaal binnen zijn.
+     * @returns {Promise<Float32Array>}
+     */
+    stopOpname() {
+      const o = opname;
+      if (!o) return Promise.resolve(new Float32Array(0));
+      return new Promise((klaar) => {
+        o.klaar = () => {
+          const uit = new Float32Array(o.stukken.reduce((n, s) => n + s.length, 0));
+          let p = 0;
+          for (const s of o.stukken) { uit.set(s, p); p += s.length; }
+          klaar(uit);
+        };
+        knoop.port.postMessage({ soort: "neem", aan: false });
+      });
+    },
     volume: (/** @type {number} */ v) => sterkte.gain.setTargetAtTime(v, ctx.currentTime, 0.02),
     /** De piek van wat er nu naar de uitgang gaat (0–1). */
     niveau() {
@@ -153,10 +202,14 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
 
 /**
  * De regel voor de netlijst die een toon op een knoop zet (de vaste invoer van het plan Live
- * simulatie §4.1): een spanningsbron van de knoop naar aarde.
- * @param {{knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number}} invoer
+ * simulatie §4.1): een spanningsbron van de knoop naar aarde. Ruis: voor de live motor een bron
+ * `DC 0` die de worklet per monster vult (de externe ingang VINVOER van de kern, gelijkmatig
+ * tussen ±ampl); voor ngspice TRNOISE met dezelfde effectieve waarde (ampl / √3), andere monsters.
+ * @param {{knoop: string, vorm: "sinus" | "zaagtand" | "blok" | "ruis", f: number, ampl: number}} invoer
+ * @param {{live?: boolean}} [opties]
  */
-export function invoerRegel({ knoop, vorm, f, ampl }) {
+export function invoerRegel({ knoop, vorm, f, ampl }, { live = false } = {}) {
+  if (vorm === "ruis") return live ? `Vinvoer ${knoop} 0 DC 0` : `Vinvoer ${knoop} 0 DC 0 TRNOISE(${Number((ampl / Math.sqrt(3)).toPrecision(6))} ${Number((1 / 48000).toPrecision(6))} 0 0)`;
   const per = 1 / f, a = ampl;
   const g = (/** @type {number} */ x) => Number(x.toPrecision(9));
   const golf = vorm === "sinus" ? `SIN(0 ${a} ${f})` : vorm === "blok" ? `PULSE(${-a} ${a} 0 1u 1u ${g(per / 2 - 1e-6)} ${g(per)})` : `PULSE(${-a} ${a} 0 ${g(per - 1e-6)} 1u 0 ${g(per)})`;
@@ -164,8 +217,8 @@ export function invoerRegel({ knoop, vorm, f, ampl }) {
 }
 
 /** De netlijst met de invoer erin (vóór `.save`, of vóór `.end` als die er niet is). */
-export function metInvoer(tekst, invoer) {
+export function metInvoer(tekst, invoer, /** @type {{live?: boolean}} */ opties = {}) {
   if (!invoer?.knoop || invoer.knoop === "0") return tekst;
-  const regel = invoerRegel(invoer);
+  const regel = invoerRegel(invoer, opties);
   return /^\.save/m.test(tekst) ? tekst.replace(/^\.save/m, `${regel}\n.save`) : tekst.replace(/\.end\n?$/, `${regel}\n.end\n`);
 }
