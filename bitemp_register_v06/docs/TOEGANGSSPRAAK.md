@@ -377,6 +377,11 @@ Besluiten Mark 12/13-12 (plan *Simulaties bewaren in het register* §4a–§4c).
   - de stand ná moet het toestaan bij registreren en corrigeren;
   - de toets is het residu als SQL in de transactie. Een weigering geeft 403 en draait alles
     terug. Een beheerder en een systeemaanroep worden niet getoetst.
+- **Filteren** op een voorwaardelijk veld mag als zijn residu gelijk is aan dat van de hele
+  entiteit (`pep.magFilteren`): het residu staat als WHERE op de query, dus het filter kiest alleen
+  tussen records die je helemaal mag zien. Een veld met een eigen, strengere voorwaarde blijft dicht.
+- **Groepen met alleen technische velden** (een relatie zonder eigen gegevens, zoals draaide-op)
+  blijven in het antwoord als het beleid het pad van de groep toestaat.
 - **Rol per domein.** `/registratie/` en GraphQL-mutaties laten de laagste schrijfrol door
   (modelleur). De engine toetst per type de rol van zijn domein (`middleware.SchrijfRolVoorDomein`):
   bouwer, in `simulatie` modelleur (besluit Mark 13-12). Daarna beslist het beleid over het project.

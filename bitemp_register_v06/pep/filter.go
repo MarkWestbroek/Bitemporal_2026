@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/modelpad"
@@ -170,6 +171,12 @@ func (f *recordFilter) snoei(x any, pad string) (uit any, zichtbaar, inhoud bool
 				zichtbaar = true
 			}
 		}
+		// Een groep met alleen technische velden (bv. een relatie zonder eigen gegevens, zoals
+		// SimulatieRunDraaideOp: alleen de id's van run en modeldeel) is zichtbaar als het beleid
+		// het pad van de groep toestaat. Anders verdween de koppeling uit /full (13-12-2026).
+		if !inhoud && !zichtbaar && len(technisch) > 0 && strings.Contains(pad, ".") && f.mag(pad) {
+			zichtbaar = true
+		}
 		if zichtbaar {
 			for k, v := range technisch {
 				res[k] = v
@@ -324,5 +331,5 @@ func FilterMapCtx(ctx context.Context, b *toegang.Bundel, meta model.TypeMeta, r
 // MagPadCtx: mag het subject dit registerpad bekijken (voor filterargumenten)?
 func MagPadCtx(ctx context.Context, b *toegang.Bundel, pad string) bool {
 	v := verzoekUitContext(ctx)
-	return b.SubschemaVoor(v).BeslisMet(v, pad).Toegestaan
+	return magFilteren(b, b.SubschemaVoor(v), v, pad)
 }

@@ -67,8 +67,24 @@ func MeHandler() gin.HandlerFunc {
 			"email":          claims.Email,
 			"voorkeuren":     voorkeurenVan(c, claims),   // Studio-voorkeuren (gebruikers/voorkeuren.go)
 			"weergavenaam":   weergavenaamVan(c, claims), // leeg = geen (gebruikers/weergavenaam.go)
+			"gebruiker_id":   gebruikerIDVan(c, claims),  // id van de Gebruiker; null = onbekend
 		})
 	}
+}
+
+// EigenGebruikerID geeft het id van de Gebruiker (domein beheer) van wie er is ingelogd; 0 =
+// onbekend. Gezet door main.go (package gebruikers; handlers kent dat package niet). Voor een
+// relatie naar Gebruiker vanuit de Studio, bv. SimulatieRunUitgevoerdDoor (13-12-2026).
+var EigenGebruikerID func(ctx context.Context, gebruikersnaam string) int
+
+func gebruikerIDVan(c *gin.Context, claims *middleware.JWTClaims) any {
+	if EigenGebruikerID == nil || claims == nil || claims.Gebruikersnaam == "" {
+		return nil
+	}
+	if id := EigenGebruikerID(c.Request.Context(), claims.Gebruikersnaam); id > 0 {
+		return id
+	}
+	return nil
 }
 
 // AuthStatusHandler verwerkt GET /api/auth/status.
@@ -86,6 +102,7 @@ func AuthStatusHandler() gin.HandlerFunc {
 			result["rol"] = claims.Rol
 			result["voorkeuren"] = voorkeurenVan(c, claims)
 			result["weergavenaam"] = weergavenaamVan(c, claims)
+			result["gebruiker_id"] = gebruikerIDVan(c, claims)
 		}
 		c.JSON(http.StatusOK, result)
 	}

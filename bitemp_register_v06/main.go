@@ -340,6 +340,12 @@ func NewRouter() *gin.Engine {
 		auth.POST("/logout", handlers.LogoutHandler())
 		// Studio-voorkeuren per account (gebruikers/voorkeuren.go): in /me en /status, en zelf zetten.
 		handlers.EigenVoorkeuren = gebruikers.VoorkeurenVoorClaims
+		handlers.EigenGebruikerID = func(ctx context.Context, naam string) int {
+			if s, err := gebruikers.Zoek(ctx, naam, time.Now()); err == nil && s != nil {
+				return s.ID
+			}
+			return 0
+		}
 		auth.PUT("/voorkeuren", middleware.RequireAuth(), gebruikers.EigenVoorkeurenHandler())
 		// Weergavenaam van het eigen account (gebruikers/weergavenaam.go): in /me en /status, en zelf wijzigen.
 		handlers.EigenWeergavenaam = gebruikers.WeergavenaamVoorClaims
@@ -448,6 +454,8 @@ func NewRouter() *gin.Engine {
 	// een zichtbare run of modeldeel (ingebouwd beleid).
 	router.POST("/api/simulatie/bestanden", middleware.RequireRol(middleware.MinsteSchrijfRol), handlers.MaakSimulatieBestandUploadHandler())
 	router.GET("/api/simulatie/bestanden/:id", handlers.MaakSimulatieBestandDownloadHandler())
+	// Een bestaand modeldeel op zijn hash vinden, ook als je het nog niet mag zien (hergebruik).
+	router.GET("/api/simulatie/modeldelen/hash/:hash", middleware.RequireRol(middleware.MinsteSchrijfRol), handlers.MaakSimulatieModeldeelOpHashHandler())
 	// Opruimtaak (handlers/simulatie_opruimen.go): periodiek (SIMULATIE_OPRUIMEN) en op verzoek
 	// van een beheerder; ?droog=true geeft alleen het rapport.
 	router.POST("/api/simulatie/opruimen", middleware.RequireRol("admin"), handlers.MaakSimulatieOpruimenHandler())

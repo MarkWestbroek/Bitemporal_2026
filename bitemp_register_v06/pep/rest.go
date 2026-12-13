@@ -47,7 +47,7 @@ func BeoordeelREST(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, vol b
 		if p.Gebruik != afbeelder.GebruikFilter {
 			continue
 		}
-		if !ss.BeslisMet(v, p.Pad).Toegestaan || (p.Eigen != p.Pad && !ss.BeslisMet(v, p.Eigen).Toegestaan) {
+		if !magFilteren(b, ss, v, p.Pad) || (p.Eigen != p.Pad && !magFilteren(b, ss, v, p.Eigen)) {
 			return nil, &Weigering{Reden: "filter op " + p.Plek}
 		}
 	}

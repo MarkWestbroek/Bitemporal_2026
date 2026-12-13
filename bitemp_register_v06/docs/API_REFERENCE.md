@@ -914,6 +914,29 @@ Minimaal de rol modelleur, en schrijfrecht op minstens één project (beheerder:
 - **Anders:** `404`, zodat het bestaan niet blijkt.
 - **Caching:** `ETag` = hash, `immutable`.
 
+### `GET /api/simulatie/modeldelen/hash/:hash`
+Minimaal modelleur, en schrijfrecht op minstens één project. → `200 {id}` van het actieve
+modeldeel met deze hash, of `404`. Werkt ook als je het modeldeel nog niet mag zien, zodat een
+nieuwe run het kan hergebruiken (`simulatierundraaideop.simulatiemodeldeel_id` = dat id).
+Wie de hash kent, heeft de inhoud al.
+
+### Een run bewaren (voorbeeld)
+Eén `POST /registratie/` met plaatshouders (`$nieuw.<naam>`). De server kent de id's toe en geeft
+ze terug in `toegekendeIds`.
+- **Platte vorm:** de sleutel is de veldnaam van het type (`simulatierun`, `simulatierun_aanvang`,
+  `simulatierunkenmerk`, `simulatierunverloop`, `simulatierunvastgezet`, `simulatieruninvoer`,
+  `simulatierunbestand`, `simulatierunuitgevoerddoor`, `simulatierundraaideop`,
+  `simulatiemodeldeel`, `simulatiemodeldeelstand`). De velden van het gegevenselement staan plat
+  naast `simulatierun_id`.
+- **`rel_id`:** weglaten; de server nummert de voorkomens.
+- **Bestanden:** het veld heet `inhoud` en bevat het id uit `POST /api/simulatie/bestanden`.
+- **Let op:** een onbekend veld wordt zonder melding genegeerd.
+- **`simulatierunuitgevoerddoor`:** `gebruiker_id` uit `/api/auth/me` (veld `gebruiker_id`) en
+  `gebruikersnaam`.
+- **Lezen per project en scenario:** GraphQL `full_simulatie_runs_list(filter: {
+  simulatie_run_kenmerken: { project: { eq: "…" }, scenario: { eq: "…" } } })`. Filteren op een
+  veld mag als het onder dezelfde voorwaarde zichtbaar is als de hele run.
+
 ### `POST /api/simulatie/opruimen[?droog=true]`
 Beheerder. Eén ronde van de opruimtaak; draait ook elke `SIMULATIE_OPRUIMEN`.
 - **Runs:** het bewaarbeleid van het scenario (`data.bewaarbeleid`/`data.bewaarAantal`), anders
