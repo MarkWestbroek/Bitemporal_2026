@@ -362,6 +362,67 @@ pagina op poort 5188 openen en op Start klikken.
 
 Een knipperlicht kan zo dus live, met een flank die er goed uitziet maar niet bewezen is.
 
+### 8.5 Het doorlopende scherm, met ngspice erachter (SIMSCH, 13-12)
+
+Op Marks vraag ("bedienen voelt nog niet als realtime") is het scherm doorlopend gemaakt, vóór de
+live motor er is. Het scherm verandert voor beide motoren hetzelfde; ngspice staat er nu achter.
+
+- **De tijd loopt door.** Komt het afspelen binnen één stuk van het eind, dan rekent hij vanaf
+  het eind een stuk bij (`rekenDoor` in `simulatieSchakeling.jsx`). Een stuk is een kwart van het
+  venster, tussen 0,1 en 1 s, en begint met de knoopspanningen van het vorige (`.ic`).
+- **Bedienen stopt niets.** De nieuwe stand gaat in op een tijdstip vlak vóór de klok uit: zo
+  ver als het rekenen van een stuk ongeveer duurt, minstens 50 ms. Wat je al zag, blijft waar.
+- **De grafiek schuift mee**, met de aanwijzer rechts; *Toon wat komt* laat het stuk voorsprong
+  gestippeld zien.
+- **Gemeten** (desktop-pc, Chromium zonder venster, het knipperlicht met instelbare tijden,
+  13 onderdelen): een stuk van 0,25 s rekent in 5 tot 7 ms, ook terwijl het knippert.
+- **De naad** voor de live motor is deze ene functie: "reken verder vanaf deze toestand met deze
+  standen, lever monsters op het vaste raster". De toestand is nu een knoopspanning per knoop;
+  een motor met een eigen toestandsvector vraagt daar een bredere vorm.
+- **Grenzen**: wat de knoopspanningen niet vastleggen (de stroom door een spoel) begint bij elk
+  stuk opnieuw; na tien minuten simulatietijd rekent hij niet vanzelf verder (het geheugen
+  groeit mee); de stukken die vanzelf volgen gaan niet als netlijst de opname in.
+
+### 8.6 Stap 3: de afleiding in JavaScript (CC-SPICE, 13-12)
+
+De afleiding van netlijst naar toestandsmodel staat als module zonder afhankelijkheden in
+`schakeling/simulatie/toestandsmodel/` (branch `feat/toestandsmodel-js` van CC-SPICE). `leidAf`
+maakt uit een netlijst de tussenvorm (JSON), `maakKern` daaruit een kern die per monster rekent.
+
+- **Gelijk aan `afleiden.py`** voor stem 1, de basdrum en de multivibrator. Tegenover de
+  C++-kern: stem 1 en de basdrum tot op afronding; de multivibrator loopt na de eerste omklap
+  uiteen (periode 557,2 ms tegen 556,2 ms in ngspice, niveaus gelijk).
+- **Snelheid** in Node op 48 kHz: stem 1 72 × realtime, de basdrum 155 ×, de multivibrator 42 ×.
+  Afleiden kost 3 tot 5 ms. In een AudioWorklet draait de kern ook.
+- **Alle 18 voorbeeldschakelingen** zijn af te leiden en rekenen 0,1 s zonder te ontsporen. Die
+  uitkomsten zijn niet met ngspice vergeleken.
+- **Niet getoetst**: andere browsers, een beveiligingsbeleid dat `new Function` of blob-URL's
+  verbiedt, en PNP tegen ngspice.
+
+Wat de kern van de naad (§8.5) vraagt:
+
+1. **Eigen toestand.** De kern heeft een eigen vector, geen knoopspanningen. Wisselen van motor
+   is opnieuw beginnen, tot er een werkpuntberekening is.
+2. **Vast raster.** De bemonsteringsfrequentie ligt vast bij het afleiden.
+3. **Standen.** Een spanningsbron is live te zetten. Een schakelaar en een potmeter zijn in de
+   netlijst weerstanden: elke wijziging is een nieuwe afleiding (milliseconden) waarna de
+   toestand van de oude kern over moet. Dat overnemen tussen twee afleidingen is nog niet getoetst.
+4. **Signalen.** De kern levert knoopspanningen, nog geen stromen door onderdelen. De sterkte
+   van een led vraagt dat erbij.
+5. **De netlijst** van `simulatieNetlijst` kan er zo in.
+
+**Aangevuld (CC-SPICE, 13-12, later):** de punten 3 en 4 zijn opgelost.
+
+- **Bedienen**: een nieuwe kern neemt de toestand van de oude over op naam (`neemOver`).
+  Getoetst met een schakelaar en een draaiende potmeter (verschil onder 1e-11 V, geen sprong) en
+  met de multivibrator waarvan een weerstand van 47k naar 22k gaat (loopt door, periode
+  ruwweg gehalveerd).
+- **Stromen** zijn als uitgang te vragen in de spelling van ngspice (`@dd1[id]`, `@rr1[i]`,
+  `@qt1[ic]`). De uitgang heet zoals gevraagd; de vertaling naar de vectoren van het scherm is
+  aan SIMSCH.
+- **Raster**: de kern rekent op zijn eigen frequentie en het scherm neemt per rasterpunt een
+  monster. Zonder audio hoeft dat geen 48 kHz te zijn, maar lager is niet gemeten.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

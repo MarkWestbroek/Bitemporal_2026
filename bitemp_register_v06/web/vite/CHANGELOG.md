@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **De simulatie van een schakeling loopt door** (13-12, Mark). De tijd houdt niet meer op aan het
+  eind van de run: tijdens het afspelen rekent de simulator in korte stukken bij (een kwart van
+  het venster, tussen 0,1 en 1 s) en de grafiek schuift mee. Bedienen stopt het afspelen niet
+  meer: de nieuwe stand gaat in op een tijdstip vlak vóór de klok uit, niet met terugwerkende
+  kracht. De statusregel noemt de rekentijd per stuk. Staat de tijd stil, dan werkt bedienen als
+  voorheen (verder rekenen vanaf dat tijdstip). Het veld *Duur* is nu ook de breedte van het
+  venster van de grafiek. Na tien minuten simulatietijd rekent hij niet vanzelf verder.
 - **De grafiek bouwt op als een oscilloscoop** (13-12, Mark). In de simulatie van een schakeling
   lopen de lijnen van de meters tot het gekozen tijdstip en groeien ze mee tijdens het afspelen:
   wie aan een knop kan draaien, kan niet weten wat er komt. Met het vinkje *Toon wat komt* staat
