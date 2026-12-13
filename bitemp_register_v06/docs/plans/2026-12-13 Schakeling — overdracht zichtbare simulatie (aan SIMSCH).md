@@ -90,6 +90,13 @@ Wat `naarSpice` voor de simulatie teruggeeft: `apparaten` (led → SPICE-element
    de spanningsmeter.
 3. **Bedienen terwijl de tijd loopt**, in plaats van de hele duur opnieuw. Vraagt rekenen in
    stukken met een begintoestand, of een andere bouw van de motor.
+   **Gebouwd 13-12 (SIMSCH):** rekenen in stukken. `simuleerVanaf(t0)` maakt de netlijst met de
+   nieuwe stand en de knoopspanningen op t0 als `.ic` (`toestandOp`, zonder `uic`: ngspice zoekt
+   een werkpunt met die knopen vast); `plakVast` zet het vervolg achter het oude stuk. De
+   bedieningen staan als `stimuli` in de store en in `opname.stimuli`, de netlijst van elk vervolg
+   in `opname.vervolgen`, de stand bij t = 0 in `opname.beginstand` (afgestemd met M2-ELECTRONICA
+   voor het bewaren). Niet meegenomen: de stroom door een spoel en de binnenkant van een
+   subschakeling beginnen opnieuw. Nagerekend: vervolg vanaf 0,8 s = in één keer (0,01 ms).
 4. **Displays met een bus** (SPI, I2C): een gedragsmodel bij de onderdeeldefinitie (§5.9, laag 2;
    hetzelfde vraagstuk als de DAC in §5.2).
 5. **Een scenario als bron** (afspraak met SIMULATIE): het simulatiesubject van een scenario

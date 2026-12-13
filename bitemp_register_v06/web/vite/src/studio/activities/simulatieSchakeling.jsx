@@ -27,7 +27,7 @@ import { useShallow } from "zustand/react/shallow";
 import { getProfieltype } from "../profieltypeRegistry";
 import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
-import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan } from "../../diagramprofielen/schakeling/simulatie/transient.js";
+import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
@@ -104,6 +104,15 @@ export const useSchakelingRun = create(() => ({
    */
   /** @type {{koppelingen: {onderdeel: string, weergave: Record<string, any>}[]}} */
   opstelling: { koppelingen: [] },
+  /**
+   * Wat er tijdens het afspelen bediend is, op het tijdstip in de simulatie: vanaf daar is
+   * verder gerekend met de nieuwe stand. De stimuli van een latere scenario-run (stap 6).
+   */
+  /** @type {{t: number, id: string, naam: string, stand: {pos?: number, dicht?: boolean}}[]} */
+  stimuli: [],
+  /** Rekent hij verder vanaf een tijdstip (na het bedienen), dan dat tijdstip; anders null. */
+  /** @type {number|null} */
+  vanaf: null,
   /** Hoe de gebruiker een potmeter of schakelaar heeft gezet (element-id → stand). */
   /** @type {Record<string, {pos?: number, dicht?: boolean}>} */
   stand: {},
@@ -133,7 +142,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen) }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", vanaf: null, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   try {
@@ -151,8 +160,11 @@ export async function simuleer() {
 let laatsteRun = 0;
 
 /**
- * Zet een potmeter of schakelaar in een andere stand en reken opnieuw (kort uitgesteld, zodat
- * het slepen van een schuif niet bij elke beweging een run start).
+ * Zet een potmeter of schakelaar in een andere stand (kort uitgesteld, zodat het slepen van een
+ * schuif niet bij elke beweging een run start). Is er al een uitkomst, dan rekent hij verder
+ * vanaf het tijdstip waarop je bediende, met de toestand van dat moment: wat ervoor lag blijft
+ * staan, het vervolg verandert (bedienen terwijl de tijd loopt, overdracht §6 punt 3). Zonder
+ * uitkomst (de eerste run loopt nog) rekent hij de hele duur opnieuw.
  * @param {string} id
  * @param {{pos?: number, dicht?: boolean}} stand
  */
@@ -160,10 +172,66 @@ export function bedien(id, stand) {
   const s = useSchakelingRun.getState();
   zet({ stand: { ...s.stand, [id]: { ...s.stand[id], ...stand } }, bedienbaar: s.bedienbaar.map((b) => (b.id === id ? { ...b, ...stand } : b)) });
   clearTimeout(bedienKlok);
-  if (s.status !== "leeg") bedienKlok = setTimeout(() => simuleer(), 200);
+  if (s.status === "leeg") return;
+  // Het tijdstip van de eerste beweging telt (een schuif slepen is één bediening).
+  if (s.uitkomst && bedienVanaf == null) bedienVanaf = s.vanaf ?? s.t;
+  const b = s.bedienbaar.find((x) => x.id === id);
+  if (b) bedienWat.set(id, { naam: b.naam, stand: { ...bedienWat.get(id)?.stand, ...stand } });
+  bedienKlok = setTimeout(() => {
+    const t0 = bedienVanaf;
+    const wat = [...bedienWat.entries()];
+    bedienVanaf = null;
+    bedienWat.clear();
+    if (t0 == null || !useSchakelingRun.getState().uitkomst) return simuleer();
+    simuleerVanaf(t0, wat);
+  }, 200);
 }
 /** @type {any} */
 let bedienKlok = null;
+/** @type {number|null} */
+let bedienVanaf = null;
+/** @type {Map<string, {naam: string, stand: {pos?: number, dicht?: boolean}}>} */
+const bedienWat = new Map();
+
+/**
+ * Reken verder vanaf `t0` met de huidige standen: de toestand op `t0` uit de uitkomst is het
+ * begin, het vervolg (even lang als de duur) komt na `t0` in de plaats van wat er stond. Het
+ * afspelen wacht zolang op `t0` en gaat daarna door.
+ * @param {number} t0
+ * @param {[string, {naam: string, stand: {pos?: number, dicht?: boolean}}][]} wat de bediening
+ */
+export async function simuleerVanaf(t0, wat = []) {
+  const s = useSchakelingRun.getState();
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  if (!s.diagramId || !staat?.diagrams?.[s.diagramId] || !s.uitkomst) return;
+  const oud = s.uitkomst;
+  const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
+  const n = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: s.duur, stand: s.stand, begin: toestandOp(oud, t0) });
+  // Wat na t0 bediend was, is met het oude vervolg weg; op t0 zelf telt de laatste stand.
+  const stimuli = [...s.stimuli.filter((x) => x.t < t0 - 1e-9 || (Math.abs(x.t - t0) < 1e-9 && !wat.some(([id]) => id === x.id))), ...wat.map(([id, w]) => ({ t: t0, id, naam: w.naam, stand: w.stand }))].sort((a, b) => a.t - b.t);
+  const speelde = s.speelt || (s.status === "rekent" && s.vanaf != null && hervat);
+  hervat = speelde;
+  zet({ status: "rekent", fout: "", vanaf: t0, t: t0, speelt: false, stimuli });
+  const volgnr = ++laatsteRun;
+  const begin = performance.now();
+  try {
+    const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
+    const r = await draaiSpice(n.tekst);
+    const vervolg = opVasteStap(leesUitkomst(r), n.stap, n.duur);
+    if (volgnr !== laatsteRun) return;
+    const uitkomst = plakVast(oud, vervolg, t0);
+    // De opname van de run groeit mee: de netlijst van elk vervolg en de stimuli (voor het bewaren).
+    const opname = /** @type {any} */ (useSchakelingRun.getState()).opname;
+    const metVervolg = opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => v.vanaf < t0 - 1e-9), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};
+    // Op t0 zelf is de toestand die van vlak ervoor; twee stappen later zie je wat het bedienen doet.
+    zet({ status: "klaar", vanaf: null, uitkomst, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: r.punten, t: Math.min(t0 + 2 * n.stap, uitkomst.tijd[uitkomst.tijd.length - 1]), speelt: speelde, ...metVervolg });
+  } catch (e) {
+    if (volgnr !== laatsteRun) return;
+    zet({ status: "fout", vanaf: null, fout: String(e?.message || e), rekentijd: (performance.now() - begin) / 1000 });
+  }
+}
+/** Speelde het af vóór een vervolg-run? Dan gaat het daarna door (ook na een tweede bediening). */
+let hervat = false;
 
 /**
  * Prik een meter op een draad, pootje of net; nog een keer op dezelfde knoop haalt hem weg.
@@ -275,7 +343,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -311,7 +379,7 @@ export function Sidebar() {
               </label>
             )
           )}
-          <p style={{ ...zacht, margin: 0 }}>Een schakelaar zet je ook om door erop te klikken in het schema. Na elke wijziging wordt opnieuw gerekend.</p>
+          <p style={{ ...zacht, margin: 0 }}>Bedien ook in het schema: klik op een schakelaar, draai aan een knop. Na een run rekent hij verder vanaf het moment waarop je bedient; met Simuleer begin je opnieuw bij 0.</p>
         </div>
       )}
       {run.status !== "leeg" && (
@@ -570,11 +638,12 @@ function Bediening() {
 
 /** Wat er gebeurt of gebeurd is, in één regel. */
 function Status() {
-  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length })));
+  const run = useSchakelingRun(useShallow((s) => ({ status: s.status, fout: s.fout, onderdelen: s.onderdelen, rekentijd: s.rekentijd, punten: s.punten, leds: s.zichtbaar.length, vanaf: s.vanaf })));
   return (
     <p style={{ ...zacht, margin: 0, padding: "4px 12px" }} data-testid="simulatie-schakeling-status">
       {run.status === "leeg" && "Kies een schema en druk op Simuleer."}
-      {run.status === "rekent" && "De schakeling wordt doorgerekend (de eerste keer laadt de simulator, dat duurt even)…"}
+      {run.status === "rekent" && run.vanaf == null && "De schakeling wordt doorgerekend (de eerste keer laadt de simulator, dat duurt even)…"}
+      {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
       {run.status === "klaar" &&
         `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
@@ -584,6 +653,7 @@ function Status() {
 
 /** De meters in de tijd: per meter een lijn, met een streep op het gekozen tijdstip. */
 function Metergrafiek() {
+  const stimuli = useSchakelingRun((s) => s.stimuli);
   const meters = useSchakelingRun((s) => s.meters);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
@@ -611,6 +681,11 @@ function Metergrafiek() {
           {lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-lijn-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1.5" />
           ))}
+          {stimuli.map((x, i) => (
+            <line key={i} data-stimulus={x.t.toFixed(3)} x1={lijnen.X(x.t)} x2={lijnen.X(x.t)} y1="4" y2="96" stroke="#f59e0b" strokeWidth="1">
+              <title>{`${x.t.toFixed(2)} s: ${x.naam} ${stimulusTekst(x.stand)}`}</title>
+            </line>
+          ))}
           <line x1={lijnen.X(Math.min(t, lijnen.eind))} x2={lijnen.X(Math.min(t, lijnen.eind))} y1="8" y2="92" stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
         </svg>
       ) : (
@@ -633,6 +708,9 @@ export function Main() {
     </div>
   );
 }
+
+/** Een stand in woorden: "dicht", "open" of "op 70%". */
+const stimulusTekst = (stand) => (stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
 
 /** Per bedienbaar onderdeel met meer dan één mogelijke weergave: welke het op het schema krijgt. */
 function WeergaveKeuze() {
@@ -696,6 +774,19 @@ export function Inspector() {
         </div>
       )}
       <WeergaveKeuze />
+      {run.stimuli.length > 0 && (
+        <div data-testid="simulatie-schakeling-stimuli">
+          <p style={kop}>Bediend</p>
+          {run.stimuli.map((x, j) => (
+            <p key={j} style={{ fontSize: 12, margin: "0 0 2px", display: "flex", gap: 6, fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ minWidth: 48, color: "#f59e0b" }}>{x.t.toFixed(2)} s</span>
+              <span>
+                {x.naam} {stimulusTekst(x.stand)}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
       <div data-testid="simulatie-schakeling-meters">
         <p style={kop}>Meters</p>
         {run.meters.length ? (

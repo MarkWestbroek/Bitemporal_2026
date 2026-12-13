@@ -155,12 +155,29 @@ test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleur
   const driehoek = schema.locator('[data-sim-vul="vb:led-dimmer:D1"]').first();
   expect(Number(await driehoek.evaluate((n) => n.style.fillOpacity))).toBeLessThan(0.25);
 
-  // Klik op de schakelaar in het schema: er wordt opnieuw gerekend en de led brandt (potmeter in het midden: zwak).
+  // Bedienen terwijl de tijd loopt: zet de tijd op 0,1 s (dat pauzeert) en klik op de schakelaar.
+  // Hij rekent verder vanaf 0,1 s: daarvoor blijft de led uit, daarna brandt hij (potmeter in het
+  // midden: zwak). De bediening staat als stimulus in de inspector.
+  const tijd = page.getByTestId("simulatie-schakeling-tijd");
+  const zetTijd = (t) =>
+    tijd.evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, String(t));
+  await zetTijd(0.1);
   await schema.locator('[data-bedien="vb:led-dimmer:S1"]').click();
   await expect(bediening).toContainText("S1: dicht");
+  await expect(status).toContainText("onderdelen doorgerekend in", { timeout: 60_000 });
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("0.10 s");
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 dicht");
+  await expect(page.getByTestId("simulatie-schakeling-klok")).toContainText("/ 0.30 s");
   await expect.poll(sterkte, { timeout: 60_000 }).toBeGreaterThan(0.2);
   const midden = await sterkte();
   expect(midden).toBeLessThan(0.6);
+  await zetTijd(0.05);
+  await expect.poll(sterkte).toBeLessThan(0.02);
+  await zetTijd(0.2);
+  await expect.poll(sterkte).toBeGreaterThan(0.2);
 
   // De potmeter is een draaiknop over zijn symbool; het wieltje erop draait hem (tien klikjes = 10%).
   const knop = schema.locator('[data-bedien="vb:led-dimmer:P1"] [data-weergave="knob"]');
@@ -185,6 +202,59 @@ test("bedienen: de schakelaar zet de led aan, de potmeter dimt hem; de led kleur
   // En weer uit via de zijbalk.
   await page.getByTestId("simulatie-bedien-S1").uncheck();
   await expect.poll(sterkte, { timeout: 60_000 }).toBeLessThan(0.02);
+});
+
+test("bedienen terwijl de tijd loopt: S1 dicht op 0,5 s en het knipperlicht begint daar", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "multivibrator-instelbaar");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const status = page.getByTestId("simulatie-schakeling-status");
+  await page.getByTestId("simulatie-schakeling-duur").fill("2");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  const tijd = page.getByTestId("simulatie-schakeling-tijd");
+  const zetTijd = (t) =>
+    tijd.evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, String(t));
+  const leds = async () =>
+    schema.locator(".sim-licht").evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.getAttribute("data-licht-van").split(":").pop(), Number(c.getAttribute("data-sterkte"))])));
+  // S1 open: niets brandt.
+  await zetTijd(1);
+  expect(Object.values(await leds()).every((w) => w < 0.02)).toBe(true);
+  // Op 0,5 s dicht: hij rekent verder vanaf daar (2 s), de klok loopt tot 2,5 s.
+  await zetTijd(0.5);
+  await schema.locator('[data-bedien="vb:multivibrator-instelbaar:S1"]').click();
+  await expect(status).toContainText("Bediend op 0.50 s", { timeout: 10_000 });
+  await expect(status).toContainText("onderdelen doorgerekend in", { timeout: 180_000 });
+  await expect(page.getByTestId("simulatie-schakeling-klok")).toContainText("/ 2.50 s");
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("S1 dicht");
+  // Vóór 0,5 s blijft alles uit; daarna gaan de leds om en om aan (een ronde van 1,4 s).
+  await zetTijd(0.4);
+  expect(Object.values(await leds()).every((w) => w < 0.02)).toBe(true);
+  const aan = { D1: 0, D2: 0 };
+  for (let t = 0.6; t <= 2.45; t += 0.05) {
+    await zetTijd(t.toFixed(2));
+    const w = await leds();
+    for (const k of ["D1", "D2"]) if (w[k] > 0.5) aan[k]++;
+  }
+  expect(aan.D1, JSON.stringify(aan)).toBeGreaterThan(3);
+  expect(aan.D2, JSON.stringify(aan)).toBeGreaterThan(3);
+  if (process.env.SIMULATIE_SCHERMAFBEELDINGEN) await page.screenshot({ path: `${process.env.SIMULATIE_SCHERMAFBEELDINGEN}/simulatie-tijdens.png` });
 });
 
 test("bewaren: de run gaat met zijn modeldelen en bestanden in één registratie naar het register", async ({ page }) => {

@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { voedingsSpanning, simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan } from "./transient.js";
+import { voedingsSpanning, simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "./transient.js";
 import { VOORBEELDEN } from "../voorbeelden/schakelingen.js";
 
 const multivibrator = VOORBEELDEN.find((v) => v.id === "multivibrator");
@@ -117,4 +117,34 @@ test("meten: elk pootje, elk net en elke draad kent zijn knoop; aarde is 0 V", (
   assert.deepEqual(spanningVan(u, knoop), [9, 0.1]);
   assert.deepEqual(spanningVan(u, "0"), [0, 0]);
   assert.equal(spanningVan(u, "BESTAATNIET"), null);
+});
+
+test("verder rekenen: de begintoestand als .ic, acht knopen per regel, zonder aarde", () => {
+  const begin = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`N${i + 1}`, i / 3]));
+  begin["0"] = 5;
+  const n = simulatieNetlijst(multivibrator.elements, { duur: 1, begin });
+  const ic = n.tekst.split("\n").filter((r) => r.startsWith(".ic "));
+  assert.equal(ic.length, 2);
+  assert.match(ic[0], /^\.ic v\(N1\)=0 v\(N2\)=0\.333333 /);
+  assert.ok(!n.tekst.includes("v(0)="));
+  // Zonder uic: ngspice zoekt een werkpunt met deze knopen vast.
+  assert.match(n.tekst, /^\.tran \S+ 1 0 \S+$/m);
+  // Zonder begin geen .ic.
+  assert.ok(!simulatieNetlijst(multivibrator.elements, { duur: 1 }).tekst.includes(".ic"));
+});
+
+test("toestandOp: de knoopspanningen op een tijdstip, zonder stromen, aarde en binnenkant", () => {
+  const u = { tijd: [0, 0.1, 0.2], vectoren: { "v(n1)": [1, 2, 3], "v(p9v)": [9, 9, 9], "v(x1.n2)": [5, 5, 5], "i(@dd1[id])": [0, 1, 2], "v(0)": [0, 0, 0] } };
+  assert.deepEqual(toestandOp(u, 0.15), { N1: 2, P9V: 9 });
+  assert.deepEqual(toestandOp(u, 5), { N1: 3, P9V: 9 });
+});
+
+test("plakVast: het oude stuk tot het tijdstip, daarna het vervolg", () => {
+  const oud = { tijd: [0, 0.1, 0.2, 0.3], vectoren: { "v(n1)": [1, 1, 1, 1], "v(n2)": [7, 7, 7, 7] } };
+  const nieuw = { tijd: [0, 0.1, 0.2], vectoren: { "v(n1)": [5, 6, 7], "v(n3)": [8, 8, 8] } };
+  const u = plakVast(oud, nieuw, 0.2);
+  assert.deepEqual(u.tijd.map((t) => +t.toFixed(3)), [0, 0.1, 0.2, 0.3, 0.4]);
+  assert.deepEqual(u.vectoren["v(n1)"], [1, 1, 5, 6, 7]);
+  assert.deepEqual(u.vectoren["v(n2)"], [7, 7, 0, 0, 0]);
+  assert.deepEqual(u.vectoren["v(n3)"], [0, 0, 8, 8, 8]);
 });
