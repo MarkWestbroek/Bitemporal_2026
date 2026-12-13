@@ -70,3 +70,7 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   met `voorbeeld-naar-server.mjs` toegevoegd onder *3 Opampschakelingen*, in een eigen map met
   192 elementen en één diagram (sessie SIMSCH, op verzoek van Mark). De tweede versie met OTA's;
   P1 afsnijfrequentie, P2 resonantie. Het project telt nu 26 diagrammen en 1659 elementen.
+- **13-12-2026 — laagdoorlaatfilter 12 dB (Sallen-Key).** Het voorbeeld *Laagdoorlaatfilter 12 dB
+  (Sallen-Key)* (`sallen-key`) is met `voorbeeld-naar-server.mjs` toegevoegd onder
+  *3 Opampschakelingen*, in een eigen map (sessie SIMSCH, op verzoek van Mark). P1 en P2 samen de
+  afsnijfrequentie (een dubbele potmeter is gevraagd aan M2-ELECTRONICA), P3 de resonantie.
