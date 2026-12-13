@@ -265,7 +265,7 @@ func MakeGetEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 
 		// Optionele zoekterm: als ?q= is opgegeven, doorzoek alle string-kolommen
 		// met ILIKE (case-insensitive). Handig voor combobox/autocomplete in de frontend.
-		bundel := pep.Actief() // toegangsbeleid; nil = PEP uit
+		bundel := pep.ActiefVoor(meta) // toegangsbeleid; nil = PEP uit of type buiten elk beleid
 		if bundel != nil {
 			// Verzoekzijde (stap E'): 403 vóór de query als niets van deze route toegestaan is
 			// of als filter/sort een verboden kolom raakt; het oordeel blijft in de context.
@@ -273,6 +273,10 @@ func MakeGetEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 				pep.WeigerFout(c, err)
 				return
 			}
+			// Het residu als WHERE, ook op de telling hieronder (13-12-2026): anders gaf de platte
+			// lijst records waarvan alleen de technische velden zichtbaar waren — het bestaan en
+			// het id van runs uit andermans project.
+			query = pep.PasResiduToe(c, query, meta, nil)
 		}
 		if q := strings.TrimSpace(c.Query("q")); q != "" {
 			cols := zoekbareKolommen(meta)
@@ -359,6 +363,9 @@ func MakeGetEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		for _, f := range filters {
 			countQuery = countQuery.Where(f.condition, f.args...)
 		}
+		if bundel != nil {
+			countQuery = pep.PasResiduToe(c, countQuery, meta, nil)
+		}
 		total, err := countQuery.Count(c.Request.Context())
 		if err != nil {
 			interneFout(c, "kon aantal "+meta.Typenaam+" niet bepalen", err)
@@ -411,7 +418,7 @@ func MakeGetEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 
 		entity := meta.DBFactory()
 		query := DB.NewSelect().Model(entity).Where(meta.IDKolom+" = ?", entityID)
-		bundel := pep.Actief()
+		bundel := pep.ActiefVoor(meta)
 		if bundel != nil {
 			// Verzoekzijde (stap E'): 403 vóór de query als niets van deze route mag; het residu
 			// van voorwaardelijke regels als WHERE, zodat een record dat niet voldoet 404 geeft.

@@ -338,6 +338,55 @@ door relaties heen), zodat telling en paginering kloppen en het snoeien per reco
 nodig is als velden verschillende voorwaarden hebben. **REST (08-11, stap A'+E'):** dezelfde beoordeling vóór de query voor `/full` en de platte routes (403 als niets van de route mag; residu op lijst, telling en detail). `TOEGANG_VOORAF=uit` schakelt de GraphQL-herschrijving terug. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).
 
+### Ingebouwd beleid, projectrechten en het schrijfpad (13-12-2026)
+
+Besluiten Mark 12/13-12 (plan *Simulaties bewaren in het register* §4a–§4c).
+
+- **Ingebouwd beleid.** Bundels in `pep/standaardbeleid/` (bron `.toegangsspraak` + gecompileerde
+  `.bundel.json`) zitten in elke image. Een eigen beleid van de server (`TOEGANG_BUNDEL`) geldt
+  ernaast. `toegang.Combineer` maakt er één bundel van die per pad doorverwijst. Een deel dat het
+  type expliciet in zijn reikwijdte noemt, gaat vóór een deel voor het hele register. Zonder
+  `AUTH_ENABLED` wordt het ingebouwde beleid niet geladen (dan mag iedereen alles).
+  Eerste ingebouwde beleid: **"Simulatie volgt het project"** (domein `simulatie`).
+- **Alleen waar het geldt.** Handlers vragen `pep.ActiefVoor(meta)`. Een type buiten elke
+  reikwijdte gaat precies zoals zonder beleid: geen snoeien, selectief laden in GraphQL. Plumbing
+  en bestanden gaan alleen dicht voor anoniem bij een eigen beleid van de server.
+- **Projectrechten als kenmerken.** De aanvrager krijgt `leesprojecten`, `schrijfprojecten` en
+  `beheerprojecten`: de Studio-projecten waarop hij minstens dat recht heeft (dezelfde regel als
+  bij het openen van een project; `handlers/studio_project_kenmerken.go`). De lijsten worden
+  30 s per gebruiker gecachet en gewist bij het opslaan van projecttoegang
+  (`pep/projectkenmerken.go`). Regel: `als het project van de betrokkene een van de
+  leesprojecten van de aanvrager is` → residu `project IN (…)`.
+- **Relatie terug.** Een registerpad mag een stap `gerelateerde_<padnaam van de bron>` hebben,
+  gelijk aan GraphQL, bv. `SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project`.
+  In Toegangsspraak: "het project van een van de simulatie runs van de betrokkene" (ODRL).
+  - **SQL:** het residu wordt een EXISTS over de relatierij (secundaire kolom = het record) en de
+    bron-entiteit (`dynql/residu.go`). Alleen als eerste stap, en precies één relatie van bron
+    naar doel.
+  - **Per record:** de PDP kan zo'n pad niet beslissen (onbepaald, dus verborgen); daar beslist
+    het SQL-residu.
+- **Bestaan en onderdelen.** Een route met alleen technische kolommen (de platte rij, of
+  GraphQL `{ id }`) krijgt het residu van de entiteit als geheel. Een route van een onderdeel
+  (GE, `_Data`, relatie) krijgt het residu van zijn hoofdentiteit, via de entiteit-id. Zo lekken
+  id's en koppelingen niet.
+- **Schrijfpad** (`handlers/registration_schrijfbeleid.go`). Per geraakte hoofdentiteit
+  (`wijziging.entiteitnaam`/`entiteit_id`) en met de handeling van de registratie (registreren,
+  corrigeren, ongedaan maken, of afvoeren als de registratie iets afvoert):
+  - de stand vóór moet het toestaan als de entiteit al bestond. Bij ongedaan maken is dat vóór
+    het terugdraaien;
+  - de stand ná moet het toestaan bij registreren en corrigeren;
+  - de toets is het residu als SQL in de transactie. Een weigering geeft 403 en draait alles
+    terug. Een beheerder en een systeemaanroep worden niet getoetst.
+- **Rol per domein.** `/registratie/` en GraphQL-mutaties laten de laagste schrijfrol door
+  (modelleur). De engine toetst per type de rol van zijn domein (`middleware.SchrijfRolVoorDomein`):
+  bouwer, in `simulatie` modelleur (besluit Mark 13-12). Daarna beslist het beleid over het project.
+  De generieke routes van een type doen hetzelfde. PATCH van een registratie blijft bouwer.
+- **Geaccepteerd (Mark 13-12).** Een run mag naar elk bestaand modeldeel verwijzen (een modeldeel
+  is gedeeld en herkend aan zijn hash). Wie een id kent of raadt, kan zijn eigen run eraan koppelen
+  en ziet het modeldeel daarna. Wie dezelfde hash heeft, heeft de inhoud al.
+- **Bestanden** van simulaties: eigen opslag en leesrecht via run of modeldeel; zie
+  `docs/API_REFERENCE.md` §16.
+
 ### Studio-activiteit — `web/vite/src/studio/activities/toegangActivity.jsx`
 
 Descriptor volgens het `dmnActivity`-patroon (Provider + Sidebar/Main/

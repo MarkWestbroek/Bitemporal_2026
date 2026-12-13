@@ -88,7 +88,7 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		// Toegangsbeleid (fase 1b): als laatste snoeien, zodat ook afgeleide velden en
 		// relaties onder het beleid vallen. Na het flatten zijn de paden dezelfde als in REST
 		// (alleen het data-niveau is al weg).
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
 			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(ctx, bundel, meta, flat)
 			if !magType {
 				return nil, errGeenToegang
@@ -209,7 +209,7 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		if err != nil {
 			return nil, err
 		}
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
 			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
@@ -268,7 +268,7 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		}
 		voegAfgeleideRelatiesToe(p.Context, p, maps, meta, moment)
 		// Toegangsbeleid (fase 1b): als laatste, zie makeFullEntityResolver.
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
 			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
@@ -452,7 +452,7 @@ func makeForwardRelationResolver(fwd ForwardRelationInfo) graphql.FieldResolveFn
 		flat := flattenEntityMap(result, doelMeta)
 		verrijkWeergavenamen(p.Context, flat, doelMeta)
 		// Toegangsbeleid (fase 1b): als laatste, met het type van de doel-entiteit.
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel := pep.ActiefVoor(doelMeta); bundel != nil {
 			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(p.Context, bundel, doelMeta, flat)
 			if !magType || !zichtbaar {
 				return nil, nil

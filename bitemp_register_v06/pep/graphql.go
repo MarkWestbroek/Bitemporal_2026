@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/toegang"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/toegang/afbeelder"
 	"github.com/graphql-go/graphql"
@@ -53,6 +54,39 @@ type Oordeel struct {
 type residuInfo struct {
 	formule toegang.Formule
 	dekt    bool
+}
+
+// residuVoorBestaan: een route met alleen technische kolommen (de platte rij van een entiteit:
+// id, opvoer, afvoer) leest geen beleidspaden, dus berekenResidu vindt niets. Het bestaan van
+// een record mag dan alleen blijken als het subject er iets van mag zien: het residu van de
+// entiteit als geheel (13-12-2026; zonder dit gaf /simulatie_runs de id's van alle runs).
+//
+// Bij een onderdeel (GE, _Data, relatie) is het het residu van zijn hoofdentiteit: een rij
+// blijft als de entiteit zichtbaar is (de SQL-vertaling koppelt via de entiteit-id).
+func (o *Oordeel) residuVoorBestaan(b *toegang.Bundel, v toegang.Verzoek, meta model.TypeMeta) {
+	wortel := meta
+	if meta.Metatype != model.MetatypeEntiteit {
+		ent, ok := model.MetaRegistry.GetBovenliggendeEntiteitMeta(meta.Typenaam)
+		if !ok {
+			return
+		}
+		wortel = ent
+	}
+	pre := Prefix(wortel)
+	if pre == "" {
+		return
+	}
+	if _, al := o.residu[meta.Typenaam]; al {
+		return
+	}
+	f := b.Residu(v, pre)
+	if f.Soort == toegang.FormuleWaar || f.IsOnvertaalbaar() {
+		return
+	}
+	if o.residu == nil {
+		o.residu = map[string]residuInfo{}
+	}
+	o.residu[meta.Typenaam] = residuInfo{formule: f, dekt: true}
 }
 
 // Residu geeft de formule die de lijst-query van deze entiteit als WHERE moet toevoegen
@@ -213,7 +247,28 @@ func BeoordeelGraphQL(ctx context.Context, b *toegang.Bundel, schema *graphql.Sc
 	o.Weggelaten = weggelaten
 	o.volledig = len(beeld.Onbekend) == 0
 	o.berekenResidu(b, v, beeld, besluiten)
+	// Een rootveld dat alleen technische velden vraagt ({ … { id } }): het bestaan van een
+	// record mag alleen blijken als het subject er iets van mag zien (zoals op de platte
+	// REST-route; 13-12-2026).
+	for _, w := range beeld.Wortels {
+		if w.Typenaam == "" || heeftLeespad(beeld, w.Typenaam) {
+			continue
+		}
+		if meta, ok := model.MetaRegistry.GetTypeMeta(w.Typenaam); ok && b.Omvat(Prefix(meta)) {
+			o.residuVoorBestaan(b, v, meta)
+		}
+	}
 	return o, nil
+}
+
+// heeftLeespad: vraagt het verzoek iets onder dit type te lezen (een beleidspad)?
+func heeftLeespad(beeld *afbeelder.Verzoekbeeld, typenaam string) bool {
+	for _, p := range beeld.Paden {
+		if p.Gebruik == afbeelder.GebruikLezen && strings.HasPrefix(p.Pad, typenaam+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // uitkomstVan combineert de besluiten over het contextpad en het eigen pad van een veld:

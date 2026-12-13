@@ -95,6 +95,9 @@ func pasResiduToe(query *bun.SelectQuery, meta model.TypeMeta, f toegang.Formule
 	if f.Soort == toegang.FormuleWaar {
 		return query, nil
 	}
+	if meta.Metatype != model.MetatypeEntiteit {
+		return pasResiduToeViaEntiteit(query, meta, f, peil)
+	}
 	def := filterDefVoor(meta)
 	if def == nil {
 		return nil, fmt.Errorf("residu: %s heeft geen filterbare velden", meta.Typenaam)
@@ -105,6 +108,38 @@ func pasResiduToe(query *bun.SelectQuery, meta model.TypeMeta, f toegang.Formule
 		return nil, err
 	}
 	return query.Where(cond, b.args...), nil
+}
+
+// pasResiduToeViaEntiteit: het residu op een query van een onderdeel (GE-hub, _Data, relatie,
+// aanvang/einde). De formule gaat over paden van de hoofdentiteit; een rij van het onderdeel
+// blijft als zijn entiteit eraan voldoet (13-12-2026). Zo geven de routes van de onderdelen
+// (bv. /simulatie_run_kenmerken, /simulatie_run_draaide_op) niet meer de id's van alle rijen,
+// en werkt ook een voorwaarde met een relatie terug, die per record niet te beslissen is.
+func pasResiduToeViaEntiteit(query *bun.SelectQuery, meta model.TypeMeta, f toegang.Formule, peil *time.Time) (*bun.SelectQuery, error) {
+	ent, ok := model.MetaRegistry.GetBovenliggendeEntiteitMeta(meta.Typenaam)
+	if !ok || meta.EntiteitIDKolom == "" {
+		return nil, fmt.Errorf("residu: %s heeft geen bovenliggende entiteit", meta.Typenaam)
+	}
+	def := filterDefVoor(ent)
+	if def == nil {
+		return nil, fmt.Errorf("residu: %s heeft geen filterbare velden", ent.Typenaam)
+	}
+	if f.Soort == toegang.FormuleOnwaar {
+		return query.Where("FALSE"), nil
+	}
+	b := &filterBouwer{peil: peil}
+	cond, err := b.residu(def, f)
+	if err != nil {
+		return nil, err
+	}
+	pk := ent.IDKolom
+	if pk == "" {
+		pk = "id"
+	}
+	// Eerst de koppeling (plaatshouders in tekstvolgorde), dan de conditie met haar argumenten.
+	args := []any{bun.Ident(ent.Tabelnaam), bun.Ident(def.alias), bun.Ident(def.alias), bun.Ident(pk), bun.Ident(meta.EntiteitIDKolom)}
+	args = append(args, b.args...)
+	return query.Where("EXISTS (SELECT 1 FROM ? AS ? WHERE ?.? = ?TableAlias.? AND "+cond+")", args...), nil
 }
 
 // residu zet een formule om in een SQL-conditie met ?-plaatshouders (b.args).
@@ -151,6 +186,48 @@ type residuStap struct {
 	kind        *filterKind
 	viaEntiteit *model.TypeMeta // doel-entiteit waaronder deze hub hangt (doorkijk); nil anders
 	sub         bool            // sub-hub (aanvang/einde) van de vorige hub: zelfde entiteit_id + rel_id
+	// omgekeerd: een relatie terug (`gerelateerde_<padnaam>`, 13-12-2026). kind is dan de
+	// relatie-hub van de bron-entiteit naar deze entiteit; bron is die bron-entiteit. Alleen als
+	// eerste stap: de relatierij wijst met zijn secundaire kolom naar het record.
+	omgekeerd bool
+	bron      *model.TypeMeta
+}
+
+// omgekeerdPrefix: zo heet een relatie terug in GraphQL en in een registerpad (modelpad.VanType).
+const omgekeerdPrefix = "gerelateerde_"
+
+// omgekeerdeRelatie zoekt de relatie van een bron-entiteit (met deze padnaam) naar doel. Precies
+// één: bij twee relaties tussen dezelfde entiteiten is "gerelateerde_<bron>" niet eenduidig.
+func omgekeerdeRelatie(doel model.TypeMeta, bronPadnaam string) (rel, bron model.TypeMeta, err error) {
+	n := 0
+	for _, m := range model.MetaRegistry {
+		if m.Metatype != model.MetatypeRelatie || m.SecondaireEntiteitIDKolom == "" {
+			continue
+		}
+		if !strings.EqualFold(model.DoelTypenaamVanRelatie(m), doel.Typenaam) {
+			continue
+		}
+		b, ok := model.MetaRegistry.GetBovenliggendeEntiteitMeta(m.Typenaam)
+		if !ok {
+			continue
+		}
+		p := b.Padnaam
+		if p == "" {
+			p = b.Veldnaam
+		}
+		if !strings.EqualFold(p, bronPadnaam) {
+			continue
+		}
+		rel, bron = m, b
+		n++
+	}
+	switch n {
+	case 0:
+		return rel, bron, fmt.Errorf("residu: geen relatie van %q naar %s", bronPadnaam, doel.Typenaam)
+	case 1:
+		return rel, bron, nil
+	}
+	return rel, bron, fmt.Errorf("residu: meer relaties van %q naar %s; %s%s is niet eenduidig", bronPadnaam, doel.Typenaam, omgekeerdPrefix, bronPadnaam)
 }
 
 // residuDoel is het opgeloste pad: de keten en het veld aan het eind.
@@ -203,6 +280,23 @@ func (b *filterBouwer) residuDoel(def *filterDef, pad string) (*residuDoel, erro
 	cur := def.meta
 	var stappen []residuStap
 	for i, rol := range tussen {
+		if strings.HasPrefix(strings.ToLower(rol), omgekeerdPrefix) {
+			// Relatie terug: alleen vanaf de entiteit zelf, en niet als laatste stap.
+			if i != 0 {
+				return nil, fmt.Errorf("residu: %s alleen direct onder de entiteit (pad %s)", rol, pad)
+			}
+			if i == len(tussen)-1 {
+				return nil, fmt.Errorf("residu: pad %s eindigt op een relatie terug", pad)
+			}
+			rel, bron, err := omgekeerdeRelatie(cur, rol[len(omgekeerdPrefix):])
+			if err != nil {
+				return nil, err
+			}
+			relKind := &filterKind{hubMeta: rel}
+			stappen = append(stappen, residuStap{kind: relKind, omgekeerd: true, bron: &bron})
+			cur = bron
+			continue
+		}
 		child, ok := zoekKind(cur, rol)
 		if !ok {
 			return nil, fmt.Errorf("residu: %s heeft geen onderdeel %q (pad %s)", cur.Typenaam, rol, pad)
@@ -212,7 +306,7 @@ func (b *filterBouwer) residuDoel(def *filterDef, pad string) (*residuDoel, erro
 			return nil, fmt.Errorf("residu: %s heeft geen filterbare kolommen (pad %s)", child.Doeltype, pad)
 		}
 		stap := residuStap{kind: kind}
-		if i > 0 {
+		if i > 0 && !stappen[len(stappen)-1].omgekeerd {
 			if cur.Metatype == model.MetatypeEntiteit {
 				via := cur
 				stap.viaEntiteit = &via
@@ -254,17 +348,34 @@ func (b *filterBouwer) residuDoel(def *filterDef, pad string) (*residuDoel, erro
 func (b *filterBouwer) open(def *filterDef, d *residuDoel) (sql string, veldAlias string) {
 	var w strings.Builder
 	w.WriteString("EXISTS (SELECT 1 FROM ")
-	var eerste, vorige string
-	var vorigeHub model.TypeMeta
+	var eerste, vorige, vorigeEnt string
+	var vorigeHub, vorigeEntMeta model.TypeMeta
 	laatste := len(d.stappen) - 1
 	for i, s := range d.stappen {
 		hub := s.kind.hubMeta
 		b.aantal++
 		h := fmt.Sprintf("r%d", b.aantal)
 		switch {
+		case i == 0 && s.omgekeerd:
+			// Relatie terug: de relatierij wijst met zijn secundaire kolom naar het record (zie de
+			// WHERE onderaan); de bron-entiteit moet actief zijn.
+			w.WriteString(b.arg(bun.Ident(hub.Tabelnaam)) + " AS " + b.arg(bun.Ident(h)))
+			eerste = h
+			e := fmt.Sprintf("e%d", b.aantal)
+			fmt.Fprintf(&w, " JOIN %s AS %s ON %s = %s AND %s",
+				b.arg(bun.Ident(s.bron.Tabelnaam)), b.arg(bun.Ident(e)),
+				b.kol(e, s.bron.IDKolom), b.kol(h, hub.EntiteitIDKolom),
+				b.actief(e))
+			vorigeEnt, vorigeEntMeta = e, *s.bron
 		case i == 0:
 			w.WriteString(b.arg(bun.Ident(hub.Tabelnaam)) + " AS " + b.arg(bun.Ident(h)))
 			eerste = h
+		case d.stappen[i-1].omgekeerd:
+			// Na een relatie terug: een onderdeel van de bron-entiteit (al gejoind).
+			fmt.Fprintf(&w, " JOIN %s AS %s ON %s = %s AND %s",
+				b.arg(bun.Ident(hub.Tabelnaam)), b.arg(bun.Ident(h)),
+				b.kol(h, hub.EntiteitIDKolom), b.kol(vorigeEnt, vorigeEntMeta.IDKolom),
+				b.actief(h))
 		case s.sub:
 			fmt.Fprintf(&w, " JOIN %s AS %s ON %s = %s AND %s = %s AND %s",
 				b.arg(bun.Ident(hub.Tabelnaam)), b.arg(bun.Ident(h)),
@@ -297,8 +408,12 @@ func (b *filterBouwer) open(def *filterDef, d *residuDoel) (sql string, veldAlia
 		}
 		vorige, vorigeHub = h, hub
 	}
+	koppel := d.stappen[0].kind.hubMeta.EntiteitIDKolom
+	if d.stappen[0].omgekeerd {
+		koppel = d.stappen[0].kind.hubMeta.SecondaireEntiteitIDKolom
+	}
 	fmt.Fprintf(&w, " WHERE %s = %s AND %s",
-		b.kol(eerste, d.stappen[0].kind.hubMeta.EntiteitIDKolom), b.kol(def.alias, def.meta.IDKolom),
+		b.kol(eerste, koppel), b.kol(def.alias, def.meta.IDKolom),
 		b.actief(eerste))
 	return w.String(), veldAlias
 }

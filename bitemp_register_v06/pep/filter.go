@@ -27,7 +27,7 @@ func Prefix(meta model.TypeMeta) string {
 // standaard toestaan, of als het type buiten de reikwijdte van het beleid valt (dan zegt het
 // beleid er niets over). Anders fail-closed.
 func zonderPrefixOpen(b *toegang.Bundel, meta model.TypeMeta) bool {
-	return b.Standaard == "toestaan" || !b.Omvat(meta.Typenaam)
+	return b.ZonderPrefixOpen(meta.Typenaam)
 }
 
 // naarJSON zet structs (zoals de handlers ze teruggeven) om naar generieke JSON-waarden, zodat

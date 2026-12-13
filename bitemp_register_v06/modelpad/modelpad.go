@@ -249,8 +249,13 @@ func reflecteerVelden(meta model.TypeMeta, metAfgeleid bool) []Veldpad {
 						continue
 					}
 					switch strings.ToLower(naam) {
-					case "aanvang", "einde": // materiële tijd leeft als GE (_Aanvang/_Einde), niet als veld
-						continue
+					case "aanvang", "einde":
+						// Materiële tijd leeft als GE (_Aanvang/_Einde), niet als veld. Alleen die
+						// lijst overslaan: een gewoon veld met deze naam (bv. de enum `einde` van
+						// SimulatieRunVerloop, 13-12-2026) is wel een veld.
+						if isMaterieleTijdVeld(f.Type) {
+							continue
+						}
 					}
 					if IsTechnisch(naam) {
 						continue
@@ -710,4 +715,19 @@ func structVeldType(meta model.TypeMeta, naam string) string {
 		}
 	}
 	return ""
+}
+
+// isMaterieleTijdVeld: het veld Aanvang/Einde van een entiteit is een lijst (of struct) van de
+// GE _Aanvang/_Einde; een scalair veld met dezelfde naam is gewone inhoud.
+func isMaterieleTijdVeld(t reflect.Type) bool {
+	for t.Kind() == reflect.Ptr {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Slice, reflect.Array:
+		return true
+	case reflect.Struct:
+		return t.String() != "time.Time"
+	}
+	return false
 }

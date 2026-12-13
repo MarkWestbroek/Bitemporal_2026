@@ -62,6 +62,13 @@ func (b *Bundel) Beslis(v Verzoek, pad string) Besluit {
 // hangt alleen van subject, handeling, pad en peildatum af, en is dus per subjectprofiel te
 // cachen (Subschema).
 func (b *Bundel) beslis(v Verzoek, pad string) (Besluit, []string) {
+	if len(b.delen) > 0 {
+		d := b.deelVoor(pad)
+		if d == nil {
+			return Besluit{Toegestaan: true, Regel: BuitenReikwijdte}, nil
+		}
+		return d.beslis(v, pad)
+	}
 	var afhankelijkVan []string
 	if !b.Omvat(pad) {
 		// Buiten de reikwijdte zegt dit beleid niets: geen regel, geen standaard, ook niet
@@ -471,6 +478,10 @@ func tekst(x any) string {
 // lege of gesnoeide lijst te geven. Voorwaarden tellen als "misschien": daarover beslist
 // pas de evaluatie per record.
 func (b *Bundel) KanIetsZien(s Subject, handeling, prefix string, peilmoment time.Time) bool {
+	if len(b.delen) > 0 {
+		d := b.deelVoor(prefix)
+		return d == nil || d.KanIetsZien(s, handeling, prefix, peilmoment)
+	}
 	if !b.Omvat(prefix) {
 		return true
 	}

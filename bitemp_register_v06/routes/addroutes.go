@@ -133,7 +133,11 @@ func AddRoutes(router *gin.Engine) {
 	// ontstaan uitsluitend via POST /registratie/ (RegistreerCore).
 	router.GET("/registraties", lees, plumbing, handlers.MakeGetEntitiesHandler[model.Registratie]("Registraties"))
 	router.GET("/registraties/:id", lees, plumbing, handlers.MakeGetEntityHandler[model.Registratie]("Registratie"))
+	// PATCH zet alleen de opmerking van een registratie, zonder toets in de engine: bouwer.
 	router.PATCH("/registraties/:id", editor, handlers.PatchRegistratie())
+	// /registratie/: de laagste schrijfrol; de engine toetst per type de rol van zijn domein
+	// (handlers/registration_beheer.go, controleerSchrijfrol).
+	schrijfIngang := middleware.RequireRol(middleware.MinsteSchrijfRol)
 
 	// Wijziging routes (read-only)
 	router.GET("/wijzigingen", lees, plumbing, handlers.MakeGetEntitiesHandler[model.Wijziging]("Wijzigingen"))
@@ -153,7 +157,7 @@ func AddRoutes(router *gin.Engine) {
 
 		Zie voorbeelden in de readme.
 	*/
-	router.POST("/registratie/", editor, handlers.RegistreerMetNieuweAanpak())
+	router.POST("/registratie/", schrijfIngang, handlers.RegistreerMetNieuweAanpak())
 
 	// Bestanden (IdeBestand) — upload, download en preview routes
 	router.POST("/api/bestanden/upload", editor, handlers.MaakUploadBestandHandler())

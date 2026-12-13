@@ -32,6 +32,7 @@ import (
 
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/middleware"
 	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/model"
+	"github.com/MarkWestbroek/Bitemporal_2026/bitemp_register_v06/pep"
 	"github.com/gin-gonic/gin"
 	"github.com/uptrace/bun"
 )
@@ -325,6 +326,7 @@ func MaakStudioProjectToegangOpslaanHandler() gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Toegang opslaan mislukt: " + err.Error()})
 			return
 		}
+		pep.VergeetProjectKenmerken() // de projectlijsten in het toegangsbeleid (pep/projectkenmerken.go)
 		c.Status(http.StatusNoContent)
 	}
 }

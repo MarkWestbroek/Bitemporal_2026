@@ -178,6 +178,9 @@ func main() {
 			fmt.Println("WARN: Admin-seed mislukt:", err)
 		}
 		middleware.ZetGebruikerResolver(gebruikers.Resolver)
+		// Projectrechten als kenmerken van de aanvrager voor het toegangsbeleid
+		// (leesprojecten/schrijfprojecten/beheerprojecten; pep/projectkenmerken.go).
+		pep.ZetProjectKenmerkenResolver(handlers.ProjectKenmerken)
 		middleware.ZetTokenResolver(gebruikers.TokenResolver)
 		// Eenmalig: bestaande gebruikers houden toegang tot bestaande Studio-projecten,
 		// vóór "alles dicht tenzij" (handlers/studio_project_toegang.go).
@@ -440,6 +443,15 @@ func NewRouter() *gin.Engine {
 	router.DELETE("/api/ai/codes/:naam", admin, handlers.MaakAICodeIntrekkenHandler())
 	// AI-invulhulp: een webpagina als tekst ophalen (SSRF-veilig; handlers/ai_lees_url.go). Alleen editors.
 	router.POST("/api/ai/lees-url", editor, handlers.MaakAILeesURLHandler())
+	// Bestanden bij simulaties, eigen bucket (handlers/simulatie_bestanden.go; plan Simulaties
+	// bewaren in het register §3). Uploaden: modelleur en schrijfrecht op een project; lezen: via
+	// een zichtbare run of modeldeel (ingebouwd beleid).
+	router.POST("/api/simulatie/bestanden", middleware.RequireRol(middleware.MinsteSchrijfRol), handlers.MaakSimulatieBestandUploadHandler())
+	router.GET("/api/simulatie/bestanden/:id", handlers.MaakSimulatieBestandDownloadHandler())
+	// Opruimtaak (handlers/simulatie_opruimen.go): periodiek (SIMULATIE_OPRUIMEN) en op verzoek
+	// van een beheerder; ?droog=true geeft alleen het rapport.
+	router.POST("/api/simulatie/opruimen", middleware.RequireRol("admin"), handlers.MaakSimulatieOpruimenHandler())
+	handlers.StartSimulatieOpruimen(context.Background())
 
 	// Openbare indiening van een formulier (aanmeldformulier stap C, handlers/aanmelding_handler.go):
 	// anoniem, maar alleen voor de FormulierDefinities (id of code) in OPENBARE_FORMULIEREN, alleen
@@ -598,7 +610,8 @@ func NewRouter() *gin.Engine {
 		// rol "editor", net als de muterende REST-routes (no-op als AUTH_ENABLED=false).
 		// Tot 22-09-2026 stond het hele endpoint achter RequireAuth: dat sloot anoniem
 		// lezen af en liet een "viewer" wél muteren. Zie docs/AUTH_DEVELOPER_GUIDE.md §3.4.
-		magMuteren := func(c *gin.Context) bool { return middleware.ControleerRol(c, "editor") }
+		// Mutaties: de laagste schrijfrol; de engine toetst per type de rol van zijn domein.
+		magMuteren := func(c *gin.Context) bool { return middleware.ControleerRol(c, middleware.MinsteSchrijfRol) }
 		// Opgeslagen documenten (documentId, zie dynql/opgeslagen_documenten.go): een
 		// publiek document mag anoniem, een intern document vereist een ingelogde gebruiker
 		// (minimaal "viewer"; no-op als AUTH_ENABLED=false).

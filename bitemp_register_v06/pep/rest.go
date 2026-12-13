@@ -91,6 +91,9 @@ func BeoordeelREST(c *gin.Context, b *toegang.Bundel, meta model.TypeMeta, vol b
 	}
 	o.volledig = len(beeld.Onbekend) == 0
 	o.berekenResidu(b, v, beeld, besluiten)
+	if !inhoud || meta.Metatype != model.MetatypeEntiteit {
+		o.residuVoorBestaan(b, v, meta)
+	}
 	c.Set(oordeelGinSleutel, o)
 	return o, nil
 }
@@ -109,7 +112,7 @@ func oordeelUitGin(c *gin.Context) *Oordeel {
 // zoals hij was en blijft het vangnet per record beslissen.
 func PasResiduToe(c *gin.Context, query *bun.SelectQuery, meta model.TypeMeta, peil *time.Time) *bun.SelectQuery {
 	o := oordeelUitGin(c)
-	if o == nil || ResiduNaarSQL == nil || meta.Metatype != model.MetatypeEntiteit {
+	if o == nil || ResiduNaarSQL == nil {
 		return query
 	}
 	f, ok := o.Residu(meta.Typenaam)

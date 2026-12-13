@@ -432,6 +432,13 @@ func vergelijkPartieel(vw Voorwaarde, v Verzoek) deel {
 // enkel, Onvertaalbaar = beslis per record (vangnet). Met een record ingevuld volgens de
 // drieweg van de atomen geeft de formule dezelfde uitkomst als Beslis.
 func (b *Bundel) Residu(v Verzoek, pad string) Formule {
+	if len(b.delen) > 0 {
+		d := b.deelVoor(pad)
+		if d == nil {
+			return Waar
+		}
+		return d.Residu(v, pad)
+	}
 	if !b.Omvat(pad) {
 		return Waar // buiten de reikwijdte: dit beleid filtert niets
 	}

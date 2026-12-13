@@ -26,16 +26,49 @@ const DomeinBeheer = "beheer"
 // voor beheerders; een melder werkt via package meldingen (eigen meldingen, als systeemaanroep).
 const DomeinMeldingen = "meldingen"
 
-// DomeinSimulatie: runs en modeldelen van simulaties (plan 2026-12-12 Simulaties bewaren in het
-// register). Voorlopig alleen voor beheerders (besluit Mark 12-12-2026): runs dragen een
-// project-id en een gebruikersnaam, en de regel "rechten volgen het project" (toegangsbeleid op
-// het domein) is er nog niet. Gaat eruit zodra die regel er is.
-const DomeinSimulatie = "simulatie"
-
 // IsBeheerdomein: domeinen die alleen een beheerder via de generieke routes, /registratie/ en
 // GraphQL mag lezen of wijzigen (en die niet in GraphQL staan).
+//
+// simulatie stond hier van 12-12 tot 13-12-2026 (voorlopig alleen beheerders); sindsdien geldt
+// het ingebouwde beleid "Simulatie volgt het project" (pep/standaardbeleid/): rechten op het
+// project gelden voor zijn runs en modeldelen, lezen en schrijven.
 func IsBeheerdomein(domein string) bool {
-	return domein == DomeinBeheer || domein == DomeinMeldingen || domein == DomeinSimulatie
+	return domein == DomeinBeheer || domein == DomeinMeldingen
+}
+
+// DomeinSimulatie: runs en modeldelen van simulaties (plan 2026-12-12 Simulaties bewaren in het
+// register). Toegang via het ingebouwde beleid "Simulatie volgt het project".
+const DomeinSimulatie = "simulatie"
+
+// MinsteSchrijfRol: de laagste rol waarmee je via de algemene ingangen (/registratie/, PATCH,
+// GraphQL-mutaties) iets mag aanbieden; de engine toetst per type de rol van zijn domein
+// (SchrijfRolVoorDomein).
+const MinsteSchrijfRol = "modelleur"
+
+// SchrijfRolVoorDomein: de rol die nodig is om in dit domein te schrijven. Normaal bouwer
+// (editor); in simulatie modelleur (besluit Mark 13-12-2026): wie in de Studio simuleert, bewaart
+// zijn runs, en het beleid toetst of hij op het project mag schrijven.
+func SchrijfRolVoorDomein(domein string) string {
+	if domein == DomeinSimulatie {
+		return "modelleur"
+	}
+	return "editor"
+}
+
+// MagSchrijvenInDomein: heeft de aanroeper de rol voor dit domein? Zonder auth, als systeem of
+// zonder claims (dan heeft de route al bewaakt): ja.
+func MagSchrijvenInDomein(ctx context.Context, domein string) bool {
+	if !IsAuthEnabled() {
+		return true
+	}
+	if systeem, _ := ctx.Value(systeemSleutel{}).(bool); systeem {
+		return true
+	}
+	claims := ClaimsUitContext(ctx)
+	if claims == nil {
+		return true
+	}
+	return rolToegestaan(claims.Rol, SchrijfRolVoorDomein(domein))
 }
 
 // StandCacheDuur is hoe lang een opgezochte stand wordt hergebruikt.

@@ -72,15 +72,15 @@ func TestMagBeheren(t *testing.T) {
 	}
 }
 
-// TestIsBeheerdomein: beheer, meldingen en (voorlopig, besluit Mark 12-12-2026) simulatie zijn
-// alleen voor beheerders; andere domeinen niet.
+// TestIsBeheerdomein: beheer en meldingen zijn alleen voor beheerders; andere domeinen niet.
+// simulatie valt sinds 13-12-2026 onder het ingebouwde beleid "Simulatie volgt het project".
 func TestIsBeheerdomein(t *testing.T) {
-	for _, d := range []string{"beheer", "meldingen", "simulatie"} {
+	for _, d := range []string{"beheer", "meldingen"} {
 		if !IsBeheerdomein(d) {
 			t.Errorf("%s hoort een beheerdomein te zijn", d)
 		}
 	}
-	for _, d := range []string{"register", "configuratie", "np-loc", ""} {
+	for _, d := range []string{"register", "configuratie", "np-loc", "simulatie", ""} {
 		if IsBeheerdomein(d) {
 			t.Errorf("%s hoort geen beheerdomein te zijn", d)
 		}

@@ -66,6 +66,9 @@ type Bundel struct {
 	// vanzelf een lege cache.
 	subschemas sync.Map
 	aantalSub  atomic.Int64
+	// delen: bij een samengestelde bundel (samengesteld.go) de bundels waarnaar per pad wordt
+	// doorverwezen; leeg bij een gewone bundel.
+	delen []*Bundel
 }
 
 // BeleidMeta draagt naam, geldigheid, grondslag en doel van het beleid.

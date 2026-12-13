@@ -218,7 +218,7 @@ func (dbLader) LaadLijst(ctx context.Context, meta model.TypeMeta, v LijstVraag)
 	// de id-query (sortering.go), zodat de pagina's vol zijn.
 	query = metLeesResidu(ctx, query, meta, moment)
 	var mag func(string) bool
-	if bundel := pep.Actief(); bundel != nil {
+	if bundel := pep.ActiefVoor(meta); bundel != nil {
 		mag = func(pad string) bool { return pep.MagPadCtx(ctx, bundel, pad) }
 	}
 	// Het eenvoudige sorteergeval: eerst de id's van de pagina via een join op de waarde

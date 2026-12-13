@@ -1362,7 +1362,7 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		// Toegangsbeleid op de verzoekzijde (stap E'): 403 vóór de query als niets van deze
 		// route toegestaan is; het residu van voorwaardelijke regels gaat als WHERE mee in de
 		// data- én de telquery (stap C), zodat total_count en has_more kloppen.
-		bundel := pep.Actief()
+		bundel := pep.ActiefVoor(meta)
 		if bundel != nil {
 			if _, err := pep.BeoordeelREST(c, bundel, meta, true); err != nil {
 				pep.WeigerFout(c, err)
@@ -1507,7 +1507,7 @@ func MakeGetFullEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		// Toegangsbeleid op de verzoekzijde (stap E'): 403 vóór de query als niets van deze
 		// route mag; het residu van voorwaardelijke regels als WHERE (stap C), zodat een record
 		// dat er niet aan voldoet 404 geeft en een record dat terugkomt eraan voldoet.
-		bundel := pep.Actief()
+		bundel := pep.ActiefVoor(meta)
 		if bundel != nil {
 			if _, err := pep.BeoordeelREST(c, bundel, meta, true); err != nil {
 				pep.WeigerFout(c, err)
