@@ -57,6 +57,8 @@ Voorgesteld, nog niet besloten:
   - *schakelaar* (13-12): een weerstand die aan of uit staat; per stand een stel matrices, de
     toestanden lopen door over de wissel. Voor veel schakelaars (de matrix van 8 × 16) moet de kern
     bij een wissel opnieuw oplossen; dat is nog niet gemaakt.
+  - *diode en transistor* (13-12): exponentiële bronnen (Shockley; Ebers-Moll), opgelost in de
+    junctiespanningen met de stapbegrenzing van SPICE. Zonder Early-effect en capaciteiten.
 
   Nog te maken: omzetter, drempel.
 - **Uitvoer in de vorm van `mmb-dsp`** (`Init`, `Prepare`, `Tick`; C++ of WASM), zodat de digitale
@@ -77,7 +79,11 @@ Voorgesteld, nog niet besloten:
 - Voor een microcontroller is de kern nog te duur (tientallen tanh per monster); voor een pc of de
   browser niet. Een vast aantal Newton-rondes maakt de rekentijd per monster voorspelbaar: twee
   rondes kosten in de proef 0,6% toonhoogte en 0,05 V niveau bij zelfoscillatie.
-- Eén module is beproefd. Transistorschakelingen (drumstemmen) en schakelaars zijn dat niet.
+- Twee modules zijn beproefd: stem 1 van de VCF8 (ook met schakelaars) en de basdrum van de CR-78
+  (één transistor, één diode; gelijk aan ngspice, ook bij vastlopen). Niet beproefd: transistors
+  die elkaar omklappen (de multivibrator), PNP, ruis.
+- Het model begint met inslingeren in plaats van in het werkpunt. Bij een schakeling die zelf
+  oscilleert verschilt het begin daardoor van ngspice; de eindtoestand niet.
 
 ## Bronnen
 

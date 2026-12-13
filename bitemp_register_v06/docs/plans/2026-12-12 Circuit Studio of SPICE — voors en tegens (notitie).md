@@ -343,6 +343,64 @@ Op 96 kHz is de geoptimaliseerde kern 66 keer sneller dan realtime, op 192 kHz 3
     aan staat); de matrix van 8 × 16 uit de Matrix-kaart niet: daar moet de kern bij een wissel
     opnieuw oplossen in plaats van uit een tabel kiezen.
 
+**Vervolg 13-12: een tweede module, met een transistor.** De basdrum van de Roland CR-78 (een
+twin-T-netwerk rond één NPN-transistor, met een diode in de trigger; netlijst `cr78_bd.cir` uit
+MusicBrain, `spinoffs/drum-cr78`). Zestien knopen, zes toestanden, vier niet-lineaire stromen uit
+drie junctiespanningen.
+
+- *Nieuw in het script.* Diode (`D`) en transistor (`Q`, NPN) worden uitgeschreven als
+  exponentiële bronnen (Shockley; Ebers-Moll). Niet meegenomen: het Early-effect, de
+  junctiecapaciteiten en doorslag.
+- *Een andere Newton.* De oplosser van stem 1 (in de stromen) ontspoort op exponenten. De variant
+  `spanning` lost op in de junctiespanningen en begrenst de stap zoals SPICE doet (`pnjlim`).
+  Daarmee: geen enkel monster niet geconvergeerd.
+- *Fabrieksstand (VR58 = 250 Ω, de drum sterft uit).* Verschil met ngspice: −52 dB op 48 kHz,
+  −68 dB op 96 kHz, −74 dB op 192 kHz. Toon 62,96 Hz en uitsterven na 124 ms in beide. Het
+  resterende verschil op 48 kHz komt van de triggerflank (20 µs, korter dan een monster).
+- *Zelfoscillatie (VR58 = 100 Ω en 1 Ω: de transistor loopt vast en spert).* De eindtoestand is
+  gelijk aan ngspice: 66,71 Hz en 0,519 V effectief bij 100 Ω, 67,30 Hz bij 1 Ω, met dezelfde
+  toppen. Het begin verschilt: ngspice start in het werkpunt en groeit na de trigger, het model
+  slingert in en oscilleert dan al. Het model heeft dus een werkpuntberekening nodig.
+- *Rekentijd op 48 kHz:* ongeveer 250 keer realtime in de fabrieksstand (gemiddeld 1,8 rondes),
+  150 keer bij zelfoscillatie (3,4 rondes). ngspice op dezelfde stap: 6,7 keer realtime.
+- *Vast aantal rondes (fabrieksstand):* drie rondes geven −101 dB tegenover vrij, twee −38 dB.
+- *Wat de vereenvoudiging kost.* ngspice met het volledige transistormodel uit de netlijst (Early,
+  capaciteiten) tegenover het kale model: −30 dB in de tijd, toon 63,12 tegen 62,96 Hz (0,25%).
+  Dat is groter dan de fout van de methode; het Early-effect is als uitdrukking toe te voegen.
+- *Gevonden in de bron:* in `cr78_bd.cir` heten de trimmers `VR57` en `VR58`. SPICE leest een naam
+  met een V als spanningsbron (5000 V en 250 V). In de proef heten ze `RVR57` en `RVR58`.
+
+Niet beproefd: twee transistors die elkaar omklappen (de multivibrator), PNP, en een ruisbron.
+
+**Vervolg 13-12: de kern als WASM in de browser** (stap 1 van het plan
+[Live simulatie](<2026-12-13 Live simulatie van een schakeling — bespelen in realtime (plan).md>)).
+De kern van stem 1, met clang naar kale WASM (7 kB, zonder C-bibliotheek), in Chromium 147 zonder
+venster op dezelfde pc. Uitvoer per blok van 128 monsters op 48 kHz; bij 4× overbemonsteren rekent
+de kern op 192 kHz en brengt een filter van 64 punten het terug.
+
+| Variant | Keer realtime (Web Worker) | Rekentijd per blok: mediaan / 99% / grootste | Deel van het blok |
+|---|---|---|---|
+| 1×, tanh in de kern | 93 | 25 / 50 / 310 µs | 1% |
+| 1×, tanh uit JavaScript | 60 | 40 / 100 / 550 µs | 1,5% |
+| 4×, tanh in de kern | 27 | 95 / 175 / 480 µs | 3,6% |
+| 4×, tanh uit JavaScript | 18 | 140 / 255 / 695 µs | 5% |
+
+Een blok duurt 2667 µs. Native was het 120 (1×) en 35 (4×, zonder filter) keer realtime.
+
+- *Gelijk aan de native kern:* −148 dB met de tanh van JavaScript; −101 dB met de eigen tanh
+  (een Padé-benadering, dezelfde als in §5).
+- *In een AudioWorklet* draaiden alle varianten zes seconden mee met de klok (2250 blokken,
+  audiotijd gelijk aan kloktijd), zonder niet-geconvergeerde monsters. In zeven van de acht runs
+  geen overgeslagen blok, in één run één; de oorzaak is niet uitgezocht.
+- *De tanh telt zwaar:* een aanroep van WASM naar `Math.tanh` kost meer dan de benadering in de
+  kern. De exponent wordt één keer per monster gerekend en maakt weinig uit.
+- *Niet gemeten:* de rekentijd per blok binnen de AudioWorklet zelf (daar is alleen een klok per
+  milliseconde); een echte geluidskaart en haar vertraging (Chromium zonder venster heeft er geen);
+  een pagina die tegelijk tekent; een laptop, tablet of telefoon; de variant met vast twee rondes
+  (alleen op snelheid, niet op uitkomst).
+
+Voor één stem is er dus ruim marge, ook met 4× overbemonsteren.
+
 **Conclusie van de proef:** voor deze soort schakeling (opamps, OTA-cellen, RC) is de
 vereenvoudiging een klein, deterministisch programma, en de uitkomst is zo goed als ngspice op
 dezelfde stap. De moeite zit niet in de afleiding maar in de onderdeelmodellen en in de regels per
