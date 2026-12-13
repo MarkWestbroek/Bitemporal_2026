@@ -38,3 +38,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   `patchElementen`, `patchDiagrammen`, `nieuweMap`, `plaatsPerMap`). Bedoeld om in de simulatie
   te bedienen (schakelaar omzetten, potmeter verdraaien). Het project telt nu negentien
   diagrammen.
+- **13-12-2026 — leds in vier kleuren.** Het voorbeeld *Leds in vier kleuren* (id `led-kleuren`)
+  is op dezelfde manier toegevoegd onder *1 Basisschakelingen*: 46 elementen en één diagram.
+  Vier leds (rood, geel, groen, blauw) met elk 330 Ω aan 5 V; het laat het ledmodel per kleur
+  zien (Schakeling 1.31.0): de stroom loopt van 9,7 mA (rood) tot 6,2 mA (blauw). Het project
+  telt nu twintig diagrammen. De beschrijving van het dimmer-voorbeeld is in de code aangepast
+  (9 mA in plaats van 13 mA); op de server staat daar nog de oude tekst.

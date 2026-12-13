@@ -8,6 +8,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Voorbeeld: leds in vier kleuren** (13-12, Mark). Een rode, gele, groene en blauwe led met elk
+  dezelfde weerstand aan 5 V: in de simulatie zie je per kleur een andere spanning en stroom.
 - **Leds en transistors rekenen echter** (13-12, Mark; Schakeling 1.31.0). Een led zonder eigen
   model krijgt in de simulatie de doorlaatspanning van zijn kleur (1,8 V rood tot 3,0 V blauw
   en wit) in plaats van de 0,7 V van een gewone diode, dus de ledstroom klopt. De
