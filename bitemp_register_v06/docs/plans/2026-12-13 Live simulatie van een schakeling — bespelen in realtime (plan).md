@@ -450,8 +450,11 @@ Live* in de zijbalk. Nauwkeurig blijft de standaard.
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
+  **Ja (Mark 13-12):** "realtime is wel een doel, nu blijkt dat het best goed kan".
 - Mag CC-SPICE stap 1 (meten) doen? Zonder dat getal is de rest een gok.
   **Ja (Mark 13-12), en gedaan:** het kan, zie §8.3.
 - Bouwt CC-SPICE de afleiding in JavaScript (hun advies), en SIMSCH alles eromheen?
 - Is audio uit de Studio het doel, of vooral het bespelen met leds en meters, met audio als extra?
+  **Geluid is belangrijk (Mark 13-12)**, gezien de link met MusicBrain. Stap 4 (geluid uit de
+  Studio) is daarmee de volgende.
 - ADR-0019 aanvaarden, en de ongecommitte versie in de basismap laten vastleggen?

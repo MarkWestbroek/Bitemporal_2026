@@ -323,7 +323,8 @@ nodig is: zie de notitie
 - Omnium compileert geen code van anderen en voert geen repo-code uit buiten de WASM-sandbox van
   de browser (in lijn met de repo modeller: lezen ja, uitvoeren nee; de WASM-uitvoering is een
   bewuste keuze, met de versie als bewijs van wat er draait).
-- Realtime spelen is geen doel.
+- ~~Realtime spelen is geen doel.~~ **Bijgesteld (Mark 13-12):** realtime is voor een schakeling
+  wel een doel, nu blijkt dat het kan; zie het plan *Live simulatie van een schakeling*.
 
 ## 6. Use cases en scenario's als kapstok
 
