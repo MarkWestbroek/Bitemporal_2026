@@ -3,6 +3,12 @@
  * "Simulatie van software en hardware" §5.9, Mark 13-12): het schema wordt in de tijd doorgerekend
  * en je ziet de uitkomst op het schema zelf. Een led licht op naar de stroom erdoor.
  *
+ * Hoe een onderdeel getoond of bediend wordt kiest de simulatie, niet het schema (notitie
+ * "Simulatieweergaven", Mark 13-12): een weergave uit de bibliotheek `studio/simulatie-weergaven/`
+ * (overgenomen uit de MusicBrain-editor) staat over het symbool heen. De standaard volgt het
+ * elementtype (potmeter → knop, schakelaar → tuimelschakelaar, meter → digitaal); in de inspector
+ * kies je per onderdeel of meter een andere (de opstelling, voorlopig alleen in deze store).
+ *
  *   Sidebar    welk schema, hoe lang, de bediening (schakelaars en potmeters), de voedingen
  *   (ook)      een schakelaar zet je om door erop te klikken in het schema; klik op een draad,
  *              pootje of net en er staat een meter (probe) met de spanning op die plek
@@ -15,6 +21,7 @@
  * tekening (dezelfde tekenaar als de documenten); per tijdstap verandert alleen de laag eroverheen.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { getProfieltype } from "../profieltypeRegistry";
@@ -22,6 +29,8 @@ import { tekenDiagram } from "../gedeeldeBeelden.js";
 import { spiceBereik } from "../../diagramprofielen/schakeling/spice.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
+import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
+import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
 import { BewaarRun } from "./simulatieSchakelingBewaren.jsx";
 
@@ -34,8 +43,17 @@ const veld = { fontSize: 12, padding: "2px 4px", border: "1px solid var(--s-bord
 const zacht = { fontSize: 12, color: "var(--s-fg-muted, #64748b)" };
 
 /** De kleur van een led uit zijn waarde (rood, groen, …); anders warm geel. */
-const LEDKLEUR = [[/rood|red/i, "#ef4444"], [/groen|green/i, "#22c55e"], [/geel|yellow|amber/i, "#facc15"], [/blauw|blue/i, "#3b82f6"], [/wit|white/i, "#f8fafc"], [/oranje|orange/i, "#fb923c"]];
-const kleurVan = (waarde) => LEDKLEUR.find(([re]) => re.test(String(waarde || "")))?.[1] || "#fbbf24";
+const kleurVan = ledKleurUitWaarde;
+/**
+ * Hoe groot een weergave op het schema staat: de glyphs tekenen in millimeters van een paneel, het
+ * schema in eenheden waarin een onderdeel 60 breed is.
+ */
+const WEERGAVE_SCHAAL = 3;
+/** Welke weergaven er te kiezen zijn per soort bedienbaar onderdeel (de eerste is de standaard). */
+const KEUZES = {
+  potmeter: [{ soort: "knob", naam: "draaiknop" }, { soort: "slider", naam: "schuif", richting: "h", lengte: 16 }],
+  schakelaar: [{ soort: "toggle", naam: "tuimelschakelaar" }],
+};
 
 const SNELHEDEN = [0.25, 0.5, 1, 2];
 /** De kleuren van de meters, in de volgorde waarin je ze prikt. */
@@ -72,9 +90,18 @@ export const useSchakelingRun = create(() => ({
   /** Op welke knoop elk pootje, net en elke draad zit (uit de netlijst). */
   /** @type {Record<string, string>} */
   knoopVan: {},
-  /** De meters: waar je geprikt hebt (id van draad, pootje of net), op welke knoop, in welke kleur. */
-  /** @type {{plek: string, knoop: string, kleur: string}[]} */
+  /**
+   * De meters: waar je geprikt hebt (id van draad, pootje of net), op welke knoop, in welke kleur
+   * en stijl (digitaal of analoog).
+   */
+  /** @type {{plek: string, knoop: string, kleur: string, stijl?: "digitaal" | "analoog"}[]} */
   meters: [],
+  /**
+   * De opstelling: welke weergave een onderdeel krijgt als het niet de standaard is (notitie
+   * "Simulatieweergaven" §6). Voorlopig alleen hier; bewaren en exporteren volgen.
+   */
+  /** @type {{koppelingen: {onderdeel: string, weergave: Record<string, any>}[]}} */
+  opstelling: { koppelingen: [] },
   /** Hoe de gebruiker een potmeter of schakelaar heeft gezet (element-id → stand). */
   /** @type {Record<string, {pos?: number, dicht?: boolean}>} */
   stand: {},
@@ -147,6 +174,26 @@ export function prik(plek) {
   if (s.meters.some((m) => m.knoop === knoop)) return zet({ meters: s.meters.filter((m) => m.knoop !== knoop) });
   const kleur = METERKLEUR.find((k) => !s.meters.some((m) => m.kleur === k)) || METERKLEUR[s.meters.length % METERKLEUR.length];
   zet({ meters: [...s.meters, { plek, knoop, kleur }] });
+}
+
+/**
+ * Geef een onderdeel een andere weergave (of, met null, weer de standaard).
+ * @param {string} onderdeel
+ * @param {Record<string, any> | null} weergave
+ */
+export function zetWeergave(onderdeel, weergave) {
+  const { opstelling } = useSchakelingRun.getState();
+  const rest = opstelling.koppelingen.filter((k) => k.onderdeel !== onderdeel);
+  zet({ opstelling: { ...opstelling, koppelingen: weergave ? [...rest, { onderdeel, weergave }] : rest } });
+}
+
+/**
+ * Een meter digitaal of analoog.
+ * @param {string} knoop
+ * @param {"digitaal" | "analoog"} stijl
+ */
+export function zetMeterStijl(knoop, stijl) {
+  zet({ meters: useSchakelingRun.getState().meters.map((m) => (m.knoop === knoop ? { ...m, stijl } : m)) });
 }
 
 /** Het afspelen: de tijd loopt mee met de klok, en begint aan het eind opnieuw. */
@@ -226,7 +273,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opname: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -293,7 +340,22 @@ export function Sidebar() {
   );
 }
 
-/** Het schema met de laag eroverheen: een gloed op elk zichtbaar onderdeel, naar zijn sterkte. */
+/**
+ * Van de ruimte van een element in het schema naar die van de <svg> zelf: de laag met weergaven
+ * hangt in de wortel, zodat een gedraaid of gespiegeld onderdeel geen gedraaide knop geeft.
+ * @param {SVGSVGElement} wortel
+ * @param {SVGGraphicsElement} el
+ * @param {number} x
+ * @param {number} y
+ */
+function naarWortel(wortel, el, x, y) {
+  const w = wortel.getScreenCTM?.(), e = el.getScreenCTM?.();
+  if (!w || !e) return [x, y];
+  const m = w.inverse().multiply(e);
+  return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+}
+
+/** Het schema met de laag eroverheen: een gloed op elke led, en de weergaven over hun onderdeel. */
 function SchemaMetLicht({ diagramId }) {
   const { elements, diagrams } = useSchakeling();
   const doos = useRef(null);
@@ -305,6 +367,10 @@ function SchemaMetLicht({ diagramId }) {
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   const knoopVan = useSchakelingRun((s) => s.knoopVan);
   const meters = useSchakelingRun((s) => s.meters);
+  const opstelling = useSchakelingRun((s) => s.opstelling);
+  // De laag waarin React de weergaven tekent (een portal in de <svg>), en waar elke weergave staat.
+  const [laag, setLaag] = useState(/** @type {SVGGElement|null} */ (null));
+  const [plekken, setPlekken] = useState(/** @type {any[]} */ ([]));
   // De laag: één keer per tekening of run opbouwen…
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
@@ -318,6 +384,7 @@ function SchemaMetLicht({ diagramId }) {
     }
     wortel.style.maxWidth = "100%";
     wortel.style.height = "auto";
+    // Een led is de weergave die op het symbool zelf werkt: het symbool kleurt mee.
     for (const z of zichtbaar) {
       const g = groepVan(wortel, z.id);
       if (!g) continue;
@@ -335,18 +402,6 @@ function SchemaMetLicht({ diagramId }) {
       c.style.filter = "blur(3px)";
       c.style.opacity = "0";
       g.insertBefore(c, g.firstChild);
-    }
-    // Een schakelaar zet je om door erop te klikken.
-    for (const s of bedienbaar) {
-      if (s.soort !== "schakelaar") continue;
-      const g = groepVan(wortel, s.id);
-      if (!g) continue;
-      const b = omvangVan(g);
-      const vlak = maakTeken("rect", { "data-bedien": s.id, x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8, rx: 4, fill: s.dicht ? "rgba(34, 197, 94, 0.18)" : "rgba(148, 163, 184, 0.12)", stroke: s.dicht ? "#22c55e" : "#94a3b8", "stroke-width": 1, "stroke-dasharray": s.dicht ? "" : "3 2" });
-      vlak.style.cursor = "pointer";
-      vlak.appendChild(maakTeken("title", {}, `${s.naam}: ${s.dicht ? "dicht" : "open"} (klik om om te zetten)`));
-      vlak.addEventListener("click", () => bedien(s.id, { dicht: !s.dicht }));
-      g.appendChild(vlak);
     }
     // Meten: elke draad, elk pootje en elk net is een plek om op te prikken.
     for (const lijn of wortel.querySelectorAll("path.dc-lijn[data-connector-id]")) {
@@ -368,30 +423,41 @@ function SchemaMetLicht({ diagramId }) {
       raak.addEventListener("click", () => prik(id));
       g.appendChild(raak);
     }
-    // De meters zelf: een stip op de plek en de spanning ernaast (de waarde volgt per tijdstap).
-    for (const m of meters) {
-      const lijn = wortel.querySelector(`path.dc-lijn[data-connector-id="${CSS.escape(m.plek)}"]`);
-      const g = lijn ? null : groepVan(wortel, m.plek);
-      let ouder, x, y;
-      if (lijn) {
-        const p = /** @type {SVGPathElement} */ (lijn).getPointAtLength(/** @type {SVGPathElement} */ (lijn).getTotalLength() / 2);
-        ouder = lijn.parentNode;
-        x = p.x;
-        y = p.y;
-      } else if (g) {
-        const b = omvangVan(g);
-        ouder = g;
-        x = b.x + b.width / 2;
-        y = b.y + b.height / 2;
-      } else continue;
-      const groep = maakTeken("g", { "data-meter": m.knoop, "pointer-events": "none" });
-      groep.appendChild(maakTeken("circle", { cx: x, cy: y, r: 4, fill: m.kleur, stroke: "#fff", "stroke-width": 1 }));
-      const tekst = maakTeken("text", { x: x + 7, y: y - 6, "font-size": 11, "font-weight": 700, fill: m.kleur, stroke: "var(--s-bg, #fff)", "stroke-width": 3, "paint-order": "stroke" }, "");
-      tekst.classList.add("sim-meterwaarde");
-      groep.appendChild(tekst);
-      ouder?.appendChild(groep);
+    // De laag met weergaven, bovenop alles (geen `sim-teken`: wisTekens laat haar staan).
+    let l = /** @type {SVGGElement|null} */ (wortel.querySelector(":scope > g.sim-weergaven"));
+    if (!l) {
+      l = /** @type {SVGGElement} */ (document.createElementNS("http://www.w3.org/2000/svg", "g"));
+      l.setAttribute("class", "sim-weergaven");
+      // Na een klik op een weergave krijgt de laag de focus; zonder dit tekent Chrome er een rand om.
+      l.style.outline = "none";
+      wortel.appendChild(l);
     }
-  }, [svg, zichtbaar, bedienbaar, knoopVan, meters, elements]);
+    // Waar elke weergave staat: midden op het onderdeel, of naast het punt waarop een meter prikt.
+    const lijst = [];
+    for (const b of bedienbaar) {
+      const g = groepVan(wortel, b.id);
+      const weergave = elements[b.id] ? weergaveVoor({ ...elements[b.id], id: b.id }, opstelling) : null;
+      if (!g || !weergave) continue;
+      const o = omvangVan(g);
+      const [x, y] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
+      lijst.push({ sleutel: b.id, wat: "bedien", id: b.id, x, y, weergave: { ...weergave, label: "", maat: weergave.maat ?? "small" } });
+    }
+    for (const m of meters) {
+      const lijn = /** @type {SVGPathElement|null} */ (wortel.querySelector(`path.dc-lijn[data-connector-id="${CSS.escape(m.plek)}"]`));
+      const g = lijn ? null : groepVan(wortel, m.plek);
+      let x, y;
+      if (lijn) {
+        const p = lijn.getPointAtLength(lijn.getTotalLength() / 2);
+        [x, y] = naarWortel(wortel, lijn, p.x, p.y);
+      } else if (g) {
+        const o = omvangVan(g);
+        [x, y] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
+      } else continue;
+      lijst.push({ sleutel: `meter:${m.knoop}`, wat: "meter", knoop: m.knoop, x, y, weergave: { ...standaardMeter(), stijl: m.stijl ?? "digitaal", kleur: m.kleur } });
+    }
+    setLaag(l);
+    setPlekken(lijst);
+  }, [svg, zichtbaar, bedienbaar, knoopVan, meters, opstelling, elements]);
   // …en per tijdstap alleen de sterkte bijwerken.
   useLayoutEffect(() => {
     const wortel = doos.current?.querySelector("svg");
@@ -407,16 +473,55 @@ function SchemaMetLicht({ diagramId }) {
       const w = sterkte[vlak.getAttribute("data-sim-vul") || ""]?.[i] ?? 0;
       /** @type {SVGElement} */ (vlak).style.fillOpacity = String(0.18 + 0.82 * w);
     }
-    // De meters: de spanning op dit tijdstip.
-    for (const g of wortel.querySelectorAll("[data-meter]")) {
-      const v = uitkomst ? spanningVan(uitkomst, g.getAttribute("data-meter") || "")?.[i] : null;
-      const tekst = g.querySelector(".sim-meterwaarde");
-      if (tekst) tekst.textContent = v == null ? "– V" : `${v.toFixed(2)} V`;
-      g.setAttribute("data-volt", v == null ? "" : v.toFixed(3));
-    }
-  }, [svg, zichtbaar, bedienbaar, knoopVan, meters, sterkte, uitkomst, t]);
+  }, [svg, zichtbaar, sterkte, uitkomst, t]);
   if (!svg) return <p style={{ ...zacht, padding: 16 }}>Kies een schema in de zijbalk.</p>;
-  return <div ref={doos} data-testid="simulatie-schakeling-schema" style={{ padding: 16, overflow: "auto", flex: 1 }} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return (
+    <>
+      <div ref={doos} data-testid="simulatie-schakeling-schema" style={{ padding: 16, overflow: "auto", flex: 1 }} dangerouslySetInnerHTML={{ __html: svg }} />
+      {laag && laag.isConnected && createPortal(<SchemaWeergaven plekken={plekken} />, laag)}
+    </>
+  );
+}
+
+/**
+ * De weergaven over het schema (in de laag `g.sim-weergaven`): een knop of schakelaar die je
+ * bedient, een meter die de spanning op dit tijdstip toont.
+ */
+function SchemaWeergaven({ plekken }) {
+  const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
+  const uitkomst = useSchakelingRun((s) => s.uitkomst);
+  const t = useSchakelingRun((s) => s.t);
+  const i = uitkomst ? indexOpTijd(uitkomst.tijd, t) : 0;
+  // De schaal van een analoge meter: rond alles wat hij in deze run te zien krijgt.
+  const schalen = useMemo(() => {
+    /** @type {Record<string, {min: number, max: number}>} */
+    const uit = {};
+    for (const p of plekken) if (p.wat === "meter") uit[p.knoop] = meterSchaal((uitkomst && spanningVan(uitkomst, p.knoop)) || []);
+    return uit;
+  }, [plekken, uitkomst]);
+  const K = WEERGAVE_SCHAAL;
+  return plekken.map((p) => {
+    if (p.wat === "bedien") {
+      const b = bedienbaar.find((x) => x.id === p.id);
+      if (!b) return null;
+      const potmeter = b.soort === "potmeter";
+      const titel = potmeter ? `${b.naam}: ${Math.round((b.pos ?? 0.5) * 100)}% (slepen of het wieltje)` : `${b.naam}: ${b.dicht ? "dicht" : "open"} (klik om om te zetten)`;
+      return (
+        <g key={p.sleutel} data-bedien={p.id} transform={`translate(${p.x} ${p.y}) scale(${K})`}>
+          <title>{titel}</title>
+          <Weergave weergave={p.weergave} x={0} y={0} waarde={potmeter ? b.pos ?? 0.5 : !!b.dicht} opWijzig={(v) => bedien(b.id, potmeter ? { pos: Number(v) } : { dicht: !!v })} tekstKleur="var(--s-fg, #1f2937)" />
+        </g>
+      );
+    }
+    const v = uitkomst ? spanningVan(uitkomst, p.knoop)?.[i] : null;
+    const weergave = p.weergave.stijl === "analoog" ? { ...p.weergave, ...schalen[p.knoop] } : p.weergave;
+    return (
+      <g key={p.sleutel} data-meter={p.knoop} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${K})`} pointerEvents="none">
+        <circle cx={0} cy={0} r={4 / K} fill={p.weergave.kleur} stroke="#fff" strokeWidth={1 / K} />
+        <MeterGlyph weergave={weergave} x={2.2} y={p.weergave.stijl === "analoog" ? -6.5 : -2.6} waarde={v ?? null} links tekstKleur="var(--s-fg, #1f2937)" />
+      </g>
+    );
+  });
 }
 
 /** Afspelen, de schuif en de klok: het enige deel van het hoofdvlak dat met de tijd meeloopt. */
@@ -520,6 +625,45 @@ export function Main() {
   );
 }
 
+/** Per bedienbaar onderdeel met meer dan één mogelijke weergave: welke het op het schema krijgt. */
+function WeergaveKeuze() {
+  const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
+  const opstelling = useSchakelingRun((s) => s.opstelling);
+  const metKeuze = bedienbaar.filter((b) => (KEUZES[b.soort] || []).length > 1);
+  if (!metKeuze.length) return null;
+  return (
+    <div data-testid="simulatie-schakeling-weergaven">
+      <p style={kop}>Weergave</p>
+      {metKeuze.map((b) => {
+        const keuzes = KEUZES[b.soort];
+        const gekozen = opstelling.koppelingen.find((k) => k.onderdeel === b.id)?.weergave?.soort ?? keuzes[0].soort;
+        return (
+          <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+            <span style={{ flex: 1 }}>{b.naam}</span>
+            <select
+              data-testid={`simulatie-weergave-${b.naam}`}
+              style={veld}
+              value={gekozen}
+              onChange={(e) => {
+                const k = keuzes.find((x) => x.soort === e.target.value);
+                if (!k || k === keuzes[0]) return zetWeergave(b.id, null);
+                const { naam: _naam, ...weergave } = k;
+                zetWeergave(b.id, weergave);
+              }}
+            >
+              {keuzes.map((k) => (
+                <option key={k.soort} value={k.soort}>
+                  {k.naam}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Inspector() {
   const run = useSchakelingRun();
   const { elements } = useSchakeling();
@@ -542,6 +686,7 @@ export function Inspector() {
           })}
         </div>
       )}
+      <WeergaveKeuze />
       <div data-testid="simulatie-schakeling-meters">
         <p style={kop}>Meters</p>
         {run.meters.length ? (
@@ -550,6 +695,10 @@ export function Inspector() {
               <span style={{ width: 10, height: 10, borderRadius: 5, background: m.kleur }} />
               <span style={{ flex: 1 }}>{m.knoop === "0" ? "aarde" : m.knoop}</span>
               <span>{(spanningVan(run.uitkomst, m.knoop)?.[i] ?? 0).toFixed(2)} V</span>
+              <select data-testid={`simulatie-meterstijl-${m.knoop}`} title="Hoe de meter op het schema staat" style={{ ...veld, padding: "0 2px" }} value={m.stijl ?? "digitaal"} onChange={(e) => zetMeterStijl(m.knoop, /** @type {any} */ (e.target.value))}>
+                <option value="digitaal">digitaal</option>
+                <option value="analoog">analoog</option>
+              </select>
               <button type="button" title="Meter weghalen" onClick={() => prik(m.plek)} style={{ border: "none", background: "none", cursor: "pointer", color: "var(--s-fg-muted, #64748b)", padding: 0 }}>
                 ×
               </button>

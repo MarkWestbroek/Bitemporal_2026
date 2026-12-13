@@ -281,6 +281,8 @@ Voorstel, in drie lagen:
    punt toont, op het schema en als lijn in de tijd. **Gebouwd in 1.29.0** (13-12), nog als
    schermwerk; een stroommeter en het declaratieve deel (laag 1) volgen.
 
+**Bijgesteld (Mark 13-12): laag 1 andersom.** Een onderdeel blijft abstract; de simulatie kiest de vorm uit een eigen bibliotheek van simulatieweergaven (de bedienelementen van de MusicBrain-editor, overgenomen), op het onderdeel of op een paneel ernaast. Alleen een concreet onderdeel uit de bibliotheek brengt zijn eigen weergave mee. Het M3 blijft ongemoeid. Zie de notitie [Simulatieweergaven](<2026-12-13 Simulatieweergaven — onderdelen tonen en bedienen in de simulatie (notitie).md>).
+
 MODULES (de sessie van de MusicBrain-panelen) raadt aan het kanaal van de motor terug naar de
 weergave meteen in het contract op te nemen (id, eenheid, bereik, hoe vaak); in hun editor
 ontbreekt dat nog.
