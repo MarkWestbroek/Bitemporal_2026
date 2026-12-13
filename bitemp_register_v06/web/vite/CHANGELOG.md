@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Live rekenen in de simulatie van een schakeling** (13-12, Mark). Onder *Rekenen* kies je
+  *Nauwkeurig (ngspice)* of *Live (toestandsmodel)*. Live rekent per monster met de klok mee
+  (rond 48 kHz, in de pagina): de run staat er meteen, en een schakelaar of potmeter werkt op het
+  moment van bedienen. Het is minder nauwkeurig rond een flank; de statusregel telt de monsters
+  zonder oplossing. Een schema buiten de woordenschat van het toestandsmodel (spoel, FET) geeft
+  een melding met het onderdeel. Live kijkt niet vooruit (*Toon wat komt* vervalt daar), en wie
+  terugspoelt en dan bedient, springt naar het heden.
 - **De simulatie van een schakeling loopt door** (13-12, Mark). De tijd houdt niet meer op aan het
   eind van de run: tijdens het afspelen rekent de simulator in korte stukken bij (een kwart van
   het venster, tussen 0,1 en 1 s) en de grafiek schuift mee. Bedienen stopt het afspelen niet
