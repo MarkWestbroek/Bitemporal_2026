@@ -1359,6 +1359,18 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 			query = applyFormeleTijdFilterVoorModel(query, meta.Typenaam, *peiltijdstip)
 		}
 
+		// Toegangsbeleid op de verzoekzijde (stap E'): 403 vóór de query als niets van deze
+		// route toegestaan is; het residu van voorwaardelijke regels gaat als WHERE mee in de
+		// data- én de telquery (stap C), zodat total_count en has_more kloppen.
+		bundel := pep.ActiefVoor(meta)
+		if bundel != nil {
+			if _, err := pep.BeoordeelREST(c, bundel, meta, true); err != nil {
+				pep.WeigerFout(c, err)
+				return
+			}
+			query = pep.PasResiduToe(c, query, meta, peiltijdstip)
+		}
+
 		query = addOnderliggendeRelations(query, meta, peiltijdstip)
 
 		// Vaste volgorde op id (18-11-2026): zonder ORDER BY is paginering niet stabiel.
@@ -1402,6 +1414,10 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		if peiltijdstip != nil {
 			telQuery = applyFormeleTijdFilterVoorModel(telQuery, meta.Typenaam, *peiltijdstip)
 		}
+		// Toegangsbeleid: hetzelfde residu als op de lijst, zodat de telling klopt.
+		if bundel != nil {
+			telQuery = pep.PasResiduToe(c, telQuery, meta, peiltijdstip)
+		}
 		total, err := telQuery.Count(c.Request.Context())
 		if err != nil {
 			interneFout(c, "kon aantal "+meta.Typenaam+" niet bepalen", err)
@@ -1421,8 +1437,9 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		// Verrijk relatie-items met weergavenamen van doelentiteiten
 		responseEntities, _ = verrijkResponseMetWeergavenamen(c, responseEntities, meta)
 
-		// Toegangsbeleid (fase 1b): per record snoeien tot wat het subject mag bekijken.
-		if bundel := pep.Actief(); bundel != nil {
+		// Toegangsbeleid: per record snoeien tot wat het subject mag bekijken. Na een dekkend
+		// residu als WHERE beslist dit niet meer per record over de voorwaardelijke paden.
+		if bundel != nil {
 			gefilterd, magType, err := pep.FilterLijst(c, bundel, meta, responseEntities)
 			if err != nil {
 				interneFout(c, "kon antwoord niet filteren op toegangsbeleid", err)
@@ -1432,7 +1449,7 @@ func MakeGetFullEntitiesByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 				pep.Weiger(c)
 				return
 			}
-			// total_count/has_more tellen vóór het filteren (bekende beperking, fase 1b).
+			// total_count/has_more tellen vóór het snoeien; met een residu als WHERE kloppen ze.
 			responseEntities = gefilterd
 		}
 
@@ -1487,6 +1504,18 @@ func MakeGetFullEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 			query = applyFormeleTijdFilterVoorModel(query, meta.Typenaam, *peiltijdstip)
 		}
 
+		// Toegangsbeleid op de verzoekzijde (stap E'): 403 vóór de query als niets van deze
+		// route mag; het residu van voorwaardelijke regels als WHERE (stap C), zodat een record
+		// dat er niet aan voldoet 404 geeft en een record dat terugkomt eraan voldoet.
+		bundel := pep.ActiefVoor(meta)
+		if bundel != nil {
+			if _, err := pep.BeoordeelREST(c, bundel, meta, true); err != nil {
+				pep.WeigerFout(c, err)
+				return
+			}
+			query = pep.PasResiduToe(c, query, meta, peiltijdstip)
+		}
+
 		query = addOnderliggendeRelations(query, meta, peiltijdstip)
 
 		err = query.
@@ -1534,8 +1563,8 @@ func MakeGetFullEntityByMetaHandler(meta model.TypeMeta) gin.HandlerFunc {
 		// Verrijk relatie-items met weergavenamen van doelentiteiten
 		responseEntity, _ = verrijkResponseMetWeergavenamen(c, responseEntity, meta)
 
-		// Toegangsbeleid (fase 1b).
-		if bundel := pep.Actief(); bundel != nil {
+		// Toegangsbeleid: per record snoeien (na een dekkend residu zonder beslissing per veld).
+		if bundel != nil {
 			uit, magType, zichtbaar, err := pep.FilterEen(c, bundel, meta, responseEntity)
 			if err != nil {
 				interneFout(c, "kon antwoord niet filteren op toegangsbeleid", err)

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -156,4 +157,37 @@ func (c *Client) Bestaat(ctx context.Context, objectKey string) (bool, error) {
 func BerekenSHA256(data []byte) string {
 	h := sha256.Sum256(data)
 	return hex.EncodeToString(h[:])
+}
+
+var (
+	bucketsMu sync.Mutex
+	buckets   = map[string]*Client{}
+)
+
+// Bucket geeft een client op dezelfde MinIO-verbinding voor een andere bucket, en maakt die bucket
+// aan als hij er nog niet is (eenmalig per naam). Voor opslag die apart beheerd en opgeruimd wordt,
+// bv. de bestanden van simulaties (bucket "simulatie", handlers/simulatie_bestanden.go). Zonder
+// MinIO: nil.
+func Bucket(ctx context.Context, naam string) (*Client, error) {
+	if instance == nil {
+		return nil, nil
+	}
+	bucketsMu.Lock()
+	defer bucketsMu.Unlock()
+	if c, ok := buckets[naam]; ok {
+		return c, nil
+	}
+	exists, err := instance.minio.BucketExists(ctx, naam)
+	if err != nil {
+		return nil, fmt.Errorf("minio bucket check %q mislukt: %w", naam, err)
+	}
+	if !exists {
+		if err := instance.minio.MakeBucket(ctx, naam, minio.MakeBucketOptions{}); err != nil {
+			return nil, fmt.Errorf("minio bucket %q aanmaken mislukt: %w", naam, err)
+		}
+		fmt.Printf("MinIO bucket '%s' aangemaakt.\n", naam)
+	}
+	c := &Client{minio: instance.minio, bucket: naam}
+	buckets[naam] = c
+	return c, nil
 }

@@ -64,8 +64,9 @@ func corsMiddleware() gin.HandlerFunc {
 			// "Naar server sturen mislukt: Failed to fetch" (gemeld door Mark 13-11). In productie
 			// is het één origin, dus geen preflight.
 			// X-Omnium-Studio: de Studio van een instantie stuurt haar versie mee naar de centrale
-			// (middleware/studio_versiebewaking.go).
-			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, "+middleware.StudioVersieHeader)
+			// (middleware/studio_versiebewaking.go). X-Omnium-Doel: het doel van de aanvraag voor
+			// het toegangsbeleid (pep.DoelHeader, besluit Mark 20-11).
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Omnium-Client, "+middleware.StudioVersieHeader+", X-Omnium-Doel")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
@@ -132,7 +133,11 @@ func AddRoutes(router *gin.Engine) {
 	// ontstaan uitsluitend via POST /registratie/ (RegistreerCore).
 	router.GET("/registraties", lees, plumbing, handlers.MakeGetEntitiesHandler[model.Registratie]("Registraties"))
 	router.GET("/registraties/:id", lees, plumbing, handlers.MakeGetEntityHandler[model.Registratie]("Registratie"))
+	// PATCH zet alleen de opmerking van een registratie, zonder toets in de engine: bouwer.
 	router.PATCH("/registraties/:id", editor, handlers.PatchRegistratie())
+	// /registratie/: de laagste schrijfrol; de engine toetst per type de rol van zijn domein
+	// (handlers/registration_beheer.go, controleerSchrijfrol).
+	schrijfIngang := middleware.RequireRol(middleware.MinsteSchrijfRol)
 
 	// Wijziging routes (read-only)
 	router.GET("/wijzigingen", lees, plumbing, handlers.MakeGetEntitiesHandler[model.Wijziging]("Wijzigingen"))
@@ -152,7 +157,7 @@ func AddRoutes(router *gin.Engine) {
 
 		Zie voorbeelden in de readme.
 	*/
-	router.POST("/registratie/", editor, handlers.RegistreerMetNieuweAanpak())
+	router.POST("/registratie/", schrijfIngang, handlers.RegistreerMetNieuweAanpak())
 
 	// Bestanden (IdeBestand) — upload, download en preview routes
 	router.POST("/api/bestanden/upload", editor, handlers.MaakUploadBestandHandler())

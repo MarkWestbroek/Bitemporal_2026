@@ -894,6 +894,37 @@ rest). Volgnummers tellen na compactie door vanaf de grens.
 
 ---
 
+## 16. Simulaties: bestanden en opruimen (13-12-2026)
+
+Plan *Simulaties bewaren in het register* §3 en §6. Code: `handlers/simulatie_bestanden.go`, `handlers/simulatie_opruimen.go`.
+
+### `POST /api/simulatie/bestanden`
+Minimaal de rol modelleur, en schrijfrecht op minstens één project (beheerder: altijd).
+`multipart/form-data` met `bestand` en eventueel `naam`, max `SIMULATIE_BESTAND_MAX_MB`.
+- **Opslag:** tabel `simulatie_bestand`; tot 1 MB inline, groter in MinIO-bucket `SIMULATIE_BUCKET`
+  onder `sha256/<hash>`.
+- **Antwoord:** `201 {id, hash, grootte, naam, mediatype, bestond: false}`. Bestaat dezelfde inhoud
+  al (sha256), dan `200` met het bestaande id en `bestond: true`.
+- **Gebruik:** een veld met het gegevenstype Bestand (bv. `SimulatieRunBestand.inhoud`,
+  `SimulatieModeldeelStand.inhoud`) bevat dat id.
+
+### `GET /api/simulatie/bestanden/:id`
+- **Wie mag:** de uploader, een beheerder, en wie een actieve run of modeldeel mag bekijken
+  waarvan een Bestand-veld naar dit id wijst (het ingebouwde beleid "Simulatie volgt het project").
+- **Anders:** `404`, zodat het bestaan niet blijkt.
+- **Caching:** `ETag` = hash, `immutable`.
+
+### `POST /api/simulatie/opruimen[?droog=true]`
+Beheerder. Eén ronde van de opruimtaak; draait ook elke `SIMULATIE_OPRUIMEN`.
+- **Runs:** het bewaarbeleid van het scenario (`data.bewaarbeleid`/`data.bewaarAantal`), anders
+  dat van het project (`project.simulatie`), anders `alles`. Vastgezette runs blijven staan.
+  Runs worden afgevoerd als systeemregistratie; deelruns gaan mee.
+- **Bestanden:** bestanden die geen actief record meer noemt en ouder zijn dan
+  `SIMULATIE_OPRUIM_WACHT_UUR`, gaan definitief weg.
+- **Antwoord:** `{droog, moment, runsAfgevoerd, bestandenVerwijderd, fouten?}`; `409` als er al
+  een ronde loopt.
+- **Droog:** voorspelt niet welke bestanden pas wees worden door het afvoeren in dezelfde ronde.
+
 ## Middleware
 
 Registered in `routes/addroutes.go` → `SetupMiddleware()`:
@@ -916,6 +947,10 @@ Registered in `routes/addroutes.go` → `SetupMiddleware()`:
 | `SCHEMA_CODE_GO_MODULE` | `""` | Schema code export metadata |
 | `SCHEMA_CODE_INDIENER` | `""` | Schema code export metadata |
 | `SCHEMA_CODE_OPMERKING` | `""` | Schema code export metadata |
+| `SIMULATIE_BUCKET` | `"simulatie"` | MinIO-bucket voor simulatiebestanden |
+| `SIMULATIE_BESTAND_MAX_MB` | `100` | Grootste upload van een simulatiebestand |
+| `SIMULATIE_OPRUIMEN` | `6h` | Interval van de opruimtaak voor simulaties (`uit` = niet automatisch) |
+| `SIMULATIE_OPRUIM_WACHT_UUR` | `24` | Hoe oud een niet-genoemd simulatiebestand moet zijn voor het weg mag |
 
 ---
 

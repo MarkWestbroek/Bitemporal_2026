@@ -9,6 +9,9 @@
   },
   "standaard": "toestaan",
   "conflict": "eerste-geldt",
+  "reikwijdte": [
+    "NatuurlijkPersoon"
+  ],
   "regels": [
     {
       "id": "beheerder-ziet-bsn",

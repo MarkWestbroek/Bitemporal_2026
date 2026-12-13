@@ -254,16 +254,17 @@ test("het voorbeeld van de Studio past op het model en levert een werkende bunde
   const geresolved = resolveerBeleid(beleid, INDEX);
   assert.deepEqual(geresolved.fouten.map((f) => f.bericht), [], "geen controle-meldingen tegen het demo-model");
   const { bundel, meldingen } = compileerBundel(geresolved.beleid, { index: INDEX });
-  // Alleen de melding dat het doel (een binding) in de API nog niet getoetst wordt.
-  assert.equal(meldingen.length, 1);
-  assert.match(meldingen[0], /^Het doel in de kop \("schuldhulpverlening"\) wordt in de API nog niet getoetst/);
+  assert.deepEqual(meldingen, []);
   const [inzage, verbod] = bundel.regels;
   assert.deepEqual(inzage.gegevens, [{ pad: "NatuurlijkPersoon.namen" }]);
   assert.deepEqual(inzage.subject, { kenmerken: [{ kenmerk: "rol", waarde: "schuldhulpverlener" }] });
-  // Alleen een voorwaarde die de API vandaag kan beoordelen: een veld van de betrokkene.
-  assert.deepEqual(inzage.voorwaarden.links, { anker: "betrokkene", pad: "NatuurlijkPersoon.namen.achternaam" });
-  assert.equal(inzage.voorwaarden.op, "begintMet");
+  // Doel: in de kop is een binding (header X-Omnium-Doel in de API), daarna een veld van de betrokkene.
+  const [doel, eigen] = inzage.voorwaarden.en;
+  assert.deepEqual(doel, { links: { anker: "aanvraag", pad: "doel" }, op: "eq", rechts: { waarde: "schuldhulpverlening", type: "tekst" } });
+  assert.deepEqual(eigen.links, { anker: "betrokkene", pad: "NatuurlijkPersoon.namen.achternaam" });
+  assert.equal(eigen.op, "begintMet");
   assert.equal(verbod.effect, "verbieden");
+  assert.equal(verbod.voorwaarden, null);
   assert.deepEqual(verbod.gegevens, [{ pad: "NatuurlijkPersoon.namen" }]);
   // En de ODRL-export loopt zonder verlies.
   const uit = toegangsspraakNaarOdrl(geresolved.beleid);

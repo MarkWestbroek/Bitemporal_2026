@@ -2223,3 +2223,46 @@ beheerders hebben toch al een pf-account voor het portfolio.
 - **Simpel voor een collega (01-12):** de lijst `mijlpalen-common-ground` legt het formulier vast
   (studio 0.51.0, replay op pf), en `inhoud.html?kaal=1#/t/mijlpalen` laat het zijmenu weg.
   Rechten alleen op Mijlpaal kan nog niet: zie AUTH6 (FTV op gegevenstype).
+## 45. Modelpaden: één notatie, en wat de Studio nog niet kent (2026-11-07)
+
+Plan: `docs/plans/2026-11-07 Toegangsspraak rechtstreeks uitvoeren — verzoekzijde, residu naar SQL en
+loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met conformiteitstoets.
+
+- [ ] **Studio-veldenlijst: materiële tijd van GE's en relaties.** Een materiële hub heeft
+  `_Aanvang`/`_Einde` als eigen onderliggende; GraphQL en OAS tonen `burgerschappen[].aanvang.datum`,
+  de Go-index kent `NatuurlijkPersoon.burgerschappen.aanvang.datum`, maar `modelTree.js` daalt niet in
+  hub-kinderen af. Gevolg: Toegangsspraak kan niet naar de aanvang van een burgerschap verwijzen.
+  Te doen: in `bouwKinderen` de kinderen van een GE/relatie met `ge_subtype` aanvang/einde als groep
+  `rol.aanvang`/`rol.einde` meenemen; fixture `testdata/toegang/np-loc-velden.json` opnieuw maken; de
+  uitzondering `materieleTijdVanHub` in `modelpad_test.go` dan weghalen.
+- [x] **Stap A — GraphQL-afbeelder** (`toegang/afbeelder/`, 07-11). Nog: A' OAS/REST-route → paden.
+- [x] **Stap B — subschema-cache** (`toegang/subschema.go`, 07-11): definitief/voorwaardelijk per
+  profiel, 17 ns per gecachte beslissing; de PEP van fase 1b gebruikt hem al.
+- [x] **Stap E — PEP vóór de database (GraphQL)** (`pep/graphql.go`, `toegang/afbeelder/snoei.go`,
+  `dynql/handler.go`, 07-11): document één keer geparsed, selectieset herschreven tot het toegestane
+  deel, 403 bij niets toegestaan of een filter op een verboden veld, vangnet alleen nog onder
+  voorwaardelijke paden. Besloten (Mark 07-11): bij doorkijk moeten **beide** paden toestaan (context
+  in Studio-notatie én het eigen pad van de entiteit). Schakelaar `TOEGANG_VOORAF=uit`.
+- [x] **Stap C — residu naar SQL** (`toegang/residu.go`, `dynql/residu.go`, 08-11): de voorwaarde
+  over de betrokkene wordt symbolisch uitgerekend (drieweg in de polariteit van de atomen) en als
+  `EXISTS`-keten op de lijst-query gezet, ook door relaties heen; telling en paginering kloppen, het
+  vangnet per record valt weg als het residu alle voorwaardelijke velden dekt. Conformiteitstoets
+  tegen `Beslis`. Open: twee velden van de betrokkene in één vergelijking, tekstoperatoren.
+- [x] **Stap A' + E' — REST vóór de query** (`toegang/afbeelder/rest.go`, `pep/rest.go`, 08-11): route → modelpaden,
+  403 als niets van de route mag of filter/sort een verboden kolom raakt, residu als WHERE op lijst én telling
+  (`total_count` klopt) en op het detail; na een dekkend residu beslist het snoeien niet meer per record.
+  Gedragsverandering: `/full`-detail zonder iets toegestaans is 403 (was 404).
+- [ ] Nog open uit het plan: residu op de relatie-resolvers van GraphQL (heen/terug) en op de platte GE-/data-routes
+  (geen entiteitstabel); twee velden van de betrokkene in één vergelijking; tekstoperatoren naar SQL. Zie het plan §3–4.
+- [x] **Doel van de aanvraag** (besluit Mark 20-11, gebouwd 21-11): header `X-Omnium-Doel` →
+  `Verzoek.Aanvraag["doel"]` (REST en GraphQL); `Doel:` in de kop is een binding op elke toestemming
+  (`bundel.js` `metDoelbinding`); het subschema cachet per subject en doel (`SubschemaVoor`).
+  Nog open: andere kenmerken van de aanvraag (grondslag), kenmerken van de aanvrager buiten rol.
+- [x] **Reikwijdte per beleid** (besluit Mark 24-11, optie 1): een bundel geldt alleen voor de entiteittypen
+  die het beleid noemt (`reikwijdte` in de bundel, of afgeleid uit de gegevenspaden). Daarvoor zette elk
+  beleid met `Standaard: weigeren` het hele register dicht, ook beheer en inrichting (gemeten 23-11: 403 op
+  `/full/gebruikers`, formulier-/lijstdefinities, referentielijsten — al op main, los van het doel).
+  Nog open: de reikwijdte in Toegangsspraak zelf kunnen verruimen (een type noemen zonder regel, "dicht
+  tenzij"); meerdere bundels tegelijk.
+- [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
+  eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.

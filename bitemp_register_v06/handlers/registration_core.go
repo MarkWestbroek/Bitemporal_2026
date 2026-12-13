@@ -157,6 +157,9 @@ func RegistreerCore(ctx context.Context, db *bun.DB, req model.RegistreerRequest
 	if rerr := controleerBeheerdomein(ctx, req.Wijzigingen); rerr != nil {
 		return RegistreerResult{}, rerr
 	}
+	if rerr := controleerSchrijfrol(ctx, req.Wijzigingen); rerr != nil {
+		return RegistreerResult{}, rerr
+	}
 	// Schrijffilter per account (registration_schrijffilter.go): een serviceaccount met een
 	// filter mag alleen de typen raken die op zijn patronen passen (REGISTRATIE_SCHRIJFFILTER).
 	if rerr := controleerSchrijffilter(ctx, tx, &req); rerr != nil {
@@ -194,6 +197,11 @@ func RegistreerCore(ctx context.Context, db *bun.DB, req model.RegistreerRequest
 
 	// ONGEDAANMAKING scenario.
 	if req.Registratie.Registratietype == model.RegistratietypeOngedaanmaking {
+		// Toegangsbeleid: vóór het terugdraaien, want daarna is de stand die ongedaan gemaakt
+		// wordt verdwenen (de opvoeringen gaan weg) en valt er niets meer te toetsen.
+		if rerr := controleerOngedaanmakingBeleid(ctx, tx, req.Registratie); rerr != nil {
+			return RegistreerResult{}, rerr
+		}
 		if rerr := verwerkOngedaanmaking(ctx, tx, &req); rerr != nil {
 			return RegistreerResult{}, rerr
 		}
@@ -242,6 +250,12 @@ func RegistreerCore(ctx context.Context, db *bun.DB, req model.RegistreerRequest
 	// Stap 2b: materiële opvolging van de nieuwe materieel enkelvoudige hubs (422 bij
 	// terugwerkende kracht of invoegen; automatisch einde op de voorganger).
 	if rerr := verwerkVerzameldeOpvolgingen(ctx, tx, req.Registratie, opvolgingen, requestPath); rerr != nil {
+		return RegistreerResult{}, rerr
+	}
+
+	// Stap 2c: het toegangsbeleid op het schrijfpad (registration_schrijfbeleid.go): de stand
+	// vóór en na deze registratie, per geraakte hoofdentiteit onder een beleid.
+	if rerr := controleerSchrijfbeleid(ctx, tx, req.Registratie); rerr != nil {
 		return RegistreerResult{}, rerr
 	}
 

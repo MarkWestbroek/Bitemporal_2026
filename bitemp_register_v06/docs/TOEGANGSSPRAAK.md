@@ -82,22 +82,31 @@ Beleid "Inzage naam bij schuldhulp".
 ```
 
 Wat de API er vandaag mee doet (de bundel draait als proef, alleen met `TOEGANG_BUNDEL` bij
-het starten): wie de rol *schuldhulpverlener* in zijn inlogtoken heeft, ziet bij het lezen de
-namen van personen van wie de achternaam met A begint; de andere namen worden weggesnoeid.
-Het verbod op exporteren en de plicht om te loggen staan in de bundel, maar de API dwingt ze
-nog niet af. Het doel staat alleen als kopregel en niet als voorwaarde in de regel: de API
-geeft het doel van de aanvraag nog niet door, dus een voorwaarde erop zou nooit waar zijn.
+het starten): wie de rol *schuldhulpverlener* in zijn inlogtoken heeft **en** het doel
+*schuldhulpverlening* in de header `X-Omnium-Doel` meestuurt, ziet bij het lezen de namen van
+personen van wie de achternaam met A begint; de andere namen worden weggesnoeid. Zonder dat doel
+(of met een ander) geldt de toestemming niet: 403. Het verbod op exporteren en de plicht om te
+loggen staan in de bundel, maar de API dwingt ze nog niet af.
 
 > **`Doel:` in de kop is een binding** (besluit Mark 20-11). Elke toestemming van het beleid
 > geldt alleen voor een aanvraag met dat doel (AVG-doelbinding); een verbod geldt ongeacht het
-> doel. `Grondslag:` is daarentegen een vermelding. De ODRL-export schrijft de binding zo
-> (`odrl:purpose` als verfijning op elke toestemming).
+> doel (een doelvoorwaarde op een verbod zou het ruimer maken). `Grondslag:` is daarentegen een
+> vermelding. De ODRL-export schrijft de binding zo (`odrl:purpose` als verfijning op elke
+> toestemming), en de bundel ook: `compileerBundel` zet `aanvraag.doel eq <doel>` vooraan op elke
+> toestemming, niet dubbel als de regel dezelfde voorwaarde al heeft (`bundel.js`,
+> `metDoelbinding`).
 >
-> **De API toetst het nog niet.** Het doel van de aanvraag komt binnen als **header** (besluit
-> Mark 20-11); dat bouwt de sessie die de uitvoering doet, samen met de verzoekzijde. Daarbij
-> schrijft de bundel het doel uit als `aanvraag.doel eq <doel>` op elke toestemming, zonder
-> dubbeling als de regel dezelfde voorwaarde al heeft. Tot dan meldt *Exporteer beleidsbundel*
-> dat de bundel op dit punt ruimer is, en werkt dit voorbeeld in de API zonder doeltoets.
+> **Het doel van de aanvraag** komt binnen als header **`X-Omnium-Doel`** (besluit Mark 20-11;
+> `pep.DoelHeader`), op REST en GraphQL; ook in de CORS-lijst. De waarde is dezelfde tekst als in
+> het beleid (`schuldhulpverlening`, geen code of IRI); hoofdletters en randspaties tellen niet,
+> niet-ASCII mag procent-gecodeerd. Zonder header is het doel onbekend: een toestemming die het
+> vraagt telt niet, een verbod dat het noemt geldt wel (drieweg). Het subschema van de PDP cachet
+> per subject **en doel** (`Bundel.SubschemaVoor`), zodat een doel in de kop de beslissingen niet
+> per record maakt. Voorbeeld:
+>
+> ```
+> curl -H "X-Omnium-Doel: schuldhulpverlening" http://localhost:8082/full/natuurlijk_personen
+> ```
 
 ### Taaleigenschappen (voor de auteur)
 
@@ -273,26 +282,110 @@ activity-diagram.
 
 Plan: `docs/plans/2026-10-12 Toegang op beleid — PAP, PDP en PEP (plan).md`. De Studio is de
 PAP: zij parseert en resolveert het beleid en compileert het met `bundel.js`. De PDP is het
-Go-package `toegang/` in de API (`LaadBundel`, `Beslis`, `ToegestanePaden`); het parseert geen
-Toegangsspraak maar evalueert de bundel. ODRL blijft het uitwisselformaat.
+Go-package `toegang/` in de API (`LaadBundel`, `Beslis`, `ToegestanePaden`, en sinds 07-11
+`Subschema`: per subjectprofiel een cache van wat zonder verzoekcontext al vaststaat — toegestaan,
+geweigerd of voorwaardelijk; plan 2026-11-07 stap B); het parseert geen Toegangsspraak maar
+evalueert de bundel. ODRL blijft het uitwisselformaat.
 
 | Semantiek | |
 |---|---|
-| standaard | `weigeren` (default) of `toestaan` — kopregel `Standaard:` |
+| standaard | `weigeren` (default) of `toestaan` — kopregel `Standaard:`; geldt alleen binnen de reikwijdte |
 | conflict | `verbod-wint` (default), `toestemming-wint` of `eerste-geldt` (volgorde = prioriteit) — kopregel `Bij conflict:`. De ODRL-export (ODRL-AP-NL, Turtle en JSON-LD) schrijft `odrl:prohibit`, `odrl:perm` of `ts:eersteRegel`, en standaard-toestaan als `ts:standaard` (`TRANSFORMATIES.md` §8.1) |
 | dekking | een regel dekt zijn registerpad en alles eronder, per padsegment; `*` dekt alles |
+| reikwijdte | het beleid geldt alleen voor de **entiteittypen die het noemt**: het eerste segment van elk gegevenspad, van toestemmingen én verboden (besluit Mark 24-11). `compileerBundel` schrijft ze als `reikwijdte` in de bundel; een oudere bundel zonder dat veld leidt ze bij het laden af. Over een type buiten de reikwijdte zegt het beleid niets: geen standaard, geen doelbinding, ook niet buiten de geldigheid; de gewone rol- en leestoegang beslist. Zo zet een beleid over persoonsgegevens het beheer- en inrichtingsdomein (gebruikers, formulier-, lijst- en weergavedefinities, referentielijsten) niet dicht. Een doorkijk vanuit een type binnen de reikwijdte (persoon → woonlocatie → adres) blijft onder het beleid via het contextpad. Een regel op `*` ("alle gegevens van de betrokkene") maakt de reikwijdte het hele register; de compiler meldt dat |
 | subject | `null` = iedereen (ook anoniem); anders moeten alle kenmerken aanwezig zijn (hoofdletterongevoelig) |
 | voorwaarden | drieweg: waar / onwaar / onbepaald. Kenmerken van de **aanvrager** zijn een gesloten wereld (ontbreken = leeg). Gegevens van de **betrokkene** en PIP-vragen (`bestaat`) zijn onbepaald zolang de PDP ze niet kent. Fail-closed: een toestemming met een onbepaalde voorwaarde geldt níet (staat dan in `Voorwaardelijk`), een verbod met een onbepaalde voorwaarde geldt wél |
 | geldigheid | `geldigVanaf` (inclusief) en `geldigTot` (exclusief) van het beleid tegen het peilmoment |
 
+**Een bundel maken** (er is nog geen PAP die publiceert; de API laadt bij het starten één
+bundel uit `TOEGANG_BUNDEL`, een andere bundel = herstarten):
+
+- *Studio:* activiteit Toegang › menu **Beleid › Exporteer beleidsbundel voor de API
+  (TOEGANG_BUNDEL)…** — compileert tegen het schema van de API waarmee de Studio praat.
+- *Terminal* (08-11, zelfde parser/resolver/compiler, kale Node, vanuit `web/vite`):
+
+  ```
+  node scripts/toegangsbundel.mjs beleid.toegangsspraak --api http://localhost:8080
+  node scripts/toegangsbundel.mjs beleid.toegangsspraak --velden ../../testdata/toegang/np-loc-velden.json -o beleid.bundel.json
+  ```
+
+  Exitcode 1 bij parseer- of controle-meldingen (bv. een onbekend veld). Voor de vijf
+  testbeleiden geeft het script exact de contractbundels in `testdata/toegang/`.
+
+**Lokaal proberen:** start de API met `TOEGANG_BUNDEL=<pad>` (en `PORT`), bv. met
+`testdata/toegang/openbaar.bundel.json`, en vraag `/full/<padnaam>`, een platte route of
+`/graphql/playground`. Met `AUTH_ENABLED=false` is iedereen anoniem: dan werken alleen regels
+voor iedereen. Regels per rol vragen `AUTH_ENABLED=true` + `JWT_SECRET` en een ingelogde
+gebruiker; de PEP kent uit de JWT alleen `rol` (met rangorde) en `gebruikersnaam` — andere
+kenmerken (afdeling, dienst, kanaal) komen er nog niet in. `TOEGANG_VOORAF=uit` vergelijkt met
+het snoeien achteraf.
+
 Tests: `node --test src/toegangsspraak/bundel.test.js` (compiler; `BIJWERKEN=1` schrijft de
-bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing).
+bundels opnieuw) en `go test ./toegang/` (24 vectoren + benchmark, ± 0,4 µs per veldbeslissing,
+17 ns uit het subschema).
 **PEP op het leespad (fase 1b):** met `TOEGANG_BUNDEL=<bundel.json>` snoeit de API de
 antwoorden van `/full`, de platte routes en GraphQL per veld (package `pep/`; zie
-`docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio; in
+`docs/AUTH_DEVELOPER_GUIDE.md` §TOEGANG_BUNDEL). Beleidspaden = de veldpaden van de Studio (notatie: [`MODELPADEN.md`](MODELPADEN.md), Go-package `modelpad/`); in
 een `/full`-antwoord valt het Hub+_Data-niveau `data` weg en zijn technische sleutels (`id`,
-`opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`) geen beleidspad. Nog niet: de bundel als
+`opvoer`, `afvoer`, `rel_id`, `versie`, `*_id`) geen beleidspad. **Verzoekzijde (07-11, plan
+"Toegangsspraak rechtstreeks uitvoeren" stap E):** voor GraphQL beslist de PEP vóór de query —
+`toegang/afbeelder/` zet het document om in modelpaden, het subschema beslist per pad en de
+selectieset wordt herschreven tot het toegestane deel (403 bij niets toegestaan of een filter op
+een verboden veld); per record wordt alleen nog gesnoeid waar een voorwaarde over de betrokkene
+speelt. **Residu naar SQL (08-11, stap C):** die voorwaarde over de betrokkene gaat als WHERE
+mee in de lijst-query (`Bundel.Residu` → `dynql/residu.go`, één `EXISTS` per vergelijking, ook
+door relaties heen), zodat telling en paginering kloppen en het snoeien per record alleen nog
+nodig is als velden verschillende voorwaarden hebben. **REST (08-11, stap A'+E'):** dezelfde beoordeling vóór de query voor `/full` en de platte routes (403 als niets van de route mag; residu op lijst, telling en detail). `TOEGANG_VOORAF=uit` schakelt de GraphQL-herschrijving terug. Nog niet: de bundel als
 bitemporeel register en publiceren vanuit de Studio (fase 1c), het schrijfpad (fase 2).
+
+### Ingebouwd beleid, projectrechten en het schrijfpad (13-12-2026)
+
+Besluiten Mark 12/13-12 (plan *Simulaties bewaren in het register* §4a–§4c).
+
+- **Ingebouwd beleid.** Bundels in `pep/standaardbeleid/` (bron `.toegangsspraak` + gecompileerde
+  `.bundel.json`) zitten in elke image. Een eigen beleid van de server (`TOEGANG_BUNDEL`) geldt
+  ernaast. `toegang.Combineer` maakt er één bundel van die per pad doorverwijst. Een deel dat het
+  type expliciet in zijn reikwijdte noemt, gaat vóór een deel voor het hele register. Zonder
+  `AUTH_ENABLED` wordt het ingebouwde beleid niet geladen (dan mag iedereen alles).
+  Eerste ingebouwde beleid: **"Simulatie volgt het project"** (domein `simulatie`).
+- **Alleen waar het geldt.** Handlers vragen `pep.ActiefVoor(meta)`. Een type buiten elke
+  reikwijdte gaat precies zoals zonder beleid: geen snoeien, selectief laden in GraphQL. Plumbing
+  en bestanden gaan alleen dicht voor anoniem bij een eigen beleid van de server.
+- **Projectrechten als kenmerken.** De aanvrager krijgt `leesprojecten`, `schrijfprojecten` en
+  `beheerprojecten`: de Studio-projecten waarop hij minstens dat recht heeft (dezelfde regel als
+  bij het openen van een project; `handlers/studio_project_kenmerken.go`). De lijsten worden
+  30 s per gebruiker gecachet en gewist bij het opslaan van projecttoegang
+  (`pep/projectkenmerken.go`). Regel: `als het project van de betrokkene een van de
+  leesprojecten van de aanvrager is` → residu `project IN (…)`.
+- **Relatie terug.** Een registerpad mag een stap `gerelateerde_<padnaam van de bron>` hebben,
+  gelijk aan GraphQL, bv. `SimulatieModeldeel.gerelateerde_simulatie_runs.simulatie_run_kenmerken.project`.
+  In Toegangsspraak: "het project van een van de simulatie runs van de betrokkene" (ODRL).
+  - **SQL:** het residu wordt een EXISTS over de relatierij (secundaire kolom = het record) en de
+    bron-entiteit (`dynql/residu.go`). Alleen als eerste stap, en precies één relatie van bron
+    naar doel.
+  - **Per record:** de PDP kan zo'n pad niet beslissen (onbepaald, dus verborgen); daar beslist
+    het SQL-residu.
+- **Bestaan en onderdelen.** Een route met alleen technische kolommen (de platte rij, of
+  GraphQL `{ id }`) krijgt het residu van de entiteit als geheel. Een route van een onderdeel
+  (GE, `_Data`, relatie) krijgt het residu van zijn hoofdentiteit, via de entiteit-id. Zo lekken
+  id's en koppelingen niet.
+- **Schrijfpad** (`handlers/registration_schrijfbeleid.go`). Per geraakte hoofdentiteit
+  (`wijziging.entiteitnaam`/`entiteit_id`) en met de handeling van de registratie (registreren,
+  corrigeren, ongedaan maken, of afvoeren als de registratie iets afvoert):
+  - de stand vóór moet het toestaan als de entiteit al bestond. Bij ongedaan maken is dat vóór
+    het terugdraaien;
+  - de stand ná moet het toestaan bij registreren en corrigeren;
+  - de toets is het residu als SQL in de transactie. Een weigering geeft 403 en draait alles
+    terug. Een beheerder en een systeemaanroep worden niet getoetst.
+- **Rol per domein.** `/registratie/` en GraphQL-mutaties laten de laagste schrijfrol door
+  (modelleur). De engine toetst per type de rol van zijn domein (`middleware.SchrijfRolVoorDomein`):
+  bouwer, in `simulatie` modelleur (besluit Mark 13-12). Daarna beslist het beleid over het project.
+  De generieke routes van een type doen hetzelfde. PATCH van een registratie blijft bouwer.
+- **Geaccepteerd (Mark 13-12).** Een run mag naar elk bestaand modeldeel verwijzen (een modeldeel
+  is gedeeld en herkend aan zijn hash). Wie een id kent of raadt, kan zijn eigen run eraan koppelen
+  en ziet het modeldeel daarna. Wie dezelfde hash heeft, heeft de inhoud al.
+- **Bestanden** van simulaties: eigen opslag en leesrecht via run of modeldeel; zie
+  `docs/API_REFERENCE.md` §16.
 
 ### Studio-activiteit — `web/vite/src/studio/activities/toegangActivity.jsx`
 

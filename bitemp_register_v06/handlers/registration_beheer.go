@@ -32,3 +32,30 @@ func controleerBeheerdomein(ctx context.Context, wijzigingen []model.WijzigingRe
 	}
 	return nil
 }
+
+// controleerSchrijfrol weigert (403) als de aanroeper niet de rol heeft voor het domein van een
+// geraakt type (middleware.SchrijfRolVoorDomein: bouwer, in simulatie modelleur). De algemene
+// ingangen laten de laagste schrijfrol door; hier valt de echte beslissing.
+func controleerSchrijfrol(ctx context.Context, wijzigingen []model.WijzigingRequest) *RegistreerError {
+	for _, w := range wijzigingen {
+		naam := ""
+		if w.Opvoer != nil {
+			naam = w.Opvoer.Representatienaam
+		} else if w.Afvoer != nil {
+			naam = w.Afvoer.Representatienaam
+		}
+		if rerr := controleerSchrijfrolVoorType(ctx, naam); rerr != nil {
+			return rerr
+		}
+	}
+	return nil
+}
+
+func controleerSchrijfrolVoorType(ctx context.Context, typenaam string) *RegistreerError {
+	meta, ok := model.MetaRegistry.GetTypeMeta(typenaam)
+	if !ok || middleware.MagSchrijvenInDomein(ctx, meta.Domein) {
+		return nil
+	}
+	return newRegistreerErr(http.StatusForbidden, "Onvoldoende rechten. Vereist: %s voor domein %s.",
+		middleware.ToekenbareNaam(middleware.SchrijfRolVoorDomein(meta.Domein)), meta.Domein)
+}

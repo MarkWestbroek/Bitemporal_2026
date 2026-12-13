@@ -117,8 +117,11 @@ func TestPEPFullDetailVerbergtRecordZonderZichtbareVelden(t *testing.T) {
 	ctx.Params = gin.Params{{Key: "id", Value: "7"}}
 	MakeGetFullEntityByMetaHandler(dummyFullTypeMeta())(ctx)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("naam is niet toegestaan, dus niets zichtbaar: verwacht 404, kreeg %d: %s", rec.Code, rec.Body.String())
+	// De bundel staat alleen Dummy.omschrijving toe, een veld dat het model niet heeft: van deze
+	// route is dus niets toegestaan. Sinds stap E' (verzoekzijde) is dat een 403 vóór de query,
+	// zoals bij GraphQL; eerder verborg het snoeien het record als 404.
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("niets van /full/dummies is toegestaan: verwacht 403, kreeg %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

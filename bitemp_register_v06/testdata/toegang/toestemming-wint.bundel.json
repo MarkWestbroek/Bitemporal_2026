@@ -9,6 +9,9 @@
   },
   "standaard": "weigeren",
   "conflict": "toestemming-wint",
+  "reikwijdte": [
+    "NatuurlijkPersoon"
+  ],
   "regels": [
     {
       "id": "medewerker-geen-bsn",

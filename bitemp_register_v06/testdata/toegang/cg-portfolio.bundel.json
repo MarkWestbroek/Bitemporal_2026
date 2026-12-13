@@ -9,6 +9,11 @@
   },
   "standaard": "weigeren",
   "conflict": "verbod-wint",
+  "reikwijdte": [
+    "Initiatief",
+    "Organisatie",
+    "Persoon"
+  ],
   "regels": [
     {
       "id": "initiatieven-openbaar",
@@ -21,7 +26,17 @@
           "pad": "Initiatief"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "portfolio",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -35,7 +50,17 @@
           "pad": "Organisatie.organisatienamen"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "portfolio",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -49,7 +74,17 @@
           "pad": "Persoon.persoonnamen.naam"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "portfolio",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -70,7 +105,17 @@
           "pad": "Organisatie"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "portfolio",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     },
     {
@@ -91,7 +136,17 @@
           "pad": "Persoon"
         }
       ],
-      "voorwaarden": null,
+      "voorwaarden": {
+        "links": {
+          "anker": "aanvraag",
+          "pad": "doel"
+        },
+        "op": "eq",
+        "rechts": {
+          "waarde": "portfolio",
+          "type": "tekst"
+        }
+      },
       "plichten": []
     }
   ]

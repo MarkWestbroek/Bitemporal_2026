@@ -121,7 +121,7 @@ func geselecteerdeNamen(p graphql.ResolveParams) (map[string]bool, bool) {
 
 // groepenUitSelectie bepaalt welke groepen van meta de query nodig heeft. nil = alles laden.
 func groepenUitSelectie(p graphql.ResolveParams, meta model.TypeMeta) map[string]bool {
-	if klassiekLaden || pep.Actief() != nil {
+	if klassiekLaden || pep.ActiefVoor(meta) != nil {
 		return nil // een beleidsregel kan van elk veld afhangen
 	}
 	namen, ok := geselecteerdeNamen(p)
@@ -337,7 +337,7 @@ func laadOmgekeerd(ctx context.Context, rev ReverseRelationInfo, doelIDs []any, 
 		results[i] = flat
 	}
 	// Toegangsbeleid (fase 1b): als laatste, met het type van de bron-entiteiten.
-	if bundel := pep.Actief(); bundel != nil {
+	if bundel := pep.ActiefVoor(bronMeta); bundel != nil {
 		gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, bronMeta, results)
 		if !magType {
 			return uit, nil // het subject mag van dat type niets zien

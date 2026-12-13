@@ -117,7 +117,7 @@ func TestToegestanePadenOpVeldenlijst(t *testing.T) {
 	for i, v := range velden {
 		paden[i] = v.Veldpad
 	}
-	besluiten := b.ToegestanePaden(Verzoek{Subject: Subject{Anoniem: true}, Handeling: "bekijken"}, paden)
+	besluiten := b.ToegestanePaden(Verzoek{Subject: Subject{Anoniem: true}, Handeling: "bekijken", Aanvraag: map[string]any{"doel": "dienstverlening"}}, paden)
 	var open []string
 	for _, p := range paden {
 		if besluiten[p].Toegestaan {

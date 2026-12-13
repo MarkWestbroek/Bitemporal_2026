@@ -874,6 +874,13 @@ delta en een versiegraaf.
 ### Gewijzigd
 - **ArchiMate equipment: een tandwiel in plaats van een zonnetje** (Mark 22-11): één omtrek met acht tanden en een as,
   zoals de BPMN-servicetaak.
+- **Toegangsspraak: `Doel:` in de kop is een binding in de beleidsbundel** (besluit Mark 20-11). `compileerBundel`
+  zet `aanvraag.doel eq <doel>` vooraan op elke toestemming (niet op verboden, niet dubbel), zoals de ODRL-export;
+  de melding "wordt in de API nog niet getoetst" is weg. De API leest het doel uit de header `X-Omnium-Doel`
+  (branch `feat/toegang-verzoekzijde`). Contractbundels in `testdata/toegang/` opnieuw gemaakt.
+- **Toegangsspraak: reikwijdte per beleid** (besluit Mark 24-11). `compileerBundel` schrijft `reikwijdte`: de
+  entiteittypen die het beleid noemt. De API past het beleid alleen daarop toe; beheer en inrichting blijven
+  bereikbaar. Een regel op alle gegevens (`*`) geeft een melding: dan geldt het beleid voor het hele register.
 - **Bewaar in het project: als boom opgesteld** (Mark 20-11): de diagrammen die *Bewaar in het project* maakt,
   staan als boom: de simulatie of het scenario gecentreerd bovenaan met boomlijnen; op een scenariodiagram tot
   vier stubs in één rij en meer verspringend over twee rijen; de startgegevens links naast het scenario met een

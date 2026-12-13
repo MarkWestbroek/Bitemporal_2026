@@ -169,6 +169,7 @@ func (dbLader) LaadEen(ctx context.Context, meta model.TypeMeta, id any, peil ti
 	}
 	entity := meta.Factory()
 	query := applyFormeleTijdFilter(db.NewSelect().Model(entity), meta.Typenaam, peil)
+	query = metLeesResidu(ctx, query, meta, peil) // toegangsbeleid (residu.go)
 	kies := groepKiezer(ctx, meta)
 	query = addOnderliggendeRelations(query, meta, &peil, kies)
 	if err := query.Where(meta.IDKolom+" = ?", id).Scan(ctx); err != nil {
@@ -212,8 +213,12 @@ func (dbLader) LaadLijst(ctx context.Context, meta model.TypeMeta, v LijstVraag)
 	entities := meta.SliceFactory()
 	moment := v.Peil
 	query := applyFormeleTijdFilter(db.NewSelect().Model(entities), meta.Typenaam, moment)
+	// Het residu van het toegangsbeleid (residu.go) staat op de query die de entiteiten laadt,
+	// ook bij sorteren op waarde: wat terugkomt voldoet er altijd aan. Daar staat het ook op
+	// de id-query (sortering.go), zodat de pagina's vol zijn.
+	query = metLeesResidu(ctx, query, meta, moment)
 	var mag func(string) bool
-	if bundel := pep.Actief(); bundel != nil {
+	if bundel := pep.ActiefVoor(meta); bundel != nil {
 		mag = func(pad string) bool { return pep.MagPadCtx(ctx, bundel, pad) }
 	}
 	// Het eenvoudige sorteergeval: eerst de id's van de pagina via een join op de waarde

@@ -52,7 +52,12 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		if geldigOp == nil {
 			ctx = metGroepen(ctx, meta.Typenaam, groepenUitSelectie(p, meta))
 		}
+		// Residu van het toegangsbeleid (stap C) ook op één record: de dbLader zet het als
+		// WHERE (voldoet het record niet, dan "niet gevonden"); lukt dat, dan hoeft het vangnet
+		// er niet meer over te beslissen (residu.go, metResiduVraag).
+		ctx, residu := metResiduVraag(ctx, meta.Typenaam)
 		entity, err := laderVoor(meta.Typenaam).LaadEen(ctx, meta, id, peil)
+		ctx = residu.naLaden(p.Context)
 		if err != nil {
 			return nil, laadFout(err, "query fout voor %s: %v", meta.Typenaam, err)
 		}
@@ -83,8 +88,8 @@ func makeFullEntityResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		// Toegangsbeleid (fase 1b): als laatste snoeien, zodat ook afgeleide velden en
 		// relaties onder het beleid vallen. Na het flatten zijn de paden dezelfde als in REST
 		// (alleen het data-niveau is al weg).
-		if bundel := pep.Actief(); bundel != nil {
-			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(p.Context, bundel, meta, flat)
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
+			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(ctx, bundel, meta, flat)
 			if !magType {
 				return nil, errGeenToegang
 			}
@@ -191,7 +196,11 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		if err != nil {
 			return nil, err
 		}
-		entities, err := laderVoor(meta.Typenaam).LaadLijst(metPeilOpgegeven(p.Context, peil != nil), meta, vraag)
+		// Residu van het toegangsbeleid (plan 2026-11-07 stap C) als WHERE in de lader: dan
+		// kloppen telling en paginering, en kan het vangnet per record uit als het alles dekt.
+		ctx, residu := metResiduVraag(metPeilOpgegeven(p.Context, peil != nil), meta.Typenaam)
+		entities, err := laderVoor(meta.Typenaam).LaadLijst(ctx, meta, vraag)
+		ctx = residu.naLaden(p.Context)
 		if err != nil {
 			return nil, err
 		}
@@ -200,8 +209,8 @@ func makeListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		if err != nil {
 			return nil, err
 		}
-		if bundel := pep.Actief(); bundel != nil {
-			gefilterd, magType := pep.FilterMapsCtx(p.Context, bundel, meta, maps)
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
+			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
 			}
@@ -234,7 +243,9 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		if geldigOp == nil {
 			ctx = metGroepen(ctx, meta.Typenaam, groepenUitSelectie(p, meta))
 		}
+		ctx, residu := metResiduVraag(ctx, meta.Typenaam)
 		entities, err := laderVoor(meta.Typenaam).LaadLijst(ctx, meta, vraag)
+		ctx = residu.naLaden(p.Context)
 		if err != nil {
 			return nil, err
 		}
@@ -257,8 +268,8 @@ func makeFullListResolver(meta model.TypeMeta) graphql.FieldResolveFn {
 		}
 		voegAfgeleideRelatiesToe(p.Context, p, maps, meta, moment)
 		// Toegangsbeleid (fase 1b): als laatste, zie makeFullEntityResolver.
-		if bundel := pep.Actief(); bundel != nil {
-			gefilterd, magType := pep.FilterMapsCtx(p.Context, bundel, meta, maps)
+		if bundel := pep.ActiefVoor(meta); bundel != nil {
+			gefilterd, magType := pep.FilterMapsCtx(ctx, bundel, meta, maps)
 			if !magType {
 				return nil, errGeenToegang
 			}
@@ -441,7 +452,7 @@ func makeForwardRelationResolver(fwd ForwardRelationInfo) graphql.FieldResolveFn
 		flat := flattenEntityMap(result, doelMeta)
 		verrijkWeergavenamen(p.Context, flat, doelMeta)
 		// Toegangsbeleid (fase 1b): als laatste, met het type van de doel-entiteit.
-		if bundel := pep.Actief(); bundel != nil {
+		if bundel := pep.ActiefVoor(doelMeta); bundel != nil {
 			gesnoeid, magType, zichtbaar := pep.FilterMapCtx(p.Context, bundel, doelMeta, flat)
 			if !magType || !zichtbaar {
 				return nil, nil
