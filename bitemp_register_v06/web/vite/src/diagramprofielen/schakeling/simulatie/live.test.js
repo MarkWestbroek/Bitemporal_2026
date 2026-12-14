@@ -186,10 +186,29 @@ test("live: het MS-20-filter schreeuwt bij volle resonantie, op de toon van ngsp
   for (let i = 1; i < o.length; i++) if (o[i - 1] < 0 && o[i] >= 0) op.push(i);
   const f = 48000 / ((op[op.length - 1] - op[0]) / (op.length - 1));
   // ngspice (2,6 µs, 13-12-2026): 2907 Hz, top 1,006 V. Op 48 kHz zonder overbemonsteren zit de
-  // toon een fractie lager (2875 Hz); de diodes in de lus laten de oplosser rond elke top zoeken
-  // (ongeveer 9 % van de monsters zonder oplossing, de beste tussenstand klopt).
+  // toon een fractie lager (2875 Hz).
   assert.ok(Math.abs(f - 2907) < 60, `toon ${f} Hz`);
   assert.ok(Math.abs(Math.max(...o) - 1.006) < 0.03, `top ${Math.max(...o)} V`);
+  // Tot 14-12 bleef Newton hier rond 5 nV schommelen (afrondingsruis: drie diodeparen in de lus van een
+  // opamp met versterking 2e5) en telde de kern ongeveer 9 % van de monsters als niet opgelost.
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});
+
+test("live: het MS-20-filter met ruis bij volle resonantie vindt voor elk monster een oplossing (14-12, bevinding SIMSCH)", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "ms20-filter");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  const IN = n0.knoopVan["vb:ms20-filter:IN.1"], UIT = n0.knoopVan["vb:ms20-filter:UIT.1"];
+  const stand = Object.fromEntries(n0.bedienbaar.map((b) => [b.id, { pos: b.naam === "P1" ? 0.5 : 1 }]));
+  const t = metInvoer(simulatieNetlijst(v.elements, { duur: 1, stand }).tekst, { knoop: IN, vorm: "ruis", f: 0, ampl: 1 }, { live: true });
+  const live = maakLive(t, { knopen: [UIT], stap: 1 / 48000 });
+  let zaad = 1;
+  const ruis = Float64Array.from({ length: 24000 }, () => ((zaad = (zaad * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1);
+  const o = live.verder(24000, { extern: { VINVOER: ruis } })[`v(${UIT.toLowerCase()})`];
+  // Voorheen 16 % zonder oplossing, en met de deelstappen erbij trager dan realtime. De toon en het
+  // niveau bleven gelijk (3,46 kHz, 0,80 V rms); Newton stopt nu als alleen afrondingsruis over is.
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+  assert.equal(live.teller().deelstappen, 0);
+  assert.ok(Math.max(...o) > 1.2, `top ${Math.max(...o)} V`);
 });
 
 test("live: het Sallen-Key-filter, 12 dB per octaaf met een resonantiepiek, zoals ngspice", () => {
