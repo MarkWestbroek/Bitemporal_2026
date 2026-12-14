@@ -742,7 +742,14 @@ test("bewaren: een live run heet in het register toestandsmodel, en zijn netlijs
     });
     const r = (motor) => runUitStore(stand(motor), "p1");
     const [live, spice] = [r("toestandsmodel"), r(undefined)];
-    return { live: [live.run.motor, live.run.simulatietijd, live.erbij.bestanden[1].tekst.split("\n")[1]], spice: [spice.run.motor, spice.erbij.bestanden[1].tekst.split("\n")[1]] };
+    // Met een ijking (stemtabel) gaat die als json mee: invoer als de midi hem gebruikt.
+    const ijking = { knoop: "uit", overbemonster: 4, stand: "{}", tabel: [{ cv: 0, f: 261.6 }], metingen: [{ cv: 0, f: 261.6 }], wanneer: "2026-12-14T10:00:00Z" };
+    const geijkt = runUitStore({ ...stand("toestandsmodel"), ijking, geijkt: true }, "p1").erbij.bestanden.at(-1);
+    const los = runUitStore({ ...stand("toestandsmodel"), ijking, geijkt: false }, "p1").erbij.bestanden.at(-1);
+    return {
+      live: [live.run.motor, live.run.simulatietijd, live.erbij.bestanden[1].tekst.split("\n")[1]], spice: [spice.run.motor, spice.erbij.bestanden[1].tekst.split("\n")[1]],
+      zonder: live.erbij.bestanden.map((b) => b.naam), ijking: [geijkt.soort, geijkt.naam, JSON.parse(geijkt.tekst), los.soort],
+    };
   }, BEWAREN);
   expect(uit.live[0]).toBe("toestandsmodel (Omnium, live, 48000 Hz)");
   expect(uit.live[1]).toBe(0.5);
@@ -750,6 +757,11 @@ test("bewaren: een live run heet in het register toestandsmodel, en zijn netlijs
   expect(uit.live[2]).toContain("van t=0.2 s tot t=0.5 s");
   expect(uit.spice[0]).toMatch(/^ngspice/);
   expect(uit.spice[1]).toContain("reken haar over dat interval");
+  expect(uit.zonder.some((n) => n.endsWith(".ijking.json"))).toBe(false);
+  expect(uit.ijking[0]).toBe("invoer");
+  expect(uit.ijking[1]).toBe("Proef.ijking.json");
+  expect(uit.ijking[2]).toMatchObject({ knoop: "uit", tabel: [{ cv: 0, f: 261.6 }], gebruikt: true });
+  expect(uit.ijking[3]).toBe("overig");
 });
 
 test("envelop: GATE en CV krijgen een bron; de toets en een midi-keyboard bespelen de poort", async ({ page }) => {

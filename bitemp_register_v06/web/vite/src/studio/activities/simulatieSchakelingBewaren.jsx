@@ -72,11 +72,15 @@ function metInterval(tekst, van, tot, live = false) {
  * herstartte onderweg per stuk vanaf de knoopspanningen (SIMSCH mat 1,16377 tegen 1,16376 s).
  * Een live run (toestandsmodel) is helemaal niet uit de netlijsten na te rekenen: de motor
  * heet dan zo in de run, en elke vervolg-netlijst zegt het zelf.
+ * Is er een ijking (de stemtabel cv → frequentie van SIMSCH, `s.ijking`), dan gaat die mee als
+ * `<bestand>.ijking.json`, met `gebruikt` (stuurt de midi via de tabel, `s.geijkt`). Soort
+ * `invoer` als de midi hem gebruikt (dan bepaalt hij wat de schakeling krijgt), anders `overig`.
  * @param {ReturnType<typeof useSchakelingRun.getState>} s
  * @param {string} project
  */
 export function runUitStore(s, project) {
   const opname = /** @type {any} */ (s).opname;
+  const ijking = /** @type {any} */ (s).ijking;
   const standen = standenSubject(opname.beginstand || s.bedienbaar);
   const stimuli = Array.isArray(opname.stimuli) ? opname.stimuli : [];
   const vervolgen = Array.isArray(opname.vervolgen) ? opname.vervolgen : [];
@@ -107,6 +111,7 @@ export function runUitStore(s, project) {
         { soort: "netlijst", naam: `${bestand}.cir`, tekst: opname.netlijst },
         ...metNetlijst.map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: metInterval(v.netlijst, v.vanaf, metNetlijst[i + 1]?.vanaf ?? eind, isLive(opname)) })),
         ...(s.uitkomst ? [{ soort: "golfvorm", naam: `${bestand}.csv`, tekst: uitkomstAlsCsv(s.uitkomst), mediatype: "text/csv" }] : []),
+        ...(ijking ? [{ soort: s.geijkt ? "invoer" : "overig", naam: `${bestand}.ijking.json`, tekst: JSON.stringify({ ...ijking, gebruikt: !!s.geijkt }, null, 2), mediatype: "application/json" }] : []),
       ],
     },
   };

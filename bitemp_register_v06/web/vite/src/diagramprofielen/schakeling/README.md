@@ -225,6 +225,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   herstartte. Loopt een bewaarde run daarna vanzelf door, dan staat er *Bewaar opnieuw*. Een
   run op de **live motor** heet in het register `toestandsmodel (Omnium, live, … Hz)`; zijn
   netlijsten hebben geen begintoestand en zeggen dat ze niet los na te rekenen zijn.
+  **Een ijking** (14-12, verzoek SIMSCH: de stemtabel cv → frequentie, `s.ijking`) gaat mee als
+  `<naam>.ijking.json`, met `gebruikt`: soort `invoer` als de midi via de tabel stuurt, anders
+  `overig`.
   Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, onderdeeldefinities uit een
   gebruikt project als modeldeel.
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),

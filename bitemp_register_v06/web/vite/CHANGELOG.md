@@ -14,6 +14,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
 
 ### Toegevoegd
+- **Bewaar run neemt de ijking mee** (14-12, verzoek SIMSCH). Is er een stemtabel (cv → frequentie),
+  dan gaat die als `<naam>.ijking.json` bij de run, met `gebruikt`; soort `invoer` als de midi hem
+  gebruikt, anders `overig`.
 - **Voorbeeld: stem met VCO, filter, VCA en envelop** (14-12, Mark), onder *Opampschakelingen*:
   CV zet via een exponentiële omzetter (twee PNP's, A5 houdt de referentiestroom) de toon van de
   OTA-VCO uit de sequencer, 1 V per octaaf met CV 0 rond C4 (265 Hz, ngspice 268 Hz); daarachter
