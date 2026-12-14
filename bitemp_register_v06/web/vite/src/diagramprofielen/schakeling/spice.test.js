@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { naarSpice, spiceWaarde, leesPins, leesParams, simUitVelden } from "./spice.js";
+import { naarSpice, spiceWaarde, leesPins, leesParams, simUitVelden, isPnp } from "./spice.js";
 import { leesKicad } from "./kicad/leesKicad.js";
 import { kicadNaarCoreModel } from "./kicad/naarCoreModel.js";
 import { VOORBEELD_HOOFD, VOORBEELD_FILTER } from "./kicad/voorbeeld.js";
@@ -164,4 +164,24 @@ test("dubbele potmeter: twee potmeters op één stand, één knop, het vermogen 
   assert.deepEqual(grenzen.map((g) => [g.naam, g.max, g.delen.map((d) => `${d.plus}-${d.min}`).join(" ")]), [["vermogen (A)", 0.1, "A-B B-C"], ["vermogen (B)", 0.1, "D-F F-0"]]);
   // Zonder stand staan beide lopers in het midden.
   assert.match(naarSpice(E).tekst, /^RRV1B_a D F 50000$/m);
+});
+
+test("PNP herkend aan variant, bibliotheek of typenummer, ook zonder bibliotheek (1.36.2)", () => {
+  const aan = { 1: "A", 2: "B", 3: "C" };
+  const netten = [["A", "A"], ["B", "B"], ["C", "GND", "aarde"]];
+  // Gevonden door SIMSCH: BC557 zonder bibliotheek werd een NPN.
+  for (const data of [{}, { symboolVariant: "pnp" }, { bibliotheek: "Device:Q_PNP_EBC" }]) {
+    const waarde = data.bibliotheek ? "BC327" : "BC557";
+    assert.match(naarSpice(model([["T1", "transistor", waarde, data, aan]], netten)).tekst, /^QT1 A B 0 QPNP$/m, JSON.stringify(data));
+  }
+  assert.match(naarSpice(model([["T1", "transistor", "BC547", {}, aan]], netten)).tekst, /^QT1 A B 0 QNPN$/m);
+  const e = (data) => ({ data });
+  assert.equal(isPnp(e({ bibliotheek: "Device:Q_PNP_BEC" }), "x"), true);
+  assert.equal(isPnp(e({}), " 2N3906"), true);
+  assert.equal(isPnp(e({}), "2N2907A"), true);
+  assert.equal(isPnp(e({}), "BC857B"), true);
+  assert.equal(isPnp(e({}), "BC337"), false);
+  assert.equal(isPnp(e({ bibliotheek: "Device:Q_NPN_CBE" }), "BC557"), false);
+  assert.equal(isPnp(e({}), "2N3904"), false);
+  assert.equal(isPnp(e({ symboolVariant: "elco" }), ""), false);
 });

@@ -186,7 +186,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     oranje en geel 2,0 V, groen 2,1 V, blauw en wit 3,0 V; onbekende kleur rekent als rood). De
     kleur komt uit de waarde of de bibliotheeknaam (`ledModel`). In sperrichting slaat hij bij
     5 V door.
-  - **transistor**: `NPN(bf=200)` of `PNP(bf=200)`, plus een diode naast de basis-emitterovergang
+  - **transistor**: `NPN(bf=200)` of `PNP(bf=200)` (PNP bij de variant `pnp`, een KiCad-symbool
+    Q_PNP_… of een bekend PNP-typenummer zoals BC557; `isPnp`), plus een diode naast de basis-emitterovergang
     die bij 6 V sperspanning doorslaat (`EB_DOORSLAG`; een BC547 doet dat ook). Het
     transistormodel van SPICE kent die doorslag zelf niet.
   - **diode**: `DSTANDAARD` (ongeveer 0,7 V).

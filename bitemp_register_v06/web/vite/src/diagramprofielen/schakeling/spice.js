@@ -25,6 +25,27 @@ import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
 
+/** Bekende PNP-typenummers (BC556–BC560, BC327/328, BC856–BC860, 2N3906, 2N2907). */
+const PNP_TYPEN = /^(BC5[56]\d|BC32[78]|BC8[56]\d|2N3906|2N2907)/i;
+
+/**
+ * Is deze transistor een PNP? Ja als het symbool de variant `pnp` heeft (voorbeelden, plaatsen),
+ * als het KiCad-symbool PNP heet (Device:Q_PNP_BEC) of als de waarde een bekend PNP-typenummer is.
+ * Heet het KiCad-symbool NPN, dan is het een NPN, wat de waarde ook zegt.
+ * Bibliotheek en waarde worden elk apart getoetst: samen in één tekst paste `^BC557` nooit
+ * (1.36.2, gevonden door SIMSCH).
+ * @param {any} e - het element @param {string} waarde
+ */
+export function isPnp(e, waarde) {
+  if (e?.data?.symboolVariant === "pnp") return true;
+  const bieb = e?.data?.bibliotheek || "";
+  // Het KiCad-symbool zegt wat er getekend staat; dat gaat voor het typenummer.
+  if (/PNP/i.test(bieb)) return true;
+  if (/NPN/i.test(bieb)) return false;
+  const w = String(waarde || "").trim();
+  return /PNP/i.test(w) || PNP_TYPEN.test(w);
+}
+
 /** De velden van KiCad en onze sleutels in `data.sim`. */
 export const SIM_VELDEN = { "Sim.Device": "device", "Sim.Type": "type", "Sim.Pins": "pins", "Sim.Params": "params", "Sim.Library": "library", "Sim.Name": "name", "Sim.Enable": "enable" };
 
@@ -469,7 +490,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "potmeter") potmeter();
     else if (soort === "dubbelepotmeter") dubbelePotmeter();
     else if (soort === "diode" || soort === "led") diode();
-    else if (soort === "transistor") transistor(/PNP|^BC5[56]\d|^2N3906/i.test(`${e.data?.bibliotheek || ""} ${waarde}`));
+    else if (soort === "transistor") transistor(isPnp(e, waarde));
     else if (soort === "opamp") opamp();
     else if (soort === "schakelaar" && schakelaar()) { /* twee pootjes: open of dicht */ }
     else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
