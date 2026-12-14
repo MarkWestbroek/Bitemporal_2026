@@ -1206,7 +1206,7 @@ function bouwPhaserJfet() {
  * Tijden met C2 = 1µ: aanval ongeveer 1 ms tot 1 s, decay en release tot 2 s. P1, P2 en P4 zijn
  * regelbare weerstanden (loper aan het tweede pootje): rechtsom langer.
  */
-function bouwEnvelop() {
+function envelopDelen() {
   const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
   const labels = new Map();
   const label = (naam, op, ...aan) => {
@@ -1290,6 +1290,11 @@ function bouwEnvelop() {
     aarde("R13.2", "R2.2", "U1.GND", "C2.2", "P3.2", "T1.E", "T2.E"),
     ...[...labels].map(([naam, vk]) => lab(naam, ...vk)),
   ];
+  return { onderdelen, netten };
+}
+
+function bouwEnvelop() {
+  const { onderdelen, netten } = envelopDelen();
   return bouwSchakeling({
     id: "envelop",
     naam: "Envelop (ADSR)",
@@ -1300,6 +1305,186 @@ function bouwEnvelop() {
     netten,
     notities: [[66, 30, 24, "P1 = attack, P2 = decay, P3 = sustain, P4 = release. GATE = poort, ENV = omhullende."]],
   });
+}
+
+/** Verschuift onderdelen en netten (uit een `…Delen()`) over dx, dy rastereenheden. */
+function verschuif({ onderdelen, netten }, dx, dy) {
+  const p = (xy) => (Array.isArray(xy) ? [xy[0] + dx, xy[1] + dy] : xy);
+  return {
+    onderdelen: onderdelen.map(([ref, soort, waarde, x, y, ...rest]) => [ref, soort, waarde, x + dx, y + dy, ...rest]),
+    netten: netten.map((n) => ({
+      ...n,
+      voorkomens: n.voorkomens.map((vk) => ({ op: vk.op ? p(vk.op) : vk.op, aan: vk.aan.map((a) => (Array.isArray(a) ? [a[0], ...a.slice(1).map(p)] : a)) })),
+    })),
+  };
+}
+
+/**
+ * Een complete stem: CV en GATE van buiten (de simulatie zet er een bron op: een toets of een
+ * midi-keyboard), een VCO met een exponentiële omzetter (1 V per octaaf), het 12 dB-filter, en een
+ * VCA die de envelop (ADSR) volgt.
+ * - De omzetter: twee PNP-transistors (Q1, Q2) met de emitters samen. A5 houdt de collectorstroom
+ *   van Q1 op de referentie (15 V / R25, ongeveer 68 µA); Q2 levert dan Iref · e^(V(B1)/VT). R21
+ *   en R22 + P5 delen CV naar ongeveer 18 mV per volt (VT · ln 2): elke volt een octaaf. P5 is de
+ *   schaal (V/oct), P6 via R23 de grove stemming. De stroom van Q2 gaat naar IABC van de VCO.
+ * - De VCO: de OTA-oscillator uit de sequencer; f = Iabc / (2 · C3 · 15 V), met CV = 0 rond 260 Hz.
+ * - Het filter: de Sallen-Key uit "Laagdoorlaatfilter 12 dB" (P7 dubbel = afsnijfrequentie,
+ *   P8 = resonantie), op het blok van de VCO.
+ * - De VCA: de OTA uit "VCA met een omhullende"; A8 maakt van de envelop 2 · ENV − 15 V, zodat de
+ *   stroom in IABC (via R47) pas boven ongeveer 0,6 V begint: in rust is de VCA dicht.
+ * - De envelop: het voorbeeld "Envelop (ADSR)", onderdelen met dezelfde namen (P1–P4 = ADSR).
+ * De omzetter is niet geijkt: de schaal (R22 + P5) en de basisstroom van Q1 geven een kleine fout
+ * per octaaf, zoals bij een echte stem; ijken hoort bij de simulatie.
+ */
+function bouwStem() {
+  const pre = "vb:stem";
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const aardes = [];
+  // ── De exponentiële omzetter ──
+  const onderdelen = [
+    ["CV", "aansluiting", "", 2, 14],
+    ["R21", "weerstand", "100k", 9, 14],
+    ["R22", "weerstand", "1.5k", 15, 20, { rot: 90 }],
+    ["P5", "potmeter", "500", 15, 27, { rot: 90 }],
+    ["P6", "potmeter", "100k", 9, 4],
+    ["R23", "weerstand", "1M", 17, 8, { rot: 90 }],
+    ["Q1", "pnp", "BC557", 22, 14],
+    ["Q2", "pnp", "BC557", 34, 14, { spiegel: true }],
+    ["A5", "opamp", "", 30, 26],
+    ["R24", "weerstand", "4.7k", 38, 22, { rot: 90 }],
+    ["R25", "weerstand", "220k", 22, 24, { rot: 90 }],
+  ];
+  const netten = [
+    net("", [5, 14], "CV.1", "R21.1"),
+    net("", [15, 14], "R21.2", "Q1.B", "R22.1", ["R23.2", [17, 12], [15, 12]]),
+    net("", [15, 24], "R22.2", "P5.1", ["P5.loper", [18, 24]]),
+    net("", [17, 1], "P6.loper", "R23.1"),
+    net("", [33, 19], ["Q1.E", [23, 19]], "Q2.E", "R24.1"),
+    net("", [38, 26], "A5.uit", "R24.2"),
+    voeding("+15V", "P6.1"),
+    voeding("-15V", "P6.2", "R25.2"),
+  ];
+  label("X", [25, 11], "Q1.C");
+  label("X", [24, 21], "R25.1", ["A5.−", [24, 24]]);
+  label("IEXP", [33, 9], "Q2.C");
+  aardes.push("P5.2", "A5.+", "Q2.B");
+  // ── De VCO (zoals in de sequencer) ──
+  const X = 42, Y = 14;
+  onderdelen.push(
+    ["U3", "ota", "LM13700", X + 18, Y + 1],
+    ["R71", "weerstand", "100k", X + 6, Y + 6],
+    ["R72", "weerstand", "1k", X + 11, Y + 11, { rot: 90 }],
+    ["C3", "condensator", "10n", X + 26, Y + 7, { rot: 90 }],
+    ["A4", "opamp", "", X + 32, Y],
+    ["R73", "weerstand", "10k", X + 42, Y - 2],
+    ["R74", "weerstand", "20k", X + 52, Y - 10],
+    ["U4", "lm311", "LM311", X + 52, Y + 1],
+    ["R75", "weerstand", "4.7k", X + 60, Y - 3, { rot: 90 }],
+  );
+  netten.push(
+    net("", [X + 26, Y + 2], "U3.OUT", "C3.1", ["A4.+", [X + 26, Y + 2]]),
+    net("", [X + 11, Y + 6], "R71.2", "R72.1", ["U3.IN-", [X + 11, Y + 2]]),
+    net("", [X + 46, Y], "R73.2", "U4.IN+", ["R74.1", [X + 46, Y - 10]]),
+    voedingBij("-15V", [X + 24, Y + 7], "U3.V-"),
+    voedingBij("-15V", [X + 49, Y + 7], "U4.GND"),
+    voedingBij("-15V", [X + 56, Y + 7], "U4.V-"),
+    voeding("+15V", "R75.1", "U4.V+"),
+    aardeBij([X + 45, Y + 4], "U4.IN-"),
+    aardeBij([X + 11, Y - 2], "U3.IN+"),
+  );
+  label("IEXP", [X + 17, Y + 8], "U3.IABC");
+  label("TRI", [X + 38, Y - 2], "A4.uit", ["A4.−", [X + 28, Y - 2], [X + 28, Y - 5], [X + 38, Y - 5]], "R73.1");
+  label("SQV", [X + 64, Y + 2], "U4.OUT", "R75.2");
+  label("SQV", [X + 57, Y - 10], "R74.2");
+  label("SQV", [X + 1, Y + 6], "R71.1");
+  aardes.push("R72.2", "C3.2");
+  // ── Het filter (Sallen-Key, 12 dB) ──
+  const F = 26;
+  onderdelen.push(
+    ["R31", "weerstand", "4.7k", 9, 18 + F],
+    ["P7", "dubbelepotmeter", "100k", 24, 18 + F],
+    ["R32", "weerstand", "4.7k", 37, 18 + F],
+    ["C31", "condensator", "10n", 24, 23 + F, { rot: 90 }],
+    ["C32", "condensator", "10n", 43, 23 + F, { rot: 90 }],
+    ["A6", "opamp", "", 50, 16 + F],
+    ["P8", "potmeter", "20k", 55, 28 + F],
+    ["R34", "weerstand", "11k", 49, 33 + F, { rot: 90 }],
+  );
+  netten.push(
+    net("", [14, 18 + F], "R31.2", "P7.A1", ["P7.A-loper", [19, 14 + F], [14, 14 + F]]),
+    net("", [24, 18 + F], "P7.A2", "P7.B1", "C31.1", ["P7.B-loper", [29, 14 + F], [24, 14 + F]]),
+    net("", [33, 18 + F], "P7.B2", "R32.1"),
+    net("", [43, 18 + F], "R32.2", "C32.1", "A6.+"),
+  );
+  label("SQV", [4, 18 + F], "R31.1");
+  label("FILT", [58, 16 + F], "A6.uit");
+  label("FILT", [24, 28 + F], "C31.2");
+  label("FILT", [61, 28 + F], "P8.2", ["P8.loper", [55, 24 + F], [61, 24 + F]]);
+  label("FB", [44, 14 + F], "A6.−");
+  label("FB", [49, 28 + F], "P8.1", "R34.1");
+  aardes.push("C32.2", "R34.2");
+  // ── De VCA ──
+  const V = 70, W = 26;
+  onderdelen.push(
+    ["R41", "weerstand", "100k", V + 8, 16 + W],
+    ["R42", "weerstand", "470", V + 13, 21 + W, { rot: 90 }],
+    ["R43", "weerstand", "470", V + 16, 23 + W, { rot: 90 }],
+    ["U5", "ota", "LM13700", V + 23, 17 + W],
+    ["R44", "weerstand", "15k", V + 31, 23 + W, { rot: 90 }],
+    ["A7", "opamp", "", V + 37, 16 + W],
+    ["UIT", "aansluiting", "", V + 49, 16 + W, { rot: 180 }],
+    ["A8", "opamp", "", V + 10, 61],
+    ["R45", "weerstand", "10k", V, 59],
+    ["R46", "weerstand", "10k", V + 10, 56],
+    ["R47", "weerstand", "33k", V + 20, 61],
+  );
+  netten.push(
+    net("", [V + 13, 16 + W], "R41.2", "R42.1", "U5.IN+"),
+    net("", [V + 16, 18 + W], "U5.IN-", "R43.1"),
+    net("", [V + 31, 18 + W], "U5.OUT", "R44.1", "A7.+"),
+    net("", [V + 44, 16 + W], "A7.uit", "UIT.1", ["A7.−", [V + 32, 14 + W], [V + 32, 12 + W], [V + 44, 12 + W]]),
+    voedingBij("-15V", [V + 28, 23 + W], "U5.V-"),
+    voeding("+15V", "R45.1"),
+  );
+  label("FILT", [V + 4, 16 + W], "R41.1");
+  label("VI", [V + 22, 24 + W], "U5.IABC");
+  aardes.push("R42.2", "R43.2", "R44.2");
+  // A8: VI = 2 · ENV − 15 V; via R47 naar IABC (die ingang ligt op −13,8 V).
+  netten.push(
+    net("", [V + 4, 59], "R45.2", "A8.−", ["R46.1", [V + 4, 56]]),
+    net("", [V + 16, 61], "A8.uit", "R47.1", ["R46.2", [V + 16, 56]]),
+  );
+  label("ENV", [V + 4, 63], "A8.+");
+  label("VI", [V + 25, 61], "R47.2");
+  // ── De envelop, onder de rest ──
+  const env = verschuif(envelopDelen(), 0, 64);
+  onderdelen.push(...env.onderdelen);
+  netten.push(...env.netten);
+  netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
+  const v = bouwSchakeling({
+    id: "stem",
+    naam: "Stem: VCO, filter, VCA en envelop",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Een complete stem om te bespelen: CV zet de toonhoogte (1 V per octaaf, 0 V is ongeveer C4), GATE start de envelop. Speel met de toets of een midi-keyboard en luister naar UIT. P1–P4 = attack, decay, sustain, release; P7 = filter, P8 = resonantie; P6 = stemming, P5 = schaal (V/oct).",
+    onderdelen,
+    netten,
+    notities: [
+      [2, 34, 30, "Omzetter: CV → stroom, 1 V per octaaf. P5 = schaal, P6 = stemming."],
+      [100, 2, 24, "VCO: blok op SQV."],
+      [100, 58, 24, "VCA: de envelop opent hem."],
+    ],
+  });
+  const did = `${pre}:def:OTA13700`;
+  v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
+  v.elements[`${pre}:U3`].data.definitie = did;
+  v.elements[`${pre}:U5`].data.definitie = did;
+  return v;
 }
 
 /**
@@ -1448,7 +1633,7 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwVca(),
   bouwPhaser(),
   bouwPhaserJfet(),
-  bouwSequencer(), bouwEnvelop(),
+  bouwSequencer(), bouwEnvelop(), bouwStem(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

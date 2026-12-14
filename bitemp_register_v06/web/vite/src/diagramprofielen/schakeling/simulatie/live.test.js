@@ -455,3 +455,31 @@ test("live: de envelop (ADSR) volgt de poort zoals ngspice", () => {
   assert.ok(Math.abs(top - 9.5) < 0.1, `top ${top}`);
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+test("live: de stem volgt CV (1 V per octaaf) en de VCA volgt de envelop", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "stem");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const id = (nm) => n0.bedienbaar.find((b) => b.naam === nm).id;
+  const stand = { [id("P1")]: { pos: 0.05 }, [id("P2")]: { pos: 0.3 }, [id("P3")]: { pos: 0.6 }, [id("P4")]: { pos: 0.2 } };
+  const fs = 48000;
+  const speel = (cv) => {
+    const n = simulatieNetlijst(v.elements, { duur: 1, stand });
+    const k = (x) => n.knoopVan[`vb:stem:${x}`];
+    const tekst = n.tekst.replace(/^\.save/m, `VGATE ${k("GATE.1")} 0 PULSE(0 15 0.05 1u 1u 0.4 10)\nVCV ${k("CV.1")} 0 DC ${cv}\n.save`);
+    const live = maakLive(tekst, { knopen: ["SQV", k("UIT.1")], stap: 1 / fs });
+    const r = live.verder(fs * 0.3);
+    const sq = r["v(sqv)"], u = r[`v(${k("UIT.1").toLowerCase()})`];
+    const op = [];
+    for (let i = fs * 0.1; i < fs * 0.3; i++) if (sq[i - 1] < 0 && sq[i] >= 0) op.push(i);
+    const piek = (a, b) => Math.max(...u.slice(a * fs, b * fs).map(Math.abs));
+    return { f: (op.length - 1) / ((op.at(-1) - op[0]) / fs), rust: piek(0, 0.05), aan: piek(0.2, 0.3), mis: live.teller().nietGeconvergeerd };
+  };
+  // ngspice (50 µs) 14-12: 268 Hz bij CV 0, 525 Hz bij CV 1; live 265 en 524.
+  const a = speel(0), b = speel(1);
+  assert.ok(Math.abs(a.f - 266) < 5, `CV 0: ${a.f} Hz`);
+  assert.ok(Math.abs(b.f / a.f - 2) < 0.05, `octaaf: ${b.f / a.f}`);
+  assert.ok(a.rust < 0.1, `in rust dicht: ${a.rust}`);
+  assert.ok(a.aan > 3, `met de poort open: ${a.aan}`);
+  assert.equal(a.mis + b.mis, 0);
+});
