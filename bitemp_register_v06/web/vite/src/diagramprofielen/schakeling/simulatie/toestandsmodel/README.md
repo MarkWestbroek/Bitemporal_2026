@@ -147,7 +147,7 @@ rondes.
 | `filterAlleen(lijst)` | Bij overbemonsteren: welke uitgangen door het filter gaan (`null` is alle) |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
-| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²), `deelstappen` |
+| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²), `deelstappen`, `omklappen` |
 
 De toestand is de **eigen** vector van het model (de geschiedenis van elke condensator, de spanning
 erover, de laatste stromen en junctiespanningen), geen lijst knoopspanningen: een stand van ngspice
@@ -163,6 +163,21 @@ netlijst op 32 × fs) en de kern een tweede kern; die rekent alleen bij zo'n mon
 van een condensator gaat om naar de kleine stap en terug: `h = g·v + i` (trapezium), `h = g·v`
 (Euler), met g evenredig met 1/T. `teller.deelstappen` telt de monsters die zo gerekend zijn;
 `nietGeconvergeerd` telt alleen nog wat ook in de deelstappen geen oplossing vond.
+
+**Omklapmoment.** Ook een monster dat wél een oplossing heeft, rekent de kern in deelstappen als er
+een drempel in omklapt (`teller.omklappen`). Op de grove stap valt een omklap altijd op de rand van
+het monster: een VCO met een comparator kreeg dan een periode van een heel aantal monsters. In
+deelstappen valt het omklapmoment op een 32e monster (op 4× in de live motor 8 deelstappen: even
+fijn in tijd). Herkend aan de tanh's van drempels: een tanh die bij een getal opgeteld wordt, zoals
+`0.5*(1+tanh(k*x))` (de vorm van `drempel()` in de chipmodellen). Een tanh die met iets
+vermenigvuldigd wordt (de stroom van een OTA) telt niet mee; die beweegt bij ruis elk monster ver.
+De kern bewaart het argument van elke drempel (`ga`) en vergelijkt het na het monster met ervoor:
+een sprong van meer dan 1 (`schrijfJs`-optie `omklap`), met een tekenwissel of met één kant nog in
+het werkzame deel (|x| < 5), is een omklap. Dat laatste is nodig omdat een comparator met
+reactietijd vaak pas in het monster daarna echt omklapt: zijn drempel gaat dan van −0,6 naar −4, en
+vlak bij "uit" is de geleiding zo gevoelig dat de uitgang tientallen volts springt. Vindt een
+deelstap geen oplossing, dan probeert de kern die deelstap nog één keer vanuit de oplossing van de
+grove stap; lukt ook dat niet, dan houdt hij bij een omklap het grove monster.
 
 **Bedienen.** Een V-bron zet je live met `kern.zet`. Een schakelaar of potmeter schrijft
 `naarSpice` als weerstand; een andere stand is dus een andere netlijst. Leid die opnieuw af (enkele
@@ -425,6 +440,32 @@ multivibrator met transistors van 161 naar 39: die klapt sneller om dan een 32e 
 blijft binnen 0,1 % van ngspice. Bij 8 deelstappen bleef de klok van de sequencer (de LM311 met
 20k hysterese) soms zonder oplossing, bij 128 nooit; 32 is de standaard. De rekentijd verschilt
 binnen de meetruis; het afleiden duurt twee keer zo lang (de sequencer 7 → 10 ms).
+
+### Omklapmoment: de VCO van de stem (14-12-2026)
+
+Vraag SIMSCH: de VCO van de stem (OTA-integrator en LM311) gaf op 1× altijd een periode van een
+heel aantal monsters (CV 0 → 48000/181 Hz, CV −0,05 → 48000/185), dus een toon die in stapjes
+versprong; zijn stemroutine bleef daardoor op 1× tot 16 cent vals. Gemeten met `maakLive`, GATE
+15 V, opgaande nuldoorgangen van SQV over 1 s; ngspice met de Gear-methode (met de trapeziumregel
+stopt ngspice bij CV 0 na 50 ms):
+
+| CV | ngspice | 1× voor → na | 4× voor → na | rekentijd 1× / 4× voor → na |
+|---|---|---|---|---|
+| 0 | 266,22 | 265,19 → 266,30 | 265,94 → 266,30 | 11 → 21 % / 28 → 36 % |
+| −0,05 | 257,89 | 258,26 → 257,96 | 257,65 → 257,97 | 18 → 23 % / 30 → 36 % |
+| 1 | 520,68 | 523,57 → 521,12 | 520,36 → 521,12 | 11 → 27 % / 31 → 37 % |
+| 2 | 1.020,7 | 1.035,8 → 1.022,6 | 1.017,8 → 1.022,6 | 11 → 30 % / 32 → 44 % |
+| 3 | 1.965,5 | 2.027,1 → 1.971,7 | 1.979,4 → 1.971,7 | 11 → 45 % / 31 → 50 % |
+
+1× en 4× rekenen nu tot op een halve cent hetzelfde, en komen uit op wat de kern zelf haalt met
+een 64 keer kleinere stap (1.022,64 Hz bij CV 2, 1.973,0 bij CV 3). Wat bij hoge tonen overblijft
+tegen ngspice (+6 cent bij CV 3) komt dus niet van het omklapmoment. De oscillator (LM311 met
+hysterese) tegen ngspice: 176,13 / 350,15 / 1.013,3 Hz tegen 176,15 / 350,12 / 1.012,6 (eerst
+176,47 / 350,36 / 1.020,5). Over alle voorbeelden: wat geen drempel heeft rekent tot op het bit
+hetzelfde; de stem gaat van 143 naar 209 ms per seconde, de sequencer van 69 naar 116, de oscillator
+van 7 naar 12. De multivibrator van 39 naar 14 monsters zonder oplossing (de fijne kern mag nu 100
+rondes), de oscillator van 0 naar hooguit 1 per seconde: een deelstap waarin de lus van de
+comparator met hysterese omklapt (zie de multivibrator).
 
 ## Wat nog niet
 

@@ -26,7 +26,7 @@ export class Menger {
     /** @type {{kern: any, a: number, per: number}[]} a: hoe ver het overvloeien is (0–1); per: stap per monster */
     this.lagen = [{ kern, a: 1, per: 0 }];
     /** Tellers van kernen die al weg zijn. */
-    this.eerder = { stappen: 0, nietGeconvergeerd: 0, deelstappen: 0 };
+    this.eerder = { stappen: 0, nietGeconvergeerd: 0, deelstappen: 0, omklappen: 0 };
     /** Hooguit zoveel kernen tegelijk; daarboven valt de oudste weg (een kleine sprong). */
     this.max = 4;
     /** @type {Float64Array[][]} kladrijen per laag */
@@ -66,6 +66,7 @@ export class Menger {
     this.eerder.stappen += t.stappen || 0;
     this.eerder.nietGeconvergeerd += t.nietGeconvergeerd || 0;
     this.eerder.deelstappen += t.deelstappen || 0;
+    this.eerder.omklappen += t.omklappen || 0;
   }
 
   /** Zoals `filterAlleen` van de kern, voor alle kernen (ook de volgende). @param {number[]|null} lijst */
@@ -119,6 +120,7 @@ export class Menger {
       t.stappen += l.kern.teller.stappen || 0;
       t.nietGeconvergeerd += l.kern.teller.nietGeconvergeerd || 0;
       t.deelstappen += l.kern.teller.deelstappen || 0;
+      t.omklappen += l.kern.teller.omklappen || 0;
     }
     return t;
   }

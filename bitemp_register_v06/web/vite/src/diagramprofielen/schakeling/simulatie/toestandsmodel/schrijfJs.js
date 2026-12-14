@@ -30,13 +30,15 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
  *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
  *   overbemonster: het model is afgeleid op dit veelvoud van de frequentie die de kern naar buiten
  *   geeft; `blok` rekent zoveel monsters per monster dat het afgeeft, met een laagdoorlaatfilter
  *   ertussen (tegen het terugvouwen van boventonen). Standaard 1: geen filter
+ *   omklap: de sprong van het argument van een drempel (tanh) binnen één monster waarboven de kern dat
+ *   monster in deelstappen rekent (standaard 1; zie README, Omklapmoment). zonderOmklap: niet doen.
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -58,6 +60,7 @@ export function schrijfJs(model, opties = {}) {
   const RUIS_V = Math.max(TOLV, 1e-6);
   const KLAAR_I = "grootste < 1e-12 + 1e-9 * schaal || (grootste < 1e-12 + 1e-6 * schaal && grootste > 0.5 * vorige)";
   const OS = Math.max(1, Math.round(opties.overbemonster ?? 1));
+  const OMKLAP = opties.omklap ?? 1;
   // Het filter terug: een sinc met een Blackman-venster, ruim 16 monsters van de uitvoer lang. De
   // lengte is zo gekozen dat de vertraging precies acht monsters van de uitvoer is, voor elke
   // factor: monster s van de uitvoer hoort bij tijdstip (s − 8) / fs.
@@ -83,6 +86,28 @@ export function schrijfJs(model, opties = {}) {
   let body = [], memoT = new Map(), voor = [], memoV = new Map(), volgnr = 0;
   /** Stuurgrootheden die dit monster al opgelost zijn door een eerder blok. */
   let klaar = new Set();
+  // Omklappen: elke drempel bewaart het argument van haar tanh in ga[j] (de laatste waarde die de kern
+  // uitrekende), zodat de kern na een monster ziet of ze binnen dat monster omklapte. Een drempel is een
+  // tanh die bij een getal opgeteld wordt, zoals `0.5*(1+tanh(k*x))` (een logisch niveau van 0 tot 1: de
+  // vorm van drempel() in de chipmodellen). Een tanh die met iets vermenigvuldigd wordt (de stroom van
+  // een OTA: Iabc·tanh(V/2VT)) telt niet mee: die beweegt bij een groot signaal elk monster ver, zonder
+  // dat er iets omklapt. Herkend op het argument, zodat ook de afgeleiden dezelfde ga[j] gebruiken.
+  // De kern van de deelstappen deelt de nummering (opties.gaNr), zodat zijn argumenten na een monster terug kunnen.
+  const gaNr = opties.gaNr ?? new Map();
+  const drempels = new Set();
+  {
+    const isGetal = (x) => x && x.t === "c";
+    const zoek = (n) => {
+      if ((n.t === "+" || n.t === "-") && ((n.a.t === "tanh" && isGetal(n.b)) || (n.b.t === "tanh" && isGetal(n.a)))) drempels.add(JSON.stringify((n.a.t === "tanh" ? n.a : n.b).a));
+      for (const x of [n.a, n.b, n.da, n.db]) if (x) zoek(x);
+    };
+    for (const st of stromen) zoek(st.f);
+  }
+  const fn = (n, a) => {
+    if (n.t !== "tanh" || !drempels.has(JSON.stringify(n.a))) return `${FN[n.t]}(${a})`;
+    if (!gaNr.has(a)) gaNr.set(a, gaNr.size);
+    return `Math.tanh(ga[${gaNr.get(a)}] = ${a})`;
+  };
   const tmp = (lijst, voorvoegsel, code) => {
     const memo = voorvoegsel === "p" ? memoP : voorvoegsel === "v" ? memoV : memoT;
     if (!memo.has(code)) { memo.set(code, `${voorvoegsel}${volgnr++}`); lijst.push(`const ${memo.get(code)} = ${code};`); }
@@ -94,7 +119,7 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "neg") return `(-${kaal(n.a)})`;
     if (OP[n.t]) return `(${kaal(n.a)} ${OP[n.t]} ${kaal(n.b)})`;
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, kaal);
-    return `${FN[n.t]}(${kaal(n.a)})`;
+    return fn(n, kaal(n.a));
   };
   /** min, max en hun afgeleide: da als a de kleinste (grootste) is, anders db. */
   const keuze = (n, hoe) => (n.t === "kies"
@@ -107,7 +132,7 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "neg") return `(-${half(n.a)})`;
     if (OP[n.t]) return `(${half(n.a)} ${OP[n.t]} ${half(n.b)})`;
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, half);
-    return `${FN[n.t]}(${half(n.a)})`;
+    return fn(n, half(n.a));
   };
   const gen = (n) => {
     if (n.t === "c") return lit(n.v);
@@ -118,7 +143,7 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "neg") return `(-${gen(n.a)})`;
     if (OP[n.t]) return `(${gen(n.a)} ${OP[n.t]} ${gen(n.b)})`;
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, gen);
-    return tmp(body, "t", `${FN[n.t]}(${gen(n.a)})`);
+    return tmp(body, "t", fn(n, gen(n.a)));
   };
   const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens[k];
   // De volgorde van de onbekenden in het stelsel: telkens de bron die op de minste andere inwerkt
@@ -469,7 +494,7 @@ export function schrijfJs(model, opties = {}) {
   // uitgangen de spanningen over de condensatoren zijn ──
   // ── deelstappen: dezelfde schakeling op een K keer kleinere stap, als een kern hierbinnen ──
   const K = !opties.zonderDeelstappen && model.fijn ? model.deelstappen : 1;
-  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, zonderDeelstappen: true }) : null;
+  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, zonderDeelstappen: true, gaNr, maxRondes: Math.max(MAXIT, 100) }) : null;
   // Per condensator de geleiding g van de begeleidende bron bij de grove stap: h = g·v + i (trapezium), h = g·v (Euler).
   const gC = toestanden.map((t) => (t.hb === 0 ? t.ha : t.ha / 2));
   const metRust = !opties.zonderWerkpunt && standen.every((st) => st.rust);
@@ -520,9 +545,10 @@ export function schrijfJs(model, opties = {}) {
     `const A = new Float64Array(${N * (N + 1)}), d = new Float64Array(${N});`,
     `const vastgezet = new Uint8Array(${NU}), pwlJ = new Int32Array(${NU}), exVorig = new Float64Array(${NU});`,
     `const vcl = new Float64Array(${NC});            // de spanning over elke condensator na het laatste monster`,
+    `const ga = new Float64Array(${Math.max(1, gaNr.size)});           // het argument van elke tanh, zoals laatst uitgerekend`,
     `const ingangen = ${JSON.stringify(ingangen.map((x) => x.naam))}, uitgangen = ${JSON.stringify(uitgangen.map((x) => x.naam))};`,
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
-    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0 };`,
+    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0, omklappen: 0 };`,
     `let n = 0;`,
     ...(OS > 1 ? [
       `const OS = ${OS}, TAPS = ${TAPS}, kraan = new Float64Array(TAPS), lijn = new Float64Array(${NY} * TAPS), gefilterd = new Uint8Array(${NY}).fill(1), eerst = new Float64Array(${NY});`,
@@ -576,14 +602,30 @@ export function schrijfJs(model, opties = {}) {
       ...fijn.split("\n").map((r) => "  " + r),
       `})();`,
       `const gC = new Float64Array(${JSON.stringify(gC)}), euler = new Uint8Array(${JSON.stringify(toestanden.map((t) => (t.hb === 0 ? 1 : 0)))});`,
+      `const gaS = new Float64Array(ga.length);`,
+      `const fH = new Float64Array(${NC}), fV = new Float64Array(${NC});`,
+      `const hG = new Float64Array(${NC}), vG = new Float64Array(${NC}), iG = new Float64Array(${M}), i1G = new Float64Array(${M}), wvG = new Float64Array(${NW}), yG = new Float64Array(${NY}), gaG = new Float64Array(ga.length);`,
+      // Een steile drempel die binnen één monster omklapt (een comparator, een schmitt-trigger): het
+      // argument van haar tanh springt met meer dan OMKLAP, en wisselt daarbij van teken of ligt aan één
+      // kant nog in het werkzame deel (|x| < 5; daarbuiten is de drempel vol aan of uit). Op de grove stap
+      // valt zo'n omklap altijd op de rand van het monster: een VCO met een comparator krijgt dan een
+      // periode van een heel aantal monsters. In deelstappen valt het omklapmoment op een 32e monster.
+      // Niet alleen een tekenwissel: een comparator met reactietijd klapt vaak pas in het monster daarna
+      // echt om, terwijl zijn drempel dan van -0,6 naar -4 gaat. De tanh verandert daarbij weinig, maar
+      // vlak bij "uit" is de geleiding zo gevoelig dat de uitgang tientallen volts springt.
+      `function omklap() { for (let j = 0; j < ga.length; ++j) { const a = gaS[j], b = ga[j]; if (Math.abs(b - a) > ${lit(OMKLAP)} && ((a < 0) !== (b < 0) || Math.abs(a) < 5 || Math.abs(b) < 5)) return true; } return false; }`,
       `const hS = new Float64Array(${NC}), vS = new Float64Array(${NC}), iS = new Float64Array(${M}), i1S = new Float64Array(${M}), wvS = new Float64Array(${NW}), uV = new Float64Array(${NU});`,
       `let heeftUV = false;`,
       `function stap() {`,
-      `  hS.set(h); vS.set(vcl); iS.set(i); i1S.set(i1); wvS.set(wv);`,
+      `  hS.set(h); vS.set(vcl); iS.set(i); i1S.set(i1); wvS.set(wv); gaS.set(ga);`,
       `  const voor = teller.nietGeconvergeerd;`,
       `  stapGrof();`,
-      `  if (teller.nietGeconvergeerd !== voor) {`,
-      `    teller.nietGeconvergeerd = voor; ++teller.deelstappen;`,
+      `  const mislukt = teller.nietGeconvergeerd !== voor;`,
+      `  if (mislukt || ${opties.zonderOmklap ? "false" : "omklap()"}) {`,
+      `    if (mislukt) teller.nietGeconvergeerd = voor;`,
+      // Bij een omklap was de grove stap wel opgelost: die blijft bewaard voor als de deelstappen het niet vinden.
+      `    else { hG.set(h); vG.set(vcl); iG.set(i); i1G.set(i1); wvG.set(wv); yG.set(y); gaG.set(ga); }`,
+      `    ++teller.deelstappen;`,
       `    const f = fijn.intern;`,
       `    for (let c = 0; c < ${NC}; ++c) { const v = vS[c]; f.h[c] = euler[c] ? ${K} * hS[c] : ${K} * gC[c] * v + (hS[c] - gC[c] * v); f.vcl[c] = v; }`,
       `    f.i.set(iS); f.i1.set(iS); f.wv.set(wvS);`,
@@ -591,11 +633,26 @@ export function schrijfJs(model, opties = {}) {
       `    for (let j = 1; j <= ${K}; ++j) {`,
       `      const a = j / ${K};`,
       `      for (let k = 0; k < ${NU}; ++k) fijn.u[k] = heeftUV ? uV[k] + (u[k] - uV[k]) * a : u[k];`,
+      // Vindt een deelstap geen oplossing (de lus van een comparator met hysterese klapt binnen die kleine
+      // stap om: honderden keren versterking), dan nog één keer vanuit de oplossing van de grove stap, waar
+      // de schakeling al omgeklapt is: daar vindt Newton haar wel.
+      `      fH.set(f.h); fV.set(f.vcl);`,
+      `      const m0 = fijn.teller.nietGeconvergeerd;`,
       `      fijn.stap();`,
+      `      if (fijn.teller.nietGeconvergeerd !== m0) {`,
+      `        fijn.teller.nietGeconvergeerd = m0; f.h.set(fH); f.vcl.set(fV); f.i.set(i); f.i1.set(i); f.wv.set(wv);`,
+      `        fijn.stap();`,
+      `      }`,
       `    }`,
-      `    if (fijn.teller.nietGeconvergeerd !== mis) ++teller.nietGeconvergeerd;`,
-      `    for (let c = 0; c < ${NC}; ++c) { const v = f.vcl[c]; h[c] = euler[c] ? f.h[c] / ${K} : gC[c] * v + (f.h[c] - ${K} * gC[c] * v); vcl[c] = v; }`,
-      `    i.set(f.i); i1.set(iS); wv.set(f.wv); y.set(fijn.y);`,
+      `    if (fijn.teller.nietGeconvergeerd !== mis && !mislukt) {`,
+      `      h.set(hG); vcl.set(vG); i.set(iG); i1.set(i1G); wv.set(wvG); y.set(yG); ga.set(gaG);`,
+      `    } else {`,
+      `      if (fijn.teller.nietGeconvergeerd !== mis) ++teller.nietGeconvergeerd;`,
+      `      if (!mislukt) ++teller.omklappen;`,
+      `      for (let c = 0; c < ${NC}; ++c) { const v = f.vcl[c]; h[c] = euler[c] ? f.h[c] / ${K} : gC[c] * v + (f.h[c] - ${K} * gC[c] * v); vcl[c] = v; }`,
+      `      i.set(f.i); i1.set(iS); wv.set(f.wv); y.set(fijn.y);`,
+      `      for (let j = 0, m = Math.min(ga.length, f.ga.length); j < m; ++j) ga[j] = f.ga[j];`,
+      `    }`,
       `  }`,
       `  uV.set(u); heeftUV = true;`,
       `  return y[0];`,
@@ -608,14 +665,14 @@ export function schrijfJs(model, opties = {}) {
       `function digToestand() { const t = {}; digNamen.forEach((naam, c) => { t[naam] = [dig[c], digKl[c], digK[c]]; }); return t; }`,
       `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam]; if (s) { dig[c] = s[0]; digKl[c] = s[1]; digK[c] = s[2]; digStart = 0; } }); }`,
     ] : []),
-    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = 0; }`,
+    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
     `function externLijst(extern) { if (!extern) return null; const l = []; for (const naam in extern) { const k = ingangen.findIndex((x) => x.toUpperCase() === naam.toUpperCase()); if (k < 0) throw new Error("onbekende externe ingang: " + naam); l.push([k, extern[naam]]); } return l.length ? l : null; }`,
     `return {`,
     `  fs: ${OS > 1 ? "FS / OS" : "FS"}, fsIntern: FS, overbemonster: ${OS}, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
     `  /** De rekenrijen zelf, voor een kern die deze als deelstap gebruikt. */`,
-    `  intern: { h, i, i1, wv, vcl },`,
+    `  intern: { h, i, i1, wv, vcl, ga },`,
     `  /** Zet een ingang vast op een waarde (bedienen); null geeft haar terug aan de bron uit de netlijst. */`,
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
