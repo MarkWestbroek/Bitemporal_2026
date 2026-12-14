@@ -13,12 +13,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   aan de symboolvariant `pnp`, aan de KiCad-naam (Q_PNP_…) of aan een bekend typenummer (BC556–560,
   BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
 
-## [studio/v0.66.0] — 2026-12-14
 ### Toegevoegd
-- **Schakeling 1.36.0: decadeteller 4017 in de simulatie** (13-12, Mark, voor een sequencer). Een
-  gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
-  reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
-  latere digitale onderdelen.
+- **Voorbeeld: stem met VCO, filter, VCA en envelop** (14-12, Mark), onder *Opampschakelingen*:
+  CV zet via een exponentiële omzetter (twee PNP's, A5 houdt de referentiestroom) de toon van de
+  OTA-VCO uit de sequencer, 1 V per octaaf met CV 0 rond C4 (265 Hz, ngspice 268 Hz); daarachter
+  het 12 dB-filter en een OTA-VCA die de envelop volgt (A8 maakt 2 · ENV − 15 V voor IABC). GATE
+  en CV krijgen hun bron van de toets of een midi-keyboard. P5 = schaal (V/oct), P6 = stemming;
+  niet geijkt (een octaaf is 1,89 tot 2,01). In de browser live realtime (0,99). De envelop is als
+  `envelopDelen()` herbruikbaar; `verschuif()` legt zo'n deel ergens anders neer.
 - **Voorbeeld: envelop (ADSR) van losse onderdelen** (14-12, Mark), onder *Opampschakelingen*:
   een LM311 als grendel voor de aanval (via C1 getikt door de opgaande poort, buffer A3), C2 als
   omhullende, decay naar de sustain uit A1, release via T1/T2. GATE is de poort, ENV de
@@ -37,6 +39,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Midi-keyboard** (14-12): bij live zet een midi-keyboard (Web MIDI) de toonhoogte van de toon;
   zonder ingedrukte toets is hij stil, de laatste toets klinkt (monofoon). Werkt ook met ruis, als
   poort. Een andere toonhoogte glijdt net als een potmeter (8 ms). `simulatieMidi.js`.
+
+## [studio/v0.66.0] — 2026-12-14
+### Toegevoegd
+- **Schakeling 1.36.0: decadeteller 4017 in de simulatie** (13-12, Mark, voor een sequencer). Een
+  gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
+  reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
+  latere digitale onderdelen.
 - **Een potmeter glijdt** (14-12). Bij live rekenen geeft het scherm bij een potmeter
   `glijden: 0.008` mee aan de motor (CC-SPICE, cad062ab): oude en nieuwe stand rekenen 8 ms naast
   elkaar en geluid, meters en oscilloscoop vloeien over. Een stapje van de schuif geeft zo geen

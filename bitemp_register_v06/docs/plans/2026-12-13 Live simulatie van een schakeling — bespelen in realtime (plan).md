@@ -723,6 +723,25 @@ simulatie een bron op zet (het schema weet niet van midi).
   zijbalk en een midi-keyboard (monofoon, CV 1 V/oct, C4 = 0 V) zetten ze.
 - Volgende: de stem (VCO met exponentiële omzetter op CV, filter, VCA met de envelop).
 
+### 8.22 De stem (SIMSCH, 14-12)
+
+Voorbeeld `stem`: CV → exponentiële omzetter → OTA-VCO → 12 dB-filter → OTA-VCA, met de envelop
+(ADSR) uit §8.21 op de VCA. 66 onderdelen; in de browser live realtime (klok 0,99, 18 monsters
+zonder oplossing in een minuut spelen, rond de omklap van de LM311).
+
+- **De omzetter** levert stroom ín IABC (het OTA-model wil daar stroom in, 1,2 V boven V−), dus
+  met PNP's: Q1 en Q2 met de emitters samen; A5 houdt de collectorstroom van Q1 op 15 V / R25
+  (68 µA), en Q2 geeft Iref · e^(V(B1)/VT). CV gaat via een deler (100k tegen 1,5k + P5) naar de
+  basis van Q1: ongeveer 18 mV per volt. Een stijgende CV op de basis van de referentietransistor
+  geeft meer stroom in Q2.
+- **Gemeten (live)**: CV −2/−1/0/1/2 → 89/173/265/524/1289 Hz (met R25 = 180k 326 Hz bij 0, nu
+  220k). Een octaaf is 1,89 tot 2,01: de VCO zelf is niet helemaal lineair in Iabc (de omklap van
+  de comparator, de tanh van de OTA). Dat is wat het ijken (stap 3) moet rechtzetten.
+- **ngspice** 268 Hz (CV 0) en 525 Hz (CV 1); live 265 en 524.
+- **Fout in de vertaler gevonden**: een PNP zonder bibliotheek werd een NPN (de test op het
+  typenummer begon met een spatie). M2-ELECTRONICA herstelt dat in Schakeling 1.36.2 (`isPnp`); de
+  stem kan pas naar main als die fix er staat.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
