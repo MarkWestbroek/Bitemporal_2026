@@ -798,3 +798,68 @@ test("envelop: GATE en CV krijgen een bron; de toets en een midi-keyboard bespel
   await page.evaluate(() => window.__midi([0x80, 60, 0]));
   await expect(toets).toHaveAttribute("data-aan", "nee");
 });
+
+test("ijken: de stem wordt gemeten, de midi zet zijn CV via de stemtabel, en draaien maakt de tabel oud", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await page.addInitScript(() => {
+    const ingang = { name: "Test-keyboard", onmidimessage: null };
+    window.__midi = (data) => ingang.onmidimessage?.({ data: Uint8Array.from(data) });
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["1", ingang]]), onstatechange: null });
+  });
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "stem");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const status = page.getByTestId("simulatie-schakeling-status");
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
+  // Een meter op de uitgang: daar luister je, en daar meet het ijken (door filter en VCA heen).
+  await page.evaluate((pad) => window.__e2eModules[pad].prik("vb:stem:UIT.1"), SCHERM);
+  const knop = page.getByTestId("simulatie-ijk");
+  await expect(knop).toHaveText("IJk de oscillator");
+  await knop.click();
+  const ijking = page.getByTestId("simulatie-ijking");
+  await expect(ijking).toBeVisible({ timeout: 60_000 });
+  // Ongeijkt is de stem vals (tot ~250 cent aan de randen); de tabel loopt van C1 tot C8 ongeveer.
+  expect(Number(await ijking.getAttribute("data-cent"))).toBeGreaterThan(50);
+  const tabel = await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().ijking.tabel, SCHERM);
+  // Op de uitgang vallen de hoogste punten weg (het filter neemt de grondtoon weg).
+  expect(tabel.length).toBeGreaterThan(6);
+  // De midi zet de CV via de tabel: A4 is dan precies de CV waarbij de stem 440 Hz geeft.
+  await page.getByTestId("simulatie-midi").check();
+  await expect(page.getByTestId("simulatie-midi-melding")).toHaveText("Midi: Test-keyboard");
+  const cvNu = () => page.evaluate((pad) => window.__e2eModules[pad].poortNu().cv, SCHERM);
+  await page.evaluate(() => window.__midi([0x90, 69, 100]));
+  const geijkt = await cvNu();
+  const i = tabel.findIndex((m) => m.f > 440);
+  expect(geijkt).toBeGreaterThan(tabel[i - 1].cv);
+  expect(geijkt).toBeLessThan(tabel[i].cv);
+  await page.evaluate(() => window.__midi([0x80, 69, 0]));
+  // Uit: weer 1 V per octaaf (A4 = 0,75 V).
+  await page.getByTestId("simulatie-geijkt").uncheck();
+  await page.evaluate(() => window.__midi([0x90, 69, 100]));
+  expect(await cvNu()).toBeCloseTo(0.75, 6);
+  await page.evaluate(() => window.__midi([0x80, 69, 0]));
+  // Aan een knop draaien: de tabel is misschien niet meer goed.
+  await expect(page.getByTestId("simulatie-ijking-oud")).toHaveCount(0);
+  await page.evaluate((pad) => window.__e2eModules[pad].bedien("vb:stem:P6", { pos: 0.7 }), SCHERM);
+  await expect(page.getByTestId("simulatie-ijking-oud")).toBeVisible();
+  await expect(knop).toHaveText("IJk opnieuw");
+  // Een tweede meter op de oscillator: dan kies je waar het ijken meet.
+  await page.evaluate((pad) => window.__e2eModules[pad].prik("vb:stem:U4.7"), SCHERM);
+  await page.getByTestId("simulatie-ijk-knoop").selectOption("SQV");
+  await knop.click();
+  await expect(page.getByTestId("simulatie-ijking")).toContainText("SQV", { timeout: 60_000 });
+  await expect(page.getByTestId("simulatie-ijking-oud")).toHaveCount(0);
+});

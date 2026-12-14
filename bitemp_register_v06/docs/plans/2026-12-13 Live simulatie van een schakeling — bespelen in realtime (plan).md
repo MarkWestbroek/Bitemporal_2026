@@ -742,6 +742,48 @@ zonder oplossing in een minuut spelen, rond de omklap van de LM311).
   typenummer begon met een spatie). M2-ELECTRONICA herstelt dat in Schakeling 1.36.2 (`isPnp`); de
   stem kan pas naar main als die fix er staat.
 
+### 8.23 IJken: een stemroutine in de simulatie (SIMSCH, 14-12)
+
+Mark: "De stem is best vals." Besluit (Mark, 14-12): het ijken hoort bij de **simulatie**, niet
+bij het schema. Het is het digitale deel, net als de omzetting van midi naar CV; zo deden
+polyfone synthesizers het ook (een processor meet de oscillatoren en corrigeert de CV).
+
+**Hoe het werkt** (`simulatie/ijken.js`, knop *IJk de oscillator* in de zijbalk zodra het schema
+een CV-aansluiting heeft):
+
+1. Een eigen kopie van de live motor draait de schakeling kort (0,05 s inloop + 0,1 s meten) op
+   15 CV-waarden, −3 tot +4 V om de halve volt, met de poort open. De lopende run merkt er niets
+   van. Duur in de browser: 5 à 6 s.
+2. Gemeten wordt op een meter naar keuze (*Meet op*; standaard waar je luistert). Een meting telt
+   alleen als de eerste en de tweede helft dezelfde frequentie geven (1 %): achter een filter
+   neemt de resonantie het boven ~1,5 kHz over van de grondtoon (gemeten 1642 Hz waar de
+   oscillator 2020 Hz gaf), en zo'n punt valt weg. Meet daarom bij voorkeur op de oscillator zelf.
+3. De punten vormen een stemtabel; de midi zet zijn CV via een gladde kromme door de tabel
+   (monotoon kubisch, Fritsch–Carlson, in log2 f). Rechte stukken tussen punten van 1 V waren
+   tot 13 cent te grof. Buiten de tabel trekt hij door langs de helling van het eindpunt.
+4. *gebruik* uit: weer 1 V/oct met C4 = 0 V. Draai je aan een knop of verander je het
+   overbemonsteren, dan zegt het scherm dat je misschien opnieuw moet ijken.
+
+**Gemeten op de stem** (op SQV, Node, na het omklapmoment van CC-SPICE, main eb5fd585):
+
+| | 48 kHz (1×) | 4× overbemonsterd |
+|---|---|---|
+| ongeijkt | +185 tot −223 cent (C1–C8) | gelijk |
+| geijkt, G1–C7 | **binnen 2,2 cent** | binnen 2,2 cent |
+| browser, realtime | klok 1,00 | klok 1,00 |
+
+**Eerst bleven er toonstapjes op 48 kHz** (de comparator klapte in de kern alleen op een monster
+om, dus een periode was altijd een heel aantal monsters: 265,19 Hz = 48000/181; ~10 cent rond
+C4, 36 cent bij 1 kHz). Dat kon ijken niet oplossen; geijkt bleef 1× tot ~16 cent vals.
+CC-SPICE heeft dat op verzoek opgelost (14-12, eb5fd585): springt een drempel binnen een monster
+om, dan rekent de kern dat monster in deelstappen en valt het omklapmoment op een 32e monster.
+1× en 4× zijn nu binnen een halve cent gelijk; kosten bij de stem 11 → 21 % van de echte tijd
+bij CV 0, 45 % bij CV 3.
+
+**Bewaren:** de tabel staat in de run-store (`ijking`); M2-ELECTRONICA bewaart hem met de run
+als `<naam>.ijking.json` (soort `invoer` als de midi hem gebruikt, anders `overig`; branch
+feat/simulatie-ijking-bewaren).
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

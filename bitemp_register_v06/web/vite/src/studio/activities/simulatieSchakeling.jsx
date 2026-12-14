@@ -31,6 +31,7 @@ import { ZoomVak } from "../simulatie-weergaven/ZoomVak.jsx";
 import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
+import { ijk, ijkTabel, cvVoorNoot, afwijking, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
 import { maakWav, bedieningenTekst } from "../../diagramprofielen/schakeling/simulatie/opnameWav.js";
 import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
@@ -99,6 +100,22 @@ export const useSchakelingRun = create(() => ({
   poorten: { gate: false, cv: false },
   /** Staat de poort open (de toets of een midi-toets ingedrukt)? */
   poortAan: false,
+  /**
+   * De stemtabel van de oscillator (ijken, SIMSCH 14-12): op welke knoop gemeten, met welk
+   * overbemonsteren en bij welke stand van de knoppen; de midi zet zijn CV dan via de tabel.
+   */
+  /** @type {null | {knoop: string, overbemonster: number, stand: string, tabel: {cv: number, f: number}[], metingen: {cv: number, f: number|null}[], wanneer: string}} */
+  ijking: null,
+  /** Gebruikt de midi de stemtabel (aan na het ijken)? */
+  geijkt: true,
+  /** Loopt het ijken, dan welk deel (0..1) er klaar is; anders null. */
+  /** @type {number|null} */
+  ijkt: null,
+  /** Waarom het ijken niet lukte (leeg: geen fout). */
+  ijkFout: "",
+  /** Waar het ijken meet (een meter); null: waar je naar luistert. */
+  /** @type {string|null} */
+  ijkKnoop: null,
   /** Een lopende opname van het geluid: vanaf welk moment van de simulatie (s); anders null. */
   /** @type {null | {van: number}} */
   opneemt: null,
@@ -231,6 +248,57 @@ function zetPoort(/** @type {{gate?: boolean, cv?: number}} */ deel = {}) {
   paginaVast = { ...(p.gate ? { VGATE: poortStand.gate ? 15 : 0 } : {}), ...(p.cv ? { VCV: poortStand.cv } : {}) };
   liveMotor?.vast?.(paginaVast);
   zet({ poortAan: poortStand.gate });
+}
+
+/**
+ * Waar het ijken meet: de gekozen meter, anders de knoop waar je naar luistert (zoals de
+ * netlijst hem schrijft; `luisterNaam` geeft hem in kleine letters).
+ */
+const ijkKnoopVan = (s) =>
+  s.ijkKnoop && s.meters.some((m) => m.knoop === s.ijkKnoop) ? s.ijkKnoop : s.luister && s.meters.some((m) => m.knoop === s.luister) ? s.luister : s.meters[0]?.knoop;
+
+/** De stand van de poort en de CV nu (voor de E2E). */
+export const poortNu = () => ({ ...poortStand });
+
+/** De CV voor een midi-noot: via de stemtabel als die er is en aan staat, anders 1 V/oct met C4 = 0 V. */
+function cvVanNoot(/** @type {number} */ noot) {
+  const { ijking, geijkt } = useSchakelingRun.getState();
+  return ijking && geijkt ? cvVoorNoot(ijking.tabel, noot) : (noot - 60) / 12;
+}
+
+/**
+ * IJk de oscillator: een eigen kopie van de live motor draait kort op een reeks CV-waarden (de
+ * poort open) en meet de frequentie op de knoop waar je naar luistert. Het schema en de lopende
+ * run merken er niets van. Zie `ijken.js`.
+ */
+export async function ijkOscillator() {
+  const s = useSchakelingRun.getState();
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  const knoop = ijkKnoopVan(s);
+  if (!s.diagramId || !staat?.diagrams?.[s.diagramId] || !knoop || knoop === "0" || s.ijkt != null) return;
+  const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
+  const n = netlijstVan(staat.elements, { titel, onderdelen, duur: 1, stand: s.stand });
+  if (!n.poorten.cv) return;
+  // Zonder de toon van de invoer: alleen de oscillator.
+  const kaal = simulatieNetlijst(staat.elements, { titel, onderdelen, duur: 1, stand: s.stand }).tekst;
+  const bronnen = (cv) => [n.poorten.gate && `VGATE ${n.poorten.gate} 0 DC 15`, `VCV ${n.poorten.cv} 0 DC ${cv}`].filter(Boolean).join("\n");
+  const voor = (cv) => (/^\.save/m.test(kaal) ? kaal.replace(/^\.save/m, `${bronnen(cv)}\n.save`) : kaal.replace(/\.end\n?$/, `${bronnen(cv)}\n.end\n`));
+  zet({ ijkt: 0, ijkFout: "" });
+  try {
+    const metingen = await ijk(voor, knoop, {
+      cv: IJK_CV,
+      overbemonster: s.overbemonster,
+      // Tussen twee metingen even het scherm laten bijwerken.
+      opVoortgang: (deel) => new Promise((klaar) => { zet({ ijkt: deel }); setTimeout(klaar, 0); }),
+    });
+    const tabel = ijkTabel(metingen);
+    if (tabel.length < 2) throw new Error(`Geen toon op ${knoop.toUpperCase()} om te meten. Luister naar de oscillator (of zet de envelop open) en ijk opnieuw.`);
+    zet({ ijking: { knoop, overbemonster: s.overbemonster, stand: JSON.stringify(s.stand), tabel, metingen, wanneer: new Date().toISOString() }, geijkt: true });
+  } catch (e) {
+    zet({ ijkFout: e instanceof Error ? e.message : String(e) });
+  } finally {
+    zet({ ijkt: null });
+  }
 }
 
 /** Ruis op de invoer van de live motor (de worklet, of de kern in de pagina): amplitude, of 0. */
@@ -830,6 +898,60 @@ function DuurVeld() {
  * netlijst (N13) zegt de gebruiker niets.
  * @returns {(knoop: string) => string}
  */
+/**
+ * IJken in de zijbalk: de knop, de voortgang, hoe vals de oscillator was, en of de tabel nog
+ * klopt (een andere stand van de knoppen of een ander overbemonsteren: opnieuw ijken).
+ */
+function Ijken() {
+  const { ijking, geijkt, ijkt, ijkFout, stand, overbemonster, meters } = useSchakelingRun(useShallow((s) => ({ ijking: s.ijking, geijkt: s.geijkt, ijkt: s.ijkt, ijkFout: s.ijkFout, stand: s.stand, overbemonster: s.overbemonster, meters: s.meters })));
+  const knoopNaam = useKnoopNaam();
+  const knoop = useSchakelingRun((s) => ijkKnoopVan(s));
+  const verouderd = ijking && (ijking.stand !== JSON.stringify(stand) || ijking.overbemonster !== overbemonster);
+  const cent = ijking ? afwijking(ijking.tabel).map((a) => Math.abs(a.cent)) : [];
+  const bereik = ijking ? `${nootNaam(Math.round(69 + 12 * Math.log2(ijking.tabel[0].f / 440)))}–${nootNaam(Math.round(69 + 12 * Math.log2(ijking.tabel.at(-1).f / 440)))}` : "";
+  return (
+    <div data-testid="simulatie-ijken" style={{ fontSize: 12, margin: "0 0 4px" }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <button
+          type="button"
+          data-testid="simulatie-ijk"
+          disabled={ijkt != null || !knoop}
+          onClick={() => ijkOscillator()}
+          title={`Meet de oscillator op ${IJK_CV.length} CV-waarden (${IJK_CV[0]} tot +${IJK_CV.at(-1)} V, de poort open) op de gekozen meter, en maak een stemtabel: de midi zet zijn CV dan zo dat elke noot klopt (A4 = 440 Hz). Een eigen kopie van de motor; de run loopt door.`}
+          style={{ ...veld, cursor: "pointer" }}
+        >
+          {ijkt != null ? `IJkt… ${Math.round(ijkt * 100)}%` : ijking ? "IJk opnieuw" : "IJk de oscillator"}
+        </button>
+        {ijking && (
+          <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="Uit: de midi geeft 1 V per octaaf (C4 = 0 V), zoals een ongeijkte omzetter.">
+            <input type="checkbox" data-testid="simulatie-geijkt" checked={geijkt} onChange={(e) => zet({ geijkt: e.target.checked })} />
+            gebruik
+          </label>
+        )}
+      </div>
+      {meters.filter((m) => m.knoop !== "0").length > 1 && (
+        <label style={{ display: "flex", alignItems: "center", gap: 6, margin: "2px 0 0" }} title="Meet bij voorkeur op de oscillator zelf: achter een filter kan de grondtoon wegvallen, en daar meet het ijken niets.">
+          <span style={{ minWidth: 52 }}>Meet op</span>
+          <select data-testid="simulatie-ijk-knoop" style={{ ...veld, flex: 1 }} value={knoop || ""} onChange={(e) => zet({ ijkKnoop: e.target.value })}>
+            {meters.filter((m) => m.knoop !== "0").map((m) => (
+              <option key={m.knoop} value={m.knoop}>
+                {knoopNaam(m.knoop)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {ijkFout && <p data-testid="simulatie-ijk-fout" style={{ fontSize: 12, color: "#dc2626", margin: "2px 0 0" }}>{ijkFout}</p>}
+      {ijking && (
+        <p data-testid="simulatie-ijking" data-cent={Math.max(...cent)} style={{ ...zacht, margin: "2px 0 0" }}>
+          Op {knoopNaam(ijking.knoop)}, {bereik}; ongeijkt tot {Math.max(...cent)} cent vals.
+          {verouderd && <span data-testid="simulatie-ijking-oud" style={{ color: "#f59e0b" }}> Er is gedraaid sinds het ijken: ijk opnieuw als de toon verschoven is.</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function useKnoopNaam() {
   const { elements } = useSchakeling();
   const knoopVan = useSchakelingRun((s) => s.knoopVan);
@@ -907,7 +1029,7 @@ function GeluidBlok() {
     luisterMidi(
       (n) => {
         zetNoot(n);
-        if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: (n - 60) / 12 });
+        if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: cvVanNoot(n) });
         else zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
       },
       zetMidiMelding
@@ -981,6 +1103,7 @@ function GeluidBlok() {
           {midi && <span data-testid="simulatie-midi-melding" style={{ ...zacht, marginLeft: 4 }}>{midiMelding}</span>}
         </label>
       )}
+      {run.motor === "live" && run.poorten?.cv && <Ijken />}
       {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
       {run.motor === "live" && (
         <>
@@ -1076,7 +1199,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}

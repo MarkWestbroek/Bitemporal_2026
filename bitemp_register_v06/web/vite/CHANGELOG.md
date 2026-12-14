@@ -14,6 +14,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
 
 ### Toegevoegd
+- **Simulatie: de oscillator ijken** (14-12, Mark): de knop *IJk de oscillator* meet de toon op
+  15 CV-waarden (−3 tot +4 V) met een eigen kopie van de live motor en maakt een stemtabel; de
+  midi zet zijn CV daarna zo dat elke noot klopt (A4 = 440 Hz). *Meet op* kiest de meter (bij
+  voorkeur de oscillator zelf); een meting zonder vaste toon valt weg. Na draaien aan een knop
+  zegt het scherm dat de tabel misschien niet meer klopt. De stem: ongeijkt tot ±220 cent vals,
+  geijkt binnen 2,2 cent van G1 tot C7 (ook op 48 kHz, sinds het omklapmoment tussen twee
+  monsters in de live kern); zie plan Live simulatie §8.23.
 - **Voorbeeld: stem met VCO, filter, VCA en envelop** (14-12, Mark), onder *Opampschakelingen*:
   CV zet via een exponentiële omzetter (twee PNP's, A5 houdt de referentiestroom) de toon van de
   OTA-VCO uit de sequencer, 1 V per octaaf met CV 0 rond C4 (265 Hz, ngspice 268 Hz); daarachter
