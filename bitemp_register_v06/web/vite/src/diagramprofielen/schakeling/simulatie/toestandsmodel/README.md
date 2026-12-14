@@ -394,6 +394,26 @@ blokken (één blok, of blokken die op dezelfde getallen uitkomen); de 4017 alle
 omklap van de LM311: over twee perioden 52.843 monsters tegen 52.861 zonder blokken, en ngspice
 geeft 2 × 26.422 = 52.844. ngspice doet 43 s over dezelfde 2,6 s.
 
+### Afrondingsruis: wanneer Newton klaar is (14-12-2026)
+
+Bevinding SIMSCH: het MS-20-filter met ruis bij P2 = 0,8 gaf ongeveer 0,5 % monsters zonder
+oplossing, bij P2 = 1 zelfs 16 %, en rekende dan (met de deelstappen erbij) trager dan realtime.
+Het spoor van Newton liet zien dat hij na vier rondes op 2 nV uitkwam en daarna rond 2 tot 9 nV
+bleef schommelen: afrondingsruis van drie diodeparen in de lus van een opamp met versterking 2e5.
+De eis was 1 nV. Nu is Newton ook klaar als de stap onder 1 µV ligt (de grens van SPICE) en niet
+meer kleiner wordt; voor stromen 1e-6 relatief. Gemeten (10 s ruis):
+
+| P1 / P2 | zonder oplossing, voor → na | rekentijd 1× (deel van echte tijd), voor → na |
+|---|---|---|
+| 0,5 / 0,8 | 0,52 % → 0 | 8,4 % → 4,7 % |
+| 0,5 / 1 | 16,4 % → 0 | 158 % → 6,1 % |
+| 0,8 / 0,8 | 1,52 % → 0 | 15,3 % → 5,3 % |
+
+Toon en niveau blijven gelijk (P2 = 1 met ruis: 3.463 tegen 3.467 Hz, 0,804 tegen 0,801 V rms); de
+golf zelf loopt bij zelfoscillatie met ruis na een tijd uit fase, zoals te verwachten. Alle andere
+voorbeelden rekenen tot op het bit hetzelfde. De multivibrator houdt zijn 39 monsters: dat is een
+echte omklap, geen afrondingsruis.
+
 ### Deelstappen: de omklap van een comparator (14-12-2026)
 
 De relaxatieoscillator van SIMSCH met de LM311 (chipmodel 1.35.2) zonder R5/C2 op de uitgang

@@ -51,6 +51,12 @@ export function schrijfJs(model, opties = {}) {
   const spanning = model.oplosser === "spanning";
   const MAXIT = opties.maxRondes ?? (spanning ? 40 : 30);
   const TOLV = opties.tolerantie ?? 1e-9;
+  // Newton is klaar onder de tolerantie, of als hij niet meer kleiner wordt terwijl de stap al onder de
+  // grens van SPICE ligt (1 µV; voor stromen 1e-6 relatief): dan is alleen afrondingsruis over. Zonder
+  // dat bleef het MS-20-filter (drie diodeparen in de lus van een opamp met versterking 2e5) rond
+  // 5 nV schommelen en telde de kern bij volle resonantie 16 % van de monsters als niet opgelost.
+  const RUIS_V = Math.max(TOLV, 1e-6);
+  const KLAAR_I = "grootste < 1e-12 + 1e-9 * schaal || (grootste < 1e-12 + 1e-6 * schaal && grootste > 0.5 * vorige)";
   const OS = Math.max(1, Math.round(opties.overbemonster ?? 1));
   // Het filter terug: een sinc met een Blackman-venster, ruim 16 monsters van de uitvoer lang. De
   // lengte is zo gekozen dat de vertraging precies acht monsters van de uitvoer is, voor elke
@@ -216,14 +222,14 @@ export function schrijfJs(model, opties = {}) {
       if (nieuw === null) upd.push(`{ const a = Math.abs(d[${ai}]); if (a > grootste) grootste = a; w_${q} += d[${ai}]; }`);
       else upd.push(`{ const wn = ${nieuw}; const a = Math.abs(wn - w_${q}); if (a > grootste) grootste = a; if (Math.abs(wn - (w_${q} + d[${ai}])) > 1e-12) begrensd = true; w_${q} = wn; }`);
     });
-    const regels = [`let nbest = 1e300, it = 0;`, `for (; it < ${MAXIT}; ++it) {`];
+    const regels = [`let nbest = 1e300, it = 0, vorige = Infinity;`, `for (; it < ${MAXIT}; ++it) {`];
     regels.push(...[...body, ...fC, ...aC].map((r) => "  " + r));
     regels.push(`  { let nrm = 0; for (let r = 0; r < ${Nb}; ++r) { const x = A[r * ${S} + ${Nb}]; nrm += x * x; }`);
     regels.push(`    if (nrm < nbest) { nbest = nrm; ${Ub.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${Rb.map((k) => `ib[${k}] = f${k};`).join(" ")} } }`);
     regels.push(...gauss(Nb).map((r) => "  " + r));
     regels.push(`  let grootste = 0, begrensd = false;`);
     regels.push(...[...iC, ...upd].map((r) => "  " + r));
-    regels.push(`  if (!begrensd && grootste < ${lit(TOLV)}) { ++it; break; }`, `}`);
+    regels.push(`  if (!begrensd && (grootste < ${lit(TOLV)} || (grootste < ${lit(RUIS_V)} && grootste > 0.5 * vorige))) { ++it; break; }`, `  vorige = grootste;`, `}`);
     // Niet geconvergeerd (een omklap): de beste tussenstand geldt.
     regels.push(`if (it >= ${MAXIT}) { ${Ub.map((q) => `w_${q} = wb[${q}];`).join(" ")} ${Rb.map((k) => `i[${k}] = ib[${k}];`).join(" ")} if (nbest > teller.slechtste) teller.slechtste = nbest; mis = true; }`);
     regels.push(`if (it > ronde) ronde = it;`);
@@ -248,11 +254,11 @@ export function schrijfJs(model, opties = {}) {
       for (let ci = 0; ci < Nb; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${(termen.get(ci) || []).map((t) => ` - ${t}`).join("")};`);
       aC.push(`A[${ri * S + Nb}] = f${r} - i[${r}];`);
     });
-    const regels = [`let it = 0;`, `for (; it < ${MAXIT}; ++it) {`];
+    const regels = [`let it = 0, vorige = Infinity;`, `for (; it < ${MAXIT}; ++it) {`];
     regels.push(...[...wC, ...body, ...fC, ...aC, ...gauss(Nb)].map((r) => "  " + r));
     regels.push(`  let grootste = 0, schaal = 0;`);
     Rb.forEach((k, j) => regels.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
-    regels.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
+    regels.push(`  if (${KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
     regels.push(`if (it >= ${MAXIT}) mis = true;`, `if (it > ronde) ronde = it;`);
     // Stuurgrootheden waarvan nu alle bronnen opgelost zijn: hun eindwaarde, voor de blokken hierna.
     const af = new Set([...klaarBronnen, ...Rb]);
@@ -375,14 +381,14 @@ export function schrijfJs(model, opties = {}) {
     });
     stap.push(...pre);
     for (const k of Nn) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
-    stap.push(`let it = 0;`);
+    stap.push(`let it = 0, vorige = Infinity;`);
     if (nN) {
       stap.push(`for (; it < ${MAXIT}; ++it) {`);
       UN.forEach((q, u) => stap.push(`  const w_${q} = w0_${q} + w0e[${u}]${Nn.map((k, c) => ` + We[${u * nN + c}] * i[${k}]`).join("")};`));
       stap.push(...[...body, ...fC, ...aC, ...gauss(nN)].map((r) => "  " + r));
       stap.push(`  let grootste = 0, schaal = 0;`);
       Nn.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
-      stap.push(`  if (grootste < 1e-12 + 1e-9 * schaal) { ++it; break; }`, `}`);
+      stap.push(`  if (${KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
       stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
     }
   } else if (R.length > 0) {
