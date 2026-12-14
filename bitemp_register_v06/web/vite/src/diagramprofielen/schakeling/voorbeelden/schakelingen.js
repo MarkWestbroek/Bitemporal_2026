@@ -1192,6 +1192,117 @@ function bouwPhaserJfet() {
 }
 
 /**
+ * Een envelop (ADSR) van losse onderdelen. De spanning op C2 is de omhullende; A2 buffert haar naar
+ * ENV. GATE is de poort (0 of 15 V): de simulatie zet er een bron op (een toets in de zijbalk of
+ * een midi-keyboard); zonder trekt R13 haar naar 0.
+ * - De grendel U1 (LM311, uitgang Q 0 of 15 V) beslist over de aanval; A3 buffert Q, zodat de
+ *   aanval de grendel niet belast (en de drempel niet laat zakken). De opgaande flank van GATE
+ *   tikt via C1 de plus-ingang P omhoog; Q gaat hoog en houdt P via R1/R2 op 10 V. C2 laadt via D2,
+ *   R5 en P1 (attack) op tot 10 V; dan klapt U1 om, Q wordt 0 en P zakt (R3 naar −15 V) onder C2:
+ *   de grendel blijft dicht zolang de poort hoog is. Valt de poort, dan klemt D1 P ook laag.
+ * - Decay en sustain: C2 loopt via R6, P2 (decay) en D3 terug naar de sustain-spanning uit A1 (P3,
+ *   0 tot 10 V). Tijdens de aanval trekt D4 de ingang van A1 naar Q, zodat D3 dan dicht is.
+ * - Release: valt de poort, dan zet T1 (omkeerder) T2 open en loopt C2 via R9 en P4 leeg naar 0.
+ * Tijden met C2 = 1µ: aanval ongeveer 1 ms tot 1 s, decay en release tot 2 s. P1, P2 en P4 zijn
+ * regelbare weerstanden (loper aan het tweede pootje): rechtsom langer.
+ */
+function bouwEnvelop() {
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const onderdelen = [
+    ["GATE", "aansluiting", "", 2, 12],
+    ["R13", "weerstand", "100k", 6, 18, { rot: 90 }],
+    ["C1", "condensator", "10n", 12, 12],
+    ["D1", "diode", "1N4148", 12, 6, { rot: 180 }],
+    ["R1", "weerstand", "10k", 22, 4],
+    ["R2", "weerstand", "20k", 18, 18, { rot: 90 }],
+    ["R3", "weerstand", "1M", 22, 18, { rot: 90 }],
+    ["U1", "lm311", "LM311", 30, 13],
+    ["R4", "weerstand", "1k", 38, 9, { rot: 90 }],
+    ["A3", "opamp", "", 40, 20],
+    ["D2", "diode", "1N4148", 44, 14],
+    ["R5", "weerstand", "1k", 50, 14],
+    ["P1", "potmeter", "1M", 57, 14],
+    ["C2", "condensator", "1µ", 64, 20, { rot: 90 }],
+    ["A2", "opamp", "", 74, 13],
+    ["ENV", "aansluiting", "", 84, 13, { rot: 180 }],
+    ["R6", "weerstand", "1k", 50, 28],
+    ["P2", "potmeter", "2M", 57, 28],
+    ["D3", "diode", "1N4148", 44, 28, { rot: 180 }],
+    ["A1", "opamp", "", 34, 30],
+    ["R8", "weerstand", "10k", 24, 28],
+    ["D4", "diode", "1N4148", 24, 24],
+    ["P3", "potmeter", "10k", 14, 34, { rot: 90 }],
+    ["R7", "weerstand", "6.8k", 14, 26, { rot: 90 }],
+    ["R9", "weerstand", "1k", 50, 40],
+    ["P4", "potmeter", "2M", 57, 40],
+    ["T2", "npn", "BC547", 44, 46],
+    ["R11", "weerstand", "47k", 36, 46],
+    ["T1", "npn", "BC547", 28, 46],
+    ["R10", "weerstand", "47k", 20, 46],
+    ["R12", "weerstand", "10k", 32, 40, { rot: 90 }],
+  ];
+  // De poort
+  label("GATE", [6, 12], "GATE.1", "C1.1", "R13.1");
+  label("GATE", [8, 6], "D1.K");
+  label("GATE", [15, 46], "R10.1");
+  // De grendel
+  label("P", [20, 12], "C1.2", "U1.IN+");
+  label("P", [17, 6], "D1.A");
+  label("P", [20, 15], "R2.1", "R3.1");
+  label("P", [17, 4], "R1.1");
+  label("Q", [27, 4], "R1.2");
+  label("Q", [38, 14], "U1.OUT", "R4.2");
+  label("Q", [34, 22], "A3.+");
+  label("QB", [42, 11], "D2.A");
+  label("QB", [46, 20], "A3.uit", ["A3.−", [36, 16], [46, 16]]);
+  label("QB", [20, 24], "D4.A");
+  // De omhullende op C2
+  label("VC", [64, 14], "P1.2", ["P1.loper", [57, 10], [64, 10]], "C2.1", ["A2.+", [67, 15], [67, 14]]);
+  label("VC", [23, 14], "U1.IN-");
+  label("VC", [62, 28], "P2.2", ["P2.loper", [57, 24], [62, 24]]);
+  label("VC", [62, 40], "P4.2", ["P4.loper", [57, 36], [62, 36]]);
+  // Sustain
+  label("SV", [14, 30], "R7.2", "P3.1");
+  label("SI", [28, 28], "R8.2", "D4.K", ["A1.+", [28, 32]]);
+  label("SB", [40, 30], "A1.uit", "D3.K", ["A1.−", [30, 26], [40, 26]]);
+  // Release
+  label("NG", [33, 43], "T1.C", "R12.2", "R11.1");
+  // Uitgang
+  label("ENV", [81, 13], "A2.uit", "ENV.1", ["A2.−", [70, 9], [81, 9]]);
+  const netten = [
+    net("", [46, 14], "D2.K", "R5.1"),
+    net("", [53, 14], "R5.2", "P1.1"),
+    net("", [46, 28], "D3.A", "R6.1"),
+    net("", [53, 28], "R6.2", "P2.1"),
+    net("", [45, 40], "R9.1", "T2.C"),
+    net("", [53, 40], "R9.2", "P4.1"),
+    net("", [21, 34], "P3.loper", "R8.1"),
+    net("", [24, 46], "R10.2", "T1.B"),
+    net("", [40, 46], "R11.2", "T2.B"),
+    voeding("+15V", "R4.1", "U1.V+", "R7.1", "R12.1"),
+    voedingBij("-15V", [33, 19], "U1.V-"),
+    voeding("-15V", "R3.2"),
+    aarde("R13.2", "R2.2", "U1.GND", "C2.2", "P3.2", "T1.E", "T2.E"),
+    ...[...labels].map(([naam, vk]) => lab(naam, ...vk)),
+  ];
+  return bouwSchakeling({
+    id: "envelop",
+    naam: "Envelop (ADSR)",
+    rubriek: "Opampschakelingen",
+    beschrijving:
+      "Een ADSR-envelop van losse onderdelen: een LM311 als grendel voor de aanval, een condensator die oplaadt en weer leegloopt, twee transistors voor de release. GATE is de poort (0 of 15 V), ENV de omhullende (0 tot 10 V). P1 = attack, P2 = decay, P3 = sustain, P4 = release. Speel met de toets of een midi-keyboard en kijk naar ENV.",
+    onderdelen,
+    netten,
+    notities: [[66, 30, 24, "P1 = attack, P2 = decay, P3 = sustain, P4 = release. GATE = poort, ENV = omhullende."]],
+  });
+}
+
+/**
  * Een sequencer met vier stappen: een klok (de oscillator, langzaam), een decadeteller 4017 die na
  * vier stappen terug naar nul gaat (Q4 aan RESET), per stap een led en een potmeter, en een VCO met
  * een OTA die de stappen hoorbaar maakt.
@@ -1337,7 +1448,7 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwVca(),
   bouwPhaser(),
   bouwPhaserJfet(),
-  bouwSequencer(),
+  bouwSequencer(), bouwEnvelop(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

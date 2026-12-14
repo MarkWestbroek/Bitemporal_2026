@@ -14,6 +14,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel dat in ngspice en in de live motor hetzelfde telt: op de opgaande klokflank, met
   reset en CKEN, tien uitgangen en CO. Gebouwd uit een herbruikbare D-flipflop, de basis voor
   latere digitale onderdelen.
+- **Voorbeeld: envelop (ADSR) van losse onderdelen** (14-12, Mark), onder *Opampschakelingen*:
+  een LM311 als grendel voor de aanval (via C1 getikt door de opgaande poort, buffer A3), C2 als
+  omhullende, decay naar de sustain uit A1, release via T1/T2. GATE is de poort, ENV de
+  omhullende (tot 9,5 V). Live gelijk aan ngspice (`live.test.js`).
+- **GATE en CV** (14-12): heeft een schema aansluitingen die GATE en CV heten, dan zet de live
+  motor er een bron op (`VGATE`/`VCV`, externe ingang van de kern). In de zijbalk een *Toets*
+  (houd ingedrukt: poort 15 V); een midi-keyboard stuurt dan de poort en CV (1 V per octaaf,
+  C4 = 0 V) in plaats van de toon.
 - **Neem op** (14-12): bij live met geluid neemt de knop *Neem op* de knoop bij *Luister* op (de
   monsters van de kern, los van het volume) en bewaart ze als wav: 16 bit, de gelijkspanning eraf,
   de piek op −1 dBFS, met de naam van het schema, de luisterknoop, de invoer en de bedieningen in

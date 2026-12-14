@@ -33,6 +33,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.neem = false; this.opname = [];
     this.ruis = 0; this.extern = new Float64Array(128);
+    this.vast = {}; this.vastBuf = {};
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.soort === "kern") {
@@ -47,6 +48,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
       else if (d.soort === "ruis") this.ruis = d.ampl || 0;
+      else if (d.soort === "vast") this.vast = d.waarden || {};
       else if (d.soort === "neem") {
         this.neem = !!d.aan;
         if (!this.neem) { this.port.postMessage({ soort: "opname", stukken: this.opname, klaar: true }); this.opname = []; }
@@ -57,12 +59,22 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     const kanaal = uit[0][0], n = kanaal.length;
     if (!this.menger || !this.loopt) return true;
     if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
+    // Externe ingangen: witte ruis op VINVOER (de invoer "ruis", gelijkmatig tussen ±ampl) en vaste
+    // waarden per blok (de poort en de stuurspanning van een toets of midi-keyboard: VGATE, VCV).
+    let extern = null;
     if (this.ruis > 0) {
-      // Witte ruis op de externe ingang VINVOER (de invoer "ruis"), gelijkmatig tussen ±ampl.
       if (this.extern.length < n) this.extern = new Float64Array(n);
       for (let i = 0; i < n; i++) this.extern[i] = (Math.random() * 2 - 1) * this.ruis;
-      this.menger.blok(n, this.rijen, { VINVOER: this.extern });
-    } else this.menger.blok(n, this.rijen);
+      extern = { VINVOER: this.extern };
+    }
+    for (const naam in this.vast) {
+      let b = this.vastBuf[naam];
+      if (!b || b.length < n) b = this.vastBuf[naam] = new Float64Array(n);
+      b.fill(this.vast[naam]);
+      (extern ||= {})[naam] = b;
+    }
+    if (extern) this.menger.blok(n, this.rijen, extern);
+    else this.menger.blok(n, this.rijen);
     const r = this.rijen[this.luister];
     if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
     if (this.neem) this.opname.push(Float32Array.from(kanaal));
@@ -164,6 +176,8 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     luister: (/** @type {string|null} */ naam) => knoop.port.postMessage({ soort: "luister", index: index(naam) }),
     /** Witte ruis op de invoer (VINVOER) met deze amplitude; 0 is uit. */
     ruis: (/** @type {number} */ ampl) => knoop.port.postMessage({ soort: "ruis", ampl }),
+    /** Vaste waarden op externe ingangen (bv. { VGATE: 15, VCV: 0.25 }), tot de volgende keer. */
+    vast: (/** @type {Record<string, number>} */ waarden) => knoop.port.postMessage({ soort: "vast", waarden }),
     /** Opnemen beginnen: de monsters van de knoop waar je naar luistert (vóór volume en begrenzer). */
     neemOp() {
       if (opname) return;

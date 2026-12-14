@@ -707,6 +707,22 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
   ruis met de opgenomen invoer als PWL.
 
+### 8.21 Envelop en poort (SIMSCH, 14-12)
+
+Mark: de envelop als schakeling van losse onderdelen; GATE en CV als gewone aansluitingen waar de
+simulatie een bron op zet (het schema weet niet van midi).
+
+- **Envelop (ADSR)** (`envelop`, 31 onderdelen): grendel U1 (LM311) met positieve terugkoppeling
+  (R1/R2, drempel 10 V × Q), getikt door de opgaande poort via C1, geklemd door D1 als de poort
+  laag is; A3 buffert Q (zonder buffer zakte Q onder de last van de aanval naar 11 V en de top naar
+  7,3 V). Decay via D3 naar de sustain uit A1, tijdens de aanval geblokkeerd door D4; release via
+  de omkeerder T1 en schakelaar T2. Live en ngspice gelijk tot op 0,01 V (top 9,50 V op 0,161 s).
+  In rust begint C2 op 0,66 V (het werkpunt) en zakt dan langzaam naar 0 — ook in ngspice.
+- **Poort en stuurspanning**: `poortenVan` zoekt aansluitingen GATE en CV; bij live komen er
+  `VGATE`/`VCV ... DC 0` in de netlijst en vult de worklet ze per blok (`vast`). De toets in de
+  zijbalk en een midi-keyboard (monofoon, CV 1 V/oct, C4 = 0 V) zetten ze.
+- Volgende: de stem (VCO met exponentiële omzetter op CV, filter, VCA met de envelop).
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

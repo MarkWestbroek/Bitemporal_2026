@@ -95,6 +95,10 @@ export const useSchakelingRun = create(() => ({
   /** @type {string|null} */
   luister: null,
   volume: 0.2,
+  /** Heeft het schema een poort (GATE) en een stuurspanning (CV)? Zie `poortenVan`. */
+  poorten: { gate: false, cv: false },
+  /** Staat de poort open (de toets of een midi-toets ingedrukt)? */
+  poortAan: false,
   /** Een lopende opname van het geluid: vanaf welk moment van de simulatie (s); anders null. */
   /** @type {null | {van: number}} */
   opneemt: null,
@@ -185,11 +189,48 @@ export const useSchakelingRun = create(() => ({
 }));
 const zet = (deel) => useSchakelingRun.setState(deel);
 
-/** De netlijst van de simulatie, met de toon erin als er een invoer gekozen is. */
+/**
+ * De poort en de stuurspanning van een schema: aansluitingen die GATE en CV heten. Bij live zet de
+ * simulatie er een bron op (`VGATE`/`VCV`, `DC 0`) die de worklet per blok vult: de toets in de
+ * zijbalk of een midi-keyboard. Het schema weet daar niets van; zonder bron (ngspice) houdt de
+ * schakeling zelf de poort laag.
+ * @returns {{gate: string|null, cv: string|null}} de knopen
+ */
+export function poortenVan(elements, knoopVan) {
+  const uit = { gate: null, cv: null };
+  for (const [pid, knoop] of Object.entries(knoopVan || {})) {
+    const ouder = elements[elements[pid]?.data?.randVan];
+    if (!["stekker", "aansluiting"].includes(ouder?.elementType) || !knoop || knoop === "0") continue;
+    const naam = String(ouder.naam || "").toUpperCase();
+    if (naam === "GATE") uit.gate = knoop;
+    else if (naam === "CV") uit.cv = knoop;
+  }
+  return uit;
+}
+
+/** De netlijst van de simulatie, met de toon erin als er een invoer gekozen is (en bij live de bronnen op GATE en CV). */
 function netlijstVan(elements, opties) {
   const n = simulatieNetlijst(elements, opties);
   const { invoer, motor } = useSchakelingRun.getState();
-  return invoer ? { ...n, tekst: metInvoer(n.tekst, invoer, { live: motor === "live" }) } : n;
+  const live = motor === "live";
+  let tekst = invoer ? metInvoer(n.tekst, invoer, { live }) : n.tekst;
+  const poorten = poortenVan(elements, n.knoopVan);
+  if (live) {
+    const regels = [poorten.gate && `VGATE ${poorten.gate} 0 DC 0`, poorten.cv && `VCV ${poorten.cv} 0 DC 0`].filter(Boolean).join("\n");
+    if (regels) tekst = /^\.save/m.test(tekst) ? tekst.replace(/^\.save/m, `${regels}\n.save`) : tekst.replace(/\.end\n?$/, `${regels}\n.end\n`);
+  }
+  return { ...n, tekst, poorten };
+}
+
+/** De stand van de poort en de stuurspanning (toets of midi): `vast` voor de live motor. */
+let poortStand = { gate: false, cv: 0 };
+let paginaVast = /** @type {Record<string, number>} */ ({});
+function zetPoort(/** @type {{gate?: boolean, cv?: number}} */ deel = {}) {
+  poortStand = { ...poortStand, ...deel };
+  const p = useSchakelingRun.getState().poorten || {};
+  paginaVast = { ...(p.gate ? { VGATE: poortStand.gate ? 15 : 0 } : {}), ...(p.cv ? { VCV: poortStand.cv } : {}) };
+  liveMotor?.vast?.(paginaVast);
+  zet({ poortAan: poortStand.gate });
 }
 
 /** Ruis op de invoer van de live motor (de worklet, of de kern in de pagina): amplitude, of 0. */
@@ -217,7 +258,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   sluitLive();
@@ -280,6 +321,7 @@ async function startLive(n, begin, volgnr) {
     }
     liveMotor = motor;
     zetRuis();
+    zetPoort({ gate: false });
     inHalen = false;
     zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, overbemonster: motor.overbemonster || 1, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
     motor.loop?.(true);
@@ -369,7 +411,10 @@ function hangAan(nieuw, nietGeconvergeerd) {
 /** De live motor in de pagina `punten` rasterpunten verder laten rekenen. */
 function liveVerder(punten) {
   if (!liveMotor?.verder || punten < 1) return;
-  const extern = paginaRuis > 0 ? { VINVOER: Float64Array.from({ length: punten * liveMotor.perPunt }, () => (Math.random() * 2 - 1) * paginaRuis) } : undefined;
+  const lengte = punten * liveMotor.perPunt;
+  /** @type {Record<string, Float64Array>|undefined} */
+  let extern = paginaRuis > 0 ? { VINVOER: Float64Array.from({ length: lengte }, () => (Math.random() * 2 - 1) * paginaRuis) } : undefined;
+  for (const [naam, w] of Object.entries(paginaVast)) (extern ||= {})[naam] = new Float64Array(lengte).fill(w);
   hangAan(liveMotor.verder(punten, extern ? { extern } : undefined), liveMotor.teller().nietGeconvergeerd);
 }
 
@@ -817,7 +862,7 @@ const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"], 
  * bij Live.
  */
 function GeluidBlok() {
-  const run = useSchakelingRun(useShallow((s) => ({ motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status, opneemt: !!s.opneemt, opnameDuur: s.opneemt ? Math.floor((s.gerekendTot || 0) - s.opneemt.van) : 0 })));
+  const run = useSchakelingRun(useShallow((s) => ({ poorten: s.poorten, poortAan: s.poortAan, motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status, opneemt: !!s.opneemt, opnameDuur: s.opneemt ? Math.floor((s.gerekendTot || 0) - s.opneemt.van) : 0 })));
   const knopen = run.meters.filter((m) => m.knoop !== "0");
   const knoopNaam = useKnoopNaam();
   const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
@@ -852,11 +897,18 @@ function GeluidBlok() {
     if (!midi) return undefined;
     let stop = () => {};
     let weg = false;
-    zetInvoer({ ampl: 0 });
+    // Heeft het schema een poort of stuurspanning, dan stuurt het keyboard die (1 V per octaaf,
+    // C4 = 0 V); anders de toonhoogte van de toon.
+    const naarPoort = () => {
+      const p = useSchakelingRun.getState().poorten;
+      return !!(p?.gate || p?.cv);
+    };
+    if (!naarPoort()) zetInvoer({ ampl: 0 });
     luisterMidi(
       (n) => {
         zetNoot(n);
-        zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
+        if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: (n - 60) / 12 });
+        else zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
       },
       zetMidiMelding
     ).then((s) => (weg ? s() : (stop = s)));
@@ -864,7 +916,8 @@ function GeluidBlok() {
       weg = true;
       stop();
       zetNoot(null);
-      if (useSchakelingRun.getState().invoer) zetInvoer({ ampl: 1 });
+      if (naarPoort()) zetPoort({ gate: false });
+      else if (useSchakelingRun.getState().invoer) zetInvoer({ ampl: 1 });
     };
   }, [midi]);
   const kleurVan = (m) => <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: m.kleur }} />;
@@ -903,8 +956,26 @@ function GeluidBlok() {
           )}
         </div>
       )}
-      {run.invoer && run.motor === "live" && (
-        <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="Een midi-keyboard zet de toonhoogte van de toon; zonder ingedrukte toets is hij stil. Eén stem: de laatste toets klinkt.">
+      {run.motor === "live" && run.poorten?.gate && (
+        <button
+          type="button"
+          data-testid="simulatie-poort"
+          data-aan={run.poortAan ? "ja" : "nee"}
+          disabled={!run.klinkt && run.status !== "klaar"}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            zetPoort({ gate: true });
+          }}
+          onPointerUp={() => zetPoort({ gate: false })}
+          onPointerCancel={() => zetPoort({ gate: false })}
+          title="Houd ingedrukt: de poort (GATE) staat dan op 15 V. Een midi-keyboard kan het ook, met de toonhoogte op CV (1 V per octaaf)."
+          style={{ ...veld, width: "100%", margin: "0 0 4px", cursor: "pointer", background: run.poortAan ? "#22d3ee" : veld.background }}
+        >
+          {run.poortAan ? "Poort open" : "Toets (houd ingedrukt)"}
+        </button>
+      )}
+      {(run.invoer || run.poorten?.gate || run.poorten?.cv) && run.motor === "live" && (
+        <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="Een midi-keyboard zet de toonhoogte van de toon; zonder ingedrukte toets is hij stil. Heeft het schema GATE en CV, dan stuurt het die: de poort op 15 V zolang je een toets vasthoudt, CV 1 V per octaaf (C4 = 0 V). Eén stem: de laatste toets klinkt.">
           <input type="checkbox" data-testid="simulatie-midi" checked={midi} onChange={(e) => zetMidi(e.target.checked)} />
           Midi-keyboard
           {midi && <span data-testid="simulatie-midi-melding" style={{ ...zacht, marginLeft: 4 }}>{midiMelding}</span>}
@@ -998,7 +1069,7 @@ export function Sidebar() {
     if (st.status !== "leeg" || !run.diagramId || !diagrams?.[run.diagramId]) return;
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
     const n = netlijstVan(elements, { onderdelen, stand: st.stand });
-    zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan });
+    zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv } });
   }, [run.diagramId, run.status, elements, diagrams]);
   return (
     <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 12 }} data-testid="simulatie-schakeling-zijbalk">

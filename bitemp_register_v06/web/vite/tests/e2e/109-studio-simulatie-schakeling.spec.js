@@ -751,3 +751,50 @@ test("bewaren: een live run heet in het register toestandsmodel, en zijn netlijs
   expect(uit.spice[0]).toMatch(/^ngspice/);
   expect(uit.spice[1]).toContain("reken haar over dat interval");
 });
+
+test("envelop: GATE en CV krijgen een bron; de toets en een midi-keyboard bespelen de poort", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await page.addInitScript(() => {
+    const ingang = { name: "Test-keyboard", onmidimessage: null };
+    window.__midi = (data) => ingang.onmidimessage?.({ data: Uint8Array.from(data) });
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["1", ingang]]), onstatechange: null });
+  });
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "envelop");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const status = page.getByTestId("simulatie-schakeling-status");
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("live op 48 kHz", { timeout: 30_000 });
+  const env = () => page.evaluate((pad) => { const s = window.__e2eModules[pad].useSchakelingRun.getState(); const y = s.uitkomst?.vectoren?.["v(env)"]; return y ? y[y.length - 1] : NaN; }, SCHERM);
+  // In de netlijst van de live motor staan de bronnen op GATE en CV (hier alleen GATE).
+  expect(await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().opname.netlijst, SCHERM)).toMatch(/^VGATE GATE 0 DC 0$/m);
+  // De toets: ingedrukt loopt de omhullende op, losgelaten zakt ze weer.
+  const toets = page.getByTestId("simulatie-poort");
+  await toets.hover();
+  await page.mouse.down();
+  await expect(toets).toHaveAttribute("data-aan", "ja");
+  await expect.poll(env, { timeout: 15_000 }).toBeGreaterThan(4);
+  await page.mouse.up();
+  await expect(toets).toHaveAttribute("data-aan", "nee");
+  await expect.poll(env, { timeout: 15_000 }).toBeLessThan(1);
+  // Een midi-toets doet hetzelfde: het keyboard stuurt de poort, niet een toon.
+  await page.getByTestId("simulatie-midi").check();
+  await expect(page.getByTestId("simulatie-midi-melding")).toHaveText("Midi: Test-keyboard");
+  await page.evaluate(() => window.__midi([0x90, 60, 100]));
+  await expect(toets).toHaveAttribute("data-aan", "ja");
+  await expect.poll(env, { timeout: 15_000 }).toBeGreaterThan(4);
+  await page.evaluate(() => window.__midi([0x80, 60, 0]));
+  await expect(toets).toHaveAttribute("data-aan", "nee");
+});
