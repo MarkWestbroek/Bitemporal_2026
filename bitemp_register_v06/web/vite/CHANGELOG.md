@@ -21,6 +21,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   zegt het scherm dat de tabel misschien niet meer klopt. De stem: ongeijkt tot ±220 cent vals,
   geijkt binnen 2,2 cent van G1 tot C7 (ook op 48 kHz, sinds het omklapmoment tussen twee
   monsters in de live kern); zie plan Live simulatie §8.23.
+- **Bewaar run neemt de ijking mee** (14-12, verzoek SIMSCH). Is er een stemtabel (cv → frequentie),
+  dan gaat die als `<naam>.ijking.json` bij de run, met `gebruikt`; soort `invoer` als de midi hem
+  gebruikt, anders `overig`.
 - **Voorbeeld: stem met VCO, filter, VCA en envelop** (14-12, Mark), onder *Opampschakelingen*:
   CV zet via een exponentiële omzetter (twee PNP's, A5 houdt de referentiestroom) de toon van de
   OTA-VCO uit de sequencer, 1 V per octaaf met CV 0 rond C4 (265 Hz, ngspice 268 Hz); daarachter
