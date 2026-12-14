@@ -717,3 +717,73 @@ test("deelstappen: een relaxatieoscillator met een comparator zonder belasting o
   assert.equal(met.teller.nietGeconvergeerd, 0);
   assert.ok(met.teller.deelstappen > 100);
 });
+
+// ── Digitale chips als gebeurtenis (plan 2026-12-14 Digitale onderdelen, stap 1) ──
+
+const Q10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** Een 4017 met klok, reset en CKEN uit bronnen; de uitgangen belast met 10 kΩ. */
+const teller4017 = (klok, rst = "DC 0", inh = "DC 0") => ["teller", chipmodelVoor({ elementType: "ic", data: { waarde: "CD4017" } }).tekst,
+  "Vdd vdd 0 DC 5", `Vclk clk 0 ${klok}`, `Vrst rst 0 ${rst}`, `Vinh inh 0 ${inh}`,
+  `XU1 clk inh rst ${Q10.map((n) => `q${n}`).join(" ")} co vdd 0 CNT4017`,
+  ...Q10.map((n) => `Rl${n} q${n} 0 10k`), "Rlco co 0 10k", ".end", ""].join("\n");
+/** Welke uitgang hoog is (of -1) op de gegeven tijdstippen. */
+const standen = (kern, fs, tijden, os = 1) => {
+  const N = Math.ceil(tijden.at(-1) * fs) + 1;
+  const rijen = Q10.map(() => new Float64Array(N));
+  kern.blok(N, rijen);
+  return tijden.map((t) => { const hoog = Q10.filter((n) => rijen[n][Math.round(t * fs)] > 2.5); return hoog.length === 1 ? hoog[0] : -1; });
+};
+
+test("4017: de kern herkent hem aan zijn subcircuit en rekent hem als gebeurtenis; digitaal: false rekent het gedragsmodel", () => {
+  const tekst = teller4017("PULSE(0 5 0.5m 10u 10u 0.5m 1m)");
+  const uit = Q10.map((n) => `q${n}`);
+  const dig = leidAf(tekst, { fs: FS, uitgangen: uit });
+  const gedrag = leidAf(tekst, { fs: FS, uitgangen: uit, digitaal: false });
+  assert.equal(dig.digitaal.length, 1);
+  assert.equal(dig.digitaal[0].soort, "4017");
+  assert.equal(gedrag.digitaal.length, 0);
+  // Van de chip blijven alleen de pootjes: geen geheugenknopen (condensatoren) en minder bronnen.
+  assert.equal(dig.toestanden.length, 0);
+  assert.ok(gedrag.toestanden.length >= 10);
+  assert.ok(dig.stromen.length < gedrag.stromen.length);
+  // Wat de chip leest, levert de kern achter de gevraagde uitgangen.
+  assert.deepEqual(dig.uitgangen.map((u) => u.naam).slice(10), ["clk", "inh", "rst", "vdd"]);
+});
+
+test("4017 als gebeurtenis telt als het gedragsmodel: flanken, reset en CKEN, op 1× en 4×", () => {
+  const tekst = teller4017("PULSE(0 5 0.5m 10u 10u 0.5m 1m)", "PULSE(0 5 14.2m 10u 10u 0.6m 100)", "PULSE(0 5 17.2m 10u 10u 3m 100)");
+  // Net vóór elke volgende opgaande flank (1,4 ms, 2,4 ms, …).
+  const tijden = Array.from({ length: 23 }, (_, i) => (i + 1.4) * 1e-3);
+  const verwacht = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 0, 0, 1, 2, 2, 2, 2, 3, 4, 5];
+  for (const os of [1, 4]) {
+    for (const digitaal of [true, false]) {
+      const kern = maakKern(leidAf(tekst, { fs: FS * os, uitgangen: Q10.map((n) => `q${n}`), digitaal }));
+      kern.werkpunt();
+      assert.deepEqual(standen(kern, FS * os, tijden), verwacht, `${os}×, ${digitaal ? "gebeurtenis" : "gedrag"}`);
+      if (digitaal) assert.equal(kern.teller.nietGeconvergeerd, 0);
+    }
+  }
+});
+
+test("4017 als gebeurtenis: een klok die hoog begint is geen flank", () => {
+  // Hoog van 0 tot 0,5 ms, dan opgaand op 1 ms, 2 ms, …
+  const tekst = teller4017("PULSE(5 0 0.5m 10u 10u 0.5m 1m)");
+  const kern = maakKern(leidAf(tekst, { fs: FS, uitgangen: Q10.map((n) => `q${n}`) }));
+  kern.werkpunt();
+  assert.deepEqual(standen(kern, FS, [0.3e-3, 0.9e-3, 1.4e-3, 2.4e-3]), [0, 0, 1, 2]);
+});
+
+test("4017 als gebeurtenis: de stand gaat mee naar een nieuwe kern (een potmeter die verdraait)", () => {
+  const tekst = teller4017("PULSE(0 5 0.5m 10u 10u 0.5m 1m)");
+  const opties = { fs: FS, uitgangen: Q10.map((n) => `q${n}`) };
+  const a = maakKern(leidAf(tekst, opties));
+  a.werkpunt();
+  assert.deepEqual(standen(a, FS, [3.4e-3]), [3]);
+  // Dezelfde schakeling met een andere belasting: een nieuwe afleiding, die de toestand overneemt.
+  const b = maakKern(leidAf(tekst.replace("Rl0 q0 0 10k", "Rl0 q0 0 22k"), opties));
+  b.neemOver(a.toestand());
+  // a rekende 165 monsters (tot 3,44 ms; flanken op 0,5, 1,5 en 2,5 ms). b rekent er 121 bij, tot 5,96 ms:
+  // de flanken op 3,5, 4,5 en 5,5 ms tellen door tot 6. Zonder de stand van a stond hij op 3.
+  assert.deepEqual(standen(b, FS, [2.5e-3]), [6]);
+  assert.equal(b.toestand().digitaal.XU1[0], 6);
+});

@@ -83,14 +83,21 @@ bibliotheek), is niet onderzocht.
 
 | Stap | Wat | Wie |
 |---|---|---|
-| 1 | Digitaal deel in het toestandsmodel: herkenning van `CNT4017`, telwerk als gebeurtenis, uitgangen via de externe ingang; toets tegen het gedragsmodel en ngspice (sequencer: telvolgorde, klokperiode) | CC-SPICE |
-| 2 | Meten: monsters zonder oplossing en rekentijd van de sequencer, voor en na | CC-SPICE |
+| 1 | Digitaal deel in het toestandsmodel: herkenning van `CNT4017`, telwerk als gebeurtenis, uitgangen via de externe ingang; toets tegen het gedragsmodel en ngspice (sequencer: telvolgorde, klokperiode) | CC-SPICE — **klaar 14-12** |
+| 2 | Meten: monsters zonder oplossing en rekentijd van de sequencer, voor en na | CC-SPICE — **klaar 14-12** |
 | 3 | Een tweede chip, om de vorm te toetsen: de 4013 (D-flipflop) of een schuifregister, als die in een opstelling komt | M2-ELECTRONICA (gedragsmodel), CC-SPICE (gebeurtenis) |
 | 4 | XSPICE-variant van de 4017 als uitvoer naar KiCad; ngspice van KiCad met `codemodel` in de toetsen | M2-ELECTRONICA |
 | 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) |
 | 6 | Pas bij behoefte: flank binnen het monster (voor audiodelers); eigen ngspice-WASM met XSPICE | later |
 
 Het scherm (SIMSCH) hoeft niets te veranderen: de leds en meters lezen dezelfde knopen.
+
+**Stap 1 en 2 (14-12).** Besluit Mark: het gedragsmodel blijft het contract. De 4017 rekent in de
+live motor als gebeurtenis; uitwerking en metingen in de README van het toestandsmodel (§Digitale
+chips). Bij de sequencer: van 43 naar 26 niet-lineaire bronnen en van 14 naar 4 toestanden, rekentijd
+1,6 tot 1,8 keer zo kort, dezelfde tonen. Anders dan gehoopt bleven de monsters zonder oplossing
+(74 per 10 s op 1×): die komen van de LM311's, niet van de teller. Een comparator als gebeurtenis
+zou dat oplossen, maar een comparator heeft een analoge ingang; dat is een eigen vraag.
 
 ## 6. Software als onderdeel midden in de schakeling
 

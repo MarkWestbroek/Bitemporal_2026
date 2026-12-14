@@ -83,6 +83,10 @@ Drie dingen weet de motor wél zelf, en dat zijn de plekken waar hij aan een mod
   de enige chip die de motor bij naam kent; de ideale opamp van de Studio is een gewoon subcircuit.
 - **De vorm van een junctie**: de stapbegrenzing (pnjlim) herkent `exp(V/c)` aan de vorm van de
   uitdrukking. Een model dat een diode anders opschrijft, rekent wel maar zonder die begrenzing.
+- **Digitale chips als gebeurtenis** (`DIGITAAL` in `netlijst.js`): de 4017 (`CNT4017`) rekent de
+  motor niet uit zijn gedragsmodel maar als telwerk naast de kern (zie hieronder). Hij herkent de
+  chip aan de naam van het subcircuit; dat subcircuit moet in de netlijst blijven staan, want
+  ngspice rekent het (het gedragsmodel is het contract, besluit Mark 14-12).
 
 ## De tussenvorm
 
@@ -251,6 +255,45 @@ Bij overbemonsteren interpoleert de kern lineair tussen twee monsters van buiten
 één monster achter. Getoetst: dezelfde ruis als PWL in de netlijst geeft dezelfde uitgang (verschil
 < 1e-9, op 1× en 4×). Daarbij gevonden: een PWL-bron rekende vóór haar eerste punt de lijn naar
 achteren door; nu houdt ze daar de eerste waarde aan, zoals ngspice.
+
+## Digitale chips: gebeurtenissen naast de kern
+
+Plan *2026-12-14 Digitale onderdelen*, stap 1 en 2. Een digitale chip uit gedragsmodellen kost de
+kern veel: de 4017 is vijf flipflops van elk twee geheugenknopen (tien condensatoren) en zeventien
+niet-lineaire bronnen, en rond elke flank moet Newton door een omklap heen. Wat de chip doet is
+eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
+
+- **Lezen** (`netlijst.js`, `digitaalDeel`): van de aanroep `XU1 … CNT4017` blijven naar de analoge
+  kant alleen de pootjes. Een ingang is een lek van 1 GΩ naar VSS; een uitgang is een spanningsbron
+  `VSS + (VDD − VSS) × logisch` achter 500 Ω, zoals in het gedragsmodel. De logische waarde komt uit
+  een bron `VXU1_q0` (enz.) die de kern zet.
+- **Afleiden** (`afleiden.js`): wat de chip leest (CLK, CKEN, RESET, VDD, VSS) wordt een extra
+  uitgang achter de gevraagde. De tussenvorm krijgt `digitaal`: per chip het nummer van de uitgang
+  per gelezen pin en het nummer van de bron per uitgang. `digitaal: false` rekent het gedragsmodel
+  (om te vergelijken).
+- **Rekenen** (`schrijfJs.js`): na elk monster leest de chip zijn pootjes en telt op een opgaande
+  flank (met een schmitt-trigger op de klok, 0,4 en 0,6 × VDD, zoals de echte chip); RESET hoog zet
+  hem op 0, CKEN hoog houdt de klok tegen. De uitgangen gelden vanaf het volgende monster: één stap
+  vertraging (5 µs bij 4×, 21 µs bij 1×). Het eerste monster neemt de chip de stand van zijn klok
+  over zonder te tellen: een klok die hoog begint is geen flank. De stand zit in `toestand()` en gaat
+  op naam mee bij `neemOver`, dus over een verdraaide potmeter of een wissel heen.
+
+Een nieuwe digitale chip is een regel in `DIGITAAL` (welke pinnen gelezen worden, welke uitgangen
+er zijn) en zijn logica in `schrijfJs.js`. Een softwareonderdeel (plan §6) kan via dezelfde weg.
+
+**Gemeten** (sequencer van SIMSCH, 10 s, 14-12-2026):
+
+| | gedragsmodel | gebeurtenis |
+|---|---|---|
+| niet-lineaire bronnen / toestanden | 43 / 14 | 26 / 4 |
+| rekentijd 1× (deel van echte tijd) | 10,6 % | 5,8 % |
+| rekentijd 4× | 32,5 % | 20,2 % |
+| monsters zonder oplossing 1× / 4× | 79 / 0 | 74 / 0 |
+
+Dezelfde klokflanken en dezelfde tonen per tiende seconde. De monsters zonder oplossing blijven:
+die komen van de twee LM311's (de klok en de VCO), niet van de 4017. Tegen ngspice is niet
+opnieuw gemeten: de gebeurtenis telt als het gedragsmodel (toets op 1× en 4×, met reset en CKEN),
+en dat is met ngspice vergeleken.
 
 ## Getoetst
 

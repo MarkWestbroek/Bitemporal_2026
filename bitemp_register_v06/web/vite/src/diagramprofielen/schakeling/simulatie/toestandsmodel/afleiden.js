@@ -62,6 +62,8 @@ export function losOp(A, RHS) {
  *   `@qt1[ic]`, `[ib]`, `[ie]` (transistor, de stroom het pootje in). Standaard de richtlijn `@uitgang`
  * @property {number|null} [klem] harde begrenzing van elke uitgang in volt (de voeding van een opamp); standaard de richtlijn `@klem`, anders geen
  * @property {number} [inslingeren] seconden rekenen op de beginwaarden voor het eerste monster; standaard `@inslingeren`, anders 0,2
+ * @property {boolean} [digitaal] false: een digitale chip (de 4017) uit zijn gedragsmodel rekenen in plaats van als
+ *   gebeurtenis (om te vergelijken). Standaard true
  * @property {number} [deelstappen] een monster waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel
  *   kleinere stappen (een omklap van een comparator); de tussenvorm krijgt daarvoor een tweede model (`fijn`). Standaard 32; 1 is uit
  */
@@ -72,7 +74,7 @@ export function losOp(A, RHS) {
  * @returns {object} de tussenvorm (zie README.md)
  */
 export function leidAf(tekst, opties) {
-  const gelezen = leesNetlijst(tekst);
+  const gelezen = leesNetlijst(tekst, { digitaal: opties?.digitaal });
   const { R, C, V, I, E, B, richtlijnen, apparaten } = gelezen;
   let SW = gelezen.SW;
   if (SW.length > MAX_SCHAKELAARS) {
@@ -85,8 +87,11 @@ export function leidAf(tekst, opties) {
   }
   const fs = Number(opties?.fs);
   if (!(fs > 0)) throw new Error("leidAf: de bemonsteringsfrequentie (fs) ontbreekt");
-  const uitgangen = opties.uitgangen ?? (richtlijnen.uitgang ? [richtlijnen.uitgang] : []);
-  if (!uitgangen.length) throw new Error("leidAf: geen uitgang opgegeven (optie uitgangen of richtlijn @uitgang)");
+  const gevraagd = opties.uitgangen ?? (richtlijnen.uitgang ? [richtlijnen.uitgang] : []);
+  if (!gevraagd.length) throw new Error("leidAf: geen uitgang opgegeven (optie uitgangen of richtlijn @uitgang)");
+  // Wat een digitale chip leest, levert de kern als extra uitgang achter de gevraagde.
+  const { digitaal } = gelezen;
+  const uitgangen = [...gevraagd, ...new Set(digitaal.flatMap((d) => Object.values(d.lees)).filter((k) => k !== "0" && !gevraagd.includes(k)))];
   const klem = opties.klem !== undefined ? opties.klem : richtlijnen.klem !== undefined ? Number(richtlijnen.klem) : null;
   const inslingeren = opties.inslingeren ?? (richtlijnen.inslingeren !== undefined ? Number(richtlijnen.inslingeren) : 0.2);
   const T = 1 / fs;
@@ -248,6 +253,13 @@ export function leidAf(tekst, opties) {
     }),
     standen,
     oplosser: "stroom",
+    // Digitale chips (gebeurtenissen): per gelezen pin het nummer van de uitgang (-1: aarde), per uitgang het nummer van de bron.
+    digitaal: digitaal.map((d) => ({
+      naam: d.naam,
+      soort: d.soort,
+      lees: Object.fromEntries(Object.entries(d.lees).map(([p, k]) => [p, k === "0" ? -1 : uitgangen.indexOf(k)])),
+      zet: Object.fromEntries(Object.entries(d.zet).map(([p, bron]) => [p, V.findIndex((v) => v.naam === bron)])),
+    })),
   };
   model.oplosser = kiesOplosser(model);
   const klaar = JSON.parse(JSON.stringify(model, (_, v) => (ArrayBuffer.isView(v) ? Array.from(/** @type {any} */ (v)) : v)));
