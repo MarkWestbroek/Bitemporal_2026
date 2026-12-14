@@ -689,6 +689,42 @@ test("blokken: een klok die een flipflop stuurt die een led stuurt, rekent per b
   assert.equal(lussen({ zonderBlokken: true }), 1);
 });
 
+test("opdelen: elk blok een eigen functie, zodat V8 de stap blijft optimaliseren; de stem rekent hetzelfde", async () => {
+  // V8 optimaliseert een functie alleen onder ongeveer 60 KB bytecode. Een stem met filter en LFO
+  // kwam met één stapfunctie daarboven en rekende bijna drie keer zo traag.
+  const { VOORBEELDEN } = await import("../../voorbeelden/schakelingen.js");
+  const { simulatieNetlijst } = await import("../transient.js");
+  const n = simulatieNetlijst(VOORBEELDEN.find((v) => v.id === "stem").elements, { duur: 1 });
+  const uit = n.knoopVan["vb:stem:UIT.1"];
+  const model = leidAf(n.tekst, { fs: FS, uitgangen: [uit], inslingeren: 0, deelstappen: 32 });
+  const N = Math.round(0.1 * FS);
+  const reken = (opties) => {
+    const kern = maakKern(model, opties);
+    kern.werkpunt();
+    const y = new Float64Array(N);
+    kern.blok(N, y);
+    return y;
+  };
+  const met = reken({}), zonder = reken({ zonderOpdelen: true });
+  assert.equal(grootsteVerschil(met, zonder), 0);
+  assert.ok(hoogste(met) - laagste(met) > 1, "de stem klinkt");
+  // De grootste functie in de code (in tekens; een ruwe maat voor de bytecode).
+  const grootste = (opties) => {
+    const regels = schrijfModule(model, opties).split("\n");
+    let max = 0;
+    regels.forEach((r, k) => {
+      const m = r.match(/^(\s*)function \w+\(/);
+      if (!m) return;
+      let e = k + 1, lengte = r.length;
+      while (e < regels.length && regels[e] !== `${m[1]}}`) lengte += regels[e++].length;
+      max = Math.max(max, lengte);
+    });
+    return max;
+  };
+  const metOpdelen = grootste({}), zonderOpdelen = grootste({ zonderOpdelen: true });
+  assert.ok(metOpdelen < 0.5 * zonderOpdelen, `grootste functie ${metOpdelen} tegen ${zonderOpdelen} tekens`);
+});
+
 test("deelstappen: een relaxatieoscillator met een comparator zonder belasting op de uitgang klopt met ngspice", () => {
   // De uitgang van de LM311 springt binnen één monster over 30 V en komt in dezelfde stap terug op
   // zijn eigen ingang: zonder deelstappen vindt Newton daar geen oplossing en rekent de kern 10 kHz.

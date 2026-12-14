@@ -30,7 +30,7 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
  *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
@@ -39,6 +39,8 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
  *   ertussen (tegen het terugvouwen van boventonen). Standaard 1: geen filter
  *   omklap: de sprong van het argument van een drempel (tanh) binnen één monster waarboven de kern dat
  *   monster in deelstappen rekent (standaard 1; zie README, Omklapmoment). zonderOmklap: niet doen.
+ *   zonderOpdelen: schrijf de blokken van Newton binnen de stapfunctie in plaats van elk als eigen
+ *   functie (alleen om mee te vergelijken; zie README, Opdelen).
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -323,6 +325,9 @@ export function schrijfJs(model, opties = {}) {
   for (const q of U) stap.push(w0(q));
 
   let N = 0;                                         // grootte van het Newton-stelsel
+  /** @type {string[][]} */
+  const blokFuncties = [];                           // de blokken als eigen functies (opdelen)
+  const gedeeldW0 = new Set(), gedeeldP = new Set();
   // Een bron die recht evenredig is met wat Newton zoekt, met een factor die per monster vastligt
   // (een schakelaar van een multiplexer: stroom = spanning × geleiding, de geleiding uit de adreslijnen).
   const lineair = (k) => stromen[k].df.every(([q, dq]) => vast[q] || stuurVan(dq).every((x) => vast[x]));
@@ -427,31 +432,56 @@ export function schrijfJs(model, opties = {}) {
     // één groot stelsel: de blokken maken alleen de nullen in de Jacobiaan zichtbaar.
     const blokken = opties.zonderBlokken ? [spanning ? U : R] : (spanning ? blokkenSpanning() : blokkenStroom());
     // pre groeit nog terwijl de blokken geschreven worden: eerst de blokken in een eigen lijst.
+    // Elk blok als eigen functie (opdelen): V8 optimaliseert een functie alleen onder ongeveer 60 KB
+    // bytecode (--max-optimized-bytecode-size). Een stem met filter en LFO kwam daar met één stapfunctie
+    // net boven en rekende toen bijna drie keer zo traag. Wat de blokken delen gaat via arrays: de
+    // stuurgrootheden in WS, de vaste in W0, de voorberekende waarden (p…) in P; binnen een blok zijn
+    // het weer gewone lokale namen.
+    const opdelen = !opties.zonderOpdelen;
     const st = [];
-    st.push(`let ronde = 0, mis = false;`);
-    if (spanning) st.push(`let ${U.map((q) => `w_${q} = wv[${q}]`).join(", ")};`);
+    st.push(opdelen ? `ronde = 0; mis = false;` : `let ronde = 0, mis = false;`);
+    if (spanning) st.push(opdelen ? `WS.set(wv);` : `let ${U.map((q) => `w_${q} = wv[${q}]`).join(", ")};`);
     else {
       // Startwaarde uit de vorige twee monsters.
       for (const k of R) st.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
-      st.push(`let ${U.map((q) => `w_${q} = 0`).join(", ")};`);
+      st.push(opdelen ? `WS.fill(0);` : `let ${U.map((q) => `w_${q} = 0`).join(", ")};`);
     }
+    const blokCode = (lijnen) => {
+      if (!opdelen) { st.push(`{`, ...lijnen.map((r) => "  " + r), `}`); return; }
+      const tekst = lijnen.join("\n");
+      const namen = (re) => [...new Set([...tekst.matchAll(re)].map((m) => +m[1]))].sort((a, b) => a - b);
+      const ws = namen(/\bw_(\d+)\b/g), w0s = namen(/\bw0_(\d+)\b/g), ps = namen(/\bp(\d+)\b/g);
+      for (const q of w0s) gedeeldW0.add(q);
+      for (const n of ps) gedeeldP.add(n);
+      const kop = [];
+      if (w0s.length || ps.length) kop.push(`const ${[...w0s.map((q) => `w0_${q} = W0[${q}]`), ...ps.map((n) => `p${n} = P[${n}]`)].join(", ")};`);
+      if (ws.length) kop.push(`let ${ws.map((q) => `w_${q} = WS[${q}]`).join(", ")};`);
+      const staart = ws.length ? [ws.map((q) => `WS[${q}] = w_${q};`).join(" ")] : [];
+      blokFuncties.push([`function blok${blokFuncties.length}() {`, ...[...kop, ...lijnen, ...staart].map((r) => "  " + r), `}`]);
+      st.push(`blok${blokFuncties.length - 1}();`);
+    };
     for (const blok of blokken) {
       body = []; memoT = new Map(); voor = []; memoV = new Map();
       const regels = spanning ? blokSpanning(blok) : blokStroom(blok);
       N = Math.max(N, blok.length);
-      st.push(`{`, ...[...voor, ...regels].map((r) => "  " + r), `}`);
+      blokCode([...voor, ...regels]);
     }
     if (spanning) {
       // Bronnen die op geen enkele stuurgrootheid van Newton inwerken (alleen op uitgangen en toestanden).
       body = []; memoT = new Map(); voor = []; memoV = new Map();
       const rest = R.filter((k) => !U.some((q) => koppelt(q, k)));
       const regels = rest.map((k) => `i[${k}] = ${gen(stromen[k].f)};`);
-      if (rest.length) st.push(`{`, ...[...voor, ...body, ...regels].map((r) => "  " + r), `}`);
-      st.push(U.map((q) => `wv[${q}] = w_${q};`).join(" "));
+      if (rest.length) blokCode([...voor, ...body, ...regels]);
+      st.push(opdelen ? `wv.set(WS);` : U.map((q) => `wv[${q}] = w_${q};`).join(" "));
     }
     st.push(`if (mis) ++teller.nietGeconvergeerd;`);
     st.push(`const it = ronde;`);
-    stap.push(...pre, ...st);
+    // De vaste stuurgrootheden en voorberekende waarden die een blok leest, in hun arrays.
+    const deel = [
+      ...[...gedeeldW0].sort((a, b) => a - b).map((q) => `W0[${q}] = w0_${q};`),
+      ...[...gedeeldP].sort((a, b) => a - b).map((n) => `P[${n}] = p${n};`),
+    ];
+    stap.push(...pre, ...(deel.length ? [deel.join(" ")] : []), ...st);
   }
   if (R.length > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
   stap.push(`++teller.stappen;`);
@@ -589,6 +619,12 @@ export function schrijfJs(model, opties = {}) {
       `/** De uitgangen van de chips als bronnen (na bronnen(), die ze anders op 0 zet). */`,
       `function digitaalZet() { ${digZet.join(" ")} }`,
     ] : [`function digitaalLees() {}`, `function digitaalZet() {}`]),
+    ...(blokFuncties.length ? [
+      `// De blokken van Newton, elk als eigen functie (zie opdelen in schrijfJs).`,
+      `const WS = new Float64Array(${NW}), W0 = new Float64Array(${NW}), P = new Float64Array(${volgnr});`,
+      `let ronde = 0, mis = false;`,
+      ...blokFuncties.flat(),
+    ] : []),
     `/** Rekent één monster uit de ingangen u; de uitgangen staan daarna in y. */`,
     `function ${K > 1 ? "stapGrof" : "stap"}() {`,
     ...stap.map((r) => "  " + r),
