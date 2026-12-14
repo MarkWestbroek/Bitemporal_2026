@@ -436,3 +436,22 @@ test("live: de sequencer telt vier stappen, elk met een eigen toon", () => {
   // Rond de omklap van de twee LM311's blijven een paar monsters zonder oplossing (13-12: 23 in 3 s), onhoorbaar.
   assert.ok(live.teller().nietGeconvergeerd < 60, `monsters zonder oplossing: ${live.teller().nietGeconvergeerd}`);
 });
+
+test("live: de envelop (ADSR) volgt de poort zoals ngspice", () => {
+  const v = VOORBEELDEN.find((x) => x.id === "envelop");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1.5 });
+  assert.deepEqual(n0.overgeslagen, []);
+  const id = (nm) => n0.bedienbaar.find((b) => b.naam === nm).id;
+  const stand = { [id("P1")]: { pos: 0.1 }, [id("P2")]: { pos: 0.2 }, [id("P3")]: { pos: 0.5 }, [id("P4")]: { pos: 0.2 } };
+  const n = simulatieNetlijst(v.elements, { duur: 1.5, stand });
+  const tekst = n.tekst.replace(/^\.save/m, `VGATE ${n.knoopVan["vb:envelop:GATE.1"]} 0 PULSE(0 15 0.05 1u 1u 0.5 10)\n.save`);
+  const live = maakLive(tekst, { knopen: ["ENV"], stap: 1 / 48000 });
+  const e = live.verder(72000)["v(env)"];
+  const op = (t) => e[Math.round(t * 48000)];
+  // ngspice (50 µs) 14-12: 5,81 V op 0,1 s, top 9,50 V op 0,161 s, 6,75 V op 0,5 s, 4,29 op 0,7 s, 1,19 op 1,2 s.
+  for (const [t, w] of [[0.1, 5.81], [0.5, 6.75], [0.7, 4.29], [1.2, 1.19]]) assert.ok(Math.abs(op(t) - w) < 0.1, `${t} s: ${op(t)} V, ngspice ${w}`);
+  let top = 0;
+  for (const x of e) top = Math.max(top, x);
+  assert.ok(Math.abs(top - 9.5) < 0.1, `top ${top}`);
+  assert.equal(live.teller().nietGeconvergeerd, 0);
+});
