@@ -47,7 +47,9 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
     /** De opties waarmee `maakKern` en `schrijfJs` de kern van dit model bouwen. */
     kernOpties: { overbemonster: os },
     /** De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`. */
-    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0 }),
+    // Deelstappen (bij een omklap of een monster zonder oplossing) zo fijn als 32 per monster van 48 kHz:
+    // op 4× is één stap al een kwart, dan volstaan er 8.
+    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0, deelstappen: Math.max(4, Math.round(32 / os)) }),
   };
 }
 
@@ -56,7 +58,7 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
  * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number, opties?: {extern?: Record<string, ArrayLike<number>>|null}) => Record<string, number[]>,
- *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number, deelstappen: number}}}
+ *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number, deelstappen: number, omklappen: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden (met `extern`: per
  *   spanningsbron, bv. `VINVOER`, een buffer van `punten × perPunt` monsters die de bron vervangt); `wissel`
  *   zet een netlijst met een andere stand in de plaats (geeft terug wat op nul begon); met
@@ -99,6 +101,6 @@ export function maakLive(netlijst, opties) {
       return menger.glijd(bouw(tekst), Math.round(glijden * opzet.fs));
     },
     toestand: () => menger.toestand(),
-    teller: () => { const t = menger.teller; return { stappen: t.stappen, nietGeconvergeerd: t.nietGeconvergeerd, deelstappen: t.deelstappen }; },
+    teller: () => { const t = menger.teller; return { stappen: t.stappen, nietGeconvergeerd: t.nietGeconvergeerd, deelstappen: t.deelstappen, omklappen: t.omklappen }; },
   };
 }
