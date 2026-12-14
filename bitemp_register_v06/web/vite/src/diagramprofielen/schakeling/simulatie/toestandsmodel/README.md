@@ -467,6 +467,34 @@ van 7 naar 12. De multivibrator van 39 naar 14 monsters zonder oplossing (de fij
 rondes), de oscillator van 0 naar hooguit 1 per seconde: een deelstap waarin de lus van de
 comparator met hysterese omklapt (zie de multivibrator).
 
+### Opdelen: de stapfunctie onder de grens van V8 (14-12-2026)
+
+V8 optimaliseert een functie alleen als haar bytecode kleiner is dan ongeveer 60 KB
+(`--max-optimized-bytecode-size`, standaard 61440). Daarboven blijft ze in de snelle interpreter
+(Sparkplug/Maglev) en rekent ze twee tot drie keer zo traag. De stem van SIMSCH met een
+spanningsgestuurd filter (MS-20, tweede exponentiële omzetter) en een analoge LFO kwam met één
+stapfunctie van 59 000 tekens daar net boven: 0,90 s rekentijd per seconde geluid, waar elk deel
+eraf het weer naar 0,31 bracht, met gelijke tellers (zelfde aantal rondes en deelstappen). Met de
+grens in Node opgerekt was het 0,43 s: zo was het te herkennen. In de browser kun je die grens niet
+zetten.
+
+Daarom schrijft de kern elk blok van Newton (hierboven, Blokken) als **eigen functie** `blokN()`,
+ook in de kern van de deelstappen en die van het werkpunt. Wat de blokken delen, gaat via drie
+arrays: de stuurgrootheden in `WS`, de vaste in `W0`, de voorberekende waarden `p…` in `P`. Binnen
+een blok zijn het weer gewone lokale namen (bovenaan gelezen, onderaan teruggeschreven), zodat de
+Newton-lus net zo snel blijft. De grootste functie van die stem is nu 14 500 tekens.
+
+| | één stapfunctie | opgedeeld |
+|---|---|---|
+| stem van SIMSCH (filter + LFO), 1 s na 0,3 s inloop | 0,90 s | 0,24 s |
+| stem (main) | 0,22 s | 0,17 s |
+| sequencer | 0,12 s | 0,09 s |
+
+Alle voorbeelden rekenen bit voor bit hetzelfde (grootste verschil 0); de kleine worden niet trager.
+`zonderOpdelen: true` schrijft de blokken weer binnen de stap, om mee te vergelijken. Een enkel
+blok dat zelf boven de grens komt, deelt dit niet verder op; bij het grootste blok van nu is er
+nog een factor vier ruimte.
+
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
