@@ -16,7 +16,8 @@ Eerste stap van AI-1 (BACKLOG, 14-10-2026); opzet zoals de MusicBrain-MCP (stdio
 | `projecten_lijst` | de Studio-projecten waar je bij mag, met je recht |
 | `modeltalen` | de modelleertalen (M2): typen, relaties met hun regels, aanwijzingen |
 | `project_bekijken` | de projectboom; of wat er in een map staat, **met ids** |
-| `model_wijzigen` | een plan (JSON) laten controleren en, met `toepassen: true`, doorvoeren |
+| `elementen_zoeken` | elementen in het hele project op naam of eigenschap; met `veld` (bv. `bwbVerwijzing`) een exacte waarde, zodat je een bestaand element (een wetsartikel) niet dubbel maakt (15-12) |
+| `model_wijzigen` | een plan (JSON) laten controleren en, met `toepassen: true`, doorvoeren; ook eigenschappen van een bestaand element (`bestaand` + `eigenschappen`) |
 
 Alles gaat via de gewone Omnium-API (`/api/meldingen`, `/api/studio/projecten`), dus dezelfde
 afscherming als in de Studio.

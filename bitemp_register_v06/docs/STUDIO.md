@@ -400,6 +400,14 @@ te wijzigen.
 > elementen in die ronde die de handeling kennen (M3 `ActionType.doe`; Studio
 > `doeHandeling`, MCP `voerHandelingUit`). Zo kan een handeling het werk één keer voor de hele
 > selectie doen, zoals *Draden opnieuw leggen* in Schakeling 1.20.0.
+>
+> **Wetsverwijzing (2026-12-15, dienstenmodule inrichten):** requirement en constraint hebben drie
+> optionele velden: `iri`, `url` (juriconnect) en `bwbVerwijzing` (juriconnect zonder host,
+> `jci1.3:c:BWBR…&artikel=…&lid=…`; nog geen strenge controle). Een wetsartikel is een constraint;
+> de element-uuid is de identiteit in Omnium, de BWB-verwijzing die buiten. De MCP-tool
+> `elementen_zoeken` vindt een artikel exact op die waarde (`veld: "bwbVerwijzing"`), zodat een
+> agent het niet dubbel maakt; `model_wijzigen` zet de velden ook op een bestaand element
+> (`archimate/typen.js`, `WETSVERWIJZING_VELDEN`).
 
 > **Rand-elementen en voorrang (2026-12-11):** `bestaandTekst` zet een rand-element (M3
 > `randElement`, `data.randVan`; bv. een pootje) niet als los element in de lijst, maar op de

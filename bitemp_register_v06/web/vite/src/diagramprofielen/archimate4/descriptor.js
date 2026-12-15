@@ -150,7 +150,7 @@ export const archimate4DiagramType = {
   label: "ArchiMate 4",
   // 1.1.0 (06-12): een deel in de buik van het geheel als weergave van compositie of aggregatie,
   // gedeeld met 3.2 (typen.js, vormen.js); het model verandert niet.
-  versie: "1.1.0",
+  versie: "1.2.0",
   style: "uml-klassiek",
   randAanhechting: "zwevend",
   meerdereVoorkomens: true,

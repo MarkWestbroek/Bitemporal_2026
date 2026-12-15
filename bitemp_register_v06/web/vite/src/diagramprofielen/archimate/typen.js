@@ -9,6 +9,20 @@
 import { LAAG_GROEP, MOTIVATION, facettenVan } from "./elementen.js";
 
 const KLEUR_VELD = { key: "kleur", datatype: "colour" };
+
+/**
+ * Wetsverwijzing (15-12, dienstenmodule inrichten): een requirement of constraint kan een
+ * wetsartikel zijn. Drie optionele tekstvelden; de element-uuid blijft de identiteit in Omnium,
+ * de BWB-verwijzing de identiteit buiten. `bwbVerwijzing` in juriconnect-vorm zonder host
+ * (`jci1.3:c:BWBR…&artikel=…&lid=…`); geen strenge controle, de schrijfwijze van lid en datum
+ * ligt nog niet vast. Een agent zoekt een bestaand artikel op deze waarde (MCP elementen_zoeken).
+ */
+export const WETSVERWIJZING_VELDEN = [
+  { key: "iri", label: "IRI", datatype: "string", placeholder: "IRI van het artikel (linked data)" },
+  { key: "url", label: "URL", datatype: "string", placeholder: "juriconnect-URL, bv. https://wetten.overheid.nl/jci1.3:c:…" },
+  { key: "bwbVerwijzing", label: "BWB-verwijzing", datatype: "string", placeholder: "jci1.3:c:BWBR…&artikel=…&lid=…" },
+];
+const MET_WETSVERWIJZING = new Set(["requirement", "constraint"]);
 const ROND = 10; // gedragselementen (proces/functie/service/event/…)
 
 /** ArchiMate-relatie → M3 aard. */
@@ -109,7 +123,7 @@ export const elementTypeVan = ([id, label, kleur, icoon, rond, omschrijving, kor
           },
         }
       : {}),
-    properties: [KLEUR_VELD],
+    properties: MET_WETSVERWIJZING.has(id) ? [KLEUR_VELD, ...WETSVERWIJZING_VELDEN] : [KLEUR_VELD],
   });
 
 /** Junction en kader. @returns {import("../../diagramcore/types/schema.js").ElementType[]} */

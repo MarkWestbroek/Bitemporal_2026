@@ -8,7 +8,7 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
-import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst } from "./model.mjs";
+import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, zoekElementen } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
 const fout = (t) => ({ content: [{ type: "text", text: t }], isError: true });
@@ -174,6 +174,32 @@ ${codeStandTekst()}`);
       const inhoud = bestaandTekst(bestaandInMap(proj, doel?.id || null, profielen().map((x) => x.id)), { max: 500 });
       const sub = Object.values(proj.mappen).filter((m) => (m.ouderId || null) === (doel?.id || null)).map((m) => m.naam);
       return tekst(`# ${p.naam} / ${doel ? mapPad(proj, doel.id) : "(hoofdmap)"}${sub.length ? `\nsubmappen: ${sub.join(", ")}` : ""}\n${inhoud || "(leeg)"}`);
+    },
+  },
+  {
+    name: "elementen_zoeken",
+    description:
+      "Elementen in een project zoeken op naam of op een eigenschap, over alle mappen en talen heen. Met `veld` (bv. bwbVerwijzing, " +
+      "url of iri van een wetsartikel) moet de waarde precies gelijk zijn: zo vind je een bestaand element en maak je het niet dubbel. " +
+      "Geeft per treffer id, taal, type en waar het staat (voor verwijzingen in model_wijzigen).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "naam of id (zie projecten_lijst)" },
+        tekst: { type: "string", description: "zoekterm; met veld: de exacte waarde" },
+        veld: { type: "string", description: "optioneel: alleen deze eigenschap, exacte waarde (bv. bwbVerwijzing)" },
+        taal: { type: "string", description: "optioneel: alleen deze taal (profiel-id, zie modeltalen)" },
+      },
+      required: ["project", "tekst"],
+    },
+    async run(api, { project, tekst: q, veld, taal }) {
+      const p = await zoekProject(api, project);
+      const proj = await leesProject(api, p.id);
+      const lijst = zoekElementen(proj, { tekst: q, veld, taal });
+      if (!lijst.length) return tekst(`Geen elementen gevonden voor "${q}"${veld ? ` in ${veld}` : ""}.`);
+      const max = 100;
+      const regels = lijst.slice(0, max).map((e) => `- ${e.naam} [${e.profielId}, ${e.type}, ${e.id}]${e.waar ? ` in ${e.waar}` : ""} — ${e.treffer}`);
+      return tekst(`${lijst.length} element(en) in ${p.naam}${lijst.length > max ? ` (eerste ${max})` : ""}:\n${regels.join("\n")}`);
     },
   },
   {

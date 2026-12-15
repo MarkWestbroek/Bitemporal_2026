@@ -530,6 +530,7 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Verwijs naar iets dat al bestaat met zijn id (in `bron`, `doel`, `in`, `van`, `naar`, of als `bestaand`). Wil je een bestaand element op een nieuw diagram, of het hernoemen, zet het dan in `elementen` met `bestaand`.",
     "- Een relatie tussen bestaande elementen: alleen een connector met hun ids; geen nieuw diagram nodig.",
     "- Een bestaand diagram hernoemen: in `diagrammen` met `bestaand` (het id) en de nieuwe `naam`.",
+    "- Eigenschappen van een bestaand element zetten (bv. de wetsverwijzing iri, url of bwbVerwijzing van een requirement of constraint): in `elementen` met `bestaand` (het id) en `eigenschappen` met alleen wat verandert.",
     "- Doorklikken: `verwijstNaar` op een element (nieuw of bestaand) met het id of de sleutel van een diagram — ook in een andere taal. Dubbelklik op het element opent dan dat diagram (zoals een deelbeeld onder een component).",
     "- Velden (attributen van een klasse, waarden van een enumeratie): `velden` op het element, nieuw of bestaand ({\"bestaand\": \"<id>\", \"velden\": [{\"naam\": \"…\", \"type\": \"…\"}]}); bij waarden alleen de naam.",
     "- Een bestaand veld wijzigen (staat onder WAT ER AL IS, \"(verplicht)\" = verplicht): noem het in `velden` met zijn huidige naam en ALLEEN wat verandert: `verplicht` (true/false), `type` (alleen als het type echt anders wordt) of `nieuweNaam`. Bv. alle velden optioneel: {\"naam\": \"bsn\", \"verplicht\": false} per veld. Een veld weghalen kan niet.",
@@ -692,6 +693,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // 2. Elementen: nieuw (met sleutel) of bestaand (hernoemen / op een diagram zetten).
   const elementen = [];
   const hernoemd = [];
+  /** Eigenschappen van bestaande elementen (15-12, bv. de wetsverwijzing van een artikel). */
+  const eigenschapZet = [];
   const opDiagram = [];
   const lidVan = []; // bestaande elementen die in een container gaan
   const veldenBij = []; // velden erbij op bestaande elementen
@@ -736,6 +739,13 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       const b = bestaandEl.get(id);
       if (!b) { problemen.push(`Element ${id} bestaat niet (of valt buiten deze map); overgeslagen.`); continue; }
       if (tekst(e.naam) && tekst(e.naam) !== b.naam) hernoemd.push({ profielId: b.profielId, id, naam: tekst(e.naam), oud: b.naam });
+      if (e.eigenschappen && typeof e.eigenschappen === "object" && Object.keys(e.eigenschappen).length) {
+        const et = (taalVan.get(b.profielId)?.elementen || []).find((x) => x.id === b.type);
+        const data = filterEigenschappen(e.eigenschappen, et?.eigenschappen);
+        const onbekend = Object.keys(e.eigenschappen).filter((k) => !(et?.eigenschappen || []).includes(k));
+        if (onbekend.length) problemen.push(`${b.naam} (${b.type}) kent ${onbekend.join(", ")} niet; overgeslagen.`);
+        if (Object.keys(data).length) eigenschapZet.push({ profielId: b.profielId, id, naam: b.naam, data });
+      }
       const dia = e.diagram ? diagramOp(e.diagram) : null;
       if (e.diagram && !dia) problemen.push(`Diagram ${e.diagram} voor ${b.naam} bestaat niet in het plan.`);
       else if (dia && dia.profielId !== b.profielId) problemen.push(`${b.naam} (${b.profielId}) kan niet op een ${dia.profielId}-diagram.`);
@@ -1054,6 +1064,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     diagrammen: diagrammen.filter((d) => !leeg.includes(d)),
     elementen,
     hernoemd,
+    eigenschapZet,
     diagramHernoemd,
     veldenBij,
     verwijzingen,

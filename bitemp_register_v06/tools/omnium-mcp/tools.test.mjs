@@ -330,3 +330,30 @@ test("model_wijzigen: de projectboom (11-12) — map maken, hernoemen en een ele
   assert.deepEqual(body.ops[1].args[0].zetMappen.m1, { id: "m1", naam: "Proef", ouderId: null, volgorde: 1 });
   assert.deepEqual(body.ops[2].args[0], { [nieuw[2]]: ["el::usecase05::e_gebr"] });
 });
+
+test("zoekElementen: exacte BWB-verwijzing, bevat-zoeken op naam, relaties niet (15-12)", async () => {
+  const { zoekElementen } = await import("./model.mjs");
+  const proj = {
+    mappen: { m1: { id: "m1", naam: "Wetgeving", ouderId: null } },
+    plaatsing: { "el::archimate::a1": "m1" },
+    profielen: {
+      archimate: {
+        elements: {
+          a1: { id: "a1", naam: "Awb art. 4:13", elementType: "constraint", data: { bwbVerwijzing: "jci1.3:c:BWBR0005537&artikel=4:13" } },
+          a2: { id: "a2", naam: "Beslistermijn", elementType: "requirement", data: {} },
+          r1: { id: "r1", naam: "Awb", elementType: "realisatie", source: "a1", target: "a2" },
+        },
+        diagrams: { d1: { id: "d1", naam: "Motivatie", nodes: [{ elementId: "a2" }] } },
+      },
+    },
+  };
+  const exact = zoekElementen(proj, { tekst: " JCI1.3:c:BWBR0005537&artikel=4:13 ", veld: "bwbVerwijzing" });
+  assert.equal(exact.length, 1);
+  assert.equal(exact[0].id, "a1");
+  assert.equal(exact[0].waar, "map Wetgeving");
+  assert.equal(zoekElementen(proj, { tekst: "jci1.3:c:BWBR0005537", veld: "bwbVerwijzing" }).length, 0, "met veld: geen deel-treffer");
+  const opNaam = zoekElementen(proj, { tekst: "awb" });
+  assert.deepEqual(opNaam.map((e) => e.id), ["a1"], "relatie r1 telt niet mee");
+  assert.equal(zoekElementen(proj, { tekst: "termijn" })[0].waar, "diagram Motivatie");
+  assert.equal(zoekElementen(proj, { tekst: "BWBR0005537" })[0].treffer.startsWith("bwbVerwijzing="), true);
+});
