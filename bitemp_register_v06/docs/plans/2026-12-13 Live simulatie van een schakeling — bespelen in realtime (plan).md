@@ -828,8 +828,17 @@ dus V8 optimaliseerde de gegenereerde stap niet meer: die zat net boven 61 440 b
 CC-SPICE deelde de kern op (een functie per Newton-blok, main 455b0dc1, 15-12): de stem rekent nu
 0,25 s per seconde, bit voor bit hetzelfde. In node vindt Newton soms één monster niet als de LFO en de
 VCO tegelijk omklappen (hooguit één per run). In de browser gaf een opname van 34 s met ijken, noten,
-S1 en een LFO op CUTOFF 395 monsters zonder oplossing, vermoedelijk bij de overgangen (nog uit te
-zoeken; het spectrogram toont geen tikken, maar dat is geen luistertoets).
+S1 en een LFO op CUTOFF 395 monsters zonder oplossing, vermoedelijk bij de overgangen.
+
+*Nagemeten (SIMSCH, 15-12):* die 395 komen niet terug. Dezelfde overgangen (vijf knoppen, ijken,
+noten van C2 tot C5, S1, mod wheel, sinus en zaagtand op 16 en 7 bit) geven in de browser nu 21
+missers in 46 s, en in node 12 in 20 s: ongeveer één per twee seconden, in de browser en in node
+even vaak. De worklet en de pagina doen het dus niet; het is de kern zelf. Ze vallen bijna allemaal
+op een flank van de VCO of de LFO (de comparator klapt om), het vaakst bij lage noten (C2: drie tot
+zeven per noot). De uitgang springt daar niet meer dan bij een gewone flank (hooguit 2,4 V tegen
+2,5 V elders); bij de LFO-overgangen zijn de sprongen klein (0,01–0,8 V). Een tik verwacht ik er niet
+van; luisteren moet het bevestigen. Wil het minder, dan is dat werk in de kern (Newton bij het
+omklappen van een comparator): CC-SPICE.
 
 **Paneel en patch (aantekening, nog geen ontwerp).** Mark ziet een paneel-M2: soorten poort en
 control (M2), een rack met modules en hun panelen (M1), en de patch met standen, kabels en fronts
