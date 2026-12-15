@@ -467,6 +467,26 @@ van 7 naar 12. De multivibrator van 39 naar 14 monsters zonder oplossing (de fij
 rondes), de oscillator van 0 naar hooguit 1 per seconde: een deelstap waarin de lus van de
 comparator met hysterese omklapt (zie de multivibrator).
 
+### Dieper: een deelstap die ook niet lukt (15-12-2026)
+
+Bij een lage noot (CV −2, C2) vond de kern in de stem ongeveer één keer per twee seconden geen
+oplossing, ook niet in de 32 deelstappen: de comparator van de VCO (U4) of van de LFO (U8) klapt dan
+binnen één deelstap om, zo steil dat Newton er ook daar niet uitkomt. Met 64 deelstappen waren ze
+weg, maar dat kost bij elke omklap het dubbele. Daarom heeft het fijne model nu zelf weer een fijn
+model (`dieper`, standaard 4): een deelstap die mislukt, rekent de kern opnieuw in vier stappen van
+een kwart. Alleen dan, niet bij een omklap; en niet verder dan die tweede laag.
+
+| (live, het naspel van SIMSCH: noten, wissels van S1, MOD, LFO op CUTOFF, 20 s) | zonder | met |
+|---|---|---|
+| 1×, 32 deelstappen | 12 | 0 |
+| 4×, 8 deelstappen | 9 | 0 |
+| stem op CV −2, 2 s | 18 | 0 |
+
+De rekentijd blijft gelijk (het gebeurt een paar keer per seconde); `leidAf` van de stem kost 19 in
+plaats van 15 ms. Van de voorbeelden gaan de oscillator en de phaser met JFET's van 1 naar 0 missers,
+de multivibrator van 14 naar 8 per seconde; de rest rekent gelijk (grootste verschil 7e-8 V).
+`dieper: 1` in `leidAf` zet het uit.
+
 ### Opdelen: de stapfunctie onder de grens van V8 (14-12-2026)
 
 V8 optimaliseert een functie alleen als haar bytecode kleiner is dan ongeveer 60 KB

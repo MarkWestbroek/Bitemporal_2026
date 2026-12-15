@@ -30,7 +30,7 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean, binnen?: boolean}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
  *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
@@ -40,7 +40,8 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
  *   omklap: de sprong van het argument van een drempel (tanh) binnen één monster waarboven de kern dat
  *   monster in deelstappen rekent (standaard 1; zie README, Omklapmoment). zonderOmklap: niet doen.
  *   zonderOpdelen: schrijf de blokken van Newton binnen de stapfunctie in plaats van elk als eigen
- *   functie (alleen om mee te vergelijken; zie README, Opdelen).
+ *   functie (alleen om mee te vergelijken; zie README, Opdelen). binnen: dit is de kern van de deelstappen
+ *   in een andere kern (zonder digitale chips: die rekent de buitenste).
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
@@ -524,7 +525,9 @@ export function schrijfJs(model, opties = {}) {
   // uitgangen de spanningen over de condensatoren zijn ──
   // ── deelstappen: dezelfde schakeling op een K keer kleinere stap, als een kern hierbinnen ──
   const K = !opties.zonderDeelstappen && model.fijn ? model.deelstappen : 1;
-  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, zonderDeelstappen: true, gaNr, maxRondes: Math.max(MAXIT, 100) }) : null;
+  // De fijne kern rekent zelf ook in deelstappen als een deelstap mislukt (model.fijn.fijn, zie dieper in
+  // leidAf), maar niet bij een omklap: binnen een deelstap telt het omklapmoment niet meer.
+  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, binnen: true, zonderOmklap: true, gaNr, maxRondes: Math.max(MAXIT, 100) }) : null;
   // Per condensator de geleiding g van de begeleidende bron bij de grove stap: h = g·v + i (trapezium), h = g·v (Euler).
   const gC = toestanden.map((t) => (t.hb === 0 ? t.ha : t.ha / 2));
   const metRust = !opties.zonderWerkpunt && standen.every((st) => st.rust);
@@ -544,7 +547,7 @@ export function schrijfJs(model, opties = {}) {
   // Na elk monster leest de chip zijn pootjes (de spanningen van dit monster); op een flank telt hij.
   // Zijn uitgangen zet hij als bronnen, die het volgende monster gelden: één stap vertraging, zoals de
   // looptijd van een echte chip (tientallen µs voor een 4000-chip bij 5 V; een stap is 5 tot 21 µs).
-  const DIG = opties.zonderDeelstappen ? [] : model.digitaal || [];
+  const DIG = opties.zonderDeelstappen || opties.binnen ? [] : model.digitaal || [];
   const yv = (j) => (j < 0 ? "0" : `y[${j}]`);
   const digLees = DIG.map((d, c) => {
     if (d.soort !== "4017") throw new Error(`onbekende digitale chip ${d.soort}`);

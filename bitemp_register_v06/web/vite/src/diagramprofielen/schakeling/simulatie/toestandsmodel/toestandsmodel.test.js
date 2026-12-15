@@ -725,6 +725,31 @@ test("opdelen: elk blok een eigen functie, zodat V8 de stap blijft optimaliseren
   assert.ok(metOpdelen < 0.5 * zonderOpdelen, `grootste functie ${metOpdelen} tegen ${zonderOpdelen} tekens`);
 });
 
+test("dieper: een deelstap zonder oplossing gaat nog eens in vieren; de stem op een lage noot (C2) heeft geen missers meer", async () => {
+  // Bij een lage noot klapt de comparator van de VCO soms om binnen één deelstap van 1/32 monster,
+  // zo steil dat Newton er ook daar geen oplossing vindt (SIMSCH, 15-12: 3 tot 7 per noot van 0,3 s).
+  const { VOORBEELDEN } = await import("../../voorbeelden/schakelingen.js");
+  const { simulatieNetlijst } = await import("../transient.js");
+  const v = VOORBEELDEN.find((x) => x.id === "stem");
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  const id = (nm) => n0.bedienbaar.find((b) => b.naam === nm).id;
+  const stand = Object.fromEntries(Object.entries({ P1: { pos: 0.05 }, P2: { pos: 0.3 }, P3: { pos: 0.8 }, P4: { pos: 0.15 }, P7: { pos: 0.3 } }).map(([k, w]) => [id(k), w]));
+  const n = simulatieNetlijst(v.elements, { duur: 1, stand });
+  const k = (x) => n.knoopVan[`vb:stem:${x}`];
+  const tekst = n.tekst.replace(/^\.save/m, `VGATE ${k("GATE.1")} 0 DC 15\nVCV ${k("CV.1")} 0 DC -2\nVCUTOFF ${k("CUTOFF.1")} 0 DC 0\nVMOD ${k("MOD.1")} 0 DC 0\n.save`);
+  const reken = (dieper) => {
+    const kern = maakKern(leidAf(tekst, { fs: FS, uitgangen: [k("UIT.1")], inslingeren: 0, deelstappen: 32, dieper }));
+    kern.werkpunt();
+    const y = new Float64Array(FS);
+    kern.blok(FS, y);
+    return { y, mis: kern.teller.nietGeconvergeerd };
+  };
+  const zonder = reken(1), met = reken(undefined);
+  assert.ok(zonder.mis > 3, `zonder dieper: ${zonder.mis} missers`);
+  assert.equal(met.mis, 0);
+  assert.ok(hoogste(met.y) - laagste(met.y) > 1, "de stem klinkt");
+});
+
 test("deelstappen: een relaxatieoscillator met een comparator zonder belasting op de uitgang klopt met ngspice", () => {
   // De uitgang van de LM311 springt binnen één monster over 30 V en komt in dezelfde stap terug op
   // zijn eigen ingang: zonder deelstappen vindt Newton daar geen oplossing en rekent de kern 10 kHz.
