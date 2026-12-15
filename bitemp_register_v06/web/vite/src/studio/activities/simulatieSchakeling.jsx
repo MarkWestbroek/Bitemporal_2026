@@ -32,6 +32,7 @@ import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
 import { ijk, ijkTabel, cvVoorNoot, afwijking, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
+import { Stuur, DAC_STANDAARD, LFO_VORMEN } from "../../diagramprofielen/schakeling/simulatie/stuurspanning.js";
 import { maakWav, bedieningenTekst } from "../../diagramprofielen/schakeling/simulatie/opnameWav.js";
 import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
@@ -96,8 +97,14 @@ export const useSchakelingRun = create(() => ({
   /** @type {string|null} */
   luister: null,
   volume: 0.2,
-  /** Heeft het schema een poort (GATE) en een stuurspanning (CV)? Zie `poortenVan`. */
-  poorten: { gate: false, cv: false },
+  /** Welke poorten heeft het schema (GATE, CV, CUTOFF, MOD)? Zie `poortenVan`. */
+  poorten: { gate: false, cv: false, cutoff: false, mod: false },
+  /** Het mod wheel (0–1): CC 1 van de midi of de schuif. Zet MOD (0–5 V) en de diepte van de digitale LFO. */
+  modwiel: 0,
+  /** De digitale LFO op CUTOFF: vorm, frequentie (Hz) en diepte in volt bij een vol mod wheel. */
+  lfo: { aan: false, vorm: "driehoek", f: 2, diepte: 1 },
+  /** Bits van de DAC per poort (0: geen DAC); het bereik staat in DAC_STANDAARD. */
+  dac: { VCV: 16, VCUTOFF: 16, VMOD: 12 },
   /** Staat de poort open (de toets of een midi-toets ingedrukt)? */
   poortAan: false,
   /**
@@ -206,21 +213,24 @@ export const useSchakelingRun = create(() => ({
 }));
 const zet = (deel) => useSchakelingRun.setState(deel);
 
+/** De poorten die de simulatie kent: de naam van de aansluiting en de bron die ze erop zet. */
+const POORTEN = { GATE: ["gate", "VGATE"], CV: ["cv", "VCV"], CUTOFF: ["cutoff", "VCUTOFF"], MOD: ["mod", "VMOD"] };
+
 /**
- * De poort en de stuurspanning van een schema: aansluitingen die GATE en CV heten. Bij live zet de
- * simulatie er een bron op (`VGATE`/`VCV`, `DC 0`) die de worklet per blok vult: de toets in de
- * zijbalk of een midi-keyboard. Het schema weet daar niets van; zonder bron (ngspice) houdt de
- * schakeling zelf de poort laag.
- * @returns {{gate: string|null, cv: string|null}} de knopen
+ * De poorten van een schema: aansluitingen die GATE, CV, CUTOFF of MOD heten. Bij live zet de
+ * simulatie er een bron op (`VGATE`, `VCV`, … `DC 0`) die de worklet per blok vult: de toets in de
+ * zijbalk, een midi-keyboard (noten en het mod wheel) of de digitale LFO, door de DAC van de poort
+ * (stuurspanning.js). Het schema weet daar niets van; zonder bron (ngspice) houdt de schakeling zelf
+ * de poort laag.
+ * @returns {{gate: string|null, cv: string|null, cutoff: string|null, mod: string|null}} de knopen
  */
 export function poortenVan(elements, knoopVan) {
-  const uit = { gate: null, cv: null };
+  const uit = { gate: null, cv: null, cutoff: null, mod: null };
   for (const [pid, knoop] of Object.entries(knoopVan || {})) {
     const ouder = elements[elements[pid]?.data?.randVan];
     if (!["stekker", "aansluiting"].includes(ouder?.elementType) || !knoop || knoop === "0") continue;
     const naam = String(ouder.naam || "").toUpperCase();
-    if (naam === "GATE") uit.gate = knoop;
-    else if (naam === "CV") uit.cv = knoop;
+    if (POORTEN[naam]) uit[POORTEN[naam][0]] = knoop;
   }
   return uit;
 }
@@ -233,22 +243,62 @@ function netlijstVan(elements, opties) {
   let tekst = invoer ? metInvoer(n.tekst, invoer, { live }) : n.tekst;
   const poorten = poortenVan(elements, n.knoopVan);
   if (live) {
-    const regels = [poorten.gate && `VGATE ${poorten.gate} 0 DC 0`, poorten.cv && `VCV ${poorten.cv} 0 DC 0`].filter(Boolean).join("\n");
+    const regels = Object.values(POORTEN).filter(([sl]) => poorten[sl]).map(([sl, bron]) => `${bron} ${poorten[sl]} 0 DC 0`).join("\n");
     if (regels) tekst = /^\.save/m.test(tekst) ? tekst.replace(/^\.save/m, `${regels}\n.save`) : tekst.replace(/\.end\n?$/, `${regels}\n.end\n`);
   }
   return { ...n, tekst, poorten };
 }
 
-/** De stand van de poort en de stuurspanning (toets of midi): `vast` voor de live motor. */
-let poortStand = { gate: false, cv: 0 };
-let paginaVast = /** @type {Record<string, number>} */ ({});
-function zetPoort(/** @type {{gate?: boolean, cv?: number}} */ deel = {}) {
-  poortStand = { ...poortStand, ...deel };
-  const p = useSchakelingRun.getState().poorten || {};
-  paginaVast = { ...(p.gate ? { VGATE: poortStand.gate ? 15 : 0 } : {}), ...(p.cv ? { VCV: poortStand.cv } : {}) };
-  liveMotor?.vast?.(paginaVast);
-  zet({ poortAan: poortStand.gate });
+/** De stand van de poort, de stuurspanning en het mod wheel (toets, schuif of midi). */
+let poortStand = { gate: false, cv: 0, modwiel: 0 };
+/** De stuurspanningen voor de live motor in de pagina; de worklet heeft er een eigen (stuurspanning.js). */
+let paginaStuur = /** @type {InstanceType<typeof Stuur>|null} */ (null);
+
+/** Wat de digitale kant nu op de poorten zet: vaste waarden, de DAC per poort en de LFO. */
+export function stuurNu() {
+  const s = useSchakelingRun.getState();
+  const p = s.poorten || {};
+  /** @type {Record<string, number>} */
+  const vast = {
+    ...(p.gate ? { VGATE: poortStand.gate ? 15 : 0 } : {}),
+    ...(p.cv ? { VCV: poortStand.cv } : {}),
+    ...(p.cutoff ? { VCUTOFF: 0 } : {}),
+    ...(p.mod ? { VMOD: 5 * poortStand.modwiel } : {}),
+  };
+  const dac = Object.fromEntries(Object.entries(DAC_STANDAARD).filter(([naam]) => naam in vast).map(([naam, d]) => [naam, { ...d, bits: s.dac?.[naam] ?? d.bits }]));
+  const lfo = p.cutoff && s.lfo?.aan ? { naar: "VCUTOFF", vorm: s.lfo.vorm, f: s.lfo.f, diepte: s.lfo.diepte * poortStand.modwiel } : null;
+  return { vast, dac, lfo };
 }
+
+/** De stuurspanningen naar de motor (de worklet of de kern in de pagina). */
+function stuurDoor() {
+  const { vast, dac, lfo } = stuurNu();
+  if (paginaStuur) Object.assign(paginaStuur, { vast, dac, lfo });
+  liveMotor?.vast?.(vast);
+  liveMotor?.dac?.(dac);
+  liveMotor?.lfo?.(lfo);
+}
+
+function zetPoort(/** @type {{gate?: boolean, cv?: number, modwiel?: number}} */ deel = {}) {
+  poortStand = { ...poortStand, ...deel };
+  stuurDoor();
+  zet({ poortAan: poortStand.gate, modwiel: poortStand.modwiel });
+}
+
+/** De digitale LFO bijstellen (aan, vorm, f, diepte). */
+export function zetLfo(/** @type {Partial<{aan: boolean, vorm: string, f: number, diepte: number}>} */ deel) {
+  zet({ lfo: { ...useSchakelingRun.getState().lfo, ...deel } });
+  stuurDoor();
+}
+
+/** De bits van de DAC van een poort (0: geen DAC). */
+export function zetDac(/** @type {string} */ bron, /** @type {number} */ bits) {
+  zet({ dac: { ...useSchakelingRun.getState().dac, [bron]: bits } });
+  stuurDoor();
+}
+
+/** Het mod wheel (0–1). */
+export const zetModwiel = (/** @type {number} */ w) => zetPoort({ modwiel: Math.min(1, Math.max(0, w)) });
 
 /**
  * Waar het ijken meet: de gekozen meter, anders de knoop waar je naar luistert (zoals de
@@ -326,7 +376,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   sluitLive();
@@ -388,6 +438,7 @@ async function startLive(n, begin, volgnr) {
       if (volgnr !== laatsteRun) return motor.sluit();
     }
     liveMotor = motor;
+    paginaStuur = motor.loop ? null : new Stuur(motor.fs);
     zetRuis();
     zetPoort({ gate: false });
     inHalen = false;
@@ -482,7 +533,8 @@ function liveVerder(punten) {
   const lengte = punten * liveMotor.perPunt;
   /** @type {Record<string, Float64Array>|undefined} */
   let extern = paginaRuis > 0 ? { VINVOER: Float64Array.from({ length: lengte }, () => (Math.random() * 2 - 1) * paginaRuis) } : undefined;
-  for (const [naam, w] of Object.entries(paginaVast)) (extern ||= {})[naam] = new Float64Array(lengte).fill(w);
+  const stuur = paginaStuur?.blok(lengte);
+  if (stuur) for (const naam in stuur) (extern ||= {})[naam] = Float64Array.from(stuur[naam]);
   hangAan(liveMotor.verder(punten, extern ? { extern } : undefined), liveMotor.teller().nietGeconvergeerd);
 }
 
@@ -979,6 +1031,66 @@ function useKnoopNaam() {
 const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"], ["ruis", "ruis"]];
 
 /**
+ * Het mod wheel, de digitale LFO en de DAC per poort (plan Live simulatie §8.24). Het mod wheel
+ * (CC 1 of de schuif) zet MOD op 0–5 V (de diepte van een analoge LFO in het schema) en de diepte
+ * van de digitale LFO op CUTOFF. De DAC rondt elke stuurspanning af zoals in MusicBrain: 16 bit voor
+ * een frequentie (CV, CUTOFF), 12 bit voor de rest; lager zetten laat de stapjes horen.
+ */
+function Modulatie() {
+  const s = useSchakelingRun(useShallow((x) => ({ poorten: x.poorten, modwiel: x.modwiel, lfo: x.lfo, dac: x.dac })));
+  const bronnen = [["CV", "VCV", s.poorten.cv], ["CUTOFF", "VCUTOFF", s.poorten.cutoff], ["MOD", "VMOD", s.poorten.mod]].filter((b) => b[2]);
+  const rij = { fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" };
+  return (
+    <div data-testid="simulatie-modulatie" style={{ margin: "6px 0 0" }}>
+      <p style={kop}>Modulatie</p>
+      {(s.poorten.mod || s.poorten.cutoff) && (
+        <label style={rij} title="Het mod wheel: CC 1 van een midi-keyboard, of deze schuif. Zet MOD op 0–5 V en de diepte van de digitale LFO.">
+          <span style={{ minWidth: 70 }}>Mod wheel</span>
+          <input type="range" data-testid="simulatie-modwiel" min={0} max={127} step={1} value={Math.round(s.modwiel * 127)} onChange={(e) => zetModwiel(Number(e.target.value) / 127)} style={{ flex: 1 }} />
+          <span style={{ ...zacht, minWidth: 26, textAlign: "right" }}>{Math.round(s.modwiel * 127)}</span>
+        </label>
+      )}
+      {s.poorten.cutoff && (
+        <>
+          <label style={{ ...rij, cursor: "pointer" }} title="Een LFO in de simulatie (digitaal, zoals in de Cortex van MusicBrain) op CUTOFF; het mod wheel zet hoe diep.">
+            <input type="checkbox" data-testid="simulatie-lfo" checked={s.lfo.aan} onChange={(e) => zetLfo({ aan: e.target.checked })} />
+            Digitale LFO op CUTOFF
+          </label>
+          {s.lfo.aan && (
+            <div style={{ ...rij, flexWrap: "wrap" }}>
+              <select data-testid="simulatie-lfo-vorm" style={veld} value={s.lfo.vorm} onChange={(e) => zetLfo({ vorm: e.target.value })}>
+                {LFO_VORMEN.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <input type="number" data-testid="simulatie-lfo-f" style={{ ...veld, width: 54 }} min={0.05} max={50} step={0.1} value={s.lfo.f} onChange={(e) => zetLfo({ f: Math.max(0.05, Number(e.target.value) || 0.05) })} title="Snelheid in Hz" />
+              <span style={zacht}>Hz</span>
+              <input type="number" data-testid="simulatie-lfo-diepte" style={{ ...veld, width: 54 }} min={0} max={5} step={0.1} value={s.lfo.diepte} onChange={(e) => zetLfo({ diepte: Math.max(0, Number(e.target.value) || 0) })} title="Diepte in volt (1 V = een octaaf) bij een vol mod wheel" />
+              <span style={zacht}>V bij vol wiel</span>
+            </div>
+          )}
+        </>
+      )}
+      {bronnen.length > 0 && (
+        <div style={{ ...rij, flexWrap: "wrap" }} title="De DAC tussen de digitale kant en het schema: per poort hoeveel bits (MusicBrain: 16 voor een frequentie, 12 voor de rest).">
+          <span style={{ minWidth: 70 }}>DAC</span>
+          {bronnen.map(([naam, bron]) => (
+            <label key={bron} style={{ display: "flex", alignItems: "center", gap: 3 }}>
+              <span style={zacht}>{naam}</span>
+              <select data-testid={`simulatie-dac-${naam}`} style={veld} value={s.dac?.[bron] ?? 0} onChange={(e) => zetDac(bron, Number(e.target.value))}>
+                {[16, 14, 12, 10, 8, 7, 0].map((b) => (
+                  <option key={b} value={b}>{b ? `${b} bit` : "geen"}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Invoer en geluid: een toon op een knoop zetten en naar een knoop luisteren. De knopen kies je
  * uit de meters (prik er een op het schema). De toon werkt bij beide motoren; luisteren alleen
  * bij Live.
@@ -1032,7 +1144,9 @@ function GeluidBlok() {
         if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: cvVanNoot(n) });
         else zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
       },
-      zetMidiMelding
+      zetMidiMelding,
+      // CC 1 = het mod wheel.
+      (cc, waarde) => cc === 1 && zetModwiel(waarde / 127)
     ).then((s) => (weg ? s() : (stop = s)));
     return () => {
       weg = true;
@@ -1104,6 +1218,7 @@ function GeluidBlok() {
         </label>
       )}
       {run.motor === "live" && run.poorten?.cv && <Ijken />}
+      {run.motor === "live" && (run.poorten?.cv || run.poorten?.cutoff || run.poorten?.mod) && <Modulatie />}
       {run.invoer && run.motor !== "live" && <p style={{ ...zacht, margin: "0 0 4px" }}>Bij Nauwkeurig geldt de toon vanaf de volgende keer Simuleer.</p>}
       {run.motor === "live" && (
         <>
@@ -1192,7 +1307,7 @@ export function Sidebar() {
     if (st.status !== "leeg" || !run.diagramId || !diagrams?.[run.diagramId]) return;
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
     const n = netlijstVan(elements, { onderdelen, stand: st.stand });
-    zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv } });
+    zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod } });
   }, [run.diagramId, run.status, elements, diagrams]);
   return (
     <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 12 }} data-testid="simulatie-schakeling-zijbalk">

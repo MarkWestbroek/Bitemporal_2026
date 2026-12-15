@@ -784,6 +784,59 @@ bij CV 0, 45 % bij CV 3.
 als `<naam>.ijking.json` (soort `invoer` als de midi hem gebruikt, anders `overig`; branch
 feat/simulatie-ijking-bewaren).
 
+### 8.24 Modulatie: een stuurbaar filter, analoge en digitale LFO, mod wheel en DAC (SIMSCH, 14/15-12)
+
+**Besluiten van Mark (14-12).**
+- MusicBrain is een **digitaal-analoge mix**: wat goed digitaal kan (MIDI-in, LFO's, sequencer,
+  envelop, logica) draait op de Teensy of als WASM en stuurt CV's uit; daarna is het analoog en
+  blijft het analoog (bijzondere VCO's, filters, VCA's; de switch matrix routeert analoog).
+- De elektronicasimulatie is **breder dan MusicBrain**: een analoge LFO of ADSR heeft eigen trekjes
+  en hoort er ook in. Zo'n simulatie kan de basis zijn van de digitale versie: de digitale LFO of
+  envelop emuleert dan de gemeten analoge vorm (stap 5 hieronder). Echt meten is nog beter.
+- **Twee soorten CV** in MusicBrain (DCV, `Port.cvFormat`): **16 bit voor een frequentie** (toonhoogte,
+  afsnijfrequentie), **12 bit voor de rest**. Bij een lagere resolutie hoor je stapjes. Van en naar de
+  analoge wereld gaat het via een DAC of ADC met dat aantal bits.
+- **Gate en trigger** zijn "cv, maar ook weer niet": een eigen soort, aan of uit.
+
+**Gebouwd (branch `feat/stem-lfo-modwiel`).**
+1. *Spanningsgestuurd filter in de stem.* Het filter van de MS-20 (twee OTA's, zes diodes) in plaats
+   van de Sallen-Key met dubbele potmeter. Een tweede exponentiële omzetter (Q3/Q4/A12) maakt de
+   stroom: CUTOFF via R81 is 1 V per octaaf, P7 (de knop) ruim drie octaven op en neer. De stroom
+   gaat via R88/R89 naar beide IABC-ingangen. Het filter belast het blok van de VCO minder, die loopt
+   daardoor hoger: 278 Hz bij CV 0 (was 266).
+2. *Analoge LFO in de stem.* Driehoek en blok (A13, LM311 U8; P9 = snelheid, ongeveer 0,5 tot 20 Hz),
+   met een OTA (U9) als VCA voor de diepte. Het mod wheel komt als poort **MOD** binnen (0–5 V); A14
+   maakt er 2 · MOD − 15 V van. Met **S1** dicht gaat de LFO naar de basis van Q3, tot ongeveer twee
+   octaven op en neer. Het profiel kent geen omschakelaar; CUTOFF en de analoge LFO tellen dus op.
+3. *Digitale LFO in de simulatie* (`simulatie/stuurspanning.js`, klasse `Stuur`), op CUTOFF: sinus,
+   driehoek, blok of zaagtand, frequentie, en een diepte in volt bij een vol mod wheel. Het mod
+   wheel is CC 1 van een midi-keyboard of de schuif in het paneel; het zet ook MOD.
+4. *Een DAC per poort.* Alles wat de simulatie op een poort zet (GATE, CV, CUTOFF, MOD, met de LFO)
+   gaat door `Stuur`: de pagina en de worklet gebruiken dezelfde klasse. Standaard CV en CUTOFF 16 bit
+   over −5..+5 V (0,15 mV, ongeveer 0,2 cent), MOD 12 bit over 0..5 V; in het paneel per poort
+   instelbaar (16, 14, 12, 10, 8, 7 bit of geen). Ook het ijken loopt door de DAC: de tabel geeft een
+   spanning, de DAC rondt hem af.
+
+**Stap 5, nog niet gebouwd:** de vorm van een analoge LFO of envelop uit de simulatie meten en als
+tabel aan de digitale versie geven. MusicBrain kent die vormen al: `SampledShape` bij de LFO,
+`HwEmulationShape` bij de envelop. Hetzelfde patroon als het ijken: meten in de simulatie, het
+resultaat digitaal gebruiken. Later kan een meting aan echte apparaten dezelfde tabel vullen.
+
+**Rekentijd.** De grotere stem kost de live kern in node 0,9 s per seconde geluid (was 0,18). Haal je
+één deel weg (de LFO, de diodes of de omzetter van het filter), dan is het 0,3. De tellers zijn gelijk,
+dus V8 optimaliseerde de gegenereerde stap niet meer: die zat net boven 61 440 bytes bytecode.
+CC-SPICE deelde de kern op (een functie per Newton-blok, main 455b0dc1, 15-12): de stem rekent nu
+0,25 s per seconde, bit voor bit hetzelfde. In node vindt Newton soms één monster niet als de LFO en de
+VCO tegelijk omklappen (hooguit één per run). In de browser gaf een opname van 34 s met ijken, noten,
+S1 en een LFO op CUTOFF 395 monsters zonder oplossing, vermoedelijk bij de overgangen (nog uit te
+zoeken; het spectrogram toont geen tikken, maar dat is geen luistertoets).
+
+**Paneel en patch (aantekening, nog geen ontwerp).** Mark ziet een paneel-M2: soorten poort en
+control (M2), een rack met modules en hun panelen (M1), en de patch met standen, kabels en fronts
+(M0, bij een of meer racks). In MusicBrain hoort het front bij de patch (`Patch.fronts`), heeft een
+patch geen eigen versienummer en kan hij meerdere racks overspannen. De aansluitingen GATE, CV,
+CUTOFF en MOD van een schema zijn de poorten van de analoge module. Komt in een eigen notitie.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

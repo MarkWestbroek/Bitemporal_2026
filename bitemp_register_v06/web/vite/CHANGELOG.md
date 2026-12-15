@@ -14,6 +14,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
 
 ### Toegevoegd
+- **Simulatie: mod wheel, digitale LFO en een DAC per poort; de stem met een stuurbaar filter**
+  (14/15-12, SIMSCH). De poorten CUTOFF en MOD naast GATE en CV. Het mod wheel (CC 1 of een
+  schuif) zet MOD op 0–5 V en de diepte van een digitale LFO op CUTOFF. Alles wat de simulatie op een
+  poort zet gaat door een DAC zoals in MusicBrain: 16 bit voor CV en CUTOFF, 12 bit voor MOD, per
+  poort instelbaar (tot 7 bit, om de stapjes te horen). Het voorbeeld "Stem" heeft het filter van de
+  MS-20 met een exponentiële omzetter (CUTOFF, 1 V per octaaf; P7 = afsnijfrequentie, P8 =
+  resonantie) en een analoge LFO (P9 = snelheid) waarvan MOD de diepte zet; S1 zet hem op het filter.
 - **Simulatie: de oscillator ijken** (14-12, Mark): de knop *IJk de oscillator* meet de toon op
   15 CV-waarden (−3 tot +4 V) met een eigen kopie van de live motor en maakt een stemtabel; de
   midi zet zijn CV daarna zo dat elke noot klopt (A4 = 440 Hz). *Meet op* kiest de meter (bij
