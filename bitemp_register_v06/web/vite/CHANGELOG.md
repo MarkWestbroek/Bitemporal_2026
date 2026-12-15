@@ -7,6 +7,17 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Wetsverwijzing op een ArchiMate-requirement en -constraint** (15-12, dienstenmodule inrichten;
+  ArchiMate 1.3.0, ArchiMate 4 1.2.0). Drie optionele velden: *IRI*, *URL* (juriconnect) en
+  *BWB-verwijzing* (`jci1.3:c:BWBR…&artikel=…&lid=…`, zonder host). Een constraint is in het
+  profiel de "opgelegde beperking (bv. wet- en regelgeving)", dus het passende type voor een
+  wetsartikel.
+- **MCP en assistent: eigenschappen van een bestaand element zetten** (`elementen` met `bestaand`
+  en `eigenschappen`; alleen sleutels die het type kent, de rest van het element blijft).
+- **MCP-tool `elementen_zoeken`**: op naam of eigenschap, over alle mappen en talen; met `veld` een
+  exacte (hoofdletter- en spatie-ongevoelige) waarde. Zo vindt een agent een bestaand wetsartikel
+  op zijn BWB-verwijzing.
 ### Hersteld
 - **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
   Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu

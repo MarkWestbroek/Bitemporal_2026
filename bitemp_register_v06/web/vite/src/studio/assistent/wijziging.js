@@ -224,6 +224,11 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     const el = elementVan(h.profielId, h.id);
     if (el) bij(h.profielId).elements[h.id] = { ...el, naam: h.naam };
   }
+  // Eigenschappen van een bestaand element (15-12): alleen de genoemde sleutels, de rest blijft.
+  for (const z of plan.eigenschapZet || []) {
+    const el = elementVan(z.profielId, z.id);
+    if (el) bij(z.profielId).elements[z.id] = { ...el, data: { ...(el.data || {}), ...z.data } };
+  }
   // Diagrammen hernoemen (06-11). Later in deze functie kan hetzelfde diagram knopen krijgen;
   // die lezen eerst uit `bij`, dus de nieuwe naam blijft.
   for (const h of plan.diagramHernoemd || []) {
@@ -794,6 +799,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   if (nEl) delen.push(`${nEl} element${nEl === 1 ? "" : "en"}`);
   if (nRel) delen.push(`${nRel} relatie${nRel === 1 ? "" : "s"}`);
   if (plan.hernoemd.length) delen.push(`${plan.hernoemd.length} hernoemd`);
+  if (plan.eigenschapZet?.length) delen.push(`eigenschappen van ${plan.eigenschapZet.length} element${plan.eigenschapZet.length === 1 ? "" : "en"}`);
   if (plan.diagramHernoemd?.length) delen.push(`${plan.diagramHernoemd.length} diagram${plan.diagramHernoemd.length === 1 ? "" : "men"} hernoemd`);
   if (nVerwijzingen) delen.push(`${nVerwijzingen} doorklik${nVerwijzingen === 1 ? "" : "ken"}`);
   if (nVelden) delen.push(`${nVelden} veld${nVelden === 1 ? "" : "en"}`);

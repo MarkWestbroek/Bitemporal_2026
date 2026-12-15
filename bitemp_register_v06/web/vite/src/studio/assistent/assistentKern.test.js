@@ -787,3 +787,27 @@ test("bestaandTekst: rand-elementen onder hun gastheer, hun relaties daar; voorr
   const zonder = bestaandTekst(bestaand);
   assert.ok(zonder.indexOf("element c9:") < zonder.indexOf("element r1:"), "zonder voorrang de gewone volgorde");
 });
+
+test("eigenschappen van een bestaand element: alleen bekende sleutels, de rest van data blijft (15-12)", () => {
+  const am = profielSamenvatting({
+    id: "archimate",
+    label: "ArchiMate",
+    elementTypes: [
+      { id: "constraint", label: "Constraint", properties: [{ key: "kleur", datatype: "colour" }, { key: "iri" }, { key: "url" }, { key: "bwbVerwijzing" }] },
+    ],
+  }, "archimate05");
+  const bestaandAm = [{ profielId: "archimate05", diagrammen: [], elementen: [{ id: "c1", type: "constraint", naam: "Awb 4:13", diagrammen: [] }], relaties: [] }];
+  const plan = controleerPlan({
+    uitleg: "", diagrammen: [], connectoren: [],
+    elementen: [{ bestaand: "c1", eigenschappen: { bwbVerwijzing: "jci1.3:c:BWBR0005537&artikel=4:13", onzin: "x" } }],
+  }, [am], bestaandAm);
+  assert.deepEqual(plan.eigenschapZet, [{ profielId: "archimate05", id: "c1", naam: "Awb 4:13", data: { bwbVerwijzing: "jci1.3:c:BWBR0005537&artikel=4:13" } }]);
+  assert.ok(plan.problemen.some((p) => /onzin/.test(p)), "onbekende sleutel gemeld");
+  const stand = {
+    mappen: {}, plaatsing: {},
+    profielen: { archimate05: { elements: { c1: { id: "c1", naam: "Awb 4:13", elementType: "constraint", data: { url: "https://wetten.overheid.nl/x", uuid: "u-1" } } }, diagrams: {} } },
+  };
+  const w = maakWijziging(plan, stand, { mapId: null, samenvattingen: [am], nu: 1 });
+  assert.deepEqual(w.profielen.archimate05.elements.c1.data, { url: "https://wetten.overheid.nl/x", uuid: "u-1", bwbVerwijzing: "jci1.3:c:BWBR0005537&artikel=4:13" });
+  assert.match(w.samenvatting, /eigenschappen van 1 element/);
+});

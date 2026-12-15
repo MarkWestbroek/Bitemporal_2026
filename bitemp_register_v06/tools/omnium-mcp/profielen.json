@@ -550,12 +550,22 @@
     {
      "id": "requirement",
      "label": "Requirement",
-     "omschrijving": "Concrete eis aan het systeem of de architectuur."
+     "omschrijving": "Concrete eis aan het systeem of de architectuur.",
+     "eigenschappen": [
+      "iri",
+      "url",
+      "bwbVerwijzing"
+     ]
     },
     {
      "id": "constraint",
      "label": "Constraint",
-     "omschrijving": "Opgelegde beperking op realisatie (bv. wet- en regelgeving)."
+     "omschrijving": "Opgelegde beperking op realisatie (bv. wet- en regelgeving).",
+     "eigenschappen": [
+      "iri",
+      "url",
+      "bwbVerwijzing"
+     ]
     },
     {
      "id": "betekenis",
@@ -2971,7 +2981,12 @@
     {
      "id": "requirement",
      "label": "Requirement",
-     "omschrijving": "Concrete eis aan het systeem of de architectuur."
+     "omschrijving": "Concrete eis aan het systeem of de architectuur.",
+     "eigenschappen": [
+      "iri",
+      "url",
+      "bwbVerwijzing"
+     ]
     },
     {
      "id": "betekenis",
@@ -3256,7 +3271,12 @@
     {
      "id": "constraint",
      "label": "Constraint",
-     "omschrijving": "Opgelegde beperking op realisatie (bv. wet- en regelgeving). In ArchiMate 4 een specialisatie."
+     "omschrijving": "Opgelegde beperking op realisatie (bv. wet- en regelgeving). In ArchiMate 4 een specialisatie.",
+     "eigenschappen": [
+      "iri",
+      "url",
+      "bwbVerwijzing"
+     ]
     },
     {
      "id": "implementatie-event",

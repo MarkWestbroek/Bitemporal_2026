@@ -44,7 +44,7 @@ export const archimateDiagramType = {
   // model verandert er niets: dezelfde concrete typen, dezelfde toegestane verbindingen.
   // 1.2.0 (06-12): een deel in de buik van het geheel als weergave van compositie of aggregatie
   // (naam boven, geheel onder zijn delen, meeslepen); geen lidmaatschap, het model verandert niet.
-  versie: "1.2.0",
+  versie: "1.3.0",
   style: "uml-klassiek",
   // Connectoren hechten aan de omtrek i.p.v. aan vier handles: dozen
   // dragen vaak veel lijnen, en die moeten kunnen uitwaaieren.

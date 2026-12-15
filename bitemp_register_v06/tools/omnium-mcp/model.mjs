@@ -129,6 +129,45 @@ export async function leesProject(api, id) {
   throw new Error("Het project werd tijdens het lezen steeds gecompacteerd; probeer het zo nog eens.");
 }
 
+/**
+ * Elementen zoeken (15-12, dienstenmodule): op naam of op de waarde van een eigenschap, in het
+ * hele project. Met `veld` (bv. "bwbVerwijzing") telt alleen dat veld en moet de waarde gelijk
+ * zijn (hoofdletter- en spatie-ongevoelig): zo vindt een agent een bestaand wetsartikel en maakt
+ * hij het niet dubbel. Zonder `veld`: bevat-zoeken in naam en alle eigenschappen.
+ * @returns {{profielId: string, id: string, naam: string, type: string, waar: string|null, treffer: string}[]}
+ */
+export function zoekElementen(proj, { tekst = "", veld = "", taal = "" } = {}) {
+  const norm = (x) => String(x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const q = norm(tekst);
+  if (!q) return [];
+  const uit = [];
+  for (const [pid, p] of Object.entries(proj.profielen || {})) {
+    if (taal && pid !== taal) continue;
+    for (const el of Object.values(p.elements || {})) {
+      if (!el || el.source) continue; // relaties (source/target) niet
+      const data = el.data || {};
+      let treffer = null;
+      if (veld) {
+        if (norm(data[veld]) === q) treffer = `${veld}=${data[veld]}`;
+      } else if (norm(el.naam).includes(q)) {
+        treffer = "naam";
+      } else {
+        const k = Object.keys(data).find((s) => typeof data[s] === "string" && !/kleur|uuid/i.test(s) && norm(data[s]).includes(q));
+        if (k) treffer = `${k}=${data[k]}`;
+      }
+      if (!treffer) continue;
+      const plek = proj.plaatsing?.[`el::${pid}::${el.id}`];
+      const map = plek && !String(plek).startsWith("el::") && proj.mappen?.[plek] ? plek : null;
+      const dia = Object.values(p.diagrams || {}).find((d) => (d.nodes || []).some((n) => (n.elementId || n.id) === el.id));
+      uit.push({
+        profielId: pid, id: el.id, naam: el.naam || el.id, type: el.elementType || el.type || "?",
+        waar: map ? `map ${mapPad(proj, map)}` : dia ? `diagram ${dia.naam || dia.id}` : null, treffer,
+      });
+    }
+  }
+  return uit;
+}
+
 /** Map op pad ("Test/Uitwerking"), id of naam; "" of "/" = de hoofdmap. */
 export function zoekMap(mappen, map) {
   const m = String(map ?? "").trim();
