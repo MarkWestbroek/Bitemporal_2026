@@ -66,6 +66,8 @@ export function losOp(A, RHS) {
  *   gebeurtenis (om te vergelijken). Standaard true
  * @property {number} [deelstappen] een monster waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel
  *   kleinere stappen (een omklap van een comparator); de tussenvorm krijgt daarvoor een tweede model (`fijn`). Standaard 32; 1 is uit
+ * @property {number} [dieper] een deelstap waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel nog
+ *   kleinere stappen: het fijne model krijgt zelf weer een fijn model. Standaard 4; 1 is uit
  */
 
 /**
@@ -267,7 +269,8 @@ export function leidAf(tekst, opties) {
   const K = Math.round(opties?.deelstappen ?? 32);
   if (K > 1) {
     klaar.deelstappen = K;
-    klaar.fijn = leidAf(tekst, { ...opties, fs: fs * K, deelstappen: 1 });
+    // Het fijne model krijgt zelf weer deelstappen (dieper), maar dan niet verder: twee lagen.
+    klaar.fijn = leidAf(tekst, { ...opties, fs: fs * K, deelstappen: opties?.dieper ?? 4, dieper: 1 });
   }
   return klaar;
 }
