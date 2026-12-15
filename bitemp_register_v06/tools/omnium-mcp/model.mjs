@@ -168,6 +168,43 @@ export function zoekElementen(proj, { tekst = "", veld = "", taal = "" } = {}) {
   return uit;
 }
 
+/**
+ * De uitkomst van GET …/vergelijk (branch tegen MAIN) als korte lijst voor een agent of een site
+ * (15-12, dienstenmodule). Drie groepen: in de afgesplitste map (nieuw, gewijzigd, weg, conflict),
+ * buiten de map (zou bij samenvoegen `ookBuitenMap` vragen) en alleen op MAIN veranderd (wacht).
+ * @param {{verschillen?: any[], telling?: Record<string, number>}} d
+ * @returns {{telling: Record<string, number>, inMap: any[], buitenMap: any[], opMain: any[]}}
+ */
+export function vergelijkOverzicht(d) {
+  const kort = (v) => ({
+    sleutel: v.sleutel || `${v.soort}:${v.profielId ?? ""}:${v.id}`,
+    soort: v.soort, ...(v.elementType ? { type: v.elementType } : {}), profielId: v.profielId ?? null,
+    id: v.id, naam: v.naam || v.id, status: v.status, ...(v.velden?.length ? { velden: v.velden } : {}),
+  });
+  const alle = Array.isArray(d?.verschillen) ? d.verschillen : [];
+  return {
+    telling: d?.telling || {},
+    inMap: alle.filter((v) => v.status !== "main" && v.inScope).map(kort),
+    buitenMap: alle.filter((v) => v.status !== "main" && !v.inScope).map(kort),
+    opMain: alle.filter((v) => v.status === "main").map(kort),
+  };
+}
+
+/** Tekstvorm van vergelijkOverzicht. */
+export function vergelijkTekst(o, { max = 200 } = {}) {
+  const regel = (v) => `- ${v.status} ${v.soort}${v.type ? ` (${v.type})` : ""}: ${v.naam} [${v.profielId ?? "—"}, ${v.id}]${v.velden ? ` — ${v.velden.join(", ")}` : ""}`;
+  const groep = (kop, lijst) => (lijst.length ? [`${kop} (${lijst.length}):`, ...lijst.slice(0, max).map(regel), ...(lijst.length > max ? [`… en ${lijst.length - max} meer`] : [])] : []);
+  const t = o.telling || {};
+  const r = [
+    `Telling: ${["nieuw", "gewijzigd", "weg", "conflict", "main"].map((k) => `${k} ${t[k] || 0}`).join(", ")}`,
+    ...groep("In de afgesplitste map", o.inMap),
+    ...groep("Buiten de map (samenvoegen vraagt daar een aparte keuze)", o.buitenMap),
+    ...groep("Alleen op MAIN veranderd (komt mee bij bijwerken)", o.opMain),
+  ];
+  if (!o.inMap.length && !o.buitenMap.length && !o.opMain.length) r.push("Geen verschillen met MAIN.");
+  return r.join("\n");
+}
+
 /** Map op pad ("Test/Uitwerking"), id of naam; "" of "/" = de hoofdmap. */
 export function zoekMap(mappen, map) {
   const m = String(map ?? "").trim();
