@@ -52,6 +52,7 @@ import VerwezenDoorPaneel from "../VerwezenDoorPaneel.jsx";
 import { startBeeldWachter } from "../gedeeldeBeelden.js";
 import { gebruikVan } from "../../diagramcore/model/gebruik.js";
 import { useOutboxStore } from "../sync/outbox.js";
+import { heeftDiepeLink, neemDiepeLink, zoekDoel, zetWachtendeFocus } from "../diepeLink.js";
 import { diagramHeeftOnverzonden } from "../sync/onverzonden.js";
 import { zonderWeesPlaatsingen, mappenMetBeschrijving, volgendeMapVolgorde } from "../sync/structuurKern.js";
 import { configureerWerkruimte, werkruimteGewijzigd, haalWerkruimteOp as haalWerkruimteVanServer, nieuwste as nieuwsteWerkruimte } from "../sync/werkruimte.js";
@@ -3609,6 +3610,12 @@ function Main() {
   const ProfielMain = profiel?.Main;
   // Een tab die versleept wordt: {id, boven: index waar hij boven hangt, kant: links|rechts}.
   const [sleep, setSleep] = useState(null);
+  // Een diepe link (?project=&diagram=&element=&map=) volgen, één keer na het opstarten.
+  // Na de effecten van de Provider (die zet de sync klaar): vandaar de setTimeout.
+  useEffect(() => {
+    const t = setTimeout(volgDiepeLink, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <div className="studio-modelleren">
@@ -4824,6 +4831,83 @@ Niet te zien of te bewerken hier, maar ze blijven bewaard en gaan ongewijzigd me
     toonMelding({ tekst: `Ophalen mislukt: ${e?.message || e}` });
     return false;
   }
+}
+
+/** Wacht tot de modelstores uit de browseropslag geladen zijn (hooguit 5 s). */
+function wachtOpModelStores() {
+  const stores = getProfieltypen().filter((p) => !p.klassiek && p.useStore?.persist?.hasHydrated);
+  return Promise.race([
+    Promise.all(
+      stores.map((p) => (p.useStore.persist.hasHydrated() ? null : new Promise((klaar) => p.useStore.persist.onFinishHydration?.(klaar))))
+    ),
+    new Promise((klaar) => setTimeout(klaar, 5000)),
+  ]);
+}
+
+/**
+ * Diepe link (dienstenmodule punt 2, 15-12): `/studio?project=&diagram=&element=&map=` opent
+ * het project (als dat nog niet open is), het diagram als tab, het element geselecteerd en in
+ * beeld, en de map open in de boom (geselecteerd als er geen diagram of element bij staat). Eén keer per pagina; zie studio/diepeLink.js.
+ */
+let _diepeLinkGevolgd = false;
+// De link volgt Modelleren: staat de Studio op een andere activiteit, dan eerst daarheen.
+if (typeof window !== "undefined" && heeftDiepeLink()) setTimeout(() => useStudioStore.getState().setActief("modelleren"), 0);
+async function volgDiepeLink() {
+  if (_diepeLinkGevolgd) return;
+  _diepeLinkGevolgd = true;
+  const link = neemDiepeLink();
+  if (!link) return;
+  const begin = useModellerenStore.getState();
+  if (link.project && link.project !== begin.project.id) {
+    // Eigen wijzigingen eerst naar de server; wat niet lukt, blijft in deze browser bij dat project.
+    if (useOutboxStore.getState().ops.length) {
+      try {
+        await verzend();
+      } catch {
+        /* hieronder gevraagd */
+      }
+    }
+    if (useOutboxStore.getState().ops.length) {
+      const ok = await vraagBevestiging({
+        titel: "Link openen",
+        tekst: `De link opent een ander project in deze tab. Van "${begin.project.naam}" staan nog wijzigingen klaar die de server niet heeft; ze blijven in deze browser bewaard bij dat project.\n\nToch openen?`,
+        bevestig: "Openen",
+      });
+      if (!ok) return;
+    }
+    if (!(await openServerProject(link.project))) return;
+  } else {
+    await wachtOpModelStores();
+  }
+
+  const talen = getProfieltypen()
+    .filter((p) => !p.klassiek && p.useStore?.getState)
+    .map((p) => {
+      const st = p.useStore.getState();
+      return { id: p.id, elements: st.elements || {}, diagrams: st.diagrams || {} };
+    });
+  const doel = zoekDoel(link, talen);
+  const s = useModellerenStore.getState();
+
+  if (doel.mapId) {
+    if (s.mappen?.[doel.mapId]) {
+      // De map en al zijn oudermappen open, dan selecteren en in beeld.
+      for (let m = s.mappen[doel.mapId], n = 0; m && n < 64; m = s.mappen[m.ouderId], n++) {
+        if (!isMapOpen(useModellerenStore.getState(), m.id)) useModellerenStore.getState().toggleMap(m.id);
+      }
+      // Selecteren alleen als de map het doel is; met een diagram of element wint dat.
+      if (!doel.diagramId) s.selecteerMap(doel.mapId);
+      setTimeout(() => document.querySelector(`[data-boomsleutel="map:${CSS.escape(doel.mapId)}"]`)?.scrollIntoView({ block: "center" }), 300);
+    } else doel.problemen.push(`Map "${doel.mapId}" staat niet in dit project.`);
+  }
+  if (doel.profielId && doel.diagramId) {
+    if (doel.elementId) zetWachtendeFocus({ profielId: doel.profielId, diagramId: doel.diagramId, elementId: doel.elementId });
+    s.openTab(doel.profielId, doel.diagramId);
+    // Stond het diagram al open, dan verandert er niets aan de tab: vraag het canvas zelf.
+    setTimeout(() => menuBus.emit("studio:diepe-link-focus"), 0);
+    if (doel.elementId) s.flits("el:" + elementKey(doel.profielId, doel.elementId));
+  }
+  if (doel.problemen.length) toonMelding({ titel: "Link", tekst: doel.problemen.join("\n") });
 }
 
 /** Biedt een bestaande branch aan; → true als die geopend is (of de gebruiker koos niets te doen). */

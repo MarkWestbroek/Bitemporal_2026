@@ -140,6 +140,7 @@ import { toonHint, hintEersteElement, hintEersteRelatie } from "../hints.js";
 import { zetKlembord, leesKlembord, uitAnderProject, verzamelInhoud, bereidPlakVoor, plakSamenvatting } from "../klembord.js";
 import { bouwHierarchie } from "../boomRegels.js";
 import { versieVan } from "../../diagramcore/types/profielVersie.js";
+import { neemWachtendeFocus } from "../diepeLink.js";
 
 /**
  * Inline naamveld voor lijstregels (elementenbrowser, diagramlijst): Enter
@@ -590,6 +591,26 @@ export function maakDiagramActiviteit(opties) {
     const [exportWacht, setExportWacht] = useState(null);
     // Imperatieve layout-API van de canvas (uitlijnen/snap/auto-layout/viewport).
     const layoutApiRef = useRef(null);
+    // Diepe link (studio/diepeLink.js): zodra het gevraagde diagram open is, het element
+    // selecteren en in beeld schuiven. Het canvas tekent en meet de knopen pas na een paar
+    // frames, dus een paar pogingen; focusNode schuift alleen als de knoop buiten beeld valt.
+    const actiefVoorLink = useStore((s) => s.actiefDiagramId);
+    useEffect(() => {
+      const timers = [];
+      const probeer = () => {
+        const did = useStore.getState().actiefDiagramId;
+        const eid = did ? neemWachtendeFocus(id, did) : null;
+        if (!eid) return;
+        setSelectieId(eid);
+        for (const ms of [150, 500, 1200]) timers.push(setTimeout(() => layoutApiRef.current?.focusNode?.(eid), ms));
+      };
+      probeer();
+      const af = menuBus.on("studio:diepe-link-focus", probeer);
+      return () => {
+        af();
+        timers.forEach(clearTimeout);
+      };
+    }, [actiefVoorLink, setSelectieId]);
 
     /** Spiegel het gekoppelde model in de sandbox (vervangt alles). */
     const herlaad = useCallback(async (metBevestiging = true) => {

@@ -6,6 +6,7 @@ import TijdlijnSchemaPage from "./pages/TijdlijnSchemaPage";
 import RegistratieReplayPage from "./pages/RegistratieReplayPage";
 import UitnodigingPagina from "./components/UitnodigingPagina";
 import { uitnodigingToken } from "./shared/uitnodiging.js";
+import { bewaarDiepeLink } from "./studio/diepeLink.js";
 
 // Lazy-load de editors zodat @xyflow/react niet in elke pagina-bundle zit
 const EditorPage = lazy(() => import("./pages/EditorPage"));
@@ -194,6 +195,9 @@ export default function App() {
     // Uitnodiging accepteren (#uitnodiging=<token>): openbaar, vóór het inloggen.
     const token = uitnodigingToken();
     if (token) return <UitnodigingPagina token={token} />;
+    // Een diepe link (?project=&diagram=&element=&map=) bewaren vóór het inlogscherm, zodat hij
+    // het inloggen overleeft (studio/diepeLink.js); de Studio volgt hem na het opstarten.
+    bewaarDiepeLink();
     // Elke rol mag de Studio in; wat je per project mag, bepaalt de server ("alles dicht
     // tenzij", plan 2026-10-12 §5). Bouwen/codegen/EA-import vragen daar de rol bouwer.
     return (

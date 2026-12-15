@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Diepe link naar een modelonderdeel** (15-12, dienstenmodule inrichten, punt 2):
+  `/studio?project=<id>&diagram=<id>&element=<id>&map=<id>`. De Studio haalt het project van de
+  server op (als een ander project open staat; eigen wijzigingen gaan eerst naar de server), opent
+  het diagram als tab, selecteert het element en schuift het in beeld, en klapt de map met zijn
+  oudermappen open. Alleen ids: `diagram` mag ook `<profiel>::<diagram>` zijn, `element` ook de
+  uuid van het element; zonder `diagram` opent het eerste diagram waarop het element staat. De
+  link overleeft het inlogscherm en verdwijnt daarna uit de URL. Wat niet bestaat, meldt de Studio.
 - **Wetsverwijzing op een ArchiMate-requirement en -constraint** (15-12, dienstenmodule inrichten;
   ArchiMate 1.3.0, ArchiMate 4 1.2.0). Drie optionele velden: *IRI*, *URL* (juriconnect) en
   *BWB-verwijzing* (`jci1.3:c:BWBR…&artikel=…&lid=…`, zonder host). Een constraint is in het

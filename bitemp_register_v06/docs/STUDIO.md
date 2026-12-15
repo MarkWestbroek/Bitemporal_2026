@@ -2642,6 +2642,32 @@ stand van alle transformaties en de regeltabel staan in
 [TRANSFORMATIES.md](TRANSFORMATIES.md).
 
 
+## Diepe link naar een modelonderdeel (2026-12-15)
+
+Een andere toepassing (bv. de inrichtingssite van de dienstenmodule) linkt rechtstreeks naar een
+onderdeel van een model:
+
+```
+/studio?project=<project-id>&diagram=<diagram-id>&element=<element-id>&map=<map-id>
+```
+
+| Parameter | Betekenis |
+|---|---|
+| `project` | Het project op de server. Staat er in deze tab een ander project open, dan haalt de Studio dit op (zoals *Van server ophalen…*); eigen wijzigingen gaan eerst naar de server, en lukt dat niet, dan vraagt de Studio het (ze blijven in de browser bij dat project). |
+| `diagram` | Het diagram-id, of `<profielId>::<diagramId>` (de sleutel uit de projectboom). Zonder profiel zoekt de Studio in alle talen. |
+| `element` | Het element-id of de uuid van het element (`data.uuid`, projectformaat 4). Zonder `diagram` opent het eerste diagram (op naam) waarop het element staat. Het element wordt geselecteerd en, als het buiten beeld valt, in beeld geschoven. |
+| `map` | Het map-id. De map en zijn oudermappen gaan open; zonder diagram of element wordt de map ook geselecteerd. |
+
+Alle parameters zijn optioneel; gebruik ids, geen namen (een naam verandert, een id niet). Wat niet
+in het project staat, meldt de Studio in een melding.
+
+Werking (`studio/diepeLink.js`): `App.jsx` bewaart de link bij het laden van `/studio` in
+sessionStorage, zodat hij het inlogscherm overleeft. Is er een link, dan schakelt de Studio naar
+Modelleren; daar volgt `volgDiepeLink` (`modellerenActivity.jsx`) hem één keer en haalt hem uit de
+URL, zodat herladen het project niet opnieuw ophaalt. Het canvas krijgt het element via een
+"wachtende focus" (`zetWachtendeFocus`/`neemWachtendeFocus`) zodra het diagram open en getekend is.
+E2E: `tests/e2e/111-studio-diepe-link.spec.js`.
+
 ## Diagram exporteren als afbeelding
 
 > Toegevoegd: 2026-07-14. Geldt voor elk diagramcore-canvas (Modelleren én de
