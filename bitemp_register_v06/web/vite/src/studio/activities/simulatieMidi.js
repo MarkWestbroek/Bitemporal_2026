@@ -33,12 +33,23 @@ export function verwerkMidi(ingedrukt, bericht) {
 }
 
 /**
+ * Een regelaar (control change): het nummer en de waarde, of null als het bericht dat niet is.
+ * CC 1 is het mod wheel.
+ * @param {ArrayLike<number>} bericht
+ * @returns {{cc: number, waarde: number} | null}
+ */
+export function ccVan(bericht) {
+  return (bericht[0] & 0xf0) === 0xb0 ? { cc: bericht[1], waarde: bericht[2] } : null;
+}
+
+/**
  * Luistert naar alle midi-ingangen (ook een keyboard dat je later aansluit).
  * @param {(noot: number|null) => void} opNoot de noot die nu klinkt, of null (stil)
  * @param {(melding: string) => void} opMelding wat er aangesloten is, of waarom het niet gaat
+ * @param {(cc: number, waarde: number) => void} [opCC] een regelaar (CC 1 = mod wheel), waarde 0–127
  * @returns {Promise<() => void>} stoppen
  */
-export async function luisterMidi(opNoot, opMelding) {
+export async function luisterMidi(opNoot, opMelding, opCC) {
   const nav = /** @type {any} */ (navigator);
   if (!nav.requestMIDIAccess) {
     opMelding("Deze browser kent geen midi (Web MIDI); probeer Chrome of Edge.");
@@ -54,6 +65,8 @@ export async function luisterMidi(opNoot, opMelding) {
   }
   let ingedrukt = /** @type {number[]} */ ([]);
   const bij = (/** @type {any} */ e) => {
+    const c = ccVan(e.data);
+    if (c) return opCC?.(c.cc, c.waarde);
     const r = verwerkMidi(ingedrukt, e.data);
     if (!r) return;
     ingedrukt = r.ingedrukt;

@@ -17,6 +17,7 @@
 import { schrijfJs } from "./toestandsmodel/index.js";
 import { liveOpzet } from "./live.js";
 import { Menger } from "./toestandsmodel/menger.js";
+import { Stuur } from "./stuurspanning.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
@@ -25,6 +26,7 @@ export const GELUID_VOL_VOLT = 5;
 // mee als tekst (een klasse-uitdrukking, dus ook goed als de bundel haar hernoemt).
 export const PROCESSOR = `
 const Menger = ${Menger.toString()};
+const Stuur = ${Stuur.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
   constructor(opties) {
     super();
@@ -33,7 +35,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.neem = false; this.opname = [];
     this.ruis = 0; this.extern = new Float64Array(128);
-    this.vast = {}; this.vastBuf = {};
+    this.stuur = new Stuur(p.fs || 48000);
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.soort === "kern") {
@@ -48,7 +50,9 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
       else if (d.soort === "ruis") this.ruis = d.ampl || 0;
-      else if (d.soort === "vast") this.vast = d.waarden || {};
+      else if (d.soort === "vast") this.stuur.vast = d.waarden || {};
+      else if (d.soort === "dac") this.stuur.dac = d.dac || {};
+      else if (d.soort === "lfo") this.stuur.lfo = d.lfo || null;
       else if (d.soort === "neem") {
         this.neem = !!d.aan;
         if (!this.neem) { this.port.postMessage({ soort: "opname", stukken: this.opname, klaar: true }); this.opname = []; }
@@ -60,19 +64,16 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     if (!this.menger || !this.loopt) return true;
     if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
     // Externe ingangen: witte ruis op VINVOER (de invoer "ruis", gelijkmatig tussen ±ampl) en vaste
-    // waarden per blok (de poort en de stuurspanning van een toets of midi-keyboard: VGATE, VCV).
+    // waarden per blok (de poort en de stuurspanningen van een toets of midi-keyboard: VGATE, VCV, …),
+    // met de digitale LFO erbij en door de DAC van elke poort (stuurspanning.js).
     let extern = null;
     if (this.ruis > 0) {
       if (this.extern.length < n) this.extern = new Float64Array(n);
       for (let i = 0; i < n; i++) this.extern[i] = (Math.random() * 2 - 1) * this.ruis;
       extern = { VINVOER: this.extern };
     }
-    for (const naam in this.vast) {
-      let b = this.vastBuf[naam];
-      if (!b || b.length < n) b = this.vastBuf[naam] = new Float64Array(n);
-      b.fill(this.vast[naam]);
-      (extern ||= {})[naam] = b;
-    }
+    const stuur = this.stuur.blok(n);
+    if (stuur) for (const naam in stuur) (extern ||= {})[naam] = stuur[naam];
     if (extern) this.menger.blok(n, this.rijen, extern);
     else this.menger.blok(n, this.rijen);
     const r = this.rijen[this.luister];
@@ -126,7 +127,7 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   const knoop = new AudioWorkletNode(ctx, "omnium-live-kern", {
     numberOfInputs: 0,
     outputChannelCount: [1],
-    processorOptions: { perPunt: opzet.perPunt, luister: index(luister), schaal: 1 / GELUID_VOL_VOLT },
+    processorOptions: { perPunt: opzet.perPunt, luister: index(luister), schaal: 1 / GELUID_VOL_VOLT, fs: opzet.fs },
   });
   const hoog = new BiquadFilterNode(ctx, { type: "highpass", frequency: 20 });
   const sterkte = new GainNode(ctx, { gain: volume });
@@ -178,6 +179,10 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     ruis: (/** @type {number} */ ampl) => knoop.port.postMessage({ soort: "ruis", ampl }),
     /** Vaste waarden op externe ingangen (bv. { VGATE: 15, VCV: 0.25 }), tot de volgende keer. */
     vast: (/** @type {Record<string, number>} */ waarden) => knoop.port.postMessage({ soort: "vast", waarden }),
+    /** De DAC per poort (bits, bereik), zie stuurspanning.js. */
+    dac: (/** @type {Record<string, {bits: number, min: number, max: number}>} */ dac) => knoop.port.postMessage({ soort: "dac", dac }),
+    /** De digitale LFO (of null): op welke bron, vorm, frequentie en diepte in volt. */
+    lfo: (/** @type {any} */ lfo) => knoop.port.postMessage({ soort: "lfo", lfo }),
     /** Opnemen beginnen: de monsters van de knoop waar je naar luistert (vóór volume en begrenzer). */
     neemOp() {
       if (opname) return;

@@ -1403,36 +1403,160 @@ function bouwStem() {
   label("SQV", [X + 57, Y - 10], "R74.2");
   label("SQV", [X + 1, Y + 6], "R71.1");
   aardes.push("R72.2", "C3.2");
-  // ── Het filter (Sallen-Key, 12 dB) ──
-  const F = 26;
+  // ── De stuurspanning van het filter: een tweede exponentiële omzetter (zoals die van de VCO) ──
+  // Op de basis van Q3 komen samen: CUTOFF via R81 (1 V per octaaf), de knop P7 via R83 (ruim
+  // drie octaven op en neer) en, met S1 dicht, de stroom van de LFO-VCA (U9). De stroom van Q4 gaat
+  // naar de twee IABC-ingangen van het filter, elk de helft (R88 en R89: de twee ingangen staan op
+  // dezelfde spanning, de weerstanden verdelen de stroom).
+  const G = 34;
   onderdelen.push(
-    ["R31", "weerstand", "4.7k", 9, 18 + F],
-    ["P7", "dubbelepotmeter", "100k", 24, 18 + F],
-    ["R32", "weerstand", "4.7k", 37, 18 + F],
-    ["C31", "condensator", "10n", 24, 23 + F, { rot: 90 }],
-    ["C32", "condensator", "10n", 43, 23 + F, { rot: 90 }],
-    ["A6", "opamp", "", 50, 16 + F],
-    ["P8", "potmeter", "20k", 55, 28 + F],
-    ["R34", "weerstand", "11k", 49, 33 + F, { rot: 90 }],
+    ["CUTOFF", "aansluiting", "", 2, 14 + G],
+    ["R81", "weerstand", "82k", 9, 14 + G],
+    ["R82", "weerstand", "1.5k", 15, 20 + G, { rot: 90 }],
+    ["P7", "potmeter", "100k", 9, 4 + G],
+    ["R83", "weerstand", "330k", 17, 8 + G, { rot: 90 }],
+    ["Q3", "pnp", "BC557", 22, 14 + G],
+    ["Q4", "pnp", "BC557", 34, 14 + G, { spiegel: true }],
+    ["A12", "opamp", "", 30, 26 + G],
+    ["R84", "weerstand", "4.7k", 38, 22 + G, { rot: 90 }],
+    ["R85", "weerstand", "220k", 22, 24 + G, { rot: 90 }],
+    ["R88", "weerstand", "1k", 50, 8 + G],
+    ["R89", "weerstand", "1k", 50, 12 + G],
   );
   netten.push(
-    net("", [14, 18 + F], "R31.2", "P7.A1", ["P7.A-loper", [19, 14 + F], [14, 14 + F]]),
-    net("", [24, 18 + F], "P7.A2", "P7.B1", "C31.1", ["P7.B-loper", [29, 14 + F], [24, 14 + F]]),
-    net("", [33, 18 + F], "P7.B2", "R32.1"),
-    net("", [43, 18 + F], "R32.2", "C32.1", "A6.+"),
+    net("", [5, 14 + G], "CUTOFF.1", "R81.1"),
+    net("", [17, 1 + G], "P7.loper", "R83.1"),
+    net("", [33, 19 + G], ["Q3.E", [23, 19 + G]], "Q4.E", "R84.1"),
+    net("", [38, 26 + G], "A12.uit", "R84.2"),
+    voeding("+15V", "P7.1"),
+    voeding("-15V", "P7.2", "R85.2"),
   );
-  label("SQV", [4, 18 + F], "R31.1");
-  label("FILT", [58, 16 + F], "A6.uit");
-  label("FILT", [24, 28 + F], "C31.2");
-  label("FILT", [61, 28 + F], "P8.2", ["P8.loper", [55, 24 + F], [61, 24 + F]]);
-  label("FB", [44, 14 + F], "A6.−");
-  label("FB", [49, 28 + F], "P8.1", "R34.1");
-  aardes.push("C32.2", "R34.2");
+  label("XF", [25, 11 + G], "Q3.C");
+  label("XF", [24, 21 + G], "R85.1", ["A12.−", [24, 24 + G]]);
+  label("IFILT", [33, 9 + G], "Q4.C");
+  label("IFILT", [45, 8 + G], "R88.1", ["R89.1", [45, 12 + G]]);
+  label("IAB1", [55, 8 + G], "R88.2");
+  label("IAB2", [55, 12 + G], "R89.2");
+  label("BF", [15, 14 + G], "R81.2", "Q3.B", "R82.1", ["R83.2", [17, 12 + G], [15, 12 + G]]);
+  aardes.push("R82.2", "A12.+", "Q4.B");
+  // ── Het filter van de MS-20 (zie "Filter van de MS-20"), op het blok van de VCO ──
+  // De ingang via 47k in plaats van 10k: het blok is ±15 V. P8 = resonantie.
+  const M = 124;
+  onderdelen.push(
+    ["R51", "weerstand", "47k", M + 8, 12],
+    ["R52", "weerstand", "220", M + 13, 17, { rot: 90 }],
+    ["U6", "ota", "LM13700", M + 23, 13],
+    ["C6", "condensator", "2.2n", M + 31, 19, { rot: 90 }],
+    ["A9", "opamp", "", M + 37, 12],
+    ["R53", "weerstand", "10k", M + 46, 17, { rot: 90 }],
+    ["R54", "weerstand", "220", M + 46, 25, { rot: 90 }],
+    ["R55", "weerstand", "10k", M + 8, 32],
+    ["R56", "weerstand", "220", M + 13, 37, { rot: 90 }],
+    ["U7", "ota", "LM13700", M + 23, 33],
+    ["C7", "condensator", "2.2n", M + 31, 39, { rot: 90 }],
+    ["A10", "opamp", "", M + 37, 32],
+    ["R57", "weerstand", "10k", M + 46, 37, { rot: 90 }],
+    ["R58", "weerstand", "220", M + 46, 45, { rot: 90 }],
+    ["R59", "weerstand", "39k", M + 8, 56],
+    ["P8", "potmeter", "47k", M + 17, 56, { rot: 180 }],
+    ["A11", "opamp", "", M + 30, 54],
+    ["R60", "weerstand", "10k", M + 50, 54],
+    ["D5", "diode", "1N4148", M + 46, 58],
+    ["D7", "diode", "1N4148", M + 50, 58],
+    ["D9", "diode", "1N4148", M + 54, 58],
+    ["D6", "diode", "1N4148", M + 46, 61, { rot: 180 }],
+    ["D8", "diode", "1N4148", M + 50, 61, { rot: 180 }],
+    ["D10", "diode", "1N4148", M + 54, 61, { rot: 180 }],
+    ["R61", "weerstand", "3.3k", M + 60, 59, { rot: 90 }],
+  );
+  netten.push(
+    net("", [M + 13, 12], "R51.2", "R52.1", "U6.IN+"),
+    net("", [M + 31, 14], "U6.OUT", "C6.1", "A9.+"),
+    net("", [M + 13, 32], "R55.2", "R56.1", "U7.IN+"),
+    net("", [M + 31, 34], "U7.OUT", "C7.1", "A10.+"),
+    net("", [M + 12, 56], "R59.2", "P8.2"),
+    net("", [M + 24, 56], ["P8.loper", [M + 17, 62], [M + 24, 62]], "A11.+"),
+    net("", [M + 48, 58], "D5.K", "D7.A", "D6.A", "D8.K"),
+    net("", [M + 52, 58], "D7.K", "D9.A", "D8.A", "D10.K"),
+    voedingBij("-15V", [M + 28, 20], "U6.V-"),
+    voedingBij("-15V", [M + 28, 40], "U7.V-"),
+    aardeBij([M + 20, 59], "P8.1"),
+  );
+  label("SQV", [M + 3, 12], "R51.1");
+  label("V2B", [M + 44, 12], "A9.uit", ["A9.−", [M + 32, 10], [M + 32, 8], [M + 44, 8]], "R53.1");
+  label("V2B", [M + 3, 32], "R55.1");
+  label("FB1", [M + 46, 22], "R53.2", "R54.1");
+  label("FB1", [M + 15, 14], "U6.IN-");
+  label("RES", [M + 31, 23], "C6.2");
+  label("RES", [M + 38, 54], "A11.uit");
+  label("RES", [M + 44, 54], "R60.1", "D5.A", "D6.K");
+  label("FILT", [M + 44, 32], "A10.uit", ["A10.−", [M + 32, 30], [M + 32, 28], [M + 44, 28]], "R57.1");
+  label("FILT", [M + 3, 56], "R59.1");
+  label("FB2", [M + 46, 42], "R57.2", "R58.1");
+  label("FB2", [M + 15, 34], "U7.IN-");
+  label("RG", [M + 24, 52], "A11.−");
+  label("RG", [M + 56, 54], "R60.2", "D9.K", "D10.A", "R61.1");
+  label("IAB1", [M + 22, 20], "U6.IABC");
+  label("IAB2", [M + 22, 40], "U7.IABC");
+  aardes.push("R52.2", "R54.2", "R56.2", "R58.2", "C7.2", "R61.2");
+  // ── De LFO (zoals in de phaser) en een VCA voor zijn diepte ──
+  // A13 en U8: driehoek (±7,5 V) en blok; P9 = snelheid (ongeveer 0,5 tot 20 Hz). U9 versterkt de
+  // driehoek met de stroom in IABC; A14 maakt van MOD (0–5 V, het mod wheel) VM = 2 · MOD − 15 V,
+  // zodat de stroom (via R98) pas boven ongeveer 0,6 V begint; R101 houdt MOD laag als er niets op zit. De uitgang van U9 is een stroom: met S1
+  // dicht gaat hij naar de basis van Q3 (tot ongeveer twee octaven op en neer), R87 houdt hem anders laag.
+  const L = 124, K = 80;
+  onderdelen.push(
+    ["R91", "weerstand", "22k", L + 4, K - 2],
+    ["P9", "potmeter", "1M", L + 12, K - 2],
+    ["C9", "condensator", "1µ", L + 22, K - 8],
+    ["A13", "opamp", "", L + 22, K],
+    ["R92", "weerstand", "10k", L + 34, K],
+    ["R93", "weerstand", "20k", L + 44, K - 10],
+    ["U8", "lm311", "LM311", L + 44, K + 1],
+    ["R94", "weerstand", "4.7k", L + 52, K - 3, { rot: 90 }],
+    ["R95", "weerstand", "100k", L + 6, K + 16],
+    ["R96", "weerstand", "470", L + 11, K + 21, { rot: 90 }],
+    ["R97", "weerstand", "470", L + 14, K + 23, { rot: 90 }],
+    ["U9", "ota", "LM13700", L + 21, K + 17],
+    ["R87", "weerstand", "10k", L + 29, K + 23, { rot: 90 }],
+    ["S1", "schakelaar", "", L + 36, K + 16],
+    ["MOD", "aansluiting", "", L + 2, K + 36],
+    ["R99", "weerstand", "10k", L + 4, K + 32],
+    ["R100", "weerstand", "10k", L + 14, K + 29],
+    ["A14", "opamp", "", L + 14, K + 34],
+    ["R98", "weerstand", "220k", L + 24, K + 34],
+    ["R101", "weerstand", "100k", L + 8, K + 40, { rot: 90 }],
+  );
+  netten.push(
+    net("", [L + 8, K - 2], "R91.2", "P9.1", ["P9.loper", [L + 12, K - 6], [L + 8, K - 6]]),
+    net("", [L + 16, K - 2], "P9.2", "A13.−", ["C9.1", [L + 16, K - 8]]),
+    net("", [L + 38, K], "R92.2", "U8.IN+", ["R93.1", [L + 38, K - 10]]),
+    net("", [L + 11, K + 16], "R95.2", "R96.1", "U9.IN+"),
+    net("", [L + 14, K + 18], "U9.IN-", "R97.1"),
+    net("", [L + 29, K + 18], "U9.OUT", "R87.1", "S1.1"),
+    net("", [L + 8, K + 36], "MOD.1", "A14.+", "R101.1"),
+    net("", [L + 8, K + 32], "R99.2", "A14.−", ["R100.1", [L + 8, K + 29]]),
+    net("", [L + 20, K + 34], "A14.uit", "R98.1", ["R100.2", [L + 20, K + 29]]),
+    voedingBij("-15V", [L + 41, K + 7], "U8.GND"),
+    voedingBij("-15V", [L + 48, K + 7], "U8.V-"),
+    voedingBij("-15V", [L + 26, K + 23], "U9.V-"),
+    voeding("+15V", "R94.1", "U8.V+", "R99.1"),
+    aardeBij([L + 37, K + 4], "U8.IN-"),
+  );
+  label("LFO", [L + 29, K], "A13.uit", ["C9.2", [L + 29, K - 8]], "R92.1");
+  label("LFO", [L + 1, K + 16], "R95.1");
+  label("SQL", [L + 52, K + 2], "U8.OUT", "R94.2");
+  label("SQL", [L + 49, K - 10], "R93.2");
+  label("SQL", [L - 2, K - 2], "R91.1");
+  label("IFOFF", [L + 20, K + 24], "U9.IABC");
+  label("IFOFF", [L + 29, K + 34], "R98.2");
+  label("BF", [L + 41, K + 16], "S1.2");
+  aardes.push("A13.+", "R96.2", "R97.2", "R87.2", "R101.2");
   // ── De VCA ──
   const V = 70, W = 26;
   onderdelen.push(
     ["R41", "weerstand", "100k", V + 8, 16 + W],
-    ["R42", "weerstand", "470", V + 13, 21 + W, { rot: 90 }],
+    ["R42", "weerstand", "2.2k", V + 13, 21 + W, { rot: 90 }],
     ["R43", "weerstand", "470", V + 16, 23 + W, { rot: 90 }],
     ["U5", "ota", "LM13700", V + 23, 17 + W],
     ["R44", "weerstand", "15k", V + 31, 23 + W, { rot: 90 }],
@@ -1482,8 +1606,10 @@ function bouwStem() {
   });
   const did = `${pre}:def:OTA13700`;
   v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
-  v.elements[`${pre}:U3`].data.definitie = did;
-  v.elements[`${pre}:U5`].data.definitie = did;
+  for (const u of ["U3", "U5", "U6", "U7", "U9"]) v.elements[`${pre}:${u}`].data.definitie = did;
+  const dd = `${pre}:def:D1N4148`;
+  v.elements[dd] = { id: dd, naam: "D1N4148", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "Signaaldiode 1N4148.", sim: { device: "D", name: "D1N4148" }, simModel: ".model D1N4148 D(IS=2.52n N=1.752 RS=0.568)" } };
+  for (const d of ["D5", "D6", "D7", "D8", "D9", "D10"]) v.elements[`${pre}:${d}`].data.definitie = dd;
   return v;
 }
 

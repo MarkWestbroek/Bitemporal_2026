@@ -875,3 +875,57 @@ test("ijken: de stem wordt gemeten, de midi zet zijn CV via de stemtabel, en dra
   await expect(page.getByTestId("simulatie-ijking")).toContainText("SQV", { timeout: 60_000 });
   await expect(page.getByTestId("simulatie-ijking-oud")).toHaveCount(0);
 });
+
+test("modulatie: het mod wheel zet MOD en de diepte van de digitale LFO; de DAC per poort is instelbaar", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await page.addInitScript(() => {
+    const ingang = { name: "Test-keyboard", onmidimessage: null };
+    window.__midi = (data) => ingang.onmidimessage?.({ data: Uint8Array.from(data) });
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["1", ingang]]), onstatechange: null });
+  });
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "stem");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const stuur = () => page.evaluate((pad) => window.__e2eModules[pad].stuurNu(), SCHERM);
+  // De stem heeft vier poorten; zonder mod wheel staat MOD op 0 V en is er geen LFO.
+  await expect(page.getByTestId("simulatie-modulatie")).toBeVisible();
+  let s = await stuur();
+  expect(Object.keys(s.vast).sort()).toEqual(["VCUTOFF", "VCV", "VGATE", "VMOD"]);
+  expect(s.vast.VMOD).toBe(0);
+  expect(s.dac.VCV.bits).toBe(16);
+  expect(s.dac.VCUTOFF.bits).toBe(16);
+  expect(s.dac.VMOD.bits).toBe(12);
+  expect(s.lfo).toBeNull();
+  // Het mod wheel van het keyboard (CC 1): MOD loopt mee (0–5 V), en de schuif volgt.
+  await page.getByTestId("simulatie-midi").check();
+  await page.evaluate(() => window.__midi([0xb0, 1, 127]));
+  await expect(page.getByTestId("simulatie-modwiel")).toHaveValue("127");
+  expect((await stuur()).vast.VMOD).toBeCloseTo(5, 6);
+  // De digitale LFO op CUTOFF: de diepte is die bij een vol wiel maal de stand van het wiel.
+  await page.getByTestId("simulatie-lfo").check();
+  await page.getByTestId("simulatie-lfo-vorm").selectOption("sinus");
+  await page.getByTestId("simulatie-lfo-diepte").fill("2");
+  s = await stuur();
+  expect(s.lfo).toEqual({ naar: "VCUTOFF", vorm: "sinus", f: 2, diepte: 2 });
+  await page.getByTestId("simulatie-modwiel").fill("0");
+  expect((await stuur()).lfo.diepte).toBe(0);
+  // De DAC van CUTOFF grover (7 bit, zoals de schuiven van een Juno): dan hoor je de stapjes.
+  await page.getByTestId("simulatie-dac-CUTOFF").selectOption("7");
+  expect((await stuur()).dac.VCUTOFF.bits).toBe(7);
+  // De run loopt door.
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz");
+});
