@@ -357,3 +357,64 @@ test("zoekElementen: exacte BWB-verwijzing, bevat-zoeken op naam, relaties niet 
   assert.equal(zoekElementen(proj, { tekst: "termijn" })[0].waar, "diagram Motivatie");
   assert.equal(zoekElementen(proj, { tekst: "BWBR0005537" })[0].treffer.startsWith("bwbVerwijzing="), true);
 });
+
+/** nepProjectApi plus afsplitsen en vergelijken (15-12). */
+function nepTakApi({ bestaand = false, conflict409 = false } = {}) {
+  const basis = nepProjectApi();
+  const lijst = [{ id: "p1", naam: "Zandbak", recht: "schrijven", versie: 3 }];
+  if (bestaand) lijst.push({ id: "b1", naam: "Zandbak — Test", herkomst: { ouderProject: "p1", mapId: "m1", gearchiveerd: false } });
+  return {
+    ...basis,
+    async get(pad) {
+      if (pad === "/api/studio/projecten") return lijst;
+      if (pad === "/api/studio/projecten/b2/vergelijk") {
+        return {
+          telling: { nieuw: 1, gewijzigd: 1, weg: 0, conflict: 0, main: 1 },
+          verschillen: [
+            { soort: "element", profielId: "archimate", id: "c1", naam: "Awb 4:13", status: "nieuw", inScope: true, elementType: "constraint", velden: [] },
+            { soort: "element", profielId: "archimate", id: "w1", naam: "Wetgeving", status: "gewijzigd", inScope: false, velden: ["data.url"] },
+            { soort: "diagram", profielId: "bpmn", id: "d9", naam: "Proces", status: "main", inScope: true, velden: [] },
+          ],
+        };
+      }
+      return basis.get(pad);
+    },
+    async post(pad, body) {
+      basis.log.push(["POST", pad, body]);
+      if (pad.endsWith("/afsplitsen")) {
+        if (conflict409) throw Object.assign(new Error("HTTP 409"), { status: 409, data: { reden: "branch_bestaat", projectId: "b7" } });
+        return { id: "b2", naam: body.naam };
+      }
+      return basis.post(pad, body);
+    },
+  };
+}
+
+test("project_afsplitsen: map op pad, standaardnaam, bestaande branch of 409 hergebruikt (15-12)", async () => {
+  const api = nepTakApi();
+  const r = await voerUit(api, "project_afsplitsen", { project: "Zandbak", map: "Test" });
+  assert.match(r.content[0].text, /^Branch gemaakt: Zandbak — Test \(id b2\)/);
+  assert.deepEqual(api.log.find((l) => l[0] === "POST")[2], { naam: "Zandbak — Test", mapId: "m1" });
+  const al = await voerUit(nepTakApi({ bestaand: true }), "project_afsplitsen", { project: "p1", map: "Test" });
+  assert.match(al.content[0].text, /^Er was al een branch voor deze map: Zandbak — Test \(id b1\)/);
+  const c = await voerUit(nepTakApi({ conflict409: true }), "project_afsplitsen", { project: "p1", map: "Test" });
+  assert.match(c.content[0].text, /id b7/);
+  const geen = await voerUit(nepTakApi(), "project_afsplitsen", { project: "p1", map: "Bestaat niet" });
+  assert.match(geen.content[0].text, /Map "Bestaat niet" bestaat niet/);
+});
+
+test("project_vergelijken: groepen in de map, buiten de map en op MAIN; json-vorm (15-12)", async () => {
+  const api = nepTakApi();
+  const orig = api.get;
+  api.get = async (pad) => (pad === "/api/studio/projecten" ? [{ id: "b2", naam: "Zandbak — Test", herkomst: { ouderProject: "p1", mapId: "m1" } }] : orig(pad));
+  const t = await voerUit(api, "project_vergelijken", { project: "b2" });
+  assert.match(t.content[0].text, /In de afgesplitste map \(1\):\n- nieuw element \(constraint\): Awb 4:13 \[archimate, c1\]/);
+  assert.match(t.content[0].text, /Buiten de map .*\(1\):\n- gewijzigd element: Wetgeving \[archimate, w1\] — data\.url/);
+  assert.match(t.content[0].text, /Alleen op MAIN veranderd .*\(1\)/);
+  const j = JSON.parse((await voerUit(api, "project_vergelijken", { project: "b2", vorm: "json" })).content[0].text);
+  assert.equal(j.ouder, "p1");
+  assert.deepEqual([j.inMap.length, j.buitenMap.length, j.opMain.length], [1, 1, 1]);
+  assert.equal(j.inMap[0].sleutel, "element:archimate:c1");
+  const geenTak = await voerUit(nepTakApi(), "project_vergelijken", { project: "p1" });
+  assert.match(geenTak.content[0].text, /is geen branch/);
+});

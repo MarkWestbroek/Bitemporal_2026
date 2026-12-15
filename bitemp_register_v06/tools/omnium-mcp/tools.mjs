@@ -8,9 +8,10 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
-import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, zoekElementen } from "./model.mjs";
+import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
+const tekstVan = (x) => String(x ?? "").trim();
 const fout = (t) => ({ content: [{ type: "text", text: t }], isError: true });
 
 const STATUS = { nieuw: "nieuw", klaar: "klaar om op te pakken", in_behandeling: "in behandeling", opgelost: "opgelost", afgewezen: "afgewezen", dubbel: "dubbel" };
@@ -200,6 +201,70 @@ ${codeStandTekst()}`);
       const max = 100;
       const regels = lijst.slice(0, max).map((e) => `- ${e.naam} [${e.profielId}, ${e.type}, ${e.id}]${e.waar ? ` in ${e.waar}` : ""} — ${e.treffer}`);
       return tekst(`${lijst.length} element(en) in ${p.naam}${lijst.length > max ? ` (eerste ${max})` : ""}:\n${regels.join("\n")}`);
+    },
+  },
+  {
+    name: "project_afsplitsen",
+    description:
+      "Een branch maken van een map in een project (een voorstel naast MAIN): een eigen project met dezelfde ids, beperkt tot die map. " +
+      "Bestaat er al een open branch voor die map, dan krijg je die terug in plaats van een tweede. Schrijf daarna met model_wijzigen in de " +
+      "branch (project = het id van de branch) en bekijk het verschil met project_vergelijken. Samenvoegen naar MAIN doet een modelleur in de Studio.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "MAIN: naam of id (zie projecten_lijst)" },
+        map: { type: "string", description: "de map (pad zoals Diensten/Bijstand, of id) waarvoor de branch is" },
+        naam: { type: "string", description: "optioneel: naam van de branch (standaard \"<project> — <map>\")" },
+      },
+      required: ["project", "map"],
+    },
+    async run(api, { project, map, naam }) {
+      const p = await zoekProject(api, project);
+      if (p.herkomst?.ouderProject) return tekst(`"${p.naam}" is zelf een branch; splits af van MAIN.`);
+      const proj = await leesProject(api, p.id);
+      const doel = zoekMap(proj.mappen, map);
+      if (!doel) return tekst("Kies een map (niet de hoofdmap): een branch hoort bij één map, bv. de map van een dienst.");
+      const pad = mapPad(proj, doel.id);
+      const { bestaandeBranch, standaardBranchNaam } = await import("../../web/vite/src/studio/takken/branchMaken.js");
+      const lijst = (await api.get("/api/studio/projecten")) || [];
+      const al = bestaandeBranch(lijst, p.id, doel.id);
+      const klaar = (id, n, nieuw) => tekst(
+        `${nieuw ? "Branch gemaakt" : "Er was al een branch voor deze map"}: ${n} (id ${id}), van ${p.naam}, map ${pad}.\n` +
+        `Schrijf met model_wijzigen in project ${id}; project_vergelijken ${id} toont het verschil met MAIN.`,
+      );
+      if (al) return klaar(al.id, al.naam, false);
+      try {
+        const meta = await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/afsplitsen`, { naam: tekstVan(naam) || standaardBranchNaam(p.naam, doel.naam), mapId: doel.id });
+        return klaar(meta.id, meta.naam, true);
+      } catch (e) {
+        if (e?.status === 409 && e.data?.reden === "branch_bestaat" && e.data.projectId) {
+          const b = lijst.find((x) => x.id === e.data.projectId);
+          return klaar(e.data.projectId, b?.naam || e.data.projectId, false);
+        }
+        throw e;
+      }
+    },
+  },
+  {
+    name: "project_vergelijken",
+    description:
+      "Het verschil van een branch met MAIN: wat in de afgesplitste map nieuw, gewijzigd, weg of in conflict is, wat buiten de map " +
+      "veranderde, en wat alleen op MAIN veranderde. Met vorm \"json\" een gestructureerde uitkomst ({telling, inMap, buitenMap, opMain}).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "de branch: naam of id" },
+        vorm: { type: "string", enum: ["tekst", "json"], description: "tekst (standaard) of json" },
+      },
+      required: ["project"],
+    },
+    async run(api, { project, vorm = "tekst" }) {
+      const p = await zoekProject(api, project);
+      if (!p.herkomst?.ouderProject) return tekst(`"${p.naam}" is geen branch (geen herkomst); er is niets om mee te vergelijken.`);
+      const d = await api.get(`/api/studio/projecten/${encodeURIComponent(p.id)}/vergelijk`);
+      const o = vergelijkOverzicht(d);
+      if (vorm === "json") return tekst(JSON.stringify({ branch: p.id, ouder: p.herkomst.ouderProject, ...o }, null, 2));
+      return tekst(`# ${p.naam} tegen MAIN\n${vergelijkTekst(o)}`);
     },
   },
   {

@@ -18,6 +18,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **MCP-tool `elementen_zoeken`**: op naam of eigenschap, over alle mappen en talen; met `veld` een
   exacte (hoofdletter- en spatie-ongevoelige) waarde. Zo vindt een agent een bestaand wetsartikel
   op zijn BWB-verwijzing.
+- **MCP-tools `project_afsplitsen` en `project_vergelijken`** (15-12, dienstenmodule inrichten,
+  punt 3). Een agent maakt een branch van de map van een dienst (een bestaande open branch komt
+  terug, ook bij een 409 van de server), schrijft daarin met `model_wijzigen`, en ziet het verschil
+  met MAIN in drie groepen: in de map, buiten de map en alleen op MAIN; met `vorm: "json"`
+  gestructureerd. Samenvoegen kan de MCP bewust niet: dat doet een modelleur in de Studio. De
+  stempel van de wijzigingen noemt het werktuig (`via`, bv. "Claude Code (MCP)").
 ### Hersteld
 - **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
   Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu

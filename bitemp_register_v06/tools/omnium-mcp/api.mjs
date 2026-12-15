@@ -17,7 +17,8 @@ export function maakApi({ basis = "http://localhost:8082", token = "", fetchFn =
     try { d = tekst ? JSON.parse(tekst) : null; } catch { /* geen JSON */ }
     if (!res.ok) {
       const reden = d?.error || (res.status === 401 ? "niet ingelogd: zet OMNIUM_TOKEN (Studio → Gebruikers → Mijn API-tokens)" : `HTTP ${res.status}`);
-      throw new Error(reden);
+      // status en body mee (15-12): een 409 kan een bruikbaar antwoord dragen (afsplitsen: branch_bestaat + projectId).
+      throw Object.assign(new Error(reden), { status: res.status, data: d });
     }
     return d;
   }
