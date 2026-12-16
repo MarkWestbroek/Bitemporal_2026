@@ -7,8 +7,6 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
-
-## [studio/v0.67.0] — 2026-12-16
 ### Toegevoegd
 - **Schakeling 1.37.0: gedrag van een chip als toestandsdiagram, en de 4013** (16-12, opdracht Mark via
   SIMULATIE). Een onderdeeldefinitie kan naar een toestandsdiagram wijzen (*gedrag (toestandsdiagram)*,
@@ -16,6 +14,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Het gedragsmodel blijft het contract voor ngspice. Nieuw gedragsmodel: flipflop 4013 (twee helften,
   set en reset, pootjes op nummer). De 4017 en de 4013 als diagram geven in de live motor dezelfde
   uitgangen als hun gedragsmodel in ngspice; de motor hoefde niet te veranderen.
+
+## [studio/v0.67.0] — 2026-12-16
+### Toegevoegd
 - **Een toestandsdiagram uitvoeren** (16-12, `simulatie/toestandsmachine.js`; nog zonder scherm): geef een
   gebeurtenis of veranderde signalen aan een state machine en je krijgt de nieuwe toestand en de acties.
   Een flank is `when(clk)`. Bedoeld voor digitale onderdelen in de schakelingsimulatie: de teller 4017 als
