@@ -15,7 +15,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   `simulatie/toestandsmachineNaarJs.js` een diagram vooraf om naar JavaScript zonder allocatie (zo'n 5 ns
   per monster voor de 4017). De Studio koppelt nog geen diagram aan een chip.
 - **Diepe link naar een modelonderdeel** (15-12, dienstenmodule inrichten, punt 2):
-  `/studio?project=<id>&diagram=<id>&element=<id>&map=<id>`. De Studio haalt het project van de
+  `/viz/react/studio?project=<id>&diagram=<id>&element=<id>&map=<id>` (het volledige pad, op app
+  en Fundament gelijk). De Studio haalt het project van de
   server op (als een ander project open staat; eigen wijzigingen gaan eerst naar de server), opent
   het diagram als tab, selecteert het element en schuift het in beeld, en klapt de map met zijn
   oudermappen open. Alleen ids: `diagram` mag ook `<profiel>::<diagram>` zijn, `element` ook de

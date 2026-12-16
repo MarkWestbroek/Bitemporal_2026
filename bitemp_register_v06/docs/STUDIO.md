@@ -2648,8 +2648,10 @@ Een andere toepassing (bv. de inrichtingssite van de dienstenmodule) linkt recht
 onderdeel van een model:
 
 ```
-/studio?project=<project-id>&diagram=<diagram-id>&element=<element-id>&map=<map-id>
+https://<instantie>/viz/react/studio?project=<project-id>&diagram=<diagram-id>&element=<element-id>&map=<map-id>
 ```
+
+De Studio staat onder `/viz/react/studio` (op app én op Fundament); `/studio` zonder dat voorvoegsel geeft 404.
 
 | Parameter | Betekenis |
 |---|---|
