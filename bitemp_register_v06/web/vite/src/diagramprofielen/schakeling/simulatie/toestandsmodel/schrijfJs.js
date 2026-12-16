@@ -19,6 +19,7 @@
  * worden (`schrijfModule`).
  */
 import { volgorde } from "./afleiden.js";
+import { schrijfChips } from "./digitaal.js";
 import { loopAf, stuurVan } from "./uitdrukking.js";
 
 const lit = (x) => {
@@ -544,28 +545,10 @@ export function schrijfJs(model, opties = {}) {
   const rustH = toestanden.map((t, c) => `h[${c}] = ${lit(t.hb === 0 ? t.ha : t.ha / 2)} * rust.y[${c}]; vcl[${c}] = rust.y[${c}];`).join(" ");
   const pwl = ingangen.flatMap((ing, k) => (ing.bron.soort === "PWL" ? [`const pwlT${k} = new Float64Array(${JSON.stringify(ing.bron.tijden)}), pwlV${k} = new Float64Array(${JSON.stringify(ing.bron.waarden)});`] : []));
   // ── digitale chips: gebeurtenissen naast de kern (plan 2026-12-14 Digitale onderdelen) ──
-  // Na elk monster leest de chip zijn pootjes (de spanningen van dit monster); op een flank telt hij.
-  // Zijn uitgangen zet hij als bronnen, die het volgende monster gelden: één stap vertraging, zoals de
+  // Na elk monster leest de chip zijn pootjes (de spanningen van dit monster) en rekent hij zijn logica
+  // (digitaal.js; de kern kent de chips zelf niet). Zijn uitgangen zet hij als bronnen, die het volgende monster gelden: één stap vertraging, zoals de
   // looptijd van een echte chip (tientallen µs voor een 4000-chip bij 5 V; een stap is 5 tot 21 µs).
   const DIG = opties.zonderDeelstappen || opties.binnen ? [] : model.digitaal || [];
-  const yv = (j) => (j < 0 ? "0" : `y[${j}]`);
-  const digLees = DIG.map((d, c) => {
-    if (d.soort !== "4017") throw new Error(`onbekende digitale chip ${d.soort}`);
-    const { clk, cken, rst, vdd, vss } = d.lees;
-    // Schmitt-trigger op de klok (de echte chip heeft er een): hoog boven 0,6·VDD, laag onder 0,4·VDD.
-    return [
-      `{ const vs = ${yv(vss)}, vd = ${yv(vdd)} - vs, kl = ${yv(clk)} - vs;`,
-      `  if (digStart) digKl[${c}] = kl > 0.5 * vd ? 1 : 0;`,
-      `  else if (digKl[${c}]) { if (kl < 0.4 * vd) digKl[${c}] = 0; } else if (kl > 0.6 * vd) digKl[${c}] = 1;`,
-      `  const k = digKl[${c}] && !(${yv(cken)} - vs > 0.5 * vd) ? 1 : 0;`,
-      `  if (${yv(rst)} - vs > 0.5 * vd) dig[${c}] = 0; else if (k && !digK[${c}] && !digStart) dig[${c}] = dig[${c}] === 9 ? 0 : dig[${c}] + 1;`,
-      `  digK[${c}] = k; }`,
-    ].join("\n");
-  });
-  const digZet = DIG.map((d, c) => [
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((q) => `u[${d.zet["q" + q]}] = dig[${c}] === ${q} ? 1 : 0;`),
-    `u[${d.zet.co}] = dig[${c}] < 5 ? 1 : 0;`,
-  ].join(" "));
   const plat = (mat) => `[${standen.map((st) => `new Float64Array(${JSON.stringify(st[mat].flat())})`).join(", ")}]`;
 
   return [
@@ -607,21 +590,7 @@ export function schrijfJs(model, opties = {}) {
     ...bron.map((r) => "  " + r),
     `  digitaalZet();`,
     `}`,
-    ...(DIG.length ? [
-      `// Digitale chips: de stand (4017: 0..9), de klok na de schmitt-trigger en de klok van het vorige monster.`,
-      `const dig = new Int32Array(${DIG.length}), digKl = new Uint8Array(${DIG.length}), digK = new Uint8Array(${DIG.length});`,
-      `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))};`,
-      `/** Na een monster: de chips lezen hun pootjes en tellen op een flank. */`,
-      `// Het eerste monster: de chip neemt de stand van zijn klok over zonder te tellen. Een klok die hoog`,
-      `// begint is geen flank (het gedragsmodel staat dan in reset bij het aanzetten).`,
-      `let digStart = 1;`,
-      `function digitaalLees() {`,
-      ...digLees.map((r) => r.split("\n").map((x) => "  " + x).join("\n")),
-      `  digStart = 0;`,
-      `}`,
-      `/** De uitgangen van de chips als bronnen (na bronnen(), die ze anders op 0 zet). */`,
-      `function digitaalZet() { ${digZet.join(" ")} }`,
-    ] : [`function digitaalLees() {}`, `function digitaalZet() {}`]),
+    ...schrijfChips(DIG),
     ...(blokFuncties.length ? [
       `// De blokken van Newton, elk als eigen functie (zie opdelen in schrijfJs).`,
       `const WS = new Float64Array(${NW}), W0 = new Float64Array(${NW}), P = new Float64Array(${volgnr});`,
@@ -699,11 +668,6 @@ export function schrijfJs(model, opties = {}) {
     ] : []),
     ...(metRust ? [`const rust = (function () {`, .../** @type {string} */ (rust).split("\n").map((r) => "  " + r), `})();`] : []),
     ...(metRust ? [`const leeg = rust.toestand();`] : []),
-    ...(DIG.length ? [
-      `/** De stand van de digitale chips op naam: over een wissel of een nieuwe kern heen telt een chip door. */`,
-      `function digToestand() { const t = {}; digNamen.forEach((naam, c) => { t[naam] = [dig[c], digKl[c], digK[c]]; }); return t; }`,
-      `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam]; if (s) { dig[c] = s[0]; digKl[c] = s[1]; digK[c] = s[2]; digStart = 0; } }); }`,
-    ] : []),
     `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
