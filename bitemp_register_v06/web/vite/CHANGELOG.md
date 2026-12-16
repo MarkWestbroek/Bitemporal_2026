@@ -38,6 +38,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gestructureerd. Samenvoegen kan de MCP bewust niet: dat doet een modelleur in de Studio. De
   stempel van de wijzigingen noemt het werktuig (`via`, bv. "Claude Code (MCP)").
 ### Hersteld
+- **Live simuleren in een project met meer schema's** (16-12): het scherm vroeg de motor ook om knopen
+  uit de andere schema's en stopte dan met "de uitgang … is geen knoop van de schakeling". Een schema
+  gebruikt en toont nu alleen zijn eigen knopen en voedingen.
+- **Voorbeeldproject Schematics: chips houden hun simulatiemodel** (16-12, `docs/schematics/bouw.mjs`):
+  de verwijzing naar de definitie werd niet mee omgezet, waardoor OTA's en JFET's uit de simulatie vielen.
 - **Assistent en MCP: "naast-elkaar" en "boven-elkaar" leggen elementen niet meer op één plek**
   (16-12, proef dienstenmodule op Fundament). Nieuwe elementen beginnen in één kolom; alleen de
   middens uitlijnen zette ze dan precies op elkaar. Wat na het uitlijnen overlapt, schuift nu langs
