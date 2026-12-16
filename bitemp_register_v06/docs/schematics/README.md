@@ -90,3 +90,11 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
 - **13-12-2026 — phaser met JFET's zonder tikken.** Met het eenmalige bijwerkscript bijgewerkt
   (C61 1µ op VG erbij, R62 47k → 220k): 6 gezet, 0 gewist. Het project telt nu 2829 elementen
   (sessie SIMSCH, op verzoek van Mark).
+- **16-12-2026 — chips hersteld, rubriek Synthesizer, envelop en stem.** Bij acht voorbeelden (SSI2140,
+  CR-78-basdrum en -tom, MS-20, VCA, beide phasers, sequencer) wees een chip of diode nog naar de
+  id van zijn definitie van vóór het omzetten, zodat hij niet meerekende; `bouw.mjs` zette die verwijzing
+  niet om. Hersteld: 23 verwijzingen, verder niets. Nieuwe rubriek *8 Synthesizer*, met uit
+  *3 Opampschakelingen* de SSI2140, de MS-20, de oscillator, de VCA en de phaser met OTA's. Daarin met
+  `voorbeeld-naar-server.mjs` toegevoegd: *Envelop (ADSR)* (`envelop`, 200 elementen) en *Stem: VCO,
+  filter, VCA en envelop* (`stem`, 775 elementen). Het project telt nu 35 diagrammen en 3804 elementen
+  (sessie SIMSCH, op verzoek van Mark).
