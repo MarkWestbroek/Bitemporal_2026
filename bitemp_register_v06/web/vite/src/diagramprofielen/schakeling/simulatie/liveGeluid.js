@@ -103,13 +103,13 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  * De live motor met geluid starten. Vraagt een gebaar van de gebruiker (een klik) vlak ervoor:
  * de browser laat anders geen geluid toe.
  * @param {string} netlijst
- * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, toestand?: any, luister?: string|null, volume?: number,
+ * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>, toestand?: any, luister?: string|null, volume?: number,
  *   opPunten: (nieuw: Record<string, number[]>, nietGeconvergeerd: number) => void, opFout: (fout: string) => void}} opties
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
-  const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster });
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
+  const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
   const bron = schrijfJs(opzet.model(netlijst), opzet.kernOpties); // gooit NietAfleidbaar vóór er een AudioContext is
   const Ctx = /** @type {typeof AudioContext} */ (window.AudioContext || /** @type {any} */ (window).webkitAudioContext);
   const ctx = new Ctx({ sampleRate: opzet.fs, latencyHint: "interactive" });

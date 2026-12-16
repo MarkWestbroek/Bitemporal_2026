@@ -93,6 +93,16 @@ bibliotheek), is niet onderzocht.
 
 Het scherm (SIMSCH) hoeft niets te veranderen: de leds en meters lezen dezelfde knopen.
 
+**Het diagram in de live motor (SIMSCH, 16-12; stap 3b van de opdracht via SIMULATIE).** Bij het starten
+van een live run leest de Studio de toestandsdiagrammen van de chips (`studio/activities/simulatieChips.js`
+om `digitaleChips` van M2-ELECTRONICA heen) en geeft ze als `chips` aan `liveOpzet`; pagina, worklet en
+ijken krijgen dezelfde. Dat gebeurt één keer per run: een draai aan een knop gebruikt ze opnieuw. Een
+diagram uit een gepinde bibliotheek wordt eerst volledig opgehaald. Lukt een chip niet, dan staat de reden
+in de zijbalk onder *Digitale chips* en rekent hij uit zijn gedragsmodel. *Vergelijk met ngspice* blijft op
+het gedragsmodel: dat is het contract. Toets: de sequencer met de 4017 uit het diagram geeft bit voor bit
+dezelfde tonen, ook na een draai aan het tempo.
+Open: een bewaarde run noemt nog niet welke chips uit een diagram rekenden (M2-ELECTRONICA, *Bewaar run*).
+
 **Stap 1 en 2 (14-12).** Besluit Mark: het gedragsmodel blijft het contract. De 4017 rekent in de
 live motor als gebeurtenis; uitwerking en metingen in de README van het toestandsmodel (§Digitale
 chips). Bij de sequencer: van 43 naar 26 niet-lineaire bronnen en van 14 naar 4 toestanden, rekentijd

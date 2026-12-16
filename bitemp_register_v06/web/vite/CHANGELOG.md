@@ -14,6 +14,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Het gedragsmodel blijft het contract voor ngspice. Nieuw gedragsmodel: flipflop 4013 (twee helften,
   set en reset, pootjes op nummer). De 4017 en de 4013 als diagram geven in de live motor dezelfde
   uitgangen als hun gedragsmodel in ngspice; de motor hoefde niet te veranderen.
+- **Live simuleren: een digitale chip rekent uit zijn toestandsdiagram** (16-12, opdracht Mark via
+  SIMULATIE). Wijst de definitie van een chip naar een toestandsdiagram, in het project of in een
+  gebruikte bibliotheek, dan rekent de live motor daaruit, ook bij het ijken. De zijbalk noemt onder
+  *Digitale chips* welke dat zijn. Lukt het niet, dan staat daar de reden en rekent de chip uit zijn
+  gedragsmodel. Zonder diagram verandert er niets; ngspice gebruikt altijd het gedragsmodel.
+- **Voorbeelden Schakeling: rubriek *Synthesizer*** (16-12) met de twee synthesizerfilters, de oscillator,
+  de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ## [studio/v0.67.0] — 2026-12-16
 ### Toegevoegd

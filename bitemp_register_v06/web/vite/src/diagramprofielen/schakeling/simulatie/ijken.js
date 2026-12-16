@@ -64,16 +64,18 @@ export const IJK_CV = Array.from({ length: 15 }, (_, i) => -3 + i / 2);
  * @param {(cv: number) => string} netlijstVoor de netlijst met de CV op deze waarde en de poort open
  * @param {string} knoop de knoop waarop gemeten wordt (zoals de netlijst hem noemt)
  * @param {{cv?: number[], inloop?: number, meetduur?: number, fs?: number, overbemonster?: number,
+ *   chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>,
  *   opVoortgang?: (deel: number) => void | Promise<void>}} [opties]
  *   inloop: zoveel seconden eerst laten lopen (de envelop en de oscillator komen op gang);
  *   meetduur: zoveel seconden daarna meten; overbemonster: zoals de run (anders meet je een
- *   andere oscillator: op 48 kHz klapt een comparator alleen op een monster om)
+ *   andere oscillator: op 48 kHz klapt een comparator alleen op een monster om); chips: de digitale
+ *   chips uit een toestandsdiagram, dezelfde als in de run
  * @returns {Promise<{cv: number, f: number|null}[]>}
  */
-export async function ijk(netlijstVoor, knoop, { cv = IJK_CV, inloop = 0.05, meetduur = 0.1, fs = LIVE_FS, overbemonster = 1, opVoortgang } = {}) {
+export async function ijk(netlijstVoor, knoop, { cv = IJK_CV, inloop = 0.05, meetduur = 0.1, fs = LIVE_FS, overbemonster = 1, chips, opVoortgang } = {}) {
   const uit = [];
   for (let i = 0; i < cv.length; i++) {
-    const live = maakLive(netlijstVoor(cv[i]), { knopen: [knoop], stap: 1 / fs, overbemonster });
+    const live = maakLive(netlijstVoor(cv[i]), { knopen: [knoop], stap: 1 / fs, overbemonster, chips });
     live.verder(Math.round(inloop * fs));
     const r = live.verder(Math.round(meetduur * fs));
     const x = r[`v(${knoop.toLowerCase()})`] || [];
