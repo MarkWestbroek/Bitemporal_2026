@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.67.0] — 2026-12-16
 ### Toegevoegd
 - **Een toestandsdiagram uitvoeren** (16-12, `simulatie/toestandsmachine.js`; nog zonder scherm): geef een
   gebeurtenis of veranderde signalen aan een state machine en je krijgt de nieuwe toestand en de acties.
@@ -38,23 +40,6 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   met MAIN in drie groepen: in de map, buiten de map en alleen op MAIN; met `vorm: "json"`
   gestructureerd. Samenvoegen kan de MCP bewust niet: dat doet een modelleur in de Studio. De
   stempel van de wijzigingen noemt het werktuig (`via`, bv. "Claude Code (MCP)").
-### Hersteld
-- **Live simuleren in een project met meer schema's** (16-12): het scherm vroeg de motor ook om knopen
-  uit de andere schema's en stopte dan met "de uitgang … is geen knoop van de schakeling". Een schema
-  gebruikt en toont nu alleen zijn eigen knopen en voedingen.
-- **Voorbeeldproject Schematics: chips houden hun simulatiemodel** (16-12, `docs/schematics/bouw.mjs`):
-  de verwijzing naar de definitie werd niet mee omgezet, waardoor OTA's en JFET's uit de simulatie vielen.
-- **Assistent en MCP: "naast-elkaar" en "boven-elkaar" leggen elementen niet meer op één plek**
-  (16-12, proef dienstenmodule op Fundament). Nieuwe elementen beginnen in één kolom; alleen de
-  middens uitlijnen zette ze dan precies op elkaar. Wat na het uitlijnen overlapt, schuift nu langs
-  de rij of kolom uit elkaar (`spreidOverlap`); wat vrij staat en een lid binnen zijn container
-  houden hun plek.
-- **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
-  Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu
-  aan de symboolvariant `pnp`, aan de KiCad-naam (Q_PNP_…) of aan een bekend typenummer (BC556–560,
-  BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
-
-### Toegevoegd
 - **Simulatie: mod wheel, digitale LFO en een DAC per poort; de stem met een stuurbaar filter**
   (14/15-12, SIMSCH). De poorten CUTOFF en MOD naast GATE en CV. Het mod wheel (CC 1 of een
   schuif) zet MOD op 0–5 V en de diepte van een digitale LFO op CUTOFF. Alles wat de simulatie op een
@@ -97,6 +82,26 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Midi-keyboard** (14-12): bij live zet een midi-keyboard (Web MIDI) de toonhoogte van de toon;
   zonder ingedrukte toets is hij stil, de laatste toets klinkt (monofoon). Werkt ook met ruis, als
   poort. Een andere toonhoogte glijdt net als een potmeter (8 ms). `simulatieMidi.js`.
+### Gewijzigd
+- **Live simulatie: zuiverder, sneller en zonder gaten** (14 t/m 16-12, toestandsmodel). Een comparator
+  klapt nu om tussen twee monsters, zodat een VCO ook hoog zuiver stemt. Grote schakelingen rekenen tot
+  ruim drie keer sneller. De stem, en het MS-20-filter met ruis, hebben geen monsters zonder oplossing
+  meer. De teller 4017 rekent als gebeurtenis, wat de sequencer bijna twee keer lichter maakt.
+### Hersteld
+- **Live simuleren in een project met meer schema's** (16-12): het scherm vroeg de motor ook om knopen
+  uit de andere schema's en stopte dan met "de uitgang … is geen knoop van de schakeling". Een schema
+  gebruikt en toont nu alleen zijn eigen knopen en voedingen.
+- **Voorbeeldproject Schematics: chips houden hun simulatiemodel** (16-12, `docs/schematics/bouw.mjs`):
+  de verwijzing naar de definitie werd niet mee omgezet, waardoor OTA's en JFET's uit de simulatie vielen.
+- **Assistent en MCP: "naast-elkaar" en "boven-elkaar" leggen elementen niet meer op één plek**
+  (16-12, proef dienstenmodule op Fundament). Nieuwe elementen beginnen in één kolom; alleen de
+  middens uitlijnen zette ze dan precies op elkaar. Wat na het uitlijnen overlapt, schuift nu langs
+  de rij of kolom uit elkaar (`spreidOverlap`); wat vrij staat en een lid binnen zijn container
+  houden hun plek.
+- **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
+  Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu
+  aan de symboolvariant `pnp`, aan de KiCad-naam (Q_PNP_…) of aan een bekend typenummer (BC556–560,
+  BC327/328, BC856–860, 2N3906, 2N2907). Een KiCad-symbool Q_NPN_… blijft een NPN.
 
 ## [studio/v0.66.0] — 2026-12-14
 ### Toegevoegd

@@ -8,6 +8,34 @@
 
 ---
 
+## studio 0.67.0 / render 0.6.15 (2026-12-16; api blijft 0.45.0)
+
+Alleen Studio en render: sinds api 0.45.0 is er geen `.go`- of `.sql`-bestand gewijzigd. Geen
+schemawijziging, geen rebuild, geen extra stap.
+
+- **Dienstenmodule inrichten** (OMNIUM-UI, op verzoek van INRICHTEN_VIZ):
+  - diepe link naar een modelonderdeel: `/viz/react/studio?project=&diagram=&element=&map=`
+    (overleeft het inlogscherm);
+  - wetsverwijzing (IRI, URL, BWB-verwijzing) op ArchiMate-requirement en -constraint
+    (ArchiMate 1.3.0, ArchiMate 4 1.2.0);
+  - MCP-tools `elementen_zoeken`, `project_afsplitsen` en `project_vergelijken`; assistent en MCP
+    zetten eigenschappen van een bestaand element; naast-elkaar/boven-elkaar stapelen niet meer.
+    Proef op Fundament (16-12) geslaagd.
+- **Muzieksimulatie** (SIMSCH, M2-ELECTRONICA): opnemen (wav), ruis, midi-keyboard; envelop, poort
+  en de stem (VCO, filter, VCA, envelop); ijken met een stemtabel, ook in *Bewaar run*; stuurbaar
+  filter, analoge en digitale LFO, mod wheel, DAC per poort; live rekenen in een project met meer
+  schema's hersteld; Schakeling 1.36.2 (PNP zonder bibliotheek).
+- **Live motor** (CC-SPICE): comparator klapt om tussen monsters, grote schakelingen tot ruim 3×
+  sneller, geen monsters zonder oplossing meer, 4017 als gebeurtenis, externe ingang.
+- Voorbereiding zonder scherm (SIMULATIE, CC-SPICE): een toestandsdiagram uitvoeren en als chip in
+  de live motor.
+- render 0.6.15: de code van studio 0.67.0 (ArchiMate 1.3.0, ArchiMate 4 1.2.0, Schakeling 1.36.2).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.67.0` en `bitemp-render-svc:0.6.15`; api blijft `bitemp-go-api:0.45.0`.
+- Fundament (api 0.45.0 via devloop 0.48.0): frontend 0.67.0 en render 0.6.15 kunnen er direct
+  overheen; geen nieuwe devloop nodig (de Studio komt daar uit omnium-frontend). Uitrol door FUNDAMENT.
+
 ## api 0.45.0 / studio 0.66.0 / render 0.6.14 / devloop 0.48.0 (2026-12-14)
 
 Mark 14-12: release samen met studio 0.66.0. Het simulatiedomein wordt bruikbaar voor wie een
