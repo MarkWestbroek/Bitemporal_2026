@@ -844,7 +844,8 @@ omklappen van een comparator): CC-SPICE.
 control (M2), een rack met modules en hun panelen (M1), en de patch met standen, kabels en fronts
 (M0, bij een of meer racks). In MusicBrain hoort het front bij de patch (`Patch.fronts`), heeft een
 patch geen eigen versienummer en kan hij meerdere racks overspannen. De aansluitingen GATE, CV,
-CUTOFF en MOD van een schema zijn de poorten van de analoge module. Komt in een eigen notitie.
+CUTOFF en MOD van een schema zijn de poorten van de analoge module. Uitgewerkt in
+[Speel en verander patch](<2026-12-16 Speel en verander patch — paneel, rack en patch als grens (notitie).md>).
 
 ## 9. Open voor Mark
 
