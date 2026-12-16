@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.66.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.67.0`**
+  (2026-12-16: diepe link naar een modelonderdeel, wetsverwijzing op ArchiMate-requirement en -constraint (ArchiMate 1.3.0, ArchiMate 4 1.2.0), MCP-tools elementen_zoeken, project_afsplitsen en project_vergelijken; muzieksimulatie — opnemen, ruis, midi, envelop en stem, ijken, LFO, mod wheel en DAC; live motor zuiverder en sneller; Schakeling 1.36.2; met render 0.6.15, api blijft 0.45.0), daarvoor **`studio/v0.66.0`**
   (2026-12-14: een schakeling simuleren in de Studio — doorlopend en live rekenen, geluid, meters, glijdende potmeters, runs bewaren in het register; Schakeling 1.26.2 t/m 1.36.1 met nieuwe voorbeelden; bewaarbeleid van simulaties op project en scenario; editor voor gehele getallen in de inspector; pakket `eecircuit-engine` 1.9.0; met api 0.45.0 en render 0.6.14.)
   (2026-12-12: stempels (wie maakte en wie wijzigde, met api 0.44.0), een diagram uit een gebruikt project bekijken, puur-uml 3.1.0 (wat code nodig heeft) en component & deployment 1.2.0 (poortsoort, klok, pin), Toegangsspraak "een van" met een verwijzing en "ongedaan maken", Schakeling 1.22.0 t/m 1.26.0 (aarde en voeding per groepje, patronen, binnenkant uit de bibliotheek, SPICE-netlijst met chipmodellen); samen met render 0.6.13)
   (2026-12-12: Schakeling 1.17.0 t/m 1.21.0 (IEEE naar KiCad met het voedingsdeel, aarde en voeding los bij elk pootje, meer ruimte tussen de lijnen, draden van een selectie samen opnieuw, onderdelen uit elkaar schuiven), de assistent ziet de onderdelen van een groot schema, M3 `ctx.selectie` voor handelingen; met api 0.43.1 en render 0.6.12.)
