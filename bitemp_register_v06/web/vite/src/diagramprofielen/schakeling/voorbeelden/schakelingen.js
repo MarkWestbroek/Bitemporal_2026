@@ -1748,6 +1748,96 @@ function bouwSequencer() {
   return v;
 }
 
+/** Het project Schakeling — basisbibliotheek op app: daar staan de toestandsdiagrammen van 4xxx. */
+export const BASISBIBLIOTHEEK = "9d415ea6-0d2a-4471-b8aa-9cb10b8ad49f";
+
+/**
+ * Een deler met een 4013 (Schakeling 1.37.0): de klok van de sequencer, en de twee flipflops van één
+ * 4013 achter elkaar. Elke flipflop krijgt zijn eigen Q̄ op D en wisselt dus op elke opgaande flank:
+ * de eerste deelt door 2, de tweede (geklokt door Q1) door 4. Twee leds: ÷2 en ÷4 (een led op de
+ * klok zelf trekt de deler van de klok onder de drempel van de 4013).
+ * De 4013 heeft een eigen definitie die naar zijn toestandsdiagram in de basisbibliotheek wijst
+ * (gedrag-4013): de live motor rekent hem daaruit, ngspice uit het gedragsmodel.
+ */
+function bouwDeler4013() {
+  const pre = "vb:deler-4013";
+  const lab = (naam, ...voorkomens) => ({ naam, soort: "net", voorkomens: voorkomens.map(([op, ...aan]) => ({ op, aan })) });
+  const onderdelen = [];
+  const netten = [];
+  const labels = new Map();
+  const label = (naam, op, ...aan) => {
+    if (!labels.has(naam)) labels.set(naam, []);
+    labels.get(naam).push([op, ...aan]);
+  };
+  const aardes = [];
+  // ── De klok (zoals de sequencer) ──
+  const Y = 12;
+  onderdelen.push(
+    ["R51", "weerstand", "47k", 12, Y - 2],
+    ["P5", "potmeter", "470k", 20, Y - 2],
+    ["C51", "condensator", "1µ", 30, Y - 8],
+    ["A5", "opamp", "", 30, Y],
+    ["R52", "weerstand", "10k", 42, Y],
+    ["R53", "weerstand", "20k", 52, Y - 10],
+    ["U5", "lm311", "LM311", 52, Y + 1],
+    ["R54", "weerstand", "4.7k", 60, Y - 3, { rot: 90 }],
+    ["R55", "weerstand", "10k", 64, Y + 6, { rot: 90 }],
+    ["R56", "weerstand", "10k", 70, Y + 10],
+  );
+  netten.push(
+    net("", [16, Y - 2], "R51.2", "P5.1", ["P5.loper", [20, Y - 6], [16, Y - 6]]),
+    net("", [24, Y - 2], "P5.2", "A5.−", ["C51.1", [24, Y - 8]]),
+    net("", [46, Y], "R52.2", "U5.IN+", ["R53.1", [46, Y - 10]]),
+    voedingBij("-15V", [49, Y + 7], "U5.GND"),
+    voedingBij("-15V", [56, Y + 7], "U5.V-"),
+    voeding("+15V", "R54.1", "U5.V+", "R56.2"),
+    aardeBij([45, Y + 4], "U5.IN-"),
+  );
+  label("TRIK", [37, Y], "A5.uit", ["C51.2", [37, Y - 8]], "R52.1");
+  label("SQK", [60, Y + 2], "U5.OUT", "R54.2", "R55.1");
+  label("SQK", [57, Y - 10], "R53.2");
+  label("SQK", [6, Y - 2], "R51.1");
+  label("CLK", [64, Y + 10], "R55.2", "R56.1");
+  aardes.push("A5.+");
+  // ── De 4013: twee delers door 2 achter elkaar ──
+  onderdelen.push(["U1", "cd4013", "CD4013", 30, 40]);
+  label("CLK", [21, 33], "U1.CLK1");
+  label("N1", [21, 35], "U1.D1");
+  label("N1", [39, 35], "U1./Q1");
+  label("Q1", [21, 41], "U1.CLK2");
+  label("Q1", [39, 33], "U1.Q1");
+  label("N2", [21, 43], "U1.D2");
+  label("N2", [39, 43], "U1./Q2");
+  label("Q2", [39, 41], "U1.Q2");
+  netten.push(voeding("+15V", "U1.VDD"), aardeBij([19, 37], "U1.S1"), aardeBij([17, 39], "U1.R1"), aardeBij([19, 45], "U1.S2"), aardeBij([17, 47], "U1.R2"), aarde("U1.VSS"));
+  // ── Twee leds: ÷2 en ÷4 ──
+  ["Q1", "Q2"].forEach((sig, i) => {
+    const y = 33 + 8 * i, n = i + 1;
+    onderdelen.push([`R${n}`, "weerstand", "4.7k", 56, y], [`L${n}`, "led", ["geel", "groen"][i], 63, y]);
+    label(sig, [51, y], `R${n}.1`);
+    netten.push(net("", [60, y], `R${n}.2`, `L${n}.A`));
+    aardes.push(`L${n}.K`);
+  });
+  netten.push(...[...labels].map(([naam, vk]) => lab(naam, ...vk)), aarde(...aardes));
+  const v = bouwSchakeling({
+    id: "deler-4013",
+    naam: "Deler met een 4013",
+    rubriek: "Digitale schakelingen",
+    beschrijving:
+      "Een klok en een 4013 met twee D-flipflops achter elkaar: elke flipflop krijgt zijn eigen Q̄ op D en deelt dus door 2. De gele led knippert op de helft van de klok, de groene op een kwart. P5 zet het tempo. De 4013 rekent in de live motor uit zijn toestandsdiagram (basisbibliotheek, Logica/4xxx).",
+    onderdelen,
+    netten,
+    notities: [[70, 30, 22, "Geel = ÷2, groen = ÷4. P5 = tempo."]],
+  });
+  const did = `${pre}:def:CD4013`;
+  v.elements[did] = {
+    id: did, naam: "CD4013", elementType: "onderdeeldefinitie", compartimenten: [],
+    data: { omschrijving: "Dubbele D-flipflop met set en reset; het gedrag als toestandsdiagram staat in de basisbibliotheek.", toestandsdiagram: { projectId: BASISBIBLIOTHEEK, profielId: "statemachine05", diagramId: "gedrag-4013" } },
+  };
+  v.elements[`${pre}:U1`].data.definitie = did;
+  return v;
+}
+
 /** De voorbeelden als model en diagram, in volgorde van de rubrieken. Een voorbeeld met subschakelingen draagt hun diagrammen in `binnen`. */
 export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(),
   bouwTrommel({ id: "cr78-basdrum", naam: "Basdrum (CR-78)", ct: "82n", cb: "69n", beschrijving: "De basdrum van de Roland CR-78: één transistor met een overbrugde T als gedempte oscillator, rond 63 Hz. Druk op S1 om hem te laten slaan; VR58 zet hoe lang hij naklinkt (in het midden de fabrieksstand; voorbij ongeveer tweederde blijft hij oscilleren). Luister naar UIT." }),
@@ -1759,7 +1849,7 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwVca(),
   bouwPhaser(),
   bouwPhaserJfet(),
-  bouwSequencer(), bouwEnvelop(), bouwStem(),
+  bouwSequencer(), bouwDeler4013(), bouwEnvelop(), bouwStem(),
   bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */

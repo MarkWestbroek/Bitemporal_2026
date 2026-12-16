@@ -312,6 +312,16 @@ SYMBOLEN.cd4017 = icSymbool("ic", {
   breedte: 8,
 });
 
+// De dubbele D-flipflop CD4013 (DIP-14): het profiel kent zijn gedrag (chipmodellen.js, Schakeling
+// 1.37.0); de pootjes gaan op nummer, dus de namen mogen per helft verschillen.
+SYMBOLEN.cd4013 = icSymbool("ic", {
+  links: [["CLK1", "3"], ["D1", "5"], ["S1", "6"], ["R1", "4"], ["CLK2", "11"], ["D2", "9"], ["S2", "8"], ["R2", "10"]],
+  rechts: [["Q1", "1"], ["/Q1", "2"], null, null, ["Q2", "13"], ["/Q2", "12"]],
+  boven: [["VDD", "14"]],
+  onder: [["VSS", "7"]],
+  breedte: 8,
+});
+
 SYMBOLEN.attiny85 = icSymbool("ic", {
   links: [["RESET", "1"], ["PB3", "2"], ["PB4", "3"]],
   rechts: [["PB2", "7"], ["PB1", "6"], ["PB0", "5"]],
