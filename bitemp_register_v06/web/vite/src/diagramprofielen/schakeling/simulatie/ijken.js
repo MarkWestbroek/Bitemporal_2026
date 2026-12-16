@@ -56,6 +56,23 @@ export function meetFrequentie(x, fs) {
   return ((op.length - 1) * fs) / (op[op.length - 1] - op[0]);
 }
 
+/**
+ * Welke toon er klinkt, in Hz. De toon op een knoop zetten we zelf: die is bekend. Een oscillator in
+ * het schema krijgt alleen een stuurspanning; die staat zelden precies op de noot, dus die wordt
+ * gemeten. De noot helpt dan kiezen: een meting op een veelvoud ervan is een boventoon.
+ * @param {ArrayLike<number>|null|undefined} x de monsters waarop gemeten wordt
+ * @param {number} fs
+ * @param {{bekend?: number|null, verwacht?: number|null}} [opties]
+ * @returns {{f: number, gemeten: boolean} | null} null: geen toon (ruis, stilte, gelijkspanning)
+ */
+export function toonVan(x, fs, { bekend = null, verwacht = null } = {}) {
+  if (bekend) return { f: bekend, gemeten: false };
+  const f = x?.length ? meetFrequentie(x, fs) : null;
+  if (!f) return null;
+  const keer = verwacht ? Math.max(1, Math.round(f / verwacht)) : 1;
+  return { f: f / keer, gemeten: true };
+}
+
 /** De CV-waarden waarop `ijk` standaard meet: −3 tot +4 V om de halve volt (C1 tot C8 bij 1 V/oct). */
 export const IJK_CV = Array.from({ length: 15 }, (_, i) => -3 + i / 2);
 

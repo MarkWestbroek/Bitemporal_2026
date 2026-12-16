@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
+  GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
+  letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier
+  toont ook wat een midi-keyboard speelt, met de noot en de CV ernaast.
+- **Toon volgen** (17-12, Mark): de metergrafiek toont bij Live op verzoek de golfvorm, stilstaand, met 1 tot
+  16 perioden. Een toon die je op een knoop zet is bekend; een oscillator in het schema wordt gemeten.
+- **Onderbrekingen in het geluid staan in de statusregel** (17-12), als de browser ze bijhoudt.
 - **Schakeling 1.37.0: gedrag van een chip als toestandsdiagram, en de 4013** (16-12, opdracht Mark via
   SIMULATIE). Een onderdeeldefinitie kan naar een toestandsdiagram wijzen (*gedrag (toestandsdiagram)*,
   *schmitt-trigger op*); `digitaleChips` maakt er een chip van voor de live motor (aansluiten: SIMSCH).

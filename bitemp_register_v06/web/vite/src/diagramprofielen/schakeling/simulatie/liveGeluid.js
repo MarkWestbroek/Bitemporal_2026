@@ -18,6 +18,7 @@ import { schrijfJs } from "./toestandsmodel/index.js";
 import { liveOpzet } from "./live.js";
 import { Menger } from "./toestandsmodel/menger.js";
 import { Stuur } from "./stuurspanning.js";
+import { Scoop, SCOOP_MAX } from "./scoop.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
@@ -27,6 +28,7 @@ export const GELUID_VOL_VOLT = 5;
 export const PROCESSOR = `
 const Menger = ${Menger.toString()};
 const Stuur = ${Stuur.toString()};
+const Scoop = ${Scoop.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
   constructor(opties) {
     super();
@@ -36,6 +38,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     this.neem = false; this.opname = [];
     this.ruis = 0; this.extern = new Float64Array(128);
     this.stuur = new Stuur(p.fs || 48000);
+    this.scoop = new Scoop(${SCOOP_MAX}); this.scoopBlokken = 0;
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.soort === "kern") {
@@ -53,6 +56,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       else if (d.soort === "vast") this.stuur.vast = d.waarden || {};
       else if (d.soort === "dac") this.stuur.dac = d.dac || {};
       else if (d.soort === "lfo") this.stuur.lfo = d.lfo || null;
+      else if (d.soort === "scoop") this.scoop.zet(d.index, d.n);
       else if (d.soort === "neem") {
         this.neem = !!d.aan;
         if (!this.neem) { this.port.postMessage({ soort: "opname", stukken: this.opname, klaar: true }); this.opname = []; }
@@ -79,6 +83,15 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     const r = this.rijen[this.luister];
     if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
     if (this.neem) this.opname.push(Float32Array.from(kanaal));
+    // De golfvorm voor de scoop: elk monster van de gekozen uitgangen, ongeveer 23 beelden per seconde.
+    if (this.scoop.index.length) {
+      this.scoop.blok(this.rijen, n);
+      if (++this.scoopBlokken >= 16) {
+        this.scoopBlokken = 0;
+        const beeld = this.scoop.beeld();
+        this.port.postMessage({ soort: "scoop", index: this.scoop.index, beeld }, beeld.map((b) => b.buffer));
+      }
+    }
     for (let i = 0; i < n; i++) {
       if (++this.inPunt >= this.per) {
         this.inPunt = 0;
@@ -104,11 +117,11 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  * de browser laat anders geen geluid toe.
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>, toestand?: any, luister?: string|null, volume?: number,
- *   opPunten: (nieuw: Record<string, number[]>, nietGeconvergeerd: number) => void, opFout: (fout: string) => void}} opties
+ *   opPunten: (nieuw: Record<string, number[]>, nietGeconvergeerd: number) => void, opScoop?: (beeld: Record<string, Float32Array>) => void, opFout: (fout: string) => void}} opties
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, opPunten, opFout }) {
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, opPunten, opScoop, opFout }) {
   const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
   const bron = schrijfJs(opzet.model(netlijst), opzet.kernOpties); // gooit NietAfleidbaar vóór er een AudioContext is
   const Ctx = /** @type {typeof AudioContext} */ (window.AudioContext || /** @type {any} */ (window).webkitAudioContext);
@@ -143,6 +156,7 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
       if (d.klaar && opname) { const o = opname; opname = null; o.klaar(); }
       return;
     }
+    if (d.soort === "scoop") return opScoop?.(Object.fromEntries(d.index.map((/** @type {number} */ i, /** @type {number} */ k) => [opzet.namen[i], d.beeld[k]])));
     if (d.soort !== "punten") return;
     /** @type {Record<string, number[]>} */
     const nieuw = Object.fromEntries(opzet.namen.map((n) => [n, []]));
@@ -183,6 +197,14 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     dac: (/** @type {Record<string, {bits: number, min: number, max: number}>} */ dac) => knoop.port.postMessage({ soort: "dac", dac }),
     /** De digitale LFO (of null): op welke bron, vorm, frequentie en diepte in volt. */
     lfo: (/** @type {any} */ lfo) => knoop.port.postMessage({ soort: "lfo", lfo }),
+    /** Van deze vectoren elk monster sturen, voor een beeld van `n` monsters (geen: uit); zie `opScoop`. */
+    scoop: (/** @type {string[]} */ namen, /** @type {number} */ n) => knoop.port.postMessage({ soort: "scoop", index: namen.map((w) => opzet.namen.indexOf(w)).filter((i) => i >= 0), n }),
+    /**
+     * Hoe vaak het geluid onderbroken is omdat een blok te laat klaar was, volgens de browser; null als
+     * de browser dat niet bijhoudt.
+     * @returns {number|null}
+     */
+    onderbrekingen: () => /** @type {any} */ (ctx).playbackStats?.underrunEvents ?? null,
     /** Opnemen beginnen: de monsters van de knoop waar je naar luistert (vóór volume en begrenzer). */
     neemOp() {
       if (opname) return;
