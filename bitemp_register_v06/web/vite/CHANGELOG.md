@@ -36,6 +36,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gestructureerd. Samenvoegen kan de MCP bewust niet: dat doet een modelleur in de Studio. De
   stempel van de wijzigingen noemt het werktuig (`via`, bv. "Claude Code (MCP)").
 ### Hersteld
+- **Assistent en MCP: "naast-elkaar" en "boven-elkaar" leggen elementen niet meer op één plek**
+  (16-12, proef dienstenmodule op Fundament). Nieuwe elementen beginnen in één kolom; alleen de
+  middens uitlijnen zette ze dan precies op elkaar. Wat na het uitlijnen overlapt, schuift nu langs
+  de rij of kolom uit elkaar (`spreidOverlap`); wat vrij staat en een lid binnen zijn container
+  houden hun plek.
 - **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
   Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu
   aan de symboolvariant `pnp`, aan de KiCad-naam (Q_PNP_…) of aan een bekend typenummer (BC556–560,

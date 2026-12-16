@@ -519,6 +519,15 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
       for (const [id, p] of plekken) if (etVan(d.profielId, elementVan(d.profielId, id)?.elementType)?.container) opId.get(id).size = { width: Math.round(p.breedte), height: Math.round(p.hoogte) };
     } else {
       posities = berekenUitlijning(o.modus, gekozen.map(item));
+      // Op één rij of in één kolom: wat dan over elkaar valt, schuift uit elkaar (16-12). Nieuwe
+      // elementen beginnen in één kolom; alleen de middens uitlijnen legde ze op één plek.
+      if (o.modus === "center-v" || o.modus === "center-h") {
+        const as = o.modus === "center-v" ? "x" : "y";
+        // Een lid ligt binnen zijn container: dat is geen overlap, dat blijft zo.
+        const binnen = new Set(gekozen.flatMap((c) => leden.get(c) || []));
+        const na = gekozen.filter((id) => !binnen.has(id)).map((id) => ({ ...item(id), ...(posities[id] || {}) }));
+        for (const [id, p] of Object.entries(spreidOverlap(na, as))) posities[id] = p;
+      }
       // Leden van een verschoven container schuiven mee (als ze zelf niet meedoen).
       for (const [id, p] of Object.entries({ ...posities })) {
         const n = opId.get(id);
@@ -858,3 +867,28 @@ export function naarOps(w) {
   if (w.links.length) ops.push({ store: "kruis", op: "patchLinks", args: [{ zet: w.links, wis: [] }] });
   return ops.map((o) => (o.op.startsWith("patch") ? { ...o, args: [{ ...o.args[0], handeling: true }, ...o.args.slice(1)] } : o));
 }
+
+/**
+ * Elementen op één rij (`as` = "x") of in één kolom (`as` = "y") die elkaar overlappen, uit elkaar
+ * schuiven: op volgorde langs de as (bij gelijke plek: de volgorde van de andere as, dan de
+ * invoer), met een vaste tussenruimte. Wat al vrij staat, blijft staan.
+ * @param {{id: string, x: number, y: number, width: number, height: number}[]} items
+ * @param {"x"|"y"} as
+ * @param {number} [ruimte]
+ * @returns {Record<string, {x: number, y: number}>}
+ */
+export function spreidOverlap(items, as, ruimte = 60) {
+  const ander = as === "x" ? "y" : "x";
+  const maat = as === "x" ? "width" : "height";
+  const rij = items.map((it, i) => ({ ...it, i })).sort((a, b) => a[as] - b[as] || a[ander] - b[ander] || a.i - b.i);
+  const uit = {};
+  let eind = -Infinity;
+  for (const it of rij) {
+    // Alleen wat overlapt schuift op; een element dat vrij staat, houdt zijn plek.
+    const begin = it[as] < eind ? eind + ruimte : it[as];
+    uit[it.id] = { x: it.x, y: it.y, [as]: begin };
+    eind = begin + (it[maat] || 0);
+  }
+  return uit;
+}
+
