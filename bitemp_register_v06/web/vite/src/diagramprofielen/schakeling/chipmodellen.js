@@ -208,6 +208,62 @@ function teller4017() {
   };
 }
 
+/**
+ * Eén helft van de 4013: een D-flipflop op de opgaande flank van CLK, met SET en RESET die meteen
+ * werken (hoog = actief, ook zonder klok). Beide hoog: Q én Q̄ hoog, zoals de chip. Master-slave
+ * zoals `dFlipflop`, maar SET en RESET zetten beide knopen naar hun doel. De eerste 50 µs staat hij
+ * in reset (een schema zet hem anders zelf; de echte chip begint ergens).
+ * Apart subcircuit (`DFF4013H`), zodat de live motor een toestandsdiagram per flipflop kan nemen.
+ */
+const HELFT_4013 = [
+  "* 4013, één helft: D-flipflop met set en reset, gedrag (Omnium).",
+  ".subckt DFF4013H clk d r s q qn vdd vss",
+  logisch("kl", "clk"),
+  logisch("dl", "d"),
+  logisch("rl", "r"),
+  logisch("sl", "s"),
+  "V_por por 0 PULSE(1 0 50u 1u 1u 1e9 2e9)",
+  // f: SET of RESET (of de reset bij het aanzetten) houdt beide knopen vast; t: waarheen (SET wint).
+  "B_f f 0 V = 1-(1-V(rl))*(1-V(sl))*(1-V(por))",
+  "B_t t 0 V = V(sl)",
+  ...klokFasen("kl"),
+  "C_m m 0 1n",
+  `B_m 0 m I = 50u*((1-V(f))*V(mo)*(V(dl)-V(m)) + V(f)*(V(t)-V(m))) + ${vergrendel("m")}`,
+  "C_v v 0 1n",
+  `B_v 0 v I = 50u*((1-V(f))*V(so)*(V(m)-V(v)) + V(f)*(V(t)-V(v))) + ${vergrendel("v")}`,
+  ...uitgang("q", drempel("V(v)-0.5", 20)),
+  ...uitgang("qn", `1-${drempel("V(v)-0.5", 20)}*(1-V(sl)*V(rl))`),
+  ...["clk", "d", "r", "s", "vdd"].map((p) => `R_l${p} ${p} vss 1G`),
+  ".ends DFF4013H",
+].join("\n");
+
+/**
+ * De 4013: twee D-flipflops in één behuizing, elk een `DFF4013H`. De pootjes gaan op nummer (DIP en
+ * SOIC: 1 Q1, 2 Q̄1, 3 CLK1, 4 R1, 5 D1, 6 S1, 7 VSS, 8 S2, 9 D2, 10 R2, 11 CLK2, 12 Q̄2, 13 Q2,
+ * 14 VDD): in KiCad heten de pinnen van beide helften hetzelfde (D, C, R, S, Q, ~{Q}).
+ */
+function flipflop4013() {
+  const helft = (n) => [`clk${n}`, `d${n}`, `r${n}`, `s${n}`, `q${n}`, `qn${n}`];
+  return {
+    naam: "CD4013",
+    tekst: [
+      HELFT_4013,
+      "* 4013: twee D-flipflops met set en reset (Omnium).",
+      `.subckt CD4013 ${helft(1).join(" ")} ${helft(2).join(" ")} vdd vss`,
+      `X1 ${helft(1).join(" ")} vdd vss DFF4013H`,
+      `X2 ${helft(2).join(" ")} vdd vss DFF4013H`,
+      ".ends CD4013",
+    ].join("\n"),
+    pinnen: [
+      // In de volgorde van de poorten van CD4013 (zo komt de X-regel eruit).
+      ...[["clk1", "3"], ["d1", "5"], ["r1", "4"], ["s1", "6"], ["q1", "1"], ["qn1", "2"], ["clk2", "11"], ["d2", "9"], ["r2", "10"], ["s2", "8"], ["q2", "13"], ["qn2", "12"]].map(([pin, nummer]) => ({ pin, nummer })),
+      { pin: "vdd", nummer: "14", nodig: true },
+      { pin: "vss", nummer: "7", nodig: true },
+    ],
+    uitleg: "twee D-flipflops met set en reset (gedrag)",
+  };
+}
+
 /** Een serie-spanningsreferentie: de uitgang volgt de ingang tot de nominale spanning. */
 function referentie(volt) {
   const naam = `VREF_${String(volt).replace(".", "V")}`;
@@ -237,6 +293,7 @@ function referentie(volt) {
 const CATALOGUS = [
   { id: "mux-4051", herken: /(?<![0-9])4051(?![0-9])/, soort: "subckt", maak: mux4051 },
   { id: "teller-4017", herken: /(?<![0-9])4017(?![0-9])/, soort: "subckt", maak: teller4017 },
+  { id: "flipflop-4013", herken: /(?<![0-9])4013(?![0-9])/, soort: "subckt", maak: flipflop4013 },
   { id: "comparator-311", herken: /(?<![0-9])LM[123]11(?![0-9])/i, soort: "subckt", maak: comparator311 },
   {
     id: "referentie-adr42x", herken: /ADR42([0135])/i, soort: "subckt",
@@ -251,7 +308,7 @@ const CATALOGUS = [
  * Het ingebouwde model voor een onderdeel, of null. Weerstand, condensator, spoel en potmeter
  * doen niet mee: daar is de waarde een getal, geen typenaam.
  * @param {any} onderdeel
- * @returns {null | {id: string, soort: "subckt", naam: string, tekst: string, pinnen: {pin: string, re: RegExp, nodig?: boolean}[], uitleg: string}
+ * @returns {null | {id: string, soort: "subckt", naam: string, tekst: string, pinnen: {pin: string, re?: RegExp, nummer?: string, nodig?: boolean}[], uitleg: string}
  *   | {id: string, soort: "bronnen", uitgang: RegExp, uitleg: string}}
  */
 export function chipmodelVoor(onderdeel) {
@@ -272,7 +329,7 @@ export function chipmodelVoor(onderdeel) {
 /**
  * De pootjes van het onderdeel bij de pinnen van een model: pin → pootje (of undefined).
  * Elk pootje wordt hooguit één keer gebruikt, in de volgorde van de pinnen.
- * @param {{pin: string, re: RegExp}[]} pinnen
+ * @param {{pin: string, re?: RegExp, nummer?: string}[]} pinnen
  * @param {any[]} pootjes
  * @returns {Map<string, any>}
  */
@@ -280,8 +337,9 @@ export function pootjesBijPinnen(pinnen, pootjes) {
   const vrij = new Set(pootjes);
   /** @type {Map<string, any>} */
   const uit = new Map();
-  for (const { pin, re } of pinnen) {
-    const p = [...vrij].find((x) => re.test(kaleNaam(x.naam)));
+  for (const { pin, re, nummer } of pinnen) {
+    // Op nummer (1.37.0, de 4013: beide helften hebben dezelfde pinnamen) of op naam.
+    const p = [...vrij].find((x) => (nummer != null ? String(x.data?.nummer ?? "") === nummer : re.test(kaleNaam(x.naam))));
     if (p) {
       uit.set(pin, p);
       vrij.delete(p);

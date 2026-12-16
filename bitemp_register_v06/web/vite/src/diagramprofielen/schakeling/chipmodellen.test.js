@@ -190,7 +190,7 @@ test("decadeteller 4017 in de live motor: telt op de opgaande flank, reset naar 
 });
 
 test("pulsen in de chipmodellen gebeuren één keer: de periode is lang (1.36.1, bevinding SIMSCH)", () => {
-  for (const waarde of ["CD4017", "LM311", "74HC4051", "ADR421"]) {
+  for (const waarde of ["CD4017", "CD4013", "LM311", "74HC4051", "ADR421"]) {
     const tekst = chipmodelVoor({ elementType: "ic", data: { waarde } }).tekst;
     for (const m of tekst.matchAll(/PULSE\(([^)]*)\)/g)) {
       const per = Number(m[1].trim().split(/\s+/)[6]);
@@ -258,4 +258,51 @@ test("live: dezelfde trage oscillator loopt aan (1.36.1)", async () => {
   const sqk = live.verder(Math.round(0.9 * 48000))["v(sqk)"];
   const n = wisselingen(sqk.map((_, k) => k / 48000), sqk, 0.9);
   assert.ok(n >= 3, `${n} flanken in 0,9 s`);
+});
+
+test("flipflop 4013: herkend op typenaam; beide helften heten in KiCad hetzelfde, dus de pootjes gaan op nummer (1.37.0)", () => {
+  // KiCad 4xxx:4013: D, C, R, S, Q en ~{Q} in beide helften.
+  const E = model([
+    ["U1", "ic", "CD4013BE", {}, {
+      1: ["Q", "Q1"], 2: ["~{Q}", "QN1"], 3: ["C", "KLOK"], 4: ["R", "GND"], 5: ["D", "D1"], 6: ["S", "GND"],
+      13: ["Q", "Q2"], 12: ["~{Q}", "QN2"], 11: ["C", "KLOK"], 10: ["R", "GND"], 9: ["D", "QN2"], 8: ["S", "SET"],
+      14: ["VDD", "P5"], 7: ["VSS", "GND"],
+    }],
+  ], ["GND", "KLOK", "D1", "Q1", "QN1", "Q2", "QN2", "SET", "P5"]);
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.deepEqual(overgeslagen, []);
+  assert.match(tekst, /^XU1 KLOK D1 0 0 Q1 QN1 KLOK QN2 0 SET Q2 QN2 P5 0 CD4013$/m);
+  assert.match(tekst, /^\.subckt CD4013 clk1 d1 r1 s1 q1 qn1 clk2 d2 r2 s2 q2 qn2 vdd vss$/m);
+  assert.match(tekst, /^\.subckt DFF4013H clk d r s q qn vdd vss$/m);
+  assert.equal(tekst.match(/^\.subckt DFF4013H/gm).length, 1);
+});
+
+test("flipflop 4013 in ngspice en in de live motor: D op de flank, set en reset meteen, beide hoog = Q en Q̄ hoog (1.37.0)", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const net = ["ff", chipmodelVoor({ elementType: "ic", data: { waarde: "CD4013" } }).tekst, "Vdd vdd 0 DC 5",
+    "Vclk clk 0 PULSE(0 5 0.5m 10u 10u 0.5m 1m)", // opgaand op 0,5 + k ms
+    "Vd d 0 PWL(0 0 2.2m 0 2.21m 5 5.2m 5 5.21m 0)", // hoog van 2,2 tot 5,2 ms
+    "Vs s 0 PWL(0 0 7.2m 0 7.21m 5 7.8m 5 7.81m 0 10.2m 0 10.21m 5 10.5m 5 10.51m 0)", // set; op 10,2 ms samen met reset
+    "Vr r 0 PWL(0 0 9.2m 0 9.21m 5 10.8m 5 10.81m 0)", // reset 9,2–10,8 ms (de flank op 10,5 telt niet)
+    // Helft 2 deelt door twee: D aan Q̄.
+    "XU1 clk d r s q1 qn1 clk q2b 0 0 q2 q2b vdd 0 CD4013",
+    "Rl1 q1 0 10k", "Rl2 qn1 0 10k", "Rl3 q2 0 10k", "Rl4 q2b 0 10k", ".tran 2e-5 14m", ".end", ""].join("\n");
+  const meet = [1.4, 2.4, 3.4, 5.4, 6.4, 7.0, 7.5, 8.4, 9.5, 10.4, 11.4, 12.4, 13.4];
+  // Op 10,4 ms staan set en reset allebei hoog: Q en Q̄ zijn dan allebei hoog.
+  const verwacht = { q1: "0011001101000", qn1: "1100110011111", q2: "1011011010101" };
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(net);
+  const r = await sim.runSim();
+  const tijd = r.data.find((d) => d.name === "time").values;
+  const ng = (n) => { const v = r.data.find((d) => d.name.toLowerCase() === `v(${n})`).values; return meet.map((ms) => (v[tijd.findIndex((x) => x >= ms * 1e-3)] > 2.5 ? 1 : 0)).join(""); };
+  const live = maakLive(net, { knopen: Object.keys(verwacht), stap: 1 / 48000 });
+  const u = live.verder(Math.ceil(0.014 * 48000));
+  const lv = (n) => meet.map((ms) => (u[`v(${n})`][Math.round(ms * 1e-3 * 48000)] > 2.5 ? 1 : 0)).join("");
+  for (const n of Object.keys(verwacht)) {
+    assert.equal(ng(n), verwacht[n], `ngspice ${n}`);
+    assert.equal(lv(n), verwacht[n], `live ${n}`);
+  }
+  assert.equal(live.teller().nietGeconvergeerd, 0);
 });
