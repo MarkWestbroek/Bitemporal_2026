@@ -198,3 +198,22 @@ test("toets 4013: het diagram in de live motor geeft dezelfde uitgangen als het 
   assert.deepEqual(leidAf(net, { fs: FS, uitgangen: knopen, chips }).digitaal.map((d) => d.naam), ["X1.XU1", "X2.XU1"]);
   assert.equal(leidAf(net, { fs: FS, uitgangen: knopen }).digitaal.length, 0);
 });
+
+test("voorbeeld Deler met een 4013: de 4013 rekent uit zijn diagram in de basisbibliotheek en deelt door 2 en 4", async () => {
+  const { VOORBEELDEN, BASISBIBLIOTHEEK } = await import("./voorbeelden/schakelingen.js");
+  const { simulatieNetlijst } = await import("./simulatie/transient.js");
+  const v = VOORBEELDEN.find((x) => x.id === "deler-4013");
+  const n = simulatieNetlijst(v.elements, { duur: 2.5 });
+  assert.deepEqual(n.overgeslagen, []);
+  const gevraagd = [];
+  const { chips, meldingen } = digitaleChips(v.elements, n.tekst, (ref) => { gevraagd.push(ref); return ref.diagramId === "gedrag-4013" ? flipflop4013() : null; });
+  assert.deepEqual(meldingen, []);
+  assert.deepEqual(gevraagd, [{ projectId: BASISBIBLIOTHEEK, profielId: "statemachine05", diagramId: "gedrag-4013" }]);
+  const y = live(n.tekst, ["CLK", "Q1", "Q2"], chips, 2.5);
+  /** Opgaande flanken (met hysterese tussen 5 en 10 V). */
+  const flanken = (a) => { let k = 0, hoog = a[0] > 7.5; for (const x of a) { if (!hoog && x > 10) { k++; hoog = true; } else if (hoog && x < 5) hoog = false; } return k; };
+  const [c, q1, q2] = [flanken(y.CLK), flanken(y.Q1), flanken(y.Q2)];
+  assert.ok(c >= 4, `klok: ${c} flanken`);
+  assert.equal(q1, Math.ceil(c / 2));
+  assert.equal(q2, Math.ceil(q1 / 2));
+});

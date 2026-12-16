@@ -90,3 +90,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
 - **13-12-2026 — phaser met JFET's zonder tikken.** Met het eenmalige bijwerkscript bijgewerkt
   (C61 1µ op VG erbij, R62 47k → 220k): 6 gezet, 0 gewist. Het project telt nu 2829 elementen
   (sessie SIMSCH, op verzoek van Mark).
+- **16-12-2026 — deler met een 4013.** *Deler met een 4013* (`deler-4013`, onder *6 Digitale
+  schakelingen*) toegevoegd met `voorbeeld-naar-server.mjs`: de klok van de sequencer en een 4013
+  die door 2 en door 4 deelt, met twee leds. De 4013 heeft een eigen definitie die naar zijn
+  toestandsdiagram in de basisbibliotheek wijst (`gedrag-4013`); daarvoor gebruikt Schematics nu de
+  **basisbibliotheek als gebruikt project** (laatste stand). Het project telt nu 3932 elementen
+  (sessie M2-ELECTRONICA, op verzoek van Mark).

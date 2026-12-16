@@ -118,7 +118,9 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Op app staan de 4017 en de 4013 (uit KiCad `4xxx`) met hun toestandsdiagram in de
   **basisbibliotheek**, map Bibliotheek/Logica/4xxx (16-12, akkoord Mark): de definities wijzen naar
   `{profielId: "statemachine05", diagramId: "gedrag-4017" | "gedrag-4013"}`, de 4017 met
-  schmitt-trigger op `clk`.
+  schmitt-trigger op `clk`. Voorbeeld: *Deler met een 4013* (`deler-4013`, Digitale schakelingen):
+  de klok van de sequencer en een 4013 die door 2 en 4 deelt; zijn definitie wijst naar
+  `gedrag-4013` in de basisbibliotheek (`BASISBIBLIOTHEEK` in schakelingen.js).
   De LM311 heeft een **reactietijd** van 5 µs (1.35.2; trager dan echt, ~200 ns, maar niet ver
   onder de stap van de live motor), een zwakke vergrendeling tegen klapperen, en hij staat **de
   eerste 20 µs uit** (1.36.1): een oscillator met een integrator heeft zijn werkpunt precies op de

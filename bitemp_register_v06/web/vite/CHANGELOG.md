@@ -16,6 +16,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Projectboom: rechtsklikmenu op de kop *Mappen*** (17-12, Mark). In plaats van het menu van de browser:
   nieuwe map, nieuw diagram in de root, plakken, alle mappen openen of sluiten, en de assistent over het
   hele project.
+- **Voorbeeld: deler met een 4013** (16-12, Mark), onder *Digitale schakelingen*: een klok en een 4013
+  die door 2 en door 4 deelt, met twee leds. De 4013 rekent in de live motor uit zijn toestandsdiagram
+  in de basisbibliotheek.
 - **Schakeling 1.37.0: gedrag van een chip als toestandsdiagram, en de 4013** (16-12, opdracht Mark via
   SIMULATIE). Een onderdeeldefinitie kan naar een toestandsdiagram wijzen (*gedrag (toestandsdiagram)*,
   *schmitt-trigger op*); `digitaleChips` maakt er een chip van voor de live motor (aansluiten: SIMSCH).
