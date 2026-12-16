@@ -42,7 +42,7 @@ export function voedingsSpanning(naam) {
 export const MAX_STAP = 50e-6;
 
 export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand, begin } = {}) {
-  const uit = naarSpice(elements, { titel, onderdelen, stuur, stand });
+  const uit = binnenBereik(naarSpice(elements, { titel, onderdelen, stuur, stand }), elements, onderdelen);
   const dt = stap || duur / 600;
   const voedingen = uit.voedingen.map((v) => ({ ...v, volt: voeding[v.naam] ?? voedingsSpanning(v.naam) }));
   const zichtbaar = uit.apparaten.filter((a) => a.soort === "led").map((a) => {
@@ -74,6 +74,29 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     knoopVan: uit.knoopVan,
     overgeslagen: uit.overgeslagen,
     kaart: uit.kaart,
+  };
+}
+
+/**
+ * Alleen de knopen en voedingen van dit schema. In een project met meer schema's kent `naarSpice` de
+ * knopen van allemaal; het scherm vroeg de live motor dan om een knoop die niet in de netlijst staat
+ * ("de uitgang IABC is geen knoop"), en toonde de spanningen van andermans voedingen (16-12).
+ * Een knoop hoort erbij als er een pootje van een van de `onderdelen` aan zit.
+ * @template {{knoopVan: Record<string, string>, voedingen: {naam: string, knoop: string}[]}} T
+ * @param {T} uit
+ * @param {Record<string, any>} elements
+ * @param {Iterable<string>} [onderdelen] de ids op het schema; zonder: alles
+ * @returns {T}
+ */
+function binnenBereik(uit, elements, onderdelen) {
+  if (!onderdelen) return uit;
+  const gekozen = new Set(onderdelen);
+  const eigen = (id) => elements[id]?.elementType !== "pootje" || gekozen.has(elements[id].data?.randVan);
+  const knopen = new Set(Object.entries(uit.knoopVan).filter(([id]) => elements[id]?.elementType === "pootje" && eigen(id)).map(([, k]) => k));
+  return {
+    ...uit,
+    knoopVan: Object.fromEntries(Object.entries(uit.knoopVan).filter(([id, k]) => eigen(id) && knopen.has(k))),
+    voedingen: uit.voedingen.filter((v) => knopen.has(v.knoop)),
   };
 }
 

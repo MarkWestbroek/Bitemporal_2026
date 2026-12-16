@@ -44,6 +44,8 @@ export function bouwProject() {
     for (const e of Object.values(v.elements)) {
       const data = { ...(e.data || {}) };
       if (data.randVan) data.randVan = h(data.randVan);
+      // De chip verwijst naar zijn definitie (het simulatiemodel); zonder deze regel viel hij uit de simulatie (16-12).
+      if (data.definitie) data.definitie = h(data.definitie);
       if (data.gedragDiagramId) data.gedragDiagramId = h(data.gedragDiagramId);
       // De beschrijving van de schakeling op haar notitie-loze diagram: als beschrijving van de map kan niet; zie README.
       elements[h(e.id)] = { ...e, id: h(e.id), ...(e.source ? { source: h(e.source), target: h(e.target) } : {}), data };

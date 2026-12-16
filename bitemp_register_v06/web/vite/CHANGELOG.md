@@ -36,6 +36,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gestructureerd. Samenvoegen kan de MCP bewust niet: dat doet een modelleur in de Studio. De
   stempel van de wijzigingen noemt het werktuig (`via`, bv. "Claude Code (MCP)").
 ### Hersteld
+- **Live simuleren in een project met meer schema's** (16-12): het scherm vroeg de motor ook om knopen
+  uit de andere schema's en stopte dan met "de uitgang … is geen knoop van de schakeling". Een schema
+  gebruikt en toont nu alleen zijn eigen knopen en voedingen.
+- **Voorbeeldproject Schematics: chips houden hun simulatiemodel** (16-12, `docs/schematics/bouw.mjs`):
+  de verwijzing naar de definitie werd niet mee omgezet, waardoor OTA's en JFET's uit de simulatie vielen.
 - **Schakeling 1.36.2: een PNP zonder bibliotheek wordt geen NPN meer** (14-12, bevinding SIMSCH).
   Een BC557 met alleen een waarde kwam als `QNPN` in de netlijst. De vertaler herkent een PNP nu
   aan de symboolvariant `pnp`, aan de KiCad-naam (Q_PNP_…) of aan een bekend typenummer (BC556–560,
