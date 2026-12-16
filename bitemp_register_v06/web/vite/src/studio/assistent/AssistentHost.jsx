@@ -14,7 +14,8 @@
  * moet naar Leen boek"). Logica: assistentKern.js (regelset) en wijziging.js (toepasser),
  * dezelfde als de MCP (tools/omnium-mcp).
  *
- * menuBus: "assistent:open" {soort: "model", mapId, mapNaam, focus?: {profielId, elementId}}
+ * menuBus: "assistent:open" {soort: "model", mapId, mapNaam, focus?: {profielId, elementId}, heelProject?}
+ *   (heelProject: het hele project als context; nieuwe dingen komen in de hoofdmap, 17-12)
  *        | {soort: "velden", profielId, elementId}
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -248,7 +249,7 @@ export default function AssistentHost() {
       // Talen: gekozen + wat de opdracht noemt + wat al in de map staat (zodat de AI ernaar kan verwijzen).
       const alle = alleTalen.map((p) => samenvattingVan(p.id)).filter(Boolean);
       const standAlle = await leesStand(alleTalen.map((p) => p.id));
-      const bestaand = bestaandInMap(standAlle, verzoek.mapId || null);
+      const bestaand = bestaandInMap(standAlle, verzoek.mapId || null, undefined, { heelProject: !!verzoek.heelProject });
       const ids = [...new Set([...talenIds, ...genoemdeTalen(tekst, alle), ...bestaand.map((b) => b.profielId), ...(verzoek.diagram ? [verzoek.diagram.profielId] : [])])];
       const talen = ids.map(samenvattingVan).filter(Boolean);
       const ms = standAlle.mappen || {};
@@ -341,7 +342,7 @@ export default function AssistentHost() {
 
   const nieuwGesprek = () => { setGesprek([]); setLog([]); setVoorstel(null); setToegepast(false); setFout(""); };
   const sluit = () => !bezig && setVerzoek(null);
-  const titel = verzoek.soort === "velden" && element ? ` — ${element.naam || element.id}` : verzoek.mapNaam ? ` — ${verzoek.mapId?.startsWith?.("el::") ? "onder" : "map"} ${verzoek.mapNaam}` : verzoek.diagram ? " — open diagram" : "";
+  const titel = verzoek.soort === "velden" && element ? ` — ${element.naam || element.id}` : verzoek.heelProject ? " — hele project" : verzoek.mapNaam ? ` — ${verzoek.mapId?.startsWith?.("el::") ? "onder" : "map"} ${verzoek.mapNaam}` : verzoek.diagram ? " — open diagram" : "";
   const nietGekozen = alleTalen.filter((p) => !talenIds.includes(p.id));
   return (
     <div className="mld-dialoog-achter" onMouseDown={sluit}>

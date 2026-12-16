@@ -1367,6 +1367,14 @@ UML-activiteit (zelfde IDE), zoals gewenst.
 > Elke map krijgt daarbij een eigen stand; de standaard per diepte geldt alleen voor mappen die
 > nog nooit open of dicht zijn gezet.
 >
+> **Rechtsklik op de kop "Mappen" (2026-12-17, Mark).** Daar kwam het menu van de browser; nu een
+> eigen menu met wat voor het hele project zin heeft: *Nieuwe map*, *Nieuw diagram (in de root)*,
+> *Plak diagram* (als er een gekopieerd is), *Alles openen* en *Alles sluiten* (alle mappen,
+> `zetAlleMappenOpen`) en *✨ Vraag de assistent (hele project)…*. Die laatste geeft de assistent
+> het hele project als context (`bestaandInMap(…, {heelProject: true})`: de hoofdmap met alle
+> mappen eronder); nieuwe dingen komen in de hoofdmap of, via het plan, in een map naar keuze.
+> Bij een groot project wordt die context groot; kies dan liever een map.
+>
 > **Metamodel v2026 in het profiel (2026-10-09).** Het canonieke profiel heeft een
 > abstracte wortel `representatie` (niet instantieerbaar, geen knop) met wat
 > entiteit, gegevenselement en relatie delen: beschrijving, meervoud, tijdlijn
