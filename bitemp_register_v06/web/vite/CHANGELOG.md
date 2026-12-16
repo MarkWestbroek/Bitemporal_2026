@@ -11,7 +11,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Een toestandsdiagram uitvoeren** (16-12, `simulatie/toestandsmachine.js`; nog zonder scherm): geef een
   gebeurtenis of veranderde signalen aan een state machine en je krijgt de nieuwe toestand en de acties.
   Een flank is `when(clk)`. Bedoeld voor digitale onderdelen in de schakelingsimulatie: de teller 4017 als
-  toestandsdiagram loopt monster voor monster gelijk met de live motor. Die gebruikt het diagram nog niet.
+  toestandsdiagram loopt monster voor monster gelijk met de live motor. Voor de live motor zet
+  `simulatie/toestandsmachineNaarJs.js` een diagram vooraf om naar JavaScript zonder allocatie (zo'n 5 ns
+  per monster voor de 4017). De Studio koppelt nog geen diagram aan een chip.
 - **Diepe link naar een modelonderdeel** (15-12, dienstenmodule inrichten, punt 2):
   `/studio?project=<id>&diagram=<id>&element=<id>&map=<id>`. De Studio haalt het project van de
   server op (als een ander project open staat; eigen wijzigingen gaan eerst naar de server), opent

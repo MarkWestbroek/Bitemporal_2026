@@ -3,24 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leesToestandsmachine, begin, stap, actieveNamen } from "./toestandsmachine.js";
 import { Onleesbaar } from "./beslistabel.js";
+import { model, teller4017, Q10 } from "./fixtures/toestandsdiagrammen.js";
 import { chipmodelVoor } from "../diagramprofielen/schakeling/chipmodellen.js";
 import { leidAf, maakKern } from "../diagramprofielen/schakeling/simulatie/toestandsmodel/index.js";
 
-/**
- * Een diagram uit korte notatie.
- * knopen: {id: [type, {in?, doe?: string[], ...data}]}; transities: [[van, naar, trigger, guard, effect]]
- */
-function model(knopen, transities) {
-  const elements = {};
-  for (const [id, [elementType, { in: ouder, doe = [], ...data } = {}]] of Object.entries(knopen)) {
-    elements[id] = { id, naam: id, elementType, data, compartimenten: [{ compartmentType: "activiteiten", velden: doe.map((naam) => ({ naam, fieldType: "activiteit" })) }] };
-    if (ouder) elements[`bevat_${id}`] = { id: `bevat_${id}`, elementType: "bevat", source: ouder, target: id, data: {} };
-  }
-  transities.forEach(([source, target, trigger = "", guard = "", effect = ""], i) => {
-    elements[`t${i}`] = { id: `t${i}`, elementType: "transitie", source, target, data: { trigger, guard, effect } };
-  });
-  return { model: { elements, diagrams: { d: { id: "d", naam: "Proef", nodes: Object.keys(knopen).map((elementId) => ({ elementId })) } } } };
-}
 const lees = (...a) => {
   const { machine, meldingen } = leesToestandsmachine(model(...a));
   assert.deepEqual(meldingen, []);
@@ -143,41 +129,26 @@ test("wat niet kan: een melding bij het lezen, of een fout in plaats van eindelo
 
 // ── de teller 4017 ──────────────────────────────────────────────────────────
 
-const Q10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-/**
- * De 4017 als toestandsdiagram: tien toestanden in een ring, in een samengestelde toestand waar de
- * reset aan hangt. De klok telt als CKEN laag is; `when` over beide samen telt ook als CKEN zakt
- * terwijl de klok hoog is, zoals de chip.
- */
-const teller4017 = () => lees({
-  b: ["begin"], Telt: ["composiet"], b2: ["begin", { in: "Telt" }],
-  ...Object.fromEntries(Q10.map((n) => [`Q${n}`, ["toestand", { in: "Telt", doe: [`entry / q${n} = true`, `exit / q${n} = false`] }]])),
-}, [
-  ["b", "Telt", "", "", Q10.map((n) => `q${n} = false`).join("; ")],
-  ["b2", "Q0"],
-  ...Q10.map((n) => [`Q${n}`, `Q${(n + 1) % 10}`, "when(clk && !cken)", "!rst"]),
-  ["Telt", "Q0", "when(rst)"],
-]);
-
 test("4017 als toestandsdiagram: monster voor monster gelijk aan de live motor, met reset en CKEN", () => {
   const fs = 48000;
   const uit = Q10.map((n) => `q${n}`);
   const netlijst = ["teller", chipmodelVoor({ elementType: "ic", data: { waarde: "CD4017" } }).tekst, "Vdd vdd 0 DC 5",
     "Vclk clk 0 PULSE(0 5 0.5m 10u 10u 0.5m 1m)", "Vrst rst 0 PULSE(0 5 14.2m 10u 10u 0.6m 100)", "Vinh cken 0 PULSE(0 5 17.2m 10u 10u 3m 100)",
     `XU1 clk cken rst ${uit.join(" ")} co vdd 0 CNT4017`, ...uit.map((q) => `R${q} ${q} 0 10k`), "Rco co 0 10k", ".end", ""].join("\n");
-  const kern = maakKern(leidAf(netlijst, { fs, uitgangen: ["clk", "cken", "rst", ...uit] }));
+  const kern = maakKern(leidAf(netlijst, { fs, uitgangen: ["clk", "cken", "rst", ...uit, "co"] }));
   kern.werkpunt();
   const N = Math.round(0.024 * fs);
-  const rijen = Array.from({ length: 13 }, () => new Float64Array(N));
+  const rijen = Array.from({ length: 14 }, () => new Float64Array(N));
   kern.blok(N, rijen);
 
-  const m = teller4017();
+  const m = leesToestandsmachine(teller4017()).machine;
   const pinnen = (s) => ({ clk: rijen[0][s] > 2.5, cken: rijen[1][s] > 2.5, rst: rijen[2][s] > 2.5 });
   let { toestand } = begin(m, { signalen: pinnen(0) });
   let overgangen = 0;
   for (let s = 1; s < N; s++) {
     // De motor zet de uitgangen één monster na de flank: vergelijk met de stand van vóór deze stap.
     for (const n of Q10) assert.equal(rijen[3 + n][s] > 2.5, toestand.variabelen[`q${n}`], `q${n} op monster ${s}`);
+    assert.equal(rijen[13][s] > 2.5, toestand.variabelen.co, `co op monster ${s}`);
     const r = stap(m, toestand, { signalen: pinnen(s) });
     toestand = r.toestand;
     overgangen += r.overgangen.length;
