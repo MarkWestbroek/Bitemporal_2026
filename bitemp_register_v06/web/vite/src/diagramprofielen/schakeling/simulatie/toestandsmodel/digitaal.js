@@ -1,0 +1,130 @@
+// @ts-check
+/**
+ * Digitale chips die de kern als gebeurtenis rekent in plaats van uit hun gedragsmodel (plan
+ * 2026-12-14 Digitale onderdelen). Het gedragsmodel blijft het contract: een chip wordt herkend aan
+ * de naam van zijn `.subckt`, en dat subcircuit moet in de netlijst staan (ngspice rekent het).
+ *
+ * Wie doet wat: de kern doet de elektrische kant (spanning naar 0 of 1, de schmitt-trigger, VDD en
+ * VSS, de uitgangen achter 500 Ω), de chip alleen de logica. Een chip is een `Chip` (hieronder): zijn
+ * pinnen en de tekst van een object met twee functies, want de kern is zelf ook gegenereerde tekst
+ * (voor een AudioWorklet):
+ *
+ *   { begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }
+ *
+ *     s    de toestand van deze ene chip: een Float64Array van `lengte` getallen, zelf in te delen
+ *     inp  de logische ingangen (0 of 1), in de volgorde van `lees`; alleen lezen
+ *     uit  de logische uitgangen (0 of 1), in de volgorde van `uit`; beide functies vullen ze allemaal
+ *
+ *  - `begin` zet de beginstand. De kern roept hem aan bij het maken (alle ingangen 0) en nog eens op
+ *    het eerste monster, met de echte ingangen: een klok die hoog begint is geen flank. Vooraf staan
+ *    s en uit op nul. Na `neemOver` of `zetToestand` komt er geen `begin`: s, inp en uit staan terug.
+ *  - `stap` komt na elk monster van de kern (bij overbemonsteren 4× zo vaak). Wat hij in `uit` zet,
+ *    geldt vanaf het volgende monster. Een flank herkent hij zelf, met de vorige waarde in `s`.
+ *  - Geen geheugen aanvragen (geen objecten, rijen of teksten): dit loopt in de audiolus. De functies
+ *    kennen alleen hun argumenten en `Math`; hulpfuncties staan in hetzelfde object (`this.…`).
+ *
+ * De tekst wordt code in de kern. Geef dus alleen functies uit deze code of uit een vertaler die ze
+ * zelf opbouwt (een toestandsdiagram), nooit tekst die rechtstreeks uit een project of netlijst komt.
+ */
+
+/**
+ * @typedef {object} Chip
+ * @property {string} [soort]  hoe de chip heet (in de tussenvorm); standaard de naam van het subcircuit
+ * @property {string[]} lees  de pinnen die de chip leest, zoals ze in het subcircuit heten
+ * @property {string[]} [schmitt]  welke daarvan een schmitt-trigger hebben (0,4 en 0,6 × VDD; anders 0,5 × VDD)
+ * @property {string[]} uit  de uitgangen, zoals ze in het subcircuit heten
+ * @property {number} lengte  hoeveel getallen de toestand telt
+ * @property {string} js  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
+ */
+
+/** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
+export const CHIPS = {
+  // Decadeteller: telt op een opgaande flank van (CLK en niet CKEN); RESET hoog houdt hem op 0.
+  // s[0]: de stand (0..9), s[1]: (CLK en niet CKEN) van het vorige monster.
+  CNT4017: {
+    soort: "4017",
+    lees: ["clk", "cken", "rst"],
+    schmitt: ["clk"],
+    uit: ["q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "co"],
+    lengte: 2,
+    js: `{
+  begin(s, inp, uit) { s[1] = inp[0] && !inp[1] ? 1 : 0; this.zet(s, uit); },
+  stap(s, inp, uit) {
+    const k = inp[0] && !inp[1] ? 1 : 0;
+    if (inp[2]) s[0] = 0; else if (k && !s[1]) s[0] = s[0] === 9 ? 0 : s[0] + 1;
+    s[1] = k; this.zet(s, uit);
+  },
+  zet(s, uit) { for (let q = 0; q < 10; ++q) uit[q] = s[0] === q ? 1 : 0; uit[10] = s[0] < 5 ? 1 : 0; },
+}`,
+  },
+};
+
+/**
+ * Controleert een chip; gooit met wat er niet klopt.
+ * @param {string} subckt
+ * @param {Chip} chip
+ * @returns {Chip}
+ */
+export function keurChip(subckt, chip) {
+  const fout = (/** @type {string} */ wat) => { throw new Error(`digitale chip ${subckt}: ${wat}`); };
+  for (const lijst of /** @type {const} */ (["lees", "uit"])) {
+    if (!Array.isArray(chip[lijst]) || !chip[lijst].length) fout(`geen pinnen in ${lijst}`);
+  }
+  const pinnen = [...chip.lees, ...chip.uit];
+  if (new Set(pinnen).size !== pinnen.length) fout("een pin staat er twee keer in");
+  for (const p of chip.schmitt || []) if (!chip.lees.includes(p)) fout(`schmitt-trigger op ${p}, maar die pin leest de chip niet`);
+  if (!Number.isInteger(chip.lengte) || chip.lengte < 0) fout("lengte (van de toestand) is geen geheel getal");
+  for (const f of ["begin", "stap"]) if (!new RegExp(`\\b${f}\\s*\\(s, inp, uit\\)`).test(chip.js)) fout(`${f}(s, inp, uit) ontbreekt in js`);
+  return chip;
+}
+
+/**
+ * De code voor de chips in een kern: per chip zijn rijen en wat er na elk monster gebeurt.
+ * @param {any[]} DIG `digitaal` uit de tussenvorm
+ * @returns {string[]} regels met digitaalLees(), digitaalZet(), digToestand() en digZet(t)
+ */
+export function schrijfChips(DIG) {
+  if (!DIG.length) return [`function digitaalLees() {}`, `function digitaalZet() {}`];
+  const yv = (/** @type {number} */ j) => (j < 0 ? "0" : `y[${j}]`);
+  // Twee chips van dezelfde soort delen hun functies.
+  /** @type {Map<string, number>} */
+  const functies = new Map();
+  const nrVan = DIG.map(({ chip }) => {
+    if (!functies.has(chip.js)) functies.set(chip.js, functies.size);
+    return functies.get(chip.js);
+  });
+  const uniek = [...functies.values()].map((f) => DIG[nrVan.indexOf(f)].chip);
+  return [
+    `// Digitale chips (digitaal.js): per chip de toestand digS, de logische ingangen digI en de uitgangen digU.`,
+    ...uniek.map((chip, f) => `const chip${f} = ${chip.js};`),
+    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new Uint8Array(${d.chip.lees.length}), digU${c} = new Uint8Array(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
+    `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))}, digRijen = [${DIG.map((_, c) => `[digS${c}, digI${c}, digU${c}]`).join(", ")}];`,
+    `// Het eerste monster van een chip: hij neemt zijn ingangen over zonder dat iets een flank is.`,
+    `const digStart = new Uint8Array(${DIG.length}).fill(1);`,
+    `/** Na een monster: de chips lezen hun pootjes en rekenen hun logica. */`,
+    `function digitaalLees() {`,
+    ...DIG.flatMap((d, c) => {
+      const { lees, schmitt = [] } = d.chip;
+      const boven = (/** @type {string} */ p, /** @type {number} */ deel) => `${yv(d.lees[p])} - vs > ${deel} * vd`;
+      return [
+        `  { const vs = ${yv(d.lees.vss)}, vd = ${yv(d.lees.vdd)} - vs;`,
+        `    if (digStart[${c}]) {`,
+        `      digStart[${c}] = 0; ${lees.map((p, k) => `digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`).join(" ")}`,
+        `      digS${c}.fill(0); digU${c}.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`,
+        `    } else {`,
+        // Schmitt-trigger: hoog boven 0,6·VDD, laag onder 0,4·VDD, daartussen zoals hij stond.
+        ...lees.map((p, k) => (schmitt.includes(p)
+          ? `      if (digI${c}[${k}]) { if (${yv(d.lees[p])} - vs < 0.4 * vd) digI${c}[${k}] = 0; } else if (${boven(p, 0.6)}) digI${c}[${k}] = 1;`
+          : `      digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`)),
+        `      chip${nrVan[c]}.stap(digS${c}, digI${c}, digU${c});`,
+        `    } }`,
+      ];
+    }),
+    `}`,
+    `/** De uitgangen van de chips als bronnen (na bronnen(), die ze anders op 0 zet). */`,
+    `function digitaalZet() { ${DIG.flatMap((d, c) => d.chip.uit.map((p, k) => `u[${d.zet[p]}] = digU${c}[${k}];`)).join(" ")} }`,
+    `/** De stand van de chips op naam (toestand, ingangen, uitgangen achter elkaar): over een wissel of een nieuwe kern heen telt een chip door. */`,
+    `function digToestand() { const t = {}; digNamen.forEach((naam, c) => { t[naam] = digRijen[c].flatMap((r) => Array.from(r)); }); return t; }`,
+    `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam], r = digRijen[c]; if (!s || s.length !== r[0].length + r[1].length + r[2].length) return; let p = 0; for (const x of r) { for (let k = 0; k < x.length; ++k) x[k] = s[p++]; } digStart[c] = 0; }); }`,
+  ];
+}
