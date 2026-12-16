@@ -41,6 +41,8 @@ import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
 import { BewaarRun } from "./simulatieSchakelingBewaren.jsx";
+import { chipsVanRun } from "./simulatieChips.js";
+import { standVan } from "../projectContext.js";
 
 const PROFIEL = "schakeling05";
 
@@ -154,6 +156,9 @@ export const useSchakelingRun = create(() => ({
   voedingen: [],
   /** @type {{naam: string, reden: string}[]} */
   overgeslagen: [],
+  /** Live: de digitale chips die uit hun toestandsdiagram rekenen (subcircuit → naam), en wat niet lukte. */
+  /** @type {{uitDiagram: Record<string, string>, meldingen: {subckt: string, onderdeel: string, reden: string}[]}} */
+  chips: { uitDiagram: {}, meldingen: [] },
   /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
   bedienbaar: [],
@@ -335,8 +340,11 @@ export async function ijkOscillator() {
   const voor = (cv) => (/^\.save/m.test(kaal) ? kaal.replace(/^\.save/m, `${bronnen(cv)}\n.save`) : kaal.replace(/\.end\n?$/, `${bronnen(cv)}\n.end\n`));
   zet({ ijkt: 0, ijkFout: "" });
   try {
+    // Dezelfde digitale chips als de run: anders ijk je iets anders dan je hoort.
+    const { chips } = await chipsVoor(staat.elements, n.tekst);
     const metingen = await ijk(voor, knoop, {
       cv: IJK_CV,
+      chips,
       overbemonster: s.overbemonster,
       // Tussen twee metingen even het scherm laten bijwerken.
       opVoortgang: (deel) => new Promise((klaar) => { zet({ ijkt: deel }); setTimeout(klaar, 0); }),
@@ -376,11 +384,16 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, chips: { uitDiagram: {}, meldingen: [] }, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   sluitLive();
-  if (useSchakelingRun.getState().motor === "live") return startLive(n, begin, volgnr);
+  if (useSchakelingRun.getState().motor === "live") {
+    const digitaal = await chipsVoor(staat.elements, n.tekst);
+    if (volgnr !== laatsteRun) return; // intussen is er opnieuw gestart
+    zet({ chips: { uitDiagram: Object.fromEntries(Object.entries(digitaal.chips).map(([k, c]) => [k, c.soort])), meldingen: digitaal.meldingen } });
+    return startLive(n, begin, volgnr, digitaal.chips);
+  }
   zet({ live: null });
   try {
     // De motor (20 MB) komt pas hier binnen.
@@ -395,6 +408,10 @@ export async function simuleer() {
   }
 }
 let laatsteRun = 0;
+
+/** De digitale chips uit hun toestandsdiagram, ook uit een gebruikt project (simulatieChips.js). */
+const chipsVoor = (elements, netlijst) =>
+  chipsVanRun(elements, netlijst, { standVan, laadVolledig: async (id) => (await import("../gebruikt/gebruiktActies.js")).haalGebruiktVolledig(id) });
 
 /** De live motor van de lopende run (null bij ngspice). */
 /** @type {any} */
@@ -416,10 +433,10 @@ const liveUitgangen = (n) => ({
  * erop) en loopt daarna met de klok mee (`liveVerder`). Valt het schema buiten de woordenschat
  * van het toestandsmodel, dan staat dat er als fout, met het onderdeel en de reden.
  */
-async function startLive(n, begin, volgnr) {
+async function startLive(n, begin, volgnr, chips) {
   try {
     const wens = useSchakelingRun.getState();
-    const pagina = maakLive(n.tekst, liveUitgangen(n));
+    const pagina = maakLive(n.tekst, { ...liveUitgangen(n), chips });
     const eerste = pagina.verder(1);
     // Twee punten (0 en één stap): het eerste monster staat er ook op t = 0.
     const uitkomst = { tijd: [0, pagina.stap], vectoren: Object.fromEntries(Object.entries(eerste).map(([naam, w]) => [naam, [w[0], w[0]]])) };
@@ -429,6 +446,7 @@ async function startLive(n, begin, volgnr) {
       // Met geluid rekent de kern in een AudioWorklet verder, vanaf de toestand van dit eerste punt.
       motor = await maakLiveGeluid(n.tekst, {
         ...liveUitgangen(n),
+        chips,
         toestand: pagina.toestand(),
         luister: luisterNaam(wens),
         volume: wens.volume,
@@ -1290,7 +1308,7 @@ function GeluidBlok() {
 export function Sidebar() {
   const { elements, diagrams } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
-  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, bedienbaar: s.bedienbaar })));
+  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, chips: s.chips, bedienbaar: s.bedienbaar })));
   // De schema's: diagrammen van het profiel; die met een led eerst (daar is iets te zien).
   const keuzes = useMemo(() => {
     const metLed = (d) => (d.nodes || []).some((n) => elements[n.elementId]?.elementType === "led");
@@ -1314,7 +1332,7 @@ export function Sidebar() {
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, chips: { uitDiagram: {}, meldingen: [] }, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", speelt: false, t: 0 })}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -1375,6 +1393,22 @@ export function Sidebar() {
           ) : (
             <p style={{ ...zacht, margin: 0 }}>Geen voedingsnet gevonden: er staat nergens spanning op.</p>
           )}
+        </div>
+      )}
+      {(Object.keys(run.chips.uitDiagram).length > 0 || run.chips.meldingen.length > 0) && (
+        <div data-testid="simulatie-chips">
+          <p style={kop}>Digitale chips</p>
+          {Object.entries(run.chips.uitDiagram).map(([subckt, soort]) => (
+            <p key={subckt} style={{ ...zacht, margin: 0 }}>
+              {String(soort).replace(/ \(toestandsdiagram\)$/, "")}: rekent uit het toestandsdiagram
+            </p>
+          ))}
+          {run.chips.meldingen.map((m, i) => (
+            <p key={i} style={{ ...zacht, margin: 0, color: "#f59e0b" }}>
+              {m.onderdeel}: {m.reden}
+              {run.chips.uitDiagram[m.subckt] ? "" : ". Rekent uit het gedragsmodel."}
+            </p>
+          ))}
         </div>
       )}
       {run.overgeslagen.length > 0 && (

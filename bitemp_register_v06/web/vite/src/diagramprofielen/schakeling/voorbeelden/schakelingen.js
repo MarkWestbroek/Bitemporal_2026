@@ -12,7 +12,7 @@ import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
-export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers"];
+export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer"];
 
 /** @type {Parameters<typeof bouwSchakeling>[0][]} */
 const SPECS = [
@@ -516,7 +516,7 @@ function bouwVcfStem() {
   const spec = {
     id,
     naam: "Spanningsgestuurd filter met de SSI2140",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Vier polen laagdoorlaat (24 dB per octaaf) met resonantie, zoals stem 1 van de VCF8-kern van MusicBrain (datasheet fig. 3, zonder de polenmenging). P1 zet de afsnijfrequentie, P2 de resonantie; voorbij ongeveer driekwart van P2 oscilleert het filter zelf. Zet een toon op AIN en luister naar OUT4. Het model van de SSI2140 is uit de datasheet geschreven, niet van de fabrikant.",
     onderdelen: [
@@ -718,7 +718,7 @@ function bouwMs20() {
   const v = bouwSchakeling({
     id,
     naam: "Filter van de MS-20",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Het laagdoorlaatfilter van de Korg MS-20 (tweede versie, met OTA's): twee OTA-trappen met elk een buffer, en een resonantieversterker met diodes die de resonantie begrenzen. P1 zet de afsnijfrequentie (via de stroom in IABC), P2 de resonantie; ver open schreeuwt hij. Zet een toon op IN en luister naar UIT. De OTA is een eenvoudig model, de opamps zijn ideaal.",
     onderdelen: [
@@ -853,7 +853,7 @@ function bouwOscillator() {
   return bouwSchakeling({
     id: "oscillator",
     naam: "Oscillator met driehoek en blok",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving: "Een integrator en een comparator (LM311) die elkaar aansturen: een driehoek op DRIEHOEK en een blok op BLOK. P1 zet de toonhoogte, van ongeveer 95 Hz tot 1 kHz. Luister naar DRIEHOEK of BLOK.",
     onderdelen: [
       ["R1", "weerstand", "22k", 12, 14],
@@ -896,7 +896,7 @@ function bouwVca() {
   const v = bouwSchakeling({
     id: "vca",
     naam: "VCA met een omhullende",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Een spanningsgestuurde versterker met een OTA (zoals de LM13700). Zet een toon op IN en luister naar UIT: zolang niemand drukt is het stil. S1 opent de VCA (de toon zwelt aan), en na loslaten sterft hij uit; P1 zet hoe lang. De OTA is een eenvoudig model.",
     onderdelen: [
@@ -1058,7 +1058,7 @@ function bouwPhaser() {
   const v = bouwSchakeling({
     id: "phaser",
     naam: "Phaser met OTA's",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Vier allpass-trappen met OTA's (zoals de LM13700) en een langzame oscillator die ze laat zwaaien; gemengd met het droge signaal geeft dat twee dalen die heen en weer schuiven. P1 zet de snelheid, P2 het midden. Zet een toon op IN (een zaagtand werkt goed) en luister naar UIT. De OTA is een eenvoudig model; een phaser met JFET's kan de live motor nog niet rekenen.",
     onderdelen,
@@ -1298,7 +1298,7 @@ function bouwEnvelop() {
   return bouwSchakeling({
     id: "envelop",
     naam: "Envelop (ADSR)",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Een ADSR-envelop van losse onderdelen: een LM311 als grendel voor de aanval, een condensator die oplaadt en weer leegloopt, twee transistors voor de release. GATE is de poort (0 of 15 V), ENV de omhullende (0 tot 10 V). P1 = attack, P2 = decay, P3 = sustain, P4 = release. Speel met de toets of een midi-keyboard en kijk naar ENV.",
     onderdelen,
@@ -1593,7 +1593,7 @@ function bouwStem() {
   const v = bouwSchakeling({
     id: "stem",
     naam: "Stem: VCO, filter, VCA en envelop",
-    rubriek: "Opampschakelingen",
+    rubriek: "Synthesizer",
     beschrijving:
       "Een complete stem om te bespelen: CV zet de toonhoogte (1 V per octaaf, 0 V is ongeveer C4), GATE start de envelop. Speel met de toets of een midi-keyboard en luister naar UIT. P1–P4 = attack, decay, sustain, release; P7 = filter, P8 = resonantie; P6 = stemming, P5 = schaal (V/oct).",
     onderdelen,

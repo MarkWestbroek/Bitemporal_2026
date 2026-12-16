@@ -929,3 +929,45 @@ test("modulatie: het mod wheel zet MOD en de diepte van de digitale LFO; de DAC 
   // De run loopt door.
   await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz");
 });
+
+test("digitale chip: de sequencer rekent live uit het toestandsdiagram van de 4017, en zegt het als dat niet kan", async ({ page }) => {
+  test.setTimeout(180_000);
+  const DIAGRAMMEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/toestandsdiagrammen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, DIAGRAMMEN]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => ["schakeling05", "statemachine05"].every((p) => window.__e2eModules[pad].getProfieltype(p)), REGISTER, { timeout: 30_000 });
+  const laad = (diagramId) =>
+    page.evaluate(
+      ({ VOORBEELDEN, REGISTER, DIAGRAMMEN, diagramId }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "sequencer");
+        const elements = structuredClone(v.elements);
+        elements.def4017 = { id: "def4017", naam: "CD4017", elementType: "onderdeeldefinitie", compartimenten: [], data: { toestandsdiagram: { profielId: "statemachine05", diagramId }, schmitt: "clk" } };
+        Object.values(elements).find((e) => e.data?.waarde === "CD4017").data.definitie = "def4017";
+        m[REGISTER].getProfieltype("statemachine05").useStore.getState().laadModel({ diagramTypeId: "statemachine", ...m[DIAGRAMMEN].teller4017() });
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      },
+      { VOORBEELDEN, REGISTER, DIAGRAMMEN, diagramId }
+    );
+  await laad("gedrag-4017");
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  // Met geluid: de kern gaat als tekst naar de worklet, met de vertaalde chip erin.
+  await page.getByTestId("simulatie-geluid-aan").check();
+  const status = page.getByTestId("simulatie-schakeling-status");
+  const chips = page.getByTestId("simulatie-chips");
+  await expect(chips).toHaveCount(0);
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
+  await expect(chips).toContainText("CD4017: rekent uit het toestandsdiagram");
+  // De klok loopt door: de worklet rekent met de chip.
+  await expect.poll(async () => Number((await page.getByTestId("simulatie-schakeling-klok").textContent()).split("/")[0]), { timeout: 20_000 }).toBeGreaterThan(0.5);
+  // Een verwijzing naar een diagram dat er niet is: de reden staat er, en de simulatie speelt.
+  await laad("bestaat-niet");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(chips).toContainText("U1: het toestandsdiagram bestaat-niet is niet gevonden");
+  await expect(chips).toContainText("Rekent uit het gedragsmodel");
+  await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
+});

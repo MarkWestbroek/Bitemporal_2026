@@ -21,14 +21,16 @@ export const LIVE_FS = 48000;
  * Het raster van het scherm wordt een geheel aantal monsters: `stap` kan dus iets afwijken van
  * wat gevraagd is.
  * @param {string} netlijst de tekst van `simulatieNetlijst` (.tran/.save worden genegeerd)
- * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number}} opties
+ * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>}} opties
  *   `overbemonster`: de kern rekent intern op dit veelvoud van 48 kHz en filtert terug (tegen het
  *   terugvouwen van boventonen; nodig voor een filter dat hoog zingt); naar buiten blijft het 48 kHz.
  *   `knopen`: de knopen waarvan het scherm de spanning wil (wat niet in de netlijst voorkomt,
  *   bv. een knoop aan een overgeslagen onderdeel, valt af); `stromen`: in de spelling van
  *   ngspice (`@dd1[id]`); `stap`: het raster van het scherm in seconden.
+ *   `chips`: digitale chips die uit een toestandsdiagram rekenen (`digitaleChips`), op de naam van hun
+ *   subcircuit. Ze gelden voor de hele run, dus ook na een `wissel`; zonder rekent de motor zoals altijd.
  */
-export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster = 1 }) {
+export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster = 1, chips }) {
   const os = Math.max(1, Math.round(overbemonster));
   const perPunt = Math.max(1, Math.round(stap * LIVE_FS));
   const fs = LIVE_FS;
@@ -49,14 +51,14 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
     /** De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`. */
     // Deelstappen (bij een omklap of een monster zonder oplossing) zo fijn als 32 per monster van 48 kHz:
     // op 4× is één stap al een kwart, dan volstaan er 8.
-    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0, deelstappen: Math.max(4, Math.round(32 / os)) }),
+    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0, chips, deelstappen: Math.max(4, Math.round(32 / os)) }),
   };
 }
 
 /**
  * De live motor in de pagina: het scherm vraagt telkens een paar rasterpunten verder.
  * @param {string} netlijst
- * @param {{knopen: string[], stromen?: string[], stap: number}} opties zie `liveOpzet`
+ * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>}} opties zie `liveOpzet`
  * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number, opties?: {extern?: Record<string, ArrayLike<number>>|null}) => Record<string, number[]>,
  *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number, deelstappen: number, omklappen: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden (met `extern`: per
