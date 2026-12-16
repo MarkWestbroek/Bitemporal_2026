@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { profielSamenvatting, vraagVoorOpdracht, controleerPlan, leesAntwoord, vraagVoorVelden, veldenToepassing, veldCompartimenten, genoemdeTalen, bestaandInMap, bestaandTekst } from "./assistentKern.js";
-import { maakWijziging, naarOps } from "./wijziging.js";
+import { maakWijziging, naarOps, spreidOverlap } from "./wijziging.js";
 
 // Zoals diagramprofielen/usecase (de verbindingsregels en aanwijzingen die ertoe doen).
 const useCaseDescriptor = {
@@ -811,3 +811,25 @@ test("eigenschappen van een bestaand element: alleen bekende sleutels, de rest v
   assert.deepEqual(w.profielen.archimate05.elements.c1.data, { url: "https://wetten.overheid.nl/x", uuid: "u-1", bwbVerwijzing: "jci1.3:c:BWBR0005537&artikel=4:13" });
   assert.match(w.samenvatting, /eigenschappen van 1 element/);
 });
+
+test("naast-elkaar: elementen op dezelfde plek komen naast elkaar, vrije blijven staan (16-12)", () => {
+  // Drie nieuwe elementen in één kolom: na uitlijnen op één rij lagen ze op één plek (proef Fundament).
+  const rij = spreidOverlap([
+    { id: "a", x: 40, y: 134, width: 160, height: 70 },
+    { id: "b", x: 40, y: 134, width: 160, height: 70 },
+    { id: "c", x: 40, y: 134, width: 160, height: 70 },
+  ], "x");
+  assert.deepEqual([rij.a.x, rij.b.x, rij.c.x], [40, 260, 480]);
+  assert.ok([rij.a, rij.b, rij.c].every((p) => p.y === 134));
+  // Wat vrij staat, houdt zijn plek; alleen het overlappende schuift.
+  const vrij = spreidOverlap([
+    { id: "a", x: 0, y: 0, width: 100, height: 50 },
+    { id: "b", x: 120, y: 0, width: 100, height: 50 },
+    { id: "c", x: 150, y: 0, width: 100, height: 50 },
+  ], "x");
+  assert.deepEqual([vrij.a.x, vrij.b.x, vrij.c.x], [0, 120, 280]);
+  // In één kolom: langs y.
+  const kolom = spreidOverlap([{ id: "a", x: 0, y: 0, width: 100, height: 50 }, { id: "b", x: 0, y: 10, width: 100, height: 50 }], "y");
+  assert.deepEqual([kolom.a.y, kolom.b.y], [0, 110]);
+});
+
