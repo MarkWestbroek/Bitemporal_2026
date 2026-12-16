@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { leesToestandsmachine, begin, stap } from "./toestandsmachine.js";
 import { vertaalNaarJs, NietTeVertalen } from "./toestandsmachineNaarJs.js";
 import { model, teller4017, Q10 } from "./fixtures/toestandsdiagrammen.js";
+import { chipmodelVoor } from "../diagramprofielen/schakeling/chipmodellen.js";
+import { leidAf, maakKern } from "../diagramprofielen/schakeling/simulatie/toestandsmodel/index.js";
 
 const machineVan = (...a) => leesToestandsmachine(model(...a)).machine;
 /** De chip zoals de kern hem gebruikt: s, inp en uit één keer aangemaakt. */
@@ -148,4 +150,31 @@ test("er komt geen tekst uit het model in de code", () => {
   const { js, meldingen } = vertaalNaarJs(machineVan({ b: ["begin"], S: ["toestand", { doe: [`do / ${eng}`] }], [`T*/${eng}`]: ["toestand"] }, [["b", "S", "", "", "kwaad = true"], ["S", `T*/${eng}`, "when(a)", "", eng]]), { lees: ["a"], uit: ["kwaad"] });
   assert.ok(!/process|exit|kwaad|\bS\b/.test(js));
   assert.equal(meldingen.length, 2, "een vrije actie en een do doen niets, met een melding");
+});
+
+test("4017 uit het diagram in de live motor: elk monster bit voor bit gelijk aan de ingebouwde", () => {
+  const fs = 48000;
+  const vertaald = { ...vertaalNaarJs(leesToestandsmachine(teller4017()).machine, PINNEN), schmitt: ["clk"] };
+  const gevraagd = PINNEN.uit;
+  // 15 V, zoals de stem en de sequencer. Een trage klok (flanken van 0,2 ms) die tussen 0 en 15 V
+  // loopt, een die hoog begint, en reset en CKEN erdoorheen.
+  for (const klok of ["PULSE(0 15 0.5m 10u 10u 0.5m 1m)", "PULSE(0 15 0.5m 0.2m 0.2m 0.3m 1m)", "PULSE(15 0 0.5m 10u 10u 0.5m 1m)"]) {
+    const netlijst = ["teller", chipmodelVoor({ elementType: "ic", data: { waarde: "CD4017" } }).tekst, "Vdd vdd 0 DC 15",
+      `Vclk clk 0 ${klok}`, "Vrst rst 0 PULSE(0 15 14.2m 10u 10u 0.6m 100)", "Vinh cken 0 PULSE(0 15 17.2m 10u 10u 3m 100)",
+      `XU1 clk cken rst ${gevraagd.join(" ")} vdd 0 CNT4017`, ...gevraagd.map((q) => `R${q} ${q} 0 10k`), ".end", ""].join("\n");
+    for (const os of [1, 4]) {
+      const reken = (chips) => {
+        const kern = maakKern(leidAf(netlijst, { fs: fs * os, uitgangen: gevraagd, ...(chips ? { chips } : {}) }));
+        kern.werkpunt();
+        const N = Math.round(0.03 * fs * os);
+        const rijen = gevraagd.map(() => new Float64Array(N));
+        kern.blok(N, rijen);
+        return { rijen, s: kern.toestand().digitaal };
+      };
+      const [ingebouwd, diagram] = [reken(null), reken({ CNT4017: vertaald })];
+      assert.notDeepEqual(diagram.s, ingebouwd.s, "het diagram rekent echt mee: het heeft een eigen toestand");
+      gevraagd.forEach((q, i) => assert.deepEqual(diagram.rijen[i], ingebouwd.rijen[i], `${q}, ${klok}, ${os}×`));
+      assert.ok(new Set(ingebouwd.rijen[5].map((x) => (x > 7.5 ? 1 : 0))).size === 2, "hij telt tot voorbij Q5");
+    }
+  }
 });

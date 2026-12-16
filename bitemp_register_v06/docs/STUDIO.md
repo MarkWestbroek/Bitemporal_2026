@@ -2890,7 +2890,9 @@ dag vervangen).
   - *Geweigerd* (`NietTeVertalen`), omdat het in de audiolus een fout zou geven: een trigger zonder `when(…)`, een
     keuze of begin zonder uitgang die altijd geldt, transities zonder trigger in een kring, en andere waarden dan
     getal en waar/onwaar.
-  - *Toets*: 600 willekeurige diagrammen lopen stap voor stap naast de uitvoerder.
+  - *Toets*: 600 willekeurige diagrammen lopen stap voor stap naast de uitvoerder. In de live motor (optie `chips`
+    van `leidAf`, zie `toestandsmodel/digitaal.js`) geeft de 4017 uit het diagram op elk monster bit voor bit
+    dezelfde uitgangen als de ingebouwde: 15 V, 1× en 4×, reset, CKEN, trage flanken en een klok die hoog begint.
   - *Gemeten* (Node, 4017): 5 ns per monster vertaald, 440 ns met de uitvoerder; een monster op 48 kHz duurt 21 µs.
   - *Nog niet*: het diagram bij de onderdeeldefinitie vastleggen en per chip toetsen tegen ngspice (stap 3,
     M2-ELECTRONICA). Tot dan rekent de live motor de 4017 met zijn ingebouwde versie.
