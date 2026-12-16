@@ -138,16 +138,17 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
  * `stand` = {mappen, plaatsing, profielen: {profielId: {elements, diagrams}}} (zoals de Studio-
  * stores of een projectsnapshot). Een element hoort erbij als het in de map geplaatst is of op
  * een diagram in de map staat; relaties alleen tussen zulke elementen. `mapId` null = de hoofdmap
- * (alles wat niet in een map geplaatst is).
+ * (alles wat niet in een map geplaatst is); met `heelProject` (17-12, rechtsklik op de kop "Mappen")
+ * het hele project: de hoofdmap en alle mappen daaronder.
  * @returns {{profielId: string, diagrammen: any[], elementen: any[], relaties: any[]}[]}
  */
-export function bestaandInMap(stand, mapId, profielIds = Object.keys(stand.profielen || {})) {
+export function bestaandInMap(stand, mapId, profielIds = Object.keys(stand.profielen || {}), { heelProject = false } = {}) {
   const mappen = stand.mappen || {};
   const plaatsing = stand.plaatsing || {};
   const inMap = new Set([mapId || null]);
-  if (mapId) {
+  if (mapId || heelProject) {
     const loop = (id) => { for (const m of Object.values(mappen)) if (m.ouderId === id && !inMap.has(m.id)) { inMap.add(m.id); loop(m.id); } };
-    loop(mapId);
+    loop(mapId || null);
   }
   // Uitwerking (M3): elementen in de map kunnen zelf ouder zijn (hun sleutel als "map").
   for (let groei = true; groei;) {

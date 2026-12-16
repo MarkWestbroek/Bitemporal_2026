@@ -833,3 +833,23 @@ test("naast-elkaar: elementen op dezelfde plek komen naast elkaar, vrije blijven
   assert.deepEqual([kolom.a.y, kolom.b.y], [0, 110]);
 });
 
+
+test("bestaandInMap: hoofdmap alleen, of met heelProject alle mappen (17-12, rechtsklik op Mappen)", () => {
+  const stand = {
+    mappen: { a: { id: "a", naam: "A", ouderId: null }, b: { id: "b", naam: "B", ouderId: "a" } },
+    plaatsing: { "p::d_root": null, "p::d_a": "a", "p::d_b": "b" },
+    profielen: {
+      p: {
+        elements: { e1: { id: "e1", naam: "één" }, e2: { id: "e2", naam: "twee" }, e3: { id: "e3", naam: "drie" } },
+        diagrams: {
+          d_root: { id: "d_root", naam: "Root", nodes: [{ elementId: "e1" }] },
+          d_a: { id: "d_a", naam: "In A", nodes: [{ elementId: "e2" }] },
+          d_b: { id: "d_b", naam: "In B", nodes: [{ elementId: "e3" }] },
+        },
+      },
+    },
+  };
+  const namen = (b) => b.flatMap((x) => x.elementen.map((e) => e.naam)).sort();
+  assert.deepEqual(namen(bestaandInMap(stand, null)), ["één"]);
+  assert.deepEqual(namen(bestaandInMap(stand, null, undefined, { heelProject: true })), ["drie", "twee", "één"]);
+});
