@@ -322,6 +322,62 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   return { project: p, map: doel ? mapPad(proj, doel.id) : "(hoofdmap)", plan: gecontroleerd, wijziging, bestaand, verstuurd };
 }
 
+/**
+ * De beslistabel van een DMN-beslissing vullen (17-12, dienstenmodule punt 4a). De regels staan in
+ * web/vite/src/diagramprofielen/dmn-drd/beslistabelVullen.js; hier: project lezen, beslissing
+ * zoeken (id of naam), en met `toepassen` het element als één projectsync-operatie sturen. Met
+ * fouten gaat er niets naar de server.
+ * @returns {Promise<{project, profielId: string, beslissing: any, uitkomst: any, verstuurd: number}>}
+ */
+export async function vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen = false }) {
+  const { vulBeslistabel } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
+  const p = await zoekProject(api, project);
+  if (toepassen && p.recht && p.recht === "lezen") throw new Error(`Je hebt alleen leesrecht op "${p.naam}".`);
+  const proj = await leesProject(api, p.id);
+  const drd = new Set(profielen().filter((x) => x.diagramTypeId === "dmn-drd").map((x) => x.id));
+  const kandidaten = [];
+  for (const [profielId, m] of Object.entries(proj.profielen)) {
+    if (!drd.has(profielId)) continue;
+    for (const el of Object.values(m.elements || {})) if (el?.elementType === "decision") kandidaten.push({ profielId, el });
+  }
+  const b = String(beslissing || "").trim();
+  let gevonden = kandidaten.filter((k) => k.el.id === b);
+  if (!gevonden.length) gevonden = kandidaten.filter((k) => (k.el.naam || "").trim().toLowerCase() === b.toLowerCase());
+  if (!gevonden.length) throw new Error(`Geen beslissing "${b}" in een DMN DRD van "${p.naam}". Beslissingen: ${kandidaten.map((k) => `${k.el.naam || "(naamloos)"} (${k.el.id})`).join(", ") || "geen"}.`);
+  if (gevonden.length > 1) throw new Error(`"${b}" past op meer beslissingen; noem de id: ${gevonden.map((k) => k.el.id).join(", ")}.`);
+  const { profielId, el } = gevonden[0];
+  const uitkomst = vulBeslistabel({ elements: proj.profielen[profielId].elements, beslissingId: el.id, opdracht: typeof tabel === "string" ? JSON.parse(tabel) : tabel || {} });
+  let verstuurd = 0;
+  if (toepassen && !uitkomst.fouten.length) {
+    const nieuw = { ...el, data: { ...(el.data || {}), beslistabel: uitkomst.tabel } };
+    await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/ops`, {
+      clientId: CLIENT_ID,
+      via,
+      ops: [{ store: `model:${profielId}`, op: "patchElementen", args: [{ zet: { [el.id]: nieuw }, wis: [], handeling: true }], lokaalNr: Date.now() * 10 + (lokaalNr += 1) }],
+    });
+    verstuurd = 1;
+  }
+  return { project: p, profielId, beslissing: el, uitkomst, verstuurd };
+}
+
+/** Uitkomst van vulBeslistabelInProject als tekst (en de tabel met alle id's). */
+export async function beslistabelTekst({ project, beslissing, uitkomst, verstuurd }, toepassen) {
+  const { tabelTekst } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
+  const { fouten, waarschuwingen, opmerkingen, regels, weg } = uitkomst;
+  const kop = fouten.length
+    ? `NIET ${toepassen ? "toegepast" : "goed"}: de beslistabel van "${beslissing.naam}" (${beslissing.id}) in ${project.naam} heeft fouten. Los ze op en roep beslistabel_vullen opnieuw aan; er is niets veranderd.`
+    : `${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"}: beslistabel van "${beslissing.naam}" (${beslissing.id}) in ${project.naam}.`;
+  const r = [kop];
+  if (fouten.length) r.push("", "Fouten:", ...fouten.map((x) => `- ${x}`));
+  const telling = ["nieuw", "gewijzigd", "ongewijzigd"].map((s) => [s, regels.filter((x) => x.status === s).length]).filter(([, n]) => n);
+  if (telling.length || weg.length) r.push("", `Regels: ${[...telling.map(([s, n]) => `${n} ${s}`), ...(weg.length ? [`${weg.length} weg (${weg.join(", ")})`] : [])].join(", ")}.`);
+  r.push("", tabelTekst(uitkomst.tabel));
+  if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
+  if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
+  if (!toepassen && !fouten.length) r.push("", "Roep beslistabel_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
+  return r.join("\n");
+}
+
 /** Een gecontroleerd plan + wijziging als leesbare tekst. */
 export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstuurd }, toepassen) {
   // Naamloze elementen (begin, eind) heten naar hun type.

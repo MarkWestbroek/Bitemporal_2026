@@ -15,6 +15,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Toon volgen** (17-12, Mark): de metergrafiek toont bij Live op verzoek de golfvorm, stilstaand, met 1 tot
   16 perioden. Een toon die je op een knoop zet is bekend; een oscillator in het schema wordt gemeten.
 - **Onderbrekingen in het geluid staan in de statusregel** (17-12), als de browser ze bijhoudt.
+- **MCP-tool `beslistabel_vullen`** (17-12, dienstenmodule 4a). Een agent vult de beslistabel van een
+  DMN-beslissing: uitvoerkolommen en regels, met hit policy. De tool controleert kolomnamen, de notatie
+  van elke cel, het type en de vaste waarden, en dubbele invoer bij UNIQUE; kale tekst wordt tekst tussen
+  aanhalingstekens. De invoerkolommen volgen uit de pijlen in het DRD. Kolommen en regels krijgen vaste
+  id's, die het antwoord teruggeeft. Met fouten verandert er niets.
+- **Projectboom: rechtsklikmenu op de kop *Mappen*** (17-12, Mark). In plaats van het menu van de browser:
+  nieuwe map, nieuw diagram in de root, plakken, alle mappen openen of sluiten, en de assistent over het
+  hele project.
+- **Voorbeeld: deler met een 4013** (16-12, Mark), onder *Digitale schakelingen*: een klok en een 4013
+  die door 2 en door 4 deelt, met twee leds. De 4013 rekent in de live motor uit zijn toestandsdiagram
+  in de basisbibliotheek.
 - **Schakeling 1.37.0: gedrag van een chip als toestandsdiagram, en de 4013** (16-12, opdracht Mark via
   SIMULATIE). Een onderdeeldefinitie kan naar een toestandsdiagram wijzen (*gedrag (toestandsdiagram)*,
   *schmitt-trigger op*); `digitaleChips` maakt er een chip van voor de live motor (aansluiten: SIMSCH).
@@ -28,6 +39,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   gedragsmodel. Zonder diagram verandert er niets; ngspice gebruikt altijd het gedragsmodel.
 - **Voorbeelden Schakeling: rubriek *Synthesizer*** (16-12) met de twee synthesizerfilters, de oscillator,
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
+
+### Hersteld
+- **Beslistabel: een keuze uit vaste waarden staat tussen aanhalingstekens** (`"vol"`), zoals de simulatie
+  en FEEL hem lezen. De keuzelijst schreef hem kaal, en dan kon de simulatie die regel niet lezen. Oude
+  kale cellen worden nog herkend.
 
 ## [studio/v0.67.0] — 2026-12-16
 ### Toegevoegd

@@ -848,6 +848,14 @@ export const useModellerenStore = create((set, get) => ({
       return { mapOpen };
     }),
 
+  /** Alle mappen van het project open of dicht (contextmenu op de kop "Mappen", Mark 17-12). */
+  zetAlleMappenOpen: (open) =>
+    set((s) => {
+      const mapOpen = Object.fromEntries(Object.keys(s.mappen).map((id) => [id, open]));
+      schrijfOpslag({ ...s, mapOpen });
+      return { mapOpen };
+    }),
+
   /** Hang een map om (ouderId null = naar de wortel). Weigert cycli. */
   verplaatsMap: (id, ouderId) =>
     set((s) => {
@@ -3259,6 +3267,21 @@ function Sidebar({ talen = null } = {}) {
         <BundelSectie />
         <div
           className={"studio-project__kop" + (dropWortel.over ? " is-dropdoel" : "")}
+          data-testid="boom-kop-mappen"
+          // Rechtsklik op de kop (Mark 17-12): wat voor het hele project zin heeft, in plaats van het
+          // menu van de browser. Het menu van één map staat bij Map_.
+          onContextMenu={(e) =>
+            openCtxMenu(e, [
+              { label: "Nieuwe map", onClick: maakMap },
+              { label: "Nieuw diagram (in de root)", items: nieuwDiagramItems(null) },
+              ...plakDiagramItems(null),
+              { sep: true },
+              { label: "Alles openen", onClick: () => useModellerenStore.getState().zetAlleMappenOpen(true) },
+              { label: "Alles sluiten", onClick: () => useModellerenStore.getState().zetAlleMappenOpen(false) },
+              { sep: true },
+              { label: "✨ Vraag de assistent (hele project)…", onClick: () => menuBus.emit("assistent:open", { soort: "model", mapId: null, mapNaam: "", heelProject: true }) },
+            ])
+          }
           {...dropWortel.props}
         >
           <span className="studio-project__naam">Mappen</span>

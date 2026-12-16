@@ -639,6 +639,20 @@ te wijzigen.
 > `bron.uitvoerId` (`simulatie/beslistabel.js`). Nog niet: een modelveld
 > op de tabel slepen dat zelf het invoergegeven met pijl maakt.
 >
+> **Vullen via de MCP (17-12, dienstenmodule 4a):** de tool `beslistabel_vullen` vult de tabel van
+> een beslissing vanuit een agent (`diagramprofielen/dmn-drd/beslistabelVullen.js`, puur; de MCP-kant
+> in `tools/omnium-mcp/model.mjs`). De invoerkolommen komen uit het DRD, net als in de dialoog
+> (`metInvoerUitDrd`); de opdracht maakt alleen uitvoerkolommen (ad-hoc, binden aan een veld blijft
+> in de Studio). Controle: kolom bestaat (naam, label of id), cel in de notatie van de simulatie
+> (`invoerCelFout`), type (getal, waar/onwaar) en vaste waarden, en bij UNIQUE geen twee regels met
+> dezelfde invoer. Kale tekst wordt `"tekst"`; een uitvoercel mag een CEL-expressie zijn. Id's zijn
+> vast: `rule_<h>_<n>`/`out_<h>_<n>` met `<h>` een korte hash van de beslissing (uniek in één
+> DMN-document) en `<n>` het eerste vrije nummer, zodat voorstel en toepassen dezelfde id's geven.
+> Standaard vervangt de opdracht de regels; met `erbij` komen ze erbij en werkt een regel met een
+> bestaande id alleen de genoemde cellen bij. Met fouten gaat er niets naar de server. Een vaste
+> waarde staat sindsdien ook vanuit de keuzelijst van de editor tussen aanhalingstekens (`"vol"`),
+> zoals simulatie en FEEL hem lezen; oude kale cellen worden nog herkend.
+>
 > **Getekende «traceert naar» → gegeven (Mark, 16-11):** een met de hand getekende koppeling
 > «traceert naar» van een invoergegeven naar een element wordt omgezet in het gegeven
 > (`studio/traceNaarGegeven.js`, plan puur; `traceNaarGegevenKoppeling.js` draait het na elke
@@ -1366,6 +1380,14 @@ UML-activiteit (zelfde IDE), zoals gewenst.
 > submappen gaat in één keer open of dicht (`zetMapMetSubmappenOpen` in de modelleren-store).
 > Elke map krijgt daarbij een eigen stand; de standaard per diepte geldt alleen voor mappen die
 > nog nooit open of dicht zijn gezet.
+>
+> **Rechtsklik op de kop "Mappen" (2026-12-17, Mark).** Daar kwam het menu van de browser; nu een
+> eigen menu met wat voor het hele project zin heeft: *Nieuwe map*, *Nieuw diagram (in de root)*,
+> *Plak diagram* (als er een gekopieerd is), *Alles openen* en *Alles sluiten* (alle mappen,
+> `zetAlleMappenOpen`) en *✨ Vraag de assistent (hele project)…*. Die laatste geeft de assistent
+> het hele project als context (`bestaandInMap(…, {heelProject: true})`: de hoofdmap met alle
+> mappen eronder); nieuwe dingen komen in de hoofdmap of, via het plan, in een map naar keuze.
+> Bij een groot project wordt die context groot; kies dan liever een map.
 >
 > **Metamodel v2026 in het profiel (2026-10-09).** Het canonieke profiel heeft een
 > abstracte wortel `representatie` (niet instantieerbaar, geen knop) met wat
@@ -2896,8 +2918,12 @@ dag vervangen).
     van `leidAf`, zie `toestandsmodel/digitaal.js`) geeft de 4017 uit het diagram op elk monster bit voor bit
     dezelfde uitgangen als de ingebouwde: 15 V, 1× en 4×, reset, CKEN, trage flanken en een klok die hoog begint.
   - *Gemeten* (Node, 4017): 5 ns per monster vertaald, 440 ns met de uitvoerder; een monster op 48 kHz duurt 21 µs.
-  - *Nog niet*: het diagram bij de onderdeeldefinitie vastleggen en per chip toetsen tegen ngspice (stap 3,
-    M2-ELECTRONICA). Tot dan rekent de live motor de 4017 met zijn ingebouwde versie.
+  - *In de Studio* (16-12, stap 3 en 4): wijst de onderdeeldefinitie van een chip naar een toestandsdiagram, in
+    het project of in een gebruikte bibliotheek, dan rekent de live motor daaruit, ook bij het ijken
+    (`studio/activities/simulatieChips.js`, één keer per run). Lukt dat niet, dan staat de reden in de zijbalk
+    onder *Digitale chips* en rekent de chip uit zijn gedragsmodel. Zonder diagram verandert er niets. ngspice
+    gebruikt altijd het gedragsmodel: dat is het contract. De 4017 en de 4013 zijn zo getoetst.
+  - *Nog niet*: een bewaarde run noemt niet welke chips uit een diagram rekenden.
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.

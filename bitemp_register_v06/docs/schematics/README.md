@@ -98,3 +98,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   `voorbeeld-naar-server.mjs` toegevoegd: *Envelop (ADSR)* (`envelop`, 200 elementen) en *Stem: VCO,
   filter, VCA en envelop* (`stem`, 775 elementen). Het project telt nu 35 diagrammen en 3804 elementen
   (sessie SIMSCH, op verzoek van Mark).
+- **16-12-2026 — deler met een 4013.** *Deler met een 4013* (`deler-4013`, onder *6 Digitale
+  schakelingen*) toegevoegd met `voorbeeld-naar-server.mjs`: de klok van de sequencer en een 4013
+  die door 2 en door 4 deelt, met twee leds. De 4013 heeft een eigen definitie die naar zijn
+  toestandsdiagram in de basisbibliotheek wijst (`gedrag-4013`); daarvoor gebruikt Schematics nu de
+  **basisbibliotheek als gebruikt project** (laatste stand). Het project telt nu 3932 elementen
+  (sessie M2-ELECTRONICA, op verzoek van Mark).
