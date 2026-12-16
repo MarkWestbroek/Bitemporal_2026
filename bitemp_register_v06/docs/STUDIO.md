@@ -2896,8 +2896,12 @@ dag vervangen).
     van `leidAf`, zie `toestandsmodel/digitaal.js`) geeft de 4017 uit het diagram op elk monster bit voor bit
     dezelfde uitgangen als de ingebouwde: 15 V, 1× en 4×, reset, CKEN, trage flanken en een klok die hoog begint.
   - *Gemeten* (Node, 4017): 5 ns per monster vertaald, 440 ns met de uitvoerder; een monster op 48 kHz duurt 21 µs.
-  - *Nog niet*: het diagram bij de onderdeeldefinitie vastleggen en per chip toetsen tegen ngspice (stap 3,
-    M2-ELECTRONICA). Tot dan rekent de live motor de 4017 met zijn ingebouwde versie.
+  - *In de Studio* (16-12, stap 3 en 4): wijst de onderdeeldefinitie van een chip naar een toestandsdiagram, in
+    het project of in een gebruikte bibliotheek, dan rekent de live motor daaruit, ook bij het ijken
+    (`studio/activities/simulatieChips.js`, één keer per run). Lukt dat niet, dan staat de reden in de zijbalk
+    onder *Digitale chips* en rekent de chip uit zijn gedragsmodel. Zonder diagram verandert er niets. ngspice
+    gebruikt altijd het gedragsmodel: dat is het contract. De 4017 en de 4013 zijn zo getoetst.
+  - *Nog niet*: een bewaarde run noemt niet welke chips uit een diagram rekenden.
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.
