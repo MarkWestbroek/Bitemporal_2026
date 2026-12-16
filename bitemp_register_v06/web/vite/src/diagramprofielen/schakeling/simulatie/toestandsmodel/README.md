@@ -286,15 +286,37 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
   uitgang achter de gevraagde. De tussenvorm krijgt `digitaal`: per chip het nummer van de uitgang
   per gelezen pin en het nummer van de bron per uitgang. `digitaal: false` rekent het gedragsmodel
   (om te vergelijken).
-- **Rekenen** (`schrijfJs.js`): na elk monster leest de chip zijn pootjes en telt op een opgaande
-  flank (met een schmitt-trigger op de klok, 0,4 en 0,6 × VDD, zoals de echte chip); RESET hoog zet
+- **Rekenen** (`digitaal.js`): na elk monster leest de chip zijn pootjes en rekent hij zijn logica;
+  de 4017 telt op een opgaande flank (met een schmitt-trigger op de klok, 0,4 en 0,6 × VDD, zoals de echte chip); RESET hoog zet
   hem op 0, CKEN hoog houdt de klok tegen. De uitgangen gelden vanaf het volgende monster: één stap
   vertraging (5 µs bij 4×, 21 µs bij 1×). Het eerste monster neemt de chip de stand van zijn klok
   over zonder te tellen: een klok die hoog begint is geen flank. De stand zit in `toestand()` en gaat
   op naam mee bij `neemOver`, dus over een verdraaide potmeter of een wissel heen.
 
-Een nieuwe digitale chip is een regel in `DIGITAAL` (welke pinnen gelezen worden, welke uitgangen
-er zijn) en zijn logica in `schrijfJs.js`. Een softwareonderdeel (plan §6) kan via dezelfde weg.
+**Een chip toevoegen.** De kern kent de chips zelf niet, alleen hun vorm (`Chip` in `digitaal.js`,
+16-12-2026):
+
+| Veld | Wat |
+|---|---|
+| `lees`, `uit` | de pinnen, met de namen uit het subcircuit; hun volgorde is die van `inp` en `uit` |
+| `schmitt` | welke gelezen pinnen een schmitt-trigger hebben (0,4 en 0,6 × VDD); de andere schakelen op 0,5 × VDD |
+| `lengte` | hoeveel getallen de toestand `s` van één chip telt |
+| `js` | de tekst van `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }` |
+
+De kern doet de elektrische kant (spanning naar 0 of 1 en terug), de chip alleen de logica: `inp` en
+`uit` zijn nullen en enen. Een flank herkent de chip zelf, met de vorige waarde in `s`. `begin` loopt
+bij het maken van de kern (alle ingangen 0, want het werkpunt heeft al uitgangen nodig) en nog eens op
+het eerste monster, met de echte ingangen; na `neemOver` en `zetToestand` niet. `toestand()` bewaart
+per chip `s`, `inp` en `uit` achter elkaar.
+
+De ingebouwde chips staan in `CHIPS` (nu de 4017, met de hand geschreven). Een andere chip gaat mee als
+`leidAf(tekst, { chips: { <SUBCKT>: chip } })` en gaat vóór een ingebouwde met dezelfde naam. Zo komt
+ook een chip binnen die uit een toestandsdiagram vertaald is (`simulatie/toestandsmachine.js`), en
+later een softwareonderdeel (plan §6). `js` wordt code in de kern: geef alleen tekst die een vertaler
+zelf opbouwt, nooit tekst die rechtstreeks uit een project of netlijst komt.
+
+Gemeten bij de overstap (16-12-2026): de 4017 rekent in deze vorm bit voor bit zoals ervoor, op 1× en
+4×, bij 5 en 15 V, met reset, CKEN, een trage klok met ruis en een wissel halverwege.
 
 **Gemeten** (sequencer van SIMSCH, 10 s, 14-12-2026):
 

@@ -2880,8 +2880,22 @@ dag vervangen).
   Samengestelde toestanden, keuze, junction, historie, entry- en exit-point en interne transities werken volgens
   UML; een submachine telt als gewone toestand en `after(…)` gaat niet af (beide met een melding). Aanleiding:
   digitale onderdelen in de schakelingsimulatie (vraag Mark via M2-ELECTRONICA, 13-12). De test legt de teller
-  4017 als toestandsdiagram monster voor monster naast de live motor. De live motor zelf rekent de 4017 nog met
-  zijn eigen code (`toestandsmodel/schrijfJs.js`).
+  4017 als toestandsdiagram monster voor monster naast de live motor.
+- **Van toestandsdiagram naar code voor de live motor** (16-12, `simulatie/toestandsmachineNaarJs.js`; stap 2 van
+  vier, besluit Mark 16-12). `vertaalNaarJs(machine, {lees, uit})` geeft `{lees, uit, lengte, js, meldingen}`: `js` is
+  een object met `begin(s, inp, uit)` en `stap(s, inp, uit)`, dat in de kern past (vorm afgesproken met
+  CC-SPICE). De hele toestand zit in `s`; er is geen allocatie en er komt geen tekst uit het model in de code. De
+  pinnen heten in het diagram zoals in het subcircuit (`clk`, `q0`). De motor levert 0 en 1: drempels en
+  schmitt-trigger horen bij de elektrische kant.
+  - *Geweigerd* (`NietTeVertalen`), omdat het in de audiolus een fout zou geven: een trigger zonder `when(…)`, een
+    keuze of begin zonder uitgang die altijd geldt, transities zonder trigger in een kring, en andere waarden dan
+    getal en waar/onwaar.
+  - *Toets*: 600 willekeurige diagrammen lopen stap voor stap naast de uitvoerder. In de live motor (optie `chips`
+    van `leidAf`, zie `toestandsmodel/digitaal.js`) geeft de 4017 uit het diagram op elk monster bit voor bit
+    dezelfde uitgangen als de ingebouwde: 15 V, 1× en 4×, reset, CKEN, trage flanken en een klok die hoog begint.
+  - *Gemeten* (Node, 4017): 5 ns per monster vertaald, 440 ns met de uitvoerder; een monster op 48 kHz duurt 21 µs.
+  - *Nog niet*: het diagram bij de onderdeeldefinitie vastleggen en per chip toetsen tegen ngspice (stap 3,
+    M2-ELECTRONICA). Tot dan rekent de live motor de 4017 met zijn ingebouwde versie.
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.

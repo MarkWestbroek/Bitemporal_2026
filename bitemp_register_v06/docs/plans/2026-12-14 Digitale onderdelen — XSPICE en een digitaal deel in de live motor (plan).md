@@ -85,6 +85,7 @@ bibliotheek), is niet onderzocht.
 |---|---|---|
 | 1 | Digitaal deel in het toestandsmodel: herkenning van `CNT4017`, telwerk als gebeurtenis, uitgangen via de externe ingang; toets tegen het gedragsmodel en ngspice (sequencer: telvolgorde, klokperiode) | CC-SPICE — **klaar 14-12** |
 | 2 | Meten: monsters zonder oplossing en rekentijd van de sequencer, voor en na | CC-SPICE — **klaar 14-12** |
+| 2b | Algemene koppelvorm voor een chip in de kern (`digitaal.js`: pinnen, `begin`, `stap`, toestand als rij getallen), de 4017 daarin; bit voor bit gelijk aan stap 1. Besluit Mark 16-12: het gedrag mag uit een toestandsdiagram komen, dat naar deze vorm vertaald wordt | CC-SPICE — **klaar 16-12**; vertaler: SIMULATIE |
 | 3 | Een tweede chip, om de vorm te toetsen: de 4013 (D-flipflop) of een schuifregister, als die in een opstelling komt | M2-ELECTRONICA (gedragsmodel), CC-SPICE (gebeurtenis) |
 | 4 | XSPICE-variant van de 4017 als uitvoer naar KiCad; ngspice van KiCad met `codemodel` in de toetsen | M2-ELECTRONICA |
 | 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) |
