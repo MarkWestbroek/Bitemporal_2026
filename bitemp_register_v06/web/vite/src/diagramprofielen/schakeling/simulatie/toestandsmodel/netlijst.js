@@ -19,6 +19,8 @@
  * een MOSFET, de doping-staart B ≠ 1 van een JFET (die geeft een NietAfleidbaar).
  */
 
+import { CHIPS, keurChip } from "./digitaal.js";
+
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, g: 1e9, t: 1e12 };
 /** kT/q bij 27 graden (300,15 K), zoals ngspice. */
 export const VT = 0.0258649;
@@ -66,27 +68,18 @@ function leesBron(naam, tekst) {
 }
 
 /**
- * Digitale chips die de kern als gebeurtenis rekent in plaats van uit hun gedragsmodel (plan
- * 2026-12-14 Digitale onderdelen, stap 1). Het gedragsmodel blijft het contract: de chip wordt
- * herkend aan de naam van zijn `.subckt`, en dat subcircuit moet in de netlijst staan (ngspice
- * rekent het). Per chip: de pinnen die gelezen worden en de uitgangen die hij zet.
- */
-const DIGITAAL = {
-  CNT4017: { soort: "4017", lees: ["clk", "cken", "rst"], uit: ["q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "co"] },
-};
-
-/**
  * Een digitale chip in de netlijst: naar de analoge kant blijven alleen zijn pootjes over.
  *  - Een ingang is een lek van 1 GΩ naar VSS, zoals in het gedragsmodel (een los pootje is laag).
  *  - Een uitgang is een spanningsbron achter 500 Ω: VSS + (VDD − VSS) × de logische waarde. Die
  *    waarde (0 of 1) komt uit een bron `V<chip>_<pin>` die de kern per monster zet.
  * @param {Onderdelen} o
  * @param {string} naam de naam van de aanroep (XU3)
- * @param {{soort: string, lees: string[], uit: string[]}} dig
+ * @param {string} subckt de naam van het subcircuit (CNT4017)
+ * @param {import("./digitaal.js").Chip} dig
  * @param {string[]} subPinnen de pinnen van het subcircuit (clk, cken, …)
  * @param {string[]} knopen de knopen van de aanroep, in dezelfde volgorde
  */
-function digitaalDeel(o, naam, dig, subPinnen, knopen) {
+function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
   const pin = Object.fromEntries(subPinnen.map((p, k) => [p.toLowerCase(), knopen[k]]));
   for (const p of [...dig.lees, ...dig.uit, "vdd", "vss"]) {
     if (pin[p] === undefined) throw new NietAfleidbaar(naam, `het subcircuit mist de pin ${p}`);
@@ -103,7 +96,7 @@ function digitaalDeel(o, naam, dig, subPinnen, knopen) {
     o.R.push({ naam: `R${naam}_${p}`, a: u, b: pin[p], w: 500 });
     zet[p] = bron;
   }
-  o.digitaal.push({ naam, soort: dig.soort, lees: Object.fromEntries([...dig.lees, "vdd", "vss"].map((p) => [p, pin[p]])), zet });
+  o.digitaal.push({ naam, soort: dig.soort ?? subckt, chip: dig, lees: Object.fromEntries([...dig.lees, "vdd", "vss"].map((p) => [p, pin[p]])), zet });
 }
 
 /**
@@ -118,13 +111,14 @@ function digitaalDeel(o, naam, dig, subPinnen, knopen) {
  * @property {{naam: string, a: string, b: string, stuur: string, ron: number, roff: number, vt: number}[]} SW
  * @property {Record<string, string>} richtlijnen  uit `* @naam waarde`
  * @property {Map<string, any>} apparaten  per onderdeel (naam in kleine letters) hoe zijn stroom te vinden is
- * @property {{naam: string, soort: string, lees: Record<string, string>, zet: Record<string, string>}[]} digitaal
+ * @property {{naam: string, soort: string, chip: import("./digitaal.js").Chip, lees: Record<string, string>, zet: Record<string, string>}[]} digitaal
  *   digitale chips die de kern als gebeurtenis rekent: welke knopen hij leest, welke bron per uitgang
  */
 
 /**
  * @param {string} tekst de netlijst
- * @param {{digitaal?: boolean}} [opties] digitaal: false rekent een digitale chip uit zijn gedragsmodel (om te vergelijken)
+ * @param {{digitaal?: boolean, chips?: Record<string, import("./digitaal.js").Chip>}} [opties] digitaal: false rekent een digitale
+ *   chip uit zijn gedragsmodel (om te vergelijken); chips: digitale chips op de naam van hun subcircuit, naast of in plaats van CHIPS
  * @returns {Onderdelen}
  */
 export function leesNetlijst(tekst, opties = {}) {
@@ -300,8 +294,8 @@ export function leesNetlijst(tekst, opties = {}) {
       const s = subckts.get(sub);
       if (!s) throw new NietAfleidbaar(naam, `het subcircuit ${d[d.length - 1]} staat niet in de netlijst`);
       if (s.pinnen.length !== pinnen.length) throw new NietAfleidbaar(naam, `het subcircuit ${sub} heeft ${s.pinnen.length} pinnen, de aanroep ${pinnen.length}`);
-      const dig = DIGITAAL[sub];
-      if (dig && opties.digitaal !== false) { digitaalDeel(o, naam, dig, s.pinnen, pinnen); return; }
+      const dig = opties.chips?.[sub] ?? CHIPS[sub];
+      if (dig && opties.digitaal !== false) { digitaalDeel(o, naam, sub, keurChip(sub, dig), s.pinnen, pinnen); return; }
       if (diepte > 8) throw new NietAfleidbaar(naam, "subcircuits te diep genest");
       const op = new Map(s.pinnen.map((pin, i) => [pin, pinnen[i]]));
       const binnen = (knoop) => (knoop === "0" ? "0" : op.get(knoop) ?? `${naam}.${knoop}`);

@@ -64,6 +64,8 @@ export function losOp(A, RHS) {
  * @property {number} [inslingeren] seconden rekenen op de beginwaarden voor het eerste monster; standaard `@inslingeren`, anders 0,2
  * @property {boolean} [digitaal] false: een digitale chip (de 4017) uit zijn gedragsmodel rekenen in plaats van als
  *   gebeurtenis (om te vergelijken). Standaard true
+ * @property {Record<string, import("./digitaal.js").Chip>} [chips] digitale chips op de naam van hun subcircuit (hoofdletters),
+ *   naast de ingebouwde uit digitaal.js of in plaats daarvan
  * @property {number} [deelstappen] een monster waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel
  *   kleinere stappen (een omklap van een comparator); de tussenvorm krijgt daarvoor een tweede model (`fijn`). Standaard 32; 1 is uit
  * @property {number} [dieper] een deelstap waarvoor Newton geen oplossing vindt, rekent de kern opnieuw in zoveel nog
@@ -76,7 +78,7 @@ export function losOp(A, RHS) {
  * @returns {object} de tussenvorm (zie README.md)
  */
 export function leidAf(tekst, opties) {
-  const gelezen = leesNetlijst(tekst, { digitaal: opties?.digitaal });
+  const gelezen = leesNetlijst(tekst, { digitaal: opties?.digitaal, chips: opties?.chips });
   const { R, C, V, I, E, B, richtlijnen, apparaten } = gelezen;
   let SW = gelezen.SW;
   if (SW.length > MAX_SCHAKELAARS) {
@@ -259,6 +261,7 @@ export function leidAf(tekst, opties) {
     digitaal: digitaal.map((d) => ({
       naam: d.naam,
       soort: d.soort,
+      chip: d.chip,
       lees: Object.fromEntries(Object.entries(d.lees).map(([p, k]) => [p, k === "0" ? -1 : uitgangen.indexOf(k)])),
       zet: Object.fromEntries(Object.entries(d.zet).map(([p, bron]) => [p, V.findIndex((v) => v.naam === bron)])),
     })),

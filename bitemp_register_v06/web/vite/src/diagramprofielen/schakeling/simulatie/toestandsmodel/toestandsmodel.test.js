@@ -4,7 +4,7 @@
 //   node --test src/diagramprofielen/schakeling/simulatie/toestandsmodel/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leidAf, maakKern, schrijfModule, volgorde, NietAfleidbaar, leesUitdrukking, leidAfNaar, leesNetlijst, getal, VT } from "./index.js";
+import { leidAf, maakKern, schrijfModule, volgorde, NietAfleidbaar, leesUitdrukking, leidAfNaar, leesNetlijst, getal, VT, CHIPS } from "./index.js";
 import { chipmodelVoor } from "../../chipmodellen.js";
 
 const FS = 48000;
@@ -847,4 +847,59 @@ test("4017 als gebeurtenis: de stand gaat mee naar een nieuwe kern (een potmeter
   // de flanken op 3,5, 4,5 en 5,5 ms tellen door tot 6. Zonder de stand van a stond hij op 3.
   assert.deepEqual(standen(b, FS, [2.5e-3]), [6]);
   assert.equal(b.toestand().digitaal.XU1[0], 6);
+});
+
+/** Een 4013 (D-flipflop) met alleen pootjes: het subcircuit is leeg, want hier telt alleen de koppeling. */
+const DFF = {
+  lees: ["clk", "d", "rst"], schmitt: ["clk"], uit: ["q", "qn"], lengte: 2,
+  js: `{
+  begin(s, inp, uit) { s[1] = inp[0]; this.zet(s, uit); },
+  stap(s, inp, uit) { if (inp[2]) s[0] = 0; else if (inp[0] && !s[1]) s[0] = inp[1]; s[1] = inp[0]; this.zet(s, uit); },
+  zet(s, uit) { uit[0] = s[0]; uit[1] = 1 - s[0]; },
+}`,
+};
+const deler = (laatste = "") => ["deler", ".subckt DFF4013 d clk rst q qn vdd vss", "Rx d vss 1G", ".ends", "Vdd vdd 0 DC 10", "Vclk clk 0 PULSE(0 10 0.5m 10u 10u 0.5m 1m)",
+  "XU1 n1 clk 0 q1 n1 vdd 0 DFF4013", "XU2 n2 q1 0 q2 n2 vdd 0 DFF4013", "R1 q1 0 10k", `R2 q2 0 10k${laatste}`, ".end", ""].join("\n");
+
+test("een andere digitale chip via de optie chips: twee D-flipflops delen de klok door 2 en door 4", () => {
+  const opties = { fs: FS, uitgangen: ["q1", "q2"], chips: { DFF4013: DFF } };
+  const kern = maakKern(leidAf(deler(), opties));
+  assert.ok(kern.werkpunt());
+  const N = Math.round(0.0084 * FS), y = [new Float64Array(N), new Float64Array(N)];
+  kern.blok(N, y);
+  const op = (j, ms) => (y[j][Math.round(ms * 1e-3 * FS)] > 5 ? 1 : 0);
+  const tijden = [0.4, 1.4, 2.4, 3.4, 4.4, 5.4, 6.4, 7.4, 8.4];
+  // Flanken op 0,5, 1,5, 2,5 … ms. Q1 wisselt op elke, Q2 op elke opgaande van Q1 (een monster later).
+  assert.deepEqual(tijden.map((t) => op(0, t)), [0, 1, 0, 1, 0, 1, 0, 1, 0]);
+  assert.deepEqual(tijden.map((t) => op(1, t)), [0, 1, 1, 0, 0, 1, 1, 0, 0]);
+  // Twee chips van dezelfde soort delen hun functies, niet hun toestand.
+  const tekst = schrijfModule(leidAf(deler(), opties));
+  assert.equal(tekst.split("const chip0 =").length - 1, 1);
+  assert.ok(!tekst.includes("const chip1 ="));
+});
+
+test("digitale chip: wat er niet klopt aan een chip, zegt de kern bij het afleiden", () => {
+  const met = (chip) => () => leidAf(deler(), { fs: FS, uitgangen: ["q1"], chips: { DFF4013: { ...DFF, ...chip } } });
+  assert.throws(met({ uit: ["q", "weg"] }), /mist de pin weg/);
+  assert.throws(met({ uit: ["q", "d"] }), /pin staat er twee keer in/);
+  assert.throws(met({ schmitt: ["q"] }), /schmitt-trigger op q/);
+  assert.throws(met({ lengte: undefined }), /lengte/);
+  assert.throws(met({ js: "{ begin(s, inp, uit) {} }" }), /stap\(s, inp, uit\) ontbreekt/);
+});
+
+test("digitale chip: een chip die er na een wissel bij komt, telt een hoge klok niet als flank", () => {
+  // De eerste kern kent alleen XU1; de tweede ook XU2, terwijl de klok hoog staat.
+  const een = teller4017("PULSE(0 5 0.5m 10u 10u 0.5m 1m)");
+  const twee = een.replace("Rl0 q0", `XU2 clk inh rst ${Q10.map((n) => `z${n}`).join(" ")} zo vdd 0 CNT4017\nRl0 q0`);
+  const opties = { fs: FS, uitgangen: Q10.map((n) => `q${n}`) };
+  const a = maakKern(leidAf(een, opties));
+  a.werkpunt();
+  assert.deepEqual(standen(a, FS, [2.7e-3]), [3]);
+  const b = maakKern(leidAf(twee, opties));
+  b.neemOver(a.toestand());
+  b.blok(5, Q10.map(() => new Float64Array(5)));
+  const { XU1, XU2 } = b.toestand().digitaal;
+  assert.equal(XU1[0], 3);
+  assert.equal(XU2[0], 0);
+  assert.equal(XU1.length, CHIPS.CNT4017.lengte + 3 + 11);
 });
