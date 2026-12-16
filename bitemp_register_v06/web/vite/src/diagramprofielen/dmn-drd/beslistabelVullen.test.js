@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { vulBeslistabel, normaliseerInvoerCel, normaliseerUitvoerCel, korteHash, tabelTekst } from "./beslistabelVullen.js";
+import { rekenTabelUit } from "../../simulatie/beslistabel.js";
+
+// DRD: twee invoergegevens (leeftijd, rol) met een pijl naar de beslissing "Tarief".
+const elementen = (beslistabel) => ({
+  d1: { id: "d1", elementType: "decision", naam: "Tarief", data: beslistabel ? { beslistabel } : {} },
+  i1: { id: "i1", elementType: "inputData", naam: "leeftijd", data: { gegeven: { veldNaam: "leeftijd" } } },
+  i2: { id: "i2", elementType: "inputData", naam: "rol", data: { gegeven: { veldNaam: "rol" } } },
+  c1: { id: "c1", elementType: "infoReq", source: "i1", target: "d1" },
+  c2: { id: "c2", elementType: "infoReq", source: "i2", target: "d1" },
+});
+
+test("vult een lege beslissing: invoer uit het DRD, uitvoer en regels uit de opdracht, vaste id's", () => {
+  const opdracht = {
+    hitPolicy: "first",
+    uitvoer: [{ naam: "tarief", type: "number" }],
+    regels: [
+      { invoer: { leeftijd: "< 18" }, uitvoer: { tarief: "5" } },
+      { invoer: { rol: "bestuurder" }, uitvoer: { tarief: "0" } },
+      { invoer: {}, uitvoer: { tarief: "10" } },
+    ],
+  };
+  const a = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht });
+  assert.deepEqual(a.fouten, []);
+  assert.equal(a.tabel.hitPolicy, "FIRST");
+  assert.deepEqual(a.tabel.inputs.map((k) => k.naam), ["leeftijd", "rol"]);
+  const h = korteHash("d1");
+  assert.deepEqual(a.tabel.rules.map((r) => r.id), [`rule_${h}_1`, `rule_${h}_2`, `rule_${h}_3`]);
+  assert.equal(a.tabel.outputs[0].id, `out_${h}_1`);
+  // Kale tekst wordt tekst tussen aanhalingstekens.
+  const rol = a.tabel.inputs.find((k) => k.naam === "rol");
+  assert.equal(a.tabel.rules[1].inputEntries[rol.id], '"bestuurder"');
+  assert.ok(a.opmerkingen.some((x) => x.includes("als tekst gelezen")));
+  // Opnieuw (voorstel → toepassen) geeft dezelfde id's.
+  const b = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht });
+  assert.deepEqual(b.tabel, a.tabel);
+  // De simulatie kan hem uitrekenen.
+  assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 12, rol: "x" } }).uitkomst.tarief, 5);
+  assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 40, rol: "bestuurder" } }).uitkomst.tarief, 0);
+  assert.match(tabelTekst(a.tabel), /rule_.*_1: < 18 \| - → 5/);
+});
+
+test("onbekende kolom, fout type en waarde buiten de enum zijn fouten", () => {
+  const els = elementen();
+  const a = vulBeslistabel({
+    elements: els,
+    beslissingId: "d1",
+    opdracht: {
+      uitvoer: [{ naam: "soort", waarden: ["vol", "half"] }],
+      regels: [
+        { invoer: { inkomen: "> 5" }, uitvoer: { soort: "vol" } },
+        { invoer: { leeftijd: "> 18" }, uitvoer: { soort: "kwart" } },
+        { invoer: {}, uitvoer: { soort: "half" } },
+      ],
+    },
+  });
+  assert.equal(a.fouten.length, 2);
+  assert.match(a.fouten[0], /geen invoerkolom "inkomen".*leeftijd, rol/);
+  assert.match(a.fouten[1], /"kwart" staat niet in de waarden/);
+  // Alleen de goede regel staat erin; enum-waarde netjes tussen aanhalingstekens.
+  assert.equal(a.tabel.rules.length, 1);
+  assert.equal(Object.values(a.tabel.rules[0].outputEntries)[0], '"half"');
+});
+
+test("UNIQUE met twee regels op dezelfde invoer is een fout, FIRST een waarschuwing", () => {
+  const opdracht = (hp) => ({ hitPolicy: hp, uitvoer: [{ naam: "x" }], regels: [{ invoer: { rol: '"a"' }, uitvoer: { x: '"1"' } }, { invoer: { rol: "a" }, uitvoer: { x: '"2"' } }] });
+  assert.match(vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: opdracht("UNIQUE") }).fouten[0], /UNIQUE/);
+  const f = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: opdracht("FIRST") });
+  assert.deepEqual(f.fouten, []);
+  assert.ok(f.waarschuwingen.some((w) => w.includes("dezelfde invoer")));
+});
+
+test("erbij: bestaande regels blijven, een regel met id wordt bijgewerkt; zonder erbij vervangen", () => {
+  const eerst = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: { uitvoer: [{ naam: "t", type: "number" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { t: "5" } }] } }).tabel;
+  const id = eerst.rules[0].id;
+  const els = elementen(eerst);
+  const bij = vulBeslistabel({ elements: els, beslissingId: "d1", opdracht: { erbij: true, regels: [{ id, uitvoer: { t: "6" } }, { invoer: { leeftijd: ">= 18" }, uitvoer: { t: "10" } }] } });
+  assert.deepEqual(bij.fouten, []);
+  assert.equal(bij.tabel.rules.length, 2);
+  assert.deepEqual(bij.regels.map((r) => r.status), ["gewijzigd", "nieuw"]);
+  assert.equal(bij.tabel.rules[0].outputEntries[eerst.outputs[0].id], "6");
+  assert.equal(bij.tabel.rules[0].inputEntries[eerst.inputs[0].id], "< 18");
+  assert.notEqual(bij.tabel.rules[1].id, id);
+  const vervang = vulBeslistabel({ elements: els, beslissingId: "d1", opdracht: { regels: [{ invoer: {}, uitvoer: { t: "1" } }] } });
+  assert.deepEqual(vervang.weg, [id]);
+  assert.equal(vervang.tabel.rules.length, 1);
+  assert.match(vulBeslistabel({ elements: els, beslissingId: "d1", opdracht: { erbij: true, regels: [{ id: "bestaat_niet", uitvoer: {} }] } }).fouten[0], /geen regel met die id/);
+});
+
+test("de lege uitvoer van Maken… in de Studio wordt hergebruikt", () => {
+  const studio = { naam: "Tarief", hitPolicy: "UNIQUE", inputs: [], outputs: [{ id: "out_x", fieldRef: null, adhoc: false, label: "", naam: "", type: "", datatype: "", enum: [] }], rules: [{ id: "rule_x", inputEntries: {}, outputEntries: { out_x: "" } }] };
+  const a = vulBeslistabel({ elements: elementen(studio), beslissingId: "d1", opdracht: { uitvoer: [{ naam: "tarief", type: "number" }], regels: [{ invoer: {}, uitvoer: { tarief: "1" } }] } });
+  assert.deepEqual(a.tabel.outputs.map((o) => [o.id, o.naam, o.adhoc]), [["out_x", "tarief", true]]);
+  assert.deepEqual(a.weg, ["rule_x"]);
+});
+
+test("geen beslissing → fout", () => {
+  assert.throws(() => vulBeslistabel({ elements: elementen(), beslissingId: "i1", opdracht: {} }), /geen beslissing/);
+});
+
+test("cellen: invoer en uitvoer", () => {
+  const getal = { naam: "n", type: "integer", enum: [] };
+  assert.equal(normaliseerInvoerCel(">= 18", getal).cel, ">= 18");
+  assert.equal(normaliseerInvoerCel("-", getal).cel, "");
+  assert.match(normaliseerInvoerCel("veel", getal).fout, /geen geldige cel/);
+  assert.match(normaliseerInvoerCel('"a"', getal).fout, /is een getal/);
+  const tekst = { naam: "t", type: "string", enum: [] };
+  assert.equal(normaliseerInvoerCel("a, b", tekst).cel, '"a", "b"');
+  assert.equal(normaliseerInvoerCel('not("a")', tekst).cel, 'not("a")');
+  const bekend = new Set(["leeftijd"]);
+  assert.equal(normaliseerUitvoerCel("goedgekeurd", tekst, bekend).cel, '"goedgekeurd"');
+  assert.equal(normaliseerUitvoerCel("leeftijd >= 65", { type: "boolean" }, bekend).cel, "leeftijd >= 65");
+  assert.match(normaliseerUitvoerCel("salaris > 2", { type: "boolean" }, bekend).waarschuwing, /salaris/);
+  assert.match(normaliseerUitvoerCel("ja", { type: "boolean" }, bekend).fout, /true\/false/);
+});

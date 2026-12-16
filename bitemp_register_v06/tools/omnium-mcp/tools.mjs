@@ -8,7 +8,7 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
-import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
+import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
 const tekstVan = (x) => String(x ?? "").trim();
@@ -302,6 +302,32 @@ ${codeStandTekst()}`);
       return tekst(`${stand.verouderd ? `${codeStandTekst(stand)}
 
 ` : ""}${wijzigingTekst(uit, toepassen)}`);
+    },
+  },
+  {
+    name: "beslistabel_vullen",
+    description:
+      "Vul de beslistabel van een DMN-beslissing (taal DMN DRD), gecontroleerd. Standaard een voorstel; met toepassen: true gaat de tabel als één wijziging naar de server (open Studio's zien het live). Met fouten verandert er niets. " +
+      "De invoerkolommen volgen uit het diagram: elke pijl (information requirement) van een invoergegeven of beslissing naar deze beslissing is één kolom; maak die eerst met model_wijzigen. Uitvoerkolommen maak je hier. " +
+      "tabel: {hitPolicy?: UNIQUE|FIRST|PRIORITY|ANY|COLLECT|RULE ORDER|OUTPUT ORDER, uitvoer?: [{naam, type?: string|number|boolean|date, waarden?: [vaste waarden]}], " +
+      "regels: [{id?, invoer: {<kolomnaam of id>: <cel>}, uitvoer: {<kolomnaam of id>: <cel>}}], erbij?: boolean}. " +
+      "Een invoercel: \"tekst\", getal, true/false/null, < > <= >= met een waarde, komma = of, not(...), leeg of - = elke waarde; kale tekst wordt tekst tussen aanhalingstekens. Een uitvoercel: een waarde of een CEL-expressie over de invoerkolommen. " +
+      "Zonder erbij vervangt de opdracht alle regels; met erbij: true komen ze erbij en werkt een regel met de id van een bestaande regel alleen de genoemde cellen bij. " +
+      "Het antwoord geeft de hele tabel met de id's van kolommen (in_…, out_…) en regels (rule_…); die zijn vast, dus voorstel en toepassen geven dezelfde id's. Vind de beslissing met project_bekijken of elementen_zoeken.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        beslissing: { type: "string", description: "id of naam van de beslissing (elementtype decision)" },
+        tabel: { type: "object", description: "de opdracht, zie de beschrijving" },
+        toepassen: { type: "boolean", description: "false (standaard): alleen voorstel; true: doorvoeren" },
+      },
+      required: ["project", "beslissing", "tabel"],
+    },
+    async run(api, { project, beslissing, tabel, toepassen = false }) {
+      const uit = await vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen });
+      const t = await beslistabelTekst(uit, toepassen);
+      return uit.uitkomst.fouten.length ? fout(t) : tekst(t);
     },
   },
 ];

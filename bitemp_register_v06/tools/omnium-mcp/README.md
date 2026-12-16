@@ -20,6 +20,7 @@ Eerste stap van AI-1 (BACKLOG, 14-10-2026); opzet zoals de MusicBrain-MCP (stdio
 | `project_afsplitsen` | een branch van een map maken (een voorstel naast MAIN); een bestaande open branch voor die map komt terug in plaats van een tweede (15-12) |
 | `project_vergelijken` | het verschil van een branch met MAIN: in de map, buiten de map en alleen op MAIN; met `vorm: "json"` gestructureerd voor een site (15-12). Samenvoegen zit er bewust niet in: dat doet een modelleur in de Studio |
 | `model_wijzigen` | een plan (JSON) laten controleren en, met `toepassen: true`, doorvoeren; ook eigenschappen van een bestaand element (`bestaand` + `eigenschappen`) |
+| `beslistabel_vullen` | de beslistabel van een DMN-beslissing vullen: uitvoerkolommen en regels, gecontroleerd (kolomnamen, cel-notatie, type en vaste waarden, UNIQUE zonder dubbele invoer). Invoerkolommen volgen uit de pijlen in het DRD. Vaste id's (`rule_…`, `out_…`), dus voorstel en toepassen geven dezelfde; met fouten verandert er niets (17-12, dienstenmodule 4a) |
 
 Alles gaat via de gewone Omnium-API (`/api/meldingen`, `/api/studio/projecten`), dus dezelfde
 afscherming als in de Studio.

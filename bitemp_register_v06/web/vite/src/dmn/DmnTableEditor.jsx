@@ -174,13 +174,19 @@ export default function DmnTableEditor({ table, onChange, onRequestBind, onPromo
     const entries = kant === "input" ? rule.inputEntries : rule.outputEntries;
     const waarde = entries[clause.id] ?? "";
     const heeftEnum = Array.isArray(clause.enum) && clause.enum.length > 0;
+    // Een vaste waarde staat als tekst tussen aanhalingstekens in de cel ("vol"), zoals de
+    // simulatie en FEEL hem lezen (17-12; vóór die datum schreef deze keuzelijst hem kaal: die
+    // cellen worden nog herkend). Een cel die geen enkele vaste waarde is (bv. "a", "b") blijft
+    // een tekstveld, zodat de keuzelijst haar niet stil leeg maakt.
+    const kaal = /^"((?:[^"\\]|\\.)*)"$/.exec(String(waarde).trim())?.[1]?.replace(/\\(.)/g, "$1") ?? String(waarde).trim();
+    const inLijst = heeftEnum && (!kaal || clause.enum.map(String).includes(kaal));
     return (
       <td key={clause.id}>
-        {heeftEnum ? (
+        {heeftEnum && inLijst ? (
           <select
             className="dmn-cell-input"
-            value={waarde}
-            onChange={(e) => onChange(zetCel(table, rule.id, clause.id, kant, e.target.value))}
+            value={kaal}
+            onChange={(e) => onChange(zetCel(table, rule.id, clause.id, kant, e.target.value ? JSON.stringify(e.target.value) : ""))}
           >
             <option value="">{kant === "input" ? "— (elke) —" : "—"}</option>
             {clause.enum.map((v) => (

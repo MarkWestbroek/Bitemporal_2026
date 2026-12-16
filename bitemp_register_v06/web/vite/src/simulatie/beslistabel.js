@@ -92,6 +92,40 @@ export function celPast(cel, waarde) {
   });
 }
 
+/**
+ * Is een invoercel leesbaar voor `celPast`? Zelfde notatie, zonder uit te rekenen (17-12, de
+ * MCP-tool beslistabel_vullen controleert er cellen mee vóór ze in het model komen).
+ * @param {string} cel
+ * @returns {string|null} de fout, of null als de cel leesbaar is
+ */
+export function invoerCelFout(cel) {
+  const t = String(cel ?? "").trim();
+  if (!t || t === "-") return null;
+  const niet = /^not\s*\(([\s\S]*)\)$/.exec(t);
+  if (niet) return invoerCelFout(niet[1]);
+  for (const deel of splits(t)) {
+    const v = /^(<=|>=|<|>)\s*(.+)$/.exec(deel);
+    try {
+      waardeUit(v ? v[2] : deel);
+    } catch (e) {
+      return e.message;
+    }
+  }
+  return null;
+}
+
+/** Een enkele waarde (tekst tussen aanhalingstekens, getal, true, false, null) of null als het geen waarde is. */
+export function leesWaarde(tekst) {
+  try {
+    return { waarde: waardeUit(String(tekst ?? "")) };
+  } catch {
+    return null;
+  }
+}
+
+/** De delen van een cel, gesplitst op komma's buiten aanhalingstekens en haakjes. */
+export const celDelen = (tekst) => splits(String(tekst ?? ""));
+
 /** CEL uitrekenen; onleesbaar of een onbekende variabele gooit Onleesbaar. */
 export function rekenCel(expressie, context) {
   let boom;

@@ -418,3 +418,57 @@ test("project_vergelijken: groepen in de map, buiten de map en op MAIN; json-vor
   const geenTak = await voerUit(nepTakApi(), "project_vergelijken", { project: "p1" });
   assert.match(geenTak.content[0].text, /is geen branch/);
 });
+
+// ── Beslistabel vullen (17-12, dienstenmodule 4a) ──
+
+/** Nep-server met een DRD: invoergegeven "leeftijd" → beslissing "Tarief". */
+function nepDrdApi() {
+  const log = [];
+  const elements = {
+    d1: { id: "d1", naam: "Tarief", elementType: "decision", compartimenten: [], data: {} },
+    i1: { id: "i1", naam: "leeftijd", elementType: "inputData", compartimenten: [], data: { gegeven: { veldNaam: "leeftijd" } } },
+    c1: { id: "c1", elementType: "infoReq", source: "i1", target: "d1", data: {} },
+  };
+  const inhoud = { formaat: "studio-project", versie: 3, project: { id: "p1", naam: "Zandbak" }, structuur: { mappen: {}, plaatsing: {} }, kruisverbanden: [], profielen: { dmnDrd05: { diagramTypeId: "dmn-drd", elements, diagrams: {} } } };
+  return {
+    log,
+    basis: "http://test",
+    async get(pad) {
+      log.push(["GET", pad]);
+      if (pad === "/api/studio/projecten") return [{ id: "p1", naam: "Zandbak", recht: "schrijven", versie: 3 }];
+      if (pad === "/api/studio/projecten/p1") return { id: "p1", naam: "Zandbak", versie: 3, tot_volgnummer: 1, recht: "schrijven", inhoud };
+      if (pad.startsWith("/api/studio/projecten/p1/ops")) return { ops: [], laatste: 1, meer: false };
+      throw new Error(`onverwacht ${pad}`);
+    },
+    async post(pad, body) { log.push(["POST", pad, body]); return { van: 2, tot: 2 }; },
+    async put() { throw new Error("niet verwacht"); },
+  };
+}
+
+test("beslistabel_vullen: voorstel met vaste id's, toepassen stuurt één element; fouten sturen niets", async () => {
+  const tabel = { hitPolicy: "FIRST", uitvoer: [{ naam: "tarief", type: "number" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { tarief: "5" } }, { invoer: {}, uitvoer: { tarief: "10" } }] };
+  const api = nepDrdApi();
+  const voorstel = await voerUit(api, "beslistabel_vullen", { project: "Zandbak", beslissing: "tarief", tabel });
+  const t = voorstel.content[0].text;
+  assert.match(t, /^Voorstel \(nog niet toegepast\): beslistabel van "Tarief" \(d1\)/);
+  assert.match(t, /Regels: 2 nieuw/);
+  assert.match(t, /Invoer: leeftijd \[in_invoer_i1\]/);
+  const ids = [...t.matchAll(/(rule_\w+):/g)].map((m) => m[1]);
+  assert.equal(ids.length, 2);
+  assert.equal(api.log.filter(([m]) => m === "POST").length, 0);
+
+  const klaar = await voerUit(api, "beslistabel_vullen", { project: "Zandbak", beslissing: "d1", tabel, toepassen: true });
+  assert.match(klaar.content[0].text, /^Toegepast/);
+  const [, pad, body] = api.log.find(([m]) => m === "POST");
+  assert.equal(pad, "/api/studio/projecten/p1/ops");
+  assert.deepEqual(body.ops.map((o) => `${o.store}:${o.op}`), ["model:dmnDrd05:patchElementen"]);
+  const el = body.ops[0].args[0].zet.d1;
+  assert.deepEqual(el.data.beslistabel.rules.map((r) => r.id), ids);
+  assert.equal(el.data.beslistabel.hitPolicy, "FIRST");
+
+  const mis = await voerUit(nepDrdApi(), "beslistabel_vullen", { project: "Zandbak", beslissing: "d1", tabel: { uitvoer: [{ naam: "x" }], regels: [{ invoer: { inkomen: "> 1" }, uitvoer: { x: "1" } }] }, toepassen: true });
+  assert.equal(mis.isError, true);
+  assert.match(mis.content[0].text, /^NIET toegepast[\s\S]*geen invoerkolom "inkomen"/);
+  const onbekend = await voerUit(nepDrdApi(), "beslistabel_vullen", { project: "Zandbak", beslissing: "Bestaat niet", tabel: {} });
+  assert.match(onbekend.content[0].text, /Geen beslissing "Bestaat niet".*Tarief \(d1\)/);
+});
