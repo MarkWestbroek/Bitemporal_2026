@@ -2868,6 +2868,20 @@ dag vervangen).
   `bewaarAantal` is sinds 14-12 een getal: de inspector heeft een editor voor datatype `integer`
   (`diagramcore/inspector/geheelGetal.js`). Een ouder werkbestand kan nog tekst hebben ("5"); de
   opruimtaak leest beide, en een ontbrekend of onleesbaar aantal betekent daar "alles".
+- **Een toestandsdiagram uitvoeren** (16-12, `simulatie/toestandsmachine.js`; nog zonder scherm). Los van BPMN:
+  `leesToestandsmachine(model, diagram)`, `begin(machine, {signalen})` en `stap(machine, toestand,
+  {gebeurtenis, signalen})` geven de nieuwe toestand en de acties. Op een transitie:
+  - *trigger*: de naam van een gebeurtenis, of `when(<CEL>)`: gaat af op het moment dat de uitdrukking waar wordt
+    (opgaande flank `when(clk)`, neergaande `when(!clk)`);
+  - *guard*: CEL over signalen en variabelen, of `else`;
+  - *effect*: `naam = <CEL>`, `n++`, `n--` of een vrije actie, gescheiden door `;`. `n = n + 1` telt niet: `+`
+    voegt in onze CEL teksten samen. Het lezen geeft daar een melding van.
+
+  Samengestelde toestanden, keuze, junction, historie, entry- en exit-point en interne transities werken volgens
+  UML; een submachine telt als gewone toestand en `after(…)` gaat niet af (beide met een melding). Aanleiding:
+  digitale onderdelen in de schakelingsimulatie (vraag Mark via M2-ELECTRONICA, 13-12). De test legt de teller
+  4017 als toestandsdiagram monster voor monster naast de live motor. De live motor zelf rekent de 4017 nog met
+  zijn eigen code (`toestandsmodel/schrijfJs.js`).
 - **Scenario's in het project: het profiel Simulatiemodel** (16-11, ontwerp §12). Een simulatie is een model
   (M1) in de modeltaal `simulatie` (M2, `diagramprofielen/simulatie/`, in het project profiel
   `simulatiemodel05`). Het staat in het project, gaat mee in bewaren en synchroniseren, en is te tekenen.
