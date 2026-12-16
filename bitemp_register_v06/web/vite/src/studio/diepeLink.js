@@ -2,7 +2,8 @@
 /**
  * diepeLink — een link die de Studio op één modelonderdeel opent (dienstenmodule punt 2, 15-12).
  *
- *   /studio?project=<id>&diagram=<id>&element=<id>&map=<id>
+ *   /viz/react/studio?project=<id>&diagram=<id>&element=<id>&map=<id>
+ *   (het pad van de Studio op een instantie; `/studio` zonder voorvoegsel bestaat daar niet)
  *
  * - `project`: het project-id op de server. Staat er een ander project open in deze tab, dan
  *   haalt de Studio dit project op (zoals "Van server ophalen…").
