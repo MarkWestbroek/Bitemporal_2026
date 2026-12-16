@@ -190,3 +190,23 @@ test("een getekende «traceert naar» wordt het gegeven: één veld vanzelf, bij
   await expect(veld.locator("select").nth(1)).toHaveValue("npn");
   await expect(veld.locator("select").nth(2)).toHaveValue("");
 });
+
+test("vaste waarden: de keuzelijst toont \"vol\" en een oude kale cel, en schrijft tussen aanhalingstekens (17-12)", async ({ page }) => {
+  await opzet(page);
+  await page.evaluate(async () => {
+    const reg = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
+    const s = reg.getProfieltype("dmnDrd05").useStore.getState();
+    s.updateElementen({ top: { data: { beslistabel: { naam: "Top", hitPolicy: "FIRST", inputs: [], outputs: [{ id: "o1", naam: "soort", adhoc: true, type: "string", enum: ["vol", "half"] }],
+      rules: [{ id: "r1", inputEntries: {}, outputEntries: { o1: '"vol"' } }, { id: "r2", inputEntries: {}, outputEntries: { o1: "half" } }] } } } });
+  });
+  await kies(page, "top");
+  await page.getByTestId("beslistabel-bewerken").click();
+  const dlg = page.getByTestId("beslistabel-dialoog");
+  const keuzes = dlg.locator("tbody select.dmn-cell-input");
+  await expect(keuzes).toHaveCount(2);
+  await expect(keuzes.nth(0)).toHaveValue("vol");
+  await expect(keuzes.nth(1)).toHaveValue("half");
+  await keuzes.nth(1).selectOption("vol");
+  await dlg.getByTestId("beslistabel-opslaan").click();
+  await expect.poll(async () => (await tabel(page, "top"))?.rules?.map((r) => r.outputEntries.o1)).toEqual(['"vol"', '"vol"']);
+});

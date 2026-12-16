@@ -639,6 +639,20 @@ te wijzigen.
 > `bron.uitvoerId` (`simulatie/beslistabel.js`). Nog niet: een modelveld
 > op de tabel slepen dat zelf het invoergegeven met pijl maakt.
 >
+> **Vullen via de MCP (17-12, dienstenmodule 4a):** de tool `beslistabel_vullen` vult de tabel van
+> een beslissing vanuit een agent (`diagramprofielen/dmn-drd/beslistabelVullen.js`, puur; de MCP-kant
+> in `tools/omnium-mcp/model.mjs`). De invoerkolommen komen uit het DRD, net als in de dialoog
+> (`metInvoerUitDrd`); de opdracht maakt alleen uitvoerkolommen (ad-hoc, binden aan een veld blijft
+> in de Studio). Controle: kolom bestaat (naam, label of id), cel in de notatie van de simulatie
+> (`invoerCelFout`), type (getal, waar/onwaar) en vaste waarden, en bij UNIQUE geen twee regels met
+> dezelfde invoer. Kale tekst wordt `"tekst"`; een uitvoercel mag een CEL-expressie zijn. Id's zijn
+> vast: `rule_<h>_<n>`/`out_<h>_<n>` met `<h>` een korte hash van de beslissing (uniek in één
+> DMN-document) en `<n>` het eerste vrije nummer, zodat voorstel en toepassen dezelfde id's geven.
+> Standaard vervangt de opdracht de regels; met `erbij` komen ze erbij en werkt een regel met een
+> bestaande id alleen de genoemde cellen bij. Met fouten gaat er niets naar de server. Een vaste
+> waarde staat sindsdien ook vanuit de keuzelijst van de editor tussen aanhalingstekens (`"vol"`),
+> zoals simulatie en FEEL hem lezen; oude kale cellen worden nog herkend.
+>
 > **Getekende «traceert naar» → gegeven (Mark, 16-11):** een met de hand getekende koppeling
 > «traceert naar» van een invoergegeven naar een element wordt omgezet in het gegeven
 > (`studio/traceNaarGegeven.js`, plan puur; `traceNaarGegevenKoppeling.js` draait het na elke
