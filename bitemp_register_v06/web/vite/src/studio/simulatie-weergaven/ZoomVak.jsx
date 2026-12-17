@@ -116,6 +116,8 @@ export function ZoomVak({ html, sleutel, binnenRef, testId }) {
   return (
     <div
       ref={vak}
+      // Dezelfde thema-kleuren als het canvas: zonder deze klasse blijft de tekst in het donkere thema donker.
+      className="dc-canvasvlak"
       data-testid={testId}
       data-zoom={beeld ? beeld.k.toFixed(3) : ""}
       style={{ position: "relative", overflow: "hidden", flex: 1, minHeight: 120, cursor: sleep.current?.bezig ? "grabbing" : "default", touchAction: "none" }}

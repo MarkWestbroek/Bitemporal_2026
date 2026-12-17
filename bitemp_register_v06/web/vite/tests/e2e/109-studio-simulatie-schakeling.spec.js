@@ -1183,6 +1183,13 @@ test("paneel: de stem heeft een paneel met namen; draaien daar is draaien aan he
   const paneel = page.getByTestId("simulatie-paneel"), schema = page.getByTestId("simulatie-schakeling-schema");
   await expect(paneel).toBeVisible();
   await expect(schema).toBeVisible();
+  // De naam naast een onderdeel is leesbaar in het donkere thema (licht) en in het lichte (donker).
+  const helderheid = () => schema.locator("text", { hasText: /^R21$/ }).first().evaluate((e) => getComputedStyle(e).fill.match(/\d+/g).slice(0, 3).reduce((som, x) => som + Number(x), 0) / 3);
+  const thema = (naam) => page.evaluate((n) => document.querySelector("[data-studio-theme]").setAttribute("data-studio-theme", n), naam);
+  await thema("light");
+  expect(await helderheid()).toBeLessThan(90);
+  await thema("dark");
+  expect(await helderheid()).toBeGreaterThan(180);
   // De uitgang krijgt vanzelf een meter: dan is er iets te horen.
   const meters = () => page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM);
   await expect.poll(meters).toBe(1);
