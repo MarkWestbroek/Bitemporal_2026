@@ -31,7 +31,7 @@ try {
 | `netlijst.js` | De netlijst lezen tot onderdelen; subcircuits uitschrijven; diode en transistor als B-bronnen |
 | `uitdrukking.js` | De uitdrukking van een B-bron lezen, afleiden en vereenvoudigen (bomen van gewone objecten) |
 | `afleiden.js` | `leidAf`: knooppuntanalyse, per schakelaarstand de matrices, de keuze van de oplosser |
-| `schrijfJs.js` | `schrijfJs`, `schrijfModule`, `maakKern`: de tussenvorm als JavaScript-tekst |
+| `schrijfJs.js` | `schrijfKern` (vorm en getallen), `schrijfJs`, `schrijfModule`, `maakKern`: de tussenvorm als JavaScript-tekst |
 
 ## Woordenschat
 
@@ -508,6 +508,43 @@ De rekentijd blijft gelijk (het gebeurt een paar keer per seconde); `leidAf` van
 plaats van 15 ms. Van de voorbeelden gaan de oscillator en de phaser met JFET's van 1 naar 0 missers,
 de multivibrator van 14 naar 8 per seconde; de rest rekent gelijk (grootste verschil 7e-8 V).
 `dieper: 1` in `leidAf` zet het uit.
+
+### Vorm en getallen: warme kernen
+
+Een potmeter verdraaien is een nieuwe afleiding, en tot 17-12-2026 ook een nieuwe `new Function`. V8
+begint dan zonder iets te weten: de kern draait eerst onvertaald, en een blok dat 2,7 ms mag duren kostte
+tot 30 ms. Bij draaien komt er elk beeldje een stand bij, dus de live motor rekende bijna altijd op koude
+code. Met ruis op de fuzz vielen er hoorbare gaten (melding Mark).
+
+Daarom schrijft `schrijfKern` de kern in twee delen: de **vorm** (de code, met `G[12]` waar een coëfficiënt
+staat) en de **getallen** die in G horen. Alleen coëfficiënten uit de matrices gaan naar G; constanten uit
+de modellen staan gewoon in de vorm. `schrijfJs` is dezelfde tekst met de getallen erbij.
+
+- **`kern.opnieuw(getallen)`** maakt van een gebruikte kern een nieuwe met andere getallen. De uitkomst is
+  tot op de bit die van een verse kern; de vertaalde code blijft.
+- **`Voorraad`** (menger.js) bewaart kernen per vorm en geeft er een die niet meerekent. Elke kern is apart
+  gecompileerd: met één functie die alle kernen maakt, kan V8 de arrays niet vast in de machinecode zetten.
+- **`Voorraad.warmOp`** rekent vóór het geluid drie kernen warm (hooguit 0,9 s samen; de fuzz 70 ms, de stem
+  0,3 s), met de geluidsklok stil. Tijdens het geluid kan dat niet: een koude kern duurt zelf langer dan een blok.
+- **`termen`** houdt de vorm gelijk. Een term die nul hoort te zijn komt uit de afleiding soms als precies 0
+  en soms als 1e-19, en stond dan wel of niet in de code: de stem had bij P2 50 vormen op 101 standen. Een term
+  die er één keer was, blijft er nu in en telt met 0 mee. `liveOpzet().kern` leidt bij het starten een paar keer
+  af met de potmeters op andere plekken, en vindt die termen vooraf (stem: ruim 0,1 s).
+  Alleen de potmeters, niet alle weerstanden: dat gaf drie keer zoveel termen en een stem die 40 % trager was.
+
+Een schakelaar kan wel een andere vorm geven; dan is de eerste kern koud, zoals voorheen.
+
+Gemeten in de browser (17-12, pc van Mark, 360 standen achter elkaar, onderbrekingen volgens `playbackStats`):
+
+| | in rust, eerst | in rust, nu | draaien, eerst | draaien, nu |
+|---|---|---|---|---|
+| fuzz P1, ruis | 0 | 0 | 4 (SIMSCH: 26) | 0 |
+| stem P2 | 7 | 0 | 1969 | 0 |
+| stem P8 | 9 | 0 | 1957 | 0 |
+| MS-20-filter P2, ruis, 4× | 0 | 0 | 1 | 0 |
+
+In eerdere rondes had de fuzz bij draaien soms nog 1 of 2 onderbrekingen. Wat daar overblijft is echt
+rekenwerk: ongeveer 20 monsters waar ook de deelstappen geen oplossing vinden, van 7 tot 9 ms per stuk.
 
 ### Opdelen: de stapfunctie onder de grens van V8 (14-12-2026)
 
