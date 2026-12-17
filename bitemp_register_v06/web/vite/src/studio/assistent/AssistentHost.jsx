@@ -156,7 +156,7 @@ function Voorstel({ voorstel, talen }) {
       )}
       {plan.hernoemd.length > 0 && <p><strong>Hernoemd:</strong> {plan.hernoemd.map((h) => `${h.oud} → ${h.naam}`).join(", ")}</p>}
       {plan.diagramHernoemd?.length > 0 && <p><strong>Diagram hernoemd:</strong> {plan.diagramHernoemd.map((h) => `${h.oud} → ${h.naam}`).join(", ")}</p>}
-      {plan.verbanden.length > 0 && <p><strong>Verbanden:</strong> {plan.verbanden.map((v) => `${naam(v.van)} ${v.soort} ${naam(v.naar)}`).join("; ")}</p>}
+      {plan.verbanden.length > 0 && <p><strong>Verbanden:</strong> {plan.verbanden.filter((_, i) => !wijziging.verbandOvergeslagen?.includes(i)).map((v) => `${naam(v.van)}${v.vanDeel ? ` (${v.vanDeel})` : ""} ${v.soort} ${naam(v.naar)}${v.naarDeel ? ` (${v.naarDeel})` : ""}`).join("; ")}</p>}
       {plan.opmerkingen.length > 0 && <ul className="ast-opmerkingen">{plan.opmerkingen.map((o, i) => <li key={i}>{o}</li>)}</ul>}
       {/* Wat de AI zelf niet kan, en wat de toepasser niet kon: apart en zichtbaar (Mark, 18-10:
           "een uitgebreid antwoord, maar geen effect"). */}

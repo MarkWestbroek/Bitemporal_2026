@@ -74,7 +74,10 @@ export function planTraceOmzetting({ links, dmnProfielen, elementVan }) {
       continue;
     }
     gezet.add(sleutel);
-    zet.push({ profielId: van.profielId, elementId: van.elementId, gegeven: gegevenVoor(naar.profielId, doel) });
+    // Getekend of gelegd op een veld (kruisverband met een deel, 17-12): dat veld is het gegeven.
+    const veld = naar.deel?.soort === "veld" ? veldenVanElement(doel).find((v) => v.uuid === naar.deel.id || v.naam === naar.deel.id) : null;
+    const gegeven = veld ? { profielId: naar.profielId, elementId: doel.id, veldNaam: veld.naam, ...(veld.uuid ? { uuid: veld.uuid } : {}) } : gegevenVoor(naar.profielId, doel);
+    zet.push({ profielId: van.profielId, elementId: van.elementId, gegeven });
     wis.push(l.id);
   }
   return { wis, zet };

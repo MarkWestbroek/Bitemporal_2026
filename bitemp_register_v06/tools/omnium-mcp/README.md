@@ -15,12 +15,12 @@ Eerste stap van AI-1 (BACKLOG, 14-10-2026); opzet zoals de MusicBrain-MCP (stdio
 | `melding_behandelen` | status (nieuw, klaar = klaar om op te pakken, in_behandeling, opgelost, afgewezen, dubbel), toelichting, prioriteit, behandelaar (beheerder) |
 | `projecten_lijst` | de Studio-projecten waar je bij mag, met je recht |
 | `modeltalen` | de modelleertalen (M2): typen, relaties met hun regels, aanwijzingen |
-| `project_bekijken` | de projectboom; of wat er in een map staat, **met ids** |
+| `project_bekijken` | de projectboom; of wat er in een map staat, **met ids**, met de beslistabellen (regel-ids) en de verbanden tussen talen |
 | `elementen_zoeken` | elementen in het hele project op naam of eigenschap; met `veld` (bv. `bwbVerwijzing`) een exacte waarde, zodat je een bestaand element (een wetsartikel) niet dubbel maakt (15-12) |
 | `project_afsplitsen` | een branch van een map maken (een voorstel naast MAIN); een bestaande open branch voor die map komt terug in plaats van een tweede (15-12) |
 | `project_vergelijken` | het verschil van een branch met MAIN: in de map, buiten de map en alleen op MAIN; met `vorm: "json"` gestructureerd voor een site (15-12). Samenvoegen zit er bewust niet in: dat doet een modelleur in de Studio |
-| `model_wijzigen` | een plan (JSON) laten controleren en, met `toepassen: true`, doorvoeren; ook eigenschappen van een bestaand element (`bestaand` + `eigenschappen`) |
-| `beslistabel_vullen` | de beslistabel van een DMN-beslissing vullen: uitvoerkolommen en regels, gecontroleerd (kolomnamen, cel-notatie, type en vaste waarden, UNIQUE zonder dubbele invoer). Invoerkolommen volgen uit de pijlen in het DRD. Vaste id's (`rule_…`, `out_…`), dus voorstel en toepassen geven dezelfde; met fouten verandert er niets (17-12, dienstenmodule 4a) |
+| `model_wijzigen` | een plan (JSON) laten controleren en, met `toepassen: true`, doorvoeren; ook eigenschappen van een bestaand element (`bestaand` + `eigenschappen`), en verbanden op een veld, beslisregel of kolom (`vanDeel`/`naarDeel`, 17-12) |
+| `beslistabel_vullen` | de beslistabel van een DMN-beslissing vullen: uitvoerkolommen en regels, gecontroleerd (kolomnamen, cel-notatie, type en vaste waarden, UNIQUE zonder dubbele invoer). Invoerkolommen volgen uit de pijlen in het DRD. Id's (`rule_…`, `out_…`) volgen uit de inhoud: voorstel en toepassen geven dezelfde en een gelijke regel houdt zijn id. Het antwoord noemt verbanden die door de nieuwe tabel los raken of op een gewijzigde regel uitkomen; met fouten verandert er niets (17-12, dienstenmodule 4a) |
 
 Alles gaat via de gewone Omnium-API (`/api/meldingen`, `/api/studio/projecten`), dus dezelfde
 afscherming als in de Studio.

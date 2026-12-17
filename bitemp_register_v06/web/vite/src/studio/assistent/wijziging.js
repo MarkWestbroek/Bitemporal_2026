@@ -17,6 +17,7 @@ import { berekenUitlijning } from "../../diagramcore/layout/uitlijnen.js";
 import { plaatsSequenceUitPlan } from "../../diagramprofielen/sequence/plaatsUitPlan.js";
 import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../diagramcore/types/handelingen.js";
+import { vindDeel, linkIdVan } from "../koppelDeel.js";
 import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
@@ -766,12 +767,20 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   }
 
   // ── 6. Kruisverbanden ──
+  const verbandOvergeslagen = []; // index in plan.verbanden: niet gelegd, de reden staat in nietUitgevoerd
   const links = plan.verbanden
-    .map((v) => {
+    .map((v, i) => {
       const rij = { profielId: v.vanProfiel, elementId: ref(v.van) };
       const kolom = { profielId: v.naarProfiel, elementId: ref(v.naar) };
       if (!rij.elementId || !kolom.elementId) return null;
-      return { id: `${rij.profielId}::${rij.elementId}##${kolom.profielId}::${kolom.elementId}`, rij, kolom, soort: v.soort, omgekeerd: false };
+      // Op een deel (17-12): klopt dat niet, dan geen verband op het hele element in de plaats.
+      for (const [r, opgave] of [[rij, v.vanDeel], [kolom, v.naarDeel]]) {
+        if (!opgave) continue;
+        const g = vindDeel(elementVan(r.profielId, r.elementId), opgave);
+        if ("fout" in g) { nietUitgevoerd.push(`Verband "${v.soort}" niet gelegd: ${g.fout}.`); verbandOvergeslagen.push(i); return null; }
+        r.deel = g.deel;
+      }
+      return { id: linkIdVan(rij, kolom), rij, kolom, soort: v.soort, omgekeerd: false };
     })
     .filter(Boolean);
 
@@ -828,6 +837,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     profielen,
     plaatsing,
     links,
+    verbandOvergeslagen,
     openen,
     zonderDiagram,
     wis,

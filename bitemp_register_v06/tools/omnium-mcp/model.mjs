@@ -323,6 +323,38 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
 }
 
 /**
+ * De beslistabellen en kruisverbanden van wat er in een map staat, als tekst (17-12, 5a): regels en
+ * kolommen met hun id, en per verband de soort, het deel (veld, regel, kolom) en of dat nog klopt.
+ */
+export async function tabellenEnVerbandenTekst(proj, bestaand, { max = 200 } = {}) {
+  const { deelTekst, uiteindeSleutel } = await laad("studio/koppelDeel.js");
+  const { tabelTekst } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
+  const elVan = (ref) => proj.profielen[ref?.profielId]?.elements?.[ref?.elementId];
+  const r = [];
+  const inMap = new Set();
+  for (const b of bestaand) {
+    for (const { id } of b.elementen) {
+      inMap.add(`${b.profielId}::${id}`);
+      const el = proj.profielen[b.profielId]?.elements?.[id];
+      const t = el?.data?.beslistabel;
+      if (t && typeof t === "object") r.push(`beslistabel van ${id} "${el.naam || ""}"`, ...tabelTekst({ hitPolicy: "UNIQUE", ...t, inputs: t.inputs || [], outputs: t.outputs || [], rules: t.rules || [] }).split("\n").map((x) => `  ${x}`));
+    }
+  }
+  const raakt = (ref) => inMap.has(`${ref?.profielId}::${ref?.elementId}`);
+  const links = (proj.links || []).filter((l) => l?.rij && l?.kolom && (raakt(l.rij) || raakt(l.kolom)));
+  const eind = (ref) => {
+    const el = elVan(ref);
+    return `${ref.elementId} "${el?.naam || "?"}"${ref.deel ? ` ${deelTekst(el, ref.deel)} [${uiteindeSleutel(ref).split("#").slice(1).join("#")}]` : ""}`;
+  };
+  for (const l of links.slice(0, max)) {
+    const [van, naar] = l.omgekeerd ? [l.kolom, l.rij] : [l.rij, l.kolom];
+    r.push(`verband: ${eind(van)} — ${l.soort} → ${eind(naar)}`);
+  }
+  if (links.length > max) r.push(`… en nog ${links.length - max} verbanden`);
+  return r.join("\n");
+}
+
+/**
  * De beslistabel van een DMN-beslissing vullen (17-12, dienstenmodule punt 4a). De regels staan in
  * web/vite/src/diagramprofielen/dmn-drd/beslistabelVullen.js; hier: project lezen, beslissing
  * zoeken (id of naam), en met `toepassen` het element als één projectsync-operatie sturen. Met
@@ -347,9 +379,17 @@ export async function vulBeslistabelInProject(api, { project, beslissing, tabel,
   if (gevonden.length > 1) throw new Error(`"${b}" past op meer beslissingen; noem de id: ${gevonden.map((k) => k.el.id).join(", ")}.`);
   const { profielId, el } = gevonden[0];
   const uitkomst = vulBeslistabel({ elements: proj.profielen[profielId].elements, beslissingId: el.id, opdracht: typeof tabel === "string" ? JSON.parse(tabel) : tabel || {} });
+  const nieuw = { ...el, data: { ...(el.data || {}), beslistabel: uitkomst.tabel } };
+  // Kruisverbanden op een regel of kolom (5a): wat raakt los, en welke regel is veranderd terwijl
+  // er iets naar wijst. Ze blijven staan; de modelleur of de agent beslist.
+  const { nietKloppendeDelen, deelTekst, DEEL_LABEL } = await laad("studio/koppelDeel.js");
+  const verwijzingen = nietKloppendeDelen({ links: proj.links, profielId, element: nieuw }).map(({ link, deel, ander, stand }) => {
+    const anderEl = proj.profielen[ander?.profielId]?.elements?.[ander?.elementId];
+    const doel = `"${anderEl?.naam || ander?.elementId}"${ander?.deel ? ` (${deelTekst(anderEl, ander.deel)})` : ""}`;
+    return `${DEEL_LABEL[deel.soort]} ${deel.id} ("${deel.naam || ""}") — ${link.soort} — ${doel}: ${stand === "los" ? "raakt los, de " + DEEL_LABEL[deel.soort] + " staat niet meer in de tabel" : "de regel heeft een andere inhoud dan bij het koppelen; klopt het verband nog?"}`;
+  });
   let verstuurd = 0;
   if (toepassen && !uitkomst.fouten.length) {
-    const nieuw = { ...el, data: { ...(el.data || {}), beslistabel: uitkomst.tabel } };
     await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/ops`, {
       clientId: CLIENT_ID,
       via,
@@ -357,11 +397,11 @@ export async function vulBeslistabelInProject(api, { project, beslissing, tabel,
     });
     verstuurd = 1;
   }
-  return { project: p, profielId, beslissing: el, uitkomst, verstuurd };
+  return { project: p, profielId, beslissing: el, uitkomst, verwijzingen, verstuurd };
 }
 
 /** Uitkomst van vulBeslistabelInProject als tekst (en de tabel met alle id's). */
-export async function beslistabelTekst({ project, beslissing, uitkomst, verstuurd }, toepassen) {
+export async function beslistabelTekst({ project, beslissing, uitkomst, verwijzingen = [], verstuurd }, toepassen) {
   const { tabelTekst } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
   const { fouten, waarschuwingen, opmerkingen, regels, weg } = uitkomst;
   const kop = fouten.length
@@ -372,6 +412,7 @@ export async function beslistabelTekst({ project, beslissing, uitkomst, verstuur
   const telling = ["nieuw", "gewijzigd", "ongewijzigd"].map((s) => [s, regels.filter((x) => x.status === s).length]).filter(([, n]) => n);
   if (telling.length || weg.length) r.push("", `Regels: ${[...telling.map(([s, n]) => `${n} ${s}`), ...(weg.length ? [`${weg.length} weg (${weg.join(", ")})`] : [])].join(", ")}.`);
   r.push("", tabelTekst(uitkomst.tabel));
+  if (verwijzingen.length) r.push("", "Verwijzingen om na te kijken (ze blijven staan; leg het verband opnieuw met model_wijzigen, of haal het in de Studio weg):", ...verwijzingen.map((x) => `- ${x}`));
   if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
   if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
   if (!toepassen && !fouten.length) r.push("", "Roep beslistabel_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
@@ -422,7 +463,10 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
     const wat = [l.vorm && `vorm ${l.vorm === "bezier" ? "krom" : l.vorm}`, l.boom && `boomstijl, ouder ${l.boom}`, l.bron && `bron ${l.bron}`, l.doel && `doel ${l.doel}`].filter(Boolean).join(", ");
     r.push(`~ lijnen: ${l.relatie ? `relatie ${l.relatie}` : `kinderen van ${naam(l.ouder)}`} — ${wat}`);
   }
-  for (const v of plan.verbanden) r.push(`+ verband: ${naam(v.van)} ${v.soort} ${naam(v.naar)}`);
+  for (const [i, v] of plan.verbanden.entries()) {
+    if (wijziging.verbandOvergeslagen?.includes(i)) continue; // staat onder NIET GEDAAN
+    r.push(`+ verband: ${naam(v.van)}${v.vanDeel ? ` (${v.vanDeel})` : ""} ${v.soort} ${naam(v.naar)}${v.naarDeel ? ` (${v.naarDeel})` : ""}`);
+  }
   if (plan.opmerkingen.length) r.push("", "Bijgestuurd:", ...plan.opmerkingen.map((x) => `- ${x}`));
   if (plan.problemen.length) r.push("", "Weggelaten:", ...plan.problemen.map((x) => `- ${x}`));
   // Expliciet wat niet gebeurt, zodat de aanroepende AI het niet als gedaan meldt.
