@@ -24,6 +24,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Pinnamen in een chip zijn in het donkere thema weer te lezen** (Schakeling 1.38.1, 17-12): een tekst op een
   gevuld vlak van het symbool krijgt de tekstkleur van dat vlak, een tekst ernaast die van het canvas. Ook de naam
   boven een losse poort, op het binnendiagram van een subschakeling, is weer te lezen.
+- **Simulatie van een schakeling in het donkere thema** (17-12, gemeld door Mark): de namen en waarden naast de
+  onderdelen waren donker op donker; ze volgen nu het thema, zoals in Modelleren.
 
 ## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
