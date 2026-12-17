@@ -39,7 +39,7 @@ Deze bestanden blijven de volledige tekst; een nieuw of gewijzigd ADR zet je op 
 | [0016](0016-elementsubtype.md) | Het elementsubtype: een verbijzondering op een eigenschap, geen eigen type | Aanvaard | 2026-12-08 |
 | [0017](0017-relatie-als-ding.md) | Een relatie als ding: een lijn eindigt op een vak of een punt, nooit op een lijn | Aanvaard | 2026-12-08 |
 | [0018](0018-spice-netlijst-als-contract-ngspice-als-referentie.md) | De SPICE-netlijst is het contract; ngspice is de referentie-rekenmotor voor schakelingen | Aanvaard | 2026-12-13 |
-| [0019](0019-toestandsmodel-als-tweede-rekenmotor.md) | Een toestandsmodel, afgeleid uit de netlijst, als tweede rekenmotor naast ngspice | Voorgesteld | 2026-12-13 |
+| [0019](0019-toestandsmodel-als-tweede-rekenmotor.md) | Een toestandsmodel, afgeleid uit de netlijst, als tweede rekenmotor naast ngspice | Aanvaard | 2026-12-13 |
 
 **Profiel Besluiten (ADR)** (03-12, Mark): het formaat wordt **MADR**, en er is een eigen profiel
 (`adr05`, zie `docs/STUDIO.md`): een besluit is een kaart met nummer, status en datum, en met
@@ -53,8 +53,7 @@ en elementsubtype (08-12)*: elk besluit met zijn overwogen opties als **optie** 
 *overweegt* en *kiest*.
 
 ADR-0018 en 0019 (13-12, de simulatie van schakelingen) komen uit de notitie *Circuit Studio of
-SPICE*. Mark aanvaardde 0018 op 13-12; 0019 (het toestandsmodel) blijft **voorgesteld** tot hij kiest
-of het een vervolg krijgt. Op app staan ze sinds 13-12 in dezelfde map, op het diagram *Besluiten
+SPICE*. Mark aanvaardde 0018 op 13-12; 0019 (het toestandsmodel) op 17-12. Op app staan ze sinds 13-12 in dezelfde map, op het diagram *Besluiten
 simulatie van schakelingen (13-12)*, met hun overwogen opties.
 
 ## Nieuwe ADR
