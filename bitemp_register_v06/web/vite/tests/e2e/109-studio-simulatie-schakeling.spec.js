@@ -836,8 +836,8 @@ test("ijken: de stem wordt gemeten, de midi zet zijn CV via de stemtabel, en dra
   await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
   await page.getByTestId("simulatie-schakeling-start").click();
   await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
-  // Een meter op de uitgang: daar luister je, en daar meet het ijken (door filter en VCA heen).
-  await page.evaluate((pad) => window.__e2eModules[pad].prik("vb:stem:UIT.1"), SCHERM);
+  // Het paneel zette al een meter op de uitgang: daar luister je, en daar meet het ijken (door filter en VCA heen).
+  await expect.poll(() => page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.map((m) => m.plek), SCHERM)).toEqual(["vb:stem:UIT.1"]);
   const knop = page.getByTestId("simulatie-ijk");
   await expect(knop).toHaveText("IJk de oscillator");
   await knop.click();
@@ -1159,4 +1159,79 @@ test("toon volgen: de golfvorm staat stil op de toon die erop staat, en op wat e
   expect(await hz()).toBeLessThan(286);
   expect((await lijn(stemUit)).length).toBeGreaterThan(500);
   await page.keyboard.up("a");
+});
+
+test("paneel: de stem heeft een paneel met namen; draaien daar is draaien aan het schema, en rechtsom is altijd meer", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  const laad = (id) =>
+    page.evaluate(
+      ({ VOORBEELDEN, REGISTER, SCHERM, id }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === id);
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+        m[SCHERM].useSchakelingRun.setState({ diagramId: v.diagram.id, status: "leeg", knoopVan: {}, meters: [], stand: {} });
+      },
+      { VOORBEELDEN, REGISTER, SCHERM, id }
+    );
+  await laad("stem");
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const paneel = page.getByTestId("simulatie-paneel"), schema = page.getByTestId("simulatie-schakeling-schema");
+  await expect(paneel).toBeVisible();
+  await expect(schema).toBeVisible();
+  // De uitgang krijgt vanzelf een meter: dan is er iets te horen.
+  const meters = () => page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM);
+  await expect.poll(meters).toBe(1);
+  // Op het front Spelen staan de acht controls om op te spelen, niet de twee om mee af te stellen.
+  await expect(paneel.locator("[data-control]")).toHaveCount(8);
+  await expect(paneel.locator('[data-control="stemming"]')).toHaveCount(0);
+
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const pos = (naam) => page.evaluate(({ pad, naam }) => window.__e2eModules[pad].useSchakelingRun.getState().bedienbaar.find((b) => b.naam === naam), { pad: SCHERM, naam });
+  const draai = async (control, dy) => {
+    const b = await paneel.locator(`[data-control="${control}"] [data-weergave="knob"]`).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 3);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 3 - dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  await draai("attack", 40);
+  expect((await pos("P1")).pos).toBeGreaterThan(0.6);
+  // Sustain en cutoff: op het paneel meer, aan de potmeter minder.
+  await draai("sustain", 40);
+  expect((await pos("P3")).pos).toBeLessThan(0.4);
+  await expect(paneel.locator('[data-control="sustain"]')).toHaveAttribute("data-stand", /^(6|7|8|9)\d%$/);
+  await paneel.locator('[data-control="lfoAan"] [data-weergave="toggle"]').click();
+  expect((await pos("S1")).dicht).toBe(true);
+  // Het mod wheel staat naast het klavier.
+  await page.getByTestId("simulatie-klavier-mod").fill("127");
+  await expect(page.getByTestId("simulatie-modwiel")).toHaveValue("127");
+
+  // Het front Alles: ook afstellen, en de aansluitingen. GATE licht op zolang je een toets vasthoudt.
+  await page.getByTestId("simulatie-front-alles").click();
+  await expect(paneel.locator("[data-control]")).toHaveCount(10);
+  await expect(paneel.locator("[data-poort]")).toHaveCount(5);
+  await page.keyboard.down("a");
+  await expect(paneel.locator('[data-poort="gate"]')).toHaveAttribute("data-actief", "ja");
+  await page.keyboard.up("a");
+  await expect(paneel.locator('[data-poort="gate"]')).toHaveAttribute("data-actief", "nee");
+
+  // Alleen het paneel, alleen het schema.
+  await page.getByTestId("simulatie-beeld-paneel").click();
+  await expect(schema).toHaveCount(0);
+  await expect(paneel).toBeVisible();
+  await page.getByTestId("simulatie-beeld-schema").click();
+  await expect(paneel).toHaveCount(0);
+  await expect(schema).toBeVisible();
+  // In de zijbalk heten de knoppen naar wat ze doen.
+  await expect(page.getByTestId("simulatie-schakeling-bediening")).toContainText("attack (P1)");
+  // Een schema zonder paneel heeft de keuze niet.
+  await laad("fuzz");
+  await expect(page.getByTestId("simulatie-beeld-paneel")).toHaveCount(0);
 });

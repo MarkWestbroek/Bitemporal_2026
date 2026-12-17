@@ -21,8 +21,9 @@ function bewaardOctaaf() {
   }
 }
 
-/** @param {{noot: number|null, speel: (bron: string, noot: number|null) => void, tekst: string}} props */
-export function KlavierBalk({ noot, speel, tekst }) {
+/** @param {{noot: number|null, speel: (bron: string, noot: number|null) => void, tekst: string,
+ *   modwiel?: number|null, zetModwiel?: (w: number) => void}} props `modwiel` (0–1): null = geen mod wheel */
+export function KlavierBalk({ noot, speel, tekst, modwiel = null, zetModwiel }) {
   const [octaaf, zetOctaaf] = useState(bewaardOctaaf);
   const toetsen = useMemo(() => klavierToetsen(octaaf), [octaaf]);
   const vak = useRef(/** @type {HTMLDivElement|null} */ (null));
@@ -87,6 +88,12 @@ export function KlavierBalk({ noot, speel, tekst }) {
   const knop = { width: 30, height: 28, fontSize: 16, fontWeight: 700, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
   return (
     <div ref={vak} data-testid="simulatie-klavier" data-octaaf={octaaf} data-klinkt={noot ?? ""} style={{ borderTop: "1px solid var(--s-border, #e2e8f0)", padding: "6px 12px", display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+      {modwiel != null && (
+        <label style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 11, color: "var(--s-fg-muted, #64748b)" }} title="Het mod wheel: hoe diep de LFO werkt. CC 1 van een midi-keyboard doet hetzelfde.">
+          <input type="range" data-testid="simulatie-klavier-mod" min={0} max={127} step={1} value={Math.round(modwiel * 127)} onChange={(e) => zetModwiel?.(Number(e.target.value) / 127)} style={{ writingMode: "vertical-lr", direction: "rtl", height: 64, width: 18 }} />
+          Mod
+        </label>
+      )}
       <button type="button" data-testid="simulatie-klavier-lager" style={knop} disabled={octaaf <= OCTAAF_MIN} onClick={() => schuif(-1)} title="Een octaaf lager (toets −)" aria-label="Een octaaf lager">−</button>
       <svg
         ref={svg}
@@ -94,7 +101,7 @@ export function KlavierBalk({ noot, speel, tekst }) {
         tabIndex={0}
         role="group"
         aria-label={`Toetsenbord vanaf C${octaaf}`}
-        style={{ flex: "0 1 480px", minWidth: 0, height: "auto", aspectRatio: `${BREEDTE} / ${WIT_H}`, touchAction: "none", userSelect: "none", cursor: "pointer", outline: "none" }}
+        style={{ flex: "0 1 480px", minWidth: 0, /* de tekst ernaast wisselt van lengte: het klavier mag daar niet van verschuiven */ height: "auto", aspectRatio: `${BREEDTE} / ${WIT_H}`, touchAction: "none", userSelect: "none", cursor: "pointer", outline: "none" }}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -127,7 +134,7 @@ export function KlavierBalk({ noot, speel, tekst }) {
         })}
       </svg>
       <button type="button" data-testid="simulatie-klavier-hoger" style={knop} disabled={octaaf >= OCTAAF_MAX} onClick={() => schuif(1)} title="Een octaaf hoger (toets +)" aria-label="Een octaaf hoger">+</button>
-      <span data-testid="simulatie-klavier-noot" style={{ fontSize: 12, color: "var(--s-fg-muted, #64748b)", fontVariantNumeric: "tabular-nums" }}>{tekst}</span>
+      <span data-testid="simulatie-klavier-noot" style={{ flex: "1 1 0", minWidth: 110, fontSize: 12, color: "var(--s-fg-muted, #64748b)", fontVariantNumeric: "tabular-nums" }}>{tekst}</span>
     </div>
   );
 }
