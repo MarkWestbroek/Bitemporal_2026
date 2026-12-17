@@ -7,8 +7,6 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
-
-## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
   frequentie, schaal en stemming als oct/V en Hz. Gemeten met de live motor. Verandert een onderdeel of een waarde
@@ -19,6 +17,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   naar hun stand. Zes staan er klaar (Bas, Lead, Pluk, Zwelling, Orgel, Wobbel); je eigen patches bewaar je in
   de browser. Als bestand (`.patch.json`) gaan ze heen en weer met MusicBrain. Schaal en stemming horen bij het
   instrument en niet bij een patch.
+
+## [studio/v0.68.0] — 2026-12-17
+### Toegevoegd
 - **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
   Eigenschappen en in de beslistabel zie je bijvoorbeeld uit welk wetsartikel een regel komt, en leg,
   bevestig of verwijder je dat verband. Een veld dat naar een ander onderdeel verhuist, houdt zijn verband.
