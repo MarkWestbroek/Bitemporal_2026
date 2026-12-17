@@ -104,3 +104,6 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   toestandsdiagram in de basisbibliotheek wijst (`gedrag-4013`); daarvoor gebruikt Schematics nu de
   **basisbibliotheek als gebruikt project** (laatste stand). Het project telt nu 3932 elementen
   (sessie M2-ELECTRONICA, op verzoek van Mark).
+- **17-12-2026 — functie op de knoppen van de envelop en de stem.** Veertien onderdelen kregen hun *functie* (attack,
+  decay, sustain, release; bij de stem ook schaal, stemming, cutoff, resonantie, LFO-snelheid en S1 = LFO naar
+  filter). Verder is er niets veranderd; het project telt nog steeds 3932 elementen (sessie SIMSCH, op verzoek van Mark).
