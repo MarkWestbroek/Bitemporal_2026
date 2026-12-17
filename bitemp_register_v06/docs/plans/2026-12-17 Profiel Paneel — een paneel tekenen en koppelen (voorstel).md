@@ -1,6 +1,6 @@
 # Profiel Paneel — een paneel tekenen en koppelen (voorstel)
 
-**Status:** akkoord van Mark op 17-12-2026 (§9); sessie SIMSCH. Nog niets gebouwd; SIMSCH begint met stap 1 en 2.
+**Status:** akkoord van Mark op 17-12-2026 (§9); sessie SIMSCH. Stap 1 en 2 zijn gebouwd, zie §10.
 **Hoort bij:** [Speel en verander patch](<2026-12-16 Speel en verander patch — paneel, rack en patch als grens (notitie).md>),
 stap 3. Stap 1 (het paneel van de stem) en stap 2 (patches) staan er al, met het paneel vast in de code.
 
@@ -128,3 +128,24 @@ Mark is het met alle drie de voorstellen eens:
 1. **De koppeling staat in een aparte Realisatie** (§3), en niet op de control.
 2. **Het paneel van de stem komt op app in het project Schematics**, naast het schema.
 3. **Een rack en kabels komen later**, na stap 5.
+
+## 10. Stap 1 en 2 (SIMSCH, 17-12)
+
+Branch `feat/profiel-paneel`. Het profiel staat in `web/vite/src/diagramprofielen/paneel/` (zie de README daar) en is
+aangemeld in de Studio, de render-service en de MCP. M3 en de motor zijn niet veranderd.
+
+- **De stem gaat zonder verlies heen en terug** tussen code en model: fronts, plaatsen, omkering, gemeten waarden en
+  sleutels. `docs/schematics/bouw.mjs` zet haar paneel in het project Schematics, in de map van de stem.
+- **De simulatie leest het model.** `paneelBron.js` zoekt een realisatie die naar het schema wijst; anders geldt het
+  vaste paneel. Ook dat loopt door dezelfde tekenaar, dus er is één weg. Passen er meer panelen, dan kies je er een.
+- **De fuzz met een eigen paneel** speelt in een browsertest, met een knop en een schuif. Het paneel maken uit een schema
+  is stap 3.
+
+Anders dan in §5 en §8 stond:
+
+- Een paneel uit een **gebruikt project** kan nog niet: de simulatie kiest alleen schema's uit het eigen project.
+- `FrontPaneel.jsx` is gebleven, maar tekent zelf geen paneel meer: het legt de bespeelbare knoppen over de tekening.
+- De melding bij een **draaiknop aan een schakelaar** is er nog niet. Een profiel ziet de elementen van een andere taal niet;
+  in de simulatie staat zo'n knop bleek.
+
+Volgende: stap 3, een paneel maken uit een schema.

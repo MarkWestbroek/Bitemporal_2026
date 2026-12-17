@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Nieuwe taal: Paneel (1.0.0)** (17-12, akkoord Mark). Teken het paneel van een apparaat: een module met knoppen,
+  schuiven, schakelaars, leds en aansluitingen. Elk front is een diagram met een keuze daaruit. Een realisatie koppelt
+  de controls aan een schema.
+- **De simulatie speelt op een paneel uit het model** (17-12): wijst een realisatie naar het schema dat je simuleert, dan
+  verschijnt dat paneel, met de fronts zoals je ze getekend hebt. Een control die nergens aan hangt staat er bleek. Zonder
+  paneel in het project blijft dat van de stem werken.
 - **De grafiek van de simulatie is in hoogte te verslepen** (17-12, Mark), met de greep aan de bovenrand; dubbelklik
   zet hem terug. De hoogte blijft bewaard in de browser, en de grafiek gebruikt nu de volle breedte.
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als

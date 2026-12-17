@@ -11,12 +11,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { VOORBEELDEN, RUBRIEKEN } from "../../web/vite/src/diagramprofielen/schakeling/voorbeelden/schakelingen.js";
+import { modelUitPaneel } from "../../web/vite/src/diagramprofielen/paneel/omzetten.js";
+import { PANELEN } from "../../web/vite/src/studio/simulatie-weergaven/panelen.js";
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT_ID = "b7c1f0e2-5d34-4a86-9f21-3e6a8c4d7b10";
 export const PROJECT_NAAM = "Schematics";
 export const UIT = path.join(HIER, "schematics.studio-project.json");
 const PROFIEL = "schakeling05";
+const PANEEL = "paneel05";
 
 /** Id's zonder dubbele punt of apenstaartje: de sleutels van de projectboom gebruiken "::". */
 const h = (id) => String(id).replace(/[:@]/g, "_");
@@ -63,13 +66,28 @@ export function bouwProject() {
       plaatsing[`${PROFIEL}::${h(d.id)}`] = map;
     }
   }
+  // Het paneel van een schakeling (nu alleen de stem) komt in dezelfde map als haar schema.
+  const panelen = { elements: {}, diagrams: {} };
+  for (const paneel of PANELEN) {
+    const koppel = (aan, poort) => { const id = `vb_${paneel.id}_${aan}${poort ? ".1" : ""}`; return elements[id] ? { profielId: PROFIEL, elementId: id } : null; };
+    const m = modelUitPaneel(paneel, { koppel, realisatieNaam: "Schema van de stem" });
+    Object.assign(panelen.elements, m.elements);
+    Object.assign(panelen.diagrams, m.diagrams);
+    const map = `map_${h(paneel.id)}`;
+    // In de boom hangt alles onder de module; alleen zij krijgt een plaats in de map.
+    plaatsing[`el::${PANEEL}::paneel_${paneel.id}_module`] = map;
+    for (const id of Object.keys(m.diagrams)) plaatsing[`${PANEEL}::${id}`] = map;
+  }
   return {
     formaat: "studio-project",
     versie: 3,
     project: { id: PROJECT_ID, naam: PROJECT_NAAM },
     structuur: { mappen, plaatsing, plaatsingVolgorde: Object.keys(plaatsing) },
     kruisverbanden: [],
-    profielen: { [PROFIEL]: { diagramTypeId: PROFIEL, elements, diagrams, actiefDiagramId: Object.keys(diagrams)[0], meta: null } },
+    profielen: {
+      [PROFIEL]: { diagramTypeId: PROFIEL, elements, diagrams, actiefDiagramId: Object.keys(diagrams)[0], meta: null },
+      [PANEEL]: { diagramTypeId: "paneel", ...panelen, actiefDiagramId: Object.keys(panelen.diagrams)[0] ?? null, meta: null },
+    },
   };
 }
 

@@ -43,7 +43,8 @@ import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, 
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
-import { paneelVoor, paneelStand } from "../simulatie-weergaven/panelen.js";
+import { paneelStand } from "../simulatie-weergaven/panelen.js";
+import { panelenBij } from "../simulatie-weergaven/paneelBron.js";
 import { FrontPaneel } from "../simulatie-weergaven/FrontPaneel.jsx";
 import { PatchBalk } from "../simulatie-weergaven/PatchBalk.jsx";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
@@ -52,6 +53,7 @@ import { chipsVanRun } from "./simulatieChips.js";
 import { standVan } from "../projectContext.js";
 
 const PROFIEL = "schakeling05";
+const PANEEL_PROFIEL = "paneel05";
 
 const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
 const hoofdknop = { ...knop, background: "linear-gradient(90deg, #60a5fa, #6366f1)", color: "#fff", border: "1px solid #6366f1" };
@@ -133,8 +135,11 @@ export const useSchakelingRun = create(() => ({
   /** Wat er in beeld staat als het schema een paneel heeft: het schema, het paneel of allebei. */
   /** @type {"schema" | "paneel" | "beide"} */
   beeld: "beide",
-  /** Welk front van het paneel. */
-  front: "spelen",
+  /** Welk front van het paneel (null: het eerste), en welk paneel als er meer bij het schema horen. */
+  /** @type {string|null} */
+  front: null,
+  /** @type {string|null} */
+  paneel: null,
   /** De gekozen patch (id), of null: de standen zijn dan van jezelf. */
   /** @type {string|null} */
   patch: null,
@@ -2099,45 +2104,86 @@ function Klavier() {
   return <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} modwiel={s.mod ? s.modwiel : null} zetModwiel={zetModwiel} />;
 }
 
-/** Het paneel dat bij het gekozen schema hoort (panelen.js), of null. */
-function usePaneel(diagramId) {
+/** De panelen die bij het gekozen schema horen (paneelBron.js), het beste eerst. */
+function usePanelen(diagramId) {
   const { elements, diagrams } = useSchakeling();
-  return useMemo(() => (diagramId && diagrams?.[diagramId] ? paneelVoor(elements, spiceBereik({ elements, diagrams }, diagramId).onderdelen) : null), [elements, diagrams, diagramId]);
+  const usePaneelStore = getProfieltype(PANEEL_PROFIEL)?.useStore;
+  const paneelElements = usePaneelStore ? usePaneelStore((s) => s.elements) : null;
+  const paneelDiagrams = usePaneelStore ? usePaneelStore((s) => s.diagrams) : null;
+  return useMemo(
+    () => (diagramId && diagrams?.[diagramId] ? panelenBij(elements, spiceBereik({ elements, diagrams }, diagramId).onderdelen, paneelElements ? { elements: paneelElements, diagrams: paneelDiagrams || {} } : null) : []),
+    [elements, diagrams, diagramId, paneelElements, paneelDiagrams]
+  );
+}
+
+/** Een control die je traploos zet; de rest is aan of uit. */
+const isRegelaar = (c) => c.soort === "knob" || c.soort === "slider";
+
+/** Controls die alleen iets laten zien. */
+const TONEND = new Set(["led", "display", "meter"]);
+
+/** Wat de leds, displays en meters van een paneel op dit tijdstip laten zien. */
+function tonendeStanden({ paneel, controls }, s) {
+  const uit = {};
+  for (const [id, onderdeel] of Object.entries(controls)) {
+    const soort = paneel.controls[id].soort;
+    if (!TONEND.has(soort) || !s.uitkomst) continue;
+    const i = indexOpTijd(s.uitkomst.tijd, s.t);
+    uit[id] = soort === "led" ? s.sterkte[onderdeel]?.[i] ?? 0 : spanningVan(s.uitkomst, s.knoopVan[onderdeel])?.[i] ?? null;
+  }
+  return uit;
 }
 
 /**
  * Het paneel onder (of in plaats van) het schema: de speler ziet attack en cutoff, niet P1 en P7
  * (notitie "Speel en verander patch"). Draaien op het paneel is draaien aan het onderdeel.
  */
-function Paneel({ gevonden, diagramId, alleen }) {
+function Paneel({ gevonden, panelen, diagramId, alleen }) {
   const { bedienbaar, poortAan, front: frontId, knoopVan, patch } = useSchakelingRun(useShallow((s) => ({ patch: s.patch, bedienbaar: s.bedienbaar, poortAan: s.poortAan, front: s.front, knoopVan: s.knoopVan })));
-  const { paneel, controls, poorten, gemeten } = gevonden;
+  const { paneel, controls, poorten, gemeten, staat } = gevonden;
+  const tonend = useSchakelingRun(useShallow((s) => tonendeStanden(gevonden, s)));
   const front = paneel.fronts.find((f) => f.id === frontId) || paneel.fronts[0];
   // Wie speelt wil de uitgang horen: daar komt een meter als er nog geen enkele staat (de eerste
   // meter is ook waar je naar luistert). Eén keer per schema: wie hem weghaalt, krijgt hem niet terug.
   const geprikt = useRef(/** @type {string|null} */ (null));
+  const uitgang = useMemo(() => {
+    const uit = Object.entries(paneel.poorten).filter(([s, p]) => p.richting === "uit" && poorten[s]);
+    return poorten[(uit.find(([, p]) => p.signaal === "audio") || uit[0])?.[0]] || null;
+  }, [paneel, poorten]);
   useEffect(() => {
-    if (geprikt.current === diagramId || !knoopVan[poorten.uit]) return;
+    if (geprikt.current === diagramId || !uitgang || !knoopVan[uitgang]) return;
     geprikt.current = diagramId;
-    if (!useSchakelingRun.getState().meters.length) prik(poorten.uit);
-  }, [diagramId, knoopVan, poorten]);
-  const standen = Object.fromEntries(Object.entries(controls).map(([id, onderdeel]) => {
+    if (!useSchakelingRun.getState().meters.length) prik(uitgang);
+  }, [diagramId, knoopVan, uitgang]);
+  const standen = { ...tonend };
+  for (const [id, onderdeel] of Object.entries(controls)) {
     const b = bedienbaar.find((x) => x.id === onderdeel), c = paneel.controls[id];
-    return [id, c.soort === "knob" ? paneelStand(c, b?.pos ?? 0.5) : !!b?.dicht];
+    if (b) standen[id] = isRegelaar(c) ? paneelStand(c, b.pos ?? 0.5) : !!b.dicht;
+  }
+  // Een knop aan een schakelaar (of andersom) kan niet: dan is hij niet te bedienen.
+  const gekoppeld = Object.fromEntries(Object.entries(controls).filter(([id, onderdeel]) => {
+    const b = bedienbaar.find((x) => x.id === onderdeel), c = paneel.controls[id];
+    return TONEND.has(c.soort) || (!!b && (b.soort === "potmeter") === isRegelaar(c));
   }));
-  const alsOnderdeel = (id, stand) => /** @type {[string, {pos?: number, dicht?: boolean}]} */ ([controls[id], paneel.controls[id].soort === "knob" ? { pos: paneelStand(paneel.controls[id], Number(stand)) } : { dicht: !!stand }]);
+  const alsOnderdeel = (id, stand) => /** @type {[string, {pos?: number, dicht?: boolean}]} */ ([controls[id], isRegelaar(paneel.controls[id]) ? { pos: paneelStand(paneel.controls[id], Number(stand)) } : { dicht: !!stand }]);
   const zetStand = (id, stand) => bedien(...alsOnderdeel(id, stand));
   return (
     <div style={{ padding: "6px 12px", borderTop: "1px solid var(--s-border, #e2e8f0)", flex: alleen ? "1 1 0" : "0 0 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ ...zacht, marginRight: 4 }}>Paneel {paneel.naam}</span>
+        {panelen.length > 1 ? (
+          <select data-testid="simulatie-paneel-keuze" aria-label="Paneel" style={veld} value={gevonden.id} onChange={(e) => { zet({ paneel: e.target.value, front: null }); e.target.blur(); }}>
+            {panelen.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}
+          </select>
+        ) : (
+          <span style={{ ...zacht, marginRight: 4 }}>Paneel {paneel.naam}</span>
+        )}
         {paneel.fronts.map((f) => (
-          <button key={f.id} type="button" data-testid={`simulatie-front-${f.id}`} aria-pressed={f.id === front.id} style={f.id === front.id ? hoofdknop : knop} onClick={() => zet({ front: f.id })}>{f.naam}</button>
+          <button key={f.id} type="button" data-testid={`simulatie-front-${f.naam.toLowerCase()}`} aria-pressed={f.id === front.id} style={f.id === front.id ? hoofdknop : knop} onClick={() => zet({ front: f.id })}>{f.naam}</button>
         ))}
         <span style={{ flex: 1 }} />
-        <PatchBalk paneel={paneel} standen={standen} gekozen={patch} kies={(id) => zet({ patch: id })} zetStanden={(nieuw) => bedienMeer(Object.entries(nieuw).map(([id, w]) => alsOnderdeel(id, w)))} />
+        <PatchBalk key={paneel.id} paneel={paneel} standen={standen} gekozen={patch} kies={(id) => zet({ patch: id })} zetStanden={(nieuw) => bedienMeer(Object.entries(nieuw).filter(([id]) => gekoppeld[id]).map(([id, w]) => alsOnderdeel(id, w)))} />
       </div>
-      <FrontPaneel paneel={paneel} front={front} standen={standen} zet={zetStand} actief={{ gate: poortAan }} gemeten={gemeten} stijl={alleen ? { flex: "1 1 0", minHeight: 0 } : { maxHeight: front.poorten ? 300 : 190 }} />
+      <FrontPaneel staat={staat} paneel={paneel} front={front} standen={standen} gekoppeld={gekoppeld} zet={zetStand} actief={Object.fromEntries(Object.entries(paneel.poorten).filter(([, p]) => p.signaal === "gate" && p.richting === "in").map(([s]) => [s, poortAan]))} gemeten={gemeten} stijl={alleen ? { flex: "1 1 0", minHeight: 0 } : { maxHeight: front.poorten ? 300 : 190 }} />
     </div>
   );
 }
@@ -2147,7 +2193,9 @@ const BEELDEN = [["schema", "Schema"], ["beide", "Beide"], ["paneel", "Paneel"]]
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
   const gekozen = useSchakelingRun((s) => s.beeld);
-  const gevonden = usePaneel(diagramId);
+  const panelen = usePanelen(diagramId);
+  const paneelId = useSchakelingRun((s) => s.paneel);
+  const gevonden = panelen.find((p) => p.id === paneelId) || panelen[0] || null;
   const beeld = gevonden ? gekozen : "schema";
   useAfspelen();
   return (
@@ -2163,7 +2211,7 @@ export function Main() {
         </div>
       )}
       {beeld !== "paneel" && <SchemaMetLicht diagramId={diagramId} />}
-      {beeld !== "schema" && gevonden && <Paneel gevonden={gevonden} diagramId={diagramId} alleen={beeld === "paneel"} />}
+      {beeld !== "schema" && gevonden && <Paneel key={gevonden.id} gevonden={gevonden} panelen={panelen} diagramId={diagramId} alleen={beeld === "paneel"} />}
       <Klavier />
       <Metergrafiek />
     </div>
