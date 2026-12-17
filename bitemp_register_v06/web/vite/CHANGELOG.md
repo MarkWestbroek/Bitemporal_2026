@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een paneel om de stem op te bespelen** (17-12, Mark): onder het schema staan Cutoff, Resonantie, Attack,
+  Decay, Sustain, Release en de LFO met hun naam, en rechtsom is altijd meer. Het front *Alles* heeft ook het
+  afstellen en de aansluitingen. Kies *Schema*, *Beide* of *Paneel*. De uitgang krijgt vanzelf een meter, en
+  het mod wheel staat naast het klavier.
+- **Een onderdeel heet in de simulatie naar wat het doet** (17-12): "attack (P1)" als het een *functie* heeft.
+  De voorbeelden Envelop en Stem hebben die.
 - **MCP-tool `formulier_vullen`** (17-12, dienstenmodule 4b). Een agent leest en vult een formulier of
   taakformulier als layout. Elk veld krijgt een vaste id naast de key, zodat key, label en plek kunnen
   wijzigen zonder dat een kruisverband zijn veld kwijtraakt.
