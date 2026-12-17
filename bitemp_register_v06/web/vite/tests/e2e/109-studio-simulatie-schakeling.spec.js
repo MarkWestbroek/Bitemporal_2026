@@ -971,3 +971,175 @@ test("digitale chip: de sequencer rekent live uit het toestandsdiagram van de 40
   await expect(chips).toContainText("Rekent uit het gedragsmodel");
   await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
 });
+
+test("schermtoetsenbord: muis en letters bespelen de stem, + en − wisselen het octaaf, een tekstveld speelt niet", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await page.addInitScript(() => {
+    const ingang = { name: "Test-keyboard", onmidimessage: null };
+    window.__midi = (data) => ingang.onmidimessage?.({ data: Uint8Array.from(data) });
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["1", ingang]]), onstatechange: null });
+  });
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  const laad = (id) =>
+    page.evaluate(
+      ({ VOORBEELDEN, REGISTER, id }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === id);
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      },
+      { VOORBEELDEN, REGISTER, id }
+    );
+  await laad("stem");
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const klavier = page.getByTestId("simulatie-klavier");
+  await expect(klavier).toHaveCount(0); // alleen bij Live
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await expect(klavier).toBeVisible();
+  await expect(page.getByTestId("simulatie-klavier-noot")).toHaveText("Druk eerst op Simuleer.");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const poort = () => page.evaluate((pad) => { const p = window.__e2eModules[pad].poortNu(); return `${p.gate ? "open" : "dicht"} ${p.cv.toFixed(3)}`; }, SCHERM);
+
+  // De letters: A = C4 (0 V), H = A4; de laatste klinkt, loslaten valt terug op wat je nog vasthoudt.
+  await page.keyboard.down("a");
+  await expect.poll(poort).toBe("open 0.000");
+  await page.keyboard.down("h");
+  await expect.poll(poort).toBe("open 0.750");
+  await expect(klavier.locator('[data-noot="69"]')).toHaveAttribute("data-aan", "ja");
+  await expect(page.getByTestId("simulatie-klavier-noot")).toHaveText("A4 · CV 0,750 V");
+  await page.keyboard.up("h");
+  await expect.poll(poort).toBe("open 0.000");
+  // Een octaaf hoger met een toets ingedrukt: die laat straks gewoon los.
+  await page.keyboard.press("+");
+  await expect(klavier).toHaveAttribute("data-octaaf", "5");
+  await page.keyboard.up("a");
+  await expect.poll(poort).toBe("dicht 0.000");
+  await page.keyboard.down("l");
+  await expect.poll(poort).toBe("open 2.167"); // D6
+  await page.keyboard.up("l");
+  await page.keyboard.press("-");
+  await page.keyboard.press("-");
+  await expect(klavier).toHaveAttribute("data-octaaf", "3");
+  await page.getByTestId("simulatie-klavier-hoger").click();
+  await expect(klavier).toHaveAttribute("data-octaaf", "4");
+
+  // De muis: indrukken, glijden naar een andere toets, loslaten.
+  const vak = await klavier.locator("svg").boundingBox();
+  const wit = (i) => [vak.x + (vak.width * (i + 0.5)) / 15, vak.y + vak.height * 0.85];
+  await page.mouse.move(...wit(0));
+  await page.mouse.down();
+  await expect.poll(poort).toBe("open 0.000");
+  await page.mouse.move(...wit(7), { steps: 8 });
+  await expect.poll(poort).toBe("open 1.000");
+  await page.mouse.up();
+  await expect.poll(poort).toBe("dicht 1.000");
+
+  // In een veld typ je; na een schuif (mod wheel) speel je gewoon door.
+  await page.getByTestId("simulatie-schakeling-duur").click();
+  await page.keyboard.down("d");
+  await page.keyboard.up("d");
+  expect(await poort()).toBe("dicht 1.000");
+  await page.getByTestId("simulatie-modwiel").focus();
+  await page.keyboard.down("d");
+  await expect.poll(poort).toBe("open 0.333");
+  await page.keyboard.up("d");
+  await expect.poll(poort).toBe("dicht 0.333");
+
+  // Een midi-keyboard licht op het klavier op.
+  await page.getByTestId("simulatie-midi").check();
+  await expect(page.getByTestId("simulatie-midi-melding")).toHaveText("Midi: Test-keyboard");
+  await page.evaluate(() => window.__midi([0x90, 64, 100]));
+  await expect(klavier.locator('[data-noot="64"]')).toHaveAttribute("data-aan", "ja");
+  await page.evaluate(() => window.__midi([0x80, 64, 0]));
+  await expect(klavier).toHaveAttribute("data-klinkt", "");
+
+  // Weg met het klavier: de letters doen niets meer.
+  await page.getByTestId("simulatie-klavier-aan").uncheck();
+  await expect(klavier).toHaveCount(0);
+  await page.keyboard.down("a");
+  await page.keyboard.up("a");
+  expect(await poort()).toBe("dicht 0.333");
+});
+
+test("toon volgen: de golfvorm staat stil op de toon die erop staat, en op wat een oscillator zelf maakt", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  // Laad een voorbeeld, kies Live en zet een meter op de genoemde aansluitingen; geeft hun knopen.
+  const begin = async (id, aansluitingen) => {
+    await page.evaluate(
+      ({ VOORBEELDEN, REGISTER, SCHERM, id }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === id);
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+        m[SCHERM].useSchakelingRun.setState({ diagramId: v.diagram.id, status: "leeg", motor: "live", knoopVan: {}, meters: [] });
+      },
+      { VOORBEELDEN, REGISTER, SCHERM, id }
+    );
+    await page.waitForFunction((pad) => Object.keys(window.__e2eModules[pad].useSchakelingRun.getState().knoopVan).length > 0, SCHERM);
+    return page.evaluate(
+      ({ REGISTER, SCHERM, aansluitingen }) => {
+        const m = window.__e2eModules, { elements } = m[REGISTER].getProfieltype("schakeling05").useStore.getState();
+        const { knoopVan } = m[SCHERM].useSchakelingRun.getState();
+        const knopen = aansluitingen.map((naam) => Object.entries(knoopVan).find(([pid]) => { const o = elements[elements[pid]?.data?.randVan]; return ["stekker", "aansluiting"].includes(o?.elementType) && String(o.naam).toUpperCase() === naam; })[1]);
+        m[SCHERM].useSchakelingRun.setState({ meters: knopen.map((knoop, i) => ({ knoop, kleur: ["#f97316", "#06b6d4"][i] })) });
+        return knopen;
+      },
+      { REGISTER, SCHERM, aansluitingen }
+    );
+  };
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const toon = page.getByTestId("simulatie-golfvorm-toon"), golf = page.getByTestId("simulatie-golfvorm");
+  const status = page.getByTestId("simulatie-schakeling-status");
+  const lijn = (knoop) => golf.locator(`[data-golf-van="${knoop}"]`).getAttribute("points");
+  const hoogten = (punten) => punten.trim().split(" ").map((p) => Number(p.split(",")[1]));
+
+  // De fuzz met een toon op IN: de frequentie is bekend, en met geluid (de worklet) levert hij elk monster.
+  const [IN, UIT] = await begin("fuzz", ["IN", "UIT"]);
+  await page.getByTestId("simulatie-invoer-knoop").selectOption(IN);
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+  await page.getByTestId("simulatie-geluid-aan").check();
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("met geluid", { timeout: 60_000 });
+  await page.getByTestId("simulatie-toon-volgen").check();
+  await expect(toon).toHaveText("220,0 Hz, 3 perioden");
+  // Stilstaand: de sinus op IN begint steeds in het midden en gaat omhoog, en twee beelden zijn gelijk.
+  await page.waitForTimeout(3000);
+  const a = hoogten(await lijn(IN)), beginA = await golf.getAttribute("data-begin");
+  await expect.poll(() => golf.getAttribute("data-begin"), { intervals: [50] }).not.toBe(beginA);
+  const b = hoogten(await lijn(IN));
+  expect(a.length).toBeGreaterThan(600); // elk monster: 3 perioden van 218 monsters
+  for (let i = 5; i < Math.min(a.length, b.length) - 5; i += 20) expect(Math.abs(a[i] - b[i])).toBeLessThan(3);
+  expect(a[60]).toBeLessThan(a[2]); // omhoog op het scherm is een kleinere y
+  expect((await lijn(UIT)).length).toBeGreaterThan(1000);
+  await page.getByTestId("simulatie-golfvorm-perioden").fill("1");
+  await expect(toon).toHaveText("220,0 Hz, 1 periode");
+  // Ruis heeft geen toon: gewoon de laatste 20 ms.
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("ruis");
+  await expect(toon).toHaveText("Geen toon te volgen: de laatste 20 ms.");
+  await page.getByTestId("simulatie-toon-volgen").uncheck();
+  await expect(golf).toHaveCount(0);
+  await page.getByTestId("simulatie-invoer-knoop").selectOption("");
+  await page.getByTestId("simulatie-geluid-aan").uncheck();
+
+  // De stem maakt haar toon zelf (zonder geluid rekent de motor in de pagina): die wordt gemeten.
+  const stemUit = (await begin("stem", ["UIT"]))[0];
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(status).toContainText("113 onderdelen, live op 48 kHz", { timeout: 60_000 });
+  await page.getByTestId("simulatie-toon-volgen").check();
+  await expect(toon).toContainText("Geen toon te volgen");
+  await page.keyboard.down("a");
+  await expect(toon).toContainText("(gemeten), 1 periode", { timeout: 15_000 });
+  const hz = async () => Number((await toon.textContent()).split(" ")[0].replace(",", "."));
+  await expect.poll(hz).toBeGreaterThan(270); // C4 op de ongeijkte stem: ongeveer 278 Hz
+  expect(await hz()).toBeLessThan(286);
+  expect((await lijn(stemUit)).length).toBeGreaterThan(500);
+  await page.keyboard.up("a");
+});

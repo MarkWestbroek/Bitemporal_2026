@@ -11,6 +11,7 @@
  */
 import { leidAf, maakKern } from "./toestandsmodel/index.js";
 import { Menger } from "./toestandsmodel/menger.js";
+import { Scoop, SCOOP_MAX } from "./scoop.js";
 
 /** De frequentie waar de kern op mikt (Hz); de echte is een geheel aantal monsters per rasterpunt. */
 export const LIVE_FS = 48000;
@@ -60,6 +61,7 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
  * @param {string} netlijst
  * @param {{knopen: string[], stromen?: string[], stap: number, overbemonster?: number, chips?: Record<string, import("./toestandsmodel/digitaal.js").Chip>}} opties zie `liveOpzet`
  * @returns {{fs: number, stap: number, namen: string[], werkpunt: boolean, verder: (punten: number, opties?: {extern?: Record<string, ArrayLike<number>>|null}) => Record<string, number[]>,
+ *   scoop: (namen: string[], n: number) => void, scoopBeeld: () => Record<string, Float32Array>,
  *   wissel: (netlijst: string, opties?: {glijden?: number}) => string[], toestand: () => any, teller: () => {stappen: number, nietGeconvergeerd: number, deelstappen: number, omklappen: number}}}
  *   `verder` rekent `punten` rasterpunten door en geeft per vector de nieuwe waarden (met `extern`: per
  *   spanningsbron, bv. `VINVOER`, een buffer van `punten × perPunt` monsters die de bron vervangt); `wissel`
@@ -81,6 +83,8 @@ export function maakLive(netlijst, opties) {
   const menger = new Menger(eerste);
   menger.filterAlleen([]);
   const rijen = namen.map(() => new Float64Array(perPunt));
+  const scoop = new Scoop(SCOOP_MAX);
+  let scoopNamen = /** @type {string[]} */ ([]);
   return {
     fs: opzet.fs,
     overbemonster: opzet.overbemonster,
@@ -96,12 +100,20 @@ export function maakLive(netlijst, opties) {
       for (let p = 0; p < punten; p++) {
         menger.blok(perPunt, rijen, ex && Object.fromEntries(ex.map(([naam, b]) => [naam, b.subarray ? b.subarray(p * perPunt, (p + 1) * perPunt) : b.slice(p * perPunt, (p + 1) * perPunt)])));
         for (let k = 0; k < namen.length; k++) uit[namen[k]].push(rijen[k][perPunt - 1]);
+        scoop.blok(rijen, perPunt);
       }
       return uit;
     },
     wissel(tekst, { glijden = 0 } = {}) {
       return menger.glijd(bouw(tekst), Math.round(glijden * opzet.fs));
     },
+    /** Van deze vectoren elk monster vasthouden, voor een beeld van `n` monsters (geen: uit). */
+    scoop(/** @type {string[]} */ wens, /** @type {number} */ n) {
+      scoopNamen = wens.filter((w) => namen.includes(w));
+      scoop.zet(scoopNamen.map((w) => namen.indexOf(w)), n);
+    },
+    /** De laatste monsters per vector. */
+    scoopBeeld: () => { const b = scoop.beeld(); return Object.fromEntries(scoopNamen.map((w, k) => [w, b[k]])); },
     toestand: () => menger.toestand(),
     teller: () => { const t = menger.teller; return { stappen: t.stappen, nietGeconvergeerd: t.nietGeconvergeerd, deelstappen: t.deelstappen, omklappen: t.omklappen }; },
   };

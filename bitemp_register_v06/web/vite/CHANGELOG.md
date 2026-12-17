@@ -8,6 +8,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
+  GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
+  letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier
+  toont ook wat een midi-keyboard speelt, met de noot en de CV ernaast.
+- **Toon volgen** (17-12, Mark): de metergrafiek toont bij Live op verzoek de golfvorm, stilstaand, met 1 tot
+  16 perioden. Een toon die je op een knoop zet is bekend; een oscillator in het schema wordt gemeten.
+- **Onderbrekingen in het geluid staan in de statusregel** (17-12), als de browser ze bijhoudt.
 - **MCP-tool `beslistabel_vullen`** (17-12, dienstenmodule 4a). Een agent vult de beslistabel van een
   DMN-beslissing: uitvoerkolommen en regels, met hit policy. De tool controleert kolomnamen, de notatie
   van elke cel, het type en de vaste waarden, en dubbele invoer bij UNIQUE; kale tekst wordt tekst tussen

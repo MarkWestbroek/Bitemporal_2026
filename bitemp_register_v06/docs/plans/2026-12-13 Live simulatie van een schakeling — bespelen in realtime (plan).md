@@ -847,6 +847,31 @@ patch geen eigen versienummer en kan hij meerdere racks overspannen. De aansluit
 CUTOFF en MOD van een schema zijn de poorten van de analoge module. Uitgewerkt in
 [Speel en verander patch](<2026-12-16 Speel en verander patch — paneel, rack en patch als grens (notitie).md>).
 
+### 8.25 Schermtoetsenbord, toon volgen en de fuzz met ruis (SIMSCH, 17-12)
+
+Branch `feat/simulatie-toetsenbord`, op verzoek van Mark na het testen van de stem.
+
+- **Schermtoetsenbord** (`studio/activities/simulatieKlavier.js` en `simulatieKlavierBalk.jsx`), naar het
+  klavier van de MusicBrain-editor. Twee octaven en een C; muis, vinger of de letters A W S E D F T G Y H U
+  J K O L; + en − voor het octaaf (onthouden per browser). De letters gelden op hun plek op het toetsenbord,
+  zolang het klavier in beeld is en je niet in een tekstveld of keuzelijst staat; na een schuif speel je door.
+  Klavier en midi delen één stapel van ingedrukte toetsen: de laatste klinkt. Van toets wisselen zonder los te
+  laten houdt GATE open, dus de envelop begint dan niet opnieuw.
+- **Toon volgen** (`simulatie/scoop.js`, `toonVan` in `ijken.js`). De gewone grafiek krijgt één monster per
+  rasterpunt; hiervoor houdt de motor van de meters elk monster vast (hooguit 0,3 s) en stuurt ongeveer 23
+  keer per seconde een beeld. De toon op een knoop is bekend; die van een oscillator in het schema wordt
+  gemeten, want de stem geeft ongeijkt 278 Hz op C4 en niet 262. Het beeld begint op de fase van de
+  grondtoon, niet op een drempel, zodat ook een golf met veel boventonen stilstaat. Bij ruis staan er de
+  laatste 20 ms. Een knop voor de frequentie is er niet: alleen het aantal perioden is in te stellen. Bij 4×
+  overbemonsteren gaat alleen de knoop waar je naar luistert door het filter; andere meters kunnen dan iets
+  van teruggevouwen boventonen tonen.
+- **De fuzz stottert met ruis (melding Mark): niet nagespeeld.** De uitgang van de kern is glad (rms per
+  10 ms vlak, geen gaten). In de browser kost ruis 12% van de tijd tegen 2% voor een zaagtand, omdat de kern
+  bij grote sprongen deelstappen neemt. In 42 s ruis met P1 in het midden, 42 s met P1 vol open en bij 5 s
+  draaien aan P1 telde de browser geen enkele onderbreking; een proef met een geblokkeerde audiodraad telde
+  er 34, dus de teller werkt. Met *Nauwkeurig* rekent ngspice ruis wel traag en kan het beeld wachten; dat is
+  niet gemeten. De statusregel noemt onderbrekingen nu, zodat een volgende keer te zien is of het daaraan ligt.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

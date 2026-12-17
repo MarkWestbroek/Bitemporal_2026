@@ -31,7 +31,10 @@ import { ZoomVak } from "../simulatie-weergaven/ZoomVak.jsx";
 import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
-import { ijk, ijkTabel, cvVoorNoot, afwijking, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
+import { maakStapel } from "./simulatieKlavier.js";
+import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
+import { ijk, ijkTabel, cvVoorNoot, afwijking, toonVan, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
+import { scoopLengte, vensterVan } from "../../diagramprofielen/schakeling/simulatie/scoop.js";
 import { Stuur, DAC_STANDAARD, LFO_VORMEN } from "../../diagramprofielen/schakeling/simulatie/stuurspanning.js";
 import { maakWav, bedieningenTekst } from "../../diagramprofielen/schakeling/simulatie/opnameWav.js";
 import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
@@ -86,7 +89,7 @@ export const useSchakelingRun = create(() => ({
   /** @type {"nauwkeurig" | "live"} */
   motor: "nauwkeurig",
   /** Hoe de live motor loopt: zijn frequentie en hoeveel monsters niet convergeerden; anders null. */
-  /** @type {null | {fs: number, nietGeconvergeerd: number, geluid?: boolean}} */
+  /** @type {null | {fs: number, nietGeconvergeerd: number, geluid?: boolean, onderbroken?: number}} */
   live: null,
   /** Wil de gebruiker geluid bij Live? Geldt vanaf de volgende keer Simuleer. */
   geluid: false,
@@ -109,6 +112,19 @@ export const useSchakelingRun = create(() => ({
   dac: { VCV: 16, VCUTOFF: 16, VMOD: 12 },
   /** Staat de poort open (de toets of een midi-toets ingedrukt)? */
   poortAan: false,
+  /** De noot die nu klinkt (schermtoetsenbord, lettertoetsen of midi), of null. */
+  /** @type {number|null} */
+  noot: null,
+  /** Toont de grafiek bij Live de golfvorm, stilstaand op de toon, in plaats van het verloop? */
+  volgen: false,
+  /** Hoeveel perioden van de toon er dan in beeld staan. */
+  perioden: 3,
+  /** De laatste monsters per vector, voor die golfvorm (zie scoop.js). */
+  /** @type {null | Record<string, Float32Array>} */
+  scoop: null,
+  /** Staat het schermtoetsenbord er? null: vanzelf, als het schema GATE of CV heeft. */
+  /** @type {boolean|null} */
+  klavier: null,
   /**
    * De stemtabel van de oscillator (ijken, SIMSCH 14-12): op welke knoop gemeten, met welk
    * overbemonsteren en bij welke stand van de knoppen; de midi zet zijn CV dan via de tabel.
@@ -321,6 +337,38 @@ function cvVanNoot(/** @type {number} */ noot) {
   return ijking && geijkt ? cvVoorNoot(ijking.tabel, noot) : (noot - 60) / 12;
 }
 
+/** Stuurt het toetsenbord de poorten van het schema (GATE, CV)? Anders de toon op een knoop. */
+const naarPoort = (s = useSchakelingRun.getState()) => !!(s.poorten?.gate || s.poorten?.cv);
+
+/** Is er bij Live iets te bespelen: een poort of een toon? */
+const bespeelbaar = (s) => s.motor === "live" && (naarPoort(s) || !!s.invoer);
+
+/** Staat het schermtoetsenbord er? Bij een toon pas als je het aanzet: hij zwijgt dan zonder toets. */
+const klavierAan = (s) => bespeelbaar(s) && (s.klavier ?? naarPoort(s));
+
+/** De toon op een knoop bijstellen (vorm, f, ampl, knoop). */
+function zetInvoer(deel) {
+  const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...useSchakelingRun.getState().invoer, ...deel };
+  zet({ invoer: nu.knoop ? nu : null });
+  pasInvoerToe();
+}
+
+/** Wat er ingedrukt is, van het schermtoetsenbord, de lettertoetsen en de midi samen. */
+const stapel = maakStapel();
+
+/**
+ * Een bron drukt een noot in of laat los (null). Eén stem: de laatste toets klinkt. Heeft het schema
+ * een poort of stuurspanning, dan gaat de noot daarheen (GATE op 15 V, CV 1 V per octaaf, C4 = 0 V);
+ * anders zet hij de toonhoogte van de toon.
+ */
+function speelNoot(/** @type {string} */ bron, /** @type {number|null} */ noot) {
+  const n = stapel.zet(bron, noot);
+  if (n === useSchakelingRun.getState().noot) return;
+  zet({ noot: n });
+  if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: cvVanNoot(n) });
+  else if (useSchakelingRun.getState().invoer) zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
+}
+
 /**
  * IJk de oscillator: een eigen kopie van de live motor draait kort op een reeks CV-waarden (de
  * poort open) en meet de frequentie op de knoop waar je naar luistert. Het schema en de lopende
@@ -451,6 +499,7 @@ async function startLive(n, begin, volgnr, chips) {
         luister: luisterNaam(wens),
         volume: wens.volume,
         opPunten: (nieuw, niet) => volgnr === laatsteRun && hangAan(nieuw, niet),
+        opScoop: (scoop) => volgnr === laatsteRun && useSchakelingRun.getState().volgen && zet({ scoop }),
         opFout: (fout) => volgnr === laatsteRun && zet({ status: "fout", speelt: false, fout: `De live motor stopte: ${fout}` }),
       });
       if (volgnr !== laatsteRun) return motor.sluit();
@@ -458,6 +507,8 @@ async function startLive(n, begin, volgnr, chips) {
     liveMotor = motor;
     paginaStuur = motor.loop ? null : new Stuur(motor.fs);
     zetRuis();
+    stapel.leeg();
+    zet({ noot: null });
     zetPoort({ gate: false });
     inHalen = false;
     zet({ status: "klaar", uitkomst, gerekendTot: pagina.stap, sterkte: sterkteVan(uitkomst, n.zichtbaar), rekentijd: (performance.now() - begin) / 1000, punten: 2, t: 0, speelt: true, live: { fs: motor.fs, overbemonster: motor.overbemonster || 1, nietGeconvergeerd: 0, geluid: !!motor.loop }, opname: { .../** @type {any} */ (useSchakelingRun.getState()).opname, motor: "toestandsmodel" } });
@@ -542,7 +593,7 @@ function hangAan(nieuw, nietGeconvergeerd) {
   const geluid = !!(/** @type {any} */ (liveMotor).loop);
   const vol = eind >= MAX_DOORLOPEND;
   if (vol) /** @type {any} */ (liveMotor).loop?.(false);
-  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: eind, live: { fs: liveMotor.fs, overbemonster: liveMotor.overbemonster || 1, nietGeconvergeerd, geluid }, ...(geluid && s.speelt && !inHalen ? { t: eind } : {}), ...(vol && geluid ? { speelt: false } : {}) });
+  zet({ uitkomst: { tijd, vectoren }, sterkte: { ...s.sterkte }, gerekendTot: eind, live: { fs: liveMotor.fs, overbemonster: liveMotor.overbemonster || 1, nietGeconvergeerd, geluid, onderbroken: liveMotor.onderbrekingen?.() ?? 0 }, ...(geluid && s.speelt && !inHalen ? { t: eind } : {}), ...(vol && geluid ? { speelt: false } : {}) });
 }
 
 /** De live motor in de pagina `punten` rasterpunten verder laten rekenen. */
@@ -554,6 +605,7 @@ function liveVerder(punten) {
   const stuur = paginaStuur?.blok(lengte);
   if (stuur) for (const naam in stuur) (extern ||= {})[naam] = Float64Array.from(stuur[naam]);
   hangAan(liveMotor.verder(punten, extern ? { extern } : undefined), liveMotor.teller().nietGeconvergeerd);
+  if (useSchakelingRun.getState().volgen) zet({ scoop: liveMotor.scoopBeeld() });
 }
 
 /**
@@ -1114,7 +1166,7 @@ function Modulatie() {
  * bij Live.
  */
 function GeluidBlok() {
-  const run = useSchakelingRun(useShallow((s) => ({ poorten: s.poorten, poortAan: s.poortAan, motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status, opneemt: !!s.opneemt, opnameDuur: s.opneemt ? Math.floor((s.gerekendTot || 0) - s.opneemt.van) : 0 })));
+  const run = useSchakelingRun(useShallow((s) => ({ poorten: s.poorten, poortAan: s.poortAan, noot: s.noot, klavier: klavierAan(s), heeftPoort: naarPoort(s), motor: s.motor, overbemonster: s.overbemonster, geluid: s.geluid, luister: s.luister, volume: s.volume, invoer: s.invoer, meters: s.meters, klinkt: !!s.live?.geluid, status: s.status, opneemt: !!s.opneemt, opnameDuur: s.opneemt ? Math.floor((s.gerekendTot || 0) - s.opneemt.van) : 0 })));
   const knopen = run.meters.filter((m) => m.knoop !== "0");
   const knoopNaam = useKnoopNaam();
   const luister = run.luister && knopen.some((m) => m.knoop === run.luister) ? run.luister : knopen[0]?.knoop || "";
@@ -1135,33 +1187,24 @@ function GeluidBlok() {
     });
     return () => cancelAnimationFrame(frame);
   }, [run.klinkt]);
-  const zetInvoer = (deel) => {
-    // Uit de store, niet uit `run`: de midi roept dit aan vanuit een oudere weergave.
-    const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...useSchakelingRun.getState().invoer, ...deel };
-    zet({ invoer: nu.knoop ? nu : null });
-    pasInvoerToe();
-  };
-  // Een midi-keyboard zet de toonhoogte; zonder ingedrukte toets is de toon stil (ampl 0).
+  // Een midi-keyboard of het schermtoetsenbord zet de toonhoogte; zonder ingedrukte toets is de toon
+  // dan stil (ampl 0). Heeft het schema een poort, dan blijft de toon met rust.
   const [midi, zetMidi] = useState(false);
   const [midiMelding, zetMidiMelding] = useState("");
-  const [noot, zetNoot] = useState(/** @type {number|null} */ (null));
+  const toonOpToets = !!run.invoer && !run.heeftPoort && (midi || run.klavier);
+  useEffect(() => {
+    if (!toonOpToets) return undefined;
+    zetInvoer({ ampl: 0 });
+    return () => {
+      if (useSchakelingRun.getState().invoer) zetInvoer({ ampl: 1 });
+    };
+  }, [toonOpToets]);
   useEffect(() => {
     if (!midi) return undefined;
     let stop = () => {};
     let weg = false;
-    // Heeft het schema een poort of stuurspanning, dan stuurt het keyboard die (1 V per octaaf,
-    // C4 = 0 V); anders de toonhoogte van de toon.
-    const naarPoort = () => {
-      const p = useSchakelingRun.getState().poorten;
-      return !!(p?.gate || p?.cv);
-    };
-    if (!naarPoort()) zetInvoer({ ampl: 0 });
     luisterMidi(
-      (n) => {
-        zetNoot(n);
-        if (naarPoort()) zetPoort(n == null ? { gate: false } : { gate: true, cv: cvVanNoot(n) });
-        else zetInvoer(n == null ? { ampl: 0 } : { f: Math.round(midiNaarHz(n) * 100) / 100, ampl: 1 });
-      },
+      (n) => speelNoot("midi", n),
       zetMidiMelding,
       // CC 1 = het mod wheel.
       (cc, waarde) => cc === 1 && zetModwiel(waarde / 127)
@@ -1169,9 +1212,7 @@ function GeluidBlok() {
     return () => {
       weg = true;
       stop();
-      zetNoot(null);
-      if (naarPoort()) zetPoort({ gate: false });
-      else if (useSchakelingRun.getState().invoer) zetInvoer({ ampl: 1 });
+      speelNoot("midi", null);
     };
   }, [midi]);
   const kleurVan = (m) => <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: m.kleur }} />;
@@ -1205,7 +1246,7 @@ function GeluidBlok() {
           ) : (
             <>
               <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
-              <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{midi && noot != null ? nootNaam(noot) : `${Math.round(run.invoer.f)} Hz`}</span>
+              <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{run.noot != null ? nootNaam(run.noot) : `${Math.round(run.invoer.f)} Hz`}</span>
             </>
           )}
         </div>
@@ -1233,6 +1274,12 @@ function GeluidBlok() {
           <input type="checkbox" data-testid="simulatie-midi" checked={midi} onChange={(e) => zetMidi(e.target.checked)} />
           Midi-keyboard
           {midi && <span data-testid="simulatie-midi-melding" style={{ ...zacht, marginLeft: 4 }}>{midiMelding}</span>}
+        </label>
+      )}
+      {(run.invoer || run.heeftPoort) && run.motor === "live" && (
+        <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="Een toetsenbord onder het schema: speel met de muis of met de letters A W S E D F T G Y H U J K O L; + en − voor een octaaf hoger of lager. Het doet hetzelfde als een midi-keyboard: een toon op een knoop is stil zolang je geen toets vasthoudt.">
+          <input type="checkbox" data-testid="simulatie-klavier-aan" checked={run.klavier} onChange={(e) => zet({ klavier: e.target.checked })} />
+          Schermtoetsenbord
         </label>
       )}
       {run.motor === "live" && run.poorten?.cv && <Ijken />}
@@ -1671,10 +1718,88 @@ function Status() {
       {run.status === "rekent" && run.vanaf != null && `Bediend op ${run.vanaf.toFixed(2)} s: hij rekent verder vanaf daar…`}
       {run.status === "fout" && `Het rekenen lukte niet: ${run.fout}`}
       {run.status === "klaar" && run.live &&
-        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel${run.live.overbemonster > 1 ? `, ${run.live.overbemonster}× overbemonsterd` : ""})${run.live.geluid ? ", met geluid" : ""}.${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
+        `${run.onderdelen} onderdelen, live op ${(run.live.fs / 1000).toFixed(0)} kHz (toestandsmodel${run.live.overbemonster > 1 ? `, ${run.live.overbemonster}× overbemonsterd` : ""})${run.live.geluid ? ", met geluid" : ""}.${run.live.nietGeconvergeerd ? ` ${run.live.nietGeconvergeerd} monsters zonder oplossing (rond een flank); daar is de beste tussenstand genomen.` : ""}${run.live.onderbroken ? ` Het geluid is ${run.live.onderbroken} keer onderbroken: de browser kreeg een blok te laat.` : ""}${run.tot >= MAX_DOORLOPEND ? " De grens van tien minuten is bereikt." : ""}`}
       {run.status === "klaar" && !run.live &&
         `${run.onderdelen} onderdelen doorgerekend in ${run.rekentijd.toFixed(1)} s (${run.punten} tijdstappen).${door}${run.leds ? "" : " Dit schema heeft geen led: er is niets dat oplicht; de spanningen staan rechts."}`}
     </p>
+  );
+}
+
+/**
+ * De golfvorm op de meters, stilstaand op de toon (Mark 17-12): een paar perioden, van elk monster. De
+ * toon die de simulatie zelf op een knoop zet is bekend; een oscillator in het schema wordt gemeten op
+ * de plek waar je naar luistert. Zonder toon (ruis, stilte) staan er de laatste 20 ms.
+ */
+function Golfvorm() {
+  const s = useSchakelingRun(useShallow((x) => ({ scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
+  const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
+  // Waar de fase en de meting vandaan komen: de toon zelf als daar een meter op zit, anders wat je hoort.
+  const bron = bekend ? `v(${s.invoer.knoop.toLowerCase()})` : s.luister;
+  const x = bron ? s.scoop?.[bron] : null;
+  const toon = useMemo(() => (bron ? toonVan(x, s.fs, { bekend, verwacht: s.noot != null ? midiNaarHz(s.noot) : null }) : null), [x, s.fs, bekend, s.noot, bron]);
+  const namen = s.meters.filter((m) => m.knoop !== "0").map((m) => `v(${m.knoop.toLowerCase()})`).join(" ");
+  // De gemeten toon beweegt iets; de lengte hoeft pas mee als het een stap van een achtste octaaf is.
+  const grof = toon ? 2 ** (Math.floor(Math.log2(toon.f) * 8) / 8) : null;
+  useEffect(() => {
+    if (!s.klaar) return undefined;
+    liveMotor?.scoop?.(namen.split(" ").filter(Boolean), scoopLengte(grof, s.perioden, s.fs));
+    return undefined;
+  }, [namen, grof, s.perioden, s.fs, s.klaar, s.run]);
+  useEffect(() => () => {
+    liveMotor?.scoop?.([], 0);
+    zet({ scoop: null });
+  }, []);
+  // De schaal groeit meteen mee en krimpt langzaam, zodat een uitstervende toon ook klein oogt.
+  const schaal = useRef({ min: 0, max: 0 });
+  const venster = x?.length && toon ? vensterVan(x, s.fs, toon.f, s.perioden) : null;
+  const breed = venster ? venster.lengte : Math.min(0.02 * s.fs, (x?.length || 1) - 1);
+  const begin = venster ? venster.begin : (x?.length || 1) - 1 - breed;
+  const reeksen = [];
+  let min = Infinity, max = -Infinity;
+  for (const m of s.meters) {
+    const y = s.scoop?.[`v(${m.knoop.toLowerCase()})`];
+    if (!y || y.length < 2 || y.length !== x?.length) continue;
+    const i0 = Math.max(0, Math.floor(begin)), i1 = Math.min(y.length - 1, Math.ceil(begin + breed));
+    for (let i = i0; i <= i1; i++) { if (y[i] < min) min = y[i]; if (y[i] > max) max = y[i]; }
+    reeksen.push({ ...m, y, i0, i1 });
+  }
+  if (!reeksen.length) return <p data-testid="simulatie-golfvorm-leeg" style={{ ...zacht, margin: 0 }}>De golfvorm verschijnt zodra de simulatie loopt.</p>;
+  const oud = schaal.current;
+  if (oud.max > oud.min) {
+    min = Math.min(min, oud.min + 0.04 * (oud.max - oud.min));
+    max = Math.max(max, oud.max - 0.04 * (oud.max - oud.min));
+  }
+  if (max - min < 0.01) { const midden = (min + max) / 2; min = midden - 0.005; max = midden + 0.005; }
+  schaal.current = { min, max };
+  const X = (i) => 44 + ((i - begin) / breed) * 548;
+  const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
+  const decimalen = max - min < 1 ? 3 : 1;
+  const ms = (breed / s.fs) * 1000;
+  return (
+    <>
+      <svg data-testid="simulatie-golfvorm" data-begin={begin.toFixed(2)} data-perioden={venster?.perioden ?? 0} viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De golfvorm op de meters">
+        <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
+        <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
+        {venster && Array.from({ length: venster.perioden }, (_, k) => {
+          const px = 44 + ((k + 1) / venster.perioden) * 548;
+          return <line key={k} x1={px} x2={px} y1="8" y2="92" stroke="var(--s-border, #cbd5e1)" strokeDasharray="2 3" />;
+        })}
+        <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{max.toFixed(decimalen)} V</text>
+        <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)} V</text>
+        {reeksen.map((r) => {
+          // Hooguit ongeveer 1200 punten per lijn; meer ziet niemand.
+          const stap = Math.max(1, Math.floor((r.i1 - r.i0) / 1200));
+          let punten = "";
+          for (let i = r.i0; i <= r.i1; i += stap) punten += `${X(i).toFixed(1)},${Y(r.y[i]).toFixed(1)} `;
+          return <polyline key={r.knoop} data-golf-van={r.knoop} points={punten} fill="none" stroke={r.kleur} strokeWidth="1.5" />;
+        })}
+        <text x="44" y="99" fontSize="8" fill="var(--s-fg-muted, #64748b)">0 ms</text>
+        <text x="592" y="99" fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{ms.toFixed(ms < 10 ? 2 : 1)} ms</text>
+      </svg>
+      <p data-testid="simulatie-golfvorm-toon" style={{ ...zacht, margin: 0 }}>
+        {venster ? `${toon.f.toFixed(1).replace(".", ",")} Hz${toon.gemeten ? " (gemeten)" : ""}, ${venster.perioden} ${venster.perioden === 1 ? "periode" : "perioden"}` : `Geen toon te volgen: de laatste ${Math.round(ms)} ms.`}
+      </p>
+    </>
   );
 }
 
@@ -1692,6 +1817,8 @@ function Metergrafiek() {
   const [vooruitAan, setVooruit] = useState(false);
   // De live motor rekent niet vooruit: er is niets dat komt.
   const live = useSchakelingRun((s) => !!s.live);
+  const volgen = useSchakelingRun((s) => s.volgen);
+  const perioden = useSchakelingRun((s) => s.perioden);
   const referentie = useSchakelingRun((s) => s.referentie?.uitkomst || null);
   const vooruit = vooruitAan && !live;
   const knipId = useId();
@@ -1741,7 +1868,24 @@ function Metergrafiek() {
           Toon wat komt
         </label>
       )}
-      {lijnen ? (
+      {live && (
+        <div style={{ ...zacht, display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
+          {volgen && (
+            <label style={{ display: "flex", alignItems: "center", gap: 4 }} title="Hoeveel perioden van de toon er in beeld staan">
+              Perioden
+              <input type="range" data-testid="simulatie-golfvorm-perioden" min={1} max={16} step={1} value={perioden} onChange={(e) => zet({ perioden: Number(e.target.value) })} style={{ width: 90 }} />
+              <span style={{ minWidth: 14, textAlign: "right" }}>{perioden}</span>
+            </label>
+          )}
+          <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="Toon de golfvorm, stilstaand: een paar perioden van de toon die je erop zet of die het schema zelf maakt. Uit: het verloop in seconden.">
+            <input type="checkbox" data-testid="simulatie-toon-volgen" checked={volgen} onChange={(e) => zet({ volgen: e.target.checked })} />
+            Toon volgen
+          </label>
+        </div>
+      )}
+      {live && volgen ? (
+        <Golfvorm />
+      ) : lijnen ? (
         <svg viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
           <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
           <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
@@ -1779,6 +1923,16 @@ function Metergrafiek() {
   );
 }
 
+/** Het schermtoetsenbord onder het schema, met de noot die klinkt en wat er naar het schema gaat. */
+function Klavier() {
+  const s = useSchakelingRun(useShallow((x) => ({ aan: klavierAan(x), noot: x.noot, cv: !!x.poorten?.cv, poort: naarPoort(x), ijking: x.ijking, geijkt: x.geijkt, loopt: !!x.live && x.status === "klaar" })));
+  if (!s.aan) return null;
+  let tekst = "Speel met de muis of de letters; + en − voor een octaaf.";
+  if (!s.loopt) tekst = "Druk eerst op Simuleer.";
+  else if (s.noot != null) tekst = `${nootNaam(s.noot)}${s.cv ? ` · CV ${cvVanNoot(s.noot).toFixed(3).replace(".", ",")} V` : s.poort ? "" : ` · ${midiNaarHz(s.noot).toFixed(1).replace(".", ",")} Hz`}`;
+  return <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} />;
+}
+
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
   useAfspelen();
@@ -1788,6 +1942,7 @@ export function Main() {
       <Status />
       <BewaarRun />
       <SchemaMetLicht diagramId={diagramId} />
+      <Klavier />
       <Metergrafiek />
     </div>
   );
