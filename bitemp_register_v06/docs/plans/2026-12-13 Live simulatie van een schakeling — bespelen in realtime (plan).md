@@ -906,6 +906,8 @@ Branch `feat/stem-patches`, op verzoek van Mark: "de schaal kunnen veranderen zo
 
 Na het testen met de warme kernen: "het klinkt nog wat ruisig soms". Na release 0.68.0 uitzoeken. Nog niet bekend is
 bij welk schema, welke noot en welke patch. Te toetsen, nog geen oorzaak aangetoond:
+- **luisteren via Remote Desktop** (Mark, 17-12): dat deed hij bij deze test. Op app, met de browser op zijn laptop,
+  "lijkt het beter". De code van het geluid is daar gelijk; dit is dus de eerste verdachte, nog niet bewezen;
 - terugvouwen van boventonen op 48 kHz (het blok van de VCO is hoekig): klinkt het schoner op 4×?
 - onderbrekingen: noemt de statusregel er?
 - de stapjes van de DAC, of de overgang tussen twee kernen bij het draaien.
