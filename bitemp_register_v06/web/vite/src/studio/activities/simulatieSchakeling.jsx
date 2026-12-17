@@ -1800,13 +1800,61 @@ function ScoopSchaal({ live, nuT, nuV }) {
   );
 }
 
+const GRAFIEK_SLEUTEL = "studio05-scoop-hoogte";
+const GRAFIEK_MIN = 70, GRAFIEK_STANDAARD = 110;
+
+/**
+ * De maat van de grafiek: zo breed als het vak, en zo hoog als de gebruiker wil (Mark 17-12): een greep
+ * aan de bovenrand, bewaard per browser. De tekening krijgt er ruimte bij; de letters blijven even groot.
+ * B en H: het tekenvlak; R en O: de rechter- en onderrand van de assen.
+ */
+function useGrafiekMaat() {
+  const [vak, setVak] = useState(/** @type {HTMLDivElement|null} */ (null));
+  const [breedte, setBreedte] = useState(0);
+  const [hoogte, setHoogte] = useState(() => {
+    try {
+      const h = Number(localStorage.getItem(GRAFIEK_SLEUTEL));
+      return h >= GRAFIEK_MIN ? h : GRAFIEK_STANDAARD;
+    } catch {
+      return GRAFIEK_STANDAARD;
+    }
+  });
+  useEffect(() => {
+    if (!vak) return undefined;
+    const kijk = new ResizeObserver(() => setBreedte(vak.clientWidth - 24));
+    kijk.observe(vak);
+    return () => kijk.disconnect();
+  }, [vak]);
+  const zetHoogte = (h) => {
+    // Het schema, het paneel en het klavier moeten er ook nog bij.
+    const nieuw = Math.round(Math.max(GRAFIEK_MIN, Math.min(h, window.innerHeight * 0.6)));
+    setHoogte(nieuw);
+    try {
+      localStorage.setItem(GRAFIEK_SLEUTEL, String(nieuw));
+    } catch {
+      /* geen opslag: de hoogte geldt dan tot je weggaat */
+    }
+  };
+  const sleep = useRef(/** @type {null | {y: number, h: number}} */ (null));
+  const greep = {
+    onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); sleep.current = { y: e.clientY, h: hoogte }; },
+    onPointerMove: (e) => { if (sleep.current) zetHoogte(sleep.current.h + sleep.current.y - e.clientY); },
+    onPointerUp: () => { sleep.current = null; },
+    onPointerCancel: () => { sleep.current = null; },
+    onDoubleClick: () => zetHoogte(GRAFIEK_STANDAARD),
+  };
+  // 1,1 beeldpunt per eenheid: op de standaardhoogte is het tekenvlak 100 hoog.
+  const B = Math.max(300, Math.round((breedte || 660) / 1.1)), H = hoogte / 1.1;
+  return { maat: { hoogte, B, H, R: B - 8, O: H - 8 }, vak: setVak, greep };
+}
+
 /** De vakjes van de scoop, over het tekenvlak van de grafiek; alleen in de richting met een vaste schaal. */
-function Vakjes({ tijd, volt }) {
+function Vakjes({ tijd, volt, maat: { R, O } }) {
   const stijl = { stroke: "var(--s-fg-muted, #64748b)", strokeOpacity: 0.55, strokeWidth: 0.5, strokeDasharray: "1 3" };
   return (
     <g data-vakjes="" pointerEvents="none">
-      {tijd && Array.from({ length: VAKKEN_T }, (_, k) => <line key={`t${k}`} x1={44 + ((k + 1) * 548) / VAKKEN_T} x2={44 + ((k + 1) * 548) / VAKKEN_T} y1="8" y2="92" {...stijl} />)}
-      {volt && Array.from({ length: VAKKEN_V }, (_, k) => <line key={`v${k}`} x1="44" x2="592" y1={8 + (k * 84) / VAKKEN_V} y2={8 + (k * 84) / VAKKEN_V} {...stijl} strokeDasharray={k === VAKKEN_V / 2 ? undefined : "1 3"} />)}
+      {tijd && Array.from({ length: VAKKEN_T }, (_, k) => <line key={`t${k}`} x1={44 + ((k + 1) * (R - 44)) / VAKKEN_T} x2={44 + ((k + 1) * (R - 44)) / VAKKEN_T} y1="8" y2={O} {...stijl} />)}
+      {volt && Array.from({ length: VAKKEN_V }, (_, k) => <line key={`v${k}`} x1="44" x2={R} y1={8 + (k * (O - 8)) / VAKKEN_V} y2={8 + (k * (O - 8)) / VAKKEN_V} {...stijl} strokeDasharray={k === VAKKEN_V / 2 ? undefined : "1 3"} />)}
     </g>
   );
 }
@@ -1817,7 +1865,8 @@ function Vakjes({ tijd, volt }) {
  * de plek waar je naar luistert. Zonder toon (ruis, stilte) staan er de laatste 20 ms. Met een vaste tijd per
  * vakje is het scherm zo breed; zonder *Toon volgen* loopt het beeld dan vrij.
  */
-function Golfvorm() {
+function Golfvorm({ maat }) {
+  const { B, H, R, O } = maat;
   const s = useSchakelingRun(useShallow((x) => ({ volgen: x.volgen, tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
   const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
   // Waar de fase en de meting vandaan komen: de toon zelf als daar een meter op zit, anders wat je hoort.
@@ -1862,23 +1911,23 @@ function Golfvorm() {
   if (max - min < 0.01) { const midden = (min + max) / 2; min = midden - 0.005; max = midden + 0.005; }
   schaal.current = { min, max };
   if (s.voltDiv) { max = (s.voltDiv * VAKKEN_V) / 2; min = -max; }
-  const X = (i) => 44 + ((i - begin) / breed) * 548;
-  const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
+  const X = (i) => 44 + ((i - begin) / breed) * (R - 44);
+  const Y = (v) => 8 + (1 - (v - min) / (max - min)) * (O - 8);
   const decimalen = max - min < 1 ? 3 : max - min < 4 ? 2 : 1;
   const ms = (breed / s.fs) * 1000;
   return (
     <>
-      <svg data-testid="simulatie-golfvorm" data-begin={begin.toFixed(2)} data-perioden={venster?.perioden ?? 0} viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De golfvorm op de meters">
-        <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
-        <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
-        <Vakjes tijd={!!vasteBreedte} volt={!!s.voltDiv} />
-        <defs><clipPath id={knipId}><rect x="44" y="7" width="548" height="86" /></clipPath></defs>
+      <svg data-testid="simulatie-golfvorm" data-begin={begin.toFixed(2)} data-perioden={venster?.perioden ?? 0} viewBox={`0 0 ${B} ${H}`} style={{ width: "100%", height: maat.hoogte, display: "block" }} role="img" aria-label="De golfvorm op de meters">
+        <line x1="44" y1="8" x2="44" y2={O} stroke="var(--s-border, #cbd5e1)" />
+        <line x1="44" y1={O} x2={R} y2={O} stroke="var(--s-border, #cbd5e1)" />
+        <Vakjes maat={maat} tijd={!!vasteBreedte} volt={!!s.voltDiv} />
+        <defs><clipPath id={knipId}><rect x="44" y="7" width={R - 44} height={O - 6} /></clipPath></defs>
         {venster && !vasteBreedte && Array.from({ length: venster.perioden }, (_, k) => {
-          const px = 44 + ((k + 1) / venster.perioden) * 548;
-          return <line key={k} x1={px} x2={px} y1="8" y2="92" stroke="var(--s-border, #cbd5e1)" strokeDasharray="2 3" />;
+          const px = 44 + ((k + 1) / venster.perioden) * (R - 44);
+          return <line key={k} x1={px} x2={px} y1="8" y2={O} stroke="var(--s-border, #cbd5e1)" strokeDasharray="2 3" />;
         })}
         <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{max.toFixed(decimalen)} V</text>
-        <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)} V</text>
+        <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)} V</text>
         {reeksen.map((r) => {
           // Hooguit ongeveer 1200 punten per lijn; meer ziet niemand.
           const stap = Math.max(1, Math.floor((r.i1 - r.i0) / 1200));
@@ -1886,8 +1935,8 @@ function Golfvorm() {
           for (let i = r.i0; i <= r.i1; i += stap) punten += `${X(i).toFixed(1)},${Y(r.y[i] - r.nul).toFixed(1)} `;
           return <polyline key={r.knoop} data-golf-van={r.knoop} points={punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId})`} />;
         })}
-        <text x="44" y="99" fontSize="8" fill="var(--s-fg-muted, #64748b)">0 ms</text>
-        <text x="592" y="99" fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{ms.toFixed(ms < 10 ? 2 : 1)} ms</text>
+        <text x="44" y={H - 1} fontSize="8" fill="var(--s-fg-muted, #64748b)">0 ms</text>
+        <text x={R} y={H - 1} fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{ms.toFixed(ms < 10 ? 2 : 1)} ms</text>
       </svg>
       <p data-testid="simulatie-golfvorm-toon" style={{ ...zacht, margin: 0 }}>
         {venster ? `${toon.f.toFixed(1).replace(".", ",")} Hz${toon.gemeten ? " (gemeten)" : ""}${vasteBreedte ? "" : `, ${venster.perioden} ${venster.perioden === 1 ? "periode" : "perioden"}`}` : `${s.volgen ? "Geen toon te volgen" : "Vrijlopend"}: de laatste ${ms < 10 ? ms.toFixed(1).replace(".", ",") : Math.round(ms)} ms.`}
@@ -1902,6 +1951,8 @@ function Golfvorm() {
  * tenzij het vinkje "Toon wat komt" aan staat; dan staat ze er licht en gestippeld achter.
  */
 function Metergrafiek() {
+  const { maat, vak, greep } = useGrafiekMaat();
+  const { B, H, R, O } = maat;
   const stimuli = useSchakelingRun((s) => s.stimuli);
   const meters = useSchakelingRun((s) => s.meters);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
@@ -1939,8 +1990,8 @@ function Metergrafiek() {
     const eind = uitkomst.tijd[uitkomst.tijd.length - 1] || 1;
     const stap = uitkomst.tijd[1] - uitkomst.tijd[0] || eind;
     const begin = Math.max(0, Math.min(t, eind) - (vooruit ? 0.75 : 0.95) * venster);
-    const X = (x) => 44 + ((x - begin) / venster) * 548;
-    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * 84;
+    const X = (x) => 44 + ((x - begin) / venster) * (R - 44);
+    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * (O - 8);
     const i0 = Math.max(0, Math.floor(begin / stap)), i1 = Math.min(uitkomst.tijd.length - 1, Math.ceil((begin + venster) / stap));
     // AC: het gemiddelde van wat er in beeld staat gaat eraf (de voorspelling telt niet mee).
     const iNu = Math.min(i1, Math.floor(Math.min(t, eind) / stap));
@@ -1968,7 +2019,8 @@ function Metergrafiek() {
   const golf = live && golfAan({ tijdDiv, volgen });
   const nu = lijnen ? lijnen.X(Math.min(t, lijnen.eind)) : 0;
   return (
-    <div data-testid="simulatie-schakeling-grafiek" style={{ borderTop: "1px solid var(--s-border, #e2e8f0)", padding: "4px 12px 8px" }}>
+    <div ref={vak} data-testid="simulatie-schakeling-grafiek" style={{ flexShrink: 0, padding: "0 12px 8px" }}>
+      <div {...greep} data-testid="simulatie-grafiek-greep" title="Sleep om de grafiek groter of kleiner te maken; dubbelklik: standaardhoogte" style={{ height: 7, margin: "0 -12px", cursor: "row-resize", touchAction: "none", borderTop: "1px solid var(--s-border, #e2e8f0)" }} />
       {lijnen && !live && (
         <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, justifyContent: "flex-end" }} title="Toont licht en gestippeld wat er komt als niemand iets bedient">
           <input type="checkbox" data-testid="simulatie-schakeling-vooruit" checked={vooruitAan} onChange={(e) => setVooruit(e.target.checked)} />
@@ -1997,18 +2049,18 @@ function Metergrafiek() {
         </div>
       )}
       {golf ? (
-        <Golfvorm />
+        <Golfvorm maat={maat} />
       ) : lijnen ? (
-        <svg viewBox="0 0 600 100" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
-          <line x1="44" y1="8" x2="44" y2="92" stroke="var(--s-border, #cbd5e1)" />
-          <line x1="44" y1="92" x2="592" y2="92" stroke="var(--s-border, #cbd5e1)" />
+        <svg viewBox={`0 0 ${B} ${H}`} style={{ width: "100%", height: maat.hoogte, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
+          <line x1="44" y1="8" x2="44" y2={O} stroke="var(--s-border, #cbd5e1)" />
+          <line x1="44" y1={O} x2={R} y2={O} stroke="var(--s-border, #cbd5e1)" />
           <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>
-          <text x="40" y="94" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
+          <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
           <defs>
-            <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="44" y="7" width={Math.max(0, nu - 44)} height="86" /></clipPath>
-            <clipPath id={`${knipId}-komt`}><rect x={nu} y="7" width={Math.max(0, 592 - nu)} height="86" /></clipPath>
+            <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="44" y="7" width={Math.max(0, nu - 44)} height={O - 6} /></clipPath>
+            <clipPath id={`${knipId}-komt`}><rect x={nu} y="7" width={Math.max(0, R - nu)} height={O - 6} /></clipPath>
           </defs>
-          <Vakjes tijd={tijdDiv > GOLF_TOT} volt={!!voltDiv} />
+          <Vakjes maat={maat} tijd={tijdDiv > GOLF_TOT} volt={!!voltDiv} />
           {vooruit && lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-voorspelling-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1" strokeDasharray="3 3" opacity="0.45" clipPath={`url(#${knipId}-komt)`} />
           ))}
@@ -2021,14 +2073,14 @@ function Metergrafiek() {
               <title>ngspice (nagerekend)</title>
             </polyline>
           ))}
-          <text x="44" y="99" fontSize="8" fill="var(--s-fg-muted, #64748b)">{lijnen.begin.toFixed(1)} s</text>
-          <text x="592" y="99" fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{(lijnen.begin + venster).toFixed(1)} s</text>
+          <text x="44" y={H - 1} fontSize="8" fill="var(--s-fg-muted, #64748b)">{lijnen.begin.toFixed(1)} s</text>
+          <text x={R} y={H - 1} fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{(lijnen.begin + venster).toFixed(1)} s</text>
           {stimuli.filter((x) => x.t >= lijnen.begin && x.t <= lijnen.begin + venster).map((x, i) => (
-            <line key={i} data-stimulus={x.t.toFixed(3)} x1={lijnen.X(x.t)} x2={lijnen.X(x.t)} y1="4" y2="96" stroke="#f59e0b" strokeWidth="1">
+            <line key={i} data-stimulus={x.t.toFixed(3)} x1={lijnen.X(x.t)} x2={lijnen.X(x.t)} y1="4" y2={H - 4} stroke="#f59e0b" strokeWidth="1">
               <title>{`${x.t.toFixed(2)} s: ${x.naam} ${stimulusTekst(x.stand)}`}</title>
             </line>
           ))}
-          <line x1={nu} x2={nu} y1="8" y2="92" stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
+          <line x1={nu} x2={nu} y1="8" y2={O} stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
         </svg>
       ) : (
         <p style={{ ...zacht, margin: 0 }}>De meters tonen hun lijn na het simuleren.</p>

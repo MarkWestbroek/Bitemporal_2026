@@ -8,6 +8,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **De grafiek van de simulatie is in hoogte te verslepen** (17-12, Mark), met de greep aan de bovenrand; dubbelklik
+  zet hem terug. De hoogte blijft bewaard in de browser, en de grafiek gebruikt nu de volle breedte.
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
   frequentie, schaal en stemming als oct/V en Hz. Gemeten met de live motor. Verandert een onderdeel of een waarde
   in het schema, dan toont het weer procenten. Sustain en resonantie blijven procenten.

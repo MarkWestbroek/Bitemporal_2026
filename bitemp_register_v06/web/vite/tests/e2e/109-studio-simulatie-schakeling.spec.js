@@ -1364,6 +1364,21 @@ test("scoop: tijd en volt per vakje, met AC, stilstaand of vrijlopend", async ({
   await page.getByTestId("simulatie-scoop-ac").check();
   await expect.poll(async () => Math.max(...(await y("N4")))).toBeGreaterThan(50);
 
+  // Groter: sleep de greep omhoog. De golf krijgt de ruimte, en de hoogte blijft bewaard; dubbelklik zet hem terug.
+  const greep = page.getByTestId("simulatie-grafiek-greep");
+  const hoog = async () => Math.round((await golf.boundingBox()).height);
+  expect(await hoog()).toBe(110);
+  const g = await greep.boundingBox();
+  await page.mouse.move(g.x + 200, g.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 200, g.y - 147, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(hoog).toBe(260);
+  await expect.poll(async () => { const p = await y("N10"); return Math.max(...p) - Math.min(...p); }).toBeGreaterThan(100);
+  expect(await page.evaluate(() => localStorage.getItem("studio05-scoop-hoogte"))).toBe("260");
+  await greep.dblclick();
+  await expect.poll(hoog).toBe(110);
+
   // 100 ms per vakje: het verloop, een seconde breed. Automatisch: weer zoals het was.
   await page.getByTestId("simulatie-scoop-tijd").selectOption({ label: "100 ms" });
   await expect(golf).toHaveCount(0);
