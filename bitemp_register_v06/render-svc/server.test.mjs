@@ -76,6 +76,19 @@ test("taal=studio: alle profielen registreren zonder browser", { skip: zonderBun
   for (const id of profielIds) assert.ok(descriptorVan(id)?.elementTypes?.length, id);
 });
 
+test("taal=studio: tekst die op het canvas staat (een weerstand: naam en waarde) houdt de tekstkleur", { skip: zonderBundel }, async () => {
+  const symbool = { w: 60, h: 30, paden: [], teksten: [{ x: 30, y: -8, rol: "naam" }, { x: 30, y: 38, rol: "waarde" }] };
+  const model = { elements: { r: { id: "r", naam: "R1", elementType: "weerstand", data: { waarde: "10k", symbool } } }, diagrams: { d: { id: "d", naam: "Proef", nodes: [{ elementId: "r", position: { x: 0, y: 0 }, size: { width: 60, height: 30 } }] } } };
+  const kleuren = async (theme) => {
+    const svg = await (await post("/render/svg", { taal: "studio", profiel: "schakeling05", model, theme })).text();
+    return [...svg.matchAll(/<text [^>]*fill="([^"]*)"[^>]*>(?:R1|10k)</g)].map((m) => m[1]);
+  };
+  const auto = "var(--diagram-canvastekst, var(--diagram-text, #1e293b))";
+  assert.deepEqual(await kleuren("auto"), [auto, auto]);
+  assert.deepEqual(await kleuren("light"), ["#1e293b", "#1e293b"]);
+  assert.deepEqual(await kleuren("dark"), ["#e2e8f0", "#e2e8f0"]);
+});
+
 test("taal=studio: V3-opties zijn een 400, v3 kent 'profiel' niet", async () => {
   const a = await post("/render/svg", { taal: "studio", model: project, domein: "x" });
   assert.equal(a.status, 400);
