@@ -21,6 +21,7 @@
 import { registreerShapeType, registreerRenderer, vorm } from "../../diagramcore/types/shapeType.js";
 import "../../diagramcore/tekenaar/bibliotheek.js";
 import { functieTekst } from "./functie.js";
+import { staatOpVlak } from "./opVlak.js";
 
 /** De kleur van draden, stippen en netnamen (ook in descriptor.js voor de lijn). */
 export const DRAADKLEUR = "#15803d";
@@ -127,7 +128,7 @@ const onderdeel = {
     }
     for (const t of s.teksten || []) {
       const inhoud = inhoudVan(t, element);
-      const kleur = t.rol === "nummer" ? thema.gedempt : thema.inkt;
+      const kleur = t.rol === "nummer" ? thema.gedempt : staatOpVlak(s.paden, t, inhoud) ? thema.inktOpVlak : thema.inkt;
       kinderen.push(tekst(inhoud, t.x, t.y, { anker: t.anker || "start", grootte: t.grootte || 9, staand: !!t.staand, kleur, vet: t.rol === "naam" }));
     }
     kinderen.push(tekenFunctie(functieTekst(element, { w: s.w, h: s.h }, s.teksten), thema));
@@ -421,7 +422,7 @@ export const SCHAKELING_SHAPETYPES = [
   { id: "sch-onderdeel", renderer: "sch-onderdeel", parameters: { inhoud: "geen", inktOpCanvas: true }, minMaat: { w: 6, h: 6 } },
   // Subschakeling: een gewoon blok met de naam erin (de motor tekent de naam en het doorklikteken).
   { id: "sch-blok", renderer: "rechthoek", parameters: { inhoud: "naam", naamGrootte: 12, hoekRadius: 2, uitlijning: "midden", randDikte: 1.5 }, minMaat: { w: 80, h: 40 } },
-  { id: "sch-pootje", renderer: "sch-pootje", parameters: { inhoud: "geen" }, minMaat: { w: POOTJE_MAAT, h: POOTJE_MAAT } },
+  { id: "sch-pootje", renderer: "sch-pootje", parameters: { inhoud: "geen", inktOpCanvas: true }, minMaat: { w: POOTJE_MAAT, h: POOTJE_MAAT } },
   { id: "sch-net", renderer: "sch-net", parameters: { inhoud: "geen" }, minMaat: { w: NET_MAAT, h: NET_MAAT } },
   { id: "sch-aarde", renderer: "sch-aarde", parameters: { inhoud: "geen" }, minMaat: AARDE_MAAT },
   { id: "sch-voeding", renderer: "sch-voeding", parameters: { inhoud: "geen" }, minMaat: VOEDING_MAAT },

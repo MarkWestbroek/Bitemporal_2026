@@ -252,4 +252,4 @@ naast de fronts.
 - **De zes vaste patches** zijn gekozen op wat de live motor eruit laat komen, niet op gehoor: een test meet dat Pluk
   uitsterft, Zwelling langzaam opkomt, Orgel meteen uit is en Wobbel beweegt. Bijstellen op gehoor is aan Mark.
 
-Volgende: stap 3, het profiel Paneel.
+Volgende: stap 3, het profiel Paneel. Voorstel: [Profiel Paneel](<2026-12-17 Profiel Paneel — een paneel tekenen en koppelen (voorstel).md>).
