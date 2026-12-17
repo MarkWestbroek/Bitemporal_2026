@@ -62,6 +62,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **SVG van de render-service: naam en waarde zijn weer te lezen** (17-12). Tekst die op het canvas zelf
+  staat (onderdelen in een schakeling, de naam van een BPMN-data-object) was sinds 15-11 wit in het thema
+  `auto`, dus onzichtbaar op een witte pagina. De kleurcontrole kende de nieuwe tekstkleur niet.
 - **Beslistabel: een keuze uit vaste waarden staat tussen aanhalingstekens** (`"vol"`), zoals de simulatie
   en FEEL hem lezen. De keuzelijst schreef hem kaal, en dan kon de simulatie die regel niet lezen. Oude
   kale cellen worden nog herkend.

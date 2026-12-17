@@ -99,8 +99,12 @@ function controleer(weergave, descriptor) {
 
 // ───────────── afwerking ─────────────
 
-/** Wat een fill of stroke mag zijn: geen, een #hex, of een thema-token met #hex-terugval. */
-const VEILIGE_KLEUR = /^(none|#[0-9a-f]{3}|#[0-9a-f]{6}|var\(--diagram-[a-z]+, #[0-9a-f]{6}\))$/i;
+/**
+ * Wat een fill of stroke mag zijn: geen, een #hex, of een thema-token met als terugval een #hex of
+ * nog één thema-token met #hex. Dat laatste is tekst die op het canvas staat (`canvasInkt` in
+ * tekenaar/voorkomen.js): `var(--diagram-canvastekst, var(--diagram-text, #1e293b))`.
+ */
+const VEILIGE_KLEUR = /^(none|#[0-9a-f]{3}|#[0-9a-f]{6}|var\(--diagram-[a-z]+, (#[0-9a-f]{6}|var\(--diagram-[a-z]+, #[0-9a-f]{6}\))\))$/i;
 
 /**
  * Vangnet over de hele boom: elke fill en stroke door de witte lijst. De tekenaar laat alleen
