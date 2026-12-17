@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
 - **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
   Eigenschappen en in de beslistabel zie je bijvoorbeeld uit welk wetsartikel een regel komt, en leg,
@@ -68,6 +70,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **Live: draaien aan een potmeter geeft geen gaten meer in het geluid** (17-12). De rekenkern blijft warm en
+  krijgt bij een andere stand alleen andere getallen; starten met geluid duurt daardoor een fractie van een
+  seconde langer.
 - **Zoek in projectboom stapelde zich op** (17-12). Bij elke hertekening van de projectboom kwam er een
   luisteraar bij die nooit wegging; één zoekactie liep daardoor steeds vaker, tot de pagina herlaadde.
 - **MCP en assistent: een beschrijving op een element of relatie gaat mee** (17-12). Ze werd overgeslagen,
