@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **MCP-tool `formulier_vullen`** (17-12, dienstenmodule 4b). Een agent leest en vult een formulier of
+  taakformulier als layout. Elk veld krijgt een vaste id naast de key, zodat key, label en plek kunnen
+  wijzigen zonder dat een kruisverband zijn veld kwijtraakt.
+- **Verschil met MAIN: pijlen en beslistabellen leesbaar** (17-12). Een relatie zonder naam heet naar haar
+  uiteinden (A → B) in plaats van naar haar id; voor een agent of site staat bij een beslistabel hoeveel
+  regels nieuw, gewijzigd of weg zijn.
 - **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
   GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
   letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier

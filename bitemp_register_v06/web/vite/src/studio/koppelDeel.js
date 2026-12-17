@@ -22,7 +22,7 @@
 import { veldenVanElement } from "./traceNaarGegeven.js";
 import { regelInhoud } from "../diagramprofielen/dmn-drd/regelInhoud.js";
 
-/** @typedef {{soort: "veld"|"regel"|"invoer"|"uitvoer", id: string, naam?: string, inhoud?: string}} Deel */
+/** @typedef {{soort: "veld"|"regel"|"invoer"|"uitvoer", id: string, naam?: string, inhoud?: string, key?: string}} Deel */
 
 export const DEEL_LABEL = { veld: "veld", regel: "regel", invoer: "invoerkolom", uitvoer: "uitvoerkolom" };
 
@@ -43,7 +43,7 @@ const kolomNaam = (k) => k.naam || k.label || k.fieldRef?.veldnaam || k.id;
  */
 export function delenVan(element) {
   const uit = [];
-  for (const v of veldenVanElement(element)) uit.push({ soort: "veld", id: v.uuid || v.naam, naam: v.naam });
+  for (const v of veldenVanElement(element)) uit.push({ soort: "veld", id: v.uuid || v.naam, naam: v.naam, ...(v.key ? { key: v.key } : {}) });
   const t = element?.data?.beslistabel;
   if (t && typeof t === "object") {
     const inv = Array.isArray(t.inputs) ? t.inputs : [];
@@ -75,8 +75,13 @@ export function vindDeel(element, opgave) {
   if (m) [soort, wat] = [m[1].toLowerCase(), m[2].trim()];
   const kandidaten = alle.filter((d) => !soort || d.soort === soort);
   let gevonden = kandidaten.filter((d) => d.id === wat);
+  // Een formulierveld ook op zijn key (stabieler dan het label).
+  if (!gevonden.length) gevonden = kandidaten.filter((d) => d.key === wat);
   if (!gevonden.length) gevonden = kandidaten.filter((d) => norm(d.naam) === norm(wat));
-  if (gevonden.length === 1) return { deel: gevonden[0] };
+  if (gevonden.length === 1) {
+    const { key: _key, ...deel } = gevonden[0];
+    return { deel };
+  }
   if (gevonden.length > 1) return { fout: `"${o}" past op meer delen van "${naam}": ${gevonden.map((d) => `${d.soort}:${d.id}`).join(", ")}` };
   const lijst = alle.slice(0, 20).map((d) => `${d.soort}:${d.soort === "regel" ? `${d.id} (${d.naam})` : d.naam}`).join("; ");
   return { fout: `"${naam}" heeft geen deel "${o}"${lijst ? `; wel: ${lijst}${alle.length > 20 ? "; …" : ""}` : " (geen velden en geen beslistabel)"}` };
@@ -90,7 +95,9 @@ export function vindDeel(element, opgave) {
  */
 export function deelToestand(element, deel) {
   if (!deel) return { stand: "goed", nu: null };
-  const nu = delenVan(element).find((d) => d.soort === deel.soort && d.id === deel.id) || null;
+  const delen = delenVan(element).filter((d) => d.soort === deel.soort);
+  // Een veld dat bij het koppelen nog geen uuid had, staat op zijn naam; intussen kan het er een hebben.
+  const nu = delen.find((d) => d.id === deel.id) || (deel.soort === "veld" && delen.find((d) => d.naam === deel.id)) || null;
   if (!nu) return { stand: "los", nu: null };
   return { stand: deel.inhoud && nu.inhoud !== deel.inhoud ? "gewijzigd" : "goed", nu };
 }

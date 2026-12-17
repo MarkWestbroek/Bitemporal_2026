@@ -179,7 +179,9 @@ export function vergelijkOverzicht(d) {
   const kort = (v) => ({
     sleutel: v.sleutel || `${v.soort}:${v.profielId ?? ""}:${v.id}`,
     soort: v.soort, ...(v.elementType ? { type: v.elementType } : {}), profielId: v.profielId ?? null,
-    id: v.id, naam: v.naam || v.id, status: v.status, ...(v.velden?.length ? { velden: v.velden } : {}),
+    // Een pijl heet naar zijn uiteinden; een kruisverband "A komt voort uit B" (de api geeft van/naar sinds 17-12).
+    id: v.id, naam: v.van && v.naar ? (v.soort === "kruisverband" ? `${v.van} ${v.naam} ${v.naar}` : `${v.naam ? `${v.naam}: ` : ""}${v.van} → ${v.naar}`) : v.naam || v.id, status: v.status,
+    ...(v.regels ? { regels: v.regels } : {}), ...(v.velden?.length ? { velden: v.velden } : {}),
   });
   const alle = Array.isArray(d?.verschillen) ? d.verschillen : [];
   return {
@@ -192,7 +194,7 @@ export function vergelijkOverzicht(d) {
 
 /** Tekstvorm van vergelijkOverzicht. */
 export function vergelijkTekst(o, { max = 200 } = {}) {
-  const regel = (v) => `- ${v.status} ${v.soort}${v.type ? ` (${v.type})` : ""}: ${v.naam} [${v.profielId ?? "—"}, ${v.id}]${v.velden ? ` — ${v.velden.join(", ")}` : ""}`;
+  const regel = (v) => `- ${v.status} ${v.soort}${v.type ? ` (${v.type})` : ""}: ${v.naam} [${v.profielId ?? "—"}, ${v.id}]${v.velden ? ` — ${v.velden.join(", ")}` : ""}${v.regels ? ` — beslistabel: ${["nieuw", "gewijzigd", "weg"].filter((s) => v.regels[s]).map((s) => `${v.regels[s]} ${s}`).join(", ")}` : ""}`;
   const groep = (kop, lijst) => (lijst.length ? [`${kop} (${lijst.length}):`, ...lijst.slice(0, max).map(regel), ...(lijst.length > max ? [`… en ${lijst.length - max} meer`] : [])] : []);
   const t = o.telling || {};
   const r = [
@@ -416,6 +418,91 @@ export async function beslistabelTekst({ project, beslissing, uitkomst, verwijzi
   if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
   if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
   if (!toepassen && !fouten.length) r.push("", "Roep beslistabel_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
+  return r.join("\n");
+}
+
+/** De veldpaden van het canonieke model in het project (ENT.rol.veld), of null als er geen is. */
+async function veldpadenVan(proj) {
+  const ids = new Set(profielen().filter((x) => x.diagramTypeId === "canoniek-uml").map((x) => x.id));
+  const paden = new Set();
+  for (const [id, m] of Object.entries(proj.profielen)) {
+    if (!ids.has(id) || !Object.keys(m.elements || {}).length) continue;
+    const [{ exporteerV3 }, { pickerTypesUitV3 }, { bouwModelTree }] = await Promise.all([laad("diagramprofielen/canoniek-uml/serialisatie.js"), laad("modelpicker/pickerTypesUitV3.js"), laad("modelpicker/modelTree.js")]);
+    for (const d of bouwModelTree(pickerTypesUitV3(exporteerV3(m)), { includeTechnisch: false })) {
+      for (const ent of d.entiteiten) for (const v of [...(ent.velden || []), ...(ent.kinderen || []).flatMap((k) => k.velden || [])]) if (v?.ref?.veldpad) paden.add(v.ref.veldpad);
+    }
+  }
+  return paden.size ? paden : null;
+}
+
+/**
+ * Een formulier lezen of vullen (17-12, dienstenmodule punt 4b). De regels staan in
+ * web/vite/src/diagramprofielen/formulier/formulierVullen.js. Zonder `layout`: de huidige layout.
+ */
+export async function vulFormulierInProject(api, { project, formulier, layout, toepassen = false }) {
+  const { vulFormulier, leesFormulier } = await laad("diagramprofielen/formulier/formulierVullen.js");
+  const p = await zoekProject(api, project);
+  if (toepassen && p.recht === "lezen") throw new Error(`Je hebt alleen leesrecht op "${p.naam}".`);
+  const proj = await leesProject(api, p.id);
+  const talen = new Set(profielen().filter((x) => x.diagramTypeId === "formulier").map((x) => x.id));
+  const kandidaten = Object.entries(proj.profielen).filter(([id]) => talen.has(id)).flatMap(([profielId, m]) => Object.values(m.elements || {}).filter((e) => e?.elementType === "formulier").map((el) => ({ profielId, el })));
+  const f = String(formulier || "").trim();
+  let gevonden = kandidaten.filter((k) => k.el.id === f);
+  if (!gevonden.length) gevonden = kandidaten.filter((k) => k.el.data?.code && k.el.data.code === f);
+  if (!gevonden.length) gevonden = kandidaten.filter((k) => (k.el.naam || "").trim().toLowerCase() === f.toLowerCase());
+  if (!gevonden.length) throw new Error(`Geen formulier "${f}" in "${p.naam}". Formulieren: ${kandidaten.map((k) => `${k.el.naam || "(naamloos)"} (${k.el.id})`).join(", ") || "geen; maak er eerst een met model_wijzigen (taal " + [...talen].join("/") + ", type formulier)"}.`);
+  if (gevonden.length > 1) throw new Error(`"${f}" past op meer formulieren; noem de id: ${gevonden.map((k) => k.el.id).join(", ")}.`);
+  const { profielId, el } = gevonden[0];
+  const { elements, diagrams } = proj.profielen[profielId];
+  if (layout === undefined) return { project: p, formulier: el, layout: leesFormulier(elements, el.id) };
+  const uitkomst = vulFormulier({ elements, diagrams, formulierId: el.id, layout: typeof layout === "string" ? JSON.parse(layout) : layout, stam: p.herkomst?.ouderProject || p.id, bekendePaden: await veldpadenVan(proj) });
+  // Kruisverbanden die naar iets in dit formulier wijzen en na de wijziging niet meer kloppen.
+  const { deelToestand, deelTekst } = await laad("studio/koppelDeel.js");
+  const verwijzingen = [];
+  for (const l of uitkomst.fouten.length ? [] : proj.links || []) {
+    for (const [r, ander] of [[l.rij, l.kolom], [l.kolom, l.rij]]) {
+      if (r?.profielId !== profielId || !elements[r.elementId]) continue;
+      const na = uitkomst.elements[r.elementId];
+      if (na && deelToestand(na, r.deel).stand === "goed") continue;
+      if (deelToestand(elements[r.elementId], r.deel).stand === "los") continue; // was al los
+      const anderEl = proj.profielen[ander?.profielId]?.elements?.[ander?.elementId];
+      const elders = r.deel && uitkomst.onderdelen.find((x) => x.id === r.deel.id);
+      verwijzingen.push(`${r.deel ? deelTekst(elements[r.elementId], r.deel) : `${elements[r.elementId].elementType} "${elements[r.elementId].naam}"`} — ${l.soort} — "${anderEl?.naam || ander?.elementId}" raakt los${elders ? ` (het veld staat nu in een ander onderdeel; leg het verband daar opnieuw)` : ""}`);
+    }
+  }
+  let verstuurd = 0;
+  if (toepassen && !uitkomst.fouten.length) {
+    const ops = [];
+    const store = `model:${profielId}`;
+    if (Object.keys(uitkomst.diagrammen).length) ops.push({ store, op: "patchDiagrammen", args: [{ zet: uitkomst.diagrammen, wis: [], handeling: true }] });
+    if (Object.keys(uitkomst.zet).length || uitkomst.wis.length) ops.push({ store, op: "patchElementen", args: [{ zet: uitkomst.zet, wis: uitkomst.wis, handeling: true }] });
+    const geplaatst = uitkomst.wis.map((id) => `el::${profielId}::${id}`).filter((k) => k in proj.plaatsing);
+    if (geplaatst.length) ops.push({ store: "structuur", op: "plaatsPerMap", args: [{ null: geplaatst }] });
+    if (ops.length) {
+      await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/ops`, { clientId: CLIENT_ID, via, ops: ops.map((o) => ({ ...o, lokaalNr: Date.now() * 10 + (lokaalNr += 1) })) });
+      verstuurd = ops.length;
+    }
+  }
+  return { project: p, formulier: el, uitkomst, verwijzingen, verstuurd };
+}
+
+/** Uitkomst van vulFormulierInProject als tekst. */
+export async function formulierVullenTekst({ project, formulier, layout, uitkomst, verwijzingen = [], verstuurd }, toepassen) {
+  const naam = `"${formulier.naam}" (${formulier.id}) in ${project.naam}`;
+  if (!uitkomst) return `Formulier ${naam}, huidige layout. Wijzig hem en stuur hem in zijn geheel terug; laat de id's staan van wat blijft.\n${JSON.stringify(layout, null, 1)}`;
+  const { fouten, waarschuwingen, opmerkingen, onderdelen, weg } = uitkomst;
+  if (fouten.length) return [`NIET ${toepassen ? "toegepast" : "goed"}: de layout van ${naam} heeft fouten. Los ze op en roep formulier_vullen opnieuw aan; er is niets veranderd.`, "", "Fouten:", ...fouten.map((x) => `- ${x}`)].join("\n");
+  const { formulierTekst } = await laad("diagramprofielen/formulier/formulierVullen.js");
+  const tel = (lijst) => ["nieuw", "gewijzigd", "ongewijzigd"].map((s) => [s, lijst.filter((x) => x.status === s).length]).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(", ");
+  const velden = onderdelen.filter((x) => x.type === "veld"), overig = onderdelen.filter((x) => x.type !== "veld");
+  const r = [`${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen: het formulier is al zo") : "Voorstel (nog niet toegepast)"}: formulier ${naam}.`,
+    `Velden: ${tel(velden) || "geen"}. Overige onderdelen: ${tel(overig)}.`];
+  if (weg.length) r.push(`Weg: ${weg.map((x) => `${x.type} "${x.naam}" [${x.id}]`).join(", ")}.`);
+  r.push("", formulierTekst(onderdelen));
+  if (verwijzingen.length) r.push("", "Verbanden om na te kijken (ze blijven staan):", ...verwijzingen.map((x) => `- ${x}`));
+  if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
+  if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
+  if (!toepassen) r.push("", "Roep formulier_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
   return r.join("\n");
 }
 

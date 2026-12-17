@@ -500,3 +500,19 @@ test("marks: een mark van de tak komt in MAIN, een mark van MAIN in de tak; ops 
   assert.deepEqual(c.conflicten.map((x) => x.soort), ["mark"]);
   assert.equal(c.samengevoegd.marks.marks[0].waarde, null);
 });
+
+test("verschil: een relatie noemt haar uiteinden, een beslistabel telt regels, een kruisverband noemt zijn deel (17-12)", () => {
+  const regel = (id, cel) => ({ id, inputEntries: { i: cel }, outputEntries: { o: "1" } });
+  const stand = (rules, extra = {}, links = []) => ({ formaat: "studio-project", versie: 3, structuur: { mappen: {}, plaatsing: {} }, kruisverbanden: links,
+    profielen: { dmnDrd05: { elements: { d: { id: "d", naam: "Tarief", elementType: "decision", data: { beslistabel: { rules } } }, ...extra }, diagrams: {} }, archi: { elements: { art: { id: "art", naam: "Awb 4:13" } }, diagrams: {} } } });
+  const basis = stand([regel("r1", "a"), regel("r2", "b")]);
+  const tak = stand([regel("r1", "x"), regel("r3", "c"), regel("r4", "d")],
+    { i: { id: "i", naam: "leeftijd", elementType: "inputData", data: {} }, p: { id: "p", elementType: "infoReq", source: "i", target: "d" } },
+    [{ id: "L", rij: { profielId: "dmnDrd05", elementId: "d", deel: { soort: "regel", id: "r3", naam: "c → 1" } }, kolom: { profielId: "archi", elementId: "art" }, soort: "komt voort uit" }]);
+  const { verschillen } = verschilMetMain({ basis, tak, main: basis });
+  const v = (id) => verschillen.find((x) => x.id === id);
+  assert.deepEqual(v("d").regels, { nieuw: 2, gewijzigd: 1, weg: 1 });
+  assert.deepEqual([v("p").van, v("p").naar], ["leeftijd", "Tarief"]);
+  assert.deepEqual([v("L").van, v("L").naam, v("L").naar], ["Tarief (c → 1)", "komt voort uit", "Awb 4:13"]);
+  assert.equal(v("i").regels, undefined);
+});

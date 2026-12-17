@@ -123,7 +123,7 @@ export function bouwKeuzeBoom(verschillen, mappen = {}, context = {}) {
       verschil: /** @type {any} */ ({ soort: "veld", profielId: v.profielId, id: d.veld, naam: d.label || d.veld, status: d.status, velden: [], inScope: v.inScope, sleutel: veldSleutel(v, d.veld), mapId: v.mapId, ouderId: null, elementType: v.elementType, ...(d.compartiment ? { compartiment: d.compartiment } : {}) }),
       kinderen: [],
     }));
-    eenheden.set(v.sleutel, { knoopId: `eenheid:${v.sleutel}`, soort: "eenheid", label: v.naam || v.id, verschil: v, kinderen: velden, ...(velden.length ? { heeftVelden: true } : {}) });
+    eenheden.set(v.sleutel, { knoopId: `eenheid:${v.sleutel}`, soort: "eenheid", label: v.naam || (v.van && v.naar ? `${v.van} → ${v.naar}` : v.id), verschil: v, kinderen: velden, ...(velden.length ? { heeftVelden: true } : {}) });
   }
   const ouderSleutel = (v) => ((v.soort === "element" || v.soort === "diagram") && v.ouderId ? `element:${v.profielId ?? ""}:${v.ouderId}` : null);
   // Context-ouders: alleen aanmaken als ze nodig zijn; zelf aan hun ouder of map gehangen.
