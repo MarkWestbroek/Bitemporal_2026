@@ -102,6 +102,10 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **Tekstkleur in een symbool** (1.38.1; `opVlak.js`). In het donkere thema is het canvas donker en een
+  chip licht. Een tekst waarvan het midden op een gevuld vlak van het symbool ligt (een pinnaam, of de
+  waarde in de chip) krijgt `thema.inktOpVlak`; de rest, zoals de naam ernaast, `thema.inkt`. De plek
+  telt en niet de rol, want een KiCad-symbool kan ook open zijn.
 - **Functie van een onderdeel** (1.38.0; `functie.js`, vraag Mark 17-12). De naam blijft de
   referentie (P1); wat het onderdeel doet ("attack") staat in de eigenschap *functie* en komt als
   label bij naam en waarde. De plek volgt uit die van naam en waarde, of uit KiCad als het symbool
