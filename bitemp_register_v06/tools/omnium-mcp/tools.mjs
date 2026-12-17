@@ -143,10 +143,11 @@ ${codeStandTekst()}`);
       if (!taal) return tekst(lijst.map((p) => `${p.id} — ${p.naam} (${p.elementen.length} elementtypen, ${p.connectoren.length} relatietypen)`).join("\n"));
       const p = lijst.find((x) => x.id === taal || x.naam.toLowerCase() === String(taal).toLowerCase());
       if (!p) return fout(`Onbekende taal ${taal}; zie modeltalen zonder argument.`);
+      const { eigenschappenTekst } = await import("../../web/vite/src/studio/assistent/eigenschapWaarde.js");
       const r = [`# ${p.naam} (${p.id})`, "Elementtypen:"];
-      for (const e of p.elementen) r.push(`- ${e.id}: ${e.label}${e.omschrijving ? ` — ${e.omschrijving}` : ""}${e.container ? ` (container; leden via \`in\`: ${(e.leden || []).join(", ")})` : ""}${e.uitwerking ? " (kan een uitwerking dragen: diagrammen eronder via map)" : ""}${e.eigenschappen ? ` [eigenschappen: ${e.eigenschappen.join(", ")}]` : ""}`);
+      for (const e of p.elementen) r.push(`- ${e.id}: ${e.label}${e.omschrijving ? ` — ${e.omschrijving}` : ""}${e.container ? ` (container; leden via \`in\`: ${(e.leden || []).join(", ")})` : ""}${e.uitwerking ? " (kan een uitwerking dragen: diagrammen eronder via map)" : ""}${e.eigenschappen ? ` [eigenschappen: ${eigenschappenTekst(e)}]` : ""}`);
       r.push("Relaties (bron → doel):");
-      for (const c of p.connectoren) r.push(`- ${c.id}: ${c.label} — ${(p.paren?.[c.id] || c.regels.map((x) => [x.bron.join("|"), x.doel.join("|")])).map(([b, d]) => `${b} → ${d}`).join("; ")}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}`);
+      for (const c of p.connectoren) r.push(`- ${c.id}: ${c.label} — ${(p.paren?.[c.id] || c.regels.map((x) => [x.bron.join("|"), x.doel.join("|")])).map(([b, d]) => `${b} → ${d}`).join("; ")}${c.eigenschappen ? ` [eigenschappen: ${eigenschappenTekst(c)}]` : ""}`);
       // Handelingen van de taal (M3 `acties`): in model_wijzigen als `handelingen`.
       if (p.handelingen?.length) {
         r.push("Handelingen (in model_wijzigen: handelingen):");
@@ -274,8 +275,8 @@ ${codeStandTekst()}`);
       "Maak of wijzig modellen in een map van een Studio-project met een plan (JSON), gecontroleerd tegen de modeltalen. " +
       "Standaard alleen een voorstel; met toepassen: true gaat het als projectsync-operaties naar de server en zien open Studio's het live. " +
       "Plan: {uitleg, diagrammen: [{sleutel, taal, naam, map?} | {sleutel, bestaand: <diagram-id>, naam?}] (naam bij bestaand = diagram hernoemen), " +
-      "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?, verplicht?, nieuweNaam?}], verwijstNaar?: <diagram-id of sleutel>}] (eigenschappen: zie modeltalen per type; `beschrijving` kan altijd; velden = attributen of enumeratiewaarden; een veld met een bestaande naam wordt gewijzigd: geef dan alleen wat verandert — verplicht true/false, type, nieuweNaam; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
-      "connectoren: [{type, bron, doel, naam?, eigenschappen?}] (bron/doel = sleutel van een nieuw element of id van een bestaand), " +
+      "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?, verplicht?, nieuweNaam?}], verwijstNaar?: <diagram-id of sleutel>}] (eigenschappen: zie modeltalen per type; staat er iets tussen haakjes achter, dan mag alleen dat: een van de waarden, true/false, of een verwijzing zoals <element-id>.<veldnaam>; een waarde die niet klopt wordt niet gezet en gemeld; `beschrijving` kan altijd; velden = attributen of enumeratiewaarden; een veld met een bestaande naam wordt gewijzigd: geef dan alleen wat verandert — verplicht true/false, type, nieuweNaam; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
+      "connectoren: [{type, bron, doel, naam?, eigenschappen?}] (bron/doel = sleutel van een nieuw element of id van een bestaand; komt een id in meer talen voor, schrijf dan overal <taal>::<id>), " +
       "verbanden: [{van, naar, soort: komt voort uit|heeft te maken met|genereert|realiseert, vanDeel?, naarDeel?}] (tussen talen; met vanDeel/naarDeel komt het verband uit op een veld, of op een regel of kolom van een beslistabel: de id of naam, bv. een rule_… uit beslistabel_vullen, of uitvoer:tarief als een naam dubbel is), " +
       "opstelling: [{diagram, actie: naast-elkaar|boven-elkaar|verdeel-horizontaal|verdeel-verticaal|links|rechts|boven|onder|automatisch, of een layout van de taal (modeltalen; bv. canoniek: gelaagd, gelaagd-lr, hierarchisch), elementen?}], " +
       "posities: [{diagram, element, x, y} | {diagram, element, naast: <element>, kant: rechts|links|onder|boven, afstand?}] (verplaatsen; x/y = linkerbovenhoek, zoals project_bekijken met map ze toont na @), " +

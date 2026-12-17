@@ -449,6 +449,8 @@ Studio-project lezen en vullen, in de layout van §2. Code: `diagramprofielen/fo
 - **Controle:** het type en de plek van elk onderdeel, de toets van de formuliereditor (`valideer`),
   veldpaden tegen het canonieke model van het project, en of condities en `{{…}}` naar een veld in het
   formulier wijzen. Met fouten gaat er niets naar de server.
+  De veldpaden komen uit het model in het project zelf, niet uit het register. (Tot later op 17-12 mislukte
+  vullen zodra het project een canoniek model had; de tests hadden er geen.)
 
 **Vaste id.** Een veld is een regel op zijn onderdeel en had geen id: naam en `key` mogen allebei
 wijzigen, en `key` is niet verplicht. `formulier_vullen` geeft elk veld daarom een **uuid**

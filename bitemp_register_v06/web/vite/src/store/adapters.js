@@ -9,7 +9,8 @@
  * - Elementen zijn een flat Record<id, element> (snelle lookup)
  * - Eén "overzicht" diagram wordt automatisch aangemaakt met alle posities
  */
-import { defaultKleur } from "@umleditor/metamodel/types.js";
+// Relatief, geen @umleditor: deze module laadt ook in gewone Node (de MCP, formulier_vullen).
+import { defaultKleur } from "../umleditor/metamodel/types.js";
 import { DEFAULT_DIAGRAM_ID } from "./useModelStore.js";
 import { isAsoc, asocAnkerId } from "../shared/asoc.js";
 
