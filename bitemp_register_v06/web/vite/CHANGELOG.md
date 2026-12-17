@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een nieuw account begint in het lichte thema** (17-12, Mark). Plaatjes die je uit de Studio exporteert zijn dan
+  ook licht. Wie al een thema koos of de Studio al gebruikte, houdt wat die had. De render-API was zonder `theme`
+  al licht; dat ligt nu vast in een test.
 - **Profielen, weergaven en transformaties zijn alleen-lezen voor een modelleur** (17-12, besluit Mark 16-10).
   Wijzigen mag vanaf de rol ontwerper; een modelleur of lezer ziet alles en kan het sidecar-project openen en
   exporteren. Ook de profiel-editor en de eigen vormen en iconen zijn dan alleen te bekijken.
