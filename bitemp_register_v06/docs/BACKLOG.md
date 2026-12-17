@@ -2267,3 +2267,29 @@ loont compileren (plan).md`; notatie: `docs/MODELPADEN.md`; Go: `modelpad/` met 
   tenzij"); meerdere bundels tegelijk.
 - [ ] **Twee domeinen met dezelfde entiteitsnaam** op één instantie: een pad is nu per domein
   eenduidig (besluit 31-10, namen uniek per domein), niet per register. Pas relevant als dat voorkomt.
+
+## 46. Verbanden op een veld als lijn op het diagram (2026-12-17, uitgesteld)
+
+Fase 3 van het Koppeldiagram-plan (`plans/2026-10-12 Koppeldiagram …`, §9 en §9a), deel C van
+punt 5b van de dienstenmodule. **Uitgesteld door Mark (17-12, via INRICHTEN_VIZ): "lijnen op
+diagram later".** INRICHTEN_VIZ meldt het als Mark het oppakt.
+
+Wat er al is (OMNIUM-UI, op main 1aefec4f): een kruisverband kan uitkomen op een deel van een
+element (`deel {soort: veld|regel|invoer|uitvoer, id, naam, inhoud?}`, `studio/koppelDeel.js`).
+Zien en leggen kan bij een veld (Eigenschappen) en bij een regel of kolom (beslistabel), ook via
+de MCP; een veld krijgt bij het leggen een uuid (`legVerband` in `studio/verbandActies.js`, een
+gewone operatie zonder stempel). Verhuist het veld binnen de taal, dan volgt het verband
+(`zoekUiteinde`, `volgVerhuisd`). Op een diagram is het nog een lijn tussen de elementen.
+
+Wat open is (M3-MOF, afgesproken met OMNIUM-UI 17-12):
+- [ ] **C1, M3:** een verbindingsregel mag een deel als uiteinde hebben (`{Veldtype}`):
+  `ConnectorEindpunt` in `diagramcore/types/schema.js` krijgt iets als `delen: ["veld"]` naast
+  `elementTypes`; ook `m3.js`, M3-profielversie 1.12.0, `npm run metamodellen`. Klein.
+- [ ] **C2, canvas:** aanhechtpunten per veldregel (compartimentrijen en de bolletjes in de graaf),
+  het gebaar uit §9a (veldregel selecteren of Alt+klik, aan beide uiteinden); de lijn wordt een
+  kruisverband met deel. `metKoppelingen` moet het deel leren kennen. Grootste deel.
+- [ ] **C3, tekenaar en render-API:** hetzelfde ankerpunt per veldregel in de SVG
+  (canvasPariteit). Middelgroot.
+- Uuid's niet vooraf voor alle talen; een veld krijgt er een bij het leggen (afgesproken).
+- Later, als een andere taal eigen deelsoorten krijgt: de lijst `soort` in het M2 (het compartiment
+  zegt welke deelsoort zijn rijen zijn) in plaats van in `koppelDeel.js`.
