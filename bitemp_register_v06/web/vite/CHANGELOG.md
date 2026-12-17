@@ -68,6 +68,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **MCP en assistent: een beschrijving op een element of relatie gaat mee** (17-12). Ze werd overgeslagen,
+  en bij een nieuw element zonder melding. Een eigenschap die het type niet kent, staat nu altijd onder
+  *Weggelaten*.
 - **SVG van de render-service: naam en waarde zijn weer te lezen** (17-12). Tekst die op het canvas zelf
   staat (onderdelen in een schakeling, de naam van een BPMN-data-object) was sinds 15-11 wit in het thema
   `auto`, dus onzichtbaar op een witte pagina. De kleurcontrole kende de nieuwe tekstkleur niet.
