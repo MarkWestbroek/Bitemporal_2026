@@ -899,7 +899,16 @@ Branch `feat/stem-patches`, op verzoek van Mark: "de schaal kunnen veranderen zo
 - **Volt per vakje** zet 0 V in het midden. Alle meters delen dezelfde schaal.
 - **AC** haalt per meter het gemiddelde eraf, alleen in beeld.
 - **auto** is het oude gedrag. De eerste tik op − of + begint bij wat er in beeld staat.
+- **Hoogte** (branch `feat/scoop-hoogte`): te verslepen aan de bovenrand, van 70 beeldpunten tot 60% van het venster.
 - Nog niet: een eigen schaal en hoogte per meter, en meetlijnen om een tijd of spanning af te lezen.
+
+### 8.28 Nog uit te zoeken: soms ruisig (Mark, 17-12)
+
+Na het testen met de warme kernen: "het klinkt nog wat ruisig soms". Na release 0.68.0 uitzoeken. Nog niet bekend is
+bij welk schema, welke noot en welke patch. Te toetsen, nog geen oorzaak aangetoond:
+- terugvouwen van boventonen op 48 kHz (het blok van de VCO is hoekig): klinkt het schoner op 4×?
+- onderbrekingen: noemt de statusregel er?
+- de stapjes van de DAC, of de overgang tussen twee kernen bij het draaien.
 
 ## 9. Open voor Mark
 
