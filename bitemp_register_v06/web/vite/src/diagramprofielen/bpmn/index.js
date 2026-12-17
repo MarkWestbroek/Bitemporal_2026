@@ -519,6 +519,14 @@ export const bpmnMotorDiagramType = {
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },
   ],
   layouts: [],
+  // Voor de ✨ assistent en de MCP (17-12): wat een agent uit de typen niet kan zien.
+  assistent: {
+    aanwijzingen: [
+      "Een taak die een beslistabel gebruikt heeft taakSoort businessRule. In `beslissing` komt het id of de naam van de beslissing (DMN) in dit project, of de identifier van het dmn-artefact als je die kent; de export maakt er de decision-id van.",
+      "In `resultaat` komt de naam van de variabele voor de uitkomst. Die uitkomst is een rij met kolommen, ook bij één kolom: noem in een conditie altijd de kolom, als variabele.kolom. Bv. resultaat besluit en uitvoerkolom uitkomst: `besluit.uitkomst == \"verstrekken\"`, dus niet `besluit == \"verstrekken\"` (dat is nooit waar).",
+      "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is.",
+    ],
+  },
   // Weergave (M3 LayoutStijl, 18-10): de auto-layout leest de aard van de typen
   // (types/layoutStijl.js → diagramcore/layout/leesvolgorde.js).
   layoutStijlen: [{ id: "leesvolgorde", label: "Leesvolgorde", renderer: "leesvolgorde", richting: "LR", alleenStroom: true }],

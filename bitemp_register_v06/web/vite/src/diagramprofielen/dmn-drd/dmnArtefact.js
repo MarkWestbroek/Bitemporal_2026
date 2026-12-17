@@ -46,6 +46,8 @@ import { fieldRefsOpUuid, verversFieldRef } from "../../modelpicker/modelTree.js
 import { pickerTypesUitV3 } from "../../modelpicker/pickerTypesUitV3.js";
 import { bronnenVan, metInvoerUitDrd } from "./invoerUitDrd.js";
 import { bpmnIdUit } from "../../transformatie/bpmnXmlSchrijver.js";
+import { isVariabelenaam, variabelenaamUit, vrijeNaam } from "../../transformatie/feelNaam.js";
+import { uitkomstkolommen } from "../bpmn/beslissingInProces.js";
 
 export const SCHRIJVER_ID = "dmn-xml-schrijver@0.1.0";
 export const REGELSET = { id: "dmn-beslistabel", versie: "0.1.0" };
@@ -66,6 +68,66 @@ export function invoerVoorVeld(veldpad, objecttype) {
   const i = delen.indexOf("items");
   const pad = i < 0 ? delen : delen.slice(0, i);
   return { bron: "dossier", pointer: `/${pad.join("/")}`, lijst: i >= 0 };
+}
+
+/** De beslissing die een dmn-artefact als bron noemt (`bron.beslissing`: naam of element-id). */
+const beslissingVan = (model, naam) => Object.values(model?.elements || {}).find((e) => e.elementType === "decision" && (e.naam === naam || e.id === naam)) || null;
+
+/**
+ * De beslissing achter elk dmn-artefact van de e-dienst: decision-id, element, naam en
+ * uitkomstkolommen. De proces-export vindt er een beslistabel mee terug (17-12).
+ * @param {any} edienst
+ * @param {Record<string, any>} modellen - per `bron.model`
+ * @returns {import("../bpmn/beslissingInProces.js").Beslistabel[]}
+ */
+export function beslistabellenVan(edienst, modellen) {
+  return (edienst?.artefacten || [])
+    .filter((a) => a?.soort === "dmn" && a.identifier)
+    .map((a) => {
+      const bestand = modellen?.[a.bron?.model];
+      const el = beslissingVan(bestand?.model || bestand, a.bron?.beslissing);
+      return el ? { identifier: a.identifier, elementId: el.id, naam: el.naam || "", kolommen: uitkomstkolommen(el) } : null;
+    })
+    .filter((x) => x !== null);
+}
+
+/**
+ * Geef elke invoerkolom een geldige variabelenaam (feelNaam.js), dezelfde in de tabel en op de taak
+ * in het proces. De naam van het invoergegeven blijft het label. Een geldige naam verandert niet,
+ * tenzij twee verschillende gegevens op dezelfde naam uitkomen: dan krijgt de tweede een nummer.
+ * Kolommen in de keten die hetzelfde gegeven lezen delen hun variabele.
+ * @param {{el: any, tabel: any}[]} keten
+ * @param {any[]} diagnostics
+ */
+function zetVariabelenamen(keten, diagnostics) {
+  const naamVan = (c) => c.naam || c.fieldRef?.veldnaam || "";
+  // De uitvoer van een vereiste beslissing staat onder zijn naam klaar voor de beslissing die haar leest.
+  const bezet = new Set(keten.slice(1).flatMap((s) => (s.tabel.outputs || []).map(naamVan)).filter(Boolean));
+  const dossier = keten.flatMap((s) => (s.tabel.inputs || []).filter((c) => c.bron?.soort !== "beslissing" && naamVan(c)));
+  /** Hetzelfde gegeven: hetzelfde veld, anders hetzelfde invoergegeven, anders dezelfde naam. */
+  const gegevenVan = (c) => `${naamVan(c)}|${c.fieldRef?.uuid || c.fieldRef?.veldpad || c.bron?.elementId || ""}`;
+  const perGegeven = new Map();
+  // Wat al een geldige naam heeft eerst: die blijft staan.
+  for (const c of [...dossier.filter((c) => isVariabelenaam(naamVan(c))), ...dossier.filter((c) => !isVariabelenaam(naamVan(c)))]) {
+    const sleutel = gegevenVan(c);
+    if (perGegeven.has(sleutel)) continue;
+    const naam = vrijeNaam(variabelenaamUit(naamVan(c)), bezet);
+    bezet.add(naam);
+    perGegeven.set(sleutel, naam);
+    // Een eigen expressie noemt de variabele zelf; die schrijven we niet om.
+    if (naam !== naamVan(c) && c.expressie && !new RegExp(`\\b${naam}\\b`).test(c.expressie)) {
+      diagnostics.push({ severity: "error", code: "DMN-NAAM", message: `Kolom "${c.label || naamVan(c)}" heet in de export "${naam}", maar haar expressie "${c.expressie}" noemt die naam niet`, sourceId: c.id, path: null });
+    }
+  }
+  for (const s of keten) {
+    s.tabel = {
+      ...s.tabel,
+      inputs: (s.tabel.inputs || []).map((c) => {
+        const naam = c.bron?.soort === "beslissing" ? null : perGegeven.get(gegevenVan(c));
+        return !naam || naam === naamVan(c) ? c : { ...c, naam, label: c.label || naamVan(c) };
+      }),
+    };
+  }
 }
 
 /**
@@ -98,7 +160,7 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
   const keuzes = (edienst?.artefacten || []).find((a) => a.identifier === identifier && a.soort === "dmn");
   if (!keuzes) throw new Error(`Geen dmn-artefact "${identifier}" in het e-dienstmodel.`);
   const naam = keuzes.bron?.beslissing;
-  const el = Object.values(model?.elements || {}).find((e) => e.elementType === "decision" && (e.naam === naam || e.id === naam));
+  const el = beslissingVan(model, naam);
   if (!el) throw new Error(`Beslissing "${naam}" niet gevonden in het DMN-model.`);
   const opgeslagen = el.data?.beslistabel;
   if (!opgeslagen) throw new Error(`Beslissing "${el.naam}" heeft geen beslistabel.`);
@@ -171,6 +233,20 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
       schakel.vereistIds.push(doel.id);
     }
   }
+  // Tussenresultaten: de uitvoer van een vereiste beslissing is een variabele voor wie haar leest,
+  // dus ook die krijgt een geldige naam. De uitvoer van de hoofdbeslissing blijft zoals ze heet.
+  for (const schakel of keten.slice(1)) {
+    const bezet = new Set((schakel.tabel.outputs || []).map((o) => o.naam).filter(isVariabelenaam));
+    schakel.tabel = {
+      ...schakel.tabel,
+      outputs: (schakel.tabel.outputs || []).map((o) => {
+        if (!o.naam || isVariabelenaam(o.naam)) return o;
+        const naam = vrijeNaam(variabelenaamUit(o.naam), bezet);
+        bezet.add(naam);
+        return { ...o, naam, label: o.label || o.naam };
+      }),
+    };
+  }
   // Een kolom uit een andere beslissing leest de uitvoer daarvan onder de naam van die uitvoer.
   for (const schakel of keten) {
     schakel.tabel = {
@@ -188,6 +264,7 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
       }),
     };
   }
+  zetVariabelenamen(keten, diagnostics);
   if (!objecttype) diagnostics.push({ severity: "error", code: "DMN-OBJECTTYPE", message: "Geen objecttype-artefact: daaruit volgt waar elk veld in het dossier staat", sourceId: null, path: null });
 
   // Per kolom (van alle beslissingen in de keten): waar de engine de waarde vindt. De uitvoer van

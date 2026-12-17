@@ -560,6 +560,7 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
   }
   if (plan.opmerkingen.length) r.push("", "Bijgestuurd:", ...plan.opmerkingen.map((x) => `- ${x}`));
   if (plan.problemen.length) r.push("", "Weggelaten:", ...plan.problemen.map((x) => `- ${x}`));
+  if (wijziging.letOp?.length) r.push("", "Let op:", ...wijziging.letOp.map((x) => `- ${x}`));
   // Expliciet wat niet gebeurt, zodat de aanroepende AI het niet als gedaan meldt.
   const niet = [...(plan.nietGedaan || []), ...(wijziging.nietUitgevoerd || [])];
   if (niet.length) r.push("", "NIET GEDAAN (meld dit aan de gebruiker):", ...niet.map((x) => `- ${x}`));

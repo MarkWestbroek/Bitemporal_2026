@@ -2202,6 +2202,18 @@ zaak, voor wat het oppakken niet afving.
   Een servicetaak met `dossierstatus` zet de interne status van het
   dossier (`setInternalStatus`). Toets `BPMN-BESLISSING`: de beslistabel is een
   dmn-artefact van de e-dienst en is meegegeven.
+- **Beslissing op id of naam (17-12):** `beslissing` op de taak mag ook het element-id of de naam van de
+  beslissing zijn. De export zoekt er het dmn-artefact bij dat haar als bron heeft en schrijft diens identifier
+  als `decisionRef` (melding `BPMN-BESLISSING`, info). De identifier gaat voor. Zonder zo'n artefact, of met
+  meer dan één, is het een fout.
+- **Conditie op de uitkomst (17-12):** de uitkomst is door `singleResult` een rij met kolommen. Een conditie die
+  de variabele zelf vergelijkt, of een kolom noemt die de tabel niet heeft, is een fout (`BPMN-CONDITIE`) met
+  de goede schrijfwijze erbij. `== null` mag wel. Zet een andere taak dezelfde variabele, dan is er geen toets.
+- **Variabelenamen (17-12, `transformatie/feelNaam.js`):** een invoerkolom uit het DRD heet naar het
+  invoergegeven, bv. "Kaarthouder soort". In de export wordt dat `kaarthouderSoort`, gelijk in de invoerexpressie
+  van de tabel en in de input-parameter op de taak; het label houdt de naam. Een naam die al geldig is verandert
+  niet. Komen twee verschillende gegevens op dezelfde naam uit, dan krijgt het tweede een nummer. Nog niet op
+  Operaton uitgevoerd.
 - **Oppakproces** (`gpk-processen.bpmn-model.json`): start → Ontvankelijkheid
   toetsen → Ontvankelijk? → ja: zaak aanmaken (het bestaande pad) / nee:
   Dossierstatus Niet opgepakt → Aanvraag niet opgepakt. Er is geen bericht naar

@@ -142,3 +142,42 @@ test("ART-AFHANKELIJKHEID: een afhankelijkheid zonder soort geeft een waarschuwi
   assert.match(meldingen[0].message, /dubbelzinnig \(bpmn, proceskoppeling\)/);
   assert.doesNotMatch(meldingen[1].message, /dubbelzinnig/);
 });
+
+// 17-12: de e-dienst die op Fundament draait. De aanpassingen voor beslissing-op-id, condities en
+// variabelenamen mogen hier niets aan veranderen. Verandert een regelset bewust, werk dan de hash bij.
+test("GPK: de processen en de beslistabel blijven byte-gelijk", async () => {
+  const bundel = await maakInrichtingsBundel(invoer());
+  const hashes = Object.fromEntries(bundel.filter((b) => ["bpmn", "dmn", "proceskoppeling"].includes(b.soort)).map((b) => [`${b.soort} ${b.identifier}`, b.artefact.artefactInhoud.payloadHash.slice(0, 16)]));
+  assert.deepEqual(hashes, {
+    "bpmn aanvraag-oppakken": "49b261ae5d8c7807",
+    "dmn aanvraag-ontvankelijk": "8a7e0b4a7942135d",
+    "bpmn gehandicaptenparkeerkaart-beoordelen": "85e2a64516c38f50",
+    "bpmn aanvraag-behandelen": "0f11c3e4d693ffbf",
+    "proceskoppeling gehandicaptenparkeerkaart-beoordelen": "48a8b3b555314644",
+    "proceskoppeling aanvraag-oppakken": "295b3556adeea7d9",
+    "proceskoppeling aanvraag-behandelen": "727bd5a54a1ee84d",
+  });
+});
+
+test("GPK: beslissing als element-id of naam geeft hetzelfde proces als de decision-id", async () => {
+  const proces = async (ref, conditie) => {
+    const i = invoer();
+    const m = i.bpmnModellen["project:bpmnMotor05"];
+    const els = Object.values((m.model || m).elements);
+    if (ref) els.find((e) => e.data?.beslissing === "aanvraag-ontvankelijk").data.beslissing = ref;
+    if (conditie) els.find((e) => e.data?.conditie === "ontvankelijkheid.ontvankelijk").data.conditie = conditie;
+    return (await maakInrichtingsBundel(i)).find((b) => b.soort === "bpmn" && b.identifier === "aanvraag-oppakken");
+  };
+  const goed = await proces();
+  for (const ref of ["dmn_aanvraag_ontvankelijk", "Aanvraag ontvankelijk"]) {
+    const r = await proces(ref);
+    assert.equal(r.artefact.artefactInhoud.payload, goed.artefact.artefactInhoud.payload, ref);
+    assert.deepEqual(r.diagnostics.filter((d) => d.code === "BPMN-BESLISSING").map((d) => d.severity), ["info"]);
+  }
+  const onbekend = await proces("bestaat-niet");
+  assert.match(onbekend.diagnostics.find((d) => d.code === "BPMN-BESLISSING" && d.severity === "error").message, /geen dmn-artefact van deze e-dienst \(wel: aanvraag-ontvankelijk\)/);
+  // Een conditie op de hele uitkomst: een fout, met de kolommen erbij.
+  const fout = (await proces(null, "ontvankelijkheid")).diagnostics.filter((d) => d.code === "BPMN-CONDITIE");
+  assert.deepEqual(fout.map((d) => d.severity), ["error"]);
+  assert.match(fout[0].message, /noem de kolom \(ontvankelijk, reden\)/);
+});

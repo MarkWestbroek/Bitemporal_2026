@@ -159,6 +159,12 @@ function Voorstel({ voorstel, talen }) {
       {plan.diagramHernoemd?.length > 0 && <p><strong>Diagram hernoemd:</strong> {plan.diagramHernoemd.map((h) => `${h.oud} → ${h.naam}`).join(", ")}</p>}
       {plan.verbanden.length > 0 && <p><strong>Verbanden:</strong> {plan.verbanden.filter((_, i) => !wijziging.verbandOvergeslagen?.includes(i)).map((v) => `${naam(v.van)}${v.vanDeel ? ` (${v.vanDeel})` : ""} ${v.soort} ${naam(v.naar)}${v.naarDeel ? ` (${v.naarDeel})` : ""}`).join("; ")}</p>}
       {plan.opmerkingen.length > 0 && <ul className="ast-opmerkingen">{plan.opmerkingen.map((o, i) => <li key={i}>{o}</li>)}</ul>}
+      {wijziging.letOp?.length > 0 && (
+        <div className="ast-niet-gedaan" data-testid="assistent-let-op">
+          <strong>Let op:</strong>
+          <ul>{wijziging.letOp.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </div>
+      )}
       {/* Wat de AI zelf niet kan, en wat de toepasser niet kon: apart en zichtbaar (Mark, 18-10:
           "een uitgebreid antwoord, maar geen effect"). */}
       {(plan.nietGedaan?.length > 0 || wijziging.nietUitgevoerd?.length > 0) && (
