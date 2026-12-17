@@ -102,6 +102,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **Functie van een onderdeel** (1.38.0; `functie.js`, vraag Mark 17-12). De naam blijft de
+  referentie (P1); wat het onderdeel doet ("attack") staat in de eigenschap *functie* en komt als
+  label bij naam en waarde. De plek volgt uit die van naam en waarde, of uit KiCad als het symbool
+  daar een zichtbaar veld `Functie` heeft. In KiCad is het een eigen, zichtbaar veld, heen en terug.
+  Bij opnieuw importeren wint dat veld, ook als het leeg is; heeft het symbool het veld niet, dan
+  blijft wat in Omnium staat. De netlijst verandert er niet van.
 - **Gedrag als toestandsdiagram** (1.37.0; `digitaleChips.js`, plan Digitale onderdelen stap 3a,
   vorm afgestemd met SIMSCH). Een onderdeeldefinitie kan naar een toestandsdiagram (profiel
   statemachine) wijzen: eigenschap *gedrag (toestandsdiagram)*, plus *schmitt-trigger op* (bv.

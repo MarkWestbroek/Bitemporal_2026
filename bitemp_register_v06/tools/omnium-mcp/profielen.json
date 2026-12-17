@@ -11737,6 +11737,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11753,6 +11754,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11773,6 +11775,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11792,6 +11795,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11811,6 +11815,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11831,6 +11836,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11850,6 +11856,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11866,6 +11873,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11882,6 +11890,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11898,6 +11907,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11914,6 +11924,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11930,6 +11941,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11946,6 +11958,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11962,6 +11975,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11978,6 +11992,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -11994,6 +12009,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -12010,6 +12026,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -12026,6 +12043,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -12042,6 +12060,7 @@
      "vast": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -12058,6 +12077,7 @@
      "uitwerking": true,
      "eigenschappen": [
       "waarde",
+      "functie",
       "referentie",
       "bibliotheek",
       "footprint",
@@ -12619,7 +12639,7 @@
     "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
     "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
     "Aarde en voeding zijn netten van het type aarde en voeding; gebruik er één per naam (GND, +5V) voor de hele schakeling.",
-    "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde."
+    "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde. Wat het onderdeel hier doet (attack, volume) staat in de eigenschap functie; die wordt naast naam en waarde getekend."
    ],
    "layoutTypen": [
     {

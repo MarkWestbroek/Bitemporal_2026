@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Schakeling 1.38.0: een onderdeel heeft een functie** (17-12, Mark). Vul bij P1 *functie* "attack" in en
+  het staat als label bij naam en waarde. Naar KiCad gaat het als zichtbaar veld `Functie` op het symbool,
+  en bij importeren komt het terug. De netlijst verandert er niet van.
 - **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
   GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
   letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier

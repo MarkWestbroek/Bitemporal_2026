@@ -10,6 +10,7 @@
  * van een pootje en de richting naar het symbool toe. Alleen de y-as keert om (KiCad tekent een
  * symbool met y omhoog).
  */
+import { FUNCTIE_VELD } from "../functie.js";
 import { Tekst, getalRuw } from "./sexprRuw.js";
 import { maakAfbeelding } from "./leesKicad.js";
 
@@ -189,7 +190,7 @@ export function standInKicad(symbool, stand = {}) {
 /**
  * Een geplaatst symbool (een onderdeel, of een aarde- of voedingssymbool).
  * @param {{libId: string, x: number, y: number, hoek?: number, spiegel?: string|null, uuid: string, referentie: string, waarde: string,
- *   velden?: {naam: string, x: number, y: number, uitlijning?: string}[], sim?: [string, string][], pennen: string[], omniumId?: string, project: string, pad: string,
+ *   velden?: {naam: string, x: number, y: number, uitlijning?: string}[], functie?: string, sim?: [string, string][], pennen: string[], omniumId?: string, project: string, pad: string,
  *   pinUuid: (nummer: string) => string, voeding?: boolean, eenheid?: number}} s - plekken in mm op het blad;
  *   `eenheid`: het deel van een onderdeel uit meer delen (1 = A); `stijl`: 2 = De Morgan;
  *   `oudFormaat`: het bestand is van KiCad 8 of ouder (dan `convert` in plaats van `body_style`)
@@ -219,6 +220,7 @@ export function geplaatstSymbool(s) {
     veld("Value", s.waarde, plek("Value"), true),
     veld("Footprint", "", null, false),
     veld("Datasheet", "", null, false),
+    ...(s.functie ? [veld(FUNCTIE_VELD, s.functie, plek(FUNCTIE_VELD), true)] : []),
     // Het simulatiemodel (Sim.*; kicad/simVelden.js), verborgen zoals KiCad ze zelf zet.
     ...(s.sim || []).map(([naam, tekst]) => veld(naam, tekst, null, false)),
     ...(s.omniumId ? [veld("Omnium", s.omniumId, null, false)] : []),
