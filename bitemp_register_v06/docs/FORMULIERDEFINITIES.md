@@ -436,6 +436,33 @@ Van de 380 eenvoudige tonen-als-condities zijn er 372 vertaald, van de 155 in Ja
 de 126 berekeningen in code werden er 78 een afleiding (30 daarvan zijn het moment van invullen,
 waar het tijdstip wegvalt). 176 expressies in teksten bleven staan.
 
+### 2.9 Vullen via de MCP, en een vaste id per veld (sinds 17-12)
+
+De MCP-tool `formulier_vullen` (dienstenmodule 4b) laat een agent een formulier in het
+Studio-project lezen en vullen, in de layout van §2. Code: `diagramprofielen/formulier/formulierVullen.js`
+(puur, getest); de MCP-kant in `tools/omnium-mcp/model.mjs`.
+
+- **Lezen:** zonder `layout` komt de huidige layout terug, met een `id` per onderdeel.
+- **Vullen:** de layout beschrijft het hele formulier. Wat er niet in staat gaat weg en wordt genoemd.
+  Standaard een voorstel; met `toepassen` één wijziging. Het formulier zelf maak je eerst met
+  `model_wijzigen`.
+- **Controle:** het type en de plek van elk onderdeel, de toets van de formuliereditor (`valideer`),
+  veldpaden tegen het canonieke model van het project, en of condities en `{{…}}` naar een veld in het
+  formulier wijzen. Met fouten gaat er niets naar de server.
+
+**Vaste id.** Een veld is een regel op zijn onderdeel en had geen id: naam en `key` mogen allebei
+wijzigen, en `key` is niet verplicht. `formulier_vullen` geeft elk veld daarom een **uuid**
+(`data.uuid`), zoals een veld van het canonieke model; de kruisverbanden op een veld, het samenvoegen
+per veld en het klembord gebruikten die al. Geef bij een wijziging de `id` mee, dan blijft het hetzelfde
+veld met een andere key, een ander label of op een andere plek. De uuid staat niet in de layout en komt
+dus niet in een artefact. Voegen MAIN en een branch een veld met dezelfde key toe, dan is dat bij het
+samenvoegen een zichtbaar conflict. Een veld dat alleen met de hand in de Studio is gemaakt, krijgt zijn
+uuid pas bij de eerste keer vullen; alle talen automatisch is het plan *Uuid voor de elementen van alle
+talen* (18-11).
+
+Een kruisverband op een veld wijst naar het onderdeel waar het veld in staat plus de uuid. Verhuist het
+veld naar een ander onderdeel, dan raakt het verband los; `formulier_vullen` noemt dat vooraf.
+
 ## 3. Widgets
 
 Zonder `widget` kiest de renderer op basis van het model (`web/vite/src/components/editor/SchemaFormField.jsx`):

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TOOLS, voerUit } from "./tools.mjs";
 import { maakApi } from "./api.mjs";
+import { vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
 const melding = {
   id: 5, soort: "wens", status: "nieuw", titel: "Sluitknop", melder: "gast", gemeld_op: "2026-10-14T03:33:00Z",
@@ -508,4 +509,55 @@ test("5a: een beslisregel koppelen aan een wetsartikel (verbanden met vanDeel), 
   assert.ok(!(await roep("beslistabel_vullen", { beslissing: "d1", tabel })).includes("Verwijzingen om na te kijken"));
   assert.match(await roep("beslistabel_vullen", { beslissing: "d1", tabel: { erbij: true, regels: [{ id: regel, uitvoer: { tarief: "6" } }] } }), /Verwijzingen om na te kijken[\s\S]*Awb 4:13.*andere inhoud/);
   assert.match(await roep("beslistabel_vullen", { beslissing: "d1", tabel: { regels: [tabel.regels[1]] } }), /Awb 4:13.*raakt los/);
+});
+
+test("4b: formulier_vullen leest, vult en meldt een verband dat los raakt; fouten sturen niets", async () => {
+  const ops = [];
+  const inhoud = { formaat: "studio-project", versie: 3, project: { id: "p1", naam: "Zandbak" }, structuur: { mappen: {}, plaatsing: {} }, kruisverbanden: [], profielen: {
+    formulierdiagram: { diagramTypeId: "formulier", elements: { f: { id: "f", naam: "Beoordelen", elementType: "formulier", compartimenten: [], data: {} } }, diagrams: { d: { id: "d", naam: "Beoordelen", nodes: [{ elementId: "f", position: { x: 0, y: 0 } }], edges: [] } } },
+    archimate05: { diagramTypeId: "archimate", elements: { art: { id: "art", naam: "Awb 4:13", elementType: "constraint", compartimenten: [], data: {} } }, diagrams: { w: { id: "w", naam: "Wet", nodes: [{ elementId: "art", position: { x: 0, y: 0 } }], edges: [] } } } } };
+  const api = {
+    basis: "http://test",
+    async get(pad) {
+      if (pad === "/api/studio/projecten") return [{ id: "p1", naam: "Zandbak", recht: "schrijven" }];
+      if (pad === "/api/studio/projecten/p1") return structuredClone({ id: "p1", naam: "Zandbak", tot_volgnummer: 0, recht: "schrijven", inhoud });
+      const v = Number(/vanaf=(\d+)/.exec(pad)[1]);
+      return { ops: ops.filter((o) => o.volgnummer > v), laatste: ops.length, meer: false };
+    },
+    async post(pad, body) { for (const o of body.ops) ops.push({ ...o, volgnummer: ops.length + 1 }); return {}; },
+  };
+  const roep = async (naam, args) => voerUit(api, naam, { project: "Zandbak", ...args });
+  const layout = { soort: "taak", elementen: [{ type: "groep", label: "Besluit", elementen: [{ type: "veld", bron: "dossier", bronPad: "/besluit", label: "Besluit" }] }, { type: "knop", label: "Indienen" }] };
+  const voorstel = (await roep("formulier_vullen", { formulier: "Beoordelen", layout })).content[0].text;
+  assert.match(voorstel, /Voorstel[\s\S]*Velden: 1 nieuw[\s\S]*key besluit ← dossier:\/besluit/);
+  assert.equal(ops.length, 0);
+  const mis = await roep("formulier_vullen", { formulier: "f", layout: { elementen: [{ type: "veld", label: "X" }] }, toepassen: true });
+  assert.ok(mis.isError && ops.length === 0);
+  const id = /key besluit .* \[([0-9a-f-]{36})\]/.exec(voorstel)[1];
+  const na = (await roep("formulier_vullen", { formulier: "f", layout, toepassen: true })).content[0].text;
+  assert.ok(na.startsWith("Toegepast") && na.includes(id));
+  assert.deepEqual(ops.map((o) => o.op), ["patchDiagrammen", "patchElementen"]);
+  const gelezen = JSON.parse((await roep("formulier_vullen", { formulier: "f" })).content[0].text.split("\n").slice(1).join("\n"));
+  assert.equal(gelezen.elementen[0].elementen[0].id, id);
+  // Een verband op het veld, gelegd op zijn key; hernoemen met id houdt het goed, weglaten meldt het.
+  const v = (await roep("model_wijzigen", { toepassen: true, plan: { verbanden: [{ van: gelezen.elementen[0].id, vanDeel: "besluit", naar: "art", soort: "komt voort uit" }], diagrammen: [{ sleutel: "a", bestaand: "d" }] } })).content[0].text;
+  const links = ops.filter((o) => o.store === "kruis").flatMap((o) => o.args[0].zet);
+  assert.equal(links[0]?.rij.deel.id, id, v);
+  gelezen.elementen[0].elementen[0].key = "uitkomst";
+  assert.ok(!(await roep("formulier_vullen", { formulier: "f", layout: gelezen })).content[0].text.includes("Verbanden om na te kijken"));
+  gelezen.elementen.shift();
+  assert.match((await roep("formulier_vullen", { formulier: "f", layout: gelezen })).content[0].text, /Weg: groep[\s\S]*Verbanden om na te kijken[\s\S]*Awb 4:13" raakt los/);
+});
+
+test("project_vergelijken noemt een pijl naar zijn uiteinden en telt de regels van een tabel (17-12)", () => {
+  const t = vergelijkTekst(vergelijkOverzicht({ telling: { nieuw: 2 }, verschillen: [
+    { soort: "element", elementType: "infoReq", profielId: "x", id: "p", naam: "", van: "leeftijd", naar: "Tarief", status: "nieuw", inScope: true },
+    { soort: "element", elementType: "decision", profielId: "x", id: "d", naam: "Tarief", status: "gewijzigd", velden: ["data.beslistabel"], regels: { nieuw: 2, gewijzigd: 0, weg: 1 }, inScope: true },
+    { soort: "kruisverband", profielId: null, id: "L", naam: "komt voort uit", van: "Tarief (< 18 → 5)", naar: "Awb 4:13", status: "nieuw", inScope: true },
+    { soort: "element", elementType: "infoReq", profielId: "x", id: "oud", naam: "", status: "nieuw", inScope: true },
+  ] }));
+  assert.match(t, /leeftijd → Tarief \[x, p\]/);
+  assert.match(t, /beslistabel: 2 nieuw, 1 weg/);
+  assert.match(t, /Tarief \(< 18 → 5\) komt voort uit Awb 4:13/);
+  assert.match(t, /: oud \[x, oud\]/); // een api van vóór 17-12 geeft geen uiteinden
 });

@@ -13,14 +13,14 @@
 import { FORMULIER_ID } from "./index.js";
 import { korteConditie } from "../../shared/formulierConditie.js";
 
-const CONTAINER_TYPES = new Set(["formulier", "stap", "groep", "rij", "lijst", "conditioneel", "invoegen", "tekst", "knop"]);
+export const CONTAINER_TYPES = new Set(["formulier", "stap", "groep", "rij", "lijst", "conditioneel", "invoegen", "tekst", "knop"]);
 
 /**
  * Per layout-type de eigenschappen die het profiel zelf kent. De rest (bv. `uitleg`,
  * `validatie`, of iets wat later komt) gaat als JSON in `data.overig` mee en komt er bij de
  * terugweg ongeschonden weer uit (10-11). Sleutels met `_` (interne id's van de editor) niet.
  */
-const BEKEND = {
+export const BEKEND = {
   veld: ["type", "veld", "key", "label", "beschrijving", "verplicht", "elementId", "breedte", "widget", "vorm", "vormConfig", "readonly", "vasteWaarde", "kopieerNaar", "nieuwFormulier", "bron", "bronPad", "leesUit", "verborgen", "afleiding"],
   formulier: ["type", "soort", "elementen"],
   stap: ["type", "key", "label", "beschrijving", "elementen"],
@@ -47,7 +47,7 @@ function korteTekst(tekst) {
   return kaal.length > 40 ? `${kaal.slice(0, 39)}…` : kaal;
 }
 
-function overigData(el) {
+export function overigData(el) {
   const bekend = new Set(BEKEND[el.type] || ["type"]);
   const rest = Object.fromEntries(Object.entries(el).filter(([k]) => !bekend.has(k) && !k.startsWith("_")));
   return Object.keys(rest).length ? { overig: JSON.stringify(rest) } : {};
@@ -79,14 +79,14 @@ function conditieWaardeUitData(d) {
 }
 
 /** Kinderen van een layout-element (`elementen` of `dan`). */
-function kinderenVan(el) {
+export function kinderenVan(el) {
   if (!el) return [];
   if (el.type === "conditioneel") return Array.isArray(el.dan) ? el.dan : [];
   return Array.isArray(el.elementen) ? el.elementen : [];
 }
 
 /** Container-naam voor de node-titel. */
-function containerNaam(el, meta) {
+export function containerNaam(el, meta) {
   switch (el.type) {
     case "formulier": return meta?.naam || "Formulier";
     case "stap": return el.label || "Stap";
@@ -127,7 +127,7 @@ function vormUitData(d) {
 }
 
 /** Container-specifieke data-properties. */
-function containerData(el, meta) {
+export function containerData(el, meta) {
   switch (el.type) {
     case "formulier":
       return {
@@ -155,7 +155,7 @@ function containerData(el, meta) {
 }
 
 /** Layout-veld → compartiment-veld (fieldType "veld"). */
-function naarCompVeld(el, volgorde) {
+export function naarCompVeld(el, volgorde) {
   return {
     naam: el.label || el.veld || el.bronPad || "veld",
     fieldType: "veld",

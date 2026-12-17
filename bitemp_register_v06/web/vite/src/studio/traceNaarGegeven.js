@@ -28,7 +28,7 @@ export function veldenVanElement(element) {
   const uit = [];
   for (const c of element?.compartimenten || []) {
     for (const v of c.velden || []) {
-      if (v?.naam) uit.push({ naam: v.naam, uuid: v.data?.uuid || "", type: v.data?.typeLabel || "" });
+      if (v?.naam) uit.push({ naam: v.naam, uuid: v.data?.uuid || "", type: v.data?.typeLabel || "", ...(v.data?.key ? { key: v.data.key } : {}) });
     }
   }
   return uit;

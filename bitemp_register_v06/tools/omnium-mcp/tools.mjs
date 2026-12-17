@@ -8,7 +8,7 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
-import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, tabellenEnVerbandenTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
+import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, vulFormulierInProject, formulierVullenTekst, tabellenEnVerbandenTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
 const tekstVan = (x) => String(x ?? "").trim();
@@ -329,6 +329,32 @@ ${codeStandTekst()}`);
       const uit = await vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen });
       const t = await beslistabelTekst(uit, toepassen);
       return uit.uitkomst.fouten.length ? fout(t) : tekst(t);
+    },
+  },
+  {
+    name: "formulier_vullen",
+    description:
+      "Lees of vul een formulier (taal formulierdiagram: een inwonerformulier of een taakformulier voor een behandelaar), gecontroleerd. Zonder layout: de huidige layout als JSON, met een id per onderdeel. Met layout: een voorstel; met toepassen: true gaat het als één wijziging naar de server. Met fouten verandert er niets. " +
+      "Het formulier zelf maak je eerst met model_wijzigen (type formulier op een diagram). De layout beschrijft het hele formulier: wat er niet in staat gaat weg. Wijzig dus de gelezen layout en laat de id's staan van wat blijft (een veld met id mag een andere key, label of plek krijgen). " +
+      "layout: {soort?: \"taak\", code?, doeltype?, elementen: [onderdeel]}. Onderdelen: " +
+      "{type: \"veld\", key?, label, veld?: \"ENT.rol.veld\" (pad in het canonieke model) of bron: \"dossier\"|\"proces\" met bronPad, verplicht?, beschrijving?, readonly?, verborgen?, leesUit?, afleiding?, vorm?, vormConfig?, breedte?}; " +
+      "{type: \"stap\"|\"groep\", label, elementen} (stappen alleen direct onder het formulier); {type: \"rij\", richting?, elementen}; {type: \"lijst\", bron: \"ENT.GE\", label?, min?, max?, elementen}; " +
+      "{type: \"conditioneel\", conditie: {veld: <adres>, op, waarde?}, dan: [onderdeel]}; {type: \"tekst\", soort?: \"instructie\"|\"waarschuwing\", tekst: markdown met {{adres}}}; {type: \"knop\", label, actie?: \"indienen\"|\"opslaan\"|eigen}; {type: \"invoegen\", formulier: <code>}. " +
+      "Een adres is een veldpad, dossier:/pad of proces:naam. Elk veld krijgt een vaste id (uuid) naast de wijzigbare key; gebruik die in model_wijzigen (verbanden, vanDeel/naarDeel, met als element het onderdeel waar het veld in staat).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        formulier: { type: "string", description: "id, code of naam van het formulier" },
+        layout: { type: "object", description: "het hele formulier, zie de beschrijving; weglaten = lezen" },
+        toepassen: { type: "boolean", description: "false (standaard): alleen voorstel; true: doorvoeren" },
+      },
+      required: ["project", "formulier"],
+    },
+    async run(api, { project, formulier, layout, toepassen = false }) {
+      const uit = await vulFormulierInProject(api, { project, formulier, layout, toepassen });
+      const t = await formulierVullenTekst(uit, toepassen);
+      return uit.uitkomst?.fouten.length ? fout(t) : tekst(t);
     },
   },
 ];
