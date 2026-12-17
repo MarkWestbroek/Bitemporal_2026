@@ -1,6 +1,6 @@
 # Speel en verander patch — paneel, rack en patch als grens (notitie)
 
-**Status:** voorstel van 16-12-2026, sessie SIMSCH; Mark is het ermee eens (17-12). Stap 1 is gebouwd, zie §12.
+**Status:** voorstel van 16-12-2026, sessie SIMSCH; Mark is het ermee eens (17-12). Stap 1 en 2 zijn gebouwd, zie §12 en §13.
 **Bouwt voort op:** [het simulatieplan](<2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan).md>) (§1 punt 5 en §6: use cases als kapstok),
 [Simulatieweergaven](<2026-12-13 Simulatieweergaven — onderdelen tonen en bedienen in de simulatie (notitie).md>) (§5 en §6: paneel en opstelling) en
 [Live simulatie](<2026-12-13 Live simulatie van een schakeling — bespelen in realtime (plan).md>) (§8.24: de stem met LFO, mod wheel en DAC).
@@ -216,11 +216,40 @@ begrippen van §4 (controls, poorten, fronts, maten in millimeters); `FrontPanee
   controls en poorten erin te vinden zijn, dus ook een stem in een project, waar de id's anders zijn.
 - **Rechtsom is meer.** Vier potmeters van de stem werken andersom: sustain (P3), schaal (P5), stemming (P6) en
   cutoff (P7). Het paneel keert die om (`omgekeerd`); het schema blijft zoals het is. Een test meet van elke knop
-  de richting met de live motor. Dit is de eenvoudigste vorm van de omrekening uit §5; waarden in ms of Hz zijn
-  er nog niet, het paneel toont 0 tot 100%.
+  de richting met de live motor. Dit is de eenvoudigste vorm van de omrekening uit §5.
 - **Twee fronts.** *Spelen* heeft acht controls; *Alles* ook schaal, stemming en de vijf aansluitingen.
 - **Mod wheel naast het klavier.** Het hoort bij *Speel* (§2), en zonder mod wheel doet de schakelaar van de LFO
   niets hoorbaars.
 - **De uitgang krijgt een meter** als er nog geen meter staat, anders is er niets om naar te luisteren.
 
-Volgende: stap 2, patches kiezen en bewaren.
+- **Waarden in ms en Hz** (Mark 17-12, gebouwd op `feat/stem-patches`). Elke knop met een natuurlijke eenheid heeft
+  elf meetpunten (`waarden`), gemeten met de live motor; een test meet ze na, ook tussen de punten in (binnen 3%).
+  Attack is de tijd tot de top, decay en release tot er nog een tiende over is. De afsnijfrequentie volgt uit de
+  stroom naar de OTA's; een sinus door het filter bevestigt haar (een kwart periode achter op 242,6, 1087 en 4869 Hz;
+  berekend 242,6, 1089 en 4892). De meetpunten gelden voor dit ene schema: het paneel vergelijkt een vingerafdruk
+  van alle onderdelen met hun waarde, en toont procenten als er iets anders is. De bedrading telt daarin niet mee.
+  Een patch bewaart nog steeds 0 tot 100, niet de ms of Hz.
+
+## 13. Stap 2: patches kiezen en bewaren (SIMSCH, 17-12)
+
+Branch `feat/stem-patches`. `studio/simulatie-weergaven/patches.js` is het rekenwerk, `PatchBalk.jsx` de balk
+naast de fronts.
+
+- **Formaat.** Binnen de Studio is een patch een `Patch` van MusicBrain. Het bestand is een `.patch.json`: een
+  MusicBrain-project (versie 2) met het paneel als moduletype (`omnium-stem`), een rack en één patch. Getoetst met
+  de code van MusicBrain zelf: `migrateProject`, `addPatchSnapshot`, `admitPatch` en `patchSnapshot` lezen de zes
+  patches zonder bevindingen in, en ze komen gelijk terug. In de editor zelf is het nog niet geprobeerd. De module
+  is daar te zien en te bedienen, maar maakt geen geluid: MusicBrain heeft er geen simulatie voor (dat is stap 6).
+- **Standen van het paneel**, 0 tot 100 en rechtsom meer, niet die van de potmeters (§5).
+- **Niet in een patch:** schaal en stemming (`afstellen`). Die horen bij het instrument; een patch die ze zette, zou
+  ook de ijking ongeldig maken. Ook het mod wheel (§2) en de digitale LFO uit de zijbalk gaan niet mee; die LFO
+  wordt in stap 4 een eigen module.
+- **Een patch uit MusicBrain met meer modules of kabels** houdt die: zijn rack gaat mee en staat bij het exporteren
+  weer in het bestand. De simulatie gebruikt alleen de standen van de stem.
+- **Kiezen is één bediening** (`bedienMeer`): één nieuwe netlijst en één overgang, niet acht.
+- **Bewaren** gebeurt in de browser. Een gekozen patch verandert pas met *Bewaar*; de zes vaste patches zijn niet te
+  overschrijven. In het register komt een patch later (§7).
+- **De zes vaste patches** zijn gekozen op wat de live motor eruit laat komen, niet op gehoor: een test meet dat Pluk
+  uitsterft, Zwelling langzaam opkomt, Orgel meteen uit is en Wobbel beweegt. Bijstellen op gehoor is aan Mark.
+
+Volgende: stap 3, het profiel Paneel.

@@ -49,8 +49,8 @@ export class Scoop {
 }
 
 /** Hoeveel monsters de motor moet sturen voor `perioden` perioden, met ruimte om te meten en te schuiven. */
-export const scoopLengte = (/** @type {number|null|undefined} */ f, /** @type {number} */ perioden, /** @type {number} */ fs) =>
-  f ? Math.min(SCOOP_MAX, Math.ceil((Math.max(perioden, 9) + 1) * (fs / f)) + 2) : SCOOP_MAX;
+export const scoopLengte = (/** @type {number|null|undefined} */ f, /** @type {number} */ perioden, /** @type {number} */ fs, /** een vaste lengte in plaats van perioden */ lengte = 0) =>
+  f ? Math.min(SCOOP_MAX, Math.ceil(Math.max(lengte / (fs / f), perioden, 9) * (fs / f) + fs / f) + 2) : SCOOP_MAX;
 
 /**
  * Het stuk van `x` dat in beeld komt: `perioden` hele perioden, zo laat mogelijk, beginnend waar de
@@ -61,13 +61,14 @@ export const scoopLengte = (/** @type {number|null|undefined} */ f, /** @type {n
  * @param {number} fs
  * @param {number} f
  * @param {number} perioden
+ * @param {number} [lengte] in monsters: een vaste breedte (tijd per vakje) in plaats van hele perioden
  * @returns {{begin: number, lengte: number, perioden: number} | null} in monsters (gebroken); null als er
  *   geen hele periode in `x` past
  */
-export function vensterVan(x, fs, f, perioden) {
+export function vensterVan(x, fs, f, perioden, lengte = 0) {
   const P = fs / f;
   const past = Math.floor((x.length - 1) / P);
-  if (past < 2) return null;
+  if (past < 2 || (lengte && lengte + P > x.length - 1)) return null;
   const k = Math.min(perioden, past - 1), m = Math.min(8, past);
   const van = Math.ceil(x.length - m * P);
   let gem = 0;
@@ -80,6 +81,7 @@ export function vensterVan(x, fs, f, perioden) {
     s += (x[i] - gem) * Math.sin(h);
   }
   const fase = Math.atan2(c, s) / (2 * Math.PI); // x ~ sin(2π(i/P + fase))
-  const laatste = x.length - 1 - k * P;
-  return { begin: (Math.floor(laatste / P + fase) - fase) * P, lengte: k * P, perioden: k };
+  const breed = lengte || k * P;
+  const laatste = x.length - 1 - breed;
+  return { begin: (Math.floor(laatste / P + fase) - fase) * P, lengte: breed, perioden: lengte ? breed / P : k };
 }

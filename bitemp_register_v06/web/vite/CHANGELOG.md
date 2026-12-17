@@ -7,6 +7,16 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Toegevoegd
+- **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
+  frequentie, schaal en stemming als oct/V en Hz. Gemeten met de live motor. Verandert een onderdeel of een waarde
+  in het schema, dan toont het weer procenten. Sustain en resonantie blijven procenten.
+- **De scoop heeft een schaal** (17-12, Mark): tijd per vakje (100 µs tot 1 s) en volt per vakje (10 mV tot 10 V),
+  met − en + of uit de lijst, en AC om een gelijkspanning weg te laten. Op *auto* kiest hij zelf, zoals voorheen.
+- **Patches voor de stem** (17-12, Mark): kies een klank boven het paneel en alle knoppen springen in één keer
+  naar hun stand. Zes staan er klaar (Bas, Lead, Pluk, Zwelling, Orgel, Wobbel); je eigen patches bewaar je in
+  de browser. Als bestand (`.patch.json`) gaan ze heen en weer met MusicBrain. Schaal en stemming horen bij het
+  instrument en niet bij een patch.
 
 ## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
