@@ -6,27 +6,32 @@
  * de pagina. De audioklok is hier de klok van de simulatie.
  *
  * De afleiding gebeurt in de pagina (daar hoort ook de foutmelding van een schema dat niet kan);
- * de worklet krijgt de kern als tekst (`schrijfJs`) en bouwt hem met `new Function`. Een nieuwe
- * stand is een nieuwe kern die de toestand van de oude overneemt (`neemOver`), in de worklet; bij
- * een potmeter vloeien oude en nieuwe kern even in elkaar over (`Menger`, toestandsmodel/menger.js).
+ * de worklet krijgt de kern als vorm (tekst) en getallen (`schrijfKern`) en bouwt hem met
+ * `new Function`. Een nieuwe stand is een kern met andere getallen die de toestand van de oude
+ * overneemt (`neemOver`), in de worklet; bij een potmeter vloeien oude en nieuwe kern even in elkaar
+ * over (`Menger`, toestandsmodel/menger.js). De vorm is dan meestal dezelfde: de pagina stuurt hem maar
+ * één keer, en de worklet houdt er een paar warme kernen van klaar (`Voorraad`, zelfde bestand).
  *
  * Keten: kern → 20 Hz hoogdoorlaat (de gelijkspanning eraf) → volume → begrenzer → uitgang.
  * Opnemen (`neemOp`): de worklet stuurt de monsters van de kern (vóór volume en begrenzer) mee met
  * de rasterpunten; `opnameWav.js` maakt er een wav van.
  */
-import { schrijfJs } from "./toestandsmodel/index.js";
 import { liveOpzet } from "./live.js";
-import { Menger } from "./toestandsmodel/menger.js";
+import { Menger, Voorraad } from "./toestandsmodel/menger.js";
 import { Stuur } from "./stuurspanning.js";
 import { Scoop, SCOOP_MAX } from "./scoop.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
 
+/** Hooguit zo lang (ms) rekent de worklet zijn kernen warm voor het geluid begint (zie `Voorraad.warmOp`). */
+const OPWARMEN_MS = 900;
+
 // De processor, als tekst: een worklet-module laadt geen modules van de bundel. De menger gaat
 // mee als tekst (een klasse-uitdrukking, dus ook goed als de bundel haar hernoemt).
 export const PROCESSOR = `
 const Menger = ${Menger.toString()};
+const Voorraad = ${Voorraad.toString()};
 const Stuur = ${Stuur.toString()};
 const Scoop = ${Scoop.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
@@ -34,6 +39,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     super();
     const p = opties.processorOptions;
     this.per = p.perPunt; this.luister = p.luister; this.schaal = p.schaal;
+    this.voorraad = new Voorraad(); this.vormen = new Map();
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.neem = false; this.opname = [];
     this.ruis = 0; this.extern = new Float64Array(128);
@@ -43,12 +49,16 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       const d = e.data;
       if (d.soort === "kern") {
         try {
-          const k = new Function(d.bron)();
+          if (d.vorm) this.vormen.set(d.nr, d.vorm);
+          const k = this.voorraad.neem(this.vormen.get(d.nr), d.getallen, this.menger ? this.menger.kernen : []);
+          // De eerste kern: nu, voor er geluid is, de hele voorraad warm rekenen; daarna begint hij als nieuw.
+          if (!this.menger) { this.voorraad.warmOp(d.toestand, [this.luister], d.opwarmen || 0); k.opnieuw(d.getallen); }
           if (d.toestand) k.zetToestand(d.toestand);
           if (this.menger && !d.toestand) this.menger.glijd(k, d.glijden || 0);
           else this.menger = new Menger(k);
           this.menger.filterAlleen([this.luister]);
           this.rijen = Array.from({ length: k.y.length }, () => new Float64Array(128));
+          this.port.postMessage({ soort: "klaar" });
         } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
@@ -123,7 +133,16 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  */
 export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, opPunten, opScoop, opFout }) {
   const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
-  const bron = schrijfJs(opzet.model(netlijst), opzet.kernOpties); // gooit NietAfleidbaar vóór er een AudioContext is
+  /** @type {Map<string, number>} de vormen die de worklet al heeft */
+  const vormen = new Map();
+  /** Het bericht met een kern: de vorm alleen als de worklet hem nog niet kent. */
+  const kernBericht = (/** @type {string} */ tekst) => {
+    const { vorm, getallen } = opzet.kern(tekst);
+    const bekend = vormen.has(vorm);
+    if (!bekend) vormen.set(vorm, vormen.size);
+    return { soort: "kern", nr: vormen.get(vorm), vorm: bekend ? undefined : vorm, getallen: Float64Array.from(getallen) };
+  };
+  const eerste = kernBericht(netlijst); // gooit NietAfleidbaar vóór er een AudioContext is
   const Ctx = /** @type {typeof AudioContext} */ (window.AudioContext || /** @type {any} */ (window).webkitAudioContext);
   const ctx = new Ctx({ sampleRate: opzet.fs, latencyHint: "interactive" });
   if (ctx.sampleRate !== opzet.fs) {
@@ -148,9 +167,14 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   const meter = new AnalyserNode(ctx, { fftSize: 1024 });
   knoop.connect(hoog).connect(sterkte).connect(begrenzer).connect(meter).connect(ctx.destination);
   const venster = new Float32Array(meter.fftSize);
+  let warm = (/** @type {string|null} */ _fout) => {};
+  /** @type {Promise<string|null>} de eerste kern rekent (null), of de worklet kon hem niet maken (de fout) */
+  const isWarm = new Promise((klaar) => { warm = klaar; });
+  let gestart = false;
   knoop.port.onmessage = (e) => {
     const d = e.data;
-    if (d.soort === "fout") return opFout(d.fout);
+    if (d.soort === "klaar") return warm(null);
+    if (d.soort === "fout") return gestart ? opFout(d.fout) : warm(d.fout);
     if (d.soort === "opname") {
       if (opname) opname.stukken.push(...d.stukken);
       if (d.klaar && opname) { const o = opname; opname = null; o.klaar(); }
@@ -163,7 +187,16 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     for (const punt of d.punten) for (let k = 0; k < opzet.namen.length; k++) nieuw[opzet.namen[k]].push(punt[k]);
     opPunten(nieuw, d.nietGeconvergeerd);
   };
-  knoop.port.postMessage({ soort: "kern", bron, toestand });
+  // Wachten tot de kernen warm zijn, met de klok stil (`loop` zet hem aan): anders telt de browser het
+  // opwarmen als onderbrekingen.
+  await ctx.suspend();
+  knoop.port.postMessage({ ...eerste, toestand, opwarmen: OPWARMEN_MS });
+  const fout = await Promise.race([isWarm, new Promise((r) => setTimeout(() => r(null), 2 * OPWARMEN_MS))]);
+  gestart = true;
+  if (fout) {
+    await ctx.close().catch(() => {});
+    throw new Error(/** @type {string} */ (fout));
+  }
   /** De lopende opname: de stukken van 128 monsters, en wat er moet gebeuren als ze binnen zijn. */
   /** @type {null | {stukken: Float32Array[], klaar: () => void}} */
   let opname = null;
@@ -180,7 +213,7 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
      * (seconden, bv. 0.008 bij een potmeter): zo lang vloeien oude en nieuwe stand in elkaar over.
      */
     wissel(/** @type {string} */ tekst, { glijden = 0 } = {}) {
-      knoop.port.postMessage({ soort: "kern", bron: schrijfJs(opzet.model(tekst), opzet.kernOpties), glijden: Math.round(glijden * opzet.fs) });
+      knoop.port.postMessage({ ...kernBericht(tekst), glijden: Math.round(glijden * opzet.fs) });
       return [];
     },
     /** De klok aan of uit (pauze): uit rekent de kern niet en is het stil. */

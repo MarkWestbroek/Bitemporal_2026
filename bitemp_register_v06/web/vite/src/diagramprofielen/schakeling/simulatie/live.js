@@ -9,8 +9,8 @@
  * laatste monster, onder dezelfde vectornamen als ngspice ze geeft (`v(n3)`, `i(@dd1[id])`),
  * zodat de weergaven niet weten welke motor er rekent.
  */
-import { leidAf, maakKern } from "./toestandsmodel/index.js";
-import { Menger } from "./toestandsmodel/menger.js";
+import { leidAf, schrijfKern } from "./toestandsmodel/index.js";
+import { Menger, Voorraad } from "./toestandsmodel/menger.js";
 import { Scoop, SCOOP_MAX } from "./scoop.js";
 
 /** De frequentie waar de kern op mikt (Hz); de echte is een geheel aantal monsters per rasterpunt. */
@@ -39,6 +39,13 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
   const inNetlijst = new Set(netlijst.split("\n").filter((r) => r && !/^[*.+]/.test(r)).flatMap((r) => r.split(/[\s(),=]+/)).map((w) => w.toUpperCase()));
   const echte = [...new Set(knopen)].filter((k) => k && k !== "0" && inNetlijst.has(k.toUpperCase()));
   const uitgangen = [...echte, ...stromen];
+  const kernOpties = { overbemonster: os };
+  // De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`.
+  // Deelstappen (bij een omklap of een monster zonder oplossing) zo fijn als 32 per monster van 48 kHz:
+  // op 4× is één stap al een kwart, dan volstaan er 8.
+  const model = (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0, chips, deelstappen: Math.max(4, Math.round(32 / os)) });
+  /** @type {Set<string>|null} welke termen de vorm heeft; groeit over de standen heen (zie schrijfKern) */
+  let termen = null;
   return {
     fs,
     perPunt,
@@ -48,12 +55,48 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
     namen: [...echte.map((k) => `v(${k.toLowerCase()})`), ...stromen.map((x) => `i(${x.toLowerCase()})`)],
     overbemonster: os,
     /** De opties waarmee `maakKern` en `schrijfJs` de kern van dit model bouwen. */
-    kernOpties: { overbemonster: os },
-    /** De tussenvorm van een netlijst (met een andere stand); gooit `NietAfleidbaar`. */
-    // Deelstappen (bij een omklap of een monster zonder oplossing) zo fijn als 32 per monster van 48 kHz:
-    // op 4× is één stap al een kwart, dan volstaan er 8.
-    model: (/** @type {string} */ tekst) => leidAf(tekst, { fs: fs * os, uitgangen, inslingeren: 0, chips, deelstappen: Math.max(4, Math.round(32 / os)) }),
+    kernOpties,
+    model,
+    /**
+     * De kern van een netlijst als vorm en getallen, voor de `Voorraad`. Bij een andere stand van een potmeter
+     * is de vorm (op een uitzondering na) dezelfde en zijn alleen de getallen anders.
+     */
+    kern(/** @type {string} */ tekst) {
+      const m = model(tekst);
+      if (!termen) {
+        // Welke termen er bij een andere stand bij kunnen komen, weten we niet vooraf. Afleiden met de
+        // potmeters ergens anders vindt ze; klaar als twee keer achter elkaar niets nieuws komt. Wat later toch
+        // nog bij komt, kost één koude kern. Alleen de potmeters: met alle weerstanden anders komen er drie
+        // keer zoveel termen, die bij draaien nooit voorkomen en wel rekentijd kosten (stem 0,7 → 1,0 ms per blok).
+        termen = new Set();
+        schrijfKern(m, { ...kernOpties, termen });
+        for (let keer = 0, stil = 0; keer < 12 && stil < 2; keer++) {
+          const eerder = termen.size, anders = anderePotmeters(tekst, keer);
+          if (anders === tekst) break;
+          try { schrijfKern(model(anders), { ...kernOpties, termen }); } catch { /* dan zonder voorbereiding */ }
+          stil = keer > 2 && termen.size === eerder ? stil + 1 : 0;
+        }
+      }
+      return schrijfKern(m, { ...kernOpties, termen });
+    },
   };
+}
+
+/**
+ * Dezelfde netlijst met elke potmeter in een andere stand. Een potmeter P1 staat in de netlijst als twee
+ * weerstanden, RP1_a en RP1_b (transient.js), met samen zijn waarde. Keer 0 en 1 zijn de uiteinden van de
+ * baan (daar komen koppelingen boven de afrondingsgrens die er anders onder blijven), daarna willekeurige
+ * standen, steeds dezelfde bij hetzelfde nummer. Er wordt niet mee gerekend.
+ * @param {string} tekst
+ * @param {number} keer
+ */
+function anderePotmeters(tekst, keer) {
+  let z = 12345 + keer;
+  return tekst.replace(/^(R\S+_a \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)\s*\n(R\S+_b \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)(?=\s|$)/gim, (_, a, x, b, y) => {
+    z = (z * 16807) % 2147483647;
+    const som = Number(x) + Number(y), deel = keer === 0 ? 0.001 : keer === 1 ? 0.999 : 0.01 + (0.98 * z) / 2147483647;
+    return `${a}${som * deel}\n${b}${som * (1 - deel)}`;
+  });
 }
 
 /**
@@ -75,7 +118,8 @@ export function maakLive(netlijst, opties) {
   const opzet = liveOpzet(netlijst, opties);
   const { perPunt, namen } = opzet;
   // Het scherm krijgt per rasterpunt één monster: daar hoeft het filter van het overbemonsteren niet voor.
-  const bouw = (tekst) => { const k = maakKern(opzet.model(tekst), opzet.kernOpties); k.filterAlleen([]); return k; };
+  const voorraad = new Voorraad();
+  const bouw = (/** @type {string} */ tekst, /** @type {any[]} */ bezet = []) => { const { vorm, getallen } = opzet.kern(tekst); const k = voorraad.neem(vorm, getallen, bezet); k.filterAlleen([]); return k; };
   const eerste = bouw(netlijst);
   // Beginnen in het werkpunt, zoals ngspice; lukt dat niet, dan begint de schakeling vanaf nul.
   const werkpunt = eerste.werkpunt();
@@ -105,7 +149,7 @@ export function maakLive(netlijst, opties) {
       return uit;
     },
     wissel(tekst, { glijden = 0 } = {}) {
-      return menger.glijd(bouw(tekst), Math.round(glijden * opzet.fs));
+      return menger.glijd(bouw(tekst, menger.kernen), Math.round(glijden * opzet.fs));
     },
     /** Van deze vectoren elk monster vasthouden, voor een beeld van `n` monsters (geen: uit). */
     scoop(/** @type {string[]} */ wens, /** @type {number} */ n) {
