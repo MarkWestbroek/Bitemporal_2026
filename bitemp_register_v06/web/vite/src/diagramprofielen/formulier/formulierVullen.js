@@ -115,6 +115,21 @@ function getal(w, anders) {
 }
 
 /**
+ * Bij een onbekend veldpad: welke paden het wel kunnen zijn. Het middelste deel is het meervoud van het
+ * gegevenselement en niet de rolnaam op het diagram, dus dat is van buiten niet te raden (17-12).
+ */
+function padHint(melding, paden) {
+  const pad = /^Onbekend veldpad: (\S+)$/.exec(melding)?.[1];
+  if (!pad || !paden) return "";
+  const veld = pad.split(".").pop(), ent = pad.split(".")[0];
+  const alle = [...paden].filter((p) => p.split(".").length > 2 || p.endsWith(`.${veld}`));
+  const zelfde = alle.filter((p) => p.endsWith(`.${veld}`));
+  const eigen = zelfde.filter((p) => p.startsWith(`${ent}.`));
+  const kies = eigen.length ? eigen : zelfde.length ? zelfde : alle.filter((p) => p.startsWith(`${ent}.`));
+  return kies.length ? `. Wel in het model: ${kies.slice(0, 8).join(", ")}${kies.length > 8 ? ", …" : ""}` : "";
+}
+
+/**
  * @param {{elements: Record<string, any>, diagrams?: Record<string, any>, formulierId: string, layout: any,
  *   stam?: string, bekendePaden?: Set<string>|null}} p
  *   `stam`: id van het stamproject (een branch: zijn MAIN); `bekendePaden`: de veldpaden van het
@@ -211,7 +226,7 @@ export function vulFormulier({ elements, diagrams = {}, formulierId, layout, sta
 
   // 4. De toets van de formuliereditor (bron, pad, afleiding, vorm, stappen, veldpad in het model),
   //    en of condities en {{…}} naar iets wijzen wat in dit formulier staat.
-  for (const m of valideer(wortel, bekendePaden)) (m.niveau === "fout" ? fouten : waarschuwingen).push(m.tekst);
+  for (const m of valideer(wortel, bekendePaden)) (m.niveau === "fout" ? fouten : waarschuwingen).push(m.tekst + padHint(m.tekst, bekendePaden));
   const adressen = new Set();
   const verzamelAdres = (el, bron) => {
     if (el.type === "veld") { adressen.add(adresVanVeld(el)); if (bron && el.veld) adressen.add(`${bron}.${el.veld}`); }

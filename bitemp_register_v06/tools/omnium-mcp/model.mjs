@@ -299,15 +299,16 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   const genoemd = new Set([...(plan?.diagrammen || []).map((d) => d.taal).filter(Boolean), ...bestaand.map((b) => b.profielId)]);
   const talen = alle.filter((x) => genoemd.has(x.id));
   const gecontroleerd = k.controleerPlan(plan, talen, bestaand);
-  // Een element of diagram in een map zetten (boom) mag uit elke taal van het project komen.
-  const alleTalen = gecontroleerd.boom?.some((b) => b.soort === "zet") ? Object.keys(proj.profielen || {}) : [];
+  // Alle talen van het project: een nieuw id moet overal uniek zijn, en een verwijzing of een
+  // plaatsing in de boom mag naar elke taal wijzen.
+  const alleTalen = Object.keys(proj.profielen || {});
   const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, profielen: Object.fromEntries([...new Set([...talen.map((t) => t.id), ...alleTalen])].map((id) => [id, proj.profielen[id] || { elements: {}, diagrams: {} }])) };
   const layoutLijsten = Object.fromEntries(await Promise.all(talen.map(async (t) => [t.id, await layoutsVoor(t.diagramTypeId)])));
   // De code van een taal (handelingen, M3 `acties`; de hook naVerplaatsen): alleen laden voor talen
   // waarvoor het plan een handeling noemt of iets verplaatst.
   const metHandeling = new Set([...(gecontroleerd.handelingen || []), ...(gecontroleerd.posities || []), ...(gecontroleerd.opstelling || [])].map((h) => h.profielId));
   const descriptors = Object.fromEntries(await Promise.all(talen.filter((t) => metHandeling.has(t.id)).map(async (t) => [t.id, await descriptorVoor(t.diagramTypeId)])));
-  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null, stam: p.herkomst?.ouderProject || p.id });
+  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null, aardVan: (pid, type) => alle.find((t) => t.id === pid)?.layoutTypen?.find((t) => t.id === type)?.aard, stam: p.herkomst?.ouderProject || p.id });
   let verstuurd = 0;
   if (toepassen) {
     const ops = k.naarOps(wijziging);
@@ -429,7 +430,7 @@ async function veldpadenVan(proj) {
   for (const [id, m] of Object.entries(proj.profielen)) {
     if (!ids.has(id) || !Object.keys(m.elements || {}).length) continue;
     const [{ exporteerV3 }, { pickerTypesUitV3 }, { bouwModelTree }] = await Promise.all([laad("diagramprofielen/canoniek-uml/serialisatie.js"), laad("modelpicker/pickerTypesUitV3.js"), laad("modelpicker/modelTree.js")]);
-    for (const d of bouwModelTree(pickerTypesUitV3(exporteerV3(m)), { includeTechnisch: false })) {
+    for (const d of bouwModelTree(pickerTypesUitV3(exporteerV3(m).v3), { includeTechnisch: false })) {
       for (const ent of d.entiteiten) for (const v of [...(ent.velden || []), ...(ent.kinderen || []).flatMap((k) => k.velden || [])]) if (v?.ref?.veldpad) paden.add(v.ref.veldpad);
     }
   }
@@ -538,6 +539,8 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
     if (v.gewijzigd.length) r.push(`~ ${v.naam || v.id}: ${soort} gewijzigd — ${v.gewijzigd.map((g) => `${g.naam} (${g.wat.join(", ")})`).join(", ")}`);
     if (v.ongewijzigd.length) r.push(`  ${v.naam || v.id}: ${v.ongewijzigd.length} ${soort} al zo, niets veranderd`);
   }
+  for (const z of plan.eigenschapZet || []) if (Object.keys(z.data).length) r.push(`~ ${z.naam || z.id}: ${Object.entries(z.data).map(([k, v]) => `${k} = ${String(v).slice(0, 80)}`).join(", ")}`);
+  for (const v of wijziging.verwijsEffect || []) r.push(`~ ${v.naam}: ${v.key} wijst naar ${v.naar}`);
   for (const v of plan.verwijderen || []) r.push(`- weg: ${v.soort === "relatie" ? `${v.type} ${v.id}` : `${v.naam || v.id} (${v.id})`}`);
   for (const o of plan.opstelling || []) r.push(`~ opstelling ${o.actie}${o.elementen.length ? `: ${o.elementen.map(naam).join(", ")}` : " (alles)"}`);
   for (const p of plan.posities || []) r.push(`~ verplaatst: ${naam(p.element)} ${p.naast ? `${p.kant} van ${naam(p.naast)} (afstand ${p.afstand})` : `naar ${p.x}, ${p.y}`}`);

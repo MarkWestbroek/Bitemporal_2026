@@ -27,6 +27,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **De assistent en de MCP controleren waarden** (17-12, na de eerste proefrun van de dienstenagent): een keuze die
+  niet bestaat of een verwijzing die niets aanwijst wordt niet meer stil overgenomen, maar gemeld met wat er wel
+  kan. Ja/nee wordt een echte waarde. Een id dat in twee talen voorkomt, is te noemen als `taal::id`, en een nieuw
+  id is uniek in het hele project.
+- **`formulier_vullen` (MCP) werkt ook met een canoniek model in het project** en controleert dan de veldpaden.
 - **Pinnamen in een chip zijn in het donkere thema weer te lezen** (Schakeling 1.38.1, 17-12): een tekst op een
   gevuld vlak van het symbool krijgt de tekstkleur van dat vlak, een tekst ernaast die van het canvas. Ook de naam
   boven een losse poort, op het binnendiagram van een subschakeling, is weer te lezen.

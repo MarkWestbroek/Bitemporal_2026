@@ -23,6 +23,7 @@ import { metSubtype } from "../../diagramcore/types/subtype.js";
 import { magNaarZichzelf } from "../../diagramcore/types/naarZichzelf.js";
 import { LIJNSTIJLEN, BOOM_KANTEN, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 import { handelingenOverzicht } from "../../diagramcore/types/handelingen.js";
+import { waarderegelsVan, eigenschappenTekst, leesWaarde } from "./eigenschapWaarde.js";
 
 /**
  * @typedef {Object} Samenvatting
@@ -47,6 +48,12 @@ function regelsVan(et) {
 }
 
 const eigenschapSleutels = (et) => (et?.properties || []).map((p) => p.key).filter((k) => k && !/kleur/i.test(k));
+/** De eigenschappen van een type, met wat er in mag als dat geen gewone tekst is (eigenschapWaarde.js). */
+const eigenschappenVan = (et) => {
+  const sleutels = eigenschapSleutels(et);
+  const waarden = waarderegelsVan(et, sleutels);
+  return { ...(sleutels.length ? { eigenschappen: sleutels } : {}), ...(waarden ? { waarden } : {}) };
+};
 
 /**
  * Wat een profiel toestaat, als data (voor de prompt, de controle en de MCP).
@@ -66,7 +73,7 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
       ...(eersteLidConnector(et) ? { container: eersteLidConnector(et) } : {}),
       ...(et.resizebaar === false ? { vast: true } : {}),
       ...(et.uitwerking ? { uitwerking: true } : {}),
-      ...(eigenschapSleutels(et).length ? { eigenschappen: eigenschapSleutels(et) } : {}),
+      ...eigenschappenVan(et),
       ...(veldCompartimenten(descriptor, et.id).length ? { velden: veldCompartimenten(descriptor, et.id).map((c) => ({ id: c.id, soort: c.soort, fieldType: c.fieldType })) } : {}),
     }));
   const bekend = new Set(elementen.map((e) => e.id));
@@ -87,7 +94,7 @@ export function profielSamenvatting(descriptor, profielId = descriptor?.id) {
       regels: regelsVan(et)
         .map((r) => ({ bron: r.bron.filter((t) => bekend.has(t)), doel: r.doel.filter((t) => bekend.has(t)) }))
         .filter((r) => r.bron.length && r.doel.length),
-      ...(eigenschapSleutels(et).length ? { eigenschappen: eigenschapSleutels(et) } : {}),
+      ...eigenschappenVan(et),
       ...(wijstNaarOuder(et) ? { naarOuder: true } : {}),
       // Expliciet deel → geheel (M3 ouderAanDoel; puur-uml-aggregatie/-compositie sinds 2.0.0, zoals
       // EA): het deel is de bron. Een nieuwe relatie krijgt het merkteken geheelAanDoel (wijziging.js).
@@ -427,7 +434,7 @@ function taalTekst(s) {
   const regels = [
     `## ${s.id} — ${s.naam}`,
     "Elementtypen:",
-    ...s.elementen.map((e) => `- ${e.id}: ${e.label}${e.omschrijving ? ` — ${e.omschrijving}` : ""}${e.container ? ` (container: ${e.leden ? e.leden.join(", ") : "andere elementen"} kunnen erin liggen via \`in\`)` : ""}${e.uitwerking ? " (kan een uitwerking dragen: een diagram eronder via map)" : ""}${e.velden ? ` [velden: ${e.velden.map((v) => (v.soort === "waarde" ? `${v.id} (alleen naam)` : `${v.id} (naam + type)`)).join(", ")}]` : ""}${e.eigenschappen ? ` [eigenschappen: ${e.eigenschappen.join(", ")}]` : ""}`),
+    ...s.elementen.map((e) => `- ${e.id}: ${e.label}${e.omschrijving ? ` — ${e.omschrijving}` : ""}${e.container ? ` (container: ${e.leden ? e.leden.join(", ") : "andere elementen"} kunnen erin liggen via \`in\`)` : ""}${e.uitwerking ? " (kan een uitwerking dragen: een diagram eronder via map)" : ""}${e.velden ? ` [velden: ${e.velden.map((v) => (v.soort === "waarde" ? `${v.id} (alleen naam)` : `${v.id} (naam + type)`)).join(", ")}]` : ""}${e.eigenschappen ? ` [eigenschappen: ${eigenschappenTekst(e)}]` : ""}`),
     "Relaties (bron → doel):",
     ...s.connectoren.map((c) => {
       const paren = s.paren?.[c.id];
@@ -436,7 +443,7 @@ function taalTekst(s) {
       // Elementsubtypen: hetzelfde relatietype met één eigenschap gezet; ook bij hun naam te noemen.
       const subtypen = (c.subtypen || []).map((st) => `
   - ${st.id}: ${st.label} — dezelfde relatie met ${Object.entries(st.zet).map(([k, v]) => `${k} = "${v}"`).join(", ")}${st.deelNaarGeheel ? " (bron = het deel, doel = het geheel)" : ""}; mag als type "${st.id}"`).join("");
-      return `- ${c.id}: ${c.label} — ${regel}${richting}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${c.eigenschappen.join(", ")}]` : ""}${subtypen}`;
+      return `- ${c.id}: ${c.label} — ${regel}${richting}${c.omschrijving ? ` (${c.omschrijving})` : ""}${c.eigenschappen ? ` [eigenschappen: ${eigenschappenTekst(c)}]` : ""}${subtypen}`;
     }),
   ];
   if (s.layouts?.length) regels.push(`Layouts (actie in \`opstelling\`): ${s.layouts.map((l) => `${l.id} (${l.label})`).join(", ")}`);
@@ -538,6 +545,8 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Een relatie tussen bestaande elementen: alleen een connector met hun ids; geen nieuw diagram nodig.",
     "- Een bestaand diagram hernoemen: in `diagrammen` met `bestaand` (het id) en de nieuwe `naam`.",
     "- Eigenschappen van een bestaand element zetten (bv. de wetsverwijzing iri, url of bwbVerwijzing van een requirement of constraint): in `elementen` met `bestaand` (het id) en `eigenschappen` met alleen wat verandert. Elk element en elke relatie kent ook `beschrijving`.",
+    "- Staat er iets tussen haakjes achter een eigenschap, dan mag alleen dat: een van de waarden, true of false, of een verwijzing (`<element-id>`, `<element-id>.<veldnaam>`, `<diagram-id>`; een sleutel uit dit plan mag ook). Een waarde die niet klopt, wordt niet gezet.",
+    "- Komt een id in meer dan één taal voor, schrijf dan `<taal>::<id>`.",
     "- Doorklikken: `verwijstNaar` op een element (nieuw of bestaand) met het id of de sleutel van een diagram — ook in een andere taal. Dubbelklik op het element opent dan dat diagram (zoals een deelbeeld onder een component).",
     "- Velden (attributen van een klasse, waarden van een enumeratie): `velden` op het element, nieuw of bestaand ({\"bestaand\": \"<id>\", \"velden\": [{\"naam\": \"…\", \"type\": \"…\"}]}); bij waarden alleen de naam.",
     "- Een bestaand veld wijzigen (staat onder WAT ER AL IS, \"(verplicht)\" = verplicht): noem het in `velden` met zijn huidige naam en ALLEEN wat verandert: `verplicht` (true/false), `type` (alleen als het type echt anders wordt) of `nieuweNaam`. Bv. alle velden optioneel: {\"naam\": \"bsn\", \"verplicht\": false} per veld. Een veld weghalen kan niet.",
@@ -624,13 +633,25 @@ const kentEigenschap = (toegestaan, k) => k === "beschrijving" || (toegestaan ||
 /** De eigenschappen uit het plan die het type niet kent: die worden overgeslagen, en dat wordt gemeld. */
 const onbekendeEigenschappen = (waarden, toegestaan) => Object.keys(waarden && typeof waarden === "object" ? waarden : {}).filter((k) => !kentEigenschap(toegestaan, k));
 
-/** Alleen de eigenschappen die het type kent, als tekst. */
-function filterEigenschappen(waarden, toegestaan = []) {
-  const uit = {};
+/**
+ * De eigenschappen die het type kent, gecontroleerd (eigenschapWaarde.js). `data`: klaar om te
+ * zetten; `verwijs`: verwijzingen, die lost maakWijziging op (dan bestaan de nieuwe elementen).
+ */
+function leesEigenschappen(waarden, type, wie, problemen, opmerkingen) {
+  const data = {};
+  const verwijs = [];
   for (const [k, v] of Object.entries(waarden && typeof waarden === "object" ? waarden : {})) {
-    if (kentEigenschap(toegestaan, k) && v != null && tekst(v)) uit[k] = tekst(v);
+    if (!kentEigenschap(type?.eigenschappen, k) || v == null || !tekst(v)) continue;
+    const regel = type?.waarden?.[k];
+    const uit = leesWaarde(v, regel);
+    if ("fout" in uit) problemen.push(`${wie}: ${k} niet gezet: ${uit.fout}.`);
+    else if ("verwijs" in uit) verwijs.push({ key: k, opgave: v, regel });
+    else {
+      data[k] = uit.waarde;
+      if (uit.opmerking) opmerkingen.push(`${wie}: ${k} ${uit.opmerking}.`);
+    }
   }
-  return uit;
+  return { data, ...(verwijs.length ? { verwijs } : {}) };
 }
 
 /**
@@ -651,13 +672,44 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   const taalVan = new Map(talen.map((s) => [s.id, s]));
   const typeIn = (s, id) => s.elementen.find((e) => e.id === id);
 
-  // Wat er al is: id → {profielId, type, naam}; diagram-id → profielId.
-  const bestaandEl = new Map();
-  const bestaandDi = new Map();
+  // Wat er al is. Een id is uniek binnen een taal, niet in het hele project (17-12: een beslissing en
+  // een taak met dezelfde naam kregen hetzelfde id, en de taak was niet meer te noemen). Daarom per id
+  // een lijst; `taal::id` wijst er altijd precies één aan.
+  const register = () => {
+    const opId = new Map();
+    return {
+      zet: (id, x) => { if (!opId.has(id)) opId.set(id, []); opId.get(id).push({ id, ...x }); },
+      heeft: (id) => opId.has(id),
+      alle: () => [...opId.values()].flat(),
+      lijst: (ref, profielId) => {
+        const i = ref.indexOf("::");
+        if (i > 0 && !opId.has(ref)) return (opId.get(ref.slice(i + 2)) || []).filter((x) => x.profielId === ref.slice(0, i));
+        const l = opId.get(ref) || [];
+        const eigen = l.length > 1 && profielId ? l.filter((x) => x.profielId === profielId) : [];
+        return eigen.length ? eigen : l;
+      },
+    };
+  };
+  const bestaandEl = register();
+  const bestaandDi = register();
+  const bestaandRel = register();
   for (const p of bestaand) {
-    for (const e of p.elementen || []) bestaandEl.set(e.id, { profielId: p.profielId, type: e.type, naam: e.naam });
-    for (const d of p.diagrammen || []) bestaandDi.set(d.id, { profielId: p.profielId, naam: d.naam });
+    for (const e of p.elementen || []) bestaandEl.zet(e.id, { profielId: p.profielId, type: e.type, naam: e.naam });
+    for (const d of p.diagrammen || []) bestaandDi.zet(d.id, { profielId: p.profielId, naam: d.naam });
+    for (const r of p.relaties || []) bestaandRel.zet(r.id, { profielId: p.profielId, type: r.type });
   }
+  /** Precies één treffer; bij meer geen gok maar een melding (één keer per verwijzing). */
+  const meerduidig = new Set();
+  const eenVan = (lijst, ref) => {
+    if (lijst.length > 1 && !meerduidig.has(ref)) {
+      meerduidig.add(ref);
+      problemen.push(`${ref} bestaat in meer talen; schrijf ${lijst.map((x) => `${x.profielId}::${x.id} ("${x.naam || x.type || x.id}")`).join(" of ")}.`);
+    }
+    return lijst.length === 1 ? lijst[0] : null;
+  };
+  /** Bestaand element of diagram; `profielId`: de taal die uit de plek in het plan volgt. */
+  const elOp = (ref, profielId) => eenVan(bestaandEl.lijst(tekst(ref), profielId), tekst(ref));
+  const diOp = (ref, profielId) => eenVan(bestaandDi.lijst(tekst(ref), profielId), tekst(ref));
 
   // 1. Diagrammen.
   const diagrammen = [];
@@ -668,12 +720,12 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const sleutel = tekst(d?.sleutel) || `d${diagrammen.length + 1}`;
     if (diagramVan.has(sleutel)) { problemen.push(`Diagram met dubbele sleutel ${sleutel} overgeslagen.`); continue; }
     if (d?.bestaand) {
-      const b = bestaandDi.get(tekst(d.bestaand));
+      const b = diOp(d.bestaand, tekst(d.taal));
       if (!b) { problemen.push(`Diagram ${d.bestaand} bestaat niet (of valt buiten deze map); overgeslagen.`); continue; }
       // Een nieuwe naam bij een bestaand diagram = hernoemen (Mark, 06-11: de assistent beloofde
       // het, maar het plan kende alleen hernoemde elementen).
-      if (tekst(d.naam) && tekst(d.naam) !== b.naam) diagramHernoemd.push({ profielId: b.profielId, id: tekst(d.bestaand), naam: tekst(d.naam), oud: b.naam });
-      const uit = { sleutel, profielId: b.profielId, bestaandId: tekst(d.bestaand), naam: tekst(d.naam) || b.naam };
+      if (tekst(d.naam) && tekst(d.naam) !== b.naam) diagramHernoemd.push({ profielId: b.profielId, id: b.id, naam: tekst(d.naam), oud: b.naam });
+      const uit = { sleutel, profielId: b.profielId, bestaandId: b.id, naam: tekst(d.naam) || b.naam };
       diagrammen.push(uit); diagramVan.set(sleutel, uit);
       continue;
     }
@@ -691,17 +743,19 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const r = tekst(ref);
     if (!r) return null;
     if (diagramVan.has(r)) return diagramVan.get(r);
-    const b = bestaandDi.get(r);
+    const b = diOp(r);
     if (!b) return null;
-    const uit = { sleutel: r, profielId: b.profielId, bestaandId: r, naam: b.naam };
+    const uit = { sleutel: r, profielId: b.profielId, bestaandId: b.id, naam: b.naam };
     diagrammen.push(uit); diagramVan.set(r, uit);
     return uit;
   };
   /** Zonder diagram: het enige bestaande diagram in de map van een taal die het type kent. */
   const enigBestaand = (type) => {
-    const kandidaten = [...bestaandDi].filter(([, b]) => typeIn(taalVan.get(b.profielId) || { elementen: [] }, type));
-    return kandidaten.length === 1 ? diagramOp(kandidaten[0][0]) : null;
+    const kandidaten = bestaandDi.alle().filter((b) => typeIn(taalVan.get(b.profielId) || { elementen: [] }, type));
+    return kandidaten.length === 1 ? diagramOp(`${kandidaten[0].profielId}::${kandidaten[0].id}`) : null;
   };
+  /** Staat er precies één diagram in de map, dan is dat het. */
+  const enigDiagram = () => { const alle = bestaandDi.alle(); return alle.length === 1 ? diagramOp(alle[0].id) : null; };
 
   // 2. Elementen: nieuw (met sleutel) of bestaand (hernoemen / op een diagram zetten).
   const elementen = [];
@@ -717,8 +771,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const r = tekst(ref);
     if (!r) return null;
     if (diagramVan.has(r)) return { sleutel: r };
-    const b = bestaandDi.get(r);
-    return b ? { id: r, profielId: b.profielId, naam: b.naam } : null;
+    const b = diOp(r);
+    return b ? { id: b.id, profielId: b.profielId, naam: b.naam } : null;
   };
   const verwijzingVan = (doel, ruweRef, naam) => {
     if (!ruweRef) return;
@@ -748,16 +802,17 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   const ruw = Array.isArray(antwoord?.elementen) ? antwoord.elementen : [];
   for (const e of ruw) {
     if (e?.bestaand) {
-      const id = tekst(e.bestaand);
-      const b = bestaandEl.get(id);
-      if (!b) { problemen.push(`Element ${id} bestaat niet (of valt buiten deze map); overgeslagen.`); continue; }
+      // De taal volgt uit het diagram als dat genoemd is.
+      const b = elOp(e.bestaand, e.diagram ? diagramOp(e.diagram)?.profielId : null);
+      const id = b?.id;
+      if (!b) { problemen.push(`Element ${e.bestaand} bestaat niet (of valt buiten deze map); overgeslagen.`); continue; }
       if (tekst(e.naam) && tekst(e.naam) !== b.naam) hernoemd.push({ profielId: b.profielId, id, naam: tekst(e.naam), oud: b.naam });
       if (e.eigenschappen && typeof e.eigenschappen === "object" && Object.keys(e.eigenschappen).length) {
         const et = (taalVan.get(b.profielId)?.elementen || []).find((x) => x.id === b.type);
-        const data = filterEigenschappen(e.eigenschappen, et?.eigenschappen);
+        const { data, verwijs } = leesEigenschappen(e.eigenschappen, et, `${b.naam} (${b.type})`, problemen, opmerkingen);
         const onbekend = onbekendeEigenschappen(e.eigenschappen, et?.eigenschappen);
         if (onbekend.length) problemen.push(`${b.naam} (${b.type}) kent ${onbekend.join(", ")} niet; overgeslagen.`);
-        if (Object.keys(data).length) eigenschapZet.push({ profielId: b.profielId, id, naam: b.naam, data });
+        if (Object.keys(data).length || verwijs) eigenschapZet.push({ profielId: b.profielId, id, naam: b.naam, data, ...(verwijs ? { verwijs } : {}) });
       }
       const dia = e.diagram ? diagramOp(e.diagram) : null;
       if (e.diagram && !dia) problemen.push(`Diagram ${e.diagram} voor ${b.naam} bestaat niet in het plan.`);
@@ -772,7 +827,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       continue;
     }
     const sleutel = tekst(e?.sleutel);
-    if (!sleutel || nieuwVan.has(sleutel) || bestaandEl.has(sleutel)) { problemen.push(`Element zonder of met dubbele sleutel overgeslagen (${e?.naam || "?"}).`); continue; }
+    if (!sleutel || nieuwVan.has(sleutel) || bestaandEl.heeft(sleutel)) { problemen.push(`Element zonder of met dubbele sleutel overgeslagen (${e?.naam || "?"}).`); continue; }
     let dia = e?.diagram ? diagramOp(e.diagram) : null;
     if (!dia) {
       // Geen (geldig) diagram: het enige diagram, of het eerste van een taal die het type kent,
@@ -786,27 +841,39 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const vn = veldenUitPlan(e?.velden, s, et.id, tekst(e.naam));
     const onbekend = onbekendeEigenschappen(e.eigenschappen, et.eigenschappen);
     if (onbekend.length) problemen.push(`${tekst(e.naam) || sleutel} (${et.id}) kent ${onbekend.join(", ")} niet; overgeslagen.`);
-    const uit = { sleutel, profielId: dia.profielId, type: et.id, naam: tekst(e.naam), diagram: dia.sleutel, in: tekst(e.in), data: filterEigenschappen(e.eigenschappen, et.eigenschappen), ...(vn ? { velden: vn } : {}) };
+    const uit = { sleutel, profielId: dia.profielId, type: et.id, naam: tekst(e.naam), diagram: dia.sleutel, in: tekst(e.in), ...leesEigenschappen(e.eigenschappen, et, `${tekst(e.naam) || sleutel} (${et.id})`, problemen, opmerkingen), ...(vn ? { velden: vn } : {}) };
     elementen.push(uit); nieuwVan.set(sleutel, uit);
     verwijzingVan({ element: { nieuw: sleutel }, profielId: dia.profielId, naam: uit.naam }, e?.verwijstNaar, uit.naam || sleutel);
   }
 
   /** Verwijzing → {nieuw, profielId, type} of {id, profielId, type}; null als onbekend. */
-  const los = (ref) => {
+  const los = (ref, profielId) => {
     const r = tekst(ref);
     if (nieuwVan.has(r)) { const e = nieuwVan.get(r); return { nieuw: r, profielId: e.profielId, type: e.type, naam: e.naam }; }
-    if (bestaandEl.has(r)) { const e = bestaandEl.get(r); return { id: r, profielId: e.profielId, type: e.type, naam: e.naam }; }
-    return null;
+    const e = elOp(r, profielId);
+    return e ? { id: e.id, profielId: e.profielId, type: e.type, naam: e.naam } : null;
+  };
+  /** De taal van een relatie: die van het uiteinde dat eenduidig is, anders de enige taal die het type kent. */
+  const taalVanRelatie = (c) => {
+    if (c?.diagram) { const d = diagramOp(c.diagram); if (d) return d.profielId; }
+    for (const ref of [c?.bron, c?.doel]) {
+      const r = tekst(ref);
+      if (nieuwVan.has(r)) return nieuwVan.get(r).profielId;
+      const l = bestaandEl.lijst(r);
+      if (l.length === 1) return l[0].profielId;
+    }
+    const met = talen.filter((s) => s.connectoren.some((x) => x.id === c?.type || (x.subtypen || []).some((st) => st.id === c?.type)) || s.elementen.some((x) => x.container === c?.type));
+    return met.length === 1 ? met[0].id : undefined;
   };
 
   // Een relatie van het lidmaatschapstype ("bevat") is lidmaatschap: doel ligt in bron.
   const lidmaatschapType = (profielId) => new Set((taalVan.get(profielId)?.elementen || []).map((x) => x.container).filter(Boolean));
   const overig = [];
   for (const c of Array.isArray(antwoord?.connectoren) ? antwoord.connectoren : []) {
-    const doel = los(c?.doel);
+    const doel = los(c?.doel, taalVanRelatie(c));
     if (!doel || !lidmaatschapType(doel.profielId).has(c?.type)) { overig.push(c); continue; }
     if (doel.nieuw) { const e = nieuwVan.get(doel.nieuw); if (!e.in) e.in = tekst(c.bron); }
-    else if (!lidVan.some((l) => l.id === doel.id)) lidVan.push({ profielId: doel.profielId, id: doel.id, type: doel.type, naam: doel.naam, in: tekst(c.bron) });
+    else if (!lidVan.some((l) => l.id === doel.id && l.profielId === doel.profielId)) lidVan.push({ profielId: doel.profielId, id: doel.id, type: doel.type, naam: doel.naam, in: tekst(c.bron) });
   }
 
   // Lidmaatschap (in): de container moet in dezelfde taal een container zijn.
@@ -814,7 +881,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     `"${naam}" kan niet in ${ref} liggen (${ct?.container ? `een ${type} hoort niet in een ${ct.id}` : `geen container in ${s?.naam}`}); los geplaatst.`;
   const leden = [];
   for (const l of lidVan) {
-    const c = los(l.in);
+    const c = los(l.in, l.profielId);
     const s = taalVan.get(l.profielId);
     const ct = c && s && typeIn(s, c.type);
     if (!c || c.profielId !== l.profielId || !ct?.container || (ct.leden && !ct.leden.includes(l.type))) { problemen.push(lidFout(l.naam, l.in, l.type, ct, s)); continue; }
@@ -823,7 +890,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   }
   for (const e of elementen) {
     if (!e.in) continue;
-    const c = los(e.in);
+    const c = los(e.in, e.profielId);
     const s = taalVan.get(e.profielId);
     const ct = c && s && typeIn(s, c.type);
     // Een element ligt niet in zichzelf.
@@ -840,7 +907,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   const connectoren = [];
   const gezien = new Set();
   for (const c of overig) {
-    let bron = los(c?.bron), doel = los(c?.doel);
+    const pid = taalVanRelatie(c);
+    let bron = los(c?.bron, pid), doel = los(c?.doel, pid);
     if (!bron || !doel) { problemen.push(`${c?.type || "Relatie"} tussen onbekende elementen (${c?.bron} → ${c?.doel}) overgeslagen.`); continue; }
     if (bron.profielId !== doel.profielId) { problemen.push(`${c.type} tussen twee talen (${bron.naam} → ${doel.naam}) kan niet; gebruik een verband.`); continue; }
     const s = taalVan.get(bron.profielId);
@@ -878,7 +946,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     }
     // Geen dubbele: zelfde type, paar én naam (AI-3, 08-11: twee berichten met een andere naam
     // tussen dezelfde levenslijnen vielen weg). Een taal met `herhaling` ontdubbelt niet.
-    const sleutel = `${ct.id}|${bron.nieuw ?? bron.id}|${doel.nieuw ?? doel.id}|${tekst(c.naam)}`;
+    const sleutel = `${s.id}|${ct.id}|${bron.nieuw ?? bron.id}|${doel.nieuw ?? doel.id}|${tekst(c.naam)}`;
     if (!s.herhaling) {
       if (gezien.has(sleutel)) continue;
       gezien.add(sleutel);
@@ -886,13 +954,15 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const dia = c.diagram ? diagramOp(c.diagram) : null;
     const onbekend = onbekendeEigenschappen(c.eigenschappen, ct.eigenschappen);
     if (onbekend.length) problemen.push(`${ct.id} ${bron.naam || `(${bron.type})`} → ${doel.naam || `(${doel.type})`} kent ${onbekend.join(", ")} niet; overgeslagen.`);
+    const gelezen = leesEigenschappen(c.eigenschappen, ct, `${ct.id} ${bron.naam || `(${bron.type})`} → ${doel.naam || `(${doel.type})`}`, problemen, opmerkingen);
     connectoren.push({
       profielId: s.id,
       type: ct.id,
       bron: bron.nieuw ? { nieuw: bron.nieuw } : { id: bron.id },
       doel: doel.nieuw ? { nieuw: doel.nieuw } : { id: doel.id },
       naam: tekst(c.naam),
-      data: { ...filterEigenschappen(c.eigenschappen, ct.eigenschappen), ...(subtypeZet || {}) },
+      ...gelezen,
+      data: { ...gelezen.data, ...(subtypeZet || {}) },
       ...(dia && dia.profielId === s.id ? { diagram: dia.sleutel } : {}),
     });
   }
@@ -902,7 +972,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // begin/eind is (een vast element) — met een opmerking.
   const hoofdelement = (ref) => {
     const r = tekst(ref);
-    const d = diagramVan.get(r) || (bestaandDi.has(r) ? { bestaandId: r, profielId: bestaandDi.get(r).profielId, naam: bestaandDi.get(r).naam } : null);
+    const b0 = diagramVan.has(r) ? null : diOp(r);
+    const d = diagramVan.get(r) || (b0 ? { bestaandId: b0.id, profielId: b0.profielId, naam: b0.naam } : null);
     if (!d) return null;
     const s = taalVan.get(d.profielId);
     const vast = (type) => !!s && !!typeIn(s, type)?.vast;
@@ -912,7 +983,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const p = bestaand.find((b) => b.profielId === d.profielId);
     const op = (p?.elementen || []).filter((e) => e.diagrammen?.includes(d.bestaandId));
     const b = op.find((e) => !vast(e.type)) || op[0];
-    return b ? { ref: b.id, naam: d.naam, element: b.naam } : null;
+    return b ? { ref: `${d.profielId}::${b.id}`, naam: d.naam, element: b.naam } : null;
   };
   const losVerband = (ref) => {
     const r = los(ref);
@@ -935,7 +1006,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // 5. Opstelling (uitlijnen) op een diagram.
   const opstelling = [];
   for (const o of Array.isArray(antwoord?.opstelling) ? antwoord.opstelling : []) {
-    const dia = diagramOp(o?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
+    const dia = diagramOp(o?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || enigDiagram();
     if (!dia) { problemen.push(`Opstelling op onbekend diagram ${o?.diagram || "?"} overgeslagen.`); continue; }
     // Een layout van de taal (bv. hierarchisch) heet "layout:<id>" in de wijziging.
     const layouts = taalVan.get(dia.profielId)?.layouts || [];
@@ -943,7 +1014,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     if (!modus) { problemen.push(`Opstel-actie "${o?.actie}" bestaat niet voor deze taal (wel: ${[...Object.keys(OPSTEL_ACTIES), ...layouts.map((l) => l.id)].join(", ")}).`); continue; }
     const els = [];
     for (const ref of Array.isArray(o.elementen) ? o.elementen : []) {
-      const e = los(ref);
+      const e = los(ref, dia.profielId);
       if (!e || e.profielId !== dia.profielId) { problemen.push(`${ref} staat niet op diagram "${dia.naam}"; niet uitgelijnd.`); continue; }
       els.push(e.nieuw ? { nieuw: e.nieuw } : { id: e.id });
     }
@@ -954,9 +1025,9 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // 5b. Posities (18-10, Mark): een element naar x/y, of naast een ander element.
   const posities = [];
   for (const p of Array.isArray(antwoord?.posities) ? antwoord.posities : []) {
-    const dia = diagramOp(p?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
+    const dia = diagramOp(p?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || enigDiagram();
     if (!dia) { problemen.push(`Positie op onbekend diagram ${p?.diagram || "?"} overgeslagen.`); continue; }
-    const e = los(p?.element);
+    const e = los(p?.element, dia.profielId);
     if (!e || e.profielId !== dia.profielId) { problemen.push(`${p?.element || "?"} staat niet op diagram "${dia.naam}"; niet verplaatst.`); continue; }
     const element = e.nieuw ? { nieuw: e.nieuw } : { id: e.id };
     const x = Number(p.x), y = Number(p.y);
@@ -964,7 +1035,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       posities.push({ diagram: dia.sleutel, profielId: dia.profielId, element, x: Math.round(x), y: Math.round(y) });
       continue;
     }
-    const n = p?.naast != null ? los(p.naast) : null;
+    const n = p?.naast != null ? los(p.naast, dia.profielId) : null;
     if (!n || n.profielId !== dia.profielId) { problemen.push(`Positie van ${e.naam || p.element}: geef x en y, of naast een element op hetzelfde diagram; niet verplaatst.`); continue; }
     const kant = KANTEN.includes(tekst(p.kant)) ? tekst(p.kant) : "rechts";
     const afstand = Number.isFinite(Number(p.afstand)) ? Math.max(0, Math.min(800, Math.round(Number(p.afstand)))) : 60;
@@ -974,7 +1045,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   // de handeling kent.
   const handelingen = [];
   for (const h of Array.isArray(antwoord?.handelingen) ? antwoord.handelingen : []) {
-    const dia = diagramOp(h?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
+    const dia = diagramOp(h?.diagram) || (diagrammen.length === 1 ? diagrammen[0] : null) || enigDiagram();
     if (!dia) { problemen.push(`Handeling op onbekend diagram ${h?.diagram || "?"} overgeslagen.`); continue; }
     const bekend = taalVan.get(dia.profielId)?.handelingen || [];
     const def = bekend.find((x) => x.id === tekst(h?.actie));
@@ -988,7 +1059,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     if (!def.typen?.length) { problemen.push(`Handeling "${def.label}" werkt op het hele diagram, niet op losse elementen; overgeslagen.`); continue; }
     const els = [];
     for (const ref of refs) {
-      const e = los(ref);
+      const e = los(ref, dia.profielId);
       if (!e || e.profielId !== dia.profielId) { problemen.push(`${ref} staat niet op diagram "${dia.naam}"; handeling "${def.label}" daar niet uitgevoerd.`); continue; }
       if (!def.typen.includes(e.type)) { problemen.push(`${e.naam || ref} is een ${e.type}; handeling "${def.label}" kent dat type niet.`); continue; }
       els.push(e.nieuw ? { nieuw: e.nieuw } : { id: e.id });
@@ -997,8 +1068,6 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   }
   // 5c. Lijnen (07-11, Mark: "kan de MCP ook lijntypes wijzigen?"): vorm, boomstijl, uiteinden
   // van bestaande relaties; `ouder` = al zijn kinderen (diagramcore/model/lijnvorm.js).
-  const relatieOp = new Map();
-  for (const p of bestaand) for (const r of p.relaties || []) relatieOp.set(r.id, { profielId: p.profielId, type: r.type });
   const VORM_TERUG = Object.fromEntries(Object.entries(LIJNSTIJLEN).map(([k, v]) => [v, k]));
   const zijdeOf = (w) => (w === "auto" ? "auto" : ZIJDE[tekst(w)] ? tekst(w) : null);
   // 5d. De projectboom (11-12, Mark: "mappen maken, hernoemen, verschuiven en elementen in mappen
@@ -1019,7 +1088,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
   }
   const lijnen = [];
   for (const l of Array.isArray(antwoord?.lijnen) ? antwoord.lijnen : []) {
-    const dia = diagramOp(l?.diagram) || (bestaandDi.size === 1 ? diagramOp([...bestaandDi.keys()][0]) : null);
+    const dia = diagramOp(l?.diagram) || enigDiagram();
     if (!dia || !dia.bestaandId) { problemen.push(`Lijnen op onbekend of nieuw diagram ${l?.diagram || "?"} overgeslagen (alleen op een bestaand diagram).`); continue; }
     const vormIn = tekst(l?.vorm);
     const vorm = vormIn ? VORM_TERUG[vormIn] || (LIJNSTIJLEN[vormIn] ? vormIn : null) : null;
@@ -1031,11 +1100,11 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     if ((l?.bron != null && !bron) || (l?.doel != null && !doel)) { problemen.push(`Uiteinde vastzetten: kies boven, onder, links, rechts of auto.`); continue; }
     if (!vorm && !boom && !bron && !doel) { problemen.push(`Lijnen zonder vorm, boom of uiteinde doen niets; overgeslagen.`); continue; }
     if (l?.relatie) {
-      const r = relatieOp.get(tekst(l.relatie));
+      const r = eenVan(bestaandRel.lijst(tekst(l.relatie), dia.profielId), tekst(l.relatie));
       if (!r || r.profielId !== dia.profielId) { problemen.push(`Relatie ${l.relatie} bestaat niet in de taal van diagram "${dia.naam}"; lijn niet gewijzigd.`); continue; }
-      lijnen.push({ diagram: dia.sleutel, profielId: dia.profielId, relatie: tekst(l.relatie), ...(vorm ? { vorm } : {}), ...(boom ? { boom } : {}), ...(bron ? { bron } : {}), ...(doel ? { doel } : {}) });
+      lijnen.push({ diagram: dia.sleutel, profielId: dia.profielId, relatie: r.id, ...(vorm ? { vorm } : {}), ...(boom ? { boom } : {}), ...(bron ? { bron } : {}), ...(doel ? { doel } : {}) });
     } else if (l?.ouder) {
-      const o = los(l.ouder);
+      const o = los(l.ouder, dia.profielId);
       if (!o || o.profielId !== dia.profielId) { problemen.push(`Ouder ${l.ouder} staat niet in de taal van diagram "${dia.naam}"; lijnen niet gewijzigd.`); continue; }
       lijnen.push({ diagram: dia.sleutel, profielId: dia.profielId, ouder: o.nieuw ? { nieuw: o.nieuw } : { id: o.id }, ...(vorm ? { vorm } : {}), ...(boom ? { boom } : {}), ...(bron ? { bron } : {}), ...(doel ? { doel } : {}) });
     } else {
@@ -1048,27 +1117,21 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
 
   // 6. Weghalen (AI-2 stap 2, 16-10): alleen bestaande elementen en relaties, op id; nooit iets
   // uit dit plan. Een relatie naar iets dat weggaat, vervalt.
-  const bestaandRel = new Map();
-  for (const p of bestaand) for (const r of p.relaties || []) bestaandRel.set(r.id, { profielId: p.profielId, type: r.type });
   const verwijderen = [];
-  const wegIds = new Set();
+  const wegIds = new Set(); // taal::id
   for (const ref of Array.isArray(antwoord?.verwijderen) ? antwoord.verwijderen : []) {
     const id = tekst(typeof ref === "object" && ref ? ref.id : ref);
-    if (!id || wegIds.has(id)) continue;
-    if (bestaandEl.has(id)) {
-      const b = bestaandEl.get(id);
-      verwijderen.push({ profielId: b.profielId, id, naam: b.naam, type: b.type, soort: "element" });
-      wegIds.add(id);
-    } else if (bestaandRel.has(id)) {
-      const r = bestaandRel.get(id);
-      verwijderen.push({ profielId: r.profielId, id, naam: "", type: r.type, soort: "relatie" });
-      wegIds.add(id);
-    } else {
-      problemen.push(`${id} bestaat niet (of valt buiten deze map); niet weggehaald.`);
-    }
+    if (!id) continue;
+    // Elementen en relaties samen: wie weghaalt, moet precies één ding aanwijzen.
+    const past = [...bestaandEl.lijst(id).map((x) => ({ ...x, soort: "element" })), ...bestaandRel.lijst(id).map((x) => ({ ...x, naam: "", soort: "relatie" }))];
+    const b = eenVan(past, id);
+    if (!b) { problemen.push(past.length ? `${id} is niet weggehaald.` : `${id} bestaat niet (of valt buiten deze map); niet weggehaald.`); continue; }
+    if (wegIds.has(`${b.profielId}::${b.id}`)) continue;
+    verwijderen.push({ profielId: b.profielId, id: b.id, naam: b.naam, type: b.type, soort: b.soort });
+    wegIds.add(`${b.profielId}::${b.id}`);
   }
   const connectorenNa = connectoren.filter((c) => {
-    const raakt = wegIds.has(c.bron.id) || wegIds.has(c.doel.id);
+    const raakt = wegIds.has(`${c.profielId}::${c.bron.id}`) || wegIds.has(`${c.profielId}::${c.doel.id}`);
     if (raakt) problemen.push(`${c.type} naar een element dat weggaat is overgeslagen.`);
     return !raakt;
   });

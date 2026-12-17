@@ -328,6 +328,28 @@ diagram. Sindsdien:
   operaties als de Studio; in de Studio één structuurstap (Ctrl+Z).
 - Mappen **weghalen** kan nog steeds niet.
 
+## Waarden en verwijzingen gecontroleerd (17-12)
+
+De eerste proefrun van de dienstenagent leverde een voorstel dat er goed uitzag, maar waarvan een deel
+niets betekende. Een taaktype "bedrijfsregel" bestaat niet, en een beschrijving in gewone tekst stond
+waar het model een verwijzing naar een veld verwacht. Het plan nam elke waarde als tekst over. Sindsdien
+(`studio/assistent/eigenschapWaarde.js`, voor de assistent en de MCP):
+- **De taal zegt wat er mag.** De profielsamenvatting heeft per eigenschap `waarden`, afgeleid uit het
+  `datatype` in het M2. `modeltalen` en de prompt tonen het tussen haakjes: `taakSoort (user|service|…)`,
+  `gegeven (<element-id>.<veldnaam>)`, `materieel (true|false)`.
+- **Keuze, ja/nee en getal** worden omgezet. Een label of andere hoofdletters mag (met een melding onder
+  *Bijgestuurd*); iets anders wordt niet gezet en staat onder *Weggelaten* met de mogelijke waarden. Ja/nee
+  wordt een echte waarde: de tekst "false" telde eerder als ja.
+- **Verwijzingen** (element, veld, diagram) worden in het hele project opgezocht en bewaard zoals de
+  Studio dat doet. Een veld zonder uuid krijgt er dan een. Wijst de tekst niets of meer dan één ding aan,
+  dan wordt er niets gezet en staat de reden onder *NIET GEDAAN*, zo mogelijk met een voorbeeld.
+- **Hetzelfde id in twee talen.** Een id is uniek binnen een taal. Waar de plek in het plan de taal
+  aanwijst (een diagram, het andere uiteinde van een relatie), volgt die vanzelf. Anders, zoals bij
+  weghalen, wordt niet gegokt: schrijf `<taal>::<id>`. Nieuwe ids zijn uniek over alle talen van het project.
+
+**Grens:** `beslissing` op een BPMN-taak is gewone tekst (de decision-id van het dmn-artefact) en wordt
+hier niet gecontroleerd; dat doet de export.
+
 ## Nog niet
 
 - **Claude via de proxy.** Die komt met de Go-SDK, niet via een OpenAI-compatibele omweg.
