@@ -38,12 +38,16 @@ export function canvasInkt(basis, parameters) {
   return parameters?.inktOpCanvas && String(basis.text).startsWith("var(") ? `var(--diagram-canvastekst, ${basis.text})` : basis.text;
 }
 
+/**
+ * De kleuren van één voorkomen. `inktOpVlak` is de tekstkleur op de vulling, ook als `inkt` die van
+ * het canvas is (`inktOpCanvas`): voor een vorm met tekst op beide, zoals een chip in een schema.
+ */
 export function kleurenVoor(basis, stijl, parameters) {
   const hex = veiligeKleur(stijl.kleur, null);
   const vast = veiligeKleur(parameters.vulling, null);
   if (parameters.kleurAls === "rand") {
     const inkt = vast ? tekstOp(vast) : canvasInkt(basis, parameters);
-    return { ...basis, vulling: vast || basis.surface, rand: hex || veiligeKleur(parameters.rand, null) || basis.border, inkt, gedempt: vast ? inkt : basis.muted };
+    return { ...basis, vulling: vast || basis.surface, rand: hex || veiligeKleur(parameters.rand, null) || basis.border, inkt, inktOpVlak: vast ? inkt : basis.text, gedempt: vast ? inkt : basis.muted };
   }
   const vulling = hex || vast || basis.surface;
   const inkt = hex ? tekstOp(hex) : vast ? tekstOp(vast) : canvasInkt(basis, parameters);
@@ -52,6 +56,7 @@ export function kleurenVoor(basis, stijl, parameters) {
     vulling,
     rand: veiligeKleur(parameters.rand, null) || basis.border,
     inkt,
+    inktOpVlak: hex || vast ? inkt : basis.text,
     gedempt: hex || vast ? inkt : basis.muted,
   };
 }

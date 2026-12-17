@@ -20,6 +20,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de browser. Als bestand (`.patch.json`) gaan ze heen en weer met MusicBrain. Schaal en stemming horen bij het
   instrument en niet bij een patch.
 
+### Hersteld
+- **Pinnamen in een chip zijn in het donkere thema weer te lezen** (Schakeling 1.38.1, 17-12): een tekst op een
+  gevuld vlak van het symbool krijgt de tekstkleur van dat vlak, een tekst ernaast die van het canvas. Ook de naam
+  boven een losse poort, op het binnendiagram van een subschakeling, is weer te lezen.
+
 ## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
 - **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
