@@ -4,8 +4,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { schemaSubject, standenSubject, uitkomstAlsCsv } from "./runModeldelen.js";
+import { chipsBewaren, diagramSubject, diagramUitSubject, schemaSubject, standenSubject, uitkomstAlsCsv } from "./runModeldelen.js";
 import { spiceBereik } from "./spice.js";
+import { digitaleChips } from "./digitaleChips.js";
+import { simulatieNetlijst } from "./simulatie/transient.js";
+import { teller4017 } from "./voorbeelden/toestandsdiagrammen.js";
+import { leesToestandsmachine } from "../../simulatie/toestandsmachine.js";
+import { vertaalNaarJs } from "../../simulatie/toestandsmachineNaarJs.js";
 import { jcs } from "../../transformatie/jcs.js";
 import { VOORBEELDEN } from "./voorbeelden/schakelingen.js";
 
@@ -44,4 +49,47 @@ test("de standen op naam, en de uitkomst als CSV", () => {
     S1: { soort: "schakelaar", dicht: true },
   });
   assert.equal(uitkomstAlsCsv({ tijd: [0, 0.001], vectoren: { "v(n1)": [5, 4.93333333], "i(@dd1[id])": [0, 0.0127812345] } }), "tijd,i(@dd1[id]),v(n1)\n0,0,5\n0.001,0.0127812,4.93333\n");
+});
+
+/** De sequencer met een definitie voor de 4017 die naar dit diagram wijst, vertaald voor de motor. */
+function sequencerChips(ref, model = teller4017()) {
+  const elements = structuredClone(VOORBEELDEN.find((x) => x.id === "sequencer").elements);
+  elements.def = { id: "def", naam: "CD4017", elementType: "onderdeeldefinitie", compartimenten: [], data: { toestandsdiagram: ref, schmitt: "clk" } };
+  Object.values(elements).find((e) => e.data?.waarde === "CD4017").data.definitie = "def";
+  const r = digitaleChips(elements, simulatieNetlijst(elements, { duur: 1 }).tekst, () => model);
+  return { meldingen: r.meldingen, bronnen: r.bronnen, vertaald: r.chips };
+}
+const REF = { projectId: "bieb", profielId: "statemachine05", diagramId: "gedrag-4017" };
+
+test("chips uit een toestandsdiagram: het diagram als modeldeel, en een overzicht met de vertaling", () => {
+  const chips = sequencerChips(REF);
+  const { modeldelen, overzicht } = chipsBewaren(chips);
+  assert.equal(modeldelen.length, 1);
+  const { subject, ...deel } = modeldelen[0];
+  assert.deepEqual(deel, { rol: "onderdeeldefinitie", naam: "CD4017: toestandsdiagram", onderwerp: "gedrag-4017", herkomst: "project bieb" });
+  // Uit het bewaarde diagram is precies dezelfde chip te maken: zo is de run na te rekenen.
+  const { lees, uit, js } = chips.vertaald.CNT4017;
+  const opnieuw = vertaalNaarJs(leesToestandsmachine(diagramUitSubject(JSON.parse(jcs(subject))), "gedrag-4017").machine, { lees, uit });
+  assert.equal(opnieuw.js, js);
+  const [c] = overzicht.uitDiagram;
+  assert.deepEqual([c.subcircuit, c.onderdeel, c.toestandsdiagram, c.schmitt, c.vertaling.js], ["CNT4017", "U1", REF, ["clk"], js]);
+  assert.deepEqual(overzicht.meldingen, []);
+});
+
+test("een toestandsdiagram als subject: schuiven verandert niets, een andere guard wel", () => {
+  const basis = jcs(diagramSubject(teller4017(), "gedrag-4017"));
+  const geschoven = teller4017();
+  geschoven.diagrams["gedrag-4017"].nodes.forEach((n) => { n.x = 999; n.position = { x: 1, y: 2 }; });
+  geschoven.elements.los = { id: "los", naam: "Elders", elementType: "toestand", data: {} };
+  assert.equal(jcs(diagramSubject(geschoven, "gedrag-4017")), basis);
+  const anders = teller4017();
+  Object.values(anders.elements).find((e) => e.elementType === "transitie" && e.data?.trigger).data.guard = "cken";
+  assert.notEqual(jcs(diagramSubject(anders, "gedrag-4017")), basis);
+});
+
+test("geen chips: niets te bewaren; alleen een melding: wel een overzicht, geen modeldeel", () => {
+  for (const leeg of [null, undefined, { uitDiagram: {}, meldingen: [] }]) assert.deepEqual(chipsBewaren(leeg), { modeldelen: [], overzicht: null });
+  const r = chipsBewaren(sequencerChips(REF, null));
+  assert.deepEqual(r.modeldelen, []);
+  assert.match(r.overzicht.meldingen[0].reden, /niet gevonden/);
 });

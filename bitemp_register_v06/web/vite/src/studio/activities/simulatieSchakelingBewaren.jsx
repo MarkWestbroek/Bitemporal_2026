@@ -5,7 +5,8 @@
  *   - de run: soort schakeling, het project, het schema (als scenario, zolang er geen scenario
  *     boven staat), de motor, wanneer en hoe lang er gerekend is;
  *   - waar hij op draaide (modeldelen, herkend aan hun hash): het schema zoals het was op het
- *     moment van rekenen, en de standen van schakelaars en potmeters;
+ *     moment van rekenen, de standen van schakelaars en potmeters, en bij een live run de
+ *     toestandsdiagrammen waar digitale chips uit rekenden;
  *   - wat hij opleverde: de netlijst en de golfvormen, als bestand.
  *
  * Het scherm en de run-store zijn van simulatieSchakeling.jsx; dit bestand leest die store alleen.
@@ -14,7 +15,7 @@ import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useSchakelingRun } from "./simulatieSchakeling.jsx";
 import { werkprojectIdOpServer } from "../projectContext.js";
-import { standenSubject, uitkomstAlsCsv } from "../../diagramprofielen/schakeling/runModeldelen.js";
+import { chipsBewaren, standenSubject, uitkomstAlsCsv } from "../../diagramprofielen/schakeling/runModeldelen.js";
 import { bewaarRun } from "../simulatieOpslag.js";
 
 /** De motor zoals hij in de run komt te staan. */
@@ -75,6 +76,9 @@ function metInterval(tekst, van, tot, live = false) {
  * Is er een ijking (de stemtabel cv → frequentie van SIMSCH, `s.ijking`), dan gaat die mee als
  * `<bestand>.ijking.json`, met `gebruikt` (stuurt de midi via de tabel, `s.geijkt`). Soort
  * `invoer` als de midi hem gebruikt (dan bepaalt hij wat de schakeling krijgt), anders `overig`.
+ * Rekende een digitale chip uit zijn toestandsdiagram (alleen live), dan is dat diagram een
+ * modeldeel (rol `onderdeeldefinitie`): de netlijst bevat alleen het gedragsmodel. Welke chip uit
+ * welk diagram rekende, met de vertaling en de meldingen, staat in `<bestand>.chips.json`.
  * @param {ReturnType<typeof useSchakelingRun.getState>} s
  * @param {string} project
  */
@@ -85,6 +89,7 @@ export function runUitStore(s, project) {
   const stimuli = Array.isArray(opname.stimuli) ? opname.stimuli : [];
   const vervolgen = Array.isArray(opname.vervolgen) ? opname.vervolgen : [];
   const eind = eindVan(s);
+  const chips = chipsBewaren(isLive(opname) ? s.chips : null);
   const metNetlijst = vervolgen.filter((v) => v?.netlijst);
   const naam = opname.titel || "Schakeling";
   const bestand = String(naam).replace(/[^\w.-]+/g, "_");
@@ -106,11 +111,13 @@ export function runUitStore(s, project) {
       modeldelen: [
         { rol: /** @type {const} */ ("schakeling"), naam, onderwerp: String(s.diagramId), subject: opname.subject },
         ...(standen ? [{ rol: /** @type {const} */ ("invoer"), naam: `${naam}: standen`, onderwerp: `${s.diagramId}#standen`, subject: standen }] : []),
+        ...chips.modeldelen,
       ],
       bestanden: [
         { soort: "netlijst", naam: `${bestand}.cir`, tekst: opname.netlijst },
         ...metNetlijst.map((v, i) => ({ soort: "netlijst", naam: `${bestand}.vervolg-${i + 1}.cir`, tekst: metInterval(v.netlijst, v.vanaf, metNetlijst[i + 1]?.vanaf ?? eind, isLive(opname)) })),
         ...(s.uitkomst ? [{ soort: "golfvorm", naam: `${bestand}.csv`, tekst: uitkomstAlsCsv(s.uitkomst), mediatype: "text/csv" }] : []),
+        ...(chips.overzicht ? [{ soort: chips.modeldelen.length ? "invoer" : "overig", naam: `${bestand}.chips.json`, tekst: JSON.stringify(chips.overzicht, null, 2), mediatype: "application/json" }] : []),
         ...(ijking ? [{ soort: s.geijkt ? "invoer" : "overig", naam: `${bestand}.ijking.json`, tekst: JSON.stringify({ ...ijking, gebruikt: !!s.geijkt }, null, 2), mediatype: "application/json" }] : []),
       ],
     },
