@@ -56,10 +56,10 @@ test("4017: de definitie wijst naar een toestandsdiagram; de chip krijgt zijn pi
 
 test("zonder diagram, met een onderdeel dat niet meedraait of zonder model: geen chip, en zonder diagram ook geen melding", () => {
   const E = schakeling("CD4017", PIN4017);
-  assert.deepEqual(digitaleChips(E, naarSpice(E).tekst, modelVan), { chips: {}, meldingen: [] });
+  assert.deepEqual(digitaleChips(E, naarSpice(E).tekst, modelVan), { chips: {}, meldingen: [], bronnen: {} });
   const met = schakeling("CD4017", PIN4017, { toestandsdiagram: ref4017 });
   // Een andere netlijst (een ander schema): U1 draait niet mee.
-  assert.deepEqual(digitaleChips(met, "ander\nR1 a 0 1k\n.end\n", modelVan), { chips: {}, meldingen: [] });
+  assert.deepEqual(digitaleChips(met, "ander\nR1 a 0 1k\n.end\n", modelVan), { chips: {}, meldingen: [], bronnen: {} });
 });
 
 test("wat niet lukt wordt een melding met onderdeel en reden, nooit een fout", () => {

@@ -173,7 +173,8 @@ export const useSchakelingRun = create(() => ({
   /** @type {{naam: string, reden: string}[]} */
   overgeslagen: [],
   /** Live: de digitale chips die uit hun toestandsdiagram rekenen (subcircuit → naam), en wat niet lukte. */
-  /** @type {{uitDiagram: Record<string, string>, meldingen: {subckt: string, onderdeel: string, reden: string}[]}} */
+  /** `bronnen` (het gelezen diagram) en `vertaald` (wat de motor rekent) zijn voor Bewaar run. */
+  /** @type {{uitDiagram: Record<string, string>, meldingen: {subckt: string, onderdeel: string, reden: string}[], bronnen?: Record<string, any>, vertaald?: Record<string, any>}} */
   chips: { uitDiagram: {}, meldingen: [] },
   /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
@@ -439,7 +440,7 @@ export async function simuleer() {
   if (useSchakelingRun.getState().motor === "live") {
     const digitaal = await chipsVoor(staat.elements, n.tekst);
     if (volgnr !== laatsteRun) return; // intussen is er opnieuw gestart
-    zet({ chips: { uitDiagram: Object.fromEntries(Object.entries(digitaal.chips).map(([k, c]) => [k, c.soort])), meldingen: digitaal.meldingen } });
+    zet({ chips: { uitDiagram: Object.fromEntries(Object.entries(digitaal.chips).map(([k, c]) => [k, c.soort])), meldingen: digitaal.meldingen, bronnen: digitaal.bronnen, vertaald: digitaal.chips } });
     return startLive(n, begin, volgnr, digitaal.chips);
   }
   zet({ live: null });

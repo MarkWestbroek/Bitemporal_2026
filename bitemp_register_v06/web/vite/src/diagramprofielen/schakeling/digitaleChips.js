@@ -9,7 +9,7 @@
  * netlijst blijft het contract** (besluit Mark 14-12): ngspice rekent het, en zonder diagram rekent
  * de live motor ermee zoals altijd.
  *
- *   const { chips, meldingen } = digitaleChips(elements, netlijst, modelVan);
+ *   const { chips, meldingen, bronnen } = digitaleChips(elements, netlijst, modelVan);
  *   leidAf(netlijst, { chips });
  *
  * **Welk subcircuit.** Een diagram hoort bij een `.subckt` uit het model van de chip (het ingebouwde
@@ -32,6 +32,9 @@
  * in een gebruikt project en wijst ze naar een diagram zonder `projectId`, dan staat dat diagram in
  * hetzelfde gebruikte project.
  *
+ * **Waar een chip uit rekende** staat in `bronnen`, per subcircuit: het onderdeel, de verwijzing en het
+ * diagram zoals het gelezen is. "Bewaar run" legt dat vast; het diagram kan later veranderen.
+ *
  * Puur.
  */
 import { leesToestandsmachine } from "../../simulatie/toestandsmachine.js";
@@ -39,6 +42,7 @@ import { vertaalNaarJs } from "../../simulatie/toestandsmachineNaarJs.js";
 import { keurChip } from "./simulatie/toestandsmodel/digitaal.js";
 import { definitieVan, definitieRefVan } from "./bibliotheek/definitie.js";
 import { chipmodelVoor } from "./chipmodellen.js";
+import { diagramSubject } from "./runModeldelen.js";
 
 /** Het profiel van een toestandsdiagram (de sleutel in een project, zoals schakeling05). */
 const STATEMACHINE = "statemachine05";
@@ -135,6 +139,8 @@ function diagramRef(waarde, definitieProject) {
 /**
  * @typedef {{subckt: string, onderdeel: string, reden: string}} Melding
  * @typedef {import("./simulatie/toestandsmodel/digitaal.js").Chip} Chip
+ * @typedef {{onderdeel: string, naam: string, schmitt: string[], ref: {projectId?: string, profielId: string, diagramId: string},
+ *   subject: {elements: Record<string, any>, volgorde: string[], diagrams: Record<string, any>}}} Bron - waar een chip uit rekent
  */
 
 /**
@@ -142,13 +148,15 @@ function diagramRef(waarde, definitieProject) {
  * @param {Record<string, any>} elements - het model van de schakeling (het hele project mag)
  * @param {string} netlijst - de netlijst die de motor rekent (van `naarSpice`)
  * @param {(ref: {projectId?: string, profielId: string, diagramId: string}) => ({elements: any, diagrams: any} | null)} modelVan
- * @returns {{chips: Record<string, Chip>, meldingen: Melding[]}}
+ * @returns {{chips: Record<string, Chip>, meldingen: Melding[], bronnen: Record<string, Bron>}}
  */
 export function digitaleChips(elements, netlijst, modelVan) {
   /** @type {Record<string, Chip>} */
   const chips = {};
   /** @type {Melding[]} */
   const meldingen = [];
+  /** @type {Record<string, Bron>} */
+  const bronnen = {};
   const inNetlijst = subcircuitsIn(netlijst);
   // Welke onderdelen meedraaien: hun X-regel staat in de netlijst.
   const xRegels = new Set(String(netlijst || "").split(/\r?\n/).map((r) => /^\s*X(\S+)\s/i.exec(r)?.[1]?.toUpperCase()).filter(Boolean));
@@ -196,6 +204,7 @@ export function digitaleChips(elements, netlijst, modelVan) {
         if (gezien.get(subckt) !== null) melding(subckt, "twee definities wijzen met een ander toestandsdiagram naar dit subcircuit; het rekent uit zijn gedragsmodel");
         gezien.set(subckt, null);
         delete chips[subckt];
+        delete bronnen[subckt];
       }
       continue;
     }
@@ -205,11 +214,12 @@ export function digitaleChips(elements, netlijst, modelVan) {
       const v = vertaalNaarJs(machine, { lees, uit });
       const schmitt = String(def.data?.schmitt || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
       chips[subckt] = keurChip(subckt, { soort: `${def.naam || subckt} (toestandsdiagram)`, lees: v.lees, uit: v.uit, schmitt, lengte: v.lengte, js: v.js });
+      bronnen[subckt] = { onderdeel, naam: String(def.naam || subckt), schmitt, ref, subject: diagramSubject(model, ref.diagramId) };
       for (const m of v.meldingen) melding(subckt, m);
     } catch (err) {
       melding(subckt, /** @type {Error} */ (err).message);
       gezien.set(subckt, null);
     }
   }
-  return { chips, meldingen };
+  return { chips, meldingen, bronnen };
 }
