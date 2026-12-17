@@ -90,7 +90,9 @@ import { markRegels, markTeken, schermContext } from "../../marks/marksPaneel.js
 import { metMarksBijlage } from "../../marks/v3Bijlage.js";
 import { effectieveMarks } from "../../marks/marks.js";
 import { useKruisStore, useKoppelsoorten } from "./koppelingenActivity.jsx";
-import { deelTekst } from "../koppelDeel.js";
+import { deelTekst, volgVerhuisd, zoekUiteinde } from "../koppelDeel.js";
+import { elementenVan as elementenVanTaal } from "../verbandActies.js";
+import { ElementVerbanden, VeldVerbanden } from "../Verbanden.jsx";
 import { openVerwijzing, alleDiagrammen, naamVanVerwijzing, diagrammenViaType } from "../doorklik.js";
 import VerwezenDoorPaneel from "../VerwezenDoorPaneel.jsx";
 import { doorklikVan } from "../../diagramcore/model/verwijstNaar.js";
@@ -2448,7 +2450,7 @@ export function maakDiagramActiviteit(opties) {
       const v = metVreemdeElementen({ elements, descriptor, diagram, bron: vreemdeBron, eigenProfielId: id });
       // Plus de afgeleide koppelingen (15-11): een eigenschap met een koppelsoort (het type van
       // een BPMN-data-object «traceert naar» het cm-element) tekent als koppellijn.
-      const links = [...kruisLinks, ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })];
+      const links = [...volgVerhuisd(kruisLinks, (pid) => (pid === id ? elements : elementenVanTaal(pid))), ...afgeleideKoppelingen({ profielId: id, elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })];
       const model = metKoppelingen({ elements: v.elements, descriptor: v.descriptor, diagram, eigenProfielId: id, links, soorten: koppelsoorten });
       // Marks (18-11): een teken rechtsboven op een element met marks op het element zelf, en
       // achter de veldnaam bij een veld met marks. Afgeleide gegevens (`data._marks`, veld
@@ -3287,7 +3289,7 @@ export function maakDiagramActiviteit(opties) {
       const { koppelingen, vreemdeKnopen } = kruisGraaf({
         eigenProfielId: id,
         startIds,
-        links: [...useKruisStore.getState().links, ...afgeleideKoppelingen({ profielId: id, elements: s0.elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })],
+        links: [...volgVerhuisd(useKruisStore.getState().links, elementenVanTaal), ...afgeleideKoppelingen({ profielId: id, elements: s0.elements, elementTypes: descriptor.elementTypes , fieldTypes: descriptor.fieldTypes })],
         bronVan: vreemdeBron,
       });
       const kandidatenVoor = (diepte) =>
@@ -4325,7 +4327,7 @@ export function maakDiagramActiviteit(opties) {
     }
     const naamVan = (ref) => {
       const p = getProfieltype(ref.profielId);
-      const el = p?.useStore?.getState().elements[ref.elementId];
+      const el = zoekUiteinde(p?.useStore?.getState().elements || {}, ref).element;
       return { naam: el?.naam || ref.elementId, taal: p?.label || ref.profielId, deel: deelTekst(el, ref.deel) };
     };
     const van = naamVan(link.omgekeerd ? link.kolom : link.rij);
@@ -4404,7 +4406,9 @@ export function maakDiagramActiviteit(opties) {
     // Ook de diagrammen van gebruikte projecten (12-12); opnieuw zodra die geladen zijn.
     const gebruikteProjecten = useGebruikteProjecten((s) => s.projecten);
     const editorContext = React.useMemo(
-      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen({ metGebruikt: true }), openDiagram: openVerwijzing, toonUuids }),
+      () => ({ elements, diagrams, profielId: id, alleDiagrammen: alleDiagrammen({ metGebruikt: true }), openDiagram: openVerwijzing, toonUuids,
+        // Verbanden van een veld (17-12): altijd zichtbaar als ze er zijn, leggen via de details (⋯).
+        veldExtra: (element, veld, open) => <VeldVerbanden profielId={id} element={element} veld={veld} open={open} /> }),
       [elements, diagrams, toonUuids, gebruikteProjecten]
     );
 
@@ -4518,6 +4522,7 @@ export function maakDiagramActiviteit(opties) {
             }}
           />
         )}
+        {!elementType?.isConnector && <ElementVerbanden profielId={id} element={element} />}
         {/* Melding #5 (Hugo, 16-10): waar wordt dit element gebruikt? */}
         {!elementType?.isConnector && (
           <GebruikPaneel

@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
+  Eigenschappen en in de beslistabel zie je bijvoorbeeld uit welk wetsartikel een regel komt, en leg,
+  bevestig of verwijder je dat verband. Een veld dat naar een ander onderdeel verhuist, houdt zijn verband.
 - **MCP-tool `formulier_vullen`** (17-12, dienstenmodule 4b). Een agent leest en vult een formulier of
   taakformulier als layout. Elk veld krijgt een vaste id naast de key, zodat key, label en plek kunnen
   wijzigen zonder dat een kruisverband zijn veld kwijtraakt.

@@ -63,6 +63,9 @@ export function zetUuidContext(ctx) {
   if (context.stam !== vorig.stam || context.magSchrijven !== vorig.magSchrijven) plan();
 }
 
+/** Het stamproject (voor een uuid die op een ander moment ontstaat, veldUuid.js), of null. */
+export const uuidStam = () => context.stam;
+
 /** Opnieuw aanvullen (na het laden van een snapshot: dat is geen eigen operatie). */
 export function planUuidAanvulling() {
   plan();

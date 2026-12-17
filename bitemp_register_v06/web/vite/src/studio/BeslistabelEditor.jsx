@@ -26,6 +26,8 @@ import { vraagBevestiging } from "./naamDialog.jsx";
 import { tabelVoorBewerken, tabelSamenvatting } from "./beslistabelRegels.js";
 import { fieldRefsOpUuid } from "../modelpicker/modelTree.js";
 import { resolveerVeldRef } from "./elementVerwijzing.jsx";
+import { DeelVerbanden } from "./Verbanden.jsx";
+import { delenVan } from "./koppelDeel.js";
 import { bronnenVan, metInvoerUitDrd, zonderKolom, invoerMeldingen } from "../diagramprofielen/dmn-drd/invoerUitDrd.js";
 
 /** Veldverwijzing van een invoergegeven → FieldRef van het canonieke model (via de uuid), of null. */
@@ -37,7 +39,7 @@ function losVeldOpMet(types) {
   };
 }
 
-function BeslistabelDialoog({ naam, waarde, bronnen, onOpslaan, onWis, onSluit }) {
+function BeslistabelDialoog({ naam, element, profielId, waarde, bronnen, onOpslaan, onWis, onSluit }) {
   const projectTypes = useProjectTypes();
   // De beginstand één keer bepalen: de inspector hertekent vaker, en "gewijzigd" vergelijkt op
   // identiteit met deze kopie. De invoerkolommen komen uit het diagram (invoerUitDrd.js); wijkt
@@ -46,6 +48,13 @@ function BeslistabelDialoog({ naam, waarde, bronnen, onOpslaan, onWis, onSluit }
   const [tabel, setTabel] = useState(() => metInvoerUitDrd(begin, bronnen, losVeldOpMet(projectTypes)));
   const [bindDoel, setBindDoel] = useState(null);
   const gewijzigd = tabel !== begin;
+  // Verbanden per regel en kolom (17-12): beoordeeld tegen de tabel in bewerking, zodat je meteen
+  // ziet dat een regel met een wetsartikel verandert. Leggen kan op wat al is opgeslagen.
+  const inBewerking = { ...element, data: { ...(element?.data || {}), beslistabel: tabel } };
+  const verbanden = (soort, id) => {
+    const deel = element && profielId && delenVan(inBewerking).find((d) => d.soort === soort && d.id === id);
+    return deel ? <DeelVerbanden profielId={profielId} element={inBewerking} deel={deel} kopie /> : null;
+  };
 
   // Escape sluit alleen zolang er niets gewijzigd is; daarna kies je zelf Opslaan of Annuleren.
   useEffect(() => {
@@ -128,6 +137,8 @@ function BeslistabelDialoog({ naam, waarde, bronnen, onOpslaan, onWis, onSluit }
               invoerUitDiagram
               onVerwijderKolom={(kolomId, kant) => setTabel((t) => zonderKolom(t, kolomId, kant))}
               extraMeldingen={invoerMeldingen(tabel)}
+              regelExtra={(regel) => verbanden("regel", regel.id)}
+              kolomExtra={(kolom, kant) => verbanden(kant === "input" ? "invoer" : "uitvoer", kolom.id)}
             />
           </div>
         </div>
@@ -153,6 +164,8 @@ export default function BeslistabelEditor({ waarde, onChange, element, context }
       {open && (
         <BeslistabelDialoog
           naam={element?.naam}
+          element={element}
+          profielId={context?.profielId}
           waarde={waarde}
           bronnen={bronnenVan(context?.elements || {}, element?.id)}
           onSluit={() => setOpen(false)}

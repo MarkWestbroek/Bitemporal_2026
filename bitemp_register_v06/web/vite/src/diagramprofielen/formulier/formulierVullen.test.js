@@ -60,7 +60,7 @@ test("een veld houdt zijn id als key, label en plek wijzigen; een verband ernaar
   const u = goed(vul(els, layout));
   assert.equal(veld(u.elements, "besluit").uuid, uitkomst.id);
   assert.deepEqual([u.weg, u.wis], [[], []]);
-  assert.deepEqual(deelToestand(u.elements[layout.elementen[2].id], deel), { stand: "goed", nu: { soort: "veld", id: uitkomst.id, naam: "Besluit van de behandelaar", key: "besluit" } });
+  assert.deepEqual(deelToestand(u.elements[layout.elementen[2].id], deel), { stand: "goed", nu: { soort: "veld", id: uitkomst.id, naam: "Besluit van de behandelaar" } });
   // Naar een ander onderdeel: de id blijft. Een nieuw veld met de oude key krijgt een andere.
   layout.elementen[2].elementen.shift();
   layout.elementen.push(uitkomst, { type: "veld", bron: "dossier", bronPad: "/x", key: "uitkomst", label: "X" });

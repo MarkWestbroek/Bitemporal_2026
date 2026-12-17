@@ -42,7 +42,7 @@ import {
 // Circulaire import (grafisch ↔ activity): veilig omdat het pas bij render
 // gebruikt wordt, niet tijdens module-evaluatie.
 import KoppelingenGrafisch from "./koppelingenGrafisch.jsx";
-import { linkIdVan, deelTekst, deelToestand } from "../koppelDeel.js";
+import { linkIdVan, deelTekst, volgVerhuisd, zoekUiteinde } from "../koppelDeel.js";
 import { sleutelIn, neemtOudeOver } from "../../diagramcore/model/opslagRuimte.js";
 
 // ── Trace-typen: soort + symbool + default-richting ─────────────────
@@ -383,7 +383,9 @@ export const useKruisStore = create((set) => ({
       const id = cellKey(van, naar);
       let links;
       if (s.links.some((l) => l.id === id)) {
-        links = s.links.map((l) => (l.id === id ? { ...l, soort } : l));
+        // Op een deel: ook de uiteinden, want die dragen de naam en de vingerafdruk van nu (koppelDeel.js).
+        const opDeel = van.deel || naar.deel ? { rij: van, kolom: naar, omgekeerd: false } : {};
+        links = s.links.map((l) => (l.id === id ? { ...l, soort, ...opDeel } : l));
       } else {
         links = [...s.links, { id, rij: van, kolom: naar, soort, omgekeerd: false }];
       }
@@ -452,9 +454,10 @@ const typeStijl = { fontSize: 10, fontWeight: 400, color: "var(--s-fg-muted)" };
 /** Naam + profiel van een element-ref (voor de linklijst). */
 function naamVan(ref) {
   const p = getProfieltype(ref.profielId);
-  const el = p?.useStore.getState().elements[ref.elementId];
+  const z = zoekUiteinde(p?.useStore.getState().elements || {}, ref);
+  const el = z.element;
   const deel = ref.deel ? deelTekst(el, ref.deel) : "";
-  return { profiel: p, naam: (el?.naam || ref.elementId) + (deel ? ` · ${deel}` : ""), bestaat: !!el && deelToestand(el, ref.deel).stand !== "los" };
+  return { profiel: p, naam: (el?.naam || ref.elementId) + (deel ? ` · ${deel}` : ""), bestaat: !!el && z.stand !== "los" };
 }
 
 // ── Context-menu (rechtsklik op een cel) ────────────────────────────
@@ -668,7 +671,7 @@ function MatrixInhoud({ bron, doel }) {
   const linkById = new Map(links.map((l) => [l.id, l]));
   // Kruisverbanden op een deel (veld, beslisregel) per cel van twee elementen: de cel toont hoeveel.
   const delenPerCel = new Map();
-  for (const l of links) {
+  for (const l of volgVerhuisd(links, (pid) => getProfieltype(pid)?.useStore.getState().elements)) {
     if (!l.rij.deel && !l.kolom.deel) continue;
     for (const cel of [`${refKey(l.rij)}##${refKey(l.kolom)}`, `${refKey(l.kolom)}##${refKey(l.rij)}`]) delenPerCel.set(cel, [...(delenPerCel.get(cel) || []), l]);
   }
