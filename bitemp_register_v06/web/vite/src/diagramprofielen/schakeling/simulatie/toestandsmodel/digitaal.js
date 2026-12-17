@@ -81,7 +81,7 @@ export function keurChip(subckt, chip) {
 /**
  * De code voor de chips in een kern: per chip zijn rijen en wat er na elk monster gebeurt.
  * @param {any[]} DIG `digitaal` uit de tussenvorm
- * @returns {string[]} regels met digitaalLees(), digitaalZet(), digToestand() en digZet(t)
+ * @returns {string[]} regels met digitaalLees(), digitaalZet(), digToestand(), digZet(t) en digOpnieuw()
  */
 export function schrijfChips(DIG) {
   if (!DIG.length) return [`function digitaalLees() {}`, `function digitaalZet() {}`];
@@ -123,6 +123,8 @@ export function schrijfChips(DIG) {
     `}`,
     `/** De uitgangen van de chips als bronnen (na bronnen(), die ze anders op 0 zet). */`,
     `function digitaalZet() { ${DIG.flatMap((d, c) => d.chip.uit.map((p, k) => `u[${d.zet[p]}] = digU${c}[${k}];`)).join(" ")} }`,
+    `/** De chips als in een nieuwe kern. */`,
+    `function digOpnieuw() { digStart.fill(1); ${DIG.map((_, c) => `for (const r of digRijen[${c}]) r.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`).join(" ")} }`,
     `/** De stand van de chips op naam (toestand, ingangen, uitgangen achter elkaar): over een wissel of een nieuwe kern heen telt een chip door. */`,
     `function digToestand() { const t = {}; digNamen.forEach((naam, c) => { t[naam] = digRijen[c].flatMap((r) => Array.from(r)); }); return t; }`,
     `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam], r = digRijen[c]; if (!s || s.length !== r[0].length + r[1].length + r[2].length) return; let p = 0; for (const x of r) { for (let k = 0; k < x.length; ++k) x[k] = s[p++]; } digStart[c] = 0; }); }`,

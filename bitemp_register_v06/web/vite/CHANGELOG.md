@@ -8,6 +8,20 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **De grafiek van de simulatie is in hoogte te verslepen** (17-12, Mark), met de greep aan de bovenrand; dubbelklik
+  zet hem terug. De hoogte blijft bewaard in de browser, en de grafiek gebruikt nu de volle breedte.
+- **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
+  frequentie, schaal en stemming als oct/V en Hz. Gemeten met de live motor. Verandert een onderdeel of een waarde
+  in het schema, dan toont het weer procenten. Sustain en resonantie blijven procenten.
+- **De scoop heeft een schaal** (17-12, Mark): tijd per vakje (100 µs tot 1 s) en volt per vakje (10 mV tot 10 V),
+  met − en + of uit de lijst, en AC om een gelijkspanning weg te laten. Op *auto* kiest hij zelf, zoals voorheen.
+- **Patches voor de stem** (17-12, Mark): kies een klank boven het paneel en alle knoppen springen in één keer
+  naar hun stand. Zes staan er klaar (Bas, Lead, Pluk, Zwelling, Orgel, Wobbel); je eigen patches bewaar je in
+  de browser. Als bestand (`.patch.json`) gaan ze heen en weer met MusicBrain. Schaal en stemming horen bij het
+  instrument en niet bij een patch.
+
+## [studio/v0.68.0] — 2026-12-17
+### Toegevoegd
 - **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
   Eigenschappen en in de beslistabel zie je bijvoorbeeld uit welk wetsartikel een regel komt, en leg,
   bevestig of verwijder je dat verband. Een veld dat naar een ander onderdeel verhuist, houdt zijn verband.
@@ -68,6 +82,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **Live: draaien aan een potmeter geeft geen gaten meer in het geluid** (17-12). De rekenkern blijft warm en
+  krijgt bij een andere stand alleen andere getallen; starten met geluid duurt daardoor een fractie van een
+  seconde langer.
+- **Zoek in projectboom stapelde zich op** (17-12). Bij elke hertekening van de projectboom kwam er een
+  luisteraar bij die nooit wegging; één zoekactie liep daardoor steeds vaker, tot de pagina herlaadde.
+- **MCP en assistent: een beschrijving op een element of relatie gaat mee** (17-12). Ze werd overgeslagen,
+  en bij een nieuw element zonder melding. Een eigenschap die het type niet kent, staat nu altijd onder
+  *Weggelaten*.
 - **SVG van de render-service: naam en waarde zijn weer te lezen** (17-12). Tekst die op het canvas zelf
   staat (onderdelen in een schakeling, de naam van een BPMN-data-object) was sinds 15-11 wit in het thema
   `auto`, dus onzichtbaar op een witte pagina. De kleurcontrole kende de nieuwe tekstkleur niet.

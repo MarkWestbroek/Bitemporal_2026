@@ -51,3 +51,14 @@ test("scoop: past er geen periode in, dan is er geen venster; past er minder, da
   assert.equal(vensterVan(golf(SCOOP_MAX, 20, zaag), FS, 20, 16).perioden, 4);
   assert.equal(scoopLengte(null, 3, FS), SCOOP_MAX);
 });
+
+test("scoop: met een vaste breedte staat het beeld ook stil, en past ze niet, dan is er geen venster", () => {
+  for (const van of [0, 333, 5000]) {
+    const x = golf(scoopLengte(220, 3, FS, 4800), 220, zaag, van), v = vensterVan(x, FS, 220, 3, 4800);
+    assert.equal(v.lengte, 4800);
+    assert.ok(v.begin >= 0 && v.begin + v.lengte <= x.length - 1);
+    const fase = ((((v.begin + van) * 220) / FS) % 1 + 1) % 1;
+    assert.ok(Math.abs(fase - 0.5) < 0.02, `fase ${fase}`); // de grondtoon van deze zaagtand gaat halverwege omhoog door nul
+  }
+  assert.equal(vensterVan(golf(2000, 220, zaag), FS, 220, 3, 4800), null);
+});

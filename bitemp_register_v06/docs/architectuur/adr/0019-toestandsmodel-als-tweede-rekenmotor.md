@@ -1,11 +1,10 @@
 # ADR-0019: Een toestandsmodel, afgeleid uit de netlijst, als tweede rekenmotor naast ngspice
 
-- **Status**: Voorgesteld
+- **Status**: Aanvaard
 - **Datum**: 2026-12-13
-- **Besloten door**: nog niet besloten. Mark gaf op 13-12 aan dat het werk aan het toestandsmodel
-  door mag gaan; het ADR zelf heeft hij niet aanvaard. Vraag en richting van Mark (12-12: "in hoeverre zou je deze
+- **Besloten door**: Mark, op 17-12-2026. Op 13-12 gaf hij al aan dat het werk aan het toestandsmodel
+  door mocht gaan. Vraag en richting van Mark (12-12: "in hoeverre zou je deze
   onderdelen toch effectiever kunnen simuleren dan met SPICE?"); uitwerking en proef door Claude.
-  Mark kiest of dit een vervolg krijgt.
 
 ## Context
 

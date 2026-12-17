@@ -8,6 +8,33 @@
 
 ---
 
+## studio 0.68.0 / render 0.6.16 (2026-12-17; api blijft 0.45.0)
+
+Alleen Studio en render: sinds api 0.45.0 is er geen `.go`- of `.sql`-bestand gewijzigd. Geen
+schemawijziging, geen rebuild, geen extra stap.
+
+- **Dienstenmodule inrichten** (OMNIUM-UI, op verzoek van INRICHTEN_VIZ):
+  - MCP-tools `beslistabel_vullen` en `formulier_vullen`, gecontroleerd en met vaste id's voor
+    beslisregels en formuliervelden;
+  - kruisverbanden op een veld, beslisregel of kolom (deze regel *komt voort uit* dit wetsartikel), te
+    zien en te leggen in Eigenschappen, in de beslistabel en via de MCP. Een verband dat door het
+    samenvoegen van een branch losraakt, houdt het samenvoegen tegen (render 0.6.16);
+  - verschil met MAIN: pijlen als A → B, en per beslistabel hoeveel regels anders zijn (render 0.6.16);
+  - een beschrijving gaat mee via MCP en assistent; de keuzelijst in de beslistabel schrijft waarden
+    zoals de simulatie ze leest.
+- **Studio**: rechtsklikmenu op de kop *Mappen*; *Zoek in projectboom* stapelt niet meer op.
+- **Muzieksimulatie** (SIMSCH, M2-ELECTRONICA, CC-SPICE): paneel om de stem op te bespelen,
+  schermtoetsenbord, toon volgen; een digitale chip rekent live uit zijn toestandsdiagram, ook vastgelegd
+  in *Bewaar run*; draaien aan een potmeter geeft geen gaten meer in het geluid; Schakeling 1.38.0
+  (gedrag als toestandsdiagram, 4013, functie van een onderdeel).
+- render 0.6.16: de code van studio 0.68.0, en tekst op het canvas is weer te lezen in een SVG met thema
+  `auto` (M2-ELECTRONICA).
+
+Uitrol:
+- App: `bitemp-viz-frontend:0.68.0` en `bitemp-render-svc:0.6.16`; api blijft `bitemp-go-api:0.45.0`.
+- Fundament (api 0.45.0 via devloop 0.48.0): frontend 0.68.0 en render 0.6.16 kunnen er direct overheen;
+  geen nieuwe devloop nodig. Uitrol door FUNDAMENT.
+
 ## studio 0.67.0 / render 0.6.15 (2026-12-16; api blijft 0.45.0)
 
 Alleen Studio en render: sinds api 0.45.0 is er geen `.go`- of `.sql`-bestand gewijzigd. Geen

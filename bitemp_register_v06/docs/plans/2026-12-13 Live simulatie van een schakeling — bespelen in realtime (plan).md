@@ -191,8 +191,8 @@ staan in §8.3. Stap 2 en 3 zijn nu aan de beurt.
   schakelingen. Een schema daarbuiten rekent nauwkeurig, niet live.
 - **Een tweede waarheid.** Elk onderdeel heeft een SPICE-model en een regel in het toestandsmodel.
   Zonder de scheidsrechter in de keten (stap 7) lopen die uit elkaar.
-- **ADR-0019 is nog niet aanvaard.** Dit plan leunt erop. Als Mark het plan wil, hoort het ADR
-  eerst (of tegelijk) besloten te worden.
+- **ADR-0019 is aanvaard (Mark, 17-12).** Dit plan leunt erop; bij het schrijven was dat nog niet
+  zo.
 - **Eén transistor is beproefd** (CR-78-basdrum, §8.2) en werkt, met drie Newton-rondes.
 - **De flank van de multivibrator is niet betrouwbaar** (§8.4). Periode en niveaus kloppen met
   ngspice, maar rond elke omklap convergeert de oplosser ongeveer 1,3 ms niet. Het budget per
@@ -888,6 +888,30 @@ Het rekenen zelf past dus, ook met ruis. Vermoedelijk begint de browser bij elke
 want elke stand is een nieuwe functie; ruis raakt daarbij ook de deelstappen. De code verschilt bij de fuzz alleen in de
 getallen (282 van de 1964). CC-SPICE is gevraagd de code bij een wissel te hergebruiken. Nog niet opgelost.
 
+### 8.27 De schaal van de scoop (SIMSCH, 17-12)
+
+Branch `feat/stem-patches`, op verzoek van Mark: "de schaal kunnen veranderen zoals op een (digitale) scoop".
+`studio/activities/simulatieScoop.js` heeft de stappen (1-2-5) en het scherm van tien bij acht vakjes.
+
+- **Tijd per vakje** tot en met 20 ms tekent elk monster (de scoop uit §8.25); daarboven het gewone verloop. Met *Toon
+  volgen* staat het beeld ook dan stil, zolang er naast het beeld nog een hele periode in de 0,3 s past die de motor
+  vasthoudt. Zonder *Toon volgen* loopt het vrij. Bij Nauwkeurig begint de lijst bij 50 ms: daar is niet elk monster er.
+- **Volt per vakje** zet 0 V in het midden. Alle meters delen dezelfde schaal.
+- **AC** haalt per meter het gemiddelde eraf, alleen in beeld.
+- **auto** is het oude gedrag. De eerste tik op − of + begint bij wat er in beeld staat.
+- **Hoogte** (branch `feat/scoop-hoogte`): te verslepen aan de bovenrand, van 70 beeldpunten tot 60% van het venster.
+- Nog niet: een eigen schaal en hoogte per meter, en meetlijnen om een tijd of spanning af te lezen.
+
+### 8.28 Nog uit te zoeken: soms ruisig (Mark, 17-12)
+
+Na het testen met de warme kernen: "het klinkt nog wat ruisig soms". Na release 0.68.0 uitzoeken. Nog niet bekend is
+bij welk schema, welke noot en welke patch. Te toetsen, nog geen oorzaak aangetoond:
+- **luisteren via Remote Desktop** (Mark, 17-12): dat deed hij bij deze test. Op app, met de browser op zijn laptop,
+  "lijkt het beter". De code van het geluid is daar gelijk; dit is dus de eerste verdachte, nog niet bewezen;
+- terugvouwen van boventonen op 48 kHz (het blok van de VCO is hoekig): klinkt het schoner op 4×?
+- onderbrekingen: noemt de statusregel er?
+- de stapjes van de DAC, of de overgang tussen twee kernen bij het draaien.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?
@@ -899,3 +923,4 @@ getallen (282 van de 1964). CC-SPICE is gevraagd de code bij een wissel te herge
   **Geluid is belangrijk (Mark 13-12)**, gezien de link met MusicBrain. Stap 4 (geluid uit de
   Studio) is daarmee de volgende.
 - ADR-0019 aanvaarden, en de ongecommitte versie in de basismap laten vastleggen?
+  **Aanvaard (Mark 17-12).**

@@ -1207,6 +1207,9 @@ test("paneel: de stem heeft een paneel met namen; draaien daar is draaien aan he
   await draai("sustain", 40);
   expect((await pos("P3")).pos).toBeLessThan(0.4);
   await expect(paneel.locator('[data-control="sustain"]')).toHaveAttribute("data-stand", /^(6|7|8|9)\d%$/);
+  // Tijden in ms of s, de afsnijfrequentie in Hz.
+  await expect(paneel.locator('[data-control="attack"] [data-waarde-tekst]')).toHaveText(/^(\d+ ms|1,\d+ s)$/);
+  await expect(paneel.locator('[data-control="afsnijfrequentie"] [data-waarde-tekst]')).toHaveText("1,09 kHz");
   await paneel.locator('[data-control="lfoAan"] [data-weergave="toggle"]').click();
   expect((await pos("S1")).dicht).toBe(true);
   // Het mod wheel staat naast het klavier.
@@ -1234,4 +1237,153 @@ test("paneel: de stem heeft een paneel met namen; draaien daar is draaien aan he
   // Een schema zonder paneel heeft de keuze niet.
   await laad("fuzz");
   await expect(page.getByTestId("simulatie-beeld-paneel")).toHaveCount(0);
+});
+
+test("patches: kiezen zet alle knoppen in één keer, bewaren blijft na herladen, en een bestand gaat heen en terug", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  const begin = async () => {
+    await openStudio(page);
+    for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+    await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+    await page.evaluate(
+      ({ VOORBEELDEN, REGISTER }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "stem");
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      },
+      { VOORBEELDEN, REGISTER }
+    );
+    await naar(page, "Simulatie");
+    await page.getByTestId("simulatie-subject-schakeling").click();
+    await expect(page.getByTestId("simulatie-paneel")).toBeVisible();
+  };
+  await begin();
+  const keuze = page.getByTestId("simulatie-patch"), balk = page.getByTestId("simulatie-patches");
+  const stand = (control) => page.getByTestId("simulatie-paneel").locator(`[data-control="${control}"]`);
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+
+  // Kiezen: alle knoppen op hun stand, als één bediening op één moment. De focus is los: de letters spelen.
+  await keuze.selectOption({ label: "Pluk" });
+  await expect(stand("sustain")).toHaveAttribute("data-stand", "0%");
+  await expect(stand("afsnijfrequentie")).toHaveAttribute("data-stand", "60%");
+  await expect(balk).toHaveAttribute("data-gewijzigd", "nee");
+  const stimuli = await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().stimuli, SCHERM);
+  expect(stimuli.length).toBe(8);
+  expect(new Set(stimuli.map((x) => x.t)).size).toBe(1);
+  await page.keyboard.down("a");
+  await expect(page.getByTestId("simulatie-klavier")).toHaveAttribute("data-klinkt", "60");
+  await page.keyboard.up("a");
+  await expect(keuze.locator("option:checked")).toHaveText("Pluk");
+
+  // Draaien: gewijzigd, en terug. Een patch van de Studio is niet te overschrijven of weg te gooien.
+  await page.getByTestId("simulatie-bedien-P8").fill("0.9");
+  await expect(balk).toHaveAttribute("data-gewijzigd", "ja");
+  await expect(page.getByTestId("simulatie-patch-bewaar")).toHaveCount(0);
+  await expect(page.getByTestId("simulatie-patch-weg")).toHaveCount(0);
+  await page.getByTestId("simulatie-patch-terug").click();
+  await expect(stand("resonantie")).toHaveAttribute("data-stand", "30%");
+  await expect(balk).toHaveAttribute("data-gewijzigd", "nee");
+
+  // Bewaar als: een eigen patch, die er na herladen nog is.
+  await page.getByTestId("simulatie-bedien-P8").fill("0.9");
+  await page.getByTestId("simulatie-patch-bewaar-als").click();
+  const dialoog = page.getByRole("dialog");
+  await dialoog.getByRole("textbox").fill("Mijn pluk");
+  await dialoog.getByRole("button", { name: "Bewaren" }).click();
+  await expect(keuze.locator("option:checked")).toHaveText("Mijn pluk");
+  await page.getByTestId("simulatie-bedien-P8").fill("0.8");
+  await page.getByTestId("simulatie-patch-bewaar").click();
+  await expect(balk).toHaveAttribute("data-gewijzigd", "nee");
+
+  // Als bestand: exporteren, weggooien, en weer importeren.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("simulatie-patch-export").click()]);
+  expect(download.suggestedFilename()).toBe("Mijn pluk.patch.json");
+  const pad = await download.path();
+  const inhoud = JSON.parse(fs.readFileSync(pad, "utf8"));
+  expect(inhoud.patches[0].controlState.mod_omnium_stem.resonantie).toBe(80);
+  await page.reload();
+  await begin();
+  await keuze.selectOption({ label: "Mijn pluk" });
+  await expect(stand("resonantie")).toHaveAttribute("data-stand", "80%");
+  await page.getByTestId("simulatie-patch-weg").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Weggooien" }).click();
+  await expect(keuze.locator("option", { hasText: "Mijn pluk" })).toHaveCount(0);
+  await keuze.selectOption({ label: "Orgel" });
+  await page.getByTestId("simulatie-patch-bestand").setInputFiles({ name: "x.patch.json", mimeType: "application/json", buffer: fs.readFileSync(pad) });
+  await expect(keuze.locator("option:checked")).toHaveText("Mijn pluk");
+  await expect(stand("resonantie")).toHaveAttribute("data-stand", "80%");
+  // Een verkeerd bestand: een melding, en er verandert niets.
+  await page.getByTestId("simulatie-patch-bestand").setInputFiles({ name: "fout.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(page.getByRole("dialog")).toContainText("geen patch of project van MusicBrain");
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(keuze.locator("option:checked")).toHaveText("Mijn pluk");
+});
+
+test("scoop: tijd en volt per vakje, met AC, stilstaand of vrijlopend", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER, SCHERM }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "fuzz");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      // N10 = IN (de toon, ±1 V), N4 = de collector van Q2 (rond 4 V).
+      m[SCHERM].useSchakelingRun.setState({ diagramId: v.diagram.id, motor: "live", meters: [{ knoop: "N10", kleur: "#f97316" }, { knoop: "N4", kleur: "#06b6d4" }], invoer: { knoop: "N10", vorm: "sinus", f: 220, ampl: 1 } });
+    },
+    { VOORBEELDEN, REGISTER, SCHERM }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const golf = page.getByTestId("simulatie-golfvorm"), tekst = page.getByTestId("simulatie-golfvorm-toon"), grafiek = page.getByTestId("simulatie-schakeling-grafiek");
+  const y = async (knoop) => (await golf.locator(`[data-golf-van="${knoop}"]`).getAttribute("points")).trim().split(" ").map((p) => Number(p.split(",")[1]));
+
+  // 1 ms per vakje: elk monster, tien vakjes breed. Zonder Toon volgen vrijlopend.
+  await page.getByTestId("simulatie-scoop-tijd").selectOption({ label: "1 ms" });
+  await expect(golf).toContainText("10.0 ms");
+  await expect(tekst).toHaveText("Vrijlopend: de laatste 10 ms.");
+  await page.getByTestId("simulatie-toon-volgen").check();
+  await expect(tekst).toHaveText("220,0 Hz");
+  await page.getByTestId("simulatie-scoop-tijd-min").click();
+  await expect(golf).toContainText("5.00 ms");
+
+  // 500 mV per vakje: ±2 V hoog, dus de sinus van ±1 V vult de helft (21 van de 42 eenheden om het midden op 50).
+  await page.getByTestId("simulatie-scoop-volt").selectOption({ label: "500 mV" });
+  await expect(golf).toContainText("2.0 V");
+  await expect.poll(async () => Math.round(Math.min(...(await y("N10"))))).toBe(29);
+  expect(Math.round(Math.max(...(await y("N10"))))).toBe(71);
+  // De collector staat rond 4 V: buiten beeld, tot AC het gemiddelde eraf haalt.
+  expect(Math.max(...(await y("N4")))).toBeLessThan(50);
+  await page.getByTestId("simulatie-scoop-ac").check();
+  await expect.poll(async () => Math.max(...(await y("N4")))).toBeGreaterThan(50);
+
+  // Groter: sleep de greep omhoog. De golf krijgt de ruimte, en de hoogte blijft bewaard; dubbelklik zet hem terug.
+  const greep = page.getByTestId("simulatie-grafiek-greep");
+  const hoog = async () => Math.round((await golf.boundingBox()).height);
+  expect(await hoog()).toBe(110);
+  const g = await greep.boundingBox();
+  await page.mouse.move(g.x + 200, g.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 200, g.y - 147, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(hoog).toBe(260);
+  await expect.poll(async () => { const p = await y("N10"); return Math.max(...p) - Math.min(...p); }).toBeGreaterThan(100);
+  expect(await page.evaluate(() => localStorage.getItem("studio05-scoop-hoogte"))).toBe("260");
+  await greep.dblclick();
+  await expect.poll(hoog).toBe(110);
+
+  // 100 ms per vakje: het verloop, een seconde breed. Automatisch: weer zoals het was.
+  await page.getByTestId("simulatie-scoop-tijd").selectOption({ label: "100 ms" });
+  await expect(golf).toHaveCount(0);
+  await expect(grafiek.locator("[data-vakjes] line")).toHaveCount(18);
+  await expect(grafiek).toContainText("-2.0 V");
+  await page.getByTestId("simulatie-scoop-tijd").selectOption({ label: "auto" });
+  await expect(tekst).toHaveText("220,0 Hz, 3 perioden");
 });
