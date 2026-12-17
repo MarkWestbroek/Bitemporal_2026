@@ -332,6 +332,9 @@ als in de blob), nagespeeld, overgeslagen, meldingen: [], renderVersie}`; 422 me
   | `--diagram-muted` | «use»-lijnen, notitie-lijnen | `#64748b` | `#94a3b8` |
   | `--diagram-accent` | relaties, associatie-anker | `#7c3aed` | `#a78bfa` |
 
+  - Tekst die niet op een vorm maar op het canvas staat (naam en waarde van een onderdeel, de naam
+    onder een BPMN-data-object) heeft `var(--diagram-canvastekst, var(--diagram-text, #1e293b))`.
+    Zet je `--diagram-canvastekst` niet, dan volgt die tekst `--diagram-text`.
   - Zet de pagina niets, dan blijft het diagram licht, "als een figuur", ook op een donkere
     site. Dat is Marks voorkeur.
   - Koppelt Imprint de variabelen aan de sitetokens, dan volgt het diagram de site.
