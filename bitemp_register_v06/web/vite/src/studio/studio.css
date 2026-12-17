@@ -853,3 +853,9 @@
 .studio-verband-dialoog__van { color: var(--s-fg-muted, #64748b); }
 .studio-verband-dialoog label { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
 .studio-verband-dialoog input, .studio-verband-dialoog select { font: inherit; min-width: 0; padding: 4px 6px; border: 1px solid var(--s-border, #cbd5e1); border-radius: 6px; background: var(--s-panel, #fff); color: inherit; }
+
+/* Een taal die je alleen mag bekijken (ontwerpRecht.js, 17-12). */
+.studio-alleen-lezen { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 4px 10px; font-size: 12px; border-radius: 6px; border: 1px solid var(--s-border, #cbd5e1); background: var(--s-panel, #fff); color: var(--s-fg-muted, #64748b); }
+/* Een fieldset alleen om velden uit te zetten: geen eigen uiterlijk. */
+.studio-vast { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.studio-vast:disabled :is(input, select, textarea, button) { opacity: 0.75; cursor: default; }

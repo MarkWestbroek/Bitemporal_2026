@@ -90,6 +90,7 @@ import { markRegels, markTeken, schermContext } from "../../marks/marksPaneel.js
 import { metMarksBijlage } from "../../marks/v3Bijlage.js";
 import { effectieveMarks } from "../../marks/marks.js";
 import { useKruisStore, useKoppelsoorten } from "./koppelingenActivity.jsx";
+import { magTaalWijzigen, metOntwerpRecht, ALLEEN_LEZEN_TEKST } from "../ontwerpRecht.js";
 import { deelTekst, volgVerhuisd, zoekUiteinde } from "../koppelDeel.js";
 import { elementenVan as elementenVanTaal } from "../verbandActies.js";
 import { ElementVerbanden, VeldVerbanden } from "../Verbanden.jsx";
@@ -2154,7 +2155,7 @@ export function maakDiagramActiviteit(opties) {
           label: `Importeer ${diagramTerm} uit bestand…`,
           onClick: () => menuBus.emit(ev("importeer-05")),
         },
-        ...canvasMenuExtra.map((m) => ({
+        ...metOntwerpRecht(canvasMenuExtra).map((m) => ({
           label: m.label,
           onClick: () => {
             setActief(d.id);
@@ -3209,7 +3210,7 @@ export function maakDiagramActiviteit(opties) {
                   ]
                 : []),
               { sep: true },
-              ...canvasMenuExtra.map((m) => ({
+              ...metOntwerpRecht(canvasMenuExtra).map((m) => ({
                 id: m.id,
                 label: m.label,
                 onClick: () => m.run(useStore),
@@ -3571,6 +3572,8 @@ export function maakDiagramActiviteit(opties) {
           // diagram, met hun onderlinge posities. Geen tekstselectie in de pagina overschrijven.
           if (window.getSelection?.()?.toString()) return;
           if (kopieerSelectie()) e.preventDefault();
+        } else if (!magTaalWijzigen(id) && !/^(help:|canvas:zoek-in-boom)/.test(actieVoorEvent(e) || "")) {
+          return; // alleen-lezen (ontwerpRecht.js): kopiëren en zoeken wel, wijzigen niet
         } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "v" && !inBoom) {
           // Ctrl+V = dezelfde elementen; Ctrl+Shift+V = als kopie (na een vraag; Mark 06-11).
           if (plakKlembord({ alsKopie: e.shiftKey })) e.preventDefault();
@@ -3673,6 +3676,8 @@ export function maakDiagramActiviteit(opties) {
       return () => window.removeEventListener("keydown", esc);
     }, [plaatsGereedschap]);
     // Taakbalken uit de DiagramType-descriptor (§4.6): acties afgeleid.
+    // Profielen, weergaven en transformaties: alleen-lezen onder de rol ontwerper (ontwerpRecht.js).
+    const wijzigbaar = magTaalWijzigen(id);
     const taakbalken = (descriptor.taakbalken || []).map((balk) => {
       let acties = [];
       // Compact: alleen het (grotere) icoon op een chip in de elementkleur;
@@ -3793,7 +3798,7 @@ export function maakDiagramActiviteit(opties) {
                   elements={canvasModel.elements}
                   diagram={diagram}
                   viewport={viewports[diagram.id] || null}
-                  bewerkbaar
+                  bewerkbaar={wijzigbaar}
                   verbindingsType={verbindingsType}
                   selectieId={selectieId}
                   onSelectElement={(el, voorkomenId) => selecteerVoorkomen(el?.id || null, voorkomenId)}
@@ -4178,7 +4183,8 @@ export function maakDiagramActiviteit(opties) {
               </Suspense>
               {/* De inhoud van een mark-teken: bij erboven hangen, vast na een klik (18-11). */}
               <MarksPopup profielId={id} descriptorId={descriptor.id} elements={elements} diagram={diagram} />
-              {aantalNodes === 0 && (
+              {!wijzigbaar && <div className="studio-alleen-lezen" data-testid="alleen-lezen">{ALLEEN_LEZEN_TEKST}</div>}
+              {aantalNodes === 0 && wijzigbaar && (
                 <LegeCanvas
                   descriptor={descriptor}
                   diagramTerm={diagramTerm}
@@ -4188,7 +4194,7 @@ export function maakDiagramActiviteit(opties) {
                   useStore={useStore}
                 />
               )}
-              {taakbalken
+              {wijzigbaar && taakbalken
                 .filter((b) => voorkeuren[b.id]?.zichtbaar ?? true)
                 .map((b) => (
                   <Taskbar
@@ -4296,7 +4302,8 @@ export function maakDiagramActiviteit(opties) {
         </div>
         {open && (
           <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-            <Component useStore={useStore} />
+            {/* Alleen-lezen (ontwerpRecht.js): alles zichtbaar, niets in te vullen. */}
+            <fieldset className="studio-vast" disabled={!magTaalWijzigen(id)}><Component useStore={useStore} /></fieldset>
           </div>
         )}
       </div>
@@ -4456,13 +4463,14 @@ export function maakDiagramActiviteit(opties) {
             Staat als verwijzing op een diagram van {getProfieltype(alsVerwijzing.canvasProfielId)?.label || "een andere taal"}.
           </div>
         )}
+        <fieldset className="studio-vast" disabled={!magTaalWijzigen(id)}>
         <ElementInspector
           element={element}
           elementType={elementType}
           fieldTypesById={fieldTypesById}
           kandidatenVoor={kandidatenVoor}
           editorContext={editorContext}
-          bewerkbaar
+          bewerkbaar={magTaalWijzigen(id)}
           verwijderUitModelUit={alsVerwijzing ? `"${element.naam || element.id}" hoort bij ${descriptor.label || id}; op dit diagram staat alleen een verwijzing. Verwijderen uit het model doe je in een diagram van die taal of in de projectboom.` : null}
           onSelecteerElement={(eid) => setSelectieId(eid)}
           onUpdate={(patch) => {
@@ -4499,6 +4507,7 @@ export function maakDiagramActiviteit(opties) {
             }
           }}
         />
+        </fieldset>
         {/* Marks (18-11): aanwijzingen voor transformaties, los van het model. */}
         <MarksPaneel profielId={id} descriptorId={descriptor.id} element={element} />
         {!elementType?.isConnector && (
@@ -4615,7 +4624,7 @@ export function maakDiagramActiviteit(opties) {
       id: `${menuPrefix}-hoofdmenu`,
       label: menuLabel,
       items: [
-        ...hoofdmenuExtra.map((actie) => ({
+        ...metOntwerpRecht(hoofdmenuExtra).map((actie) => ({
           id: `${menuPrefix}-${actie.id}`,
           label: actie.label,
           onClick: () => actie.run(useStore),
@@ -4628,7 +4637,7 @@ export function maakDiagramActiviteit(opties) {
           onClick: () => doeDiagramHandeling(actie.id),
         })),
         ...(hoofdmenuExtra.length || diagramHandelingen().length ? [{ type: "separator" }] : []),
-        { id: `${menuPrefix}-nieuw-diagram`, label: `Nieuw ${diagramTerm}…`, onClick: () => menuBus.emit(ev("nieuw-diagram")) },
+        ...(magTaalWijzigen(id) ? [{ id: `${menuPrefix}-nieuw-diagram`, label: `Nieuw ${diagramTerm}…`, onClick: () => menuBus.emit(ev("nieuw-diagram")) }] : []),
         ...(koppeling?.herlaadUitModel
           ? [{ id: `${menuPrefix}-herlaad`, label: koppeling.herlaadLabel || "Herlaad uit UML-model…", onClick: () => menuBus.emit(ev("herlaad")) }]
           : []),

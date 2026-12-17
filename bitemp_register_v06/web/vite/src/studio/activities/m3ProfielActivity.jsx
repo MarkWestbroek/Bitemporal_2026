@@ -208,12 +208,12 @@ export default maakDiagramActiviteit({
   onderPaneel: { id: "shapesets", label: "Shape-sets (vorm per elementtype)", Component: ShapeSetPaneel },
   startActies: [{ id: "laad-alle", label: "Open het sidecar-project van de tool", run: laadProfielenVanDeTool }],
   hoofdmenuExtra: [
-    { id: "activeer", label: "Activeer profiel… (registreer/ververs)", run: activeerProfiel },
-    { id: "laad-profiel", label: "Laad een profiel als diagram…", run: bekijkBestaandProfiel },
+    { id: "activeer", ontwerp: true, label: "Activeer profiel… (registreer/ververs)", run: activeerProfiel },
+    { id: "laad-profiel", ontwerp: true, label: "Laad een profiel als diagram…", run: bekijkBestaandProfiel },
     { id: "laad-alle", label: "Open het sidecar-project van de tool", run: laadProfielenVanDeTool },
-    { id: "laad-in-tool", label: "Laad de profielen uit dit project in de tool", run: laadInDeTool },
+    { id: "laad-in-tool", ontwerp: true, label: "Laad de profielen uit dit project in de tool", run: laadInDeTool },
     { id: "sidecar", label: "Exporteer het sidecar-project (profielen en transformaties)", run: exporteerSidecarProject },
-    { id: "haal-weg", label: "Haal de profielen uit dit project", run: haalProfielenWeg },
-    { id: "start-code", label: "Start weer uit de code (profielen)", run: () => startUitDeCode(SOORT_PROFIELEN, "profielen") },
+    { id: "haal-weg", ontwerp: true, label: "Haal de profielen uit dit project", run: haalProfielenWeg },
+    { id: "start-code", ontwerp: true, label: "Start weer uit de code (profielen)", run: () => startUitDeCode(SOORT_PROFIELEN, "profielen") },
   ],
 });

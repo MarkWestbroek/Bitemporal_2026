@@ -38,6 +38,7 @@ import VerschilMetMainDialoog, { useVerschilMetMainStore } from "../takken/Versc
 import GebruiktDiagramVenster from "../gebruikt/GebruiktDiagramVenster.jsx";
 import { herkomstRegel, isBranch, projectKop } from "../takken/herkomst.js";
 import { bestaandeBranch, standaardBranchNaam, waaromGeenBranch } from "../takken/branchMaken.js";
+import { magTaalWijzigen } from "../ontwerpRecht.js";
 import { koppelStore, zonderVastleggen, rebaseStand, herschikOpVolgorde, structuurNet, STRUCTUUR_OPS, STRUCTUUR_VELDEN, isStil, genesteUndoPauze } from "../sync/operaties.js";
 import { structuurStempels, heeftStempels, zonderBewerkers } from "../sync/stempels.js";
 import StempelRegels from "../../diagramcore/inspector/StempelRegels.jsx";
@@ -1788,7 +1789,8 @@ function inGroepen(items) {
 function nieuwDiagramItems(mapId) {
   // Klassieke editors (dmn-js, bpmn.io) alleen voor een beheerder (beheerZicht.js, 16-11); daarna
   // de talen die de gebruiker aan heeft staan (profielsets.js).
-  const alle = zichtbareProfielen(getProfieltypen()).filter((p) => !p.vasteDocumenten);
+  // Een taal die je niet mag wijzigen (ontwerpRecht.js) staat er niet bij.
+  const alle = zichtbareProfielen(getProfieltypen()).filter((p) => !p.vasteDocumenten && magTaalWijzigen(p.id));
   const getoond = metProfielkeuze(alle);
   return inGroepen(getoond
     .map((p) => ({
@@ -1896,6 +1898,7 @@ async function maakElementInBoom(profiel, et, { ouderSleutel = null, containerId
 function nieuwElementItems({ filter = () => true, doe }) {
   // Alleen de talen die de gebruiker aan heeft staan, of die in dit project in gebruik zijn.
   return metProfielkeuze(getProfieltypen())
+    .filter((p) => magTaalWijzigen(p.id))
     .map((p) => ({ p, typen: maakbareTypen(p).filter((et) => filter(p, et)) }))
     .filter(({ typen }) => typen.length)
     .map(({ p, typen }) => ({

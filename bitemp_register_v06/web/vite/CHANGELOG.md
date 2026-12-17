@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Profielen, weergaven en transformaties zijn alleen-lezen voor een modelleur** (17-12, besluit Mark 16-10).
+  Wijzigen mag vanaf de rol ontwerper; een modelleur of lezer ziet alles en kan het sidecar-project openen en
+  exporteren. Ook de profiel-editor en de eigen vormen en iconen zijn dan alleen te bekijken.
 - **De grafiek van de simulatie is in hoogte te verslepen** (17-12, Mark), met de greep aan de bovenrand; dubbelklik
   zet hem terug. De hoogte blijft bewaard in de browser, en de grafiek gebruikt nu de volle breedte.
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als

@@ -88,8 +88,8 @@ export default maakDiagramActiviteit({
   previewTekst: "Transformatie — een regelset als model: regels in volgorde, tussen een bron en een doel (taal of formaat).",
   devHookNaam: "__transformatie05Store",
   hoofdmenuExtra: [
-    { id: "laad-ingebouwd", label: "Laad de ingebouwde regelsets", run: laadIngebouwd },
-    { id: "meld-aan", label: "Meld de transformaties van dit diagram aan", run: meldAan },
+    { id: "laad-ingebouwd", ontwerp: true, label: "Laad de ingebouwde regelsets", run: laadIngebouwd },
+    { id: "meld-aan", ontwerp: true, label: "Meld de transformaties van dit diagram aan", run: meldAan },
   ],
-  startActies: [{ id: "laad-ingebouwd", label: "Laad de ingebouwde regelsets", run: laadIngebouwd }],
+  startActies: [{ id: "laad-ingebouwd", ontwerp: true, label: "Laad de ingebouwde regelsets", run: laadIngebouwd }],
 });

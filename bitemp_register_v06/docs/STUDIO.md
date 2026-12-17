@@ -1417,6 +1417,19 @@ UML-activiteit (zelfde IDE), zoals gewenst.
 > Elke map krijgt daarbij een eigen stand; de standaard per diepte geldt alleen voor mappen die
 > nog nooit open of dicht zijn gezet.
 >
+> **Profielen alleen-lezen onder de rol ontwerper (2026-12-17; besluit Mark 16-10: "Profielen read-only
+> voor modelleur is beter. Hij mag ze wel zien.").** Wijzigen mag vanaf **ontwerper**, of als de login uit
+> staat. Een modelleur of lezer ziet de talen *Profiel (M3)*, *Weergave* en *Transformatie* alleen-lezen,
+> net als de *Profiel-editor*, het *Profiel-ontwerp* en de eigen vormen en iconen in de
+> Studio-instellingen. Openen, bekijken, kopiëren en exporteren blijft (ook het sidecar-project).
+> `studio/ontwerpRecht.js` kent de regel; de schermen vragen `magTaalWijzigen(taal)`, en een actie met
+> `ontwerp: true` (activeren, laden in de tool, ermee starten) staat er dan niet. Daaronder zit een
+> grendel op de modelstores (`zetActieWacht` in `sync/operaties.js`): een eigen actie in zo'n taal doet
+> niets en meldt waarom, ook vanuit de boom of de assistent. Een project laden en het werk van anderen
+> vallen er niet onder. **Grens:** dit is de Studio. De server toetst alleen schrijfrecht op het project,
+> niet de taal; via de API of de MCP kan een modelleur in een eigen project dus nog wel een profiel
+> wijzigen. De MAIN van het centrale profielenproject is op de server al van de beheerder.
+>
 > **Rechtsklik op de kop "Mappen" (2026-12-17, Mark).** Daar kwam het menu van de browser; nu een
 > eigen menu met wat voor het hele project zin heeft: *Nieuwe map*, *Nieuw diagram (in de root)*,
 > *Plak diagram* (als er een gekopieerd is), *Alles openen* en *Alles sluiten* (alle mappen,
