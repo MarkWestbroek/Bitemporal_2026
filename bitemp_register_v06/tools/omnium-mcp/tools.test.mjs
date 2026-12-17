@@ -633,3 +633,32 @@ test("modeltalen noemt wat er in een eigenschap mag", async () => {
   assert.match((await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text, /taakSoort \(user\|service\|send\|receive\|manual\|script\|businessRule\)/);
   assert.match((await voerUit({}, "modeltalen", { taal: "dmnDrd05" })).content[0].text, /gegeven \(<element-id>\.<veldnaam>\)/);
 });
+
+test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt niet gezet, een onbekende beslissing gemeld (17-12)", async () => {
+  const proces = (conditie, beslissing) => ({
+    elementen: [
+      { sleutel: "t", type: "taak", naam: "Beoordelen", diagram: "bd", eigenschappen: { taakSoort: "businessRule", beslissing, resultaat: "besluit" } },
+      { sleutel: "g", type: "exclusief", naam: "Verstrekken?", diagram: "bd" },
+      { sleutel: "e", type: "eind-event", naam: "Verstrekt", diagram: "bd" },
+    ],
+    connectoren: [{ type: "sequence-flow", bron: "t", doel: "g" }, { type: "sequence-flow", bron: "g", doel: "e", eigenschappen: { conditie } }],
+  });
+  const flowVan = (api) => Object.values(Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet))).find((e) => e.elementType === "sequence-flow" && /verstrekt/.test(e.target));
+  const roep = async (api, plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+
+  const fout = nepDienstApi();
+  const t = await roep(fout, proces('besluit == "ja"', "dmnDrd05-onbekend"));
+  assert.match(t, /Let op:\n- Beoordelen: beslissing "dmnDrd05-onbekend" is geen beslissing in dit project \(wel: duur "Duur bepalen"\)/);
+  assert.match(t, /NIET GEDAAN[\s\S]*conditie `besluit == "ja"` niet gezet/);
+  assert.equal(flowVan(fout).data.conditie, undefined);
+
+  const goed = nepDienstApi();
+  const g = await roep(goed, proces('besluit.uitkomst == "ja"', "Duur bepalen"));
+  assert.ok(!/Let op|NIET GEDAAN/.test(g), g);
+  assert.equal(flowVan(goed).data.conditie, 'besluit.uitkomst == "ja"');
+});
+
+test("modeltalen legt uit hoe een proces de uitkomst van een beslistabel gebruikt", async () => {
+  const t = (await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text;
+  assert.match(t, /Aanwijzingen:[\s\S]*variabele\.kolom/);
+});

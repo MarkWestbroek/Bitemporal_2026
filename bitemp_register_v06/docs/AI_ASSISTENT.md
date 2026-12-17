@@ -347,8 +347,20 @@ waar het model een verwijzing naar een veld verwacht. Het plan nam elke waarde a
   aanwijst (een diagram, het andere uiteinde van een relatie), volgt die vanzelf. Anders, zoals bij
   weghalen, wordt niet gegokt: schrijf `<taal>::<id>`. Nieuwe ids zijn uniek over alle talen van het project.
 
-**Grens:** `beslissing` op een BPMN-taak is gewone tekst (de decision-id van het dmn-artefact) en wordt
-hier niet gecontroleerd; dat doet de export.
+**Beslistabellen in een proces (17-12, tweede proefrun).** `studio/assistent/procesControle.js` kijkt een
+BPMN-proces na het plan na. De regels staan in `diagramprofielen/bpmn/beslissingInProces.js`; de export
+gebruikt dezelfde.
+- **Condities.** De uitkomst van een beslistabel is een rij met kolommen. `besluit == "verstrekken"` is dus
+  nooit waar; goed is `besluit.besluit == "verstrekken"`. Een foute conditie uit het plan wordt niet gezet en
+  staat onder *NIET GEDAAN*, met de kolommen en zo mogelijk de goede schrijfwijze. Een conditie die er al stond
+  blijft staan; raakt het plan haar taak, dan staat ze onder *Let op*.
+- **Beslissing.** Het id of de naam van een beslissing in het project is goed. Vindt het plan niets, dan komt er
+  een waarschuwing onder *Let op*. Weigeren kan niet: het kan de identifier van een dmn-artefact zijn, en de
+  e-dienst ziet de assistent niet.
+- `modeltalen` legt beide uit, onder *Aanwijzingen* van BPMN.
+
+**Grens:** een bestaande relatie is met een plan niet te wijzigen, dus een foute conditie die er al staat
+verbeter je door de sequence flow weg te halen en opnieuw te maken.
 
 ## Nog niet
 

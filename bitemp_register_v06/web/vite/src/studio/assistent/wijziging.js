@@ -20,6 +20,7 @@ import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../dia
 import { vindDeel, linkIdVan, delenVan } from "../koppelDeel.js";
 import { metVeldUuid } from "../veldUuid.js";
 import { zoekVerwijzing } from "./eigenschapWaarde.js";
+import { controleerProces } from "./procesControle.js";
 import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
@@ -880,6 +881,29 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     }
   }
 
+  // ── 8. Processen: wijst een taak een beslissing aan, en gebruiken de condities haar uitkomst goed?
+  // Na alles, want de taak, de conditie en de tabel kunnen in hetzelfde plan zitten. Een verkeerde
+  // conditie uit dit plan wordt niet gezet; wat er al stond blijft staan en wordt gemeld. ──
+  const letOp = [];
+  for (const pid of Object.keys(profielen)) {
+    if (taal.get(pid)?.diagramTypeId !== "bpmn-motor") continue;
+    const nieuw = (p) => { const uit = { ...huidig(p).elements, ...profielen[p]?.elements }; for (const id of wis[p] || []) delete uit[id]; return uit; };
+    const r = controleerProces({
+      oud: huidig(pid).elements || {},
+      elementen: nieuw(pid),
+      diagrammen: Object.values({ ...huidig(pid).diagrams, ...profielen[pid].diagrams }),
+      beslissingen: [...new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])].flatMap((p) => Object.values(nieuw(p)).filter((e) => e?.elementType === "decision")),
+    });
+    letOp.push(...r.letOp);
+    nietUitgevoerd.push(...r.nietGezet.map((x) => x.melding));
+    for (const { id } of r.nietGezet) {
+      const el = profielen[pid].elements[id];
+      const { conditie: _weg, ...data } = el.data || {};
+      const oud = huidig(pid).elements?.[id]?.data?.conditie;
+      profielen[pid].elements[id] = { ...el, data: oud === undefined ? data : { ...data, conditie: oud } };
+    }
+  }
+
   // ── Samenvatting ──
   const nEl = plan.elementen.length;
   const nRel = plan.connectoren.length;
@@ -919,6 +943,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     wis,
     plaatsingWis,
     nietUitgevoerd,
+    letOp,
     veldenEffect,
     verwijsEffect,
     handelingEffect,

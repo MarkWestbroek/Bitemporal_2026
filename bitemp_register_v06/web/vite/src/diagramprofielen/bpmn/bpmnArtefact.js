@@ -37,6 +37,7 @@ import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
 import { schrijfBpmn, berichtVariabele, deelnemersBuitenProces } from "../../transformatie/bpmnXmlSchrijver.js";
 import { BPMN_NAAR_GZAC } from "./bpmnGzacRegels.js";
+import { conditieFouten, zoekBeslissing } from "./beslissingInProces.js";
 
 export const SCHRIJVER_ID = "bpmn-xml-schrijver@0.1.0";
 
@@ -52,8 +53,11 @@ export const ENGINES = { gzac: BPMN_NAAR_GZAC };
  * @param {(tekst: string) => string | Promise<string>} invoer.sha256Hex
  * @param {any} [invoer.regelset]            - engine-regelset (anders volgens `engine` in de e-dienst)
  * @param {Record<string, any[]>} [invoer.beslissingen] - per decision-id de invoer van de beslistabel (uit maakDmnArtefact)
+ * @param {import("./beslissingInProces.js").Beslistabel[]} [invoer.beslistabellen] - de beslissing achter elk
+ *   dmn-artefact (beslistabellenVan): om `data.beslissing` ook op element-id of naam te vinden, en om
+ *   condities op de uitkomst te controleren
  */
-export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peiltijdstip = null, versienummer, sha256Hex, regelset, beslissingen = {} }) {
+export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peiltijdstip = null, versienummer, sha256Hex, regelset, beslissingen = {}, beslistabellen = [] }) {
   const model = modelBestand?.model || modelBestand;
   const keuzes = (edienst?.artefacten || []).find((a) => a.identifier === identifier && a.soort === "bpmn");
   if (!keuzes) throw new Error(`Geen bpmn-artefact "${identifier}" in het e-dienstmodel.`);
@@ -88,8 +92,21 @@ export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peil
     }
   }
 
+  // Beslistabellen: de engine wil de decision-id. Staat er op de taak een element-id of de naam van de
+  // beslissing, dan wordt het die van het dmn-artefact dat haar als bron heeft (17-12). Alleen voor de
+  // schrijver; het model (en zijn hash) blijft zoals het is.
+  const dmns = new Set((edienst?.artefacten || []).filter((a) => a.soort === "dmn").map((a) => a.identifier));
+  const tabellen = beslistabellen.filter((b) => dmns.has(b.identifier));
+  /** `data.beslissing` → decision-id(s) van de e-dienst; leeg = geen. */
+  const decisionIds = (ref) => (dmns.has(ref) ? [ref] : zoekBeslissing(ref, tabellen).map((b) => b.identifier));
+  const vertaald = {};
+  for (const e of Object.values(model.elements || {})) {
+    const ref = e.elementType === "taak" ? e.data?.beslissing : null;
+    const past = ref ? decisionIds(ref) : [];
+    if (past.length === 1 && past[0] !== ref) vertaald[e.id] = { ...e, data: { ...e.data, beslissing: past[0] } };
+  }
   const { xml, ids, diagnostics: schrijf } = schrijfBpmn({
-    model,
+    model: Object.keys(vertaald).length ? { ...model, elements: { ...model.elements, ...vertaald } } : model,
     diagramId: diagram.id,
     proces: { id: keuzes.identifier, naam: keuzes.naam || diagram.naam },
     targetNamespace: keuzes.targetNamespace,
@@ -123,17 +140,30 @@ export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peil
   }
 
   // Beslistabellen: een vaste decision-id die een dmn-artefact van de e-dienst is.
-  const dmns = new Set((edienst?.artefacten || []).filter((a) => a.soort === "dmn").map((a) => a.identifier));
   for (const e of elementen.filter((x) => ids.has(x.id) && x.elementType === "taak" && x.data?.beslissing)) {
-    const ref = e.data.beslissing;
+    const opgave = e.data.beslissing;
+    const past = decisionIds(opgave);
+    const ref = past.length === 1 ? past[0] : opgave;
+    if (ref !== opgave) diagnostics.push({ severity: "info", code: "BPMN-BESLISSING", message: `Taak "${e.naam}": "${opgave}" is de beslissing achter het dmn-artefact "${ref}"; dat is de decision-id`, sourceId: e.id, path: null });
     if (/[$#]\{/.test(ref)) {
       if (engine.taken?.businessRuleTask?.vasteSleutel) diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel met expressie "${ref}": ${engine.id} vraagt een vaste decision-id`, sourceId: e.id, path: null });
+    } else if (past.length > 1) {
+      diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel "${ref}" past op meer dmn-artefacten (${past.join(", ")}); vul de identifier in`, sourceId: e.id, path: null });
     } else if (!dmns.has(ref)) {
-      diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel "${ref}" is geen dmn-artefact van deze e-dienst`, sourceId: e.id, path: null });
+      diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel "${ref}" is geen dmn-artefact van deze e-dienst${dmns.size ? ` (wel: ${[...dmns].join(", ")})` : ""}; voeg een dmn-artefact toe met deze beslissing als bron, of vul de identifier van een bestaand in`, sourceId: e.id, path: null });
     } else if (!beslissingen[ref]) {
       diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel "${ref}" is niet meegegeven; zonder haar kolommen krijgt de taak geen invoer`, sourceId: e.id, path: null });
     }
     if (!e.data?.resultaat) diagnostics.push({ severity: "warning", code: "BPMN-BESLISSING", message: `Taak "${e.naam}" zet de uitkomst van "${ref}" in geen variabele`, sourceId: e.id, path: null });
+  }
+
+  // Condities op de uitkomst van een beslistabel: die is een rij met kolommen, geen losse waarde (17-12).
+  const kolommenVan = (ref) => {
+    const past = decisionIds(ref);
+    return (past.length === 1 && tabellen.find((b) => b.identifier === past[0])?.kolommen) || [];
+  };
+  for (const f of conditieFouten(elementen.filter((e) => ids.has(e.id)), kolommenVan)) {
+    diagnostics.push({ severity: "error", code: "BPMN-CONDITIE", message: `Conditie "${f.conditie}" op "${f.naam || ids.get(f.id)}" werkt niet zoals bedoeld: ${f.melding}`, sourceId: f.id, path: null });
   }
 
   const werpend = elementen.filter((e) => ids.has(e.id) && e.data?.soort === "bericht" && e.data?.bericht && (e.elementType === "eind-event" || (e.elementType === "tussen-event" && e.data?.richting === "werpt")));
