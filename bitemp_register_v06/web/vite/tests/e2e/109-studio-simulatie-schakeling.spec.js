@@ -964,12 +964,29 @@ test("digitale chip: de sequencer rekent live uit het toestandsdiagram van de 40
   await expect(chips).toContainText("CD4017: rekent uit het toestandsdiagram");
   // De klok loopt door: de worklet rekent met de chip.
   await expect.poll(async () => Number((await page.getByTestId("simulatie-schakeling-klok").textContent()).split("/")[0]), { timeout: 20_000 }).toBeGreaterThan(0.5);
+  // Bewaar run legt vast dat de chip uit het diagram rekende, en uit welk.
+  const BEWAREN = "/viz/react/src/studio/activities/simulatieSchakelingBewaren.jsx";
+  for (const pad of [BEWAREN, SCHERM]) await laadModule(page, pad);
+  const bewaard = () => page.evaluate(([b, s]) => {
+    const { erbij } = window.__e2eModules[b].runUitStore(window.__e2eModules[s].useSchakelingRun.getState(), "p1");
+    const f = erbij.bestanden.find((x) => x.naam.endsWith(".chips.json"));
+    return { delen: erbij.modeldelen.map((d) => [d.rol, d.onderwerp]), soort: f?.soort, chips: f && JSON.parse(f.tekst) };
+  }, [BEWAREN, SCHERM]);
+  const met = await bewaard();
+  expect(met.delen).toContainEqual(["onderdeeldefinitie", "gedrag-4017"]);
+  expect(met.soort).toBe("invoer");
+  expect(met.chips.uitDiagram[0]).toMatchObject({ subcircuit: "CNT4017", onderdeel: "U1", toestandsdiagram: { diagramId: "gedrag-4017" } });
+  expect(met.chips.uitDiagram[0].vertaling.js).toContain("stap(");
   // Een verwijzing naar een diagram dat er niet is: de reden staat er, en de simulatie speelt.
   await laad("bestaat-niet");
   await page.getByTestId("simulatie-schakeling-start").click();
   await expect(chips).toContainText("U1: het toestandsdiagram bestaat-niet is niet gevonden");
   await expect(chips).toContainText("Rekent uit het gedragsmodel");
   await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const zonder = await bewaard();
+  expect(zonder.delen.some(([rol]) => rol === "onderdeeldefinitie")).toBe(false);
+  expect(zonder.soort).toBe("overig");
+  expect(zonder.chips.meldingen[0].reden).toContain("niet gevonden");
 });
 
 test("schermtoetsenbord: muis en letters bespelen de stem, + en − wisselen het octaaf, een tekstveld speelt niet", async ({ page }) => {

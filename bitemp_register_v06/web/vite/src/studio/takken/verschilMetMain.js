@@ -37,6 +37,7 @@
  * Zo'n ouder-element dat zelf niet veranderde, staat in `context` (naam, map, eigen ouder), zodat
  * de keuzeboom het als ouder kan tonen.
  */
+import { regelInhoud } from "../../diagramprofielen/dmn-drd/regelInhoud.js";
 import { gelijk } from "../sync/operaties.js";
 
 /** @typedef {"nieuw"|"gewijzigd"|"weg"|"conflict"|"main"} VerschilStatus */
@@ -264,6 +265,20 @@ export function perVeldStatus(b, t, m) {
   return { status, velden: vanTak.map((d) => d.veld), veldDetails };
 }
 
+/**
+ * Wat er aan de regels van een beslistabel veranderde (17-12): op regel-id, en bij gelijke id op
+ * inhoud. null als er in geen van beide een tabel is of niets verschilt.
+ * @param {any} voor @param {any} na - de elementen (beslissingen)
+ */
+export function tabelVerschil(voor, na) {
+  const regels = (el) => new Map((Array.isArray(el?.data?.beslistabel?.rules) ? el.data.beslistabel.rules : []).map((r) => [r.id, regelInhoud(r)]));
+  const a = regels(voor), b = regels(na);
+  const uit = { nieuw: 0, gewijzigd: 0, weg: 0 };
+  for (const [id, inhoud] of b) if (!a.has(id)) uit.nieuw += 1; else if (a.get(id) !== inhoud) uit.gewijzigd += 1;
+  for (const id of a.keys()) if (!b.has(id)) uit.weg += 1;
+  return uit.nieuw || uit.gewijzigd || uit.weg ? uit : null;
+}
+
 /** Ids van de map en al zijn submappen (in een of meer standen). */
 function mapEnSubmappen(mapId, ...mappenLijst) {
   const alle = Object.assign({}, ...mappenLijst.map((m) => m || leeg));
@@ -408,7 +423,12 @@ export function verschilMetMain({ basis, tak, main, mapId = null, ouderVan = nul
         }
         return null;
       });
-      verschillen.push({ soort: "kruisverband", profielId: null, id, naam: naamVan(x) || String(x?.soort || ""), ...r, inScope });
+      const eind = (ref) => {
+        const el = ["tak", "main", "basis"].map((k) => standen[k].profielen?.[ref?.profielId]?.elements?.[ref?.elementId]).find(Boolean);
+        return `${naamVan(el) || ref?.elementId || "?"}${ref?.deel ? ` (${ref.deel.naam || ref.deel.id})` : ""}`;
+      };
+      const [van, naar] = x?.omgekeerd ? [x?.kolom, x?.rij] : [x?.rij, x?.kolom];
+      verschillen.push({ soort: "kruisverband", profielId: null, id, naam: naamVan(x) || String(x?.soort || ""), van: eind(van), naar: eind(naar), ...r, inScope });
     }
   }
 
@@ -466,6 +486,13 @@ export function verschilMetMain({ basis, tak, main, mapId = null, ouderVan = nul
     if (v.soort === "element") {
       const el = ["tak", "main", "basis"].map((k) => standen[k].profielen?.[v.profielId]?.elements?.[v.id]).find(Boolean);
       if (el?.elementType) v.elementType = String(el.elementType);
+      // Een relatie: de namen van haar uiteinden, zodat een lezer "A → B" kan tonen (17-12).
+      const naamIn = (pid, id) => naamVan(...["tak", "main", "basis"].map((k) => standen[k].profielen?.[pid]?.elements?.[id])) || String(id);
+      if (el?.source && el?.target) Object.assign(v, { van: naamIn(v.profielId, el.source), naar: naamIn(v.profielId, el.target) });
+      // Een beslistabel: hoeveel regels nieuw, gewijzigd of weg zijn (branch tegen de basis; alleen op MAIN: MAIN).
+      const st = (k) => standen[k].profielen?.[v.profielId]?.elements?.[v.id];
+      const regels = tabelVerschil(st("basis"), st(v.status === "main" ? "main" : "tak"));
+      if (regels) v.regels = regels;
     }
   }
 

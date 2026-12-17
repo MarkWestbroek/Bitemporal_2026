@@ -48,7 +48,8 @@ import { symboolVoorOnderdeel, symboolVanDefinitie, eenhedenVan, isMeerdelig } f
 import { AARDE_MAAT, VOEDING_MAAT, NET_MAAT } from "../vormen.js";
 import { simVoorKicad } from "./simVelden.js";
 import { SIM_VELDEN } from "../spice.js";
-import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekIdVanVariant, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool } from "./kicadSymbolen.js";
+import { FUNCTIE_VELD, functieTekst } from "../functie.js";
+import { bibliotheekId, bibliotheekIdVanDefinitie, bibliotheekIdVanVariant, bibliotheekSymbool, voedingSymbool, standInKicad, geplaatstSymbool, veldStand } from "./kicadSymbolen.js";
 
 const mm = (px) => px / SCHAAL;
 const bij = (a, b) => Math.abs(a - b) < 0.05;
@@ -57,6 +58,8 @@ const stil = (dmm) => Math.abs(dmm) < 0.05 / SCHAAL;
 /** Precies gelijk (KiCad verbindt alleen punten die samenvallen). */
 const gelijk = (a, b) => Math.abs(a - b) < 0.00005;
 const idVan = (n) => n?.nodeId ?? n?.elementId;
+/** De uitlijning van een veld in KiCad bij het anker van onze tekst. */
+const uitlijningVan = (anker) => (anker === "start" ? "left" : anker === "end" ? "right" : "");
 const NETSOORTEN = new Set(["net", "aarde", "voeding"]);
 
 /** De bestandsnaam van een hier getekend diagram in KiCad. */
@@ -342,13 +345,38 @@ export function exporteerKicad(staat, diagramId, opties = {}) {
       } else {
         const at = takRuw(sym, "at");
         const nieuw = ["property", new Tekst(naam), new Tekst(moet), ["at", at?.[1] ?? "0", at?.[2] ?? "0", "0"], ["effects", ["font", ["size", "1.27", "1.27"]], ["hide", "yes"]]];
-        // Bij de andere velden: vóór de pennen en de instanties.
-        const i = sym.findIndex((k) => Array.isArray(k) && (k[0] === "pin" || k[0] === "instances"));
-        sym.splice(i < 0 ? sym.length : i, 0, nieuw);
+        voegVeldToe(sym, nieuw);
         anders = true;
       }
     }
     return anders;
+  };
+
+  /** Een veld op een bestaand symbool erbij zetten, bij de andere velden: vóór de pennen en de instanties. */
+  const voegVeldToe = (sym, veld) => {
+    const i = sym.findIndex((k) => Array.isArray(k) && (k[0] === "pin" || k[0] === "instances"));
+    sym.splice(i < 0 ? sym.length : i, 0, veld);
+  };
+  /**
+   * Het veld `Functie` van een bestaand symbool (functie.js): een andere tekst, erbij op de plek
+   * waar het hier getekend staat, of weg. `op`: de plek van het onderdeel op het diagram.
+   */
+  const zetFunctie = (sym, nu, was, op) => {
+    const moet = String(nu.data?.functie ?? "").trim();
+    if (moet === String(was.data?.functie ?? "").trim()) return false;
+    const p = eigenschap(sym, FUNCTIE_VELD);
+    if (!moet) {
+      if (p) sym.splice(sym.indexOf(p), 1);
+      return !!p;
+    }
+    if (p) return (p[2] = new Tekst(moet)), true;
+    const s = nu.data?.symbool;
+    const f = functieTekst(nu, { w: s?.w || 60, h: s?.h || 30 }, s?.teksten || []);
+    const [x, y] = opBlad({ x: op.x + (f?.x || 0), y: op.y + (f?.y || 0) });
+    const { hoek, spiegel } = standUitLijst(sym);
+    const st = veldStand(hoek, spiegel, f?.staand ? "v" : "h", uitlijningVan(f?.anker));
+    voegVeldToe(sym, ["property", new Tekst(FUNCTIE_VELD), new Tekst(moet), ["at", getalRuw(x), getalRuw(y), st.veldHoek], ["effects", ["font", ["size", "1.27", "1.27"]], ...(st.uitlijning ? [["justify", st.uitlijning]] : [])]]);
+    return true;
   };
 
   // ── Onderdelen ───────────────────────────────────────────────────────
@@ -383,6 +411,7 @@ export function exporteerKicad(staat, diagramId, opties = {}) {
       const p = eigenschap(sym, "Value");
       if (p) (p[2] = new Tekst(nu.data?.waarde || "")), (gewijzigd = true);
     }
+    if (zetFunctie(sym, nu, was, b)) gewijzigd = true;
     // Het simulatiemodel: wat hier bij het onderdeel of zijn definitie gekozen is.
     const simNu = simVoorKicad(nu, elements);
     if (zetSimVelden(sym, simNu.velden)) gewijzigd = true;
@@ -570,9 +599,10 @@ export function exporteerKicad(staat, diagramId, opties = {}) {
         const [dx, dy] = beeld([p[2] * 1.27, -p[3] * 1.27]);
         nieuwVast.push([x + dx, y + dy]);
       }
-      const velden = (getekend.symbool.teksten || []).filter((tk) => tk.rol === "naam" || tk.rol === "waarde").map((tk) => {
+      const functie = functieTekst(el, { w: getekend.w, h: getekend.h }, getekend.symbool.teksten);
+      const velden = [...(getekend.symbool.teksten || []).filter((tk) => tk.rol === "naam" || tk.rol === "waarde"), ...(functie ? [functie] : [])].map((tk) => {
         const [vx, vy] = opBlad({ x: (node.position?.x || 0) + tk.x, y: (node.position?.y || 0) + tk.y });
-        return { naam: tk.rol === "naam" ? "Reference" : "Value", x: vx, y: vy, uitlijning: tk.anker === "start" ? "left" : tk.anker === "end" ? "right" : "" };
+        return { naam: tk.rol === "naam" ? "Reference" : tk.rol === "waarde" ? "Value" : FUNCTIE_VELD, x: vx, y: vy, uitlijning: uitlijningVan(tk.anker) };
       });
       const referentie = (behuizing ? behuizing.naam : el.naam) || "U?";
       const letters = /^[A-Za-z]+/.exec(referentie)?.[0] || "U";
@@ -587,7 +617,7 @@ export function exporteerKicad(staat, diagramId, opties = {}) {
       if (uitDefinitie?.stijl === "ieee" && behuizing && echt && !ieeeGeplaatst.has(behuizing.id)) ieeeGeplaatst.set(behuizing.id, { x, y, hoek, spiegel, kicadSymbool: uitDefinitie.kicadSymbool });
       const simNieuw = simVoorKicad(el, elements);
       if (simNieuw.bijlage) bijlagen.set(simNieuw.bijlage.naam, simNieuw.bijlage.tekst);
-      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, sim: simNieuw.velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
+      erbijSymbolen.push(geplaatstSymbool({ libId, x, y, hoek, spiegel, uuid: vasteUuid(`sym:${el.id}`), referentie, waarde: el.data?.waarde || "", velden, ...(functie ? { functie: functie.tekst } : {}), sim: simNieuw.velden, pennen: pootjes.map((p) => String(p.data?.nummer)), omniumId: el.id, ...(eenheid ? { eenheid } : {}), ...(deMorgan ? { stijl: 2, oudFormaat } : {}), ...(behuizing ? { omniumBehuizing: behuizing.id } : {}), project, pad, pinUuid: (nr) => vasteUuid(`pin:${el.id}:${nr}`) }));
     } else if (el.elementType === "aarde" || el.elementType === "voeding") {
       const [x, y] = opBlad(middenVan(d, elements, node)).map(rond);
       nieuwVast.push([x, y]);

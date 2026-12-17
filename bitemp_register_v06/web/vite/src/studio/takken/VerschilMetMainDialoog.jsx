@@ -396,7 +396,7 @@ export default function VerschilMetMainDialoog() {
                     {vanMain.map((v) => (
                       <tr key={v.sleutel} style={{ borderTop: "1px solid var(--s-border, #e2e8f0)" }} data-verschil-id={v.id}>
                         <td style={{ padding: "4px 6px", width: 80, opacity: 0.7 }}>{SOORT_LABEL[v.soort] || v.soort}</td>
-                        <td style={{ padding: "4px 6px" }}><strong>{v.naam || v.id}</strong></td>
+                        <td style={{ padding: "4px 6px" }}><strong>{v.naam || (v.van && v.naar ? `${v.van} → ${v.naar}` : v.id)}</strong></td>
                         <td style={{ padding: "4px 6px", opacity: 0.7 }}>{profielNaam(v.profielId)}</td>
                         <td style={{ padding: "4px 6px", opacity: 0.8 }}>{(v.velden || []).join(", ")}</td>
                       </tr>

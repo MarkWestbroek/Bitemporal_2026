@@ -18,6 +18,7 @@
  *
  * Schaal: 1,27 mm (het raster van KiCad) = 10 px.
  */
+import { FUNCTIE_VELD } from "../functie.js";
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
 import { simUitVelden } from "../spice.js";
 import { SCHAKELING_ID } from "../descriptor.js";
@@ -248,8 +249,8 @@ export function tekenSymbool(sym) {
   }
   if (open.length) paden.push({ d: open.join(" "), vul: "geen" });
 
-  // Naam (referentie) en waarde op de plek die KiCad eraan gaf.
-  for (const [veldNaam, rol] of [["Reference", "naam"], ["Value", "waarde"]]) {
+  // Naam (referentie), waarde en functie op de plek die KiCad eraan gaf.
+  for (const [veldNaam, rol] of [["Reference", "naam"], ["Value", "waarde"], [FUNCTIE_VELD, "functie"]]) {
     const veld = sym.velden[veldNaam];
     if (!veld || veld.verborgen) continue;
     const p = lok([veld.x, veld.y]);
@@ -447,6 +448,8 @@ export function kicadNaarCoreModel(schema, { prefix } = {}) {
         compartimenten: [],
         data: {
           ...(sym.waarde ? { waarde: sym.waarde } : {}),
+          // Ook een leeg veld telt: daar is de functie in KiCad weggehaald (bijwerken.js).
+          ...(sym.velden[FUNCTIE_VELD] ? { functie: sym.velden[FUNCTIE_VELD].tekst } : {}),
           ...(meerEenheden ? { referentie: sym.ref, eenheid: sym.eenheid, behuizing: sym.velden.OmniumBehuizing?.tekst || `${pre}:behuizing:${sym.ref}` } : {}),
           bibliotheek: sym.libId,
           ...(veld("Footprint") ? { footprint: veld("Footprint") } : {}),

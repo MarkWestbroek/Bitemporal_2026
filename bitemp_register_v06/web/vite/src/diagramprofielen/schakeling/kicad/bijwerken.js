@@ -14,7 +14,11 @@
  */
 import { vergelijkMetStore, pasPlanToe, standaardKeuzes, overgeslagenTekst } from "../../ea/vergelijkImport.js";
 
-/** De gegevens die de lezer zet; al het andere op een element is van Omnium en blijft staan. */
+/**
+ * De gegevens die de lezer zet; al het andere op een element is van Omnium en blijft staan. De
+ * `functie` staat er niet bij: heeft het symbool in KiCad geen veld `Functie`, dan blijft wat hier
+ * is ingevuld. Heeft het dat veld wel, dan wint KiCad, ook als het leeg is.
+ */
 const VAN_KICAD = new Set(["waarde", "referentie", "eenheid", "bibliotheek", "footprint", "datasheet", "nietPlaatsen", "symbool", "randVan", "nummer", "soort", "uitwisselbaar", "nietAangesloten", "gedragDiagramId", "tekst", "sim"]);
 
 /**

@@ -18,7 +18,7 @@ import { digitaleChips } from "../../diagramprofielen/schakeling/digitaleChips.j
  * @param {string} netlijst de netlijst die de motor rekent
  * @param {{standVan: (projectId: string|null, profielId: string) => ({elements: any, diagrams: any}|null),
  *   laadVolledig: (projectId: string) => Promise<any>}} bron `standVan` uit projectContext.js
- * @returns {Promise<{chips: Record<string, any>, meldingen: {subckt: string, onderdeel: string, reden: string}[]}>}
+ * @returns {Promise<{chips: Record<string, any>, meldingen: {subckt: string, onderdeel: string, reden: string}[], bronnen: Record<string, any>}>}
  */
 export async function chipsVanRun(elements, netlijst, { standVan, laadVolledig }) {
   /** @type {Set<string>} projecten waarvan de inhoud van een diagram nog ontbreekt */
@@ -35,6 +35,6 @@ export async function chipsVanRun(elements, netlijst, { standVan, laadVolledig }
     await Promise.all([...halen].map((id) => Promise.resolve(laadVolledig(id)).catch(() => null)));
     return digitaleChips(elements, netlijst, modelVan);
   } catch (e) {
-    return { chips: {}, meldingen: [{ subckt: "", onderdeel: "Digitale chips", reden: String(/** @type {any} */ (e)?.message || e) }] };
+    return { chips: {}, bronnen: {}, meldingen: [{ subckt: "", onderdeel: "Digitale chips", reden: String(/** @type {any} */ (e)?.message || e) }] };
   }
 }

@@ -14,6 +14,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   het mod wheel staat naast het klavier.
 - **Een onderdeel heet in de simulatie naar wat het doet** (17-12): "attack (P1)" als het een *functie* heeft.
   De voorbeelden Envelop en Stem hebben die.
+- **MCP-tool `formulier_vullen`** (17-12, dienstenmodule 4b). Een agent leest en vult een formulier of
+  taakformulier als layout. Elk veld krijgt een vaste id naast de key, zodat key, label en plek kunnen
+  wijzigen zonder dat een kruisverband zijn veld kwijtraakt.
+- **Verschil met MAIN: pijlen en beslistabellen leesbaar** (17-12). Een relatie zonder naam heet naar haar
+  uiteinden (A → B) in plaats van naar haar id; voor een agent of site staat bij een beslistabel hoeveel
+  regels nieuw, gewijzigd of weg zijn.
+- **Schakeling 1.38.0: een onderdeel heeft een functie** (17-12, Mark). Vul bij P1 *functie* "attack" in en
+  het staat als label bij naam en waarde. Naar KiCad gaat het als zichtbaar veld `Functie` op het symbool,
+  en bij importeren komt het terug. De netlijst verandert er niet van.
 - **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
   GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
   letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier
@@ -35,6 +44,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Projectboom: rechtsklikmenu op de kop *Mappen*** (17-12, Mark). In plaats van het menu van de browser:
   nieuwe map, nieuw diagram in de root, plakken, alle mappen openen of sluiten, en de assistent over het
   hele project.
+- **Bewaar run legt vast welke chips uit een toestandsdiagram rekenden** (17-12, Mark). Het diagram gaat
+  mee als modeldeel en `<naam>.chips.json` zegt welke chip uit welk diagram rekende, met de vertaling en
+  de meldingen. Zo blijft een live run na te rekenen als het diagram later verandert.
 - **Voorbeeld: deler met een 4013** (16-12, Mark), onder *Digitale schakelingen*: een klok en een 4013
   die door 2 en door 4 deelt, met twee leds. De 4013 rekent in de live motor uit zijn toestandsdiagram
   in de basisbibliotheek.
@@ -53,6 +65,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **SVG van de render-service: naam en waarde zijn weer te lezen** (17-12). Tekst die op het canvas zelf
+  staat (onderdelen in een schakeling, de naam van een BPMN-data-object) was sinds 15-11 wit in het thema
+  `auto`, dus onzichtbaar op een witte pagina. De kleurcontrole kende de nieuwe tekstkleur niet.
 - **Beslistabel: een keuze uit vaste waarden staat tussen aanhalingstekens** (`"vol"`), zoals de simulatie
   en FEEL hem lezen. De keuzelijst schreef hem kaal, en dan kon de simulatie die regel niet lezen. Oude
   kale cellen worden nog herkend.

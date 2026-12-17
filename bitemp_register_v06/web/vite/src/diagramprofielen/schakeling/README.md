@@ -102,6 +102,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **Functie van een onderdeel** (1.38.0; `functie.js`, vraag Mark 17-12). De naam blijft de
+  referentie (P1); wat het onderdeel doet ("attack") staat in de eigenschap *functie* en komt als
+  label bij naam en waarde. De plek volgt uit die van naam en waarde, of uit KiCad als het symbool
+  daar een zichtbaar veld `Functie` heeft. In KiCad is het een eigen, zichtbaar veld, heen en terug.
+  Bij opnieuw importeren wint dat veld, ook als het leeg is; heeft het symbool het veld niet, dan
+  blijft wat in Omnium staat. De netlijst verandert er niet van.
 - **Gedrag als toestandsdiagram** (1.37.0; `digitaleChips.js`, plan Digitale onderdelen stap 3a,
   vorm afgestemd met SIMSCH). Een onderdeeldefinitie kan naar een toestandsdiagram (profiel
   statemachine) wijzen: eigenschap *gedrag (toestandsdiagram)*, plus *schmitt-trigger op* (bv.
@@ -249,8 +255,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   **Een ijking** (14-12, verzoek SIMSCH: de stemtabel cv → frequentie, `s.ijking`) gaat mee als
   `<naam>.ijking.json`, met `gebruikt`: soort `invoer` als de midi via de tabel stuurt, anders
   `overig`.
-  Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, onderdeeldefinities uit een
-  gebruikt project als modeldeel.
+  **Chips uit een toestandsdiagram** (17-12, verzoek SIMSCH): de netlijst bevat alleen het
+  gedragsmodel, dus bij een live run gaat het diagram waaruit een chip rekende mee als modeldeel
+  (rol `onderdeeldefinitie`; `diagramSubject` in `runModeldelen.js`: toestanden en transities met
+  hun volgorde, zonder tekening). `<naam>.chips.json` noemt per subcircuit het onderdeel, de
+  verwijzing, de vertaling die de motor rekende en de meldingen; soort `invoer`, of `overig` als er
+  alleen meldingen zijn. `diagramUitSubject` maakt er weer een leesbaar model van.
+  Nog niet: eerdere runs teruglezen en vergelijken, verwachtingen, de rest van een
+  onderdeeldefinitie uit een gebruikt project als modeldeel.
   Nog niet: bedienen terwijl de tijd loopt (nu rekent elke wijziging de hele duur opnieuw),
   stimuli in de tijd, een stroommeter, andere zichtbare onderdelen dan de led, een scenario als
   bron, en het bewaren van een run. Plan: *Simulatie van software en

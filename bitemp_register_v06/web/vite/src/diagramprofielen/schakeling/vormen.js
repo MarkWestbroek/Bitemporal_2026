@@ -20,6 +20,7 @@
  */
 import { registreerShapeType, registreerRenderer, vorm } from "../../diagramcore/types/shapeType.js";
 import "../../diagramcore/tekenaar/bibliotheek.js";
+import { functieTekst } from "./functie.js";
 
 /** De kleur van draden, stippen en netnamen (ook in descriptor.js voor de lijn). */
 export const DRAADKLEUR = "#15803d";
@@ -92,6 +93,11 @@ const STANDAARD = {
   onderdeel: { vlak: "M 6 2 H 54 V 28 H 6 Z", d: "" },
 };
 const STANDAARD_MAAT = { w: 60, h: 30 };
+/** Naam boven en waarde onder een onderdeel zonder eigen tekening. */
+const standaardTeksten = ({ w, h }) => [{ x: w / 2, y: -8, anker: "middle", grootte: 10, rol: "naam" }, { x: w / 2, y: h + 8, anker: "middle", grootte: 9, rol: "waarde" }];
+/** Wat er bij een tekst van het symbool staat. Het label van de functie komt uit functieTekst. */
+const inhoudVan = (t, element) => (t.rol === "naam" ? element?.naam : t.rol === "waarde" ? element?.data?.waarde : t.rol === "functie" ? null : t.tekst);
+const tekenFunctie = (f, thema) => f && tekst(f.tekst, f.x, f.y, { anker: f.anker, grootte: f.grootte, staand: !!f.staand, kleur: thema.gedempt });
 
 const onderdeel = {
   maat: ({ element }) => {
@@ -110,7 +116,8 @@ const onderdeel = {
         {},
         vorm("g", { transform: `scale(${n1(w / STANDAARD_MAAT.w)} ${n1(h / STANDAARD_MAAT.h)})` }, st.vlak ? vorm("path", { d: st.vlak, fill: thema.vulling, ...lijn }) : null, st.d ? vorm("path", { d: st.d, fill: "none", ...lijn }) : null),
         tekst(element?.naam, w / 2, -8, { anker: "middle", grootte: 10, kleur: thema.inkt, vet: true }),
-        tekst(element?.data?.waarde, w / 2, h + 8, { anker: "middle", grootte: 9, kleur: thema.gedempt })
+        tekst(element?.data?.waarde, w / 2, h + 8, { anker: "middle", grootte: 9, kleur: thema.gedempt }),
+        tekenFunctie(functieTekst(element, ctx.maat, standaardTeksten(ctx.maat)), thema)
       );
     }
     const kinderen = [];
@@ -119,17 +126,19 @@ const onderdeel = {
       kinderen.push(vorm("path", { d: p.d, fill, ...lijn }));
     }
     for (const t of s.teksten || []) {
-      const inhoud = t.rol === "naam" ? element.naam : t.rol === "waarde" ? element.data?.waarde : t.tekst;
+      const inhoud = inhoudVan(t, element);
       const kleur = t.rol === "nummer" ? thema.gedempt : thema.inkt;
       kinderen.push(tekst(inhoud, t.x, t.y, { anker: t.anker || "start", grootte: t.grootte || 9, staand: !!t.staand, kleur, vet: t.rol === "naam" }));
     }
+    kinderen.push(tekenFunctie(functieTekst(element, { w: s.w, h: s.h }, s.teksten), thema));
     return vorm("g", {}, ...kinderen);
   },
   inhoudsvak(ctx) {
     const { element, maat } = ctx;
     const s = element?.data?.symbool;
-    if (!s?.w) return vakMetTeksten(maat, [{ t: element?.naam, x: maat.w / 2, y: -8, anker: "middle" }, { t: element?.data?.waarde, x: maat.w / 2, y: maat.h + 8, anker: "middle", grootte: 9 }]);
-    return vakMetTeksten(maat, (s.teksten || []).map((t) => ({ ...t, t: t.rol === "naam" ? element.naam : t.rol === "waarde" ? element.data?.waarde : t.tekst })));
+    const teksten = s?.w ? s.teksten || [] : standaardTeksten(maat);
+    const functie = functieTekst(element, maat, teksten);
+    return vakMetTeksten(maat, [...teksten.map((t) => ({ ...t, t: inhoudVan(t, element) })), ...(functie ? [{ ...functie, t: functie.tekst }] : [])]);
   },
 };
 registreerRenderer("sch-onderdeel", onderdeel);

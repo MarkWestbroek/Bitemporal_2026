@@ -199,8 +199,11 @@ bestanden bij een run"):
 - **Getoetst** met unit-tests en een e2e-test tegen een nagebootst register (de aanvragen en
   hun inhoud). **Niet** tegen een echte API: de hash-route en `gebruiker_id` staan nog op een
   branch van BACKEND.
+- **Digitale chips** (17-12): rekende een chip live uit zijn toestandsdiagram, dan is dat diagram een
+  modeldeel (rol `onderdeeldefinitie`, herkomst het gebruikte project) en staat in
+  `<naam>.chips.json` wat de motor ervan maakte. Het V3-model is niet veranderd.
 - **Nog niet:** eerdere runs teruglezen en vergelijken (§4), verwachtingen, stappen bij een
-  gebeurtenis, onderdeeldefinities uit een gebruikt project als modeldeel, een run vastzetten.
+  gebeurtenis, de rest van onderdeeldefinities uit een gebruikt project als modeldeel, een run vastzetten.
 
 ### 2.3 Stap
 

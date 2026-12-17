@@ -112,6 +112,8 @@ export const POOTJE_SOORTEN = ["passief", "ingang", "uitgang", "tweerichting", "
 
 const ONDERDEEL_EIGENSCHAPPEN = [
   { key: "waarde", label: "waarde", datatype: "string" },
+  // Wat het onderdeel hier doet ("attack"), als label bij naam en waarde (1.38.0, functie.js).
+  { key: "functie", label: "functie", datatype: "string" },
   { key: "referentie", label: "referentie", datatype: "string" },
   { key: "bibliotheek", label: "symbool", datatype: "string" },
   { key: "footprint", label: "footprint", datatype: "string" },
@@ -640,6 +642,8 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.38.0 (17-12, vraag Mark via SIMSCH): een onderdeel heeft een functie ("attack" bij P1), als
+  // label bij naam en waarde, en als veld `Functie` heen en terug naar KiCad (functie.js).
   // 1.37.0 (16-12, opdracht Mark via SIMULATIE): gedrag van een chip als toestandsdiagram
   // (eigenschappen toestandsdiagram en schmitt op de definitie, digitaleChips.js) en de 4013.
   // 1.36.2 (14-12, bevinding SIMSCH): een PNP zonder bibliotheek (BC557) werd een NPN; `isPnp` kijkt
@@ -709,7 +713,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.37.0",
+  versie: "1.38.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,
@@ -726,7 +730,7 @@ export const schakelingDiagramType = {
       "Alles wat elektrisch verbonden is hangt aan hetzelfde net; een net met drie pootjes is één net met drie aansluitingen.",
       "Een subschakeling is een onderdeel met een eigen diagram als binnenkant (eigenschap binnenkant); zijn pootjes staan ook op dat diagram en hangen daar met een tweede aansluiting aan het net binnen.",
       "Aarde en voeding zijn netten van het type aarde en voeding; gebruik er één per naam (GND, +5V) voor de hele schakeling.",
-      "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde.",
+      "Naam van een onderdeel is zijn referentie (R1, C2, U1); de waarde (10k, 100n, TL072) staat in de eigenschap waarde. Wat het onderdeel hier doet (attack, volume) staat in de eigenschap functie; die wordt naast naam en waarde getekend.",
     ],
   },
   style: "uml-klassiek",
