@@ -561,3 +561,104 @@ test("project_vergelijken noemt een pijl naar zijn uiteinden en telt de regels v
   assert.match(t, /Tarief \(< 18 → 5\) komt voort uit Awb 4:13/);
   assert.match(t, /: oud \[x, oud\]/); // een api van vóór 17-12 geeft geen uiteinden
 });
+
+// ── Na de eerste proefrun van de dienstenagent (17-12) ──
+
+/** Project met een canoniek model, een formulier, een beslisdiagram en een proces; alleen de adressen die een agent nodig heeft. */
+function nepDienstApi() {
+  const ops = [];
+  const el = (id, elementType, naam = id, extra = {}) => ({ id, naam, elementType, compartimenten: [], data: {}, ...extra });
+  const op = (...ids) => ids.map((elementId, i) => ({ elementId, position: { x: 0, y: i * 100 } }));
+  const taal = (diagramTypeId, lijst, d, nodes) => ({ diagramTypeId, elements: Object.fromEntries(lijst.map((e) => [e.id, e])), diagrams: { [d]: { id: d, naam: d, nodes, edges: [] } } });
+  const inhoud = { formaat: "studio-project", versie: 3, project: { id: "p1", naam: "Zandbak" }, structuur: { mappen: {}, plaatsing: {} }, kruisverbanden: [], profielen: {
+    diagram05: taal("canoniek-uml", [
+      el("ent", "entiteit", "Aanvraag"),
+      el("ge", "gegevenselement", "AanvraagVerzoek", { compartimenten: [{ compartmentType: "velden", velden: [{ naam: "soort", fieldType: "attribuut", data: { typeLabel: "string" } }] }] }),
+      el("comp", "compositie", "", { source: "ent", target: "ge", data: { rolnaam: "verzoek" } }),
+    ], "cm", op("ent", "ge")),
+    formulierdiagram: taal("formulier", [el("f", "formulier", "Aanvragen")], "fd", op("f")),
+    dmnDrd05: taal("dmn-drd", [el("i", "inputData", "soort"), el("duur", "decision", "Duur bepalen")], "dd", op("i", "duur")),
+    bpmnMotor05: taal("bpmn", [el("duur", "taak", "Duur bepalen")], "bd", op("duur")),
+  } };
+  return {
+    ops,
+    basis: "http://test",
+    async get(pad) {
+      if (pad === "/api/studio/projecten") return [{ id: "p1", naam: "Zandbak", recht: "schrijven" }];
+      if (pad === "/api/studio/projecten/p1") return structuredClone({ id: "p1", naam: "Zandbak", tot_volgnummer: 0, recht: "schrijven", inhoud });
+      const v = /^\/api\/studio\/projecten\/p1\/ops\?vanaf=(\d+)/.exec(pad);
+      if (!v) throw new Error(`onverwacht ${pad}`);
+      return { ops: ops.filter((o) => o.volgnummer > Number(v[1])), laatste: ops.length, meer: false };
+    },
+    async post(pad, body) {
+      if (pad !== "/api/studio/projecten/p1/ops") throw new Error(`onverwacht ${pad}`);
+      for (const o of body.ops) ops.push({ ...o, volgnummer: ops.length + 1 });
+      return {};
+    },
+  };
+}
+
+test("formulier_vullen met een canoniek model in het project: werkt in gewone Node en controleert het veldpad", async () => {
+  const api = nepDienstApi();
+  const roep = async (veld, toepassen) => (await voerUit(api, "formulier_vullen", { project: "Zandbak", formulier: "Aanvragen", toepassen, layout: { elementen: [{ type: "stap", label: "Soort", elementen: [{ type: "veld", veld, label: "Welke soort?" }] }] } })).content[0].text;
+  // Het middelste deel is het meervoud (of de naam) van het gegevenselement, niet de rolnaam; de melding noemt het goede pad.
+  assert.match(await roep("Aanvraag.verzoek.soort", false), /Onbekend veldpad: Aanvraag\.verzoek\.soort\. Wel in het model: Aanvraag\.aanvraagverzoek\.soort\n/);
+  assert.match(await roep("Aanvraag.verzoek.bestaatNiet", false), /Let op:[\s\S]*bestaatNiet\. Wel in het model: Aanvraag\.aanvraagverzoek\.soort/);
+  const goed = await roep("Aanvraag.aanvraagverzoek.soort", true);
+  assert.match(goed, /^Toegepast[\s\S]*Velden: 1 nieuw/);
+  assert.ok(!goed.includes("Onbekend veldpad"), goed);
+});
+
+test("model_wijzigen: verwijzing naar een veld, keuzelijst, ja/nee en een id dat in twee talen voorkomt", async () => {
+  const api = nepDienstApi();
+  const roep = async (plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+  const t = await roep({ elementen: [
+    { bestaand: "i", eigenschappen: { gegeven: "ge.soort" } },
+    { bestaand: "bpmnMotor05::duur", eigenschappen: { taakSoort: "bedrijfsregel" } },
+    { bestaand: "ent", eigenschappen: { materieel: "false" } },
+  ] });
+  assert.match(t, /~ soort: gegeven wijst naar AanvraagVerzoek\.soort/);
+  assert.match(t, /Weggelaten:[\s\S]*taakSoort niet gezet: "bedrijfsregel" bestaat niet; kies uit user .*businessRule/);
+  const gezet = Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet));
+  assert.deepEqual([gezet.i.data.gegeven.profielId, gezet.i.data.gegeven.elementId, gezet.i.data.gegeven.veldNaam], ["diagram05", "ge", "soort"]);
+  assert.equal(gezet.i.data.gegeven.uuid, gezet.ge.compartimenten[0].velden[0].data.uuid);
+  assert.equal(gezet.ent.data.materieel, false);
+  const voor = api.ops.length;
+  assert.match(await roep({ verwijderen: ["duur"] }), /duur bestaat in meer talen; schrijf /);
+  assert.equal(api.ops.length, voor, "er is niets weggehaald");
+  assert.match(await roep({ posities: [{ diagram: "bd", element: "duur", x: 300, y: 40 }] }), /verplaatst: Duur bepalen/);
+});
+
+test("modeltalen noemt wat er in een eigenschap mag", async () => {
+  assert.match((await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text, /taakSoort \(user\|service\|send\|receive\|manual\|script\|businessRule\)/);
+  assert.match((await voerUit({}, "modeltalen", { taal: "dmnDrd05" })).content[0].text, /gegeven \(<element-id>\.<veldnaam>\)/);
+});
+
+test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt niet gezet, een onbekende beslissing gemeld (17-12)", async () => {
+  const proces = (conditie, beslissing) => ({
+    elementen: [
+      { sleutel: "t", type: "taak", naam: "Beoordelen", diagram: "bd", eigenschappen: { taakSoort: "businessRule", beslissing, resultaat: "besluit" } },
+      { sleutel: "g", type: "exclusief", naam: "Verstrekken?", diagram: "bd" },
+      { sleutel: "e", type: "eind-event", naam: "Verstrekt", diagram: "bd" },
+    ],
+    connectoren: [{ type: "sequence-flow", bron: "t", doel: "g" }, { type: "sequence-flow", bron: "g", doel: "e", eigenschappen: { conditie } }],
+  });
+  const flowVan = (api) => Object.values(Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet))).find((e) => e.elementType === "sequence-flow" && /verstrekt/.test(e.target));
+  const roep = async (api, plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+
+  const fout = nepDienstApi();
+  const t = await roep(fout, proces('besluit == "ja"', "dmnDrd05-onbekend"));
+  assert.match(t, /Let op:\n- Beoordelen: beslissing "dmnDrd05-onbekend" is geen beslissing in dit project \(wel: duur "Duur bepalen"\)/);
+  assert.match(t, /NIET GEDAAN[\s\S]*conditie `besluit == "ja"` niet gezet/);
+  assert.equal(flowVan(fout).data.conditie, undefined);
+
+  const goed = nepDienstApi();
+  const g = await roep(goed, proces('besluit.uitkomst == "ja"', "Duur bepalen"));
+  assert.ok(!/Let op|NIET GEDAAN/.test(g), g);
+  assert.equal(flowVan(goed).data.conditie, 'besluit.uitkomst == "ja"');
+});
+
+test("modeltalen legt uit hoe een proces de uitkomst van een beslistabel gebruikt", async () => {
+  const t = (await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text;
+  assert.match(t, /Aanwijzingen:[\s\S]*variabele\.kolom/);
+});

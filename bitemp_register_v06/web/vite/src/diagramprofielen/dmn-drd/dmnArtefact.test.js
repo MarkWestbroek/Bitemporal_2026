@@ -188,3 +188,29 @@ test("keten: een vereiste beslissing zonder tabel is een fout", async () => {
   const { diagnostics } = await maakDmnArtefact({ modelBestand: m, edienst, identifier: "bepaal-tarief", objecttype: { traceregels: [] }, sha256Hex });
   assert.ok(diagnostics.some((d) => d.code === "DMN-KETEN" && d.severity === "error"));
 });
+
+// Namen (17-12): een kolom uit het DRD heet naar het invoergegeven; de engine krijgt een geldige variabelenaam.
+test("namen: een kolom met spaties krijgt een geldige variabelenaam, gelijk in tabel en invoer; het label blijft", async () => {
+  const edienst = { artefacten: [{ soort: "dmn", identifier: "bepaal-tarief", formaat: "dmn-xml", bron: { beslissing: "Top" } }] };
+  const ot = { traceregels: [{ bronGE: "envelop:naam", doelPad: "x" }, { bronGE: "envelop:inkomen", doelPad: "x" }] };
+  const m = ketenModel();
+  Object.assign(m.elements.c, { naam: "Inkomen per jaar" });
+  Object.assign(m.elements.a, { naam: "inkomenPerJaar" }); // komt op dezelfde naam uit, maar is een ander gegeven
+  m.elements.onder.data.beslistabel.outputs[0].naam = "Soort klant";
+  const { artefact, invoer } = await maakDmnArtefact({ modelBestand: m, edienst, identifier: "bepaal-tarief", objecttype: ot, sha256Hex });
+  assert.deepEqual(invoer.map((x) => [x.naam, x.variabele]).sort(), [["inkomenPerJaar", "naam"], ["inkomenPerJaar2", "inkomen"]]);
+  const doc = new DOMParser().parseFromString(artefact.artefactInhoud.payload, "text/xml");
+  const inputs = [...doc.getElementsByTagName("dmn:input")].map((i) => [i.getAttribute("label"), i.getElementsByTagName("dmn:text")[0].textContent]);
+  assert.deepEqual(inputs, [["Onderliggend", "soortKlant"], ["Inkomen per jaar", "inkomenPerJaar2"], ["inkomenPerJaar", "inkomenPerJaar"]]);
+  assert.deepEqual([...doc.getElementsByTagName("dmn:output")].map((o) => o.getAttribute("name")), ["tarief", "soortKlant"]);
+});
+
+test("namen: hetzelfde gegeven in twee beslissingen van de keten is één variabele", async () => {
+  const edienst = { artefacten: [{ soort: "dmn", identifier: "bepaal-tarief", formaat: "dmn-xml", bron: { beslissing: "Top" } }] };
+  const m = ketenModel();
+  m.elements.top.data.beslistabel.inputs[1] = { id: "in_a2", bron: { soort: "invoer", elementId: "a" }, naam: "x", fieldRef: { veldpad: "envelop:naam", veldnaam: "naam" } };
+  m.elements.p4.source = "a";
+  m.elements.a.naam = "De naam";
+  const { invoer } = await maakDmnArtefact({ modelBestand: m, edienst, identifier: "bepaal-tarief", objecttype: { traceregels: [{ bronGE: "envelop:naam", doelPad: "x" }] }, sha256Hex });
+  assert.deepEqual(invoer.map((x) => x.naam), ["deNaam"]);
+});

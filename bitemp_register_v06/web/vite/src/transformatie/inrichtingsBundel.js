@@ -20,7 +20,7 @@ import { maakFormulierArtefact } from "../diagramprofielen/canoniek-uml/formulie
 import { maakZaaktypeArtefact } from "../diagramprofielen/canoniek-uml/zaaktypeArtefact.js";
 import { maakDossierArtefact, DOSSIER_SOORTEN } from "../diagramprofielen/canoniek-uml/dossierArtefact.js";
 import { maakBpmnArtefact } from "../diagramprofielen/bpmn/bpmnArtefact.js";
-import { maakDmnArtefact } from "../diagramprofielen/dmn-drd/dmnArtefact.js";
+import { maakDmnArtefact, beslistabellenVan } from "../diagramprofielen/dmn-drd/dmnArtefact.js";
 import { maakProcesLinkArtefact, SOORT as PROCESKOPPELING } from "../diagramprofielen/bpmn/procesLinkArtefact.js";
 import { bronnenVan, uuidIndex, studioIdIndex, zetBronElementIds } from "./bronArtefacten.js";
 import { maakNeutraalFormulierArtefact, SOORT_NEUTRAAL } from "./neutraalFormulier.js";
@@ -212,7 +212,7 @@ export async function maakInrichtingsBundel({
                 : soort === "dmn"
                   ? await maakDmnArtefact({ ...invoer, modelBestand: bpmnModelVoor(keuzes, bpmnModellen), v3Model: modelBestand, identifier, objecttype })
                   : soort === "bpmn"
-                    ? await maakBpmnArtefact({ ...invoer, modelBestand: bpmnModelVoor(keuzes, bpmnModellen), identifier, beslissingen })
+                    ? await maakBpmnArtefact({ ...invoer, modelBestand: bpmnModelVoor(keuzes, bpmnModellen), identifier, beslissingen, beslistabellen: beslistabellenVan(edienst, bpmnModellen) })
                     : soort === PROCESKOPPELING
                       ? await maakProcesLinkArtefact({ ...invoer, modelBestand: bpmnModelVoor(procesVan(keuzes, edienst), bpmnModellen), identifier, beslissingen })
                       : null;

@@ -247,15 +247,15 @@ export default maakDiagramActiviteit({
     herlaadLabel: "Laad alle geregistreerde profielen…",
   },
   hoofdmenuExtra: [
-    { id: "activeer", label: "Activeer profiel… (registreer/ververs)", run: activeerProfiel },
+    { id: "activeer", ontwerp: true, label: "Activeer profiel… (registreer/ververs)", run: activeerProfiel },
     { id: "bekijk-profiel", label: "Bekijk bestaand profiel als ontwerp…", run: bekijkBestaandProfiel },
-    { id: "bewaar-layout", label: "Bewaar layout als standaard voor dit profiel", run: bewaarLayoutAlsStandaard },
+    { id: "bewaar-layout", ontwerp: true, label: "Bewaar layout als standaard voor dit profiel", run: bewaarLayoutAlsStandaard },
     { id: "voorbeeld", label: "Laad voorbeeld-ontwerp (Ster ◆ Planeet)…", run: laadVoorbeeld },
     { id: "sidecar", label: "Exporteer het sidecar-project (profielen en transformaties)", run: exporteerSidecarProject },
   ],
   // Zelfde acties onder de rechtermuisknop op een leeg stuk canvas.
   canvasMenuExtra: [
-    { id: "activeer-ctx", label: "Activeer profiel…", run: activeerProfiel },
-    { id: "bewaar-layout-ctx", label: "Bewaar layout als standaard", run: bewaarLayoutAlsStandaard },
+    { id: "activeer-ctx", ontwerp: true, label: "Activeer profiel…", run: activeerProfiel },
+    { id: "bewaar-layout-ctx", ontwerp: true, label: "Bewaar layout als standaard", run: bewaarLayoutAlsStandaard },
   ],
 });

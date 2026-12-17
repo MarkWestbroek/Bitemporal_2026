@@ -25,7 +25,12 @@
      "uitwerking": true,
      "eigenschappen": [
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "interactiegebruik",
@@ -33,7 +38,12 @@
      "omschrijving": "Gebruikt een interactie (sequence-diagram); dubbelklik opent het.",
      "eigenschappen": [
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "beslissing",
@@ -48,7 +58,12 @@
      "vast": true,
      "eigenschappen": [
       "verticaal"
-     ]
+     ],
+     "waarden": {
+      "verticaal": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "object",
@@ -97,7 +112,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -747,7 +777,18 @@
      "vast": true,
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "of",
+         "label": "of (open)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "kader",
@@ -1438,7 +1479,26 @@
      ],
      "eigenschappen": [
       "toegang"
-     ]
+     ],
+     "waarden": {
+      "toegang": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "r",
+         "label": "lezen"
+        },
+        {
+         "waarde": "w",
+         "label": "schrijven"
+        },
+        {
+         "waarde": "rw",
+         "label": "lezen + schrijven"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "beinvloeding",
@@ -3295,7 +3355,18 @@
      "vast": true,
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "of",
+         "label": "of (open)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "kader",
@@ -4064,7 +4135,26 @@
       "toegang",
       "multipliciteitBron",
       "multipliciteitDoel"
-     ]
+     ],
+     "waarden": {
+      "toegang": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "r",
+         "label": "lezen"
+        },
+        {
+         "waarde": "w",
+         "label": "schrijven"
+        },
+        {
+         "waarde": "rw",
+         "label": "lezen + schrijven"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "beinvloeding",
@@ -5582,6 +5672,33 @@
       "bevestiging",
       "meerInformatie"
      ],
+     "waarden": {
+      "status": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "voorgesteld",
+         "label": "voorgesteld"
+        },
+        {
+         "waarde": "aanvaard",
+         "label": "aanvaard"
+        },
+        {
+         "waarde": "afgewezen",
+         "label": "afgewezen"
+        },
+        {
+         "waarde": "verouderd",
+         "label": "verouderd"
+        },
+        {
+         "waarde": "vervangen",
+         "label": "vervangen"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "betrokkenen",
@@ -5624,7 +5741,12 @@
      "eigenschappen": [
       "stereotype",
       "instantieVan"
-     ]
+     ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      }
+     }
     },
     {
      "id": "package",
@@ -5651,7 +5773,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -5876,7 +6013,57 @@
       "signaal",
       "filter",
       "eenPerZaak"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "bericht",
+         "label": "bericht ✉"
+        },
+        {
+         "waarde": "timer",
+         "label": "timer ⏱"
+        },
+        {
+         "waarde": "fout",
+         "label": "fout ⚡"
+        },
+        {
+         "waarde": "signaal",
+         "label": "signaal △"
+        },
+        {
+         "waarde": "escalatie",
+         "label": "escalatie ⤴"
+        },
+        {
+         "waarde": "compensatie",
+         "label": "compensatie ◀◀"
+        },
+        {
+         "waarde": "conditioneel",
+         "label": "conditioneel ☰"
+        },
+        {
+         "waarde": "link",
+         "label": "link ➜"
+        },
+        {
+         "waarde": "annulering",
+         "label": "annulering ✕"
+        },
+        {
+         "waarde": "terminate",
+         "label": "terminate ●"
+        }
+       ]
+      },
+      "eenPerZaak": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "taak",
@@ -5900,7 +6087,80 @@
       "actieToelichting",
       "dossierstatus",
       "zetVariabelen"
-     ]
+     ],
+     "waarden": {
+      "taakSoort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "user",
+         "label": "user (persoon)"
+        },
+        {
+         "waarde": "service",
+         "label": "service (tandwiel)"
+        },
+        {
+         "waarde": "send",
+         "label": "send (envelop dicht)"
+        },
+        {
+         "waarde": "receive",
+         "label": "receive (envelop open)"
+        },
+        {
+         "waarde": "manual",
+         "label": "manual (hand)"
+        },
+        {
+         "waarde": "script",
+         "label": "script"
+        },
+        {
+         "waarde": "businessRule",
+         "label": "business rule (tabel)"
+        }
+       ]
+      },
+      "meervoudig": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "parallel",
+         "label": "parallel"
+        },
+        {
+         "waarde": "sequentieel",
+         "label": "sequentieel"
+        }
+       ]
+      },
+      "actie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "zaakAanmaken",
+         "label": "zaak aanmaken"
+        },
+        {
+         "waarde": "rolKoppelen",
+         "label": "rol koppelen"
+        },
+        {
+         "waarde": "documentKoppelen",
+         "label": "document koppelen"
+        },
+        {
+         "waarde": "zaakstatusZetten",
+         "label": "zaakstatus zetten"
+        },
+        {
+         "waarde": "portaaltaakAanmaken",
+         "label": "portaaltaak aanmaken (klant, portaal)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "subproces",
@@ -5909,7 +6169,12 @@
      "uitwerking": true,
      "eigenschappen": [
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "boundary-event",
@@ -5922,7 +6187,57 @@
       "signaal",
       "filter",
       "onderbrekend"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "bericht",
+         "label": "bericht ✉"
+        },
+        {
+         "waarde": "timer",
+         "label": "timer ⏱"
+        },
+        {
+         "waarde": "fout",
+         "label": "fout ⚡"
+        },
+        {
+         "waarde": "signaal",
+         "label": "signaal △"
+        },
+        {
+         "waarde": "escalatie",
+         "label": "escalatie ⤴"
+        },
+        {
+         "waarde": "compensatie",
+         "label": "compensatie ◀◀"
+        },
+        {
+         "waarde": "conditioneel",
+         "label": "conditioneel ☰"
+        },
+        {
+         "waarde": "link",
+         "label": "link ➜"
+        },
+        {
+         "waarde": "annulering",
+         "label": "annulering ✕"
+        },
+        {
+         "waarde": "terminate",
+         "label": "terminate ●"
+        }
+       ]
+      },
+      "onderbrekend": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "tussen-event",
@@ -5935,7 +6250,63 @@
       "bericht",
       "signaal",
       "filter"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "bericht",
+         "label": "bericht ✉"
+        },
+        {
+         "waarde": "timer",
+         "label": "timer ⏱"
+        },
+        {
+         "waarde": "fout",
+         "label": "fout ⚡"
+        },
+        {
+         "waarde": "signaal",
+         "label": "signaal △"
+        },
+        {
+         "waarde": "escalatie",
+         "label": "escalatie ⤴"
+        },
+        {
+         "waarde": "compensatie",
+         "label": "compensatie ◀◀"
+        },
+        {
+         "waarde": "conditioneel",
+         "label": "conditioneel ☰"
+        },
+        {
+         "waarde": "link",
+         "label": "link ➜"
+        },
+        {
+         "waarde": "annulering",
+         "label": "annulering ✕"
+        },
+        {
+         "waarde": "terminate",
+         "label": "terminate ●"
+        }
+       ]
+      },
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "werpt",
+         "label": "werpt (throw)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "exclusief",
@@ -5977,7 +6348,29 @@
       "type",
       "rol",
       "toestand"
-     ]
+     ],
+     "waarden": {
+      "verzameling": {
+       "soort": "boolean"
+      },
+      "type": {
+       "soort": "element-verwijzing",
+       "aard": "gegevens"
+      },
+      "rol": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "invoer",
+         "label": "invoer (Data Input)"
+        },
+        {
+         "waarde": "uitvoer",
+         "label": "uitvoer (Data Output)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "data-store",
@@ -5987,7 +6380,13 @@
      "eigenschappen": [
       "type",
       "toestand"
-     ]
+     ],
+     "waarden": {
+      "type": {
+       "soort": "element-verwijzing",
+       "aard": "gegevens"
+      }
+     }
     },
     {
      "id": "pool",
@@ -6040,7 +6439,54 @@
       "soort",
       "bericht",
       "signaal"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "bericht",
+         "label": "bericht ✉"
+        },
+        {
+         "waarde": "timer",
+         "label": "timer ⏱"
+        },
+        {
+         "waarde": "fout",
+         "label": "fout ⚡"
+        },
+        {
+         "waarde": "signaal",
+         "label": "signaal △"
+        },
+        {
+         "waarde": "escalatie",
+         "label": "escalatie ⤴"
+        },
+        {
+         "waarde": "compensatie",
+         "label": "compensatie ◀◀"
+        },
+        {
+         "waarde": "conditioneel",
+         "label": "conditioneel ☰"
+        },
+        {
+         "waarde": "link",
+         "label": "link ➜"
+        },
+        {
+         "waarde": "annulering",
+         "label": "annulering ✕"
+        },
+        {
+         "waarde": "terminate",
+         "label": "terminate ●"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "constraint",
@@ -6049,7 +6495,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -6092,7 +6553,12 @@
      "eigenschappen": [
       "conditie",
       "standaard"
-     ]
+     ],
+     "waarden": {
+      "standaard": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "message-flow",
@@ -6148,7 +6614,18 @@
      "eigenschappen": [
       "stereotype",
       "richting"
-     ]
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "beide",
+         "label": "lezen en schrijven"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "notitielijn",
@@ -6199,6 +6676,11 @@
      "id": "leesvolgorde-rl",
      "label": "Leesvolgorde, van rechts naar links"
     }
+   ],
+   "aanwijzingen": [
+    "Een taak die een beslistabel gebruikt heeft taakSoort businessRule. In `beslissing` komt het id of de naam van de beslissing (DMN) in dit project, of de identifier van het dmn-artefact als je die kent; de export maakt er de decision-id van.",
+    "In `resultaat` komt de naam van de variabele voor de uitkomst. Die uitkomst is een rij met kolommen, ook bij één kolom: noem in een conditie altijd de kolom, als variabele.kolom. Bv. resultaat besluit en uitvoerkolom uitkomst: `besluit.uitkomst == \"verstrekken\"`, dus niet `besluit == \"verstrekken\"` (dat is nooit waar).",
+    "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is."
    ],
    "layoutStijlen": [
     {
@@ -6410,7 +6892,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -6812,6 +7309,41 @@
       "tijdprecisie",
       "entiteitSubtype"
      ],
+     "waarden": {
+      "materieel": {
+       "soort": "boolean"
+      },
+      "tijdprecisie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip"
+        }
+       ]
+      },
+      "entiteitSubtype": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "kernentiteit",
+         "label": "kernentiteit"
+        },
+        {
+         "waarde": "subentiteit",
+         "label": "subentiteit"
+        },
+        {
+         "waarde": "referentielijst",
+         "label": "referentielijst"
+        },
+        {
+         "waarde": "referentielijst_item",
+         "label": "referentielijst_item"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -6831,6 +7363,20 @@
       "naamLabelHeen",
       "naamLabelTerug"
      ],
+     "waarden": {
+      "materieel": {
+       "soort": "boolean"
+      },
+      "tijdprecisie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -6858,6 +7404,16 @@
       "normalisatie",
       "weergave"
      ],
+     "waarden": {
+      "validatie": {
+       "soort": "eigen",
+       "datatype": "validatieregels"
+      },
+      "weergave": {
+       "soort": "eigen",
+       "datatype": "weergaveregels"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -6936,7 +7492,93 @@
       "geordend",
       "afgeleid",
       "afleidingsregel"
-     ]
+     ],
+     "waarden": {
+      "materieel": {
+       "soort": "boolean"
+      },
+      "tijdprecisie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip"
+        }
+       ]
+      },
+      "relatieSubtype": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "samenstelling",
+         "label": "samenstelling"
+        },
+        {
+         "waarde": "associatie",
+         "label": "associatie"
+        },
+        {
+         "waarde": "generalisatie",
+         "label": "generalisatie"
+        },
+        {
+         "waarde": "referentielijst_items",
+         "label": "referentielijst_items"
+        }
+       ]
+      },
+      "bronKardinaliteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0..1",
+         "label": "0..1"
+        },
+        {
+         "waarde": "0..*",
+         "label": "0..*"
+        },
+        {
+         "waarde": "1..1",
+         "label": "1..1"
+        },
+        {
+         "waarde": "1..*",
+         "label": "1..*"
+        }
+       ]
+      },
+      "doelKardinaliteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0..1",
+         "label": "0..1"
+        },
+        {
+         "waarde": "0..*",
+         "label": "0..*"
+        },
+        {
+         "waarde": "1..1",
+         "label": "1..1"
+        },
+        {
+         "waarde": "1..*",
+         "label": "1..*"
+        }
+       ]
+      },
+      "directioneel": {
+       "soort": "boolean"
+      },
+      "geordend": {
+       "soort": "boolean"
+      },
+      "afgeleid": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "compositie",
@@ -6956,7 +7598,43 @@
       "jsonRolnaam",
       "momentvoorkomen",
       "kardinaliteit"
-     ]
+     ],
+     "waarden": {
+      "momentvoorkomen": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "enkelvoudig",
+         "label": "enkelvoudig"
+        },
+        {
+         "waarde": "meervoudig",
+         "label": "meervoudig"
+        }
+       ]
+      },
+      "kardinaliteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0..1",
+         "label": "0..1"
+        },
+        {
+         "waarde": "0..*",
+         "label": "0..*"
+        },
+        {
+         "waarde": "1..1",
+         "label": "1..1"
+        },
+        {
+         "waarde": "1..*",
+         "label": "1..*"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "generalisatie",
@@ -7139,6 +7817,11 @@
       "afgeleid",
       "beschrijving"
      ],
+     "waarden": {
+      "afgeleid": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -7157,7 +7840,12 @@
       "context",
       "afgeleid",
       "beschrijving"
-     ]
+     ],
+     "waarden": {
+      "afgeleid": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "commontype",
@@ -7179,7 +7867,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -7219,7 +7922,22 @@
      ],
      "eigenschappen": [
       "rol"
-     ]
+     ],
+     "waarden": {
+      "rol": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "principal",
+         "label": "principal"
+        },
+        {
+         "waarde": "resource",
+         "label": "resource"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "scope",
@@ -7347,6 +8065,20 @@
       "handmatig",
       "discretionair"
      ],
+     "waarden": {
+      "verplicht": {
+       "soort": "boolean"
+      },
+      "herhaling": {
+       "soort": "boolean"
+      },
+      "handmatig": {
+       "soort": "boolean"
+      },
+      "discretionair": {
+       "soort": "boolean"
+      }
+     },
      "leden": [
       "taak",
       "stage",
@@ -7365,7 +8097,42 @@
       "herhaling",
       "handmatig",
       "discretionair"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "human",
+         "label": "human task — een mens doet het"
+        },
+        {
+         "waarde": "proces",
+         "label": "process task — start een proces (bv. BPMN)"
+        },
+        {
+         "waarde": "case",
+         "label": "case task — start een deelcasus"
+        },
+        {
+         "waarde": "decision",
+         "label": "decision task — roept een beslissing aan (bv. DMN)"
+        }
+       ]
+      },
+      "verplicht": {
+       "soort": "boolean"
+      },
+      "herhaling": {
+       "soort": "boolean"
+      },
+      "handmatig": {
+       "soort": "boolean"
+      },
+      "discretionair": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "mijlpaal",
@@ -7379,7 +8146,22 @@
      "vast": true,
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "timer",
+         "label": "timer ⏱"
+        },
+        {
+         "waarde": "user",
+         "label": "user ☺"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "case-file-item",
@@ -7395,7 +8177,22 @@
      "eigenschappen": [
       "soort",
       "ifPart"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "entry",
+         "label": "entry criterion (open ruit)"
+        },
+        {
+         "waarde": "exit",
+         "label": "exit criterion (gevulde ruit)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "constraint",
@@ -7404,7 +8201,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -7433,7 +8245,34 @@
      ],
      "eigenschappen": [
       "standaardEvent"
-     ]
+     ],
+     "waarden": {
+      "standaardEvent": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "complete",
+         "label": "complete — is afgerond"
+        },
+        {
+         "waarde": "terminate",
+         "label": "terminate — is afgebroken"
+        },
+        {
+         "waarde": "occur",
+         "label": "occur — heeft plaatsgevonden"
+        },
+        {
+         "waarde": "create",
+         "label": "create — is aangemaakt"
+        },
+        {
+         "waarde": "update",
+         "label": "update — is gewijzigd"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "associatie",
@@ -7588,7 +8427,15 @@
       "instantieVan",
       "klassifierLabel",
       "multi"
-     ]
+     ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      },
+      "multi": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "actor",
@@ -7608,7 +8455,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -7727,6 +8589,11 @@
       "abstract",
       "klok"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -7772,7 +8639,55 @@
       "richting",
       "soort",
       "klok"
-     ]
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit"
+        }
+       ]
+      },
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "audio",
+         "label": "signaal · audio"
+        },
+        {
+         "waarde": "cv",
+         "label": "signaal · cv"
+        },
+        {
+         "waarde": "gate",
+         "label": "signaal · gate"
+        },
+        {
+         "waarde": "trigger",
+         "label": "signaal · trigger"
+        },
+        {
+         "waarde": "midi",
+         "label": "bericht · midi"
+        },
+        {
+         "waarde": "spi",
+         "label": "bericht · spi"
+        },
+        {
+         "waarde": "i2c",
+         "label": "bericht · i2c"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "artifact",
@@ -7910,7 +8825,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -8314,6 +9244,11 @@
      "eigenschappen": [
       "abstract"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -8341,6 +9276,14 @@
       "instantieVan",
       "isReferentie"
      ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      },
+      "isReferentie": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -8366,7 +9309,25 @@
       "typeLabel",
       "richting",
       "isGedrag"
-     ]
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit"
+        }
+       ]
+      },
+      "isGedrag": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "interface",
@@ -8402,6 +9363,11 @@
       "typeLabel",
       "instantieVan"
      ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -8437,7 +9403,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -8470,7 +9451,12 @@
       "bronKardinaliteit",
       "doelKardinaliteit",
       "isAssembly"
-     ]
+     ],
+     "waarden": {
+      "isAssembly": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "delegatie",
@@ -8720,14 +9706,25 @@
      "eigenschappen": [
       "vraag",
       "beslistabel"
-     ]
+     ],
+     "waarden": {
+      "beslistabel": {
+       "soort": "eigen",
+       "datatype": "beslistabel"
+      }
+     }
     },
     {
      "id": "inputData",
      "label": "Invoergegeven",
      "eigenschappen": [
       "gegeven"
-     ]
+     ],
+     "waarden": {
+      "gegeven": {
+       "soort": "veld-verwijzing"
+      }
+     }
     },
     {
      "id": "bkm",
@@ -8748,7 +9745,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -8922,7 +9934,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -8951,7 +9978,64 @@
       "soort",
       "bronRol",
       "doelRol"
-     ]
+     ],
+     "waarden": {
+      "bronKardinaliteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "een",
+         "label": "precies één  ‖"
+        },
+        {
+         "waarde": "nul-of-een",
+         "label": "nul of één  ○|"
+        },
+        {
+         "waarde": "een-of-meer",
+         "label": "één of meer  |<"
+        },
+        {
+         "waarde": "nul-of-meer",
+         "label": "nul of meer  ○<"
+        }
+       ]
+      },
+      "doelKardinaliteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "een",
+         "label": "precies één  ‖"
+        },
+        {
+         "waarde": "nul-of-een",
+         "label": "nul of één  ○|"
+        },
+        {
+         "waarde": "een-of-meer",
+         "label": "één of meer  |<"
+        },
+        {
+         "waarde": "nul-of-meer",
+         "label": "nul of meer  ○<"
+        }
+       ]
+      },
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "identificerend",
+         "label": "identificerend"
+        },
+        {
+         "waarde": "niet-identificerend",
+         "label": "niet-identificerend (gestreept)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "subtype",
@@ -9065,6 +10149,20 @@
       "isStandaard",
       "definitieVersie"
      ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "taak",
+         "label": "taakformulier (behandelaar)"
+        }
+       ]
+      },
+      "isStandaard": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -9097,6 +10195,141 @@
       "vorm",
       "vormConfig"
      ],
+     "waarden": {
+      "vorm": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "text-input",
+         "label": "Invoerveld (text-input)"
+        },
+        {
+         "waarde": "text-area",
+         "label": "Tekstvak (text-area)"
+        },
+        {
+         "waarde": "json",
+         "label": "JSON-editor (json)"
+        },
+        {
+         "waarde": "markdown",
+         "label": "Markdown-editor (markdown)"
+        },
+        {
+         "waarde": "code",
+         "label": "Code-editor (code)"
+        },
+        {
+         "waarde": "select",
+         "label": "Keuzelijst (select)"
+        },
+        {
+         "waarde": "radio-group",
+         "label": "Keuzerondjes (radio-group)"
+        },
+        {
+         "waarde": "checkbox-group",
+         "label": "Vinkjes (checkbox-group)"
+        },
+        {
+         "waarde": "combobox",
+         "label": "Zoeken en kiezen (combobox)"
+        },
+        {
+         "waarde": "image-map",
+         "label": "Klikbare afbeelding (image-map)"
+        },
+        {
+         "waarde": "button-group",
+         "label": "Knoppenvlak (button-group)"
+        },
+        {
+         "waarde": "cards",
+         "label": "Keuzekaarten (cards)"
+        },
+        {
+         "waarde": "nl-map",
+         "label": "Kaart van Nederland (nl-map)"
+        },
+        {
+         "waarde": "switch",
+         "label": "Schuifschakelaar (switch)"
+        },
+        {
+         "waarde": "range",
+         "label": "Schuif (range)"
+        },
+        {
+         "waarde": "rotary",
+         "label": "Draaiknop (rotary)"
+        },
+        {
+         "waarde": "stepper",
+         "label": "Stappenbalk (stepper)"
+        },
+        {
+         "waarde": "rating-grid",
+         "label": "Matrix (rating-grid)"
+        },
+        {
+         "waarde": "drag-sort",
+         "label": "Sorteren in manden (drag-sort)"
+        },
+        {
+         "waarde": "period",
+         "label": "Periode (period)"
+        },
+        {
+         "waarde": "address-search",
+         "label": "Adres zoeken (address-search)"
+        },
+        {
+         "waarde": "scale-bars",
+         "label": "Schaalbalken (scale-bars)"
+        },
+        {
+         "waarde": "chips",
+         "label": "Labels (chips)"
+        },
+        {
+         "waarde": "masked",
+         "label": "Invoermasker (masked)"
+        },
+        {
+         "waarde": "partial-date",
+         "label": "Onvolledige datum (partial-date)"
+        },
+        {
+         "waarde": "duration",
+         "label": "Tijdsduur (duration)"
+        },
+        {
+         "waarde": "color",
+         "label": "Kleur (color)"
+        },
+        {
+         "waarde": "ai-assist",
+         "label": "Tekst met AI-assistent (ai-assist)"
+        },
+        {
+         "waarde": "ranking",
+         "label": "Rangorde (ranking)"
+        },
+        {
+         "waarde": "tag-input",
+         "label": "Labels invoeren (tag-input)"
+        },
+        {
+         "waarde": "bestand",
+         "label": "Bestand (bestand)"
+        },
+        {
+         "waarde": "number-stepper",
+         "label": "Plus-min (number-stepper)"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -9130,6 +10363,141 @@
       "min",
       "max"
      ],
+     "waarden": {
+      "vorm": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "text-input",
+         "label": "Invoerveld (text-input)"
+        },
+        {
+         "waarde": "text-area",
+         "label": "Tekstvak (text-area)"
+        },
+        {
+         "waarde": "json",
+         "label": "JSON-editor (json)"
+        },
+        {
+         "waarde": "markdown",
+         "label": "Markdown-editor (markdown)"
+        },
+        {
+         "waarde": "code",
+         "label": "Code-editor (code)"
+        },
+        {
+         "waarde": "select",
+         "label": "Keuzelijst (select)"
+        },
+        {
+         "waarde": "radio-group",
+         "label": "Keuzerondjes (radio-group)"
+        },
+        {
+         "waarde": "checkbox-group",
+         "label": "Vinkjes (checkbox-group)"
+        },
+        {
+         "waarde": "combobox",
+         "label": "Zoeken en kiezen (combobox)"
+        },
+        {
+         "waarde": "image-map",
+         "label": "Klikbare afbeelding (image-map)"
+        },
+        {
+         "waarde": "button-group",
+         "label": "Knoppenvlak (button-group)"
+        },
+        {
+         "waarde": "cards",
+         "label": "Keuzekaarten (cards)"
+        },
+        {
+         "waarde": "nl-map",
+         "label": "Kaart van Nederland (nl-map)"
+        },
+        {
+         "waarde": "switch",
+         "label": "Schuifschakelaar (switch)"
+        },
+        {
+         "waarde": "range",
+         "label": "Schuif (range)"
+        },
+        {
+         "waarde": "rotary",
+         "label": "Draaiknop (rotary)"
+        },
+        {
+         "waarde": "stepper",
+         "label": "Stappenbalk (stepper)"
+        },
+        {
+         "waarde": "rating-grid",
+         "label": "Matrix (rating-grid)"
+        },
+        {
+         "waarde": "drag-sort",
+         "label": "Sorteren in manden (drag-sort)"
+        },
+        {
+         "waarde": "period",
+         "label": "Periode (period)"
+        },
+        {
+         "waarde": "address-search",
+         "label": "Adres zoeken (address-search)"
+        },
+        {
+         "waarde": "scale-bars",
+         "label": "Schaalbalken (scale-bars)"
+        },
+        {
+         "waarde": "chips",
+         "label": "Labels (chips)"
+        },
+        {
+         "waarde": "masked",
+         "label": "Invoermasker (masked)"
+        },
+        {
+         "waarde": "partial-date",
+         "label": "Onvolledige datum (partial-date)"
+        },
+        {
+         "waarde": "duration",
+         "label": "Tijdsduur (duration)"
+        },
+        {
+         "waarde": "color",
+         "label": "Kleur (color)"
+        },
+        {
+         "waarde": "ai-assist",
+         "label": "Tekst met AI-assistent (ai-assist)"
+        },
+        {
+         "waarde": "ranking",
+         "label": "Rangorde (ranking)"
+        },
+        {
+         "waarde": "tag-input",
+         "label": "Labels invoeren (tag-input)"
+        },
+        {
+         "waarde": "bestand",
+         "label": "Bestand (bestand)"
+        },
+        {
+         "waarde": "number-stepper",
+         "label": "Plus-min (number-stepper)"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -9147,6 +10515,21 @@
       "conditieWaarde",
       "conditieWaardeType"
      ],
+     "waarden": {
+      "conditieWaardeType": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "boolean",
+         "label": "ja/nee"
+        },
+        {
+         "waarde": "number",
+         "label": "getal"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "velden",
@@ -9171,7 +10554,22 @@
       "soort",
       "key",
       "overig"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "instructie",
+         "label": "instructie"
+        },
+        {
+         "waarde": "waarschuwing",
+         "label": "waarschuwing"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "knop",
@@ -9189,7 +10587,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -9405,6 +10818,11 @@
       "locaties",
       "herhaalbaar"
      ],
+     "waarden": {
+      "herhaalbaar": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "argumenten",
@@ -9424,7 +10842,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -9520,7 +10953,26 @@
      ],
      "eigenschappen": [
       "rol"
-     ]
+     ],
+     "waarden": {
+      "rol": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "query",
+         "label": "query"
+        },
+        {
+         "waarde": "mutation",
+         "label": "mutation"
+        },
+        {
+         "waarde": "subscription",
+         "label": "subscription"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "notitielijn",
@@ -9637,6 +11089,11 @@
       "stereotype",
       "templateparameters"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -9658,6 +11115,11 @@
       "stereotype",
       "templateparameters"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "operaties",
@@ -9674,6 +11136,11 @@
       "stereotype",
       "templateparameters"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "literals",
@@ -9690,6 +11157,11 @@
       "stereotype",
       "templateparameters"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attributen",
@@ -9722,7 +11194,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -9769,6 +11256,71 @@
       "afgeleid",
       "afleidingsregel"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      },
+      "bronNavigeerbaar": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "ja",
+         "label": "ja (pijl)"
+        },
+        {
+         "waarde": "nee",
+         "label": "nee (×)"
+        }
+       ]
+      },
+      "bronGeordend": {
+       "soort": "boolean"
+      },
+      "bronNietUniek": {
+       "soort": "boolean"
+      },
+      "bronAlleenLezen": {
+       "soort": "boolean"
+      },
+      "doelNavigeerbaar": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "ja",
+         "label": "ja (pijl)"
+        },
+        {
+         "waarde": "nee",
+         "label": "nee (×)"
+        }
+       ]
+      },
+      "doelGeordend": {
+       "soort": "boolean"
+      },
+      "doelNietUniek": {
+       "soort": "boolean"
+      },
+      "doelAlleenLezen": {
+       "soort": "boolean"
+      },
+      "aggregatie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "gedeeld",
+         "label": "gedeeld — aggregatie (open ruit)"
+        },
+        {
+         "waarde": "samengesteld",
+         "label": "samengesteld — compositie (dichte ruit)"
+        }
+       ]
+      },
+      "afgeleid": {
+       "soort": "boolean"
+      }
+     },
      "subtypen": [
       {
        "id": "aggregatie",
@@ -9850,7 +11402,38 @@
      ],
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "bind",
+         "label": "«bind» (template ingevuld)"
+        },
+        {
+         "waarde": "instantiate",
+         "label": "«instantiate» (maakt instanties)"
+        },
+        {
+         "waarde": "call",
+         "label": "«call» (roept aan)"
+        },
+        {
+         "waarde": "create",
+         "label": "«create» (maakt aan)"
+        },
+        {
+         "waarde": "import",
+         "label": "«import» (package)"
+        },
+        {
+         "waarde": "trace",
+         "label": "«trace» (komt voort uit)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "notitielijn",
@@ -9989,6 +11572,11 @@
       "kwaliteit",
       "indicatieAbstract"
      ],
+     "waarden": {
+      "indicatieAbstract": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "attribuutsoorten",
@@ -10184,7 +11772,21 @@
       "indicatieMaterieleHistorie",
       "indicatieFormeleHistorie",
       "authentiek"
-     ]
+     ],
+     "waarden": {
+      "unidirectioneel": {
+       "soort": "boolean"
+      },
+      "indicatieAfleidbaar": {
+       "soort": "boolean"
+      },
+      "indicatieMaterieleHistorie": {
+       "soort": "boolean"
+      },
+      "indicatieFormeleHistorie": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "gegevensgroep",
@@ -10457,6 +12059,11 @@
       "tag",
       "verouderd"
      ],
+     "waarden": {
+      "verouderd": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "parameters",
@@ -10481,7 +12088,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -10693,6 +12315,11 @@
       "klassifierLabel",
       "toestand"
      ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      }
+     },
      "velden": [
       {
        "id": "slots",
@@ -10710,6 +12337,11 @@
       "klassifierLabel",
       "toestand"
      ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      }
+     },
      "velden": [
       {
        "id": "slots",
@@ -10742,7 +12374,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -10771,7 +12418,12 @@
       "bronRol",
       "doelRol",
       "directioneel"
-     ]
+     ],
+     "waarden": {
+      "directioneel": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "compositie",
@@ -11323,6 +12975,53 @@
       "m3:raster",
       "m3:rasterVast"
      ],
+     "waarden": {
+      "m3:randAanhechting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "zijden",
+         "label": "zijden"
+        },
+        {
+         "waarde": "zwevend",
+         "label": "zwevend"
+        }
+       ]
+      },
+      "m3:meerdereVoorkomens": {
+       "soort": "boolean"
+      },
+      "m3:plaatsen": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "vrij",
+         "label": "vrij"
+        },
+        {
+         "waarde": "klik",
+         "label": "klik"
+        }
+       ]
+      },
+      "m3:lijnTekenen": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "direct",
+         "label": "direct"
+        },
+        {
+         "waarde": "hoeken",
+         "label": "hoeken"
+        }
+       ]
+      },
+      "m3:rasterVast": {
+       "soort": "boolean"
+      }
+     },
      "leden": [
       "elementDef",
       "facetDef",
@@ -11385,6 +13084,261 @@
       "m3:hooks",
       "container"
      ],
+     "waarden": {
+      "m3:lidwoord": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "de",
+         "label": "de"
+        },
+        {
+         "waarde": "het",
+         "label": "het"
+        }
+       ]
+      },
+      "m3:verwijstNaar": {
+       "soort": "boolean"
+      },
+      "m3:beschrijving": {
+       "soort": "boolean"
+      },
+      "m3:isAbstract": {
+       "soort": "boolean"
+      },
+      "m3:naamLabel": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "binnen",
+         "label": "binnen"
+        },
+        {
+         "waarde": "buiten",
+         "label": "buiten"
+        },
+        {
+         "waarde": "geen",
+         "label": "geen"
+        }
+       ]
+      },
+      "m3:hoekStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "afgeschuind",
+         "label": "afgeschuind"
+        }
+       ]
+      },
+      "m3:randStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "dashed",
+         "label": "dashed"
+        }
+       ]
+      },
+      "m3:handleStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "standaard",
+         "label": "standaard"
+        },
+        {
+         "waarde": "onzichtbaar",
+         "label": "onzichtbaar"
+        }
+       ]
+      },
+      "m3:omtrek": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "rechthoek",
+         "label": "rechthoek"
+        },
+        {
+         "waarde": "ruit",
+         "label": "ruit"
+        },
+        {
+         "waarde": "ellips",
+         "label": "ellips"
+        }
+       ]
+      },
+      "m3:aanhechtpunten": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "toppen",
+         "label": "toppen"
+        },
+        {
+         "waarde": "snijpunt",
+         "label": "snijpunt"
+        }
+       ]
+      },
+      "m3:randAanhechting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "zijden",
+         "label": "zijden"
+        },
+        {
+         "waarde": "zwevend",
+         "label": "zwevend"
+        }
+       ]
+      },
+      "m3:verwijderen": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "diagram",
+         "label": "diagram"
+        },
+        {
+         "waarde": "model",
+         "label": "model"
+        }
+       ]
+      },
+      "m3:inPalet": {
+       "soort": "boolean"
+      },
+      "m3:resizebaar": {
+       "soort": "boolean"
+      },
+      "m3:achtergrond": {
+       "soort": "boolean"
+      },
+      "m3:sleeptInhoudMee": {
+       "soort": "boolean"
+      },
+      "m3:meerdereVoorkomens": {
+       "soort": "boolean"
+      },
+      "m3:lijnVast": {
+       "soort": "boolean"
+      },
+      "m3:naarZichzelf": {
+       "soort": "boolean"
+      },
+      "m3:ouderAanDoel": {
+       "soort": "boolean"
+      },
+      "m3:aard": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "begin",
+         "label": "begin"
+        },
+        {
+         "waarde": "eind",
+         "label": "eind"
+        },
+        {
+         "waarde": "baan",
+         "label": "baan"
+        },
+        {
+         "waarde": "gegevens",
+         "label": "gegevens"
+        },
+        {
+         "waarde": "instantie",
+         "label": "instantie"
+        },
+        {
+         "waarde": "stroom",
+         "label": "stroom"
+        },
+        {
+         "waarde": "specialisatie",
+         "label": "specialisatie"
+        },
+        {
+         "waarde": "realisatie",
+         "label": "realisatie"
+        },
+        {
+         "waarde": "bericht",
+         "label": "bericht"
+        },
+        {
+         "waarde": "associatie",
+         "label": "associatie"
+        },
+        {
+         "waarde": "afhankelijkheid",
+         "label": "afhankelijkheid"
+        },
+        {
+         "waarde": "toewijzing",
+         "label": "toewijzing"
+        },
+        {
+         "waarde": "insluiting",
+         "label": "insluiting"
+        },
+        {
+         "waarde": "annotatie",
+         "label": "annotatie"
+        }
+       ]
+      },
+      "m3:vanDiagram": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "vrij",
+         "label": "vrij"
+        },
+        {
+         "waarde": "nietMetLijnen",
+         "label": "nietMetLijnen"
+        }
+       ]
+      },
+      "m3:gedragsVerwijzing": {
+       "soort": "boolean"
+      },
+      "m3:uitwerking": {
+       "soort": "boolean"
+      },
+      "m3:standaardDichtInBoom": {
+       "soort": "boolean"
+      },
+      "m3:layoutDimensie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "x",
+         "label": "x"
+        },
+        {
+         "waarde": "y",
+         "label": "y"
+        },
+        {
+         "waarde": "xy",
+         "label": "xy"
+        }
+       ]
+      },
+      "container": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -11405,7 +13359,15 @@
       "m3:id",
       "m3:alleenWeergave",
       "m3:verbergInInspector"
-     ]
+     ],
+     "waarden": {
+      "m3:alleenWeergave": {
+       "soort": "boolean"
+      },
+      "m3:verbergInInspector": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "fieldDef",
@@ -11415,6 +13377,32 @@
       "m3:viewer",
       "m3:afgeleid"
      ],
+     "waarden": {
+      "m3:viewer": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "naam-type",
+         "label": "naam-type"
+        },
+        {
+         "waarde": "tekst",
+         "label": "tekst"
+        },
+        {
+         "waarde": "waarde",
+         "label": "waarde"
+        },
+        {
+         "waarde": "sub-vak",
+         "label": "sub-vak"
+        }
+       ]
+      },
+      "m3:afgeleid": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -11446,7 +13434,45 @@
       "m3:kaderKolommen",
       "m3:afstanden",
       "m3:regels"
-     ]
+     ],
+     "waarden": {
+      "m3:renderer": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "leesvolgorde",
+         "label": "leesvolgorde"
+        }
+       ]
+      },
+      "m3:richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "TB",
+         "label": "TB"
+        },
+        {
+         "waarde": "LR",
+         "label": "LR"
+        },
+        {
+         "waarde": "BT",
+         "label": "BT"
+        },
+        {
+         "waarde": "RL",
+         "label": "RL"
+        }
+       ]
+      },
+      "m3:alleenStroom": {
+       "soort": "boolean"
+      },
+      "m3:secundairAchteraan": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "constraint",
@@ -11455,7 +13481,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -11565,7 +13606,268 @@
       "metKardinaliteiten",
       "richtingOptie",
       "isHierarchie"
-     ]
+     ],
+     "waarden": {
+      "m3:lidwoord": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "de",
+         "label": "de"
+        },
+        {
+         "waarde": "het",
+         "label": "het"
+        }
+       ]
+      },
+      "m3:verwijstNaar": {
+       "soort": "boolean"
+      },
+      "m3:beschrijving": {
+       "soort": "boolean"
+      },
+      "m3:isAbstract": {
+       "soort": "boolean"
+      },
+      "m3:naamLabel": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "binnen",
+         "label": "binnen"
+        },
+        {
+         "waarde": "buiten",
+         "label": "buiten"
+        },
+        {
+         "waarde": "geen",
+         "label": "geen"
+        }
+       ]
+      },
+      "m3:hoekStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "afgeschuind",
+         "label": "afgeschuind"
+        }
+       ]
+      },
+      "m3:randStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "dashed",
+         "label": "dashed"
+        }
+       ]
+      },
+      "m3:handleStijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "standaard",
+         "label": "standaard"
+        },
+        {
+         "waarde": "onzichtbaar",
+         "label": "onzichtbaar"
+        }
+       ]
+      },
+      "m3:omtrek": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "rechthoek",
+         "label": "rechthoek"
+        },
+        {
+         "waarde": "ruit",
+         "label": "ruit"
+        },
+        {
+         "waarde": "ellips",
+         "label": "ellips"
+        }
+       ]
+      },
+      "m3:aanhechtpunten": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "toppen",
+         "label": "toppen"
+        },
+        {
+         "waarde": "snijpunt",
+         "label": "snijpunt"
+        }
+       ]
+      },
+      "m3:randAanhechting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "zijden",
+         "label": "zijden"
+        },
+        {
+         "waarde": "zwevend",
+         "label": "zwevend"
+        }
+       ]
+      },
+      "m3:verwijderen": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "diagram",
+         "label": "diagram"
+        },
+        {
+         "waarde": "model",
+         "label": "model"
+        }
+       ]
+      },
+      "m3:inPalet": {
+       "soort": "boolean"
+      },
+      "m3:resizebaar": {
+       "soort": "boolean"
+      },
+      "m3:achtergrond": {
+       "soort": "boolean"
+      },
+      "m3:sleeptInhoudMee": {
+       "soort": "boolean"
+      },
+      "m3:meerdereVoorkomens": {
+       "soort": "boolean"
+      },
+      "m3:lijnVast": {
+       "soort": "boolean"
+      },
+      "m3:naarZichzelf": {
+       "soort": "boolean"
+      },
+      "m3:ouderAanDoel": {
+       "soort": "boolean"
+      },
+      "m3:aard": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "begin",
+         "label": "begin"
+        },
+        {
+         "waarde": "eind",
+         "label": "eind"
+        },
+        {
+         "waarde": "baan",
+         "label": "baan"
+        },
+        {
+         "waarde": "gegevens",
+         "label": "gegevens"
+        },
+        {
+         "waarde": "instantie",
+         "label": "instantie"
+        },
+        {
+         "waarde": "stroom",
+         "label": "stroom"
+        },
+        {
+         "waarde": "specialisatie",
+         "label": "specialisatie"
+        },
+        {
+         "waarde": "realisatie",
+         "label": "realisatie"
+        },
+        {
+         "waarde": "bericht",
+         "label": "bericht"
+        },
+        {
+         "waarde": "associatie",
+         "label": "associatie"
+        },
+        {
+         "waarde": "afhankelijkheid",
+         "label": "afhankelijkheid"
+        },
+        {
+         "waarde": "toewijzing",
+         "label": "toewijzing"
+        },
+        {
+         "waarde": "insluiting",
+         "label": "insluiting"
+        },
+        {
+         "waarde": "annotatie",
+         "label": "annotatie"
+        }
+       ]
+      },
+      "m3:vanDiagram": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "vrij",
+         "label": "vrij"
+        },
+        {
+         "waarde": "nietMetLijnen",
+         "label": "nietMetLijnen"
+        }
+       ]
+      },
+      "m3:gedragsVerwijzing": {
+       "soort": "boolean"
+      },
+      "m3:uitwerking": {
+       "soort": "boolean"
+      },
+      "m3:standaardDichtInBoom": {
+       "soort": "boolean"
+      },
+      "m3:layoutDimensie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "x",
+         "label": "x"
+        },
+        {
+         "waarde": "y",
+         "label": "y"
+        },
+        {
+         "waarde": "xy",
+         "label": "xy"
+        }
+       ]
+      },
+      "metKardinaliteiten": {
+       "soort": "boolean"
+      },
+      "richtingOptie": {
+       "soort": "boolean"
+      },
+      "isHierarchie": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "notitielijn",
@@ -11683,7 +13985,109 @@
       "prioriteit",
       "moeilijkheid",
       "soort"
-     ]
+     ],
+     "waarden": {
+      "status": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Proposed",
+         "label": "voorgesteld"
+        },
+        {
+         "waarde": "Approved",
+         "label": "goedgekeurd"
+        },
+        {
+         "waarde": "Mandatory",
+         "label": "verplicht"
+        },
+        {
+         "waarde": "Implemented",
+         "label": "gerealiseerd"
+        },
+        {
+         "waarde": "Validated",
+         "label": "gevalideerd"
+        },
+        {
+         "waarde": "Deferred",
+         "label": "uitgesteld"
+        },
+        {
+         "waarde": "Rejected",
+         "label": "afgewezen"
+        }
+       ]
+      },
+      "prioriteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      },
+      "moeilijkheid": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      },
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Functional",
+         "label": "functioneel"
+        },
+        {
+         "waarde": "Performance",
+         "label": "performance"
+        },
+        {
+         "waarde": "Usability",
+         "label": "bruikbaarheid"
+        },
+        {
+         "waarde": "Security",
+         "label": "beveiliging"
+        },
+        {
+         "waarde": "Business",
+         "label": "business"
+        },
+        {
+         "waarde": "Interface",
+         "label": "interface"
+        },
+        {
+         "waarde": "Constraint",
+         "label": "randvoorwaarde"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "feature",
@@ -11695,7 +14099,76 @@
       "status",
       "prioriteit",
       "moeilijkheid"
-     ]
+     ],
+     "waarden": {
+      "status": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Proposed",
+         "label": "voorgesteld"
+        },
+        {
+         "waarde": "Approved",
+         "label": "goedgekeurd"
+        },
+        {
+         "waarde": "Mandatory",
+         "label": "verplicht"
+        },
+        {
+         "waarde": "Implemented",
+         "label": "gerealiseerd"
+        },
+        {
+         "waarde": "Validated",
+         "label": "gevalideerd"
+        },
+        {
+         "waarde": "Deferred",
+         "label": "uitgesteld"
+        },
+        {
+         "waarde": "Rejected",
+         "label": "afgewezen"
+        }
+       ]
+      },
+      "prioriteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      },
+      "moeilijkheid": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "issue",
@@ -11707,7 +14180,76 @@
       "status",
       "prioriteit",
       "moeilijkheid"
-     ]
+     ],
+     "waarden": {
+      "status": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Proposed",
+         "label": "voorgesteld"
+        },
+        {
+         "waarde": "Approved",
+         "label": "goedgekeurd"
+        },
+        {
+         "waarde": "Mandatory",
+         "label": "verplicht"
+        },
+        {
+         "waarde": "Implemented",
+         "label": "gerealiseerd"
+        },
+        {
+         "waarde": "Validated",
+         "label": "gevalideerd"
+        },
+        {
+         "waarde": "Deferred",
+         "label": "uitgesteld"
+        },
+        {
+         "waarde": "Rejected",
+         "label": "afgewezen"
+        }
+       ]
+      },
+      "prioriteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      },
+      "moeilijkheid": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "change",
@@ -11719,7 +14261,76 @@
       "status",
       "prioriteit",
       "moeilijkheid"
-     ]
+     ],
+     "waarden": {
+      "status": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Proposed",
+         "label": "voorgesteld"
+        },
+        {
+         "waarde": "Approved",
+         "label": "goedgekeurd"
+        },
+        {
+         "waarde": "Mandatory",
+         "label": "verplicht"
+        },
+        {
+         "waarde": "Implemented",
+         "label": "gerealiseerd"
+        },
+        {
+         "waarde": "Validated",
+         "label": "gevalideerd"
+        },
+        {
+         "waarde": "Deferred",
+         "label": "uitgesteld"
+        },
+        {
+         "waarde": "Rejected",
+         "label": "afgewezen"
+        }
+       ]
+      },
+      "prioriteit": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      },
+      "moeilijkheid": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "High",
+         "label": "hoog"
+        },
+        {
+         "waarde": "Medium",
+         "label": "midden"
+        },
+        {
+         "waarde": "Low",
+         "label": "laag"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "verwijzing",
@@ -11728,7 +14339,12 @@
      "eigenschappen": [
       "stereotype",
       "instantieVan"
-     ]
+     ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      }
+     }
     },
     {
      "id": "package",
@@ -11757,7 +14373,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -12103,7 +14734,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "weerstand",
@@ -12124,7 +14769,83 @@
       "reeks",
       "vermogen",
       "temperatuurcoefficient"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "tolerantie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0,1 %",
+         "label": "0,1 %"
+        },
+        {
+         "waarde": "0,5 %",
+         "label": "0,5 %"
+        },
+        {
+         "waarde": "1 %",
+         "label": "1 %"
+        },
+        {
+         "waarde": "2 %",
+         "label": "2 %"
+        },
+        {
+         "waarde": "5 %",
+         "label": "5 %"
+        },
+        {
+         "waarde": "10 %",
+         "label": "10 %"
+        },
+        {
+         "waarde": "20 %",
+         "label": "20 %"
+        }
+       ]
+      },
+      "reeks": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "E6",
+         "label": "E6"
+        },
+        {
+         "waarde": "E12",
+         "label": "E12"
+        },
+        {
+         "waarde": "E24",
+         "label": "E24"
+        },
+        {
+         "waarde": "E48",
+         "label": "E48"
+        },
+        {
+         "waarde": "E96",
+         "label": "E96"
+        },
+        {
+         "waarde": "E192",
+         "label": "E192"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "potmeter",
@@ -12144,7 +14865,71 @@
       "tolerantie",
       "verloop",
       "vermogen"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "tolerantie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0,1 %",
+         "label": "0,1 %"
+        },
+        {
+         "waarde": "0,5 %",
+         "label": "0,5 %"
+        },
+        {
+         "waarde": "1 %",
+         "label": "1 %"
+        },
+        {
+         "waarde": "2 %",
+         "label": "2 %"
+        },
+        {
+         "waarde": "5 %",
+         "label": "5 %"
+        },
+        {
+         "waarde": "10 %",
+         "label": "10 %"
+        },
+        {
+         "waarde": "20 %",
+         "label": "20 %"
+        }
+       ]
+      },
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "lineair",
+         "label": "lineair"
+        },
+        {
+         "waarde": "logaritmisch",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "omgekeerd logaritmisch",
+         "label": "omgekeerd logaritmisch"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "dubbelepotmeter",
@@ -12164,7 +14949,71 @@
       "tolerantie",
       "verloop",
       "vermogen"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "tolerantie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0,1 %",
+         "label": "0,1 %"
+        },
+        {
+         "waarde": "0,5 %",
+         "label": "0,5 %"
+        },
+        {
+         "waarde": "1 %",
+         "label": "1 %"
+        },
+        {
+         "waarde": "2 %",
+         "label": "2 %"
+        },
+        {
+         "waarde": "5 %",
+         "label": "5 %"
+        },
+        {
+         "waarde": "10 %",
+         "label": "10 %"
+        },
+        {
+         "waarde": "20 %",
+         "label": "20 %"
+        }
+       ]
+      },
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "lineair",
+         "label": "lineair"
+        },
+        {
+         "waarde": "logaritmisch",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "omgekeerd logaritmisch",
+         "label": "omgekeerd logaritmisch"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "condensator",
@@ -12185,7 +15034,116 @@
       "reeks",
       "maxSpanning",
       "dielektricum"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "tolerantie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0,1 %",
+         "label": "0,1 %"
+        },
+        {
+         "waarde": "0,5 %",
+         "label": "0,5 %"
+        },
+        {
+         "waarde": "1 %",
+         "label": "1 %"
+        },
+        {
+         "waarde": "2 %",
+         "label": "2 %"
+        },
+        {
+         "waarde": "5 %",
+         "label": "5 %"
+        },
+        {
+         "waarde": "10 %",
+         "label": "10 %"
+        },
+        {
+         "waarde": "20 %",
+         "label": "20 %"
+        }
+       ]
+      },
+      "reeks": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "E6",
+         "label": "E6"
+        },
+        {
+         "waarde": "E12",
+         "label": "E12"
+        },
+        {
+         "waarde": "E24",
+         "label": "E24"
+        },
+        {
+         "waarde": "E48",
+         "label": "E48"
+        },
+        {
+         "waarde": "E96",
+         "label": "E96"
+        },
+        {
+         "waarde": "E192",
+         "label": "E192"
+        }
+       ]
+      },
+      "dielektricum": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "keramisch C0G/NP0",
+         "label": "keramisch C0G/NP0"
+        },
+        {
+         "waarde": "keramisch X7R",
+         "label": "keramisch X7R"
+        },
+        {
+         "waarde": "film",
+         "label": "film"
+        },
+        {
+         "waarde": "elektrolytisch",
+         "label": "elektrolytisch"
+        },
+        {
+         "waarde": "tantaal",
+         "label": "tantaal"
+        },
+        {
+         "waarde": "mica",
+         "label": "mica"
+        },
+        {
+         "waarde": "papier in olie",
+         "label": "papier in olie"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "spoel",
@@ -12205,7 +15163,54 @@
       "tolerantie",
       "maxStroom",
       "serieweerstand"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "tolerantie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "0,1 %",
+         "label": "0,1 %"
+        },
+        {
+         "waarde": "0,5 %",
+         "label": "0,5 %"
+        },
+        {
+         "waarde": "1 %",
+         "label": "1 %"
+        },
+        {
+         "waarde": "2 %",
+         "label": "2 %"
+        },
+        {
+         "waarde": "5 %",
+         "label": "5 %"
+        },
+        {
+         "waarde": "10 %",
+         "label": "10 %"
+        },
+        {
+         "waarde": "20 %",
+         "label": "20 %"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diode",
@@ -12222,7 +15227,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "led",
@@ -12239,7 +15258,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "transistor",
@@ -12256,7 +15289,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "buis",
@@ -12273,7 +15320,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "trafo",
@@ -12290,7 +15351,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "opamp",
@@ -12307,7 +15382,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "regelaar",
@@ -12324,7 +15413,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "ic",
@@ -12341,7 +15444,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "schakelaar",
@@ -12358,7 +15475,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "kristal",
@@ -12375,7 +15506,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "zekering",
@@ -12392,7 +15537,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "relais",
@@ -12409,7 +15568,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "stekker",
@@ -12426,7 +15599,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "subschakeling",
@@ -12443,7 +15630,21 @@
       "nietPlaatsen",
       "definitie",
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "nietPlaatsen": {
+       "soort": "boolean"
+      },
+      "definitie": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "onderdeeldefinitie"
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "pootje",
@@ -12455,7 +15656,65 @@
       "soort",
       "uitwisselbaar",
       "nietAangesloten"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "passief",
+         "label": "passief"
+        },
+        {
+         "waarde": "ingang",
+         "label": "ingang"
+        },
+        {
+         "waarde": "uitgang",
+         "label": "uitgang"
+        },
+        {
+         "waarde": "tweerichting",
+         "label": "tweerichting"
+        },
+        {
+         "waarde": "tri-state",
+         "label": "tri-state"
+        },
+        {
+         "waarde": "voeding in",
+         "label": "voeding in"
+        },
+        {
+         "waarde": "voeding uit",
+         "label": "voeding uit"
+        },
+        {
+         "waarde": "open collector",
+         "label": "open collector"
+        },
+        {
+         "waarde": "open emitter",
+         "label": "open emitter"
+        },
+        {
+         "waarde": "vrij",
+         "label": "vrij"
+        },
+        {
+         "waarde": "onbepaald",
+         "label": "onbepaald"
+        },
+        {
+         "waarde": "niet aangesloten",
+         "label": "niet aangesloten"
+        }
+       ]
+      },
+      "nietAangesloten": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "net",
@@ -12487,7 +15746,12 @@
      "eigenschappen": [
       "gedragDiagramId",
       "hoofdbestand"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "blad",
@@ -12504,7 +15768,79 @@
       "opmerkingen",
       "papier",
       "bestand"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "schema": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "schema"
+       ]
+      },
+      "papier": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "A5",
+         "label": "A5"
+        },
+        {
+         "waarde": "A4",
+         "label": "A4"
+        },
+        {
+         "waarde": "A3",
+         "label": "A3"
+        },
+        {
+         "waarde": "A2",
+         "label": "A2"
+        },
+        {
+         "waarde": "A1",
+         "label": "A1"
+        },
+        {
+         "waarde": "A0",
+         "label": "A0"
+        },
+        {
+         "waarde": "A",
+         "label": "A"
+        },
+        {
+         "waarde": "B",
+         "label": "B"
+        },
+        {
+         "waarde": "C",
+         "label": "C"
+        },
+        {
+         "waarde": "D",
+         "label": "D"
+        },
+        {
+         "waarde": "E",
+         "label": "E"
+        },
+        {
+         "waarde": "USLetter",
+         "label": "USLetter"
+        },
+        {
+         "waarde": "USLegal",
+         "label": "USLegal"
+        },
+        {
+         "waarde": "USLedger",
+         "label": "USLedger"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "bronbestand",
@@ -12531,6 +15867,95 @@
       "schmitt",
       "versie"
      ],
+     "waarden": {
+      "onderdeeltype": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "onderdeel",
+         "label": "onderdeel"
+        },
+        {
+         "waarde": "weerstand",
+         "label": "weerstand"
+        },
+        {
+         "waarde": "potmeter",
+         "label": "potmeter"
+        },
+        {
+         "waarde": "dubbelepotmeter",
+         "label": "dubbelepotmeter"
+        },
+        {
+         "waarde": "condensator",
+         "label": "condensator"
+        },
+        {
+         "waarde": "spoel",
+         "label": "spoel"
+        },
+        {
+         "waarde": "diode",
+         "label": "diode"
+        },
+        {
+         "waarde": "led",
+         "label": "led"
+        },
+        {
+         "waarde": "transistor",
+         "label": "transistor"
+        },
+        {
+         "waarde": "buis",
+         "label": "buis"
+        },
+        {
+         "waarde": "trafo",
+         "label": "trafo"
+        },
+        {
+         "waarde": "opamp",
+         "label": "opamp"
+        },
+        {
+         "waarde": "regelaar",
+         "label": "regelaar"
+        },
+        {
+         "waarde": "ic",
+         "label": "ic"
+        },
+        {
+         "waarde": "schakelaar",
+         "label": "schakelaar"
+        },
+        {
+         "waarde": "kristal",
+         "label": "kristal"
+        },
+        {
+         "waarde": "zekering",
+         "label": "zekering"
+        },
+        {
+         "waarde": "relais",
+         "label": "relais"
+        },
+        {
+         "waarde": "stekker",
+         "label": "stekker"
+        }
+       ]
+      },
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      },
+      "toestandsdiagram": {
+       "soort": "diagram-verwijzing"
+      }
+     },
      "velden": [
       {
        "id": "pootjes",
@@ -12551,7 +15976,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -13202,7 +16642,49 @@
      "eigenschappen": [
       "instantieVan",
       "kop"
-     ]
+     ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing"
+      },
+      "kop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "object",
+         "label": "object (rechthoek)"
+        },
+        {
+         "waarde": "actor",
+         "label": "actor"
+        },
+        {
+         "waarde": "boundary",
+         "label": "boundary"
+        },
+        {
+         "waarde": "control",
+         "label": "control"
+        },
+        {
+         "waarde": "entity",
+         "label": "entity"
+        },
+        {
+         "waarde": "business-boundary",
+         "label": "business boundary"
+        },
+        {
+         "waarde": "business-control",
+         "label": "business control"
+        },
+        {
+         "waarde": "business-entity",
+         "label": "business entity"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "punt",
@@ -13222,7 +16704,30 @@
      "eigenschappen": [
       "soort",
       "naam"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "alt",
+         "label": "alt (alternatieven)"
+        },
+        {
+         "waarde": "opt",
+         "label": "opt (optioneel)"
+        },
+        {
+         "waarde": "loop",
+         "label": "loop (herhaling)"
+        },
+        {
+         "waarde": "par",
+         "label": "par (parallel)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "constraint",
@@ -13231,7 +16736,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -13283,7 +16803,13 @@
       "argumenten",
       "retourtype",
       "guard"
-     ]
+     ],
+     "waarden": {
+      "operatie": {
+       "soort": "eigen",
+       "datatype": "operatie-keuze"
+      }
+     }
     },
     {
      "id": "asynchroon",
@@ -13308,7 +16834,13 @@
       "argumenten",
       "retourtype",
       "guard"
-     ]
+     ],
+     "waarden": {
+      "operatie": {
+       "soort": "eigen",
+       "datatype": "operatie-keuze"
+      }
+     }
     },
     {
      "id": "retour",
@@ -13333,7 +16865,13 @@
       "argumenten",
       "retourtype",
       "guard"
-     ]
+     ],
+     "waarden": {
+      "operatie": {
+       "soort": "eigen",
+       "datatype": "operatie-keuze"
+      }
+     }
     }
    ],
    "aanwijzingen": [
@@ -13437,6 +16975,59 @@
       "beschrijving",
       "overig"
      ],
+     "waarden": {
+      "ookKlasse": {
+       "soort": "boolean"
+      },
+      "gesloten": {
+       "soort": "boolean"
+      },
+      "nodeKind": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "IRI",
+         "label": "sh:IRI"
+        },
+        {
+         "waarde": "BlankNode",
+         "label": "sh:BlankNode"
+        },
+        {
+         "waarde": "Literal",
+         "label": "sh:Literal"
+        },
+        {
+         "waarde": "BlankNodeOrIRI",
+         "label": "sh:BlankNodeOrIRI"
+        },
+        {
+         "waarde": "BlankNodeOrLiteral",
+         "label": "sh:BlankNodeOrLiteral"
+        },
+        {
+         "waarde": "IRIOrLiteral",
+         "label": "sh:IRIOrLiteral"
+        }
+       ]
+      },
+      "severity": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Warning",
+         "label": "Warning"
+        },
+        {
+         "waarde": "Info",
+         "label": "Info"
+        }
+       ]
+      },
+      "gedeactiveerd": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -13462,6 +17053,53 @@
       "beschrijving",
       "overig"
      ],
+     "waarden": {
+      "nodeKind": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "IRI",
+         "label": "sh:IRI"
+        },
+        {
+         "waarde": "BlankNode",
+         "label": "sh:BlankNode"
+        },
+        {
+         "waarde": "Literal",
+         "label": "sh:Literal"
+        },
+        {
+         "waarde": "BlankNodeOrIRI",
+         "label": "sh:BlankNodeOrIRI"
+        },
+        {
+         "waarde": "BlankNodeOrLiteral",
+         "label": "sh:BlankNodeOrLiteral"
+        },
+        {
+         "waarde": "IRIOrLiteral",
+         "label": "sh:IRIOrLiteral"
+        }
+       ]
+      },
+      "severity": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Warning",
+         "label": "Warning"
+        },
+        {
+         "waarde": "Info",
+         "label": "Info"
+        }
+       ]
+      },
+      "gedeactiveerd": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "eigenschappen",
@@ -13490,7 +17128,35 @@
       "severity",
       "prefixen",
       "overig"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "SHACL",
+         "label": "SHACL (Turtle-fragment)"
+        },
+        {
+         "waarde": "SPARQL",
+         "label": "SPARQL (sh:select / sh:ask)"
+        }
+       ]
+      },
+      "severity": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "Warning",
+         "label": "Warning"
+        },
+        {
+         "waarde": "Info",
+         "label": "Info"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "boundary",
@@ -13653,7 +17319,12 @@
      "omschrijving": "Een dynamisch modelonderdeel dat de simulatie naspeelt: nu een BPMN-diagram (een proces); later een activity- of sequencediagram of een use case-realisatie.",
      "eigenschappen": [
       "verwijstNaar"
-     ]
+     ],
+     "waarden": {
+      "verwijstNaar": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "scenario",
@@ -13671,6 +17342,117 @@
       "bewaarbeleid",
       "bewaarAantal"
      ],
+     "waarden": {
+      "startBij": {
+       "soort": "element-verwijzing",
+       "aard": "begin"
+      },
+      "vulwijze": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig"
+        },
+        {
+         "waarde": "fixture",
+         "label": "uit het scenario (stubs)"
+        }
+       ]
+      },
+      "vulwijze_taak": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig"
+        },
+        {
+         "waarde": "fixture",
+         "label": "uit het scenario (stubs)"
+        }
+       ]
+      },
+      "vulwijze_dienst": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig"
+        },
+        {
+         "waarde": "fixture",
+         "label": "uit het scenario (stubs)"
+        }
+       ]
+      },
+      "vulwijze_expressie": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig"
+        },
+        {
+         "waarde": "fixture",
+         "label": "uit het scenario (stubs)"
+        }
+       ]
+      },
+      "vulwijze_partner": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig"
+        },
+        {
+         "waarde": "fixture",
+         "label": "uit het scenario (stubs)"
+        }
+       ]
+      },
+      "bewaarbeleid": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "alles",
+         "label": "alles"
+        },
+        {
+         "waarde": "laatste",
+         "label": "alleen de laatste … runs"
+        },
+        {
+         "waarde": "ouderdan",
+         "label": "ouder dan … dagen opruimen"
+        }
+       ]
+      },
+      "bewaarAantal": {
+       "soort": "integer"
+      }
+     },
      "velden": [
       {
        "id": "variabelen",
@@ -13688,7 +17470,13 @@
       "typeLabel",
       "sleutel",
       "json"
-     ]
+     ],
+     "waarden": {
+      "instantieVan": {
+       "soort": "element-verwijzing",
+       "aard": "gegevens"
+      }
+     }
     },
     {
      "id": "stub",
@@ -13700,7 +17488,25 @@
       "bezoek",
       "wijze",
       "json"
-     ]
+     ],
+     "waarden": {
+      "bij": {
+       "soort": "element-verwijzing"
+      },
+      "wijze": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "hand",
+         "label": "met de hand (geen waarde)"
+        },
+        {
+         "waarde": "willekeurig",
+         "label": "willekeurig (geen waarde)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "verwachting",
@@ -13713,7 +17519,25 @@
       "via",
       "waarden",
       "reden"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "einde",
+         "label": "een einde"
+        },
+        {
+         "waarde": "gat",
+         "label": "een gat"
+        }
+       ]
+      },
+      "bij": {
+       "soort": "element-verwijzing"
+      }
+     }
     },
     {
      "id": "package",
@@ -13743,7 +17567,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -13969,7 +17808,12 @@
      "omschrijving": "Verwijst naar een andere state machine; dubbelklik opent het diagram.",
      "eigenschappen": [
       "gedragDiagramId"
-     ]
+     ],
+     "waarden": {
+      "gedragDiagramId": {
+       "soort": "diagram-verwijzing"
+      }
+     }
     },
     {
      "id": "keuze",
@@ -13990,7 +17834,12 @@
      "vast": true,
      "eigenschappen": [
       "diep"
-     ]
+     ],
+     "waarden": {
+      "diep": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "entry",
@@ -14011,7 +17860,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -14234,7 +18098,22 @@
      "vast": true,
      "eigenschappen": [
       "richting"
-     ]
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "waardetype",
@@ -14319,7 +18198,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -14427,7 +18321,56 @@
       "doelAlleenLezen",
       "afgeleid",
       "afleidingsregel"
-     ]
+     ],
+     "waarden": {
+      "bronNavigeerbaar": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "ja",
+         "label": "ja (pijl)"
+        },
+        {
+         "waarde": "nee",
+         "label": "nee (×)"
+        }
+       ]
+      },
+      "bronGeordend": {
+       "soort": "boolean"
+      },
+      "bronNietUniek": {
+       "soort": "boolean"
+      },
+      "bronAlleenLezen": {
+       "soort": "boolean"
+      },
+      "doelNavigeerbaar": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "ja",
+         "label": "ja (pijl)"
+        },
+        {
+         "waarde": "nee",
+         "label": "nee (×)"
+        }
+       ]
+      },
+      "doelGeordend": {
+       "soort": "boolean"
+      },
+      "doelNietUniek": {
+       "soort": "boolean"
+      },
+      "doelAlleenLezen": {
+       "soort": "boolean"
+      },
+      "afgeleid": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "afhankelijkheid",
@@ -14477,7 +18420,34 @@
      ],
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "satisfy",
+         "label": "satisfy — Het ontwerpelement voldoet aan de requirement."
+        },
+        {
+         "waarde": "verify",
+         "label": "verify — Het testgeval toont aan dat aan de requirement is voldaan."
+        },
+        {
+         "waarde": "derive",
+         "label": "derive — Deze requirement is afgeleid van een andere."
+        },
+        {
+         "waarde": "refine",
+         "label": "refine — Verfijning: het element maakt de requirement concreter."
+        },
+        {
+         "waarde": "trace",
+         "label": "trace — Algemene herleidbaarheid, zonder verdere betekenis."
+        }
+       ]
+      }
+     }
     },
     {
      "id": "verbinding",
@@ -14746,7 +18716,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -15035,7 +19020,19 @@
      "omschrijving": "Uitgangspunt dat richting geeft aan keuzes in de architectuur.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "principle"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "constraint",
@@ -15043,7 +19040,19 @@
      "omschrijving": "Beperking waarbinnen de architectuur moet blijven.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "constraint"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "assumption",
@@ -15051,7 +19060,16 @@
      "omschrijving": "Veronderstelling die als waar wordt aangenomen zonder bewijs.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "requirement",
@@ -15059,7 +19077,19 @@
      "omschrijving": "Eis waaraan de architectuur moet voldoen.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "requirement"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "location",
@@ -15067,7 +19097,19 @@
      "omschrijving": "Plaats waar iets is of gebeurt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "locatie"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "gap",
@@ -15075,7 +19117,19 @@
      "omschrijving": "Verschil tussen twee toestanden van de architectuur.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "gap"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "work-package",
@@ -15083,7 +19137,19 @@
      "omschrijving": "Afgebakend werk om een verandering te realiseren.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "werkpakket"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "capability",
@@ -15091,7 +19157,19 @@
      "omschrijving": "Vermogen dat met een verandering wordt opgebouwd.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "capability"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "business-rule",
@@ -15099,7 +19177,16 @@
      "omschrijving": "Regel die bepaalt hoe het bedrijf werkt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "driver",
@@ -15107,7 +19194,19 @@
      "omschrijving": "Oorzaak van verandering, van buiten of van binnen.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "driver"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "goal",
@@ -15115,7 +19214,19 @@
      "omschrijving": "Wat de organisatie op hoofdlijnen wil bereiken.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "goal"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "objective",
@@ -15123,7 +19234,20 @@
      "omschrijving": "Meetbaar, in tijd begrensd doel dat een goal concreet maakt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "goal",
+        "outcome"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "measure",
@@ -15131,7 +19255,16 @@
      "omschrijving": "Maat waarmee een objective beoordeeld wordt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "course-of-action",
@@ -15139,7 +19272,19 @@
      "omschrijving": "Gekozen aanpak om een goal te bereiken.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "koers"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "product",
@@ -15147,7 +19292,19 @@
      "omschrijving": "Wat de organisatie levert, als geheel van diensten.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "product"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "organization-unit",
@@ -15155,7 +19312,21 @@
      "omschrijving": "Eenheid in de organisatie met eigen doelen en middelen.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-actor",
+        "business-collaboratie",
+        "collaboratie"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "business-capability",
@@ -15163,7 +19334,19 @@
      "omschrijving": "Wat het bedrijf kan, los van hoe en door wie.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "capability"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "value-stream",
@@ -15171,7 +19354,19 @@
      "omschrijving": "Reeks stappen die waarde oplevert voor een belanghebbende.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "waardestroom"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "business-information",
@@ -15179,7 +19374,19 @@
      "omschrijving": "Informatie zoals het bedrijf haar kent en gebruikt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-object"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "function",
@@ -15187,7 +19394,20 @@
      "omschrijving": "Samenhangend geheel van gedrag, ingedeeld naar wat nodig is.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-functie",
+        "functie"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "actor",
@@ -15195,7 +19415,21 @@
      "omschrijving": "Persoon, organisatie of systeem dat een rol speelt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-actor",
+        "business-rol",
+        "rol"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "process",
@@ -15203,7 +19437,20 @@
      "omschrijving": "Opeenvolging van activiteiten met een uitkomst.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-proces",
+        "proces"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "control",
@@ -15211,7 +19458,16 @@
      "omschrijving": "Controle die bewaakt dat een proces goed verloopt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "event",
@@ -15219,7 +19475,20 @@
      "omschrijving": "Gebeurtenis waarop gereageerd wordt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-event",
+        "event"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "service-quality",
@@ -15227,7 +19496,16 @@
      "omschrijving": "Kwaliteitseis die op een dienst van toepassing is.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "contract",
@@ -15235,7 +19513,19 @@
      "omschrijving": "Afspraak over een dienst tussen leverancier en afnemer.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "contract"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "business-service",
@@ -15243,7 +19533,20 @@
      "omschrijving": "Dienst die het bedrijf levert via een afgesproken koppelvlak.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "business-service",
+        "service"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "data-entity",
@@ -15251,7 +19554,20 @@
      "omschrijving": "Gegevens zoals een systeem ze vastlegt.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "data-object",
+        "business-object"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "logical-data-component",
@@ -15259,7 +19575,16 @@
      "omschrijving": "Logische groepering van data-entiteiten, los van techniek.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "physical-data-component",
@@ -15267,7 +19592,19 @@
      "omschrijving": "Concrete opslag van een logische datacomponent.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "artifact"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "application-service",
@@ -15275,7 +19612,20 @@
      "omschrijving": "Dienst die een applicatie levert.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "app-service",
+        "service"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "logical-application-component",
@@ -15283,7 +19633,19 @@
      "omschrijving": "Applicatie als samenhangend geheel van functies, los van product.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "app-component"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "physical-application-component",
@@ -15291,7 +19653,20 @@
      "omschrijving": "Concrete applicatie die een logische component invult.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "app-component",
+        "artifact"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "technology-service",
@@ -15299,7 +19674,20 @@
      "omschrijving": "Technische dienst (platform, opslag, netwerk).",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "tech-service",
+        "service"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "logical-technology-component",
@@ -15307,7 +19695,20 @@
      "omschrijving": "Technische bouwsteen, los van product of leverancier.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "node",
+        "systeemsoftware"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "physical-technology-component",
@@ -15315,7 +19716,22 @@
      "omschrijving": "Concreet technisch product of concrete installatie.",
      "eigenschappen": [
       "archimate"
-     ]
+     ],
+     "waarden": {
+      "archimate": {
+       "soort": "element-verwijzing",
+       "elementTypes": [
+        "node",
+        "device",
+        "systeemsoftware",
+        "equipment"
+       ],
+       "profielen": [
+        "archimate05",
+        "archimate4"
+       ]
+      }
+     }
     },
     {
      "id": "boundary",
@@ -16476,6 +20892,28 @@
       "richting",
       "schrijver"
      ],
+     "waarden": {
+      "versieIsGetal": {
+       "soort": "boolean"
+      },
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in (van buiten → model)"
+        },
+        {
+         "waarde": "tussen",
+         "label": "tussen (model → model)"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit (model → buiten: een formaat of een artefact voor een component)"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "regels",
@@ -16506,7 +20944,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -16648,7 +21101,26 @@
       "preconditie",
       "postconditie",
       "flowOfEvents"
-     ]
+     ],
+     "waarden": {
+      "triggerSoort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "actor",
+         "label": "actor (de primaire actor start)"
+        },
+        {
+         "waarde": "tijd",
+         "label": "tijd (bv. elke nacht, batch)"
+        },
+        {
+         "waarde": "gebeurtenis",
+         "label": "gebeurtenis (bv. een bericht komt binnen)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "systeem",
@@ -16683,7 +21155,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -16712,7 +21199,12 @@
      ],
      "eigenschappen": [
       "primair"
-     ]
+     ],
+     "waarden": {
+      "primair": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "include",
@@ -17024,7 +21516,12 @@
       "label",
       "svg",
       "monochroom"
-     ]
+     ],
+     "waarden": {
+      "monochroom": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "vorm",
@@ -17036,7 +21533,22 @@
       "minMaat",
       "ankers",
       "overig"
-     ]
+     ],
+     "waarden": {
+      "ankers": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "rechthoek",
+         "label": "rechthoek"
+        },
+        {
+         "waarde": "rand",
+         "label": "rand (volgt de vorm)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "koppeling",
@@ -17048,7 +21560,26 @@
       "setLabel",
       "typeWeergave",
       "regels"
-     ]
+     ],
+     "waarden": {
+      "typeWeergave": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "geen",
+         "label": "geen"
+        },
+        {
+         "waarde": "icoon",
+         "label": "icoon"
+        },
+        {
+         "waarde": "tekst",
+         "label": "tekst"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "constraint",
@@ -17057,7 +21588,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -17192,6 +21738,30 @@
       "stijl",
       "transport"
      ],
+     "waarden": {
+      "protocol": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "soap12",
+         "label": "SOAP 1.2"
+        },
+        {
+         "waarde": "http",
+         "label": "HTTP"
+        }
+       ]
+      },
+      "stijl": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "rpc",
+         "label": "rpc"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "operaties",
@@ -17218,7 +21788,12 @@
      "omschrijving": "wsdl:types — de ingesloten of geïmporteerde XML Schema's.",
      "eigenschappen": [
       "schema"
-     ]
+     ],
+     "waarden": {
+      "schema": {
+       "soort": "element-verwijzing"
+      }
+     }
     },
     {
      "id": "boundary",
@@ -17232,7 +21807,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -17292,7 +21882,22 @@
      "eigenschappen": [
       "operatie",
       "rol"
-     ]
+     ],
+     "waarden": {
+      "rol": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "output",
+         "label": "output"
+        },
+        {
+         "waarde": "fault",
+         "label": "fault"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "gebruiktTypes",
@@ -17495,6 +22100,17 @@
       "elementFormDefault",
       "version"
      ],
+     "waarden": {
+      "elementFormDefault": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "qualified",
+         "label": "qualified"
+        }
+       ]
+      }
+     },
      "leden": [
       "complexType",
       "simpleType",
@@ -17515,6 +22131,27 @@
       "modelGroup",
       "mixed"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      },
+      "modelGroup": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "choice",
+         "label": "choice"
+        },
+        {
+         "waarde": "all",
+         "label": "all"
+        }
+       ]
+      },
+      "mixed": {
+       "soort": "boolean"
+      }
+     },
      "velden": [
       {
        "id": "elementen",
@@ -17537,6 +22174,24 @@
       "base",
       "derivation"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      },
+      "derivation": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "list",
+         "label": "list"
+        },
+        {
+         "waarde": "union",
+         "label": "union"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "facets",
@@ -17554,6 +22209,24 @@
       "base",
       "derivation"
      ],
+     "waarden": {
+      "abstract": {
+       "soort": "boolean"
+      },
+      "derivation": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "list",
+         "label": "list"
+        },
+        {
+         "waarde": "union",
+         "label": "union"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "facets",
@@ -17575,7 +22248,12 @@
       "typeLabel",
       "nillable",
       "substitutionGroup"
-     ]
+     ],
+     "waarden": {
+      "nillable": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "attribute",
@@ -17592,6 +22270,21 @@
      "eigenschappen": [
       "modelGroup"
      ],
+     "waarden": {
+      "modelGroup": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "choice",
+         "label": "choice"
+        },
+        {
+         "waarde": "all",
+         "label": "all"
+        }
+       ]
+      }
+     },
      "velden": [
       {
        "id": "elementen",
@@ -17624,7 +22317,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
@@ -17732,7 +22440,22 @@
      ],
      "eigenschappen": [
       "soort"
-     ]
+     ],
+     "waarden": {
+      "soort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "include",
+         "label": "include"
+        },
+        {
+         "waarde": "redefine",
+         "label": "redefine"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "dependency",

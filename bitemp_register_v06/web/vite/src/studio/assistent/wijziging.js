@@ -19,6 +19,8 @@ import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/mode
 import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../diagramcore/types/handelingen.js";
 import { vindDeel, linkIdVan, delenVan } from "../koppelDeel.js";
 import { metVeldUuid } from "../veldUuid.js";
+import { zoekVerwijzing } from "./eigenschapWaarde.js";
+import { controleerProces } from "./procesControle.js";
 import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
@@ -124,9 +126,13 @@ const CONTAINER = { breedte: 320, hoogte: 200 };
  *   (M3 `acties`, 10-12). De handeling draait hier op een tijdelijke store
  *   (`diagramcore/types/handelingen.js`); wat ze verandert komt als gewone wijziging in het
  *   voorstel. Zonder descriptor: de handeling wordt overgeslagen en gemeld.
+ *   `aardVan`: (profielId, type) → de M3-aard van een elementtype, voor een verwijzing die alleen
+ *   naar een bepaalde aard mag. Zonder: daar wordt niet op gelet.
+ *   `stand.profielen` bevat bij voorkeur alle talen van het project: een nieuw id moet in geen enkele
+ *   taal voorkomen, en een verwijzing mag naar elke taal wijzen.
  *   `stam`: id van het stamproject (een branch: zijn MAIN), voor de uuid van een veld (veldUuid.js).
  */
-export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [], descriptor = () => null, stam = null }) {
+export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [], descriptor = () => null, aardVan = undefined, stam = null }) {
   const taal = new Map(samenvattingen.map((s) => [s.id, s]));
   const etVan = (profielId, type) => taal.get(profielId)?.elementen.find((e) => e.id === type);
   const profielen = {}; // profielId → {elements, diagrams}
@@ -136,10 +142,11 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   // Wat het plan vroeg maar hier niet kon (layout onbekend, element niet op het diagram).
   const nietUitgevoerd = [];
 
-  // ── Ids ──
-  const uniek = (profielId, basis) => {
-    const h = huidig(profielId), b = bij(profielId);
-    const bezet = (id) => !!(h.elements?.[id] || h.diagrams?.[id] || b.elements[id] || b.diagrams[id]);
+  // ── Ids ── Uniek over alle talen van het project (17-12): een beslissing en een taak met dezelfde
+  // naam kregen hetzelfde id, en dan wijst dat id in een volgend plan er niet meer één aan.
+  const uniek = (_profielId, basis) => {
+    const alles = [...Object.values(stand.profielen || {}), ...Object.values(profielen)];
+    const bezet = (id) => alles.some((p) => p?.elements?.[id] || p?.diagrams?.[id]);
     let id = basis;
     for (let n = 2; bezet(id); n += 1) id = `${basis}_${n}`;
     return id;
@@ -230,7 +237,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   // Eigenschappen van een bestaand element (15-12): alleen de genoemde sleutels, de rest blijft.
   for (const z of plan.eigenschapZet || []) {
     const el = elementVan(z.profielId, z.id);
-    if (el) bij(z.profielId).elements[z.id] = { ...el, data: { ...(el.data || {}), ...z.data } };
+    if (el && Object.keys(z.data).length) bij(z.profielId).elements[z.id] = { ...el, data: { ...(el.data || {}), ...z.data } };
   }
   // Diagrammen hernoemen (06-11). Later in deze functie kan hetzelfde diagram knopen krijgen;
   // die lezen eerst uit `bij`, dus de nieuwe naam blijft.
@@ -286,7 +293,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     Object.values(huidig(profielId).diagrams || {}).filter((d) => (d.nodes || []).some((n) => n.elementId === elementId)).map((d) => d.id);
   for (const { profielId, lid, container } of containerOpDiagrammen) {
     for (const did of opBestaand(profielId, lid)) {
-      const sleutel = `bestaand:${did}`;
+      const sleutel = `bestaand:${profielId}::${did}`;
       if (!diagramId.has(sleutel)) diagramId.set(sleutel, { profielId, id: did, nieuw: false, map: null });
       zetOp(sleutel, container);
     }
@@ -295,14 +302,16 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   const relatiesOp = new Map(); // diagram-sleutel → relatie-ids, in planvolgorde (voor de nazorg)
   const onthoudRelatie = (sleutel, id) => { if (!relatiesOp.has(sleutel)) relatiesOp.set(sleutel, []); relatiesOp.get(sleutel).push(id); };
   const bestaandSleutel = (profielId, did) => {
-    const sleutel = `bestaand:${did}`;
+    const sleutel = `bestaand:${profielId}::${did}`;
     if (!diagramId.has(sleutel)) diagramId.set(sleutel, { profielId, id: did, nieuw: false, map: null });
     return sleutel;
   };
+  const connectorIds = []; // in planvolgorde
   for (const c of plan.connectoren) {
     const bron = ref(c.bron), doel = ref(c.doel);
     const bronEl = elementVan(c.profielId, bron), doelEl = elementVan(c.profielId, doel);
     const id = uniek(c.profielId, `${prefix}_${c.type}_${slug(bronEl?.naam)}_${slug(doelEl?.naam)}`.slice(0, 60));
+    connectorIds.push(id);
     // Deel → geheel (puur-uml 2.0.0): het plan volgt de huidige richting; het merkteken voorkomt dat
     // de migratie in de Studio hem omdraait (puur-uml/geheelDeel.js).
     const deelNaarGeheel = taal.get(c.profielId)?.connectoren?.find((x) => x.id === c.type)?.deelNaarGeheel;
@@ -319,7 +328,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
       if (plan1) sleutel = plan1.sleutel;
       else if (opB.length || opD.length) {
         const doelDiagram = opB[0] || opD[0];
-        sleutel = `bestaand:${doelDiagram}`;
+        sleutel = `bestaand:${c.profielId}::${doelDiagram}`;
         if (!diagramId.has(sleutel)) diagramId.set(sleutel, { profielId: c.profielId, id: doelDiagram, nieuw: false, map: null });
       } else { zonderDiagram.push(id); continue; }
     }
@@ -750,17 +759,19 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     if (b.soort === "zet") {
       const doel = zoekMap(b.in);
       if (!doel) { nietUitgevoerd.push(`Map "${b.in}" bestaat niet; "${b.id}" niet verplaatst.`); continue; }
-      let sleutel = null;
+      // `taal::id`, of een id dat maar één keer voorkomt; bij meer geen gok (17-12).
+      const past = [];
+      let relatie = false;
       for (const [profielId, p] of Object.entries(stand.profielen || {})) {
-        const el = { ...(p.elements || {}), ...(bij(profielId).elements || {}) }[b.id];
-        if (el) {
-          if (el.source) { nietUitgevoerd.push(`"${b.id}" is een relatie; een relatie staat niet in de boom.`); sleutel = false; break; }
-          sleutel = `el::${profielId}::${b.id}`; break;
-        }
-        const d = { ...(p.diagrams || {}), ...(bij(profielId).diagrams || {}) }[b.id];
-        if (d) { sleutel = `${profielId}::${b.id}`; break; }
+        const id = b.id.startsWith(`${profielId}::`) ? b.id.slice(profielId.length + 2) : b.id;
+        const el = profielen[profielId]?.elements[id] || p.elements?.[id];
+        if (el?.source) relatie = true;
+        else if (el) past.push({ sleutel: `el::${profielId}::${id}`, als: `${profielId}::${id}` });
+        else if (profielen[profielId]?.diagrams[id] || p.diagrams?.[id]) past.push({ sleutel: `${profielId}::${id}`, als: `${profielId}::${id}` });
       }
-      if (sleutel === false) continue;
+      if (past.length > 1) { nietUitgevoerd.push(`"${b.id}" bestaat in meer talen; niet verplaatst. Schrijf ${past.map((x) => x.als).join(" of ")}.`); continue; }
+      if (!past.length && relatie) { nietUitgevoerd.push(`"${b.id}" is een relatie; een relatie staat niet in de boom.`); continue; }
+      const sleutel = past[0]?.sleutel;
       if (!sleutel) { nietUitgevoerd.push(`"${b.id}" is geen bestaand element of diagram (in de talen van deze opdracht); niet verplaatst.`); continue; }
       if ((stand.plaatsing?.[sleutel] ?? null) === (doel.id || null) && !(sleutel in plaatsing)) continue;
       plaatsing[sleutel] = doel.id || null;
@@ -777,7 +788,12 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     const el = uuidPatches[r.profielId]?.[r.elementId] || elementVan(r.profielId, r.elementId);
     if (r.deel.soort !== "veld" || delenVan(el).some((d) => d.soort === "veld" && d.id === r.deel.id && d.uuid)) return;
     const met = metVeldUuid(el, r.deel.naam, stam);
-    if (!met) return;
+    if (!met) {
+      // Al eerder in dit plan een uuid gekregen (een tweede verwijzing naar hetzelfde veld).
+      const al = delenVan(el).find((d) => d.soort === "veld" && d.uuid && d.naam === r.deel.naam);
+      if (al) r.deel = { ...r.deel, id: al.id };
+      return;
+    }
     if (bij(r.profielId).elements[r.elementId]) bij(r.profielId).elements[r.elementId] = met.element;
     else (uuidPatches[r.profielId] ||= {})[r.elementId] = met.element;
     r.deel = { ...r.deel, id: met.uuid };
@@ -798,6 +814,49 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
       return { id: linkIdVan(rij, kolom), rij, kolom, soort: v.soort, omgekeerd: false };
     })
     .filter(Boolean);
+
+  // ── 6b. Eigenschappen die naar een element, veld of diagram wijzen (eigenschapWaarde.js), in de
+  // vorm waarin de Studio ze bewaart. Na de elementen en velden van dit plan, want die mogen ook. ──
+  const verwijsEffect = []; // {profielId, id, naam, key, naar}
+  const verwijzers = [
+    ...plan.elementen.map((e) => ({ profielId: e.profielId, id: idVan.get(e.sleutel), naam: e.naam || e.type, verwijs: e.verwijs })),
+    ...(plan.eigenschapZet || []).map((z) => ({ profielId: z.profielId, id: z.id, naam: z.naam || z.id, verwijs: z.verwijs })),
+    ...plan.connectoren.map((c, i) => ({ profielId: c.profielId, id: connectorIds[i], naam: c.naam || c.type, verwijs: c.verwijs })),
+  ].filter((x) => x.id && x.verwijs?.length);
+  if (verwijzers.length) {
+    const alles = {};
+    for (const pid of new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])) {
+      alles[pid] = { elements: { ...huidig(pid).elements, ...(uuidPatches[pid] || {}), ...profielen[pid]?.elements }, diagrams: { ...huidig(pid).diagrams, ...profielen[pid]?.diagrams } };
+    }
+    const zoek = {
+      profielen: alles,
+      sleutel: (s) => { const e = plan.elementen.find((x) => x.sleutel === s); return e ? { profielId: e.profielId, id: idVan.get(s) } : null; },
+      diagramSleutel: (s) => { const d = diagramId.get(s); return d ? { profielId: d.profielId, id: d.id } : null; },
+      aardVan,
+    };
+    for (const x of verwijzers) {
+      for (const { key, opgave, regel } of x.verwijs) {
+        const naar = zoekVerwijzing(opgave, regel, zoek);
+        if ("fout" in naar) { nietUitgevoerd.push(`${x.naam}: ${key} niet gezet: ${naar.fout}.`); continue; }
+        let waarde = /** @type {any} */ (naar);
+        if (naar.veldNaam) {
+          // Het veld krijgt een uuid als het die nog niet had: dat is de blijvende binding.
+          const r = { profielId: naar.profielId, elementId: naar.elementId, deel: { soort: "veld", id: naar.uuid || naar.veldNaam, naam: naar.veldNaam } };
+          geefVeldUuid(r);
+          waarde = { profielId: naar.profielId, elementId: naar.elementId, veldNaam: naar.veldNaam, ...(r.deel.id !== naar.veldNaam ? { uuid: r.deel.id } : {}) };
+        } else if (naar.diagramId && naar.profielId === x.profielId) {
+          waarde = naar.diagramId; // binnen de eigen taal een kale id, zoals de kiezer in de Studio
+        }
+        const el = profielen[x.profielId]?.elements[x.id] || uuidPatches[x.profielId]?.[x.id] || elementVan(x.profielId, x.id);
+        if (!el) continue;
+        if (uuidPatches[x.profielId]) delete uuidPatches[x.profielId][x.id];
+        bij(x.profielId).elements[x.id] = { ...el, data: { ...(el.data || {}), [key]: waarde } };
+        const doel = alles[naar.profielId]?.elements?.[naar.elementId] || alles[naar.profielId]?.diagrams?.[naar.diagramId];
+        verwijsEffect.push({ profielId: x.profielId, id: x.id, naam: x.naam, key, naar: `${doel?.naam || naar.elementId || naar.diagramId}${naar.veldNaam ? `.${naar.veldNaam}` : ""}` });
+      }
+    }
+    for (const pid of Object.keys(uuidPatches)) if (!Object.keys(uuidPatches[pid]).length) delete uuidPatches[pid];
+  }
 
   // ── 7. Weghalen (AI-2 stap 2): een element met zijn connectoren uit het model en van alle
   // diagrammen (knopen en lijndata), en uit de boom; een relatie alleen zelf. ──
@@ -822,6 +881,29 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     }
   }
 
+  // ── 8. Processen: wijst een taak een beslissing aan, en gebruiken de condities haar uitkomst goed?
+  // Na alles, want de taak, de conditie en de tabel kunnen in hetzelfde plan zitten. Een verkeerde
+  // conditie uit dit plan wordt niet gezet; wat er al stond blijft staan en wordt gemeld. ──
+  const letOp = [];
+  for (const pid of Object.keys(profielen)) {
+    if (taal.get(pid)?.diagramTypeId !== "bpmn-motor") continue;
+    const nieuw = (p) => { const uit = { ...huidig(p).elements, ...profielen[p]?.elements }; for (const id of wis[p] || []) delete uit[id]; return uit; };
+    const r = controleerProces({
+      oud: huidig(pid).elements || {},
+      elementen: nieuw(pid),
+      diagrammen: Object.values({ ...huidig(pid).diagrams, ...profielen[pid].diagrams }),
+      beslissingen: [...new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])].flatMap((p) => Object.values(nieuw(p)).filter((e) => e?.elementType === "decision")),
+    });
+    letOp.push(...r.letOp);
+    nietUitgevoerd.push(...r.nietGezet.map((x) => x.melding));
+    for (const { id } of r.nietGezet) {
+      const el = profielen[pid].elements[id];
+      const { conditie: _weg, ...data } = el.data || {};
+      const oud = huidig(pid).elements?.[id]?.data?.conditie;
+      profielen[pid].elements[id] = { ...el, data: oud === undefined ? data : { ...data, conditie: oud } };
+    }
+  }
+
   // ── Samenvatting ──
   const nEl = plan.elementen.length;
   const nRel = plan.connectoren.length;
@@ -832,7 +914,9 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   if (nEl) delen.push(`${nEl} element${nEl === 1 ? "" : "en"}`);
   if (nRel) delen.push(`${nRel} relatie${nRel === 1 ? "" : "s"}`);
   if (plan.hernoemd.length) delen.push(`${plan.hernoemd.length} hernoemd`);
-  if (plan.eigenschapZet?.length) delen.push(`eigenschappen van ${plan.eigenschapZet.length} element${plan.eigenschapZet.length === 1 ? "" : "en"}`);
+  // Alleen wat echt gezet is: een verwijzing die niets aanwijst telt niet mee.
+  const nEig = (plan.eigenschapZet || []).filter((z) => Object.keys(z.data).length || verwijsEffect.some((v) => v.profielId === z.profielId && v.id === z.id)).length;
+  if (nEig) delen.push(`eigenschappen van ${nEig} element${nEig === 1 ? "" : "en"}`);
   if (plan.diagramHernoemd?.length) delen.push(`${plan.diagramHernoemd.length} diagram${plan.diagramHernoemd.length === 1 ? "" : "men"} hernoemd`);
   if (nVerwijzingen) delen.push(`${nVerwijzingen} doorklik${nVerwijzingen === 1 ? "" : "ken"}`);
   if (nVelden) delen.push(`${nVelden} veld${nVelden === 1 ? "" : "en"}`);
@@ -859,7 +943,9 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     wis,
     plaatsingWis,
     nietUitgevoerd,
+    letOp,
     veldenEffect,
+    verwijsEffect,
     handelingEffect,
     mapPatches,
     samenvatting: delen.length ? delen.join(", ") : "geen wijzigingen",

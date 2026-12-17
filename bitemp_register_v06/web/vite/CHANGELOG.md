@@ -14,6 +14,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **De simulatie speelt op een paneel uit het model** (17-12): wijst een realisatie naar het schema dat je simuleert, dan
   verschijnt dat paneel, met de fronts zoals je ze getekend hebt. Een control die nergens aan hangt staat er bleek. Zonder
   paneel in het project blijft dat van de stem werken.
+- **Een nieuw account begint in het lichte thema** (17-12, Mark). Plaatjes die je uit de Studio exporteert zijn dan
+  ook licht. Wie al een thema koos of de Studio al gebruikte, houdt wat die had. De render-API was zonder `theme`
+  al licht; dat ligt nu vast in een test.
+- **Profielen, weergaven en transformaties zijn alleen-lezen voor een modelleur** (17-12, besluit Mark 16-10).
+  Wijzigen mag vanaf de rol ontwerper; een modelleur of lezer ziet alles en kan het sidecar-project openen en
+  exporteren. Ook de profiel-editor en de eigen vormen en iconen zijn dan alleen te bekijken.
 - **De grafiek van de simulatie is in hoogte te verslepen** (17-12, Mark), met de greep aan de bovenrand; dubbelklik
   zet hem terug. De hoogte blijft bewaard in de browser, en de grafiek gebruikt nu de volle breedte.
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
@@ -27,6 +33,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **De assistent en de MCP controleren waarden** (17-12, na de eerste proefrun van de dienstenagent): een keuze die
+  niet bestaat of een verwijzing die niets aanwijst wordt niet meer stil overgenomen, maar gemeld met wat er wel
+  kan. Ja/nee wordt een echte waarde. Een id dat in twee talen voorkomt, is te noemen als `taal::id`, en een nieuw
+  id is uniek in het hele project.
+- **Beslistabellen in een proces** (17-12, na de tweede proefrun van de dienstenagent): de export vindt de
+  beslistabel van een taak ook op het id of de naam van de beslissing. Een conditie die de hele uitkomst vergelijkt
+  in plaats van één kolom (`besluit == "ja"`) was nooit waar; de export, de assistent en de MCP melden dat nu met
+  de goede schrijfwijze. Een invoergegeven met spaties in de naam wordt in de export een geldige variabelenaam.
+- **`formulier_vullen` (MCP) werkt ook met een canoniek model in het project** en controleert dan de veldpaden.
 - **Pinnamen in een chip zijn in het donkere thema weer te lezen** (Schakeling 1.38.1, 17-12): een tekst op een
   gevuld vlak van het symbool krijgt de tekstkleur van dat vlak, een tekst ernaast die van het canvas. Ook de naam
   boven een losse poort, op het binnendiagram van een subschakeling, is weer te lezen.

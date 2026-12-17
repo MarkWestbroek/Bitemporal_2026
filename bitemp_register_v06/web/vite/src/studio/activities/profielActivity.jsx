@@ -16,6 +16,7 @@ import { IconProfiel05 } from "../icons";
 import useStudioStore from "../useStudioStore";
 import { valideerDiagramType } from "../../diagramcore/types/typeRegistry.js";
 import { HOOK_CATALOGUS, vertaalHooks, LEEG_SJABLOON, GRAAF_DEMO } from "./profielGereedschap.js";
+import { magOntwerpen, ALLEEN_LEZEN_TEKST } from "../ontwerpRecht.js";
 import { vraagBevestiging } from "../naamDialog.jsx";
 import {
   leesProfielen,
@@ -141,14 +142,14 @@ function ProfielSidebar() {
   const lijst = Object.values(profielen);
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", fontSize: 13 }}>
-      <div style={{ padding: "6px 8px", borderBottom: "1px solid var(--s-border)", display: "flex", flexDirection: "column", gap: 4 }}>
+      {magOntwerpen() && <div style={{ padding: "6px 8px", borderBottom: "1px solid var(--s-border)", display: "flex", flexDirection: "column", gap: 4 }}>
         <button className="dc-mini-knop" onClick={() => nieuwVanSjabloon(LEEG_SJABLOON)}>
           ＋ Nieuw (leeg sjabloon)
         </button>
         <button className="dc-mini-knop" onClick={() => nieuwVanSjabloon(GRAAF_DEMO)}>
           ＋ Graaf-demo (bol-shape)
         </button>
-      </div>
+      </div>}
       <div style={{ flex: 1, overflow: "auto", padding: 6 }}>
         {lijst.length === 0 && (
           <p style={{ margin: 8, color: "var(--s-fg-muted)" }}>
@@ -175,7 +176,7 @@ function ProfielSidebar() {
             <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               ⚙ {kern.label || kern.id}
             </span>
-            {kern.id === actiefId && (
+            {kern.id === actiefId && magOntwerpen() && (
               <button
                 className="dc-mini-knop is-gevaar"
                 title="Verwijderen uit opslag"
@@ -207,9 +208,13 @@ function ProfielMain() {
       </div>
       <div style={{ padding: "8px 10px", display: "flex", gap: 8, borderBottom: "1px solid var(--s-border)" }}>
         <button className="dc-mini-knop" onClick={valideer}>Valideer</button>
-        <button className="dc-mini-knop" onClick={opslaanEnRegistreer} style={{ fontWeight: 600 }}>
-          Opslaan &amp; registreren
-        </button>
+        {magOntwerpen() ? (
+          <button className="dc-mini-knop" onClick={opslaanEnRegistreer} style={{ fontWeight: 600 }}>
+            Opslaan &amp; registreren
+          </button>
+        ) : (
+          <span data-testid="alleen-lezen" style={{ fontSize: 12, color: "var(--s-fg-muted)" }}>{ALLEEN_LEZEN_TEKST}</span>
+        )}
       </div>
       {melding && (
         <div
@@ -227,6 +232,7 @@ function ProfielMain() {
       <textarea
         value={tekst}
         onChange={(e) => setTekst(e.target.value)}
+        readOnly={!magOntwerpen()}
         spellCheck={false}
         style={{
           flex: 1,

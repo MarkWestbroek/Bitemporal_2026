@@ -5,7 +5,7 @@
  *
  *   1 lezer      (= viewer)  bekijken, documenten genereren
  *   2 modelleur              modellen bewerken in projecten waar je schrijfrecht hebt
- *   3 ontwerper              + formulierdefinities, documentsjablonen, huisstijl
+ *   3 ontwerper              + formulierdefinities, documentsjablonen, huisstijl, profielen (M2)
  *   4 bouwer     (= editor)  + codegen, schema publiceren, EA-import
  *   5 beheerder  (= admin)   + gebruikers, rollen, beleid
  *
@@ -28,7 +28,7 @@ export const TOEKENBARE_ROLLEN = ["lezer", "modelleur", "ontwerper", "bouwer", "
 export const ROL_UITLEG = {
   lezer: "bekijkt projecten en genereert documenten",
   modelleur: "bewerkt modellen in projecten met schrijfrecht",
-  ontwerper: "als modelleur, plus formulieren, documentsjablonen en huisstijl",
+  ontwerper: "als modelleur, plus profielen, weergaven, formulieren, documentsjablonen en huisstijl",
   bouwer: "als ontwerper, plus codegen, schema publiceren en EA-import",
   beheerder: "alles, ook gebruikers uitnodigen en rechten geven",
 };

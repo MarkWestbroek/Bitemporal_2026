@@ -206,7 +206,7 @@ export function vindBeslissing(dmnModellen, id, edienst) {
     const model = bestand?.model || bestand;
     for (const el of Object.values(model?.elements || {})) {
       if (el.elementType !== "decision") continue;
-      if (el.id === id || (naam && el.naam === naam) || (!naam && bpmnIdUit(el.naam) === id)) return { model, beslissing: el };
+      if (el.id === id || (naam && el.naam === naam) || (!naam && (el.naam === id || bpmnIdUit(el.naam) === id))) return { model, beslissing: el };
     }
   }
   return null;

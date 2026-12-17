@@ -287,7 +287,7 @@ De `description` property bestond al in het velddata-model (aangemaakt in `addVe
 
 ## Styling & Thema-toggle (donker / licht)
 
-De IDE ondersteunt zowel een **donker** als een **licht** thema. Het thema kan gewisseld worden via de **☀️ Licht / 🌙 Donker** knop in de toolbar. De keuze wordt opgeslagen in `localStorage` onder de sleutel `ide-theme` en blijft dus behouden na herladen.
+De IDE ondersteunt zowel een **donker** als een **licht** thema. Het thema kan gewisseld worden via de **☀️ Licht / 🌙 Donker** knop in de toolbar. De keuze wordt opgeslagen in `localStorage` onder de sleutel `ide-theme` en blijft dus behouden na herladen. Een nieuw account (een browser zonder eerdere Studio-gegevens) begint sinds 17-12-2026 **licht**; wie de Studio al gebruikte zonder te kiezen, houdt donker (`beginThema` in `useUIStore.js`).
 
 Diagram nodes behouden hun **lichte achtergrondkleuren** in beide thema's — identiek aan EditorV2.
 

@@ -6,24 +6,39 @@
  */
 import { create } from "zustand";
 
-/** Lees thema uit localStorage of default naar "dark" */
-function getInitialTheme() {
+const THEMA_SLEUTEL = "ide-theme";
+/** Sleutels die Studio en IDE zelf bewaren: staat er een, dan is deze browser al eerder gebruikt. */
+const GEBRUIKT = ["studio-shell", "studio-modelleren", "ide-model-store", "ide-layout"];
+
+/**
+ * Het thema bij het openen (17-12-2026, Mark: "nieuwe accounts krijgen eerst licht"). Een gemaakte
+ * keuze gaat voor. Zonder keuze: licht, behalve in een browser die al in gebruik was toen donker nog
+ * de standaard was; die houdt wat ze had. De uitkomst wordt meteen bewaard, want na het eerste
+ * gebruik is "nieuw" niet meer van "al in gebruik" te onderscheiden.
+ * @param {Pick<Storage, "getItem"|"setItem">} opslag
+ * @returns {"light"|"dark"}
+ */
+export function beginThema(opslag) {
   try {
-    const stored = localStorage.getItem("ide-theme");
-    if (stored === "light" || stored === "dark") return stored;
-  } catch { /* ignore */ }
-  return "dark";
+    const bewaard = opslag.getItem(THEMA_SLEUTEL);
+    if (bewaard === "light" || bewaard === "dark") return bewaard;
+    const thema = GEBRUIKT.some((k) => opslag.getItem(k) !== null) ? "dark" : "light";
+    opslag.setItem(THEMA_SLEUTEL, thema);
+    return thema;
+  } catch {
+    return "light";
+  }
 }
 
 const useUIStore = create((set) => ({
   // === Thema ===
   /** "dark" | "light" — persisteert in localStorage */
-  theme: getInitialTheme(),
+  theme: beginThema(globalThis.localStorage),
 
   toggleTheme: () =>
     set((state) => {
       const next = state.theme === "dark" ? "light" : "dark";
-      try { localStorage.setItem("ide-theme", next); } catch { /* ignore */ }
+      try { localStorage.setItem(THEMA_SLEUTEL, next); } catch { /* ignore */ }
       return { theme: next };
     }),
 

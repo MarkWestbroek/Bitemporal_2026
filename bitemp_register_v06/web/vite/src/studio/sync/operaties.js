@@ -65,6 +65,17 @@ let stempelGebruiker = ""; // de ingelogde gebruiker (lokale stempel)
 const voorlopig = new Map();
 const VOORLOPIG_MAX = 500;
 
+/**
+ * De wacht op eigen acties (studio/ontwerpRecht.js, 17-12): geeft ze `false`, dan gebeurt er niets.
+ * Geldt niet voor het werk van anderen, het laden van een project en afleidingen.
+ * @type {((store: string, op: string) => boolean)|null}
+ */
+let actieWacht = null;
+export function zetActieWacht(fn) {
+  actieWacht = fn;
+}
+const tegengehouden = (naam, op) => !!actieWacht && !remoteDiepte && !gedempt && !afleidDiepte && !stempelBezig && !actieWacht(naam, op);
+
 /** Operaties die het vangnet maakt: alleen een handeling met `handeling: true` in args[0]. */
 const VANGNET_OPS = new Set(["patchElementen", "patchDiagrammen", "patchStructuur", "patchLinks", "zetSoorten", "patchMarks", "laadModel", "laadStructuur"]);
 
@@ -256,7 +267,7 @@ function veranderd(velden, voor, na) {
  * @param {any} [cfg.stempel]  stempels van deze store (sync/stempels.js: modelStempels, structuurStempels, kruisStempels)
  * @param {boolean} [cfg.netIsHandeling]  elke vangnet-wijziging is een handeling (de kruisverbanden: geen omwikkelde acties)
  */
-export function koppelStore(naam, api, { ops = {}, velden, net = null, undoPauze = null, naRemote = null, naHydratatie = null, stempel = null, netIsHandeling = false }) {
+export function koppelStore(naam, api, { ops = {}, velden, net = null, undoPauze = null, naRemote = null, naHydratatie = null, stempel = null, netIsHandeling = false, bewaak = [] }) {
   if (stores.has(naam)) ontkoppelStore(naam);
   const entry = { naam, api, origineel: {}, net, velden, undoPauze, naRemote, baseline: api.getState(), afmelden: null, stempel, verzameld: null };
   const state = api.getState();
@@ -266,6 +277,7 @@ export function koppelStore(naam, api, { ops = {}, velden, net = null, undoPauze
     if (typeof fn !== "function") continue;
     entry.origineel[op] = fn;
     patch[op] = (...args) => {
+      if (tegengehouden(naam, op)) return undefined;
       const voor = api.getState();
       // De buitenste eigen handeling begint: verzamelen vanaf nul, met een eigen stempelsleutel.
       const buitenste = actieDiepte === 0 && handelingDiepte === 0 && !remoteDiepte && !gedempt;
@@ -291,6 +303,13 @@ export function koppelStore(naam, api, { ops = {}, velden, net = null, undoPauze
       if (buitenste) sluitEigenHandeling("");
       return resultaat;
     };
+  }
+  // Acties die geen operatie van zichzelf zijn (het vangnet meldt ze), maar wel onder de wacht vallen.
+  for (const op of bewaak) {
+    const fn = state[op];
+    if (typeof fn !== "function" || entry.origineel[op]) continue;
+    entry.origineel[op] = fn;
+    patch[op] = (...args) => (tegengehouden(naam, op) ? undefined : fn(...args));
   }
   api.setState(patch);
   stores.set(naam, entry);
@@ -576,6 +595,7 @@ export function koppelModelStore(profielId, api) {
   const naam = modelStoreNaam(profielId);
   return koppelStore(naam, api, {
     ops: MODEL_OPS,
+    bewaak: ["patchElementen", "patchDiagrammen", "pasWijzigingToe"],
     velden: MODEL_VELDEN,
     net: modelNet(naam),
     stempel: modelStempels,
