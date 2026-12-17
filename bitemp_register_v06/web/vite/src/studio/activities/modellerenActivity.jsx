@@ -3056,6 +3056,12 @@ function Sidebar({ talen = null } = {}) {
         useModellerenStore.setState({ mapOpen, boomUitklap });
         s.flits("diag:" + sleutel);
       }),
+    []
+  );
+  // Een eigen effect: samen met het vorige in één useEffect (gescheiden door een komma) was dit diens
+  // tweede argument, en kwam er bij elke hertekening een luisteraar bij die nooit wegging (17-12).
+  useEffect(
+    () =>
       menuBus.on("studio:zoek-in-boom", ({ profielId, elementId } = {}) => {
         const p = getProfieltype(profielId);
         if (!p || !elementId) return;
