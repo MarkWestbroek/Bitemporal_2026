@@ -8,7 +8,7 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
-import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
+import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, tabellenEnVerbandenTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
 const tekstVan = (x) => String(x ?? "").trim();
@@ -160,7 +160,7 @@ ${codeStandTekst()}`);
     name: "project_bekijken",
     description:
       "Een Studio-project: zonder `map` de boom (mappen met hun diagrammen per taal); met `map` (pad zoals Test/Uitwerking, of \"/\" " +
-      "voor de hoofdmap) wat erin staat: diagrammen, elementen en relaties mét hun ids (voor verwijzingen in model_wijzigen).",
+      "voor de hoofdmap) wat erin staat: diagrammen, elementen en relaties mét hun ids (voor verwijzingen in model_wijzigen), beslistabellen met de ids van regels en kolommen, en de verbanden tussen talen.",
     inputSchema: {
       type: "object",
       properties: { project: { type: "string", description: "naam of id (zie projecten_lijst)" }, map: { type: "string" } },
@@ -172,7 +172,8 @@ ${codeStandTekst()}`);
       if (map === undefined) return tekst(`# ${p.naam} (${p.recht || "?"})\n${boomTekst(proj)}`);
       const { bestaandInMap, bestaandTekst } = await import("../../web/vite/src/studio/assistent/assistentKern.js");
       const doel = zoekMap(proj.mappen, map);
-      const inhoud = bestaandTekst(bestaandInMap(proj, doel?.id || null, profielen().map((x) => x.id)), { max: 500 });
+      const bestaand = bestaandInMap(proj, doel?.id || null, profielen().map((x) => x.id));
+      const inhoud = [bestaandTekst(bestaand, { max: 500 }), await tabellenEnVerbandenTekst(proj, bestaand)].filter(Boolean).join("\n");
       const sub = Object.values(proj.mappen).filter((m) => (m.ouderId || null) === (doel?.id || null)).map((m) => m.naam);
       return tekst(`# ${p.naam} / ${doel ? mapPad(proj, doel.id) : "(hoofdmap)"}${sub.length ? `\nsubmappen: ${sub.join(", ")}` : ""}\n${inhoud || "(leeg)"}`);
     },
@@ -275,7 +276,7 @@ ${codeStandTekst()}`);
       "Plan: {uitleg, diagrammen: [{sleutel, taal, naam, map?} | {sleutel, bestaand: <diagram-id>, naam?}] (naam bij bestaand = diagram hernoemen), " +
       "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?, verplicht?, nieuweNaam?}], verwijstNaar?: <diagram-id of sleutel>}] (velden = attributen of enumeratiewaarden; een veld met een bestaande naam wordt gewijzigd: geef dan alleen wat verandert — verplicht true/false, type, nieuweNaam; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
       "connectoren: [{type, bron, doel, naam?, eigenschappen?}] (bron/doel = sleutel van een nieuw element of id van een bestaand), " +
-      "verbanden: [{van, naar, soort: komt voort uit|heeft te maken met|genereert|realiseert}] (tussen talen), " +
+      "verbanden: [{van, naar, soort: komt voort uit|heeft te maken met|genereert|realiseert, vanDeel?, naarDeel?}] (tussen talen; met vanDeel/naarDeel komt het verband uit op een veld, of op een regel of kolom van een beslistabel: de id of naam, bv. een rule_… uit beslistabel_vullen, of uitvoer:tarief als een naam dubbel is), " +
       "opstelling: [{diagram, actie: naast-elkaar|boven-elkaar|verdeel-horizontaal|verdeel-verticaal|links|rechts|boven|onder|automatisch, of een layout van de taal (modeltalen; bv. canoniek: gelaagd, gelaagd-lr, hierarchisch), elementen?}], " +
       "posities: [{diagram, element, x, y} | {diagram, element, naast: <element>, kant: rechts|links|onder|boven, afstand?}] (verplaatsen; x/y = linkerbovenhoek, zoals project_bekijken met map ze toont na @), " +
       "lijnen: [{diagram, relatie: <relatie-id> | ouder: <element>, vorm?: krom|hoekig|afgerond|recht|boom, boom?: boven|onder|links|rechts, bron?: boven|onder|links|rechts|auto, doel?: …}] (lijnvorm, boomstijl met de ouder aan die kant — bij overerving is het doel de ouder, dat gaat vanzelf goed — en vaste uiteinden; `ouder` = al zijn kinderen; alleen op een bestaand diagram), " +
@@ -313,7 +314,7 @@ ${codeStandTekst()}`);
       "regels: [{id?, invoer: {<kolomnaam of id>: <cel>}, uitvoer: {<kolomnaam of id>: <cel>}}], erbij?: boolean}. " +
       "Een invoercel: \"tekst\", getal, true/false/null, < > <= >= met een waarde, komma = of, not(...), leeg of - = elke waarde; kale tekst wordt tekst tussen aanhalingstekens. Een uitvoercel: een waarde of een CEL-expressie over de invoerkolommen. " +
       "Zonder erbij vervangt de opdracht alle regels; met erbij: true komen ze erbij en werkt een regel met de id van een bestaande regel alleen de genoemde cellen bij. " +
-      "Het antwoord geeft de hele tabel met de id's van kolommen (in_…, out_…) en regels (rule_…); die zijn vast, dus voorstel en toepassen geven dezelfde id's. Vind de beslissing met project_bekijken of elementen_zoeken.",
+      "Het antwoord geeft de hele tabel met de id's van kolommen (in_…, out_…) en regels (rule_…); die volgen uit de inhoud: voorstel en toepassen geven dezelfde id's, en dezelfde regel opnieuw houdt zijn id. Wijst een verband naar een regel of kolom die verdwijnt of verandert, dan staat dat in het antwoord. Koppel een regel aan bv. een wetsartikel met model_wijzigen (verbanden, vanDeel). Vind de beslissing met project_bekijken of elementen_zoeken.",
     inputSchema: {
       type: "object",
       properties: {

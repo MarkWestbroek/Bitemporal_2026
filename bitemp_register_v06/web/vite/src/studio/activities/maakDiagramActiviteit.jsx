@@ -90,6 +90,7 @@ import { markRegels, markTeken, schermContext } from "../../marks/marksPaneel.js
 import { metMarksBijlage } from "../../marks/v3Bijlage.js";
 import { effectieveMarks } from "../../marks/marks.js";
 import { useKruisStore, useKoppelsoorten } from "./koppelingenActivity.jsx";
+import { deelTekst } from "../koppelDeel.js";
 import { openVerwijzing, alleDiagrammen, naamVanVerwijzing, diagrammenViaType } from "../doorklik.js";
 import VerwezenDoorPaneel from "../VerwezenDoorPaneel.jsx";
 import { doorklikVan } from "../../diagramcore/model/verwijstNaar.js";
@@ -4325,7 +4326,7 @@ export function maakDiagramActiviteit(opties) {
     const naamVan = (ref) => {
       const p = getProfieltype(ref.profielId);
       const el = p?.useStore?.getState().elements[ref.elementId];
-      return { naam: el?.naam || ref.elementId, taal: p?.label || ref.profielId };
+      return { naam: el?.naam || ref.elementId, taal: p?.label || ref.profielId, deel: deelTekst(el, ref.deel) };
     };
     const van = naamVan(link.omgekeerd ? link.kolom : link.rij);
     const naar = naamVan(link.omgekeerd ? link.rij : link.kolom);
@@ -4335,9 +4336,9 @@ export function maakDiagramActiviteit(opties) {
         <h3>Koppeling</h3>
         <div className="dc-inspector-type">Kruisverband tussen twee talen; staat ook in de matrix (Koppelingen).</div>
         <p data-testid="koppeling-uiteinden">
-          <strong>{van.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({van.taal})</span>
+          <strong>{van.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({van.taal}){van.deel ? ` · ${van.deel}` : ""}</span>
           {" → "}
-          <strong>{naar.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({naar.taal})</span>
+          <strong>{naar.naam}</strong> <span style={{ color: "var(--s-fg-muted)" }}>({naar.taal}){naar.deel ? ` · ${naar.deel}` : ""}</span>
         </p>
         <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
           soort

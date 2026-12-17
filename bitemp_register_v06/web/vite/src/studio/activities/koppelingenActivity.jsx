@@ -42,6 +42,7 @@ import {
 // Circulaire import (grafisch ↔ activity): veilig omdat het pas bij render
 // gebruikt wordt, niet tijdens module-evaluatie.
 import KoppelingenGrafisch from "./koppelingenGrafisch.jsx";
+import { linkIdVan, deelTekst, deelToestand } from "../koppelDeel.js";
 import { sleutelIn, neemtOudeOver } from "../../diagramcore/model/opslagRuimte.js";
 
 // ── Trace-typen: soort + symbool + default-richting ─────────────────
@@ -171,8 +172,11 @@ export const refUit = (key) => {
   const i = key.indexOf("::");
   return { profielId: key.slice(0, i), elementId: key.slice(i + 2) };
 };
-/** Cel-id (richting-onafhankelijk): altijd rij##kolom. */
-const cellKey = (rij, kolom) => `${refKey(rij)}##${refKey(kolom)}`;
+/**
+ * Cel-id (richting-onafhankelijk): altijd rij##kolom. Komt een uiteinde op een deel uit (een veld, een
+ * beslisregel; 17-12, koppelDeel.js), dan zit dat deel in het id; refKey blijft het element.
+ */
+const cellKey = linkIdVan;
 
 /** Zet een link om naar het huidige formaat (migreert het oude {van,naar}). */
 function normaliseerLink(l) {
@@ -449,7 +453,8 @@ const typeStijl = { fontSize: 10, fontWeight: 400, color: "var(--s-fg-muted)" };
 function naamVan(ref) {
   const p = getProfieltype(ref.profielId);
   const el = p?.useStore.getState().elements[ref.elementId];
-  return { profiel: p, naam: el?.naam || ref.elementId, bestaat: !!el };
+  const deel = ref.deel ? deelTekst(el, ref.deel) : "";
+  return { profiel: p, naam: (el?.naam || ref.elementId) + (deel ? ` · ${deel}` : ""), bestaat: !!el && deelToestand(el, ref.deel).stand !== "los" };
 }
 
 // ── Context-menu (rechtsklik op een cel) ────────────────────────────
@@ -661,6 +666,12 @@ function MatrixInhoud({ bron, doel }) {
     (el) => !zoekKolom || (el.naam || el.id).toLowerCase().includes(zoekKolom.toLowerCase())
   );
   const linkById = new Map(links.map((l) => [l.id, l]));
+  // Kruisverbanden op een deel (veld, beslisregel) per cel van twee elementen: de cel toont hoeveel.
+  const delenPerCel = new Map();
+  for (const l of links) {
+    if (!l.rij.deel && !l.kolom.deel) continue;
+    for (const cel of [`${refKey(l.rij)}##${refKey(l.kolom)}`, `${refKey(l.kolom)}##${refKey(l.rij)}`]) delenPerCel.set(cel, [...(delenPerCel.get(cel) || []), l]);
+  }
   const ref = (el, kant) => ({ profielId: (kant === "rij" ? bron : doel).id, elementId: el.id });
 
   const openMenu = (e, r, k) => {
@@ -740,16 +751,19 @@ function MatrixInhoud({ bron, doel }) {
                 const rij = ref(r, "rij");
                 const kolom = ref(k, "kolom");
                 const link = linkById.get(cellKey(rij, kolom));
+                const delen = delenPerCel.get(cellKey(rij, kolom)) || [];
+                const delenTitel = delen.map((l) => { const { van, naar } = vanNaar(l); return `${naamVan(van).naam} — ${l.soort} — ${naamVan(naar).naam}`; }).join("\n");
                 return (
                   <td key={k.id} style={{ borderBottom: "1px solid var(--s-border)", borderRight: "1px solid var(--s-border)", padding: 0, textAlign: "center" }}>
                     <button
                       type="button"
                       onClick={() => toggleLink(rij, kolom)}
                       onContextMenu={(e) => openMenu(e, r, k)}
-                      title={link ? `${r.naam} — ${link.soort} — ${k.naam} (rechtsklik voor soort/richting)` : "Klik = verband leggen, rechtsklik = soort kiezen"}
+                      title={(link ? `${r.naam} — ${link.soort} — ${k.naam} (rechtsklik voor soort/richting)` : "Klik = verband leggen, rechtsklik = soort kiezen") + (delen.length ? `\nOp een deel:\n${delenTitel}` : "")}
                       style={{ width: "100%", minWidth: 40, height: 28, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", background: link ? "rgba(99,102,241,0.14)" : "transparent", color: "var(--s-fg)" }}
                     >
                       {link ? <TraceGlyph soort={link.soort} omgekeerd={link.omgekeerd} /> : ""}
+                      {delen.length > 0 && <span data-testid="koppeling-delen" style={{ fontSize: 10, color: "var(--s-fg-muted)" }}>+{delen.length}</span>}
                     </button>
                   </td>
                 );

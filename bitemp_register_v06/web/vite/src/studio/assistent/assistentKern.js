@@ -402,7 +402,13 @@ const SCHEMA_PLAN = {
         type: "object",
         additionalProperties: false,
         required: ["van", "naar", "soort"],
-        properties: { van: { type: "string" }, naar: { type: "string" }, soort: { type: "string" } },
+        properties: {
+          van: { type: "string" },
+          naar: { type: "string" },
+          soort: { type: "string" },
+          vanDeel: { type: "string", description: "veld, beslisregel of kolom van `van` (id of naam)" },
+          naarDeel: { type: "string", description: "veld, beslisregel of kolom van `naar` (id of naam)" },
+        },
       },
     },
     verwijderen: {
@@ -911,7 +917,9 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const van = losVerband(v?.van), naar = losVerband(v?.naar);
     if (!van || !naar) { problemen.push(`Verband ${v?.van} → ${v?.naar} tussen onbekende elementen overgeslagen.`); continue; }
     const soort = VERBAND_SOORTEN.includes(tekst(v.soort)) ? tekst(v.soort) : "heeft te maken met";
-    verbanden.push({ van: van.nieuw ? { nieuw: van.nieuw } : { id: van.id }, naar: naar.nieuw ? { nieuw: naar.nieuw } : { id: naar.id }, vanProfiel: van.profielId, naarProfiel: naar.profielId, soort });
+    verbanden.push({ van: van.nieuw ? { nieuw: van.nieuw } : { id: van.id }, naar: naar.nieuw ? { nieuw: naar.nieuw } : { id: naar.id }, vanProfiel: van.profielId, naarProfiel: naar.profielId, soort,
+      // Een deel (veld, beslisregel, kolom; koppelDeel.js) wordt tegen het element zelf gecontroleerd in maakWijziging.
+      ...(tekst(v.vanDeel) ? { vanDeel: tekst(v.vanDeel) } : {}), ...(tekst(v.naarDeel) ? { naarDeel: tekst(v.naarDeel) } : {}) });
   }
 
   // 5. Opstelling (uitlijnen) op een diagram.

@@ -645,13 +645,32 @@ te wijzigen.
 > (`metInvoerUitDrd`); de opdracht maakt alleen uitvoerkolommen (ad-hoc, binden aan een veld blijft
 > in de Studio). Controle: kolom bestaat (naam, label of id), cel in de notatie van de simulatie
 > (`invoerCelFout`), type (getal, waar/onwaar) en vaste waarden, en bij UNIQUE geen twee regels met
-> dezelfde invoer. Kale tekst wordt `"tekst"`; een uitvoercel mag een CEL-expressie zijn. Id's zijn
-> vast: `rule_<h>_<n>`/`out_<h>_<n>` met `<h>` een korte hash van de beslissing (uniek in één
-> DMN-document) en `<n>` het eerste vrije nummer, zodat voorstel en toepassen dezelfde id's geven.
+> dezelfde invoer. Kale tekst wordt `"tekst"`; een uitvoercel mag een CEL-expressie zijn. Id's volgen
+> uit de inhoud: `rule_<h>_<inhoud>` en `out_<h>_<naam>`, met `<h>` een korte hash van de beslissing
+> (uniek in één DMN-document). Voorstel en toepassen geven dus dezelfde id's, een gelijke regel houdt
+> bij opnieuw vullen zijn id (ook een regel uit de Studio), en twee branches die elk een andere regel
+> toevoegen krijgen niet hetzelfde id.
 > Standaard vervangt de opdracht de regels; met `erbij` komen ze erbij en werkt een regel met een
 > bestaande id alleen de genoemde cellen bij. Met fouten gaat er niets naar de server. Een vaste
 > waarde staat sindsdien ook vanuit de keuzelijst van de editor tussen aanhalingstekens (`"vol"`),
 > zoals simulatie en FEEL hem lezen; oude kale cellen worden nog herkend.
+>
+> **Kruisverband op een deel (17-12, dienstenmodule 5a):** een uiteinde van een kruisverband kan
+> uitkomen op een deel van het element: `deel: {soort: veld|regel|invoer|uitvoer, id, naam, inhoud?}`
+> (`studio/koppelDeel.js`, puur). Gebruik: een beslisregel *komt voort uit* een wetsartikel. Een veld
+> gaat op zijn uuid (anders zijn naam), een regel of kolom op zijn id. Het deel zit in het link-id, dus
+> elke regel heeft zijn eigen verband; wie het deel niet kent (lijnen op een diagram, de matrixcel)
+> leest het element, zoals altijd. Een regel krijgt bij het koppelen een vingerafdruk mee (`inhoud`).
+> Daaruit volgt de stand: goed, **gewijzigd** (zelfde id, andere cellen) of **los** (het deel bestaat
+> niet meer). Er wordt niets stil verwijderd of omgehangen: de lijst *Alle kruisverbanden* en de
+> inspector van een koppeling tonen de stand, `beslistabel_vullen` noemt de verbanden die erdoor los
+> raken of veranderen, en bij het samenvoegen van een branch is een verband dat dáárdoor los raakt of
+> op een gewijzigde regel uitkomt een samenhangfout (`samenhangFouten`; de merge stopt met de reden).
+> De beslistabel is bij samenvoegen één veld: wijzigen MAIN en de branch hem allebei, dan is dat een
+> conflict en wint één tabel in zijn geheel. De matrix toont *+n* in een cel met verbanden op een deel.
+> Leggen kan nu via de MCP (`model_wijzigen`, `verbanden` met `vanDeel`/`naarDeel`; opnieuw leggen
+> ververst de vingerafdruk); leggen in de Studio hoort bij het Koppeldiagram (fase 3). Een «traceert
+> naar» van een invoergegeven op een veld maakt dat veld het gegeven.
 >
 > **Getekende «traceert naar» → gegeven (Mark, 16-11):** een met de hand getekende koppeling
 > «traceert naar» van een invoergegeven naar een element wordt omgezet in het gegeven

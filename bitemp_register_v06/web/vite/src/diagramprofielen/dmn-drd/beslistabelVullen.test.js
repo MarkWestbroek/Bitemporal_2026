@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { vulBeslistabel, normaliseerInvoerCel, normaliseerUitvoerCel, korteHash, tabelTekst } from "./beslistabelVullen.js";
+import { vulBeslistabel, normaliseerInvoerCel, normaliseerUitvoerCel, korteHash, tabelTekst, regelInhoud } from "./beslistabelVullen.js";
 import { rekenTabelUit } from "../../simulatie/beslistabel.js";
 
 // DRD: twee invoergegevens (leeftijd, rol) met een pijl naar de beslissing "Tarief".
@@ -27,8 +27,9 @@ test("vult een lege beslissing: invoer uit het DRD, uitvoer en regels uit de opd
   assert.equal(a.tabel.hitPolicy, "FIRST");
   assert.deepEqual(a.tabel.inputs.map((k) => k.naam), ["leeftijd", "rol"]);
   const h = korteHash("d1");
-  assert.deepEqual(a.tabel.rules.map((r) => r.id), [`rule_${h}_1`, `rule_${h}_2`, `rule_${h}_3`]);
-  assert.equal(a.tabel.outputs[0].id, `out_${h}_1`);
+  assert.deepEqual(a.tabel.rules.map((r) => r.id), a.tabel.rules.map((r) => `rule_${h}_${regelInhoud(r)}`));
+  assert.equal(new Set(a.tabel.rules.map((r) => r.id)).size, 3);
+  assert.match(a.tabel.outputs[0].id, new RegExp(`^out_${h}_\\w+$`));
   // Kale tekst wordt tekst tussen aanhalingstekens.
   const rol = a.tabel.inputs.find((k) => k.naam === "rol");
   assert.equal(a.tabel.rules[1].inputEntries[rol.id], '"bestuurder"');
@@ -39,7 +40,7 @@ test("vult een lege beslissing: invoer uit het DRD, uitvoer en regels uit de opd
   // De simulatie kan hem uitrekenen.
   assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 12, rol: "x" } }).uitkomst.tarief, 5);
   assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 40, rol: "bestuurder" } }).uitkomst.tarief, 0);
-  assert.match(tabelTekst(a.tabel), /rule_.*_1: < 18 \| - → 5/);
+  assert.match(tabelTekst(a.tabel), /rule_\w+: < 18 \| - → 5/);
 });
 
 test("onbekende kolom, fout type en waarde buiten de enum zijn fouten", () => {
@@ -114,4 +115,40 @@ test("cellen: invoer en uitvoer", () => {
   assert.equal(normaliseerUitvoerCel("leeftijd >= 65", { type: "boolean" }, bekend).cel, "leeftijd >= 65");
   assert.match(normaliseerUitvoerCel("salaris > 2", { type: "boolean" }, bekend).waarschuwing, /salaris/);
   assert.match(normaliseerUitvoerCel("ja", { type: "boolean" }, bekend).fout, /true\/false/);
+});
+
+test("opnieuw vullen: dezelfde regel houdt zijn id, ook een regel uit de Studio; een weggevallen id komt niet terug", () => {
+  const opdracht = { uitvoer: [{ naam: "t", type: "number" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { t: "5" } }, { invoer: { leeftijd: ">= 18" }, uitvoer: { t: "10" } }] };
+  const eerst = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht }).tabel;
+  // Een regel van de Studio-editor heeft een tijdstempel-id.
+  const metStudio = { ...eerst, rules: eerst.rules.map((r, i) => (i === 0 ? { ...r, id: "rule_lz3k_7" } : r)) };
+  const weer = vulBeslistabel({ elements: elementen(metStudio), beslissingId: "d1", opdracht: { regels: [...opdracht.regels].reverse() } });
+  assert.deepEqual(weer.fouten, []);
+  assert.deepEqual(weer.tabel.rules.map((r) => r.id).sort(), metStudio.rules.map((r) => r.id).sort());
+  assert.deepEqual(weer.regels.map((r) => r.status), ["ongewijzigd", "ongewijzigd"]);
+  assert.deepEqual(weer.weg, []);
+  // Een regel met een id die wegviel en een andere regel die toevallig zijn sleutel zou krijgen: _2.
+  const kaal = vulBeslistabel({ elements: elementen(eerst), beslissingId: "d1", opdracht: { erbij: true, regels: [{ id: eerst.rules[0].id, uitvoer: { t: "6" } }] } }).tabel;
+  const nu = vulBeslistabel({ elements: elementen(kaal), beslissingId: "d1", opdracht: { erbij: true, regels: [{ invoer: { leeftijd: "< 18", rol: "x" }, uitvoer: { t: "5" } }, opdracht.regels[0]] } });
+  assert.equal(nu.tabel.rules.length, 4);
+  assert.equal(new Set(nu.tabel.rules.map((r) => r.id)).size, 4);
+  assert.ok(nu.tabel.rules.some((r) => r.id === `${eerst.rules[0].id}_2`));
+});
+
+test("MAIN en een branch voegen elk een regel toe: verschillende id's, dus geen stille botsing na samenvoegen", () => {
+  const basis = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: { hitPolicy: "FIRST", uitvoer: [{ naam: "t", type: "number" }], regels: [{ invoer: {}, uitvoer: { t: "10" } }] } }).tabel;
+  const opMain = vulBeslistabel({ elements: elementen(basis), beslissingId: "d1", opdracht: { erbij: true, regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { t: "5" } }] } }).tabel;
+  const inBranch = vulBeslistabel({ elements: elementen(basis), beslissingId: "d1", opdracht: { erbij: true, regels: [{ invoer: { rol: "bestuurder" }, uitvoer: { t: "0" } }] } }).tabel;
+  const nieuwMain = opMain.rules.find((r) => !basis.rules.some((b) => b.id === r.id));
+  const nieuwBranch = inBranch.rules.find((r) => !basis.rules.some((b) => b.id === r.id));
+  assert.notEqual(nieuwMain.id, nieuwBranch.id);
+  // Samenvoegen als vereniging van regels: geen id dubbel, elk id wijst naar zijn eigen regel.
+  const samen = [...new Map([...opMain.rules, ...inBranch.rules].map((r) => [r.id, r])).values()];
+  assert.equal(samen.length, 3);
+  assert.equal(regelInhoud(samen.find((r) => r.id === nieuwBranch.id)), regelInhoud(nieuwBranch));
+  // Wint MAIN de hele tabel, dan is de regel van de branch er niet: een verwijzing ernaar is los, niet verkeerd.
+  assert.equal(opMain.rules.some((r) => r.id === nieuwBranch.id), false);
+  // Dezelfde regel in beide: hetzelfde id (het is ook dezelfde regel).
+  const ookMain = vulBeslistabel({ elements: elementen(basis), beslissingId: "d1", opdracht: { erbij: true, regels: [{ invoer: { rol: "bestuurder" }, uitvoer: { t: "0" } }] } }).tabel;
+  assert.equal(ookMain.rules.find((r) => !basis.rules.some((b) => b.id === r.id)).id, nieuwBranch.id);
 });

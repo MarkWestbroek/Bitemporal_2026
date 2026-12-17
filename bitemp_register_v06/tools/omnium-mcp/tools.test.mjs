@@ -472,3 +472,40 @@ test("beslistabel_vullen: voorstel met vaste id's, toepassen stuurt één elemen
   const onbekend = await voerUit(nepDrdApi(), "beslistabel_vullen", { project: "Zandbak", beslissing: "Bestaat niet", tabel: {} });
   assert.match(onbekend.content[0].text, /Geen beslissing "Bestaat niet".*Tarief \(d1\)/);
 });
+
+test("5a: een beslisregel koppelen aan een wetsartikel (verbanden met vanDeel), en melden als de tabel verandert", async () => {
+  // Nep-server die de operaties onthoudt: zo lezen de volgende aanroepen wat er echt staat.
+  const ops = [];
+  const basis = nepDrdApi();
+  const api = {
+    ...basis,
+    async get(pad) {
+      if (pad === "/api/studio/projecten/p1") {
+        const p = await basis.get(pad);
+        p.inhoud.profielen.archimate05 = { diagramTypeId: "archimate", elements: { art: { id: "art", naam: "Awb 4:13", elementType: "constraint", compartimenten: [], data: {} } }, diagrams: {} };
+        p.inhoud.structuur.mappen = { m: { id: "m", naam: "Dienst", ouderId: null } };
+        p.inhoud.structuur.plaatsing = { "el::dmnDrd05::d1": "m", "el::dmnDrd05::i1": "m", "el::archimate05::art": "m" };
+        return structuredClone(p);
+      }
+      if (pad.includes("/ops?vanaf=")) { const v = Number(/vanaf=(\d+)/.exec(pad)[1]); return { ops: ops.filter((o) => o.volgnummer > v), laatste: 1 + ops.length, meer: false }; }
+      return basis.get(pad);
+    },
+    async post(pad, body) { for (const o of body.ops) ops.push({ ...o, volgnummer: 2 + ops.length }); return {}; },
+  };
+  const roep = async (naam, args) => (await voerUit(api, naam, { project: "Zandbak", ...args })).content[0].text;
+  const tabel = { hitPolicy: "FIRST", uitvoer: [{ naam: "tarief", type: "number" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { tarief: "5" } }, { invoer: {}, uitvoer: { tarief: "10" } }] };
+  const gevuld = await roep("beslistabel_vullen", { beslissing: "d1", tabel, toepassen: true });
+  const regel = /(rule_\w+): < 18/.exec(gevuld)[1];
+  const t = await roep("model_wijzigen", { map: "Dienst", toepassen: true, plan: { verbanden: [{ van: "d1", vanDeel: regel, naar: "art", soort: "komt voort uit" }, { van: "d1", vanDeel: "rule_bestaat_niet", naar: "art", soort: "komt voort uit" }] } });
+  assert.ok(t.includes(`+ verband: Tarief (${regel}) komt voort uit Awb 4:13`), t);
+  assert.ok(!t.includes("+ verband: Tarief (rule_bestaat_niet)"));
+  assert.match(t, /NIET GEDAAN[\s\S]*geen deel "rule_bestaat_niet"/);
+  const links = ops.filter((o) => o.store === "kruis").flatMap((o) => o.args[0].zet);
+  assert.equal(links.length, 1);
+  assert.deepEqual([links[0].rij.deel.soort, links[0].rij.deel.id], ["regel", regel]);
+  assert.match(await roep("project_bekijken", { map: "Dienst" }), new RegExp(`${regel}: < 18 → 5[\\s\\S]*verband: d1 "Tarief" regel "leeftijd < 18 → 5" \\[regel:${regel}\\] — komt voort uit → art "Awb 4:13"`));
+  // Dezelfde tabel opnieuw: niets te melden. Andere inhoud onder dezelfde id, of de regel weg: wel.
+  assert.ok(!(await roep("beslistabel_vullen", { beslissing: "d1", tabel })).includes("Verwijzingen om na te kijken"));
+  assert.match(await roep("beslistabel_vullen", { beslissing: "d1", tabel: { erbij: true, regels: [{ id: regel, uitvoer: { tarief: "6" } }] } }), /Verwijzingen om na te kijken[\s\S]*Awb 4:13.*andere inhoud/);
+  assert.match(await roep("beslistabel_vullen", { beslissing: "d1", tabel: { regels: [tabel.regels[1]] } }), /Awb 4:13.*raakt los/);
+});

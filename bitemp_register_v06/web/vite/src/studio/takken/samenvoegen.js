@@ -47,6 +47,7 @@
  */
 import { gelijk, diffMap, structuurNet, modelStoreNaam } from "../sync/operaties.js";
 import { normaliseerMarks, heeftMarks, diffMarks } from "../../marks/marks.js";
+import { deelToestand } from "../koppelDeel.js";
 import { verschilSleutel, elementVanPlaatsing, veldenVan, uuidPerVeldnaam, compartimentVeld, lijnVeldenUit } from "./verschilMetMain.js";
 
 export { veldenVan };
@@ -297,7 +298,8 @@ export function voegSamen({ basis, tak, main, keuze = null }) {
  * Verwijzingen naar iets wat er niet is, als tekst (vergelijkbaar tussen standen):
  *   - een relatie (element met `source`/`target`) naar een element dat ontbreekt;
  *   - een node op een diagram (`nodes[].elementId`) naar een element dat ontbreekt;
- *   - een kruisverband met een kant naar een element dat ontbreekt;
+ *   - een kruisverband met een kant naar een element dat ontbreekt, of naar een deel (veld,
+ *     beslisregel, kolom; koppelDeel.js) dat ontbreekt of sinds het koppelen een andere inhoud heeft;
  *   - een plaatsing of map met een map die ontbreekt, of een plaatsing onder een element dat
  *     ontbreekt (element als ouder in de boom, `el::<profiel>::<id>`);
  *   - een diagrambundel met een tab naar een diagram dat ontbreekt.
@@ -325,6 +327,12 @@ export function samenhangFouten(stand) {
     for (const kant of ["rij", "kolom"]) {
       const r = x?.[kant];
       if (r?.profielId && r?.elementId && !heeft(r.profielId, r.elementId)) uit.push(`koppeling ${x.id}: ${kant} ${r.profielId}/${r.elementId} ontbreekt`);
+      else if (r?.deel) {
+        const { stand: s } = deelToestand(profielen[r.profielId]?.elements?.[r.elementId], r.deel);
+        const wat = `${r.deel.soort} ${r.deel.id} van ${r.profielId}/${r.elementId}`;
+        if (s === "los") uit.push(`koppeling ${x.id}: ${kant} ${wat} ontbreekt`);
+        else if (s === "gewijzigd") uit.push(`koppeling ${x.id}: ${kant} ${wat} heeft een andere inhoud dan bij het koppelen ("${r.deel.naam || r.deel.id}")`);
+      }
     }
   }
   const mappen = stand.structuur?.mappen || leeg;

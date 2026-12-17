@@ -21,9 +21,14 @@
  *     elke waarde. Kale tekst wordt tekst tussen aanhalingstekens (met een opmerking). Bij een
  *     kolom met vaste waarden (enum) moet de waarde daarin staan; bij een getal- of waarheidskolom
  *     moet het type kloppen. Een uitvoercel mag ook een CEL-expressie zijn.
- *   - **Id's** zijn voorspelbaar: `rule_<h>_<n>` en `out_<h>_<n>`, met <h> een korte hash van de
- *     beslissing (uniek in één DMN-document) en <n> het eerste vrije nummer. Een voorstel en het
- *     toepassen daarna geven dus dezelfde id's.
+ *   - **Id's** volgen uit de inhoud: `rule_<h>_<inhoud>` en `out_<h>_<naam>`, met <h> een korte hash
+ *     van de beslissing (uniek in één DMN-document) en daarachter een hash van de cellen van de regel
+ *     of de naam van de uitvoer (17-12). Daardoor: voorstel en toepassen geven dezelfde id's; opnieuw
+ *     vullen met dezelfde regel houdt het id (ook van een regel uit de Studio, op gelijke inhoud);
+ *     twee branches die elk een andere regel toevoegen krijgen nooit hetzelfde id; en een id dat
+ *     wegviel komt niet terug voor een andere regel (bezet → `_2`). Een regel die je met zijn id
+ *     wijzigt houdt dat id; kruisverbanden naar regels dragen een vingerafdruk (`regelInhoud`), zodat
+ *     te zien is dat de regel veranderde.
  *   - Standaard **vervangt** de opdracht alle regels; met `erbij: true` komen ze erbij, en een
  *     regel met de `id` van een bestaande regel werkt alleen de genoemde cellen bij.
  *
@@ -32,21 +37,14 @@
 import { bronnenVan, metInvoerUitDrd } from "./invoerUitDrd.js";
 import { invoerCelFout, leesWaarde, celDelen } from "../../simulatie/beslistabel.js";
 import { typeRef } from "../../transformatie/dmnXmlSchrijver.js";
+import { korteHash, langeHash, regelInhoud } from "./regelInhoud.js";
 import { parseCelExpressie } from "../../shared/celEvaluator.js";
 import { vrijeVariabelen } from "../../transformatie/celOmzetting.js";
 
+export { korteHash, regelInhoud };
+
 export const HIT_POLICIES = ["UNIQUE", "FIRST", "PRIORITY", "ANY", "COLLECT", "RULE ORDER", "OUTPUT ORDER"];
 const BEKENDE_TYPES = ["string", "tekst", "number", "integer", "int", "int64", "float64", "double", "boolean", "bool", "date", "datum"];
-
-/** Korte, vaste hash (base36) van een tekst. */
-export function korteHash(tekst) {
-  let h = 2166136261;
-  for (let i = 0; i < tekst.length; i++) {
-    h ^= tekst.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(36).slice(0, 6);
-}
 
 const norm = (x) => String(x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const citeer = (t) => `"${String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -150,15 +148,17 @@ export function normaliseerUitvoerCel(ruw, kolom, bekend) {
   };
 }
 
-/** Het eerste vrije id `<prefix>_<h>_<n>`. */
-function volgendId(prefix, h, gebruikt) {
-  for (let n = 1; ; n++) {
-    const id = `${prefix}_${h}_${n}`;
-    if (!gebruikt.has(id)) {
-      gebruikt.add(id);
-      return id;
-    }
-  }
+/**
+ * Een vrij id uit een sleutel: `<prefix>_<h>_<hash>`, met `_2`, `_3` … als het al bezet is. Uit de
+ * inhoud, niet uit een teller: twee branches die elk een andere regel toevoegen krijgen zo nooit
+ * hetzelfde id (17-12, INRICHTEN_VIZ), en dezelfde regel opnieuw geeft hetzelfde id.
+ */
+function idUit(prefix, h, sleutel, bezet) {
+  const basis = `${prefix}_${h}_${sleutel}`;
+  let id = basis;
+  for (let n = 2; bezet.has(id); n++) id = `${basis}_${n}`;
+  bezet.add(id);
+  return id;
 }
 
 /**
@@ -189,7 +189,7 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
   };
   // Zonder resolver blijft de veldkoppeling van een kolom staan; de Studio lost haar opnieuw op.
   const tabel = metInvoerUitDrd(basis, bronnenVan(elements, beslissingId), losVeldOp || ((_, bestaand) => bestaand?.fieldRef || null));
-  const gebruikt = new Set([...tabel.inputs, ...tabel.outputs, ...tabel.rules].map((x) => x.id));
+  const kolomIds = new Set([...tabel.inputs, ...tabel.outputs].map((x) => x.id));
 
   // Hit policy.
   let hitPolicy = tabel.hitPolicy || "UNIQUE";
@@ -219,7 +219,7 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
       if (k) Object.assign(k, { adhoc: true, naam, label: naam });
     }
     if (!k) {
-      k = { id: volgendId("out", h, gebruikt), fieldRef: null, adhoc: true, naam, label: naam, type: "", datatype: "", enum: [] };
+      k = { id: idUit("out", h, langeHash(norm(naam)), kolomIds), fieldRef: null, adhoc: true, naam, label: naam, type: "", datatype: "", enum: [] };
       outputs.push(k);
     } else if (naam && k.naam !== naam && !k.fieldRef) {
       Object.assign(k, { naam, label: naam });
@@ -250,7 +250,7 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
     }
     const regel = bestaand
       ? { ...bestaand, inputEntries: { ...bestaand.inputEntries }, outputEntries: { ...bestaand.outputEntries } }
-      : { id: volgendId("rule", h, gebruikt), inputEntries: {}, outputEntries: {} };
+      : { id: "", inputEntries: {}, outputEntries: {} };
     let goed = true;
     for (const [kant, lijst, cellen, normaliseer] of /** @type {const} */ ([
       ["invoer", tabel.inputs, "inputEntries", (c, k) => normaliseerInvoerCel(c, k)],
@@ -284,8 +284,15 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
       rules = rules.some((r) => r.id === regel.id) ? rules.map((r) => (r.id === regel.id ? regel : r)) : [...rules, regel];
       status.push({ id: regel.id, status: JSON.stringify(oud.get(regel.id)) === JSON.stringify(regel) ? "ongewijzigd" : "gewijzigd" });
     } else {
+      // Het id volgt uit de inhoud. Stond precies deze regel er al (opnieuw vullen), dan houdt hij
+      // zijn id en blijven verwijzingen kloppen; een regel die er nu al is, krijgt _2.
+      const sleutel = regelInhoud(regel);
+      const zelfde = !erbij && tabel.rules.find((r) => !rules.some((x) => x.id === r.id) && regelInhoud(r) === sleutel);
+      const bezet = new Set([...rules.map((r) => r.id), ...(erbij ? [] : tabel.rules.filter((r) => r !== zelfde).map((r) => r.id))]);
+      regel.id = zelfde ? zelfde.id : idUit("rule", h, sleutel, bezet);
+      if (rules.some((r) => regelInhoud(r) === sleutel)) waarschuwingen.push(`${wie}: staat er al precies zo in`);
       rules.push(regel);
-      status.push({ id: regel.id, status: "nieuw" });
+      status.push({ id: regel.id, status: oud.has(regel.id) && regelInhoud(oud.get(regel.id)) === sleutel ? "ongewijzigd" : "nieuw" });
     }
   }
   // Nieuwe uitvoer: lege cel in regels die al stonden.

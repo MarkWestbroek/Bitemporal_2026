@@ -15,11 +15,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Toon volgen** (17-12, Mark): de metergrafiek toont bij Live op verzoek de golfvorm, stilstaand, met 1 tot
   16 perioden. Een toon die je op een knoop zet is bekend; een oscillator in het schema wordt gemeten.
 - **Onderbrekingen in het geluid staan in de statusregel** (17-12), als de browser ze bijhoudt.
+- **Kruisverband op een veld, beslisregel of kolom** (17-12, dienstenmodule 5a). Een verband kan uitkomen
+  op een deel van een element: deze beslisregel *komt voort uit* dit wetsartikel. Te leggen via de MCP
+  (`model_wijzigen`, `vanDeel`/`naarDeel`) en te zien in Koppelingen en met `project_bekijken`. Verdwijnt
+  of verandert de regel, dan staat het verband er als *los* of *gewijzigd*; raakt het door het
+  samenvoegen van een branch los, dan stopt het samenvoegen met de reden.
 - **MCP-tool `beslistabel_vullen`** (17-12, dienstenmodule 4a). Een agent vult de beslistabel van een
   DMN-beslissing: uitvoerkolommen en regels, met hit policy. De tool controleert kolomnamen, de notatie
   van elke cel, het type en de vaste waarden, en dubbele invoer bij UNIQUE; kale tekst wordt tekst tussen
-  aanhalingstekens. De invoerkolommen volgen uit de pijlen in het DRD. Kolommen en regels krijgen vaste
-  id's, die het antwoord teruggeeft. Met fouten verandert er niets.
+  aanhalingstekens. De invoerkolommen volgen uit de pijlen in het DRD. De id's van regels volgen uit
+  hun inhoud: opnieuw vullen met dezelfde regel houdt het id, en twee branches krijgen geen gelijke id's
+  voor verschillende regels. Met fouten verandert er niets.
 - **Projectboom: rechtsklikmenu op de kop *Mappen*** (17-12, Mark). In plaats van het menu van de browser:
   nieuwe map, nieuw diagram in de root, plakken, alle mappen openen of sluiten, en de assistent over het
   hele project.
