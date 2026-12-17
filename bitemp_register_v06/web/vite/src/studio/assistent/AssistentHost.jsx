@@ -32,7 +32,8 @@ import {
   leesAntwoord, vraagVoorVelden, veldenToepassing, veldCompartimenten,
 } from "./assistentKern.js";
 import { maakWijziging } from "./wijziging.js";
-import { alsHandeling } from "../sync/operaties.js";
+import { alsHandeling, alsAfleiding } from "../sync/operaties.js";
+import { uuidStam } from "../uuidAanvulling.js";
 import "../../meldingen/meldingen.css";
 
 const LAATSTE_TALEN = "studio05-assistent-talen";
@@ -283,7 +284,7 @@ export default function AssistentHost() {
       const boomTalen = plan.boom?.some((b) => b.soort === "zet") ? Object.keys(standAlle.profielen || {}) : [];
       const stand = { mappen: standAlle.mappen, plaatsing: standAlle.plaatsing, profielen: Object.fromEntries([...new Set([...ids, ...boomTalen])].map((id) => [id, standAlle.profielen[id] || { elements: {}, diagrams: {} }])) };
       // Layouts (hierarchisch, gelaagd-lr, …) draaien met de strategieën van het profiel.
-      const wijziging = maakWijziging(plan, stand, { mapId: verzoek.mapId || null, samenvattingen: talen, gemeten: meetKnopen(), layouts: (pid) => getProfieltype(pid)?.descriptor?.layouts || [], descriptor: (pid) => getProfieltype(pid)?.descriptor || null });
+      const wijziging = maakWijziging(plan, stand, { mapId: verzoek.mapId || null, samenvattingen: talen, gemeten: meetKnopen(), layouts: (pid) => getProfieltype(pid)?.descriptor?.layouts || [], descriptor: (pid) => getProfieltype(pid)?.descriptor || null, stam: uuidStam() });
       setGesprek([...gesprek, { role: "user", content: vraagTekst }, { role: "assistant", content: antwoordTekst }]);
       setLog((l) => [...l, { wie: "jij", tekst }]);
       setVoorstel({ soort: "model", plan, wijziging, bestaand, talen });
@@ -312,6 +313,8 @@ export default function AssistentHost() {
       const { useModellerenStore } = await import("../activities/modellerenActivity.jsx");
       // Eerst laden, dan alles in één synchrone handeling (alsHandeling kan niet over een await heen).
       const { useKruisStore } = w.links.length ? await import("../activities/koppelingenActivity.jsx") : {};
+      // De uuid van een veld waar een verband op komt: geen inhoudelijke wijziging (veldUuid.js).
+      for (const [pid, zet] of Object.entries(w.uuidPatches || {})) alsAfleiding(() => getProfieltype(pid)?.useStore.getState().patchElementen({ zet, wis: [] }));
       alsHandeling({ via }, () => {
         const ms = useModellerenStore.getState();
         for (const m of w.mappen) ms.nieuweMap(m.naam, m.ouderId, m.id);

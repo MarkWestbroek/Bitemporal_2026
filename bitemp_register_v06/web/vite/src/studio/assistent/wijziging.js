@@ -17,7 +17,8 @@ import { berekenUitlijning } from "../../diagramcore/layout/uitlijnen.js";
 import { plaatsSequenceUitPlan } from "../../diagramprofielen/sequence/plaatsUitPlan.js";
 import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../diagramcore/types/handelingen.js";
-import { vindDeel, linkIdVan } from "../koppelDeel.js";
+import { vindDeel, linkIdVan, delenVan } from "../koppelDeel.js";
+import { metVeldUuid } from "../veldUuid.js";
 import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
@@ -123,8 +124,9 @@ const CONTAINER = { breedte: 320, hoogte: 200 };
  *   (M3 `acties`, 10-12). De handeling draait hier op een tijdelijke store
  *   (`diagramcore/types/handelingen.js`); wat ze verandert komt als gewone wijziging in het
  *   voorstel. Zonder descriptor: de handeling wordt overgeslagen en gemeld.
+ *   `stam`: id van het stamproject (een branch: zijn MAIN), voor de uuid van een veld (veldUuid.js).
  */
-export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [], descriptor = () => null }) {
+export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefix = "ai", nu = Date.now(), gemeten = {}, layouts = () => [], descriptor = () => null, stam = null }) {
   const taal = new Map(samenvattingen.map((s) => [s.id, s]));
   const etVan = (profielId, type) => taal.get(profielId)?.elementen.find((e) => e.id === type);
   const profielen = {}; // profielId → {elements, diagrams}
@@ -768,6 +770,18 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
 
   // ── 6. Kruisverbanden ──
   const verbandOvergeslagen = []; // index in plan.verbanden: niet gelegd, de reden staat in nietUitgevoerd
+  // Een veld zonder uuid krijgt er een als er een verband op komt (veldUuid.js). Een bestaand element
+  // dat verder niet wijzigt gaat apart mee, zonder stempel: het is geen inhoudelijke wijziging.
+  const uuidPatches = {}; // profielId → {id: element}
+  const geefVeldUuid = (r) => {
+    const el = uuidPatches[r.profielId]?.[r.elementId] || elementVan(r.profielId, r.elementId);
+    if (r.deel.soort !== "veld" || delenVan(el).some((d) => d.soort === "veld" && d.id === r.deel.id && d.uuid)) return;
+    const met = metVeldUuid(el, r.deel.naam, stam);
+    if (!met) return;
+    if (bij(r.profielId).elements[r.elementId]) bij(r.profielId).elements[r.elementId] = met.element;
+    else (uuidPatches[r.profielId] ||= {})[r.elementId] = met.element;
+    r.deel = { ...r.deel, id: met.uuid };
+  };
   const links = plan.verbanden
     .map((v, i) => {
       const rij = { profielId: v.vanProfiel, elementId: ref(v.van) };
@@ -780,6 +794,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
         if ("fout" in g) { nietUitgevoerd.push(`Verband "${v.soort}" niet gelegd: ${g.fout}.`); verbandOvergeslagen.push(i); return null; }
         r.deel = g.deel;
       }
+      for (const r of [rij, kolom]) if (r.deel) geefVeldUuid(r);
       return { id: linkIdVan(rij, kolom), rij, kolom, soort: v.soort, omgekeerd: false };
     })
     .filter(Boolean);
@@ -838,6 +853,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     plaatsing,
     links,
     verbandOvergeslagen,
+    uuidPatches,
     openen,
     zonderDiagram,
     wis,
@@ -875,7 +891,9 @@ export function naarOps(w) {
   for (const key of w.plaatsingWis || []) (perMap["null"] ||= []).push(key);
   if (Object.keys(perMap).length) ops.push({ store: "structuur", op: "plaatsPerMap", args: [perMap] });
   if (w.links.length) ops.push({ store: "kruis", op: "patchLinks", args: [{ zet: w.links, wis: [] }] });
-  return ops.map((o) => (o.op.startsWith("patch") ? { ...o, args: [{ ...o.args[0], handeling: true }, ...o.args.slice(1)] } : o));
+  // Zonder `handeling`: geen stempel gewijzigd (veldUuid.js).
+  const zonderStempel = Object.entries(w.uuidPatches || {}).map(([pid, zet]) => ({ store: `model:${pid}`, op: "patchElementen", args: [{ zet, wis: [] }] }));
+  return zonderStempel.concat(ops.map((o) => (o.op.startsWith("patch") ? { ...o, args: [{ ...o.args[0], handeling: true }, ...o.args.slice(1)] } : o)));
 }
 
 /**

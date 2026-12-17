@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Verbanden zien en leggen bij een element, veld of beslisregel** (17-12, dienstenmodule 5b). In
+  Eigenschappen en in de beslistabel zie je bijvoorbeeld uit welk wetsartikel een regel komt, en leg,
+  bevestig of verwijder je dat verband. Een veld dat naar een ander onderdeel verhuist, houdt zijn verband.
 - **Een paneel om de stem op te bespelen** (17-12, Mark): onder het schema staan Cutoff, Resonantie, Attack,
   Decay, Sustain, Release en de LFO met hun naam, en rechtsom is altijd meer. Het front *Alles* heeft ook het
   afstellen en de aansluitingen. Kies *Schema*, *Beide* of *Paneel*. De uitgang krijgt vanzelf een meter, en

@@ -162,7 +162,10 @@ test("een oude tabel wissen en opnieuw beginnen met de invoer uit het diagram", 
 test("een getekende «traceert naar» wordt het gegeven: één veld vanzelf, bij meer velden open", async ({ page }) => {
   await opzet(page);
   // Twee elementen in een eigen taal: één met één veld, één met twee.
-  await page.evaluate(async () => {
+  // Starten zonder op de promise te wachten: de browser ruimt die hier soms op ("Promise was
+  // collected"), en Playwright meldt dat als "Execution context was destroyed", ook al navigeert er
+  // niets (uitgezocht 17-12 met DEBUG=pw:protocol). Daarna wachten op de uitkomst.
+  await page.evaluate(() => { (async () => {
     const reg = await import(location.origin + "/viz/react/src/studio/profieltypeRegistry.js");
     const cm = reg.getProfieltypen().find((p) => p?.descriptor?.id === "canoniek-uml");
     const s = cm.useStore.getState();
@@ -174,8 +177,8 @@ test("een getekende «traceert naar» wordt het gegeven: één veld vanzelf, bij
     k.legLink({ profielId: "dmnDrd05", elementId: "b" }, { profielId: cm.id, elementId: "geb" }, "traceert naar");
     k.legLink({ profielId: "dmnDrd05", elementId: "a" }, { profielId: cm.id, elementId: "npn" }, "traceert naar");
     window.__cmId = cm.id;
-  });
-  const cmId = await page.evaluate(() => window.__cmId);
+  })(); });
+  const cmId = await (await page.waitForFunction(() => window.__cmId)).jsonValue();
   await expect.poll(async () => (await element(page, "b")).data.gegeven).toMatchObject({ profielId: cmId, elementId: "geb", veldNaam: "datum" }); // met de uuid van het veld
   await expect.poll(async () => (await element(page, "a")).data.gegeven).toEqual({ profielId: cmId, elementId: "npn" });
   // De getekende lijnen zijn weg; de lijn volgt nu uit het gegeven.

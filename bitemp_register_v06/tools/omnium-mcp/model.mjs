@@ -307,7 +307,7 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   // waarvoor het plan een handeling noemt of iets verplaatst.
   const metHandeling = new Set([...(gecontroleerd.handelingen || []), ...(gecontroleerd.posities || []), ...(gecontroleerd.opstelling || [])].map((h) => h.profielId));
   const descriptors = Object.fromEntries(await Promise.all(talen.filter((t) => metHandeling.has(t.id)).map(async (t) => [t.id, await descriptorVoor(t.diagramTypeId)])));
-  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null });
+  const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null, stam: p.herkomst?.ouderProject || p.id });
   let verstuurd = 0;
   if (toepassen) {
     const ops = k.naarOps(wijziging);
@@ -329,7 +329,7 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
  * kolommen met hun id, en per verband de soort, het deel (veld, regel, kolom) en of dat nog klopt.
  */
 export async function tabellenEnVerbandenTekst(proj, bestaand, { max = 200 } = {}) {
-  const { deelTekst, uiteindeSleutel } = await laad("studio/koppelDeel.js");
+  const { deelTekst, uiteindeSleutel, volgVerhuisd } = await laad("studio/koppelDeel.js");
   const { tabelTekst } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
   const elVan = (ref) => proj.profielen[ref?.profielId]?.elements?.[ref?.elementId];
   const r = [];
@@ -343,7 +343,8 @@ export async function tabellenEnVerbandenTekst(proj, bestaand, { max = 200 } = {
     }
   }
   const raakt = (ref) => inMap.has(`${ref?.profielId}::${ref?.elementId}`);
-  const links = (proj.links || []).filter((l) => l?.rij && l?.kolom && (raakt(l.rij) || raakt(l.kolom)));
+  // Een verhuisd veld telt waar het nu staat.
+  const links = volgVerhuisd(proj.links || [], (pid) => proj.profielen[pid]?.elements).filter((l) => l?.rij && l?.kolom && (raakt(l.rij) || raakt(l.kolom)));
   const eind = (ref) => {
     const el = elVan(ref);
     return `${ref.elementId} "${el?.naam || "?"}"${ref.deel ? ` ${deelTekst(el, ref.deel)} [${uiteindeSleutel(ref).split("#").slice(1).join("#")}]` : ""}`;
@@ -457,17 +458,17 @@ export async function vulFormulierInProject(api, { project, formulier, layout, t
   if (layout === undefined) return { project: p, formulier: el, layout: leesFormulier(elements, el.id) };
   const uitkomst = vulFormulier({ elements, diagrams, formulierId: el.id, layout: typeof layout === "string" ? JSON.parse(layout) : layout, stam: p.herkomst?.ouderProject || p.id, bekendePaden: await veldpadenVan(proj) });
   // Kruisverbanden die naar iets in dit formulier wijzen en na de wijziging niet meer kloppen.
-  const { deelToestand, deelTekst } = await laad("studio/koppelDeel.js");
+  const { zoekUiteinde, deelTekst } = await laad("studio/koppelDeel.js");
   const verwijzingen = [];
   for (const l of uitkomst.fouten.length ? [] : proj.links || []) {
     for (const [r, ander] of [[l.rij, l.kolom], [l.kolom, l.rij]]) {
-      if (r?.profielId !== profielId || !elements[r.elementId]) continue;
-      const na = uitkomst.elements[r.elementId];
-      if (na && deelToestand(na, r.deel).stand === "goed") continue;
-      if (deelToestand(elements[r.elementId], r.deel).stand === "los") continue; // was al los
+      if (r?.profielId !== profielId) continue;
+      // Een veld dat naar een ander onderdeel verhuist, houdt zijn verband (zoekUiteinde).
+      if (zoekUiteinde(uitkomst.elements, r).stand === "goed") continue;
+      const voor = zoekUiteinde(elements, r);
+      if (!voor.element || voor.stand === "los") continue; // was al los
       const anderEl = proj.profielen[ander?.profielId]?.elements?.[ander?.elementId];
-      const elders = r.deel && uitkomst.onderdelen.find((x) => x.id === r.deel.id);
-      verwijzingen.push(`${r.deel ? deelTekst(elements[r.elementId], r.deel) : `${elements[r.elementId].elementType} "${elements[r.elementId].naam}"`} — ${l.soort} — "${anderEl?.naam || ander?.elementId}" raakt los${elders ? ` (het veld staat nu in een ander onderdeel; leg het verband daar opnieuw)` : ""}`);
+      verwijzingen.push(`${r.deel ? deelTekst(voor.element, r.deel) : `${voor.element.elementType} "${voor.element.naam}"`} — ${l.soort} — "${anderEl?.naam || ander?.elementId}" raakt los`);
     }
   }
   let verstuurd = 0;

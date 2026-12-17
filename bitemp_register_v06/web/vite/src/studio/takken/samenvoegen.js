@@ -47,7 +47,7 @@
  */
 import { gelijk, diffMap, structuurNet, modelStoreNaam } from "../sync/operaties.js";
 import { normaliseerMarks, heeftMarks, diffMarks } from "../../marks/marks.js";
-import { deelToestand } from "../koppelDeel.js";
+import { zoekUiteinde } from "../koppelDeel.js";
 import { verschilSleutel, elementVanPlaatsing, veldenVan, uuidPerVeldnaam, compartimentVeld, lijnVeldenUit } from "./verschilMetMain.js";
 
 export { veldenVan };
@@ -326,9 +326,11 @@ export function samenhangFouten(stand) {
   for (const x of Array.isArray(stand.kruisverbanden) ? stand.kruisverbanden : []) {
     for (const kant of ["rij", "kolom"]) {
       const r = x?.[kant];
-      if (r?.profielId && r?.elementId && !heeft(r.profielId, r.elementId)) uit.push(`koppeling ${x.id}: ${kant} ${r.profielId}/${r.elementId} ontbreekt`);
+      // Een veld dat naar een ander element verhuisde telt als aanwezig (zoekUiteinde).
+      const z = r?.profielId && r?.elementId ? zoekUiteinde(profielen[r.profielId]?.elements || leeg, r) : null;
+      if (z && !z.element) uit.push(`koppeling ${x.id}: ${kant} ${r.profielId}/${r.elementId} ontbreekt`);
       else if (r?.deel) {
-        const { stand: s } = deelToestand(profielen[r.profielId]?.elements?.[r.elementId], r.deel);
+        const s = z?.stand;
         const wat = `${r.deel.soort} ${r.deel.id} van ${r.profielId}/${r.elementId}`;
         if (s === "los") uit.push(`koppeling ${x.id}: ${kant} ${wat} ontbreekt`);
         else if (s === "gewijzigd") uit.push(`koppeling ${x.id}: ${kant} ${wat} heeft een andere inhoud dan bij het koppelen ("${r.deel.naam || r.deel.id}")`);
