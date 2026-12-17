@@ -601,8 +601,10 @@ function nepDienstApi() {
 test("formulier_vullen met een canoniek model in het project: werkt in gewone Node en controleert het veldpad", async () => {
   const api = nepDienstApi();
   const roep = async (veld, toepassen) => (await voerUit(api, "formulier_vullen", { project: "Zandbak", formulier: "Aanvragen", toepassen, layout: { elementen: [{ type: "stap", label: "Soort", elementen: [{ type: "veld", veld, label: "Welke soort?" }] }] } })).content[0].text;
-  assert.match(await roep("Aanvraag.verzoek.bestaatNiet", false), /Let op:[\s\S]*Onbekend veldpad: Aanvraag\.verzoek\.bestaatNiet/);
-  const goed = await roep("Aanvraag.verzoek.soort", true);
+  // Het middelste deel is het meervoud (of de naam) van het gegevenselement, niet de rolnaam; de melding noemt het goede pad.
+  assert.match(await roep("Aanvraag.verzoek.soort", false), /Onbekend veldpad: Aanvraag\.verzoek\.soort\. Wel in het model: Aanvraag\.aanvraagverzoek\.soort\n/);
+  assert.match(await roep("Aanvraag.verzoek.bestaatNiet", false), /Let op:[\s\S]*bestaatNiet\. Wel in het model: Aanvraag\.aanvraagverzoek\.soort/);
+  const goed = await roep("Aanvraag.aanvraagverzoek.soort", true);
   assert.match(goed, /^Toegepast[\s\S]*Velden: 1 nieuw/);
   assert.ok(!goed.includes("Onbekend veldpad"), goed);
 });
