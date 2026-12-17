@@ -21,6 +21,7 @@ import { alleShapeTypeIds } from "../../diagramcore/types/shapeType.js";
 import { VormVoorbeeld } from "../../diagramcore/canvas/VormVoorbeeld.jsx";
 import { alleIcoonIds, TypeIcoon } from "../../diagramcore/shapes/typeIconen.jsx";
 import { dataVormInfo } from "../../diagramcore/tekenaar/dataVorm.js";
+import { magOntwerpen } from "../ontwerpRecht.js";
 import { leesVormen, bewaarVorm, verwijderVorm } from "./vormenRegistratie.js";
 import { maakDataIcoonComponent } from "../../diagramcore/shapes/dataIcoon.jsx";
 import { leesIconen, bewaarIcoon, verwijderIcoon } from "./iconenRegistratie.js";
@@ -481,6 +482,8 @@ function Main() {
     ververs();
   };
 
+  // Eigen vormen en iconen wijzigt een ontwerper; anderen zien ze (ontwerpRecht.js).
+  const magWijzigen = magOntwerpen();
   const sectie = { padding: "12px 16px" };
   const grid = (min) => ({ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 10, marginTop: 8 });
 
@@ -588,7 +591,7 @@ function Main() {
       <div style={sectie}>
         <h3 style={{ margin: 0, fontSize: 13, color: "var(--s-fg-muted, #64748b)", display: "flex", alignItems: "center", gap: 10 }}>
           Eigen vormen ({eigenIds.size})
-          <button className="dc-mini-knop" onClick={nieuweVorm}>＋ nieuwe vorm</button>
+          {magWijzigen && <button className="dc-mini-knop" onClick={nieuweVorm}>＋ nieuwe vorm</button>}
         </h3>
         {bewerk && (
           <div style={{ marginTop: 8 }}>
@@ -604,9 +607,9 @@ function Main() {
         {eigenIds.size > 0 && (
           <div style={grid(170)}>
             {Object.values(eigenVormen).map((def) => (
-              <div key={def.id} style={{ ...kaartStijl, cursor: "pointer" }} onClick={() => setBewerk(def)} title="Klik om te bewerken">
+              <div key={def.id} style={{ ...kaartStijl, cursor: magWijzigen ? "pointer" : "default" }} onClick={magWijzigen ? () => setBewerk(def) : undefined} title={magWijzigen ? "Klik om te bewerken" : def.label || def.id}>
                 <ShapePreviewBox shapeId={def.id} naam={def.label} kleur={def.vulling} />
-                <code style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)" }}>{def.id} ✎</code>
+                <code style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)" }}>{def.id}{magWijzigen ? " ✎" : ""}</code>
               </div>
             ))}
           </div>
@@ -629,7 +632,7 @@ function Main() {
       <div style={sectie}>
         <h3 style={{ margin: 0, fontSize: 13, color: "var(--s-fg-muted, #64748b)", display: "flex", alignItems: "center", gap: 10 }}>
           Eigen iconen ({eigenIcoonIds.size})
-          <button className="dc-mini-knop" onClick={nieuwIcoon}>＋ nieuw icoon</button>
+          {magWijzigen && <button className="dc-mini-knop" onClick={nieuwIcoon}>＋ nieuw icoon</button>}
         </h3>
         {icoonBewerk && (
           <div style={{ marginTop: 8 }}>
@@ -645,11 +648,11 @@ function Main() {
         {eigenIcoonIds.size > 0 && (
           <div style={grid(96)}>
             {Object.values(eigenIconen).map((def) => (
-              <div key={def.id} style={{ ...kaartStijl, padding: "10px 6px", cursor: "pointer" }} onClick={() => setIcoonBewerk(def)} title="Klik om te bewerken">
+              <div key={def.id} style={{ ...kaartStijl, padding: "10px 6px", cursor: magWijzigen ? "pointer" : "default" }} onClick={magWijzigen ? () => setIcoonBewerk(def) : undefined} title={magWijzigen ? "Klik om te bewerken" : def.label || def.id}>
                 <span style={{ color: "var(--s-fg)" }}>
                   <TypeIcoon elementType={{ icoon: def.id, shape: "class-box" }} maat={28} />
                 </span>
-                <code style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)", textAlign: "center" }}>{def.id} ✎</code>
+                <code style={{ fontSize: 11, color: "var(--s-fg-muted, #64748b)", textAlign: "center" }}>{def.id}{magWijzigen ? " ✎" : ""}</code>
               </div>
             ))}
           </div>

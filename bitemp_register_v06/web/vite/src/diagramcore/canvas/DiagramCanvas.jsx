@@ -2101,6 +2101,9 @@ function CanvasBinnenkant({
     <InlineNaamContext.Provider value={inlineNaamWaarde}>
     <ReactFlow
       key={diagram?.id || "leeg"}
+      // Alleen-lezen: niets verslepen of verbinden (selecteren, schuiven en zoomen wel).
+      nodesDraggable={bewerkbaar}
+      nodesConnectable={bewerkbaar}
       // dc-verbindmodus (Shift, of een verbindingstype gekozen in de taakbalk
       // — "Verbindingsmodus: …", 15-10) / dc-verbindt (lijn in sleep): dan
       // vangt de vlak-handle van elke node muis-input — zie diagramcore.css.

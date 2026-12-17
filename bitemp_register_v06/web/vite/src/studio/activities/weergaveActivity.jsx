@@ -209,10 +209,10 @@ export default maakDiagramActiviteit({
   devHookNaam: "__weergave05Store",
   hoofdmenuExtra: [
     { id: "laad-vormen", label: "Open het weergaveproject van de tool", run: laadVormenVanDeTool },
-    { id: "laad-in-tool", label: "Laad de weergaven uit dit project in de tool", run: laadInDeTool },
+    { id: "laad-in-tool", ontwerp: true, label: "Laad de weergaven uit dit project in de tool", run: laadInDeTool },
     { id: "exporteer", label: "Exporteer het weergaveproject", run: () => exporteer() },
-    { id: "haal-weg", label: "Haal de weergaven uit dit project", run: haalWeergavenWeg },
-    { id: "start-code", label: "Start weer uit de code (weergaven)", run: () => startUitDeCode(SOORT_WEERGAVEN, "weergaven") },
+    { id: "haal-weg", ontwerp: true, label: "Haal de weergaven uit dit project", run: haalWeergavenWeg },
+    { id: "start-code", ontwerp: true, label: "Start weer uit de code (weergaven)", run: () => startUitDeCode(SOORT_WEERGAVEN, "weergaven") },
   ],
   startActies: [{ id: "laad-vormen", label: "Open het weergaveproject van de tool", run: laadVormenVanDeTool }],
 });

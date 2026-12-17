@@ -25,6 +25,10 @@ import MenuBar from "./MenuBar";
 import CommandPalette from "./CommandPalette";
 import { buildMenus } from "./buildMenus";
 import { menuBus } from "./menuBus";
+import { AuthContext } from "../context/AuthContext.jsx";
+import { ontwerpRechtVan, zetOntwerpRecht, magModelActie, ALLEEN_LEZEN_TEKST } from "./ontwerpRecht.js";
+import { zetActieWacht } from "./sync/operaties.js";
+import { toonMelding } from "./naamDialog";
 import { startFieldRefBinding } from "./fieldRefBinding.js";
 import { OmniumMark } from "./icons";
 import { NaamDialogHost } from "./naamDialog";
@@ -48,10 +52,24 @@ function ThemaKnop() {
   );
 }
 
+// De grendel op de modelstores. Een melding alleen als de gebruiker net iets deed, en niet twee keer
+// achter elkaar (een handeling bestaat vaak uit meer acties).
+let laatsteMelding = 0;
+zetActieWacht((store) => {
+  if (magModelActie(store)) return true;
+  const nu = Date.now();
+  if (navigator.userActivation?.isActive !== false && nu - laatsteMelding > 1500) toonMelding({ titel: "Alleen-lezen", tekst: ALLEEN_LEZEN_TEKST });
+  laatsteMelding = nu;
+  return false;
+});
+
 export default function StudioShell() {
   // Hertekent zodra er (async) activiteiten bijkomen — bv. profielen die na
   // het laden uit de git-map (dev-endpoint) geregistreerd worden.
   useSyncExternalStore(abonneerOpActiviteiten, activiteitenVersie);
+  // Profielen, weergaven en transformaties zijn alleen-lezen onder de rol ontwerper (ontwerpRecht.js).
+  // Tijdens het tekenen, zodat alles eronder de juiste stand ziet.
+  zetOntwerpRecht(ontwerpRechtVan(React.useContext(AuthContext)));
   const activiteiten = getActiviteiten();
   const activeId = useStudioStore((s) => s.activeId);
   const setActief = useStudioStore((s) => s.setActief);
