@@ -67,6 +67,16 @@ test("SVG voldoet aan de eisen van Imprint (§3)", () => {
   assert.match(svg, />Product<\/text>/);
 });
 
+test("zonder theme is het plaatje licht: dezelfde kleuren als theme=light (17-12, Mark)", () => {
+  const zonder = renderDiagramSvg({ taal: "v3", model: klein, idPrefix: "t" });
+  let vorige;
+  let vast = zonder;
+  // Wat een lezer ziet als de pagina geen variabelen zet: de waarde achter de komma.
+  do { vorige = vast; vast = vast.replace(/var\(--[\w-]+, *([^()]*)\)/g, "$1"); } while (vast !== vorige);
+  assert.notEqual(vast, zonder);
+  assert.equal(vast, renderDiagramSvg({ taal: "v3", model: klein, theme: "light", idPrefix: "t" }));
+});
+
 test("theme=light/dark: vaste kleuren, geen variabelen", () => {
   for (const theme of ["light", "dark"]) {
     const svg = renderDiagramSvg({ taal: "v3", model: klein, theme });
