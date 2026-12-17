@@ -38,8 +38,9 @@ export const voedingBij = (naam, op, ...aan) => ({ naam, soort: "voeding", voork
  * @param {Object} spec
  * @param {string} spec.id
  * @param {string} spec.naam
- * @param {any[][]} spec.onderdelen - `[referentie, symbool, waarde, x, y, {rot?, spiegel?, nc?, label?}]`
- *   (`label`: waar naam en waarde staan: boven-onder, rechts, links, boven, onder of hoek);
+ * @param {any[][]} spec.onderdelen - `[referentie, symbool, waarde, x, y, {rot?, spiegel?, nc?, label?, functie?}]`
+ *   (`label`: waar naam en waarde staan: boven-onder, rechts, links, boven, onder of hoek;
+ *   `functie`: wat het onderdeel doet, bv. "attack");
  *   `symbool` is een naam uit SYMBOLEN of een symbool (icSymbool)
  * @param {any[]} spec.netten
  * @param {any[][]} [spec.notities] - `[x, y, breedte, tekst]`
@@ -93,7 +94,7 @@ export function bouwSchakeling(spec) {
     const variant = variantNaam(symbool, elementType);
     const bekend = !!variant || symbool === standaardSymbool(elementType);
     const stand = bekend ? { stand: { rot: opties.rot || 0, spiegel: !!opties.spiegel, ...(opties.label ? { label: opties.label } : {}) }, ...(variant ? { symboolVariant: variant } : {}) } : {};
-    elements[id] = { id, naam: ref, elementType, compartimenten: [], data: { ...(waarde ? { waarde } : {}), symbool: t.symbool, ...stand } };
+    elements[id] = { id, naam: ref, elementType, compartimenten: [], data: { ...(waarde ? { waarde } : {}), ...(opties.functie ? { functie: opties.functie } : {}), symbool: t.symbool, ...stand } };
     nodes.push({ elementId: id, position: t.positie, size: { width: t.w, height: t.h } });
     for (const pen of pennen) {
       const pid = `${id}.${pen.nummer}`;

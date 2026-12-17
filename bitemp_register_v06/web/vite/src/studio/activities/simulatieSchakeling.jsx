@@ -42,6 +42,8 @@ import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, 
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
+import { paneelVoor, paneelStand } from "../simulatie-weergaven/panelen.js";
+import { FrontPaneel } from "../simulatie-weergaven/FrontPaneel.jsx";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
 import { BewaarRun } from "./simulatieSchakelingBewaren.jsx";
 import { chipsVanRun } from "./simulatieChips.js";
@@ -122,6 +124,11 @@ export const useSchakelingRun = create(() => ({
   /** De laatste monsters per vector, voor die golfvorm (zie scoop.js). */
   /** @type {null | Record<string, Float32Array>} */
   scoop: null,
+  /** Wat er in beeld staat als het schema een paneel heeft: het schema, het paneel of allebei. */
+  /** @type {"schema" | "paneel" | "beide"} */
+  beeld: "beide",
+  /** Welk front van het paneel. */
+  front: "spelen",
   /** Staat het schermtoetsenbord er? null: vanzelf, als het schema GATE of CV heeft. */
   /** @type {boolean|null} */
   klavier: null,
@@ -938,6 +945,9 @@ function useAfspelen() {
   }, [speelt]);
 }
 
+/** Een bedienbaar onderdeel zoals een lezer het kent: wat het doet, met zijn nummer ("attack (P1)"). */
+const bedienNaam = (elements, b) => (elements[b.id]?.data?.functie ? `${elements[b.id].data.functie} (${b.naam})` : b.naam);
+
 /** Een spanning of stroom als tekst: 1,2 V, 35 mV, 4 µA. */
 function metEenheid(x, eenheid) {
   const a = Math.abs(x);
@@ -1415,12 +1425,12 @@ export function Sidebar() {
             b.soort === "schakelaar" ? (
               <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }}>
                 <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={!!b.dicht} onChange={(e) => bedien(b.id, { dicht: e.target.checked })} />
-                {b.naam}: {b.dicht ? "dicht" : "open"}
+                {bedienNaam(elements, b)}: {b.dicht ? "dicht" : "open"}
               </label>
             ) : (
               <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
-                <span style={{ minWidth: 28 }}>{b.naam}</span>
-                <input type="range" min="0" max="1" step="0.01" data-testid={`simulatie-bedien-${b.naam}`} value={b.pos ?? 0.5} onChange={(e) => bedien(b.id, { pos: Number(e.target.value) })} style={{ flex: 1 }} />
+                <span style={{ minWidth: elements[b.id]?.data?.functie ? 110 : 28 }}>{bedienNaam(elements, b)}</span>
+                <input type="range" min="0" max="1" step="0.01" data-testid={`simulatie-bedien-${b.naam}`} value={b.pos ?? 0.5} onChange={(e) => bedien(b.id, { pos: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }} />
                 <span style={{ ...zacht, minWidth: 34, textAlign: "right" }}>{Math.round((b.pos ?? 0.5) * 100)}%</span>
               </label>
             )
@@ -1619,6 +1629,7 @@ function SchemaMetLicht({ diagramId }) {
  * bedient, een meter die de spanning op dit tijdstip toont.
  */
 function SchemaWeergaven({ plekken }) {
+  const { elements } = useSchakeling();
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
@@ -1636,7 +1647,7 @@ function SchemaWeergaven({ plekken }) {
       const b = bedienbaar.find((x) => x.id === p.id);
       if (!b) return null;
       const potmeter = b.soort === "potmeter";
-      const titel = potmeter ? `${b.naam}: ${Math.round((b.pos ?? 0.5) * 100)}% (slepen of het wieltje)` : `${b.naam}: ${b.dicht ? "dicht" : "open"} (klik om om te zetten)`;
+      const titel = potmeter ? `${bedienNaam(elements, b)}: ${Math.round((b.pos ?? 0.5) * 100)}% (slepen of het wieltje)` : `${bedienNaam(elements, b)}: ${b.dicht ? "dicht" : "open"} (klik om om te zetten)`;
       return (
         <g key={p.sleutel} data-bedien={p.id} transform={`translate(${p.x} ${p.y}) scale(${K})`}>
           <title>{titel}</title>
@@ -1925,23 +1936,76 @@ function Metergrafiek() {
 
 /** Het schermtoetsenbord onder het schema, met de noot die klinkt en wat er naar het schema gaat. */
 function Klavier() {
-  const s = useSchakelingRun(useShallow((x) => ({ aan: klavierAan(x), noot: x.noot, cv: !!x.poorten?.cv, poort: naarPoort(x), ijking: x.ijking, geijkt: x.geijkt, loopt: !!x.live && x.status === "klaar" })));
+  const s = useSchakelingRun(useShallow((x) => ({ aan: klavierAan(x), noot: x.noot, mod: !!(x.poorten?.mod || x.poorten?.cutoff), modwiel: x.modwiel, cv: !!x.poorten?.cv, poort: naarPoort(x), ijking: x.ijking, geijkt: x.geijkt, loopt: !!x.live && x.status === "klaar" })));
   if (!s.aan) return null;
   let tekst = "Speel met de muis of de letters; + en − voor een octaaf.";
   if (!s.loopt) tekst = "Druk eerst op Simuleer.";
   else if (s.noot != null) tekst = `${nootNaam(s.noot)}${s.cv ? ` · CV ${cvVanNoot(s.noot).toFixed(3).replace(".", ",")} V` : s.poort ? "" : ` · ${midiNaarHz(s.noot).toFixed(1).replace(".", ",")} Hz`}`;
-  return <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} />;
+  return <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} modwiel={s.mod ? s.modwiel : null} zetModwiel={zetModwiel} />;
 }
+
+/** Het paneel dat bij het gekozen schema hoort (panelen.js), of null. */
+function usePaneel(diagramId) {
+  const { elements, diagrams } = useSchakeling();
+  return useMemo(() => (diagramId && diagrams?.[diagramId] ? paneelVoor(elements, spiceBereik({ elements, diagrams }, diagramId).onderdelen) : null), [elements, diagrams, diagramId]);
+}
+
+/**
+ * Het paneel onder (of in plaats van) het schema: de speler ziet attack en cutoff, niet P1 en P7
+ * (notitie "Speel en verander patch"). Draaien op het paneel is draaien aan het onderdeel.
+ */
+function Paneel({ gevonden, diagramId, alleen }) {
+  const { bedienbaar, poortAan, front: frontId, knoopVan } = useSchakelingRun(useShallow((s) => ({ bedienbaar: s.bedienbaar, poortAan: s.poortAan, front: s.front, knoopVan: s.knoopVan })));
+  const { paneel, controls, poorten } = gevonden;
+  const front = paneel.fronts.find((f) => f.id === frontId) || paneel.fronts[0];
+  // Wie speelt wil de uitgang horen: daar komt een meter als er nog geen enkele staat (de eerste
+  // meter is ook waar je naar luistert). Eén keer per schema: wie hem weghaalt, krijgt hem niet terug.
+  const geprikt = useRef(/** @type {string|null} */ (null));
+  useEffect(() => {
+    if (geprikt.current === diagramId || !knoopVan[poorten.uit]) return;
+    geprikt.current = diagramId;
+    if (!useSchakelingRun.getState().meters.length) prik(poorten.uit);
+  }, [diagramId, knoopVan, poorten]);
+  const standen = Object.fromEntries(Object.entries(controls).map(([id, onderdeel]) => {
+    const b = bedienbaar.find((x) => x.id === onderdeel), c = paneel.controls[id];
+    return [id, c.soort === "knob" ? paneelStand(c, b?.pos ?? 0.5) : !!b?.dicht];
+  }));
+  const zetStand = (id, stand) => bedien(controls[id], paneel.controls[id].soort === "knob" ? { pos: paneelStand(paneel.controls[id], Number(stand)) } : { dicht: !!stand });
+  return (
+    <div style={{ padding: "6px 12px", borderTop: "1px solid var(--s-border, #e2e8f0)", flex: alleen ? "1 1 0" : "0 0 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+        <span style={{ ...zacht, marginRight: 4 }}>Paneel {paneel.naam}</span>
+        {paneel.fronts.map((f) => (
+          <button key={f.id} type="button" data-testid={`simulatie-front-${f.id}`} aria-pressed={f.id === front.id} style={f.id === front.id ? hoofdknop : knop} onClick={() => zet({ front: f.id })}>{f.naam}</button>
+        ))}
+      </div>
+      <FrontPaneel paneel={paneel} front={front} standen={standen} zet={zetStand} actief={{ gate: poortAan }} stijl={alleen ? { flex: "1 1 0", minHeight: 0 } : { maxHeight: front.poorten ? 300 : 190 }} />
+    </div>
+  );
+}
+
+const BEELDEN = [["schema", "Schema"], ["beide", "Beide"], ["paneel", "Paneel"]];
 
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
+  const gekozen = useSchakelingRun((s) => s.beeld);
+  const gevonden = usePaneel(diagramId);
+  const beeld = gevonden ? gekozen : "schema";
   useAfspelen();
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }} data-testid="simulatie-schakeling">
       <Bediening />
       <Status />
       <BewaarRun />
-      <SchemaMetLicht diagramId={diagramId} />
+      {gevonden && (
+        <div style={{ display: "flex", gap: 4, padding: "4px 12px" }} title="Wat er in beeld staat: het schema, het paneel om op te spelen, of allebei">
+          {BEELDEN.map(([id, naam]) => (
+            <button key={id} type="button" data-testid={`simulatie-beeld-${id}`} aria-pressed={beeld === id} style={beeld === id ? hoofdknop : knop} onClick={() => zet({ beeld: /** @type {any} */ (id) })}>{naam}</button>
+          ))}
+        </div>
+      )}
+      {beeld !== "paneel" && <SchemaMetLicht diagramId={diagramId} />}
+      {beeld !== "schema" && gevonden && <Paneel gevonden={gevonden} diagramId={diagramId} alleen={beeld === "paneel"} />}
       <Klavier />
       <Metergrafiek />
     </div>
@@ -1953,6 +2017,7 @@ const stimulusTekst = (stand) => (stand.dicht != null ? (stand.dicht ? "dicht" :
 
 /** Per bedienbaar onderdeel met meer dan één mogelijke weergave: welke het op het schema krijgt. */
 function WeergaveKeuze() {
+  const { elements } = useSchakeling();
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   const opstelling = useSchakelingRun((s) => s.opstelling);
   const metKeuze = bedienbaar.filter((b) => (KEUZES[b.soort] || []).length > 1);
@@ -1965,7 +2030,7 @@ function WeergaveKeuze() {
         const gekozen = opstelling.koppelingen.find((k) => k.onderdeel === b.id)?.weergave?.soort ?? keuzes[0].soort;
         return (
           <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
-            <span style={{ flex: 1 }}>{b.naam}</span>
+            <span style={{ flex: 1 }}>{bedienNaam(elements, b)}</span>
             <select
               data-testid={`simulatie-weergave-${b.naam}`}
               style={veld}

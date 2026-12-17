@@ -872,6 +872,22 @@ Branch `feat/simulatie-toetsenbord`, op verzoek van Mark na het testen van de st
   er 34, dus de teller werkt. Met *Nauwkeurig* rekent ngspice ruis wel traag en kan het beeld wachten; dat is
   niet gemeten. De statusregel noemt onderbrekingen nu, zodat een volgende keer te zien is of het daaraan ligt.
 
+### 8.26 Gaten in het geluid bij draaien met ruis (SIMSCH, 17-12)
+
+Mark vulde aan: op app, Live, op een laptop, terwijl hij aan P1 schuift; met een toon alleen enkele plopjes. Dat is
+na te spelen. De proef in §8.25 draaide 30 keer per seconde en telde alleen onderbrekingen. Nu krijgt P1 360 keer een nieuwe
+stand, één per beeldje, en meet de worklet hoe lang elk blok duurt (het mag 2,7 ms zijn):
+
+| Invoer | Blokken van 3 ms of meer | Langste | Onderbrekingen |
+|---|---|---|---|
+| zaagtand | 27 | 5 ms | 0 |
+| ruis | 347 | 32 ms | 26 |
+| ruis, zonder draaien (6 s) | 1 | 5 ms | 0 |
+
+Het rekenen zelf past dus, ook met ruis. Vermoedelijk begint de browser bij elke stand opnieuw met onvertaalde code,
+want elke stand is een nieuwe functie; ruis raakt daarbij ook de deelstappen. De code verschilt bij de fuzz alleen in de
+getallen (282 van de 1964). CC-SPICE is gevraagd de code bij een wissel te hergebruiken. Nog niet opgelost.
+
 ## 9. Open voor Mark
 
 - Stellen we "realtime spelen is geen doel" (simulatieplan §5.6) bij?

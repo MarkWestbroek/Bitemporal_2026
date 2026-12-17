@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een paneel om de stem op te bespelen** (17-12, Mark): onder het schema staan Cutoff, Resonantie, Attack,
+  Decay, Sustain, Release en de LFO met hun naam, en rechtsom is altijd meer. Het front *Alles* heeft ook het
+  afstellen en de aansluitingen. Kies *Schema*, *Beide* of *Paneel*. De uitgang krijgt vanzelf een meter, en
+  het mod wheel staat naast het klavier.
+- **Een onderdeel heet in de simulatie naar wat het doet** (17-12): "attack (P1)" als het een *functie* heeft.
+  De voorbeelden Envelop en Stem hebben die.
 - **Schermtoetsenbord bij Live simuleren** (17-12, Mark): onder het schema staat een klavier als het schema
   GATE of CV heeft; bij een toon op een knoop zet je het aan. Speel met de muis (glijden mag) of met de
   letters A W S E D F T G Y H U J K O L; + en − schuiven een octaaf op, van C0 tot en met C9. Het klavier

@@ -1,6 +1,6 @@
 # Speel en verander patch — paneel, rack en patch als grens (notitie)
 
-**Status:** voorstel, 16-12-2026, sessie SIMSCH, op verzoek van Mark. Nog niets gebouwd.
+**Status:** voorstel van 16-12-2026, sessie SIMSCH; Mark is het ermee eens (17-12). Stap 1 is gebouwd, zie §12.
 **Bouwt voort op:** [het simulatieplan](<2026-12-11 Simulatie van software en hardware — scenario, doordrillen, WASM en SPICE (plan).md>) (§1 punt 5 en §6: use cases als kapstok),
 [Simulatieweergaven](<2026-12-13 Simulatieweergaven — onderdelen tonen en bedienen in de simulatie (notitie).md>) (§5 en §6: paneel en opstelling) en
 [Live simulatie](<2026-12-13 Live simulatie van een schakeling — bespelen in realtime (plan).md>) (§8.24: de stem met LFO, mod wheel en DAC).
@@ -196,10 +196,31 @@ beter weten wat erin moet.
   één stem.
 - **Geen nieuwe bibliotheek van knoppen.** Het paneel gebruikt de simulatieweergaven.
 
-## 11. Open voor Mark
+## 11. Voorgelegd aan Mark
+
+**Eens met het voorstel (Mark 17-12):** panelen tekenen in Omnium, een patch later in het register, en
+beginnen met stap 1.
 
 1. **Waar wordt een paneel getekend?** Voorstel: in Omnium, met een lezer die een bestaande module uit
    MusicBrain overneemt. Het alternatief is MusicBrain als bron en Omnium alleen als lezer.
 2. **Hoort een patch in het register?** Voorstel: ja, maar pas na stap 2, en met *bij de gebruiker* als
    begin. Het betekent een nieuw stuk domein.
 3. **Beginnen met stap 1** zonder eigen profiel, of eerst het profiel?
+
+## 12. Stap 1: het paneel van de stem (SIMSCH, 17-12)
+
+Branch `feat/stem-paneel`. Het paneel staat in `studio/simulatie-weergaven/panelen.js` als gegevens, met de
+begrippen van §4 (controls, poorten, fronts, maten in millimeters); `FrontPaneel.jsx` tekent een front.
+
+- **Koppeling op naam.** Een control noemt zijn onderdeel (`aan: "P1"`). Een schema krijgt het paneel als alle
+  controls en poorten erin te vinden zijn, dus ook een stem in een project, waar de id's anders zijn.
+- **Rechtsom is meer.** Vier potmeters van de stem werken andersom: sustain (P3), schaal (P5), stemming (P6) en
+  cutoff (P7). Het paneel keert die om (`omgekeerd`); het schema blijft zoals het is. Een test meet van elke knop
+  de richting met de live motor. Dit is de eenvoudigste vorm van de omrekening uit §5; waarden in ms of Hz zijn
+  er nog niet, het paneel toont 0 tot 100%.
+- **Twee fronts.** *Spelen* heeft acht controls; *Alles* ook schaal, stemming en de vijf aansluitingen.
+- **Mod wheel naast het klavier.** Het hoort bij *Speel* (§2), en zonder mod wheel doet de schakelaar van de LFO
+  niets hoorbaars.
+- **De uitgang krijgt een meter** als er nog geen meter staat, anders is er niets om naar te luisteren.
+
+Volgende: stap 2, patches kiezen en bewaren.
