@@ -7,6 +7,8 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.68.0] — 2026-12-17
 ### Toegevoegd
 - **Het paneel van de stem toont ms en Hz** (17-12, Mark): attack, decay en release als tijd, cutoff en LFO als
   frequentie, schaal en stemming als oct/V en Hz. Gemeten met de live motor. Verandert een onderdeel of een waarde
@@ -77,6 +79,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   de VCA, de phaser met OTA's, de envelop en de stem; *Opampschakelingen* werd te lang.
 
 ### Hersteld
+- **Live: draaien aan een potmeter geeft geen gaten meer in het geluid** (17-12). De rekenkern blijft warm en
+  krijgt bij een andere stand alleen andere getallen; starten met geluid duurt daardoor een fractie van een
+  seconde langer.
+- **Zoek in projectboom stapelde zich op** (17-12). Bij elke hertekening van de projectboom kwam er een
+  luisteraar bij die nooit wegging; één zoekactie liep daardoor steeds vaker, tot de pagina herlaadde.
+- **MCP en assistent: een beschrijving op een element of relatie gaat mee** (17-12). Ze werd overgeslagen,
+  en bij een nieuw element zonder melding. Een eigenschap die het type niet kent, staat nu altijd onder
+  *Weggelaten*.
 - **SVG van de render-service: naam en waarde zijn weer te lezen** (17-12). Tekst die op het canvas zelf
   staat (onderdelen in een schakeling, de naam van een BPMN-data-object) was sinds 15-11 wit in het thema
   `auto`, dus onzichtbaar op een witte pagina. De kleurcontrole kende de nieuwe tekstkleur niet.

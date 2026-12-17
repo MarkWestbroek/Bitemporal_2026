@@ -1,7 +1,7 @@
 /**
  * Tussenvorm → JavaScript: de stapfunctie van het toestandsmodel als tekst, die de browser zelf
  * compileert (route c uit het plan Live simulatie). Geen compiler in de keten, en toch
- * gegenereerde code: de matrices staan als getallen in de tekst, alleen de termen die niet nul
+ * gegenereerde code: de matrices staan uitgeschreven in de tekst, alleen de termen die niet nul
  * zijn, en elke tanh of exp wordt één keer per Newton-ronde uitgerekend.
  *
  * Twee oplossers, gekozen bij het afleiden (`model.oplosser`):
@@ -14,6 +14,8 @@
  * Een monster zonder oplossing rekent de kern opnieuw in deelstappen, met een tweede kern op een
  * kleinere stap (`model.fijn`; zie README, Deelstappen).
  *
+ * `schrijfKern` geeft de code en de getallen apart, om een kern bij een andere stand te hergebruiken
+ * (README, Vorm en getallen).
  * `schrijfJs` geeft de romp van een functie die de kern teruggeeft; `maakKern` voert die uit. In
  * een AudioWorklet of onder een streng beveiligingsbeleid kan de tekst ook als module geladen
  * worden (`schrijfModule`).
@@ -26,12 +28,14 @@ const lit = (x) => {
   if (!Number.isFinite(x)) throw new Error(`geen eindig getal in het model: ${x}`);
   return x < 0 ? `(${String(x)})` : String(Object.is(x, -0) ? 0 : x);
 };
+/** Zoveel tekens aan uitgangen gaan er hooguit in één functie (ruim onder de 60 KB bytecode van V8). */
+const UIT_STUK = 12000;
 const OP = { "+": "+", "-": "-", "*": "*", "/": "/" };
 const FN = { exp: "lexp", tanh: "Math.tanh" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean, binnen?: boolean}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean, binnen?: boolean, termen?: Set<string>}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
  *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
@@ -43,9 +47,35 @@ const FN = { exp: "lexp", tanh: "Math.tanh" };
  *   zonderOpdelen: schrijf de blokken van Newton binnen de stapfunctie in plaats van elk als eigen
  *   functie (alleen om mee te vergelijken; zie README, Opdelen). binnen: dit is de kern van de deelstappen
  *   in een andere kern (zonder digitale chips: die rekent de buitenste).
+ *   termen: een verzameling die de aanroeper bij elke stand weer meegeeft, zodat de vorm gelijk blijft
+ *   (README, Vorm en getallen). getallen, laag, gaNr: voor de kernen in een kern, niet voor de aanroeper.
  * @returns {string} de romp van een functie zonder argumenten die de kern teruggeeft
  */
 export function schrijfJs(model, opties = {}) {
+  const { vorm, getallen } = schrijfKern(model, opties);
+  return `"use strict";\nconst G = new Float64Array([${getallen.join(", ")}]);\n${vorm}`;
+}
+
+/**
+ * De kern in twee delen: de vorm (de code, met `G[…]` waar een coëfficiënt staat) en de getallen die in
+ * G horen. Een andere stand van een potmeter geeft meestal dezelfde vorm met andere getallen: dan is een
+ * kern die al draait te hergebruiken (`kern.opnieuw(getallen)`, zie `Voorraad` in menger.js) in plaats
+ * van dezelfde code opnieuw te compileren, die V8 dan weer koud begint te rekenen (zie README, Vorm en getallen).
+ * @param {object} model
+ * @param {Parameters<typeof schrijfJs>[1]} [opties]
+ * @returns {{vorm: string, getallen: number[]}} `vorm` is de romp van een functie met één argument, G (Float64Array)
+ */
+export function schrijfKern(model, opties = {}) {
+  // De kernen hierbinnen (deelstappen, werkpunt) schrijven hun getallen in dezelfde lijst.
+  const getallen = opties.getallen ?? [];
+  const nrs = new Map();
+  /** Een plek in G voor een getal van het model. */
+  const inG = (x) => {
+    if (!Number.isFinite(x)) throw new Error(`geen eindig getal in het model: ${x}`);
+    return getallen.push(x === 0 ? 0 : x) - 1;
+  };
+  /** Een reeks getallen als stuk van G. */
+  const reeks = (lijst) => { const van = getallen.length; for (const x of lijst) inG(x); return `G.subarray(${van}, ${getallen.length})`; };
   const { standen, stromen, toestanden, ingangen, uitgangen, schakelaars } = model;
   const NU = ingangen.length, NC = toestanden.length, M = stromen.length, NW = model.stuurspanningen.length, NY = uitgangen.length;
   const NIN = NU + NC;
@@ -71,8 +101,24 @@ export function schrijfJs(model, opties = {}) {
   const TAPS = 18 * OS - 1;
   const kolommen = { WL: NIN, CL: NIN, YL: NIN, WI: M, CI: M, YI: M };
 
-  const coef = (mat, r, k) => (meer ? `${mat}[${r * kolommen[mat] + k}]` : lit(standen[0][mat][r][k]));
-  const nietNul = (mat, r, k) => standen.some((st) => st[mat][r][k] !== 0);
+  const vasteCoef = (mat, r, k) => {
+    const sleutel = `${mat},${r},${k}`;
+    if (!nrs.has(sleutel)) nrs.set(sleutel, inG(standen[0][mat][r][k]));
+    return `G[${nrs.get(sleutel)}]`;
+  };
+  const coef = (mat, r, k) => (meer ? `${mat}[${r * kolommen[mat] + k}]` : vasteCoef(mat, r, k));
+  // Welke termen de vorm heeft. Een term die nul hoort te zijn komt uit de afleiding soms als precies 0 en
+  // soms als een afrondingsrest (1e-19), en dat wisselt per stand van een potmeter. Met `termen` (een
+  // verzameling die de aanroeper bij elke stand weer meegeeft) blijft een term die er één keer was: hij
+  // telt dan met 0 mee. De uitkomst blijft gelijk, en de vorm ook.
+  const termen = opties.termen, laag = opties.laag ?? "";
+  const nietNul = (mat, r, k) => {
+    const sleutel = termen && `${laag}${mat},${r},${k}`;
+    if (termen?.has(sleutel)) return true;
+    if (!standen.some((st) => st[mat][r][k] !== 0)) return false;
+    termen?.add(sleutel);
+    return true;
+  };
   const inNaam = (k) => (k < NU ? `u[${k}]` : `h[${k - NU}]`);
   const som = (termen) => (termen.length ? termen.join(" + ") : "0");
   /** Een rij van het lineaire deel: ingangen en toestanden, en zo gevraagd de stromen. */
@@ -149,7 +195,14 @@ export function schrijfJs(model, opties = {}) {
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, gen);
     return tmp(body, "t", fn(n, gen(n.a)));
   };
-  const koppelt = (q, k) => Math.abs(WIg[q][k]) > grens[k];
+  // Ook hier blijft wat bij een eerdere stand koppelde in de vorm (zie termen): een rest rond de grens telt dan mee.
+  const koppelt = (q, k) => {
+    const sleutel = termen && `${laag}k${q},${k}`;
+    if (termen?.has(sleutel)) return true;
+    if (!(Math.abs(WIg[q][k]) > grens[k])) return false;
+    termen?.add(sleutel);
+    return true;
+  };
   // De volgorde van de onbekenden in het stelsel: telkens de bron die op de minste andere inwerkt
   // (kleinste graad), zodat het vegen weinig nullen vult. Het antwoord verandert er niet door.
   const R = (() => {
@@ -362,7 +415,7 @@ export function schrijfJs(model, opties = {}) {
       `const Gv = ${F(nG)}.fill(NaN), gn = ${F(nG)}, Bi = ${F(nL * nL)}, Kc = ${F(nL * nN)}, We = ${F(nU * nN)}, Tc = ${F(nU * nL)}, Mm = ${F(nL * B2)}, GWN = ${F(nL * nN)};`,
       `const rl = ${F(nL)}, w0e = ${F(nU)}, YB = ${F(NY * nL)}, YK = ${F(NY * nN)}, CB = ${F(NC * nL)}, CK = ${F(NC * nN)};`,
       `let cfgC = -1;`,
-      ...(meer ? [] : ["WI", "YI", "CI"].map((mat) => `const ${mat}p = new Float64Array(${JSON.stringify(standen[0][mat].flat())});`)),
+      ...(meer ? [] : ["WI", "YI", "CI"].map((mat) => `const ${mat}p = ${reeks(standen[0][mat].flat())};`)),
     );
     if (meer) stap.push(`const WIp = WI, YIp = YI, CIp = CI;`);
     G.forEach((g, e) => stap.push(`gn[${e}] = ${g.code};`));
@@ -498,10 +551,22 @@ export function schrijfJs(model, opties = {}) {
     return `${som(t)} + vouwRl(${DB}, ${r * linPad.nL})`;
   };
   if (linPad) extra.push(`function vouwRl(DB, van) { let x = 0; for (let m = 0; m < ${linPad.nL}; ++m) x += DB[van + m] * rl[m]; return x; }`);
-  uitgangen.forEach((uit, j) => {
+  const uitRegels = uitgangen.map((uit, j) => {
     const v = lijn2("YL", j, "YI", "YB", "YK");
-    stap.push(uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`);
+    return uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`;
   });
+  // Ook de uitgangen opdelen: het scherm vraagt alle knopen, en 77 rijen van de stem samen brengen de
+  // stapfunctie weer boven de grens van V8 (zie opdelen hierboven). Ze lezen alleen; een rij schrijft haar y.
+  /** @type {string[][]} */
+  const uitFuncties = [];
+  const matNamen = meer ? "WL, WI, CL, CI, YL, YI" : "";
+  if (opties.zonderOpdelen || uitRegels.join("").length < UIT_STUK) stap.push(...uitRegels);
+  else {
+    let deel = [], lengte = 0;
+    const sluit = () => { if (deel.length) { uitFuncties.push([`function uit${uitFuncties.length}(${matNamen}) {`, ...deel.map((r) => "  " + r), `}`]); stap.push(`uit${uitFuncties.length - 1}(${matNamen});`); } deel = []; lengte = 0; };
+    for (const r of uitRegels) { if (lengte + r.length > UIT_STUK) sluit(); deel.push(r); lengte += r.length; }
+    sluit();
+  }
   toestanden.forEach((_, c) => stap.push(`const vc${c} = ${lijn2("CL", c, "CI", "CB", "CK")};`));
   toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`}; vcl[${c}] = vc${c};`));
   stap.push(`return y[0];`);
@@ -528,11 +593,11 @@ export function schrijfJs(model, opties = {}) {
   const K = !opties.zonderDeelstappen && model.fijn ? model.deelstappen : 1;
   // De fijne kern rekent zelf ook in deelstappen als een deelstap mislukt (model.fijn.fijn, zie dieper in
   // leidAf), maar niet bij een omklap: binnen een deelstap telt het omklapmoment niet meer.
-  const fijn = K > 1 ? schrijfJs(model.fijn, { ...opties, overbemonster: 1, zonderWerkpunt: true, binnen: true, zonderOmklap: true, gaNr, maxRondes: Math.max(MAXIT, 100) }) : null;
+  const fijn = K > 1 ? schrijfKern(model.fijn, { ...opties, getallen, laag: laag + "f", overbemonster: 1, zonderWerkpunt: true, binnen: true, zonderOmklap: true, gaNr, maxRondes: Math.max(MAXIT, 100) }).vorm : null;
   // Per condensator de geleiding g van de begeleidende bron bij de grove stap: h = g·v + i (trapezium), h = g·v (Euler).
   const gC = toestanden.map((t) => (t.hb === 0 ? t.ha : t.ha / 2));
   const metRust = !opties.zonderWerkpunt && standen.every((st) => st.rust);
-  const rust = !metRust ? null : schrijfJs({
+  const rust = !metRust ? null : schrijfKern({
     ...model,
     inslingeren: 0,
     toestanden: [],
@@ -540,7 +605,7 @@ export function schrijfJs(model, opties = {}) {
     standen: standen.map((st) => ({ WL: st.rust.WL, WI: st.rust.WI, CL: [], CI: [], YL: st.rust.CL, YI: st.rust.CI })),
   // In rust blijft Newton bij een verzadigde transistor rond de oplossing springen met stappen van enkele
   // nV (afronding); 0,1 µV in een junctiespanning is voor een beginpunt ruim genoeg.
-  }, { ...opties, maxRondes: 100, tolerantie: 1e-7, zonderWerkpunt: true, zonderDeelstappen: true });
+  }, { ...opties, getallen, laag: laag + "r", maxRondes: 100, tolerantie: 1e-7, zonderWerkpunt: true, zonderDeelstappen: true }).vorm;
   // In rust loopt er geen stroom door een condensator: h = (2C/T)·vC bij het trapezium, (C/T)·vC bij Euler.
   const rustH = toestanden.map((t, c) => `h[${c}] = ${lit(t.hb === 0 ? t.ha : t.ha / 2)} * rust.y[${c}]; vcl[${c}] = rust.y[${c}];`).join(" ");
   const pwl = ingangen.flatMap((ing, k) => (ing.bron.soort === "PWL" ? [`const pwlT${k} = new Float64Array(${JSON.stringify(ing.bron.tijden)}), pwlV${k} = new Float64Array(${JSON.stringify(ing.bron.waarden)});`] : []));
@@ -549,9 +614,13 @@ export function schrijfJs(model, opties = {}) {
   // (digitaal.js; de kern kent de chips zelf niet). Zijn uitgangen zet hij als bronnen, die het volgende monster gelden: één stap vertraging, zoals de
   // looptijd van een echte chip (tientallen µs voor een 4000-chip bij 5 V; een stap is 5 tot 21 µs).
   const DIG = opties.zonderDeelstappen || opties.binnen ? [] : model.digitaal || [];
-  const plat = (mat) => `[${standen.map((st) => `new Float64Array(${JSON.stringify(st[mat].flat())})`).join(", ")}]`;
+  const plat = (mat) => `[${standen.map((st) => reeks(st[mat].flat())).join(", ")}]`;
 
-  return [
+  // De matrices met een rij per stand van de schakelaars, als stukken van G.
+  const perStand = meer ? ["WL", "WI", "CL", "CI", "YL", "YI"].map((mat) => `const ${mat}c = ${plat(mat)};`) : [];
+  const gCvan = K > 1 ? reeks(gC) : "";
+
+  const vorm = [
     `"use strict";`,
     `// GEGENEREERD door schrijfJs uit de tussenvorm van het toestandsmodel (fs = ${model.fs} Hz, oplosser ${model.oplosser}).`,
     `// ${model.telling.knopen} knopen, ${model.telling.onbekenden} onbekenden in de netlijst -> ${NC} toestanden, ${M} niet-lineaire stromen.`,
@@ -573,7 +642,7 @@ export function schrijfJs(model, opties = {}) {
       `  for (let k = 0; k < TAPS; ++k) kraan[k] /= som; }`,
       `let lijnP = 0;`,
     ] : []),
-    ...(meer ? ["WL", "WI", "CL", "CI", "YL", "YI"].map((mat) => `const ${mat}c = ${plat(mat)};`) : []),
+    ...perStand,
     ...pwl,
     ...extra,
     `// exp met een rechte boven x = 40: de oplossing komt daar niet, maar Newton onderweg wel.`,
@@ -597,6 +666,7 @@ export function schrijfJs(model, opties = {}) {
       `let ronde = 0, mis = false;`,
       ...blokFuncties.flat(),
     ] : []),
+    ...uitFuncties.flat(),
     `/** Rekent één monster uit de ingangen u; de uitgangen staan daarna in y. */`,
     `function ${K > 1 ? "stapGrof" : "stap"}() {`,
     ...stap.map((r) => "  " + r),
@@ -609,7 +679,7 @@ export function schrijfJs(model, opties = {}) {
       `const fijn = (function () {`,
       ...fijn.split("\n").map((r) => "  " + r),
       `})();`,
-      `const gC = new Float64Array(${JSON.stringify(gC)}), euler = new Uint8Array(${JSON.stringify(toestanden.map((t) => (t.hb === 0 ? 1 : 0)))});`,
+      `const gC = ${gCvan}, euler = new Uint8Array(${JSON.stringify(toestanden.map((t) => (t.hb === 0 ? 1 : 0)))});`,
       `const gaS = new Float64Array(ga.length);`,
       `const fH = new Float64Array(${NC}), fV = new Float64Array(${NC});`,
       `const hG = new Float64Array(${NC}), vG = new Float64Array(${NC}), iG = new Float64Array(${M}), i1G = new Float64Array(${M}), wvG = new Float64Array(${NW}), yG = new Float64Array(${NY}), gaG = new Float64Array(ga.length);`,
@@ -668,6 +738,16 @@ export function schrijfJs(model, opties = {}) {
     ] : []),
     ...(metRust ? [`const rust = (function () {`, .../** @type {string} */ (rust).split("\n").map((r) => "  " + r), `})();`] : []),
     ...(metRust ? [`const leeg = rust.toestand();`] : []),
+    `/** Alles wat een monster (of een gebruiker) kan veranderen, terug naar hoe een nieuwe kern begint. */`,
+    `function opnieuw() {`,
+    `  for (const r of [u, y, h, i, i1, wv, wb, ib, vcl, ga, vastgezet, pwlJ, exVorig]) r.fill(0);`,
+    `  n = 0; wisTeller();`,
+    ...(OS > 1 ? [`  lijn.fill(0); lijnP = 0; gefilterd.fill(1);`] : []),
+    ...(linPad ? [`  Gv.fill(NaN); cfgC = -1;`] : []),
+    ...(DIG.length ? [`  digOpnieuw();`] : []),
+    ...(K > 1 ? [`  heeftUV = false; fijn.opnieuw();`] : []),
+    ...(metRust ? [`  rust.opnieuw();`] : []),
+    `}`,
     `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
@@ -676,6 +756,8 @@ export function schrijfJs(model, opties = {}) {
     `  fs: ${OS > 1 ? "FS / OS" : "FS"}, fsIntern: FS, overbemonster: ${OS}, ingangen, uitgangen, u, y, teller, stap, bronnen, wisTeller,`,
     `  /** De rekenrijen zelf, voor een kern die deze als deelstap gebruikt. */`,
     `  intern: { h, i, i1, wv, vcl, ga },`,
+    `  /** De kern weer als nieuw, met andere getallen (zelfde vorm); de code blijft, en dus ook wat V8 eraan geoptimaliseerd heeft. */`,
+    `  opnieuw(getallen) { if (getallen) G.set(getallen); opnieuw(); },`,
     `  /** Zet een ingang vast op een waarde (bedienen); null geeft haar terug aan de bron uit de netlijst. */`,
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
@@ -762,6 +844,7 @@ export function schrijfJs(model, opties = {}) {
     `  },`,
     `};`,
   ].join("\n");
+  return { vorm, getallen };
 }
 
 /**

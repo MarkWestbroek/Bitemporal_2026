@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { maakLive, liveOpzet } from "./live.js";
 import { metInvoer, invoerRegel, PROCESSOR } from "./liveGeluid.js";
-import { schrijfJs, leidAf } from "./toestandsmodel/index.js";
+import { schrijfKern, maakKern, leidAf } from "./toestandsmodel/index.js";
+import { Menger } from "./toestandsmodel/menger.js";
 import { simulatieNetlijst } from "./transient.js";
 import { VOORBEELDEN } from "../voorbeelden/schakelingen.js";
 
@@ -378,17 +379,27 @@ test("live, in de worklet: de processor (met de menger als tekst) rekent, wissel
   const berichten = [];
   new Function("AudioWorkletProcessor", "registerProcessor", PROCESSOR)(Basis, (_n, K) => { Klasse = K; });
   const rc = (r) => `* rc\nV1 IN 0 SIN(0 1 1000)\nR1 IN UIT ${r}\nC1 UIT 0 100n\n.end\n`;
-  const bron = (r) => schrijfJs(leidAf(rc(r), { fs: 48000, uitgangen: ["UIT"] }));
+  const bron = (r) => schrijfKern(leidAf(rc(r), { fs: 48000, uitgangen: ["UIT"] }));
+  assert.equal(bron("1k").vorm, bron("2k").vorm, "een andere weerstand: dezelfde vorm, andere getallen");
   const p = new Klasse({ processorOptions: { perPunt: 64, luister: 0, schaal: 1 } });
-  p.port.onmessage({ data: { soort: "kern", bron: bron("1k") } });
+  p.port.onmessage({ data: { soort: "kern", nr: 0, ...bron("1k") } });
   p.port.onmessage({ data: { soort: "loop", aan: true } });
   const uit = [[new Float32Array(128)]];
   const y = [];
   for (let b = 0; b < 20; b++) { p.process([], uit); y.push(...uit[0][0]); }
-  p.port.onmessage({ data: { soort: "kern", bron: bron("2k"), glijden: 384 } });
+  p.port.onmessage({ data: { soort: "kern", nr: 0, getallen: bron("2k").getallen, glijden: 384 } });
   assert.equal(p.menger.lagen.length, 2);
   for (let b = 0; b < 10; b++) { p.process([], uit); y.push(...uit[0][0]); }
   assert.equal(p.menger.lagen.length, 1, "na het glijden blijft één kern over");
+  // Elke volgende stand neemt een kern uit de voorraad: er komt er geen bij.
+  const kernen = () => [...p.voorraad.vormen.values()][0].map((k) => k.kern);
+  const klaar = kernen();
+  assert.equal(klaar.length, p.voorraad.aantal);
+  for (let w = 0; w < 6; w++) {
+    p.port.onmessage({ data: { soort: "kern", nr: 0, getallen: bron(`${w + 1}k`).getallen, glijden: 384 } });
+    for (let b = 0; b < 6; b++) { p.process([], uit); y.push(...uit[0][0]); }
+  }
+  assert.deepEqual(kernen().map((k) => klaar.indexOf(k)), [0, 1, 2]);
   assert.ok(y.every((w) => Number.isFinite(w)) && Math.max(...y.map(Math.abs)) > 0.3);
   assert.ok(berichten.some((m) => m.soort === "punten"));
   assert.ok(!berichten.some((m) => m.soort === "fout"), JSON.stringify(berichten.find((m) => m.soort === "fout")));
@@ -517,4 +528,68 @@ test("live: de VCO van de stem klapt om tussen twee monsters, dus de toon verspr
   // Sinds de stem een analoge LFO heeft (14-12) vindt Newton soms één monster niet als die LFO (LM311)
   // omklapt terwijl de VCO dat ook doet: hooguit één per run.
   for (const c of [c0, c5, c3, c3x4]) assert.ok(c.mis <= 1, `niet geconvergeerd: ${c.mis}`);
+});
+
+/** De netlijst van een voorbeeld met een potmeter (op naam) in een stand. */
+function metPot(id, naam) {
+  const v = VOORBEELDEN.find((x) => x.id === id);
+  const n0 = simulatieNetlijst(v.elements, { duur: 1 });
+  const pot = n0.bedienbaar.find((b) => b.naam === naam);
+  const knopen = [...new Set(Object.values(n0.knoopVan))].slice(0, 6);
+  return { knopen, tekst: (/** @type {number} */ pos) => simulatieNetlijst(v.elements, { duur: 1, stand: { [pot.id]: { pos } } }).tekst };
+}
+
+test("live: aan een potmeter draaien verandert de getallen van de kern, niet zijn vorm", () => {
+  // Zonder termen vast te houden gaf de stem bij P2 (attack) 50 vormen op 101 standen: afrondingsresten die
+  // soms precies 0 zijn. Elke nieuwe vorm is een koude kern, en dat geeft een gat in het geluid.
+  for (const [id, naam] of [["fuzz", "P1"], ["ms20-filter", "P2"], ["envelop", "P2"], ["stem", "P1"], ["stem", "P2"], ["stem", "P4"], ["stem", "P8"]]) {
+    const { knopen, tekst } = metPot(id, naam);
+    const opzet = liveOpzet(tekst(0.5), { knopen, stap: 0.001 });
+    const vormen = new Set([0.5, 0, 0.01, 0.03, 0.08, 0.2, 0.33, 0.37, 0.7, 0.75, 0.9, 1].map((pos) => opzet.kern(tekst(pos)).vorm));
+    assert.equal(vormen.size, 1, `${id} ${naam}: ${vormen.size} vormen`);
+  }
+});
+
+test("live: een gebruikte kern met andere getallen rekent precies als een nieuwe", () => {
+  for (const [id, naam, os] of /** @type {[string, string, number][]} */ ([["fuzz", "P1", 1], ["fuzz", "P2", 4], ["sequencer", "P1", 1], ["phaser-jfet", "P2", 1], ["stem", "P3", 1]])) {
+    const { knopen, tekst } = metPot(id, naam);
+    const opzet = liveOpzet(tekst(0.5), { knopen, stap: 0.001, overbemonster: os });
+    const a = opzet.kern(tekst(0.3)), b = opzet.kern(tekst(0.6));
+    assert.equal(a.vorm, b.vorm);
+    const maak = (k) => new Function("G", k.vorm)(Float64Array.from(k.getallen));
+    const gebruikt = maak(a), nieuw = maak(b);
+    const rijen = () => gebruikt.uitgangen.map(() => new Float64Array(3000));
+    gebruikt.werkpunt(); gebruikt.filterAlleen([0]); gebruikt.zet(0, 1); gebruikt.blok(3000, rijen());
+    gebruikt.opnieuw(b.getallen);
+    const y1 = rijen(), y2 = rijen();
+    assert.equal(gebruikt.werkpunt(), nieuw.werkpunt());
+    gebruikt.blok(3000, y1); nieuw.blok(3000, y2);
+    assert.deepEqual(y1, y2, id);
+    assert.deepEqual(gebruikt.toestand(), nieuw.toestand(), id);
+    assert.deepEqual(gebruikt.teller, nieuw.teller, id);
+  }
+});
+
+test("live: draaien met kernen uit de voorraad geeft hetzelfde als met telkens een nieuwe kern", () => {
+  const { knopen, tekst } = metPot("fuzz", "P1");
+  const invoer = { knoop: knopen[0], vorm: /** @type {const} */ ("zaagtand"), f: 220, ampl: 1 };
+  const t = (/** @type {number} */ pos) => metInvoer(tekst(pos), invoer);
+  const live = maakLive(t(0.5), { knopen, stap: 1 / 48000 });
+  const opzet = liveOpzet(t(0.5), { knopen, stap: 1 / 48000 });
+  const vers = (/** @type {number} */ pos) => maakKern(opzet.model(t(pos)), opzet.kernOpties);
+  const eerste = vers(0.5); eerste.werkpunt();
+  const menger = new Menger(eerste);
+  const rijen = opzet.uitgangen.map(() => new Float64Array(600));
+  let ergst = 0;
+  for (let w = 0; w < 20; w++) {
+    const pos = 0.5 + 0.45 * Math.sin(w);
+    live.wissel(t(pos), { glijden: 0.008 });
+    menger.glijd(vers(pos), 384);
+    // Soms komt de volgende stand terwijl de vorige nog overvloeit.
+    const n = w % 3 ? 600 : 200;
+    const uit = live.verder(n);
+    menger.blok(n, rijen);
+    opzet.namen.forEach((naam, j) => uit[naam].forEach((x, s) => { ergst = Math.max(ergst, Math.abs(x - rijen[j][s])); }));
+  }
+  assert.ok(ergst < 1e-9, `verschil ${ergst} V`);
 });

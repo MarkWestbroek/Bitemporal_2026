@@ -537,7 +537,7 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Verwijs naar iets dat al bestaat met zijn id (in `bron`, `doel`, `in`, `van`, `naar`, of als `bestaand`). Wil je een bestaand element op een nieuw diagram, of het hernoemen, zet het dan in `elementen` met `bestaand`.",
     "- Een relatie tussen bestaande elementen: alleen een connector met hun ids; geen nieuw diagram nodig.",
     "- Een bestaand diagram hernoemen: in `diagrammen` met `bestaand` (het id) en de nieuwe `naam`.",
-    "- Eigenschappen van een bestaand element zetten (bv. de wetsverwijzing iri, url of bwbVerwijzing van een requirement of constraint): in `elementen` met `bestaand` (het id) en `eigenschappen` met alleen wat verandert.",
+    "- Eigenschappen van een bestaand element zetten (bv. de wetsverwijzing iri, url of bwbVerwijzing van een requirement of constraint): in `elementen` met `bestaand` (het id) en `eigenschappen` met alleen wat verandert. Elk element en elke relatie kent ook `beschrijving`.",
     "- Doorklikken: `verwijstNaar` op een element (nieuw of bestaand) met het id of de sleutel van een diagram — ook in een andere taal. Dubbelklik op het element opent dan dat diagram (zoals een deelbeeld onder een component).",
     "- Velden (attributen van een klasse, waarden van een enumeratie): `velden` op het element, nieuw of bestaand ({\"bestaand\": \"<id>\", \"velden\": [{\"naam\": \"…\", \"type\": \"…\"}]}); bij waarden alleen de naam.",
     "- Een bestaand veld wijzigen (staat onder WAT ER AL IS, \"(verplicht)\" = verplicht): noem het in `velden` met zijn huidige naam en ALLEEN wat verandert: `verplicht` (true/false), `type` (alleen als het type echt anders wordt) of `nieuweNaam`. Bv. alle velden optioneel: {\"naam\": \"bsn\", \"verplicht\": false} per veld. Een veld weghalen kan niet.",
@@ -618,11 +618,17 @@ export function leesAntwoord(tekst) {
 
 const tekst = (x) => String(x ?? "").trim();
 
+/** Kent het type deze eigenschap? Een beschrijving heeft elk element en elke relatie (M3, beschrijving.js). */
+const kentEigenschap = (toegestaan, k) => k === "beschrijving" || (toegestaan || []).includes(k);
+
+/** De eigenschappen uit het plan die het type niet kent: die worden overgeslagen, en dat wordt gemeld. */
+const onbekendeEigenschappen = (waarden, toegestaan) => Object.keys(waarden && typeof waarden === "object" ? waarden : {}).filter((k) => !kentEigenschap(toegestaan, k));
+
 /** Alleen de eigenschappen die het type kent, als tekst. */
 function filterEigenschappen(waarden, toegestaan = []) {
   const uit = {};
   for (const [k, v] of Object.entries(waarden && typeof waarden === "object" ? waarden : {})) {
-    if (toegestaan.includes(k) && v != null && tekst(v)) uit[k] = tekst(v);
+    if (kentEigenschap(toegestaan, k) && v != null && tekst(v)) uit[k] = tekst(v);
   }
   return uit;
 }
@@ -749,7 +755,7 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       if (e.eigenschappen && typeof e.eigenschappen === "object" && Object.keys(e.eigenschappen).length) {
         const et = (taalVan.get(b.profielId)?.elementen || []).find((x) => x.id === b.type);
         const data = filterEigenschappen(e.eigenschappen, et?.eigenschappen);
-        const onbekend = Object.keys(e.eigenschappen).filter((k) => !(et?.eigenschappen || []).includes(k));
+        const onbekend = onbekendeEigenschappen(e.eigenschappen, et?.eigenschappen);
         if (onbekend.length) problemen.push(`${b.naam} (${b.type}) kent ${onbekend.join(", ")} niet; overgeslagen.`);
         if (Object.keys(data).length) eigenschapZet.push({ profielId: b.profielId, id, naam: b.naam, data });
       }
@@ -778,6 +784,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
     const et = s && typeIn(s, e?.type);
     if (!et) { problemen.push(`Type "${e?.type}" bestaat niet in ${s?.naam || dia.profielId}; "${e?.naam}" overgeslagen.`); continue; }
     const vn = veldenUitPlan(e?.velden, s, et.id, tekst(e.naam));
+    const onbekend = onbekendeEigenschappen(e.eigenschappen, et.eigenschappen);
+    if (onbekend.length) problemen.push(`${tekst(e.naam) || sleutel} (${et.id}) kent ${onbekend.join(", ")} niet; overgeslagen.`);
     const uit = { sleutel, profielId: dia.profielId, type: et.id, naam: tekst(e.naam), diagram: dia.sleutel, in: tekst(e.in), data: filterEigenschappen(e.eigenschappen, et.eigenschappen), ...(vn ? { velden: vn } : {}) };
     elementen.push(uit); nieuwVan.set(sleutel, uit);
     verwijzingVan({ element: { nieuw: sleutel }, profielId: dia.profielId, naam: uit.naam }, e?.verwijstNaar, uit.naam || sleutel);
@@ -876,6 +884,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
       gezien.add(sleutel);
     }
     const dia = c.diagram ? diagramOp(c.diagram) : null;
+    const onbekend = onbekendeEigenschappen(c.eigenschappen, ct.eigenschappen);
+    if (onbekend.length) problemen.push(`${ct.id} ${bron.naam || `(${bron.type})`} → ${doel.naam || `(${doel.type})`} kent ${onbekend.join(", ")} niet; overgeslagen.`);
     connectoren.push({
       profielId: s.id,
       type: ct.id,
