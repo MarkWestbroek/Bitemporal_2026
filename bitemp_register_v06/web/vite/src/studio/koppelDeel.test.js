@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { delenVan, vindDeel, deelToestand, linkIdVan, nietKloppendeDelen, deelTekst } from "./koppelDeel.js";
+import { delenVan, vindDeel, deelToestand, linkIdVan, nietKloppendeDelen, deelTekst, zoekUiteinde, volgVerhuisd, verbandenVan } from "./koppelDeel.js";
 import { vulBeslistabel } from "../diagramprofielen/dmn-drd/beslistabelVullen.js";
 import { voegSamen, nieuweSamenhangFouten } from "./takken/samenvoegen.js";
 import { planTraceOmzetting } from "./traceNaarGegeven.js";
@@ -96,4 +96,43 @@ test("traceert naar op een veld: dat veld wordt het gegeven, ook als het element
     dmnProfielen: ["dmnDrd05"], elementVan: (r) => (r.elementId === "i" ? inv : ge),
   });
   assert.deepEqual(zet[0].gegeven, { profielId: "uml", elementId: "ge", veldNaam: "straat", uuid: "u1" });
+});
+
+const U = "11111111-2222-4333-8444-555555555555";
+const metVeld = (id, velden) => ({ id, naam: id, elementType: "groep", compartimenten: [{ compartmentType: "velden", velden }] });
+
+test("een veld dat verhuist houdt zijn verband; een weggehaald veld raakt los; het bewaarde verband blijft gelijk", () => {
+  const veld = { naam: "Reden", data: { uuid: U } };
+  const deel = { soort: "veld", id: U, naam: "Reden" };
+  const link = { id: "L", rij: { profielId: "f", elementId: "a", deel }, kolom: { profielId: "w", elementId: "art" }, soort: "komt voort uit", omgekeerd: false };
+  const voor = { a: metVeld("a", [veld]), b: metVeld("b", []) };
+  const na = { a: metVeld("a", []), b: metVeld("b", [{ ...veld, naam: "Motivering" }]) };
+  const links = [link];
+  assert.equal(volgVerhuisd(links, () => voor), links);
+  const z = zoekUiteinde(na, link.rij);
+  assert.deepEqual([z.element.id, z.stand, z.verhuisd, z.nu.naam], ["b", "goed", true, "Motivering"]);
+  const [v] = volgVerhuisd(links, (p) => (p === "f" ? na : {}));
+  assert.deepEqual([v.id, v.rij.elementId, link.rij.elementId], ["L", "b", "a"]);
+  assert.equal(verbandenVan([v], { profielId: "f", elementId: "b", deel }).length, 1);
+  assert.equal(verbandenVan([v], { profielId: "f", elementId: "a" }).length, 0);
+  // Ook als het oude onderdeel weg is; en weg is weg.
+  assert.equal(zoekUiteinde({ b: na.b }, link.rij).element.id, "b");
+  assert.equal(zoekUiteinde({ a: na.a }, link.rij).stand, "los");
+  // Samenvoegen: verhuizen is geen samenhangfout, weghalen wel.
+  const stand = (els) => ({ profielen: { f: { elements: els }, w: { elements: { art: { id: "art" } } } }, kruisverbanden: links });
+  assert.deepEqual(nieuweSamenhangFouten(stand(na), stand(voor)), []);
+  assert.equal(nieuweSamenhangFouten(stand({ a: na.a }), stand(voor)).length, 1);
+});
+
+test("verbandenVan: richting en alleen dit deel; zonder deel alles van het element", () => {
+  const deel = (id) => ({ soort: "regel", id, naam: id });
+  const links = [
+    { id: "1", rij: { profielId: "d", elementId: "t", deel: deel("r1") }, kolom: { profielId: "w", elementId: "x" }, soort: "s", omgekeerd: false },
+    { id: "2", rij: { profielId: "w", elementId: "y" }, kolom: { profielId: "d", elementId: "t", deel: deel("r2") }, soort: "s", omgekeerd: false },
+    { id: "3", rij: { profielId: "d", elementId: "t" }, kolom: { profielId: "w", elementId: "x" }, soort: "s", omgekeerd: true },
+  ];
+  const van = (d) => verbandenVan(links, { profielId: "d", elementId: "t", ...(d ? { deel: deel(d) } : {}) }).map((v) => [v.link.id, v.uit]);
+  assert.deepEqual(van("r1"), [["1", true]]);
+  assert.deepEqual(van("r2"), [["2", false]]);
+  assert.deepEqual(van(null), [["1", true], ["2", false], ["3", false]]);
 });

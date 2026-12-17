@@ -460,8 +460,9 @@ samenvoegen een zichtbaar conflict. Een veld dat alleen met de hand in de Studio
 uuid pas bij de eerste keer vullen; alle talen automatisch is het plan *Uuid voor de elementen van alle
 talen* (18-11).
 
-Een kruisverband op een veld wijst naar het onderdeel waar het veld in staat plus de uuid. Verhuist het
-veld naar een ander onderdeel, dan raakt het verband los; `formulier_vullen` noemt dat vooraf.
+Een kruisverband op een veld blijft bij dat veld, ook als het naar een ander onderdeel verhuist: het
+wordt op zijn uuid in de hele taal gezocht (`studio/koppelDeel.js`, `zoekUiteinde`). Haal je het veld
+weg, dan raakt het verband los; `formulier_vullen` noemt dat vooraf.
 
 ## 3. Widgets
 

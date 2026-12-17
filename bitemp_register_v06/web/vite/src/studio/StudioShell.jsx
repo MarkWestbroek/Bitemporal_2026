@@ -28,6 +28,7 @@ import { menuBus } from "./menuBus";
 import { startFieldRefBinding } from "./fieldRefBinding.js";
 import { OmniumMark } from "./icons";
 import { NaamDialogHost } from "./naamDialog";
+import { VerbandDialoogHost } from "./Verbanden.jsx";
 import { MarksBeheerHost } from "./MarksPaneel.jsx";
 import { DocumentVoorbeeldHost } from "./activities/documentVoorbeeld.jsx";
 import HelpHost from "./HelpHost.jsx";
@@ -158,7 +159,8 @@ export default function StudioShell() {
       <div className="studio" data-studio-theme={theme}>
         {menubar}
         {palette}
-        <NaamDialogHost />
+        <VerbandDialoogHost />
+      <NaamDialogHost />
         <MarksBeheerHost />
         <DocumentVoorbeeldHost />
         <HelpHost />
@@ -182,6 +184,7 @@ export default function StudioShell() {
     <div className="studio" data-studio-theme={theme}>
       {menubar}
       {palette}
+      <VerbandDialoogHost />
       <NaamDialogHost />
       <MarksBeheerHost />
       <DocumentVoorbeeldHost />

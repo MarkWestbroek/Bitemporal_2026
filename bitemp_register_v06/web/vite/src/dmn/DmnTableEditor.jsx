@@ -64,7 +64,7 @@ function KolomMeta({ clause }) {
   );
 }
 
-export default function DmnTableEditor({ table, onChange, onRequestBind, onPromoveerAdhoc, doelTypenaam, toonNaam = true, invoerUitDiagram = false, onVerwijderKolom, extraMeldingen = [] }) {
+export default function DmnTableEditor({ table, onChange, onRequestBind, onPromoveerAdhoc, doelTypenaam, toonNaam = true, invoerUitDiagram = false, onVerwijderKolom, extraMeldingen = [], regelExtra = null, kolomExtra = null }) {
   const [dropClause, setDropClause] = useState(null);
 
   const onHeaderDrop = (kant, clauseId) => (e) => {
@@ -103,6 +103,7 @@ export default function DmnTableEditor({ table, onChange, onRequestBind, onPromo
               ✕
             </button>
           )}
+          {kolomExtra?.(clause, "input")}
         </span>
       </div>
     </th>
@@ -164,6 +165,7 @@ export default function DmnTableEditor({ table, onChange, onRequestBind, onPromo
                 → afgeleid veld
               </button>
             )}
+            {kolomExtra?.(clause, kant)}
           </span>
         </div>
       </th>
@@ -276,7 +278,7 @@ export default function DmnTableEditor({ table, onChange, onRequestBind, onPromo
           <tbody>
             {table.rules.map((rule, idx) => (
               <tr key={rule.id}>
-                <td className="dmn-rownum">{idx + 1}</td>
+                <td className="dmn-rownum">{idx + 1}{regelExtra?.(rule)}</td>
                 {table.inputs.map((c) => renderCel(rule, c, "input"))}
                 {table.inputs.length === 0 && <td />}
                 {table.outputs.map((c) => renderCel(rule, c, "output"))}

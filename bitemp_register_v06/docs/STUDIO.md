@@ -668,9 +668,26 @@ te wijzigen.
 > op een gewijzigde regel uitkomt een samenhangfout (`samenhangFouten`; de merge stopt met de reden).
 > De beslistabel is bij samenvoegen één veld: wijzigen MAIN en de branch hem allebei, dan is dat een
 > conflict en wint één tabel in zijn geheel. De matrix toont *+n* in een cel met verbanden op een deel.
-> Leggen kan nu via de MCP (`model_wijzigen`, `verbanden` met `vanDeel`/`naarDeel`; opnieuw leggen
-> ververst de vingerafdruk); leggen in de Studio hoort bij het Koppeldiagram (fase 3). Een «traceert
+> Leggen kan via de MCP (`model_wijzigen`, `verbanden` met `vanDeel`/`naarDeel`; opnieuw leggen
+> ververst de vingerafdruk) en in de Studio, zie hieronder. Als lijn van veldregel naar veldregel op een
+> diagram: Koppeldiagram fase 3 (nog niet gebouwd). Een «traceert
 > naar» van een invoergegeven op een veld maakt dat veld het gegeven.
+>
+> **Verbanden zien en leggen in de Studio (17-12, 5b):** `studio/Verbanden.jsx` (schermdelen) en
+> `studio/verbandActies.js` (leggen, bevestigen). In Eigenschappen staat de sectie *Verbanden* met alles
+> van en naar het element en zijn delen; klik op het andere uiteinde om daarheen te gaan. Onder een veld
+> staat 🔗 met het aantal, en zonder verband in de details (⋯). In de beslistabel-dialoog heeft elke
+> regel en kolom 🔗: wijzig je een regel met een verband, dan zie je dat meteen (*!*); leggen en *Klopt
+> nog* (de vingerafdruk van nu overnemen) kan op wat al is opgeslagen. *Verband leggen…* vraagt soort,
+> taal, element en eventueel een deel; een taal met wetsverwijzingen staat voorop en zoeken kan op naam
+> of wetsverwijzing. Ligt er tussen dezelfde twee al een verband, dan krijgt dat de nieuwe soort.
+>
+> *Uuid bij het leggen* (`studio/veldUuid.js`, ook voor de MCP en de assistent): een veld zonder uuid
+> krijgt er een op het moment dat er een verband op komt, niet vooraf. Dat is een gewone operatie in de
+> sync, zonder stempel en zonder undo-stap. *Verhuisd veld:* een veld dat naar een ander element van
+> dezelfde taal gaat (een formulier herindelen) houdt zijn verband. `zoekUiteinde` zoekt het op zijn uuid
+> in de hele taal; `volgVerhuisd` geeft lijnen, matrix en lijsten het element waar het nu staat. Het
+> bewaarde verband verandert daar niet van.
 >
 > **Getekende «traceert naar» → gegeven (Mark, 16-11):** een met de hand getekende koppeling
 > «traceert naar» van een invoergegeven naar een element wordt omgezet in het gegeven

@@ -191,7 +191,7 @@ test("wijziging: map + use case met activiteitendiagram eronder, verband, nieuwe
     ],
     verbanden: [{ van: "x1", naar: "u1", soort: "realiseert" }],
   }, [uc, ad], bestaand);
-  assert.deepEqual(plan.problemen, []);
+  assert.deepEqual(plan.problemen, ["controlestroom Zoek boek → (eind) kent onzin niet; overgeslagen."]);
   const w = maakWijziging(plan, stand, { mapId: "m1", samenvattingen: [uc, ad], nu: 7 });
   // Submap "Uitwerking" onder Test, het AD erin; de use case op het bestaande UC-diagram.
   assert.deepEqual(w.mappen, [{ id: "map_7_ai1", naam: "Uitwerking", ouderId: "m1" }]);
@@ -852,4 +852,23 @@ test("bestaandInMap: hoofdmap alleen, of met heelProject alle mappen (17-12, rec
   const namen = (b) => b.flatMap((x) => x.elementen.map((e) => e.naam)).sort();
   assert.deepEqual(namen(bestaandInMap(stand, null)), ["één"]);
   assert.deepEqual(namen(bestaandInMap(stand, null, undefined, { heelProject: true })), ["drie", "twee", "één"]);
+});
+
+test("beschrijving kan op elk element en elke relatie; een onbekende eigenschap wordt gemeld, ook bij iets nieuws (17-12)", () => {
+  const talen = [{ id: "dmn", naam: "DMN", elementen: [{ id: "decision", label: "Beslissing", eigenschappen: ["vraag"] }, { id: "inputData", label: "Invoer" }], connectoren: [{ id: "infoReq", label: "Info", regels: [{ bron: ["inputData"], doel: ["decision"] }] }] }];
+  const bestaand = [{ profielId: "dmn", diagrammen: [], elementen: [{ id: "d0", naam: "Oud", type: "decision", diagrammen: [] }], relaties: [] }];
+  const plan = controleerPlan({
+    diagrammen: [{ sleutel: "d", taal: "dmn", naam: "D" }],
+    elementen: [
+      { sleutel: "b", type: "decision", naam: "Besluit", diagram: "d", eigenschappen: { vraag: "Mag het?", beschrijving: "Testinhoud", kleurtje: "rood" } },
+      { sleutel: "i", type: "inputData", naam: "Leeftijd", diagram: "d", eigenschappen: { beschrijving: "In jaren" } },
+      { bestaand: "d0", eigenschappen: { beschrijving: "Nieuw" } },
+    ],
+    connectoren: [{ type: "infoReq", bron: "i", doel: "b", eigenschappen: { beschrijving: "Nodig", dikte: "3" } }],
+  }, talen, bestaand);
+  assert.deepEqual(plan.elementen.map((e) => e.data), [{ vraag: "Mag het?", beschrijving: "Testinhoud" }, { beschrijving: "In jaren" }]);
+  assert.deepEqual(plan.connectoren[0].data, { beschrijving: "Nodig" });
+  assert.deepEqual(plan.eigenschapZet.map((x) => x.data), [{ beschrijving: "Nieuw" }]);
+  assert.equal(plan.problemen.length, 2);
+  assert.match(plan.problemen.join("\n"), /Besluit \(decision\) kent kleurtje niet[\s\S]*infoReq Leeftijd → Besluit kent dikte niet/);
 });

@@ -179,6 +179,8 @@ function VeldRij({ veld, fieldType, bewerkbaar, element, kandidatenVoor, editorC
         )}
       </div>
       {editorContext?.toonUuids && <div style={{ margin: "-2px 0 4px 10px" }}><UuidRegel uuid={veld.data?.uuid} klein /></div>}
+      {/* Wat de host onder een veld toont (editorContext.veldExtra; de Studio: verbanden, 17-12). */}
+      {editorContext?.veldExtra?.(element, veld, detailOpen)}
       {detailOpen && (
         <div
           style={{
