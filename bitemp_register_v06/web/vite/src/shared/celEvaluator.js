@@ -5,12 +5,16 @@
  *   - Literals:          string ('...' / "..."), number, true, false, null
  *   - Variabelen:        ident, ident.veld, geneste.paden
  *   - Operatoren:        +, ==, !=, >, >=, <, <=, &&, ||, !
+ *   - Rekenen (18-12):   a - b, a * b, a / b en -a, alleen met getallen; is een van beide
+ *                        geen getal, of deel je door nul, dan is de uitkomst null. * en / gaan
+ *                        voor + en -. Let op: + voegt tekst samen, ook bij twee getallen.
  *   - Ternary:           cond ? then : else
  *   - Lijstmethoden:     list.filter(x, pred), list.map(x, expr),
  *                        list.exists(x, pred), list.all(x, pred), list.size()
  *   - Indexering:        list[n]
  *   - Ingebouwde func:   string(val), size(val), int(val),
- *                        leeftijd(geboortedatum[, peildatum])
+ *                        leeftijd(geboortedatum[, peildatum]),
+ *                        dagenTussen(van, tot)
  *   - Haakjes:           ( expr )
  *
  * Geen eval(), geen Function() — veilige tokenizer + recursive-descent parser.
@@ -93,6 +97,36 @@ function berekenLeeftijd(geboorte, peil) {
   return jaren < 0 ? null : jaren;
 }
 
+/**
+ * Hele dagen van `van` tot `tot` (18-12): positief als `tot` later is, 0 op dezelfde dag,
+ * negatief als `tot` eerder is. Beide moeten een volledige, bestaande datum zijn (JJJJ-MM-DD;
+ * een tijd erachter telt niet mee). Anders null: van een halve datum is geen aantal dagen te geven.
+ * @param {any} van @param {any} tot @returns {number|null}
+ */
+function berekenDagenTussen(van, tot) {
+  const dag = (v) => {
+    const c = ontleedDatumComponenten(v);
+    if (!c || c.jaar == null || c.maand == null || c.dag == null) return null;
+    const d = new Date(Date.UTC(c.jaar, c.maand - 1, c.dag));
+    // 2026-02-30 bestaat niet: Date schuift door naar maart, dus terug controleren.
+    if (d.getUTCFullYear() !== c.jaar || d.getUTCMonth() !== c.maand - 1 || d.getUTCDate() !== c.dag) return null;
+    return d.getTime();
+  };
+  const [a, b] = [dag(van), dag(tot)];
+  if (a == null || b == null) return null;
+  return Math.round((b - a) / 86400000);
+}
+
+/**
+ * Een uitkomst op 15 cijfers: 99.5 * 0.1 - 5 is 4.95 en niet 4.950000000000001. De engine rekent
+ * decimaal en geeft 4.95; zo zegt de simulatie hetzelfde (proef op Operaton 2.1.0, 18-12).
+ * Vanaf 1e14 blijft het getal zoals het is: daar zijn 15 cijfers geen winst meer.
+ */
+const rondAf = (x) => (Math.abs(x) >= 1e14 ? x : Number(x.toPrecision(15)));
+
+/** Een echt getal (geen NaN, geen oneindig): alleen daarmee wordt gerekend. */
+const isGetal = (v) => typeof v === "number" && Number.isFinite(v);
+
 // ── Tokenizer ───────────────────────────────────────────────────────────
 
 const TokenType = {
@@ -104,6 +138,9 @@ const TokenType = {
   IDENT: "IDENT",
   DOT: "DOT",
   PLUS: "PLUS",
+  MINUS: "MINUS",
+  STAR: "STAR",
+  SLASH: "SLASH",
   EQ: "EQ",         // ==
   NEQ: "NEQ",       // !=
   GT: "GT",         // >
@@ -122,6 +159,9 @@ const TokenType = {
   COMMA: "COMMA",
   EOF: "EOF",
 };
+
+/** Tokens waarna een min een aftrekking is, geen teken van een getal. */
+const NA_WAARDE = new Set(["STRING", "NUMBER", "NULL", "TRUE", "FALSE", "IDENT", "RPAREN", "RBRACKET"]);
 
 function tokenize(expr) {
   const tokens = [];
@@ -144,7 +184,9 @@ function tokenize(expr) {
       continue;
     }
     // Getal literal (minimale support voor de CEL-subset in de UI)
-    if (/[0-9]/.test(ch) || (ch === "-" && /[0-9]/.test(expr[i + 1] || ""))) {
+    // Een min vlak voor een cijfer hoort bij het getal (-1.5), behalve na een waarde: `a -1` en
+    // `3-1` zijn een aftrekking.
+    if (/[0-9]/.test(ch) || (ch === "-" && /[0-9]/.test(expr[i + 1] || "") && !NA_WAARDE.has(tokens[tokens.length - 1]?.type))) {
       let num = ch;
       i++;
       while (i < expr.length && /[0-9.]/.test(expr[i])) { num += expr[i]; i++; }
@@ -160,6 +202,9 @@ function tokenize(expr) {
     if (ch === "<" && expr[i + 1] === "=") { tokens.push({ type: TokenType.LTE }); i += 2; continue; }
     // Single-char tokens
     if (ch === "+") { tokens.push({ type: TokenType.PLUS }); i++; continue; }
+    if (ch === "-") { tokens.push({ type: TokenType.MINUS }); i++; continue; }
+    if (ch === "*") { tokens.push({ type: TokenType.STAR }); i++; continue; }
+    if (ch === "/") { tokens.push({ type: TokenType.SLASH }); i++; continue; }
     if (ch === "!") { tokens.push({ type: TokenType.NOT }); i++; continue; }
     if (ch === ">") { tokens.push({ type: TokenType.GT }); i++; continue; }
     if (ch === "<") { tokens.push({ type: TokenType.LT }); i++; continue; }
@@ -253,22 +298,37 @@ function createParser(tokens) {
     return left;
   }
 
-  // addition = unary ('+' unary)*
+  // addition = multiplication (('+' | '-') multiplication)*
   function parseAddition() {
-    let left = parseUnary();
-    while (peek().type === TokenType.PLUS) {
-      advance();
-      const right = parseUnary();
-      left = { type: "add", left, right };
+    let left = parseMultiplication();
+    while (peek().type === TokenType.PLUS || peek().type === TokenType.MINUS) {
+      const type = advance().type === TokenType.PLUS ? "add" : "sub";
+      const right = parseMultiplication();
+      left = { type, left, right };
     }
     return left;
   }
 
-  // unary = '!' unary | postfix
+  // multiplication = unary (('*' | '/') unary)*
+  function parseMultiplication() {
+    let left = parseUnary();
+    while (peek().type === TokenType.STAR || peek().type === TokenType.SLASH) {
+      const type = advance().type === TokenType.STAR ? "mul" : "div";
+      const right = parseUnary();
+      left = { type, left, right };
+    }
+    return left;
+  }
+
+  // unary = '!' unary | '-' unary | postfix
   function parseUnary() {
     if (peek().type === TokenType.NOT) {
       advance();
       return { type: "not", expr: parseUnary() };
+    }
+    if (peek().type === TokenType.MINUS) {
+      advance();
+      return { type: "neg", expr: parseUnary() };
     }
     return parsePostfix();
   }
@@ -498,6 +558,11 @@ function evaluate(node, ctx) {
         const peil = args.length > 1 ? evaluate(args[1], ctx) : null;
         return berekenLeeftijd(geboorte == null ? null : String(geboorte), peil);
       }
+      // dagenTussen(van, tot): hele dagen, beide datums verplicht (geen "vandaag").
+      if (name === "dagenTussen") {
+        if (args.length !== 2) return null;
+        return berekenDagenTussen(evaluate(args[0], ctx), evaluate(args[1], ctx));
+      }
       return null;
     }
 
@@ -507,6 +572,21 @@ function evaluate(node, ctx) {
       const r = evaluate(node.right, ctx);
       if (l == null || r == null) return (l ?? "") + (r ?? "");
       return String(l) + String(r);
+    }
+    // Rekenen: alleen met getallen; anders (of bij delen door nul) null.
+    case "sub":
+    case "mul":
+    case "div": {
+      const l = evaluate(node.left, ctx);
+      const r = evaluate(node.right, ctx);
+      if (!isGetal(l) || !isGetal(r)) return null;
+      if (node.type === "div" && r === 0) return null;
+      const uit = node.type === "sub" ? l - r : node.type === "mul" ? l * r : l / r;
+      return isGetal(uit) ? rondAf(uit) : null;
+    }
+    case "neg": {
+      const v = evaluate(node.expr, ctx);
+      return isGetal(v) ? -v : null;
     }
     case "eq":  return evaluate(node.left, ctx) === evaluate(node.right, ctx);
     case "neq": return evaluate(node.left, ctx) !== evaluate(node.right, ctx);

@@ -8,7 +8,11 @@
 //   - operatoren: + (tekst-samenvoeging), == != > >= < <=, && || !, cond ? a : b, ( … )
 //   - lijsten: l.filter(x, pred), l.map(x, expr), l.exists(x, pred), l.all(x, pred),
 //     l.size(), l[n]
-//   - functies: string(v), size(v), int(v), leeftijd(geboortedatum[, peildatum])
+//   - rekenen (18-12): a - b, a * b, a / b en -a, alleen met getallen; is een van beide geen
+//     getal, of deel je door nul, dan is de uitkomst null. * en / gaan voor plus en min. Let op:
+//     de plus voegt tekst samen, ook bij twee getallen
+//   - functies: string(v), size(v), int(v), leeftijd(geboortedatum[, peildatum]),
+//     dagenTussen(van, tot)
 //
 // Navigatie (nieuw, ontwerp §3.3): een veld opvragen op een lijst past het veld toe op elk
 // element en zet de uitkomsten plat in één lijst, zonder null (OCL-collect). Zo werkt
@@ -103,6 +107,9 @@ const (
 	tIdent    tokenType = "IDENT"
 	tDot      tokenType = "DOT"
 	tPlus     tokenType = "PLUS"
+	tMinus    tokenType = "MINUS"
+	tStar     tokenType = "STAR"
+	tSlash    tokenType = "SLASH"
 	tEq       tokenType = "EQ"
 	tNeq      tokenType = "NEQ"
 	tGt       tokenType = "GT"
@@ -134,9 +141,15 @@ func isIdentStart(r rune) bool {
 }
 func isIdentDeel(r rune) bool { return isIdentStart(r) || isCijfer(r) }
 
+// naWaarde: tokens waarna een min een aftrekking is, geen teken van een getal.
+var naWaarde = map[tokenType]bool{tString: true, tNumber: true, tNull: true, tTrue: true, tFalse: true, tIdent: true, tRParen: true, tRBracket: true}
+
 func tokenize(expr string) []token {
 	rs := []rune(expr)
 	var tokens []token
+	// Een min vlak voor een cijfer hoort bij het getal (-1.5), behalve na een waarde:
+	// `a -1` en `3-1` zijn een aftrekking.
+	minIsTeken := func() bool { return len(tokens) == 0 || !naWaarde[tokens[len(tokens)-1].typ] }
 	at := func(i int) rune {
 		if i < len(rs) {
 			return rs[i]
@@ -163,7 +176,7 @@ func tokenize(expr string) []token {
 			}
 			i++ // sluitend aanhalingsteken
 			tokens = append(tokens, token{typ: tString, str: sb.String()})
-		case isCijfer(ch) || (ch == '-' && isCijfer(at(i+1))):
+		case isCijfer(ch) || (ch == '-' && isCijfer(at(i+1)) && minIsTeken()):
 			start := i
 			i++
 			for i < len(rs) && (isCijfer(rs[i]) || rs[i] == '.') {
@@ -203,7 +216,7 @@ func tokenize(expr string) []token {
 			}
 		default:
 			enkel := map[rune]tokenType{
-				'+': tPlus, '!': tNot, '>': tGt, '<': tLt, '?': tQuestion, ':': tColon,
+				'+': tPlus, '-': tMinus, '*': tStar, '/': tSlash, '!': tNot, '>': tGt, '<': tLt, '?': tQuestion, ':': tColon,
 				'(': tLParen, ')': tRParen, '[': tLBracket, ']': tRBracket, ',': tComma, '.': tDot,
 			}
 			if t, ok := enkel[ch]; ok {
@@ -232,6 +245,7 @@ const (
 	nBinary
 	nNot
 	nTernary
+	nNeg
 )
 
 type node struct {
@@ -338,10 +352,25 @@ func (p *parser) parseComparison() *node {
 }
 
 func (p *parser) parseAddition() *node {
+	left := p.parseMultiplication()
+	for p.peek().typ == tPlus || p.peek().typ == tMinus {
+		op := "+"
+		if p.advance().typ == tMinus {
+			op = "-"
+		}
+		left = &node{kind: nBinary, str: op, left: left, right: p.parseMultiplication()}
+	}
+	return left
+}
+
+func (p *parser) parseMultiplication() *node {
 	left := p.parseUnary()
-	for p.peek().typ == tPlus {
-		p.advance()
-		left = &node{kind: nBinary, str: "+", left: left, right: p.parseUnary()}
+	for p.peek().typ == tStar || p.peek().typ == tSlash {
+		op := "*"
+		if p.advance().typ == tSlash {
+			op = "/"
+		}
+		left = &node{kind: nBinary, str: op, left: left, right: p.parseUnary()}
 	}
 	return left
 }
@@ -350,6 +379,10 @@ func (p *parser) parseUnary() *node {
 	if p.peek().typ == tNot {
 		p.advance()
 		return &node{kind: nNot, obj: p.parseUnary()}
+	}
+	if p.peek().typ == tMinus {
+		p.advance()
+		return &node{kind: nNeg, obj: p.parseUnary()}
 	}
 	return p.parsePostfix()
 }
@@ -544,6 +577,11 @@ func evaluate(n *node, s scope) any {
 		return evalFunctie(n, s)
 	case nNot:
 		return !Waar(evaluate(n.obj, s))
+	case nNeg:
+		if f, ok := echtGetal(evaluate(n.obj, s)); ok {
+			return -f
+		}
+		return nil
 	case nTernary:
 		if Waar(evaluate(n.cond, s)) {
 			return evaluate(n.dan, s)
@@ -627,8 +665,39 @@ func evalFunctie(n *node, s scope) any {
 			return float64(*lft)
 		}
 		return nil
+	case "dagenTussen":
+		// Hele dagen, beide datums verplicht (geen "vandaag").
+		if len(n.args) != 2 {
+			return nil
+		}
+		if d := DagenTussen(arg(0), arg(1)); d != nil {
+			return float64(*d)
+		}
+		return nil
 	}
 	return nil
+}
+
+// rondAf brengt een uitkomst op 15 cijfers, zoals de frontend: 99.5 * 0.1 - 5 is 4.95 en niet
+// 4.950000000000001 (de engine rekent decimaal). Vanaf 1e14 blijft het getal zoals het is.
+func rondAf(x float64) float64 {
+	if math.Abs(x) >= 1e14 {
+		return x
+	}
+	f, err := strconv.ParseFloat(strconv.FormatFloat(x, 'g', 15, 64), 64)
+	if err != nil {
+		return x
+	}
+	return f
+}
+
+// echtGetal: een getal dat niet NaN of oneindig is; alleen daarmee wordt gerekend.
+func echtGetal(v any) (float64, bool) {
+	f, ok := alsGetal(v)
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	return f, true
 }
 
 func evalBinair(n *node, s scope) any {
@@ -650,6 +719,29 @@ func evalBinair(n *node, s scope) any {
 			rt = Tekst(r)
 		}
 		return lt + rt
+	case "-", "*", "/":
+		// Rekenen: alleen met getallen; anders (of bij delen door nul) null.
+		lf, lok := echtGetal(l)
+		rf, rok := echtGetal(r)
+		if !lok || !rok {
+			return nil
+		}
+		var uit float64
+		switch n.str {
+		case "-":
+			uit = lf - rf
+		case "*":
+			uit = lf * rf
+		default:
+			if rf == 0 {
+				return nil
+			}
+			uit = lf / rf
+		}
+		if math.IsNaN(uit) || math.IsInf(uit, 0) {
+			return nil
+		}
+		return rondAf(uit)
 	case "==":
 		return gelijk(l, r)
 	case "!=":
@@ -949,4 +1041,51 @@ func datumMidden(s string) (time.Time, bool) {
 		dag = 15
 	}
 	return time.Date(jaar, time.Month(maand), dag, 0, 0, 0, 0, time.UTC), true
+}
+
+// ── dagenTussen() ──────────────────────────────────────────────────────
+
+// DagenTussen is berekenDagenTussen uit de frontend: hele dagen van `van` tot `tot`,
+// positief als `tot` later is. Beide moeten een volledige, bestaande datum zijn
+// (JJJJ-MM-DD; een tijd erachter telt niet mee). nil = niet bepaalbaar.
+func DagenTussen(van, tot any) *int {
+	dag := func(v any) (time.Time, bool) {
+		s, ok := v.(string)
+		if !ok {
+			return time.Time{}, false
+		}
+		deel := strings.SplitN(strings.TrimSpace(s), "T", 2)[0]
+		stukken := strings.Split(deel, "-")
+		if len(stukken) != 3 || len(stukken[0]) != 4 || len(stukken[1]) != 2 || len(stukken[2]) != 2 {
+			return time.Time{}, false
+		}
+		var n [3]int
+		for i, st := range stukken {
+			for _, r := range st {
+				if !isCijfer(r) {
+					return time.Time{}, false
+				}
+			}
+			n[i], _ = strconv.Atoi(st)
+		}
+		if n[0] == 0 || n[1] == 0 || n[2] == 0 {
+			return time.Time{}, false
+		}
+		d := time.Date(n[0], time.Month(n[1]), n[2], 0, 0, 0, 0, time.UTC)
+		// 2026-02-30 bestaat niet: time.Date schuift door naar maart, dus terug controleren.
+		if d.Year() != n[0] || int(d.Month()) != n[1] || d.Day() != n[2] {
+			return time.Time{}, false
+		}
+		return d, true
+	}
+	a, ok := dag(van)
+	if !ok {
+		return nil
+	}
+	b, ok := dag(tot)
+	if !ok {
+		return nil
+	}
+	dagen := int(math.Round(b.Sub(a).Hours() / 24))
+	return &dagen
 }

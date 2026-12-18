@@ -39,6 +39,7 @@ import { invoerCelFout, leesWaarde, celDelen } from "../../simulatie/beslistabel
 import { typeRef } from "../../transformatie/dmnXmlSchrijver.js";
 import { korteHash, langeHash, regelInhoud } from "./regelInhoud.js";
 import { parseCelExpressie } from "../../shared/celEvaluator.js";
+import { celNaarFeel } from "../../transformatie/celOmzetting.js";
 import { vrijeVariabelen } from "../../transformatie/celOmzetting.js";
 
 export { korteHash, regelInhoud };
@@ -140,6 +141,10 @@ export function normaliseerUitvoerCel(ruw, kolom, bekend) {
     if (fout) return { cel: t, fout };
     return { cel: citeer(t), opmerking: `als tekst gelezen: ${t} → ${citeer(t)}` };
   }
+  // Wat de export niet naar de engine kan omzetten (een functie die niet bestaat, leeftijd zonder
+  // peildatum) is geen expressie: afkeuren met de reden, niet als voorstel doorlaten (18-12).
+  const om = celNaarFeel(t);
+  if (om.fout) return { cel: t, fout: `\`${t}\` kan de export niet omzetten: ${om.fout}` };
   const onbekend = vrij.filter((v) => !bekend.has(v));
   return {
     cel: t,

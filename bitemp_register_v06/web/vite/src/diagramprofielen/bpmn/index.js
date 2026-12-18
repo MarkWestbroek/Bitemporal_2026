@@ -532,7 +532,8 @@ export const bpmnMotorDiagramType = {
       "Leest een beslistabel een feit uit een register (invoergegeven met herkomst register), dan haalt een servicetaak vóór de beslissing het op: taakSoort service, actie registerOphalen, en in `register` dezelfde code als op het invoergegeven. Eén taak per register. Geeft het register geen antwoord, dan stopt het proces op de beslistaak en pakt een medewerker het op; zet zo'n feit dus niet zelf met zetVariabelen.",
       "Een opgave of oordeel leest de beslistaak uit het dossier. Een procesvariabele met dezelfde naam heeft daar geen effect. Een oordeel legt een gebruikerstaak vóór de beslissing vast, met een formulier (eigenschap formulier) waar dat veld op staat.",
       "Vaste procesvariabelen zet je op een taak met `zetVariabelen`, in de vorm naam=waarde met komma's ertussen; geen JSON en geen dubbele punt. Een waarde is tekst. Ja/nee en getallen schrijf je als expressie: `spoed=${false}, termijn=${60}, kanaal=post`. Zonder ${…} wordt false de tekst \"false\", en die herkent een beslistabel of conditie niet.",
-      "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is.",
+      "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is. Rekenen met getallen kan (a - b, a * b, a / b); rekenen met datums niet: doe dat in een beslistabel en gebruik hier de uitkomst.",
+      "Een gebruikerstaak (taakSoort user) noemt in `formulier` het formulier waarmee de behandelaar haar doet. Een timer kan in dit model nog geen duur of tijdstip dragen: de export schrijft een lege timer. Gebruik hem alleen als schets en zeg dat erbij.",
     ],
   },
   // Weergave (M3 LayoutStijl, 18-10): de auto-layout leest de aard van de typen

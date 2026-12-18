@@ -130,3 +130,31 @@ test("zetVariabelen: een code met een voorloopnul is geen getal (proef op Operat
   assert.deepEqual(zetMeldingen("n=0, m=10, k=0.5").kaal.map((x) => x.naam), ["n", "m", "k"]);
   assert.equal(zetMeldingen('{"gemeente": "0518", "n": 5}').voorstel, "gemeente=0518, n=${5}");
 });
+
+test("plan: een conditie die de export niet kan omzetten wordt niet gezet, met de reden", () => {
+  const met = (conditie) => controleerProces({ oud: {}, ...proces(taak, flow(conditie)) });
+  // Een verzonnen functie, en rekenen met datums: dat kan een conditie (JUEL) niet.
+  assert.match(met("ouderdom(geboortedatum) >= 18").nietGezet[0].melding, /niet gezet: de functie ouderdom\(…\) bestaat niet/);
+  assert.match(met("leeftijd(geboortedatum, peildatum) >= 18").nietGezet[0].melding, /reken met datums in een beslistabel/);
+  assert.match(met("lijst.exists(x, x.ok)").nietGezet[0].melding, /niet uit te drukken in JUEL/);
+  // Rekenen met getallen kan wel; wat al JUEL is blijft met rust.
+  assert.deepEqual(met("inkomen - aftrek >= 1000 && aantal * 2 < 10"), { letOp: [], nietGezet: [] });
+  assert.deepEqual(met("${execution.getVariable('x') == 1}"), { letOp: [], nietGezet: [] });
+  // Een conditie die er al stond wordt niet opnieuw beoordeeld.
+  const p = proces(taak, flow("ouderdom(geboortedatum) >= 18"));
+  assert.deepEqual(controleerProces({ oud: p.elementen, ...p }), { letOp: [], nietGezet: [] });
+});
+
+test("plan: een gebruikerstaak zonder formulier en een timer geven een melding, geen weigering", () => {
+  const los = (el) => controleerProces({ oud: {}, elementen: { [el.id]: el }, diagrammen: [{ id: "d", nodes: [{ elementId: el.id }] }], beslissingen: [] });
+  const gebruiker = { id: "u", elementType: "taak", naam: "Beoordelen", data: { taakSoort: "user" } };
+  assert.match(los(gebruiker).letOp[0], /^Beoordelen: een gebruikerstaak zonder formulier/);
+  assert.deepEqual(los(gebruiker).nietGezet, []);
+  assert.deepEqual(los({ ...gebruiker, data: { taakSoort: "user", formulier: "aanvraag-beoordelen" } }).letOp, []);
+  assert.deepEqual(los({ ...gebruiker, data: { taakSoort: "service" } }).letOp, []);
+  const timer = { id: "w", elementType: "tussen-event", naam: "Wacht zes weken", data: { soort: "timer" } };
+  assert.match(los(timer).letOp[0], /^Wacht zes weken: een timer heeft in dit model nog geen duur/);
+  assert.deepEqual(los({ ...timer, data: { soort: "bericht", bericht: "x" } }).letOp, []);
+  // Wat er al stond en niet verandert, wordt niet gemeld.
+  assert.deepEqual(controleerProces({ oud: { u: gebruiker }, elementen: { u: gebruiker }, diagrammen: [], beslissingen: [] }).letOp, []);
+});

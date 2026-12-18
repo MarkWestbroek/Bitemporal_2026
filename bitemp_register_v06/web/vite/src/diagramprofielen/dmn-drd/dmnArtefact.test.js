@@ -267,3 +267,22 @@ test("bewaartermijn: op de beslissing en op elke vereiste beslissing; zonder waa
   assert.doesNotMatch(fout.artefact.artefactInhoud.payload, /historyTimeToLive/);
   assert.deepEqual(fout.diagnostics.filter((d) => d.code === "DMN-BEWAARTERMIJN").map((d) => d.severity), ["error"]);
 });
+
+test("schrijver: een uitkomst met een expressie gaat als FEEL naar de engine; een waarde blijft zoals ze is", () => {
+  const tabel = (uit) => ({ hitPolicy: "FIRST", inputs: [{ id: "i1", naam: "inkomen", type: "number" }], outputs: [{ id: "o1", naam: "bedrag", type: "number" }], rules: [{ id: "r1", inputEntries: { i1: "" }, outputEntries: { o1: uit } }] });
+  const schrijf = (uit) => {
+    const { xml, diagnostics } = schrijfDmn({ beslissing: { id: "b", naam: "B", tabel: tabel(uit) } });
+    return { tekst: new DOMParser().parseFromString(xml, "text/xml").getElementsByTagName("dmn:outputEntry")[0].getElementsByTagName("dmn:text")[0].textContent, diagnostics };
+  };
+  assert.equal(schrijf('"vol"').tekst, '"vol"');
+  assert.equal(schrijf("12.5").tekst, "12.5");
+  assert.equal(schrijf("inkomen * 0.1 - 5").tekst, "inkomen * 0.1 - 5");
+  assert.equal(schrijf("inkomen == 0 ? 0 : 100 / inkomen").tekst, "if inkomen = 0 then 0 else 100 / inkomen");
+  assert.equal(schrijf("leeftijd(geboortedatum, peildatum)").tekst, "years and months duration(date(geboortedatum), date(peildatum)).years");
+  assert.equal(schrijf("dagenTussen(ontvangen, peildatum)").tekst, "(date(peildatum) - date(ontvangen)).days");
+  assert.deepEqual(schrijf("inkomen * 2").diagnostics, []);
+  // Niet om te zetten: een fout, de tekst blijft staan.
+  const fout = schrijf("ouderdom(geboortedatum)");
+  assert.equal(fout.tekst, "ouderdom(geboortedatum)");
+  assert.deepEqual(fout.diagnostics.map((d) => [d.severity, d.code]), [["error", "DMN-EXPRESSIE"]]);
+});
