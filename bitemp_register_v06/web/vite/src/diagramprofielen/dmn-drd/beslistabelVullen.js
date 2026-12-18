@@ -164,11 +164,11 @@ function idUit(prefix, h, sleutel, bezet) {
 /**
  * Vul de beslistabel van een beslissing.
  * @param {{elements: Record<string, any>, beslissingId: string, opdracht: any,
- *   losVeldOp?: (gegeven: any, bestaand: any) => any}} invoer
+ *   losVeldOp?: (gegeven: any, bestaand: any) => any, typeVan?: (gegeven: any) => string}} invoer
  * @returns {{tabel: any, fouten: string[], waarschuwingen: string[], opmerkingen: string[],
  *   regels: {id: string, status: "nieuw"|"gewijzigd"|"ongewijzigd"}[], weg: string[]}}
  */
-export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) {
+export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp, typeVan }) {
   const el = elements?.[beslissingId];
   if (!el || el.elementType !== "decision") throw new Error(`"${beslissingId}" is geen beslissing in een DMN DRD`);
   const o = opdracht || {};
@@ -188,7 +188,7 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
     rules: (Array.isArray(opgeslagen?.rules) ? opgeslagen.rules : []).map((r) => ({ ...r, inputEntries: r.inputEntries || {}, outputEntries: r.outputEntries || {} })),
   };
   // Zonder resolver blijft de veldkoppeling van een kolom staan; de Studio lost haar opnieuw op.
-  const tabel = metInvoerUitDrd(basis, bronnenVan(elements, beslissingId), losVeldOp || ((_, bestaand) => bestaand?.fieldRef || null));
+  const tabel = metInvoerUitDrd(basis, bronnenVan(elements, beslissingId, { typeVan }), losVeldOp || ((_, bestaand) => bestaand?.fieldRef || null));
   const kolomIds = new Set([...tabel.inputs, ...tabel.outputs].map((x) => x.id));
 
   // Hit policy.
@@ -263,7 +263,9 @@ export function vulBeslistabel({ elements, beslissingId, opdracht, losVeldOp }) 
           fouten.push(`${wie}: geen ${kant}kolom "${sleutel}"; ${kant}kolommen: ${lijst.map(kolomNaam).join(", ") || "geen"}${kant === "invoer" ? " (een invoerkolom komt uit een pijl naar de beslissing in het DRD)" : ""}`);
           continue;
         }
-        const n = normaliseer(ruw, k);
+        // Een JSON-null in een invoercel is de waarde null (alleen een lege waarde past), niet een
+        // lege cel (elke waarde past). 18-12, vierde proefrun.
+        const n = normaliseer(kant === "invoer" && ruw === null ? "null" : ruw, k);
         if (n.fout) {
           goed = false;
           fouten.push(`${wie}, ${kolomNaam(k)}: ${n.fout}`);

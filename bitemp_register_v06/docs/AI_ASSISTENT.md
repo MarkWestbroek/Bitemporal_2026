@@ -368,6 +368,9 @@ gebruikt dezelfde.
   oordeel zonder werkstap (een gebruikerstaak met een formulier waar het veld op staat; een formulier dat niet
   in het project staat, telt als onbekend en geeft geen melding). Dit zijn waarschuwingen: er wordt niets
   geweigerd. De regels staan in `dmn-drd/herkomst.js` en `bpmn/herkomstInProces.js`; TRANSFORMATIES §11.12.
+- **Lege waarde in een beslistabel (18-12, vierde proefrun).** In `beslistabel_vullen` is een JSON-null in een
+  invoercel de waarde `null`: alleen een lege waarde past. Een lege cel of `-` blijft "elke waarde". Voorheen
+  werd null een lege cel. De tool zet ook het type van een veld buiten het canonieke model op de kolom.
 - `modeltalen` legt dit alles uit, onder *Aanwijzingen* van BPMN en DMN DRD.
 
 **Grens:** een bestaande relatie is met een plan niet te wijzigen, dus een foute conditie die er al staat

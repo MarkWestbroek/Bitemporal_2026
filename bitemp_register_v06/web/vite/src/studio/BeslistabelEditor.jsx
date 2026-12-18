@@ -28,6 +28,7 @@ import { fieldRefsOpUuid } from "../modelpicker/modelTree.js";
 import { resolveerVeldRef } from "./elementVerwijzing.jsx";
 import { DeelVerbanden } from "./Verbanden.jsx";
 import { delenVan } from "./koppelDeel.js";
+import { isBekendType } from "../transformatie/dmnXmlSchrijver.js";
 import { bronnenVan, metInvoerUitDrd, zonderKolom, invoerMeldingen } from "../diagramprofielen/dmn-drd/invoerUitDrd.js";
 
 /** Veldverwijzing van een invoergegeven → FieldRef van het canonieke model (via de uuid), of null. */
@@ -37,6 +38,12 @@ function losVeldOpMet(types) {
     const uuid = resolveerVeldRef(gegeven)?.veld?.uuid || gegeven?.uuid;
     return (uuid && index.get(uuid)) || null;
   };
+}
+
+/** Het type van het veld waar een invoergegeven naar wijst, als de DMN-schrijver het kent (18-12). */
+function typeVanGegeven(gegeven) {
+  const type = resolveerVeldRef(gegeven)?.veld?.type || "";
+  return isBekendType(type) ? type : "";
 }
 
 function BeslistabelDialoog({ naam, element, profielId, waarde, bronnen, onOpslaan, onWis, onSluit }) {
@@ -167,7 +174,7 @@ export default function BeslistabelEditor({ waarde, onChange, element, context }
           element={element}
           profielId={context?.profielId}
           waarde={waarde}
-          bronnen={bronnenVan(context?.elements || {}, element?.id)}
+          bronnen={bronnenVan(context?.elements || {}, element?.id, { typeVan: typeVanGegeven })}
           onSluit={() => setOpen(false)}
           onOpslaan={(tabel) => {
             onChange(tabel);

@@ -29,10 +29,12 @@ export const bronSleutel = (bron) => (bron ? `${bron.soort}:${bron.elementId}${b
  * De bronnen van invoer van een beslissing, in een vaste volgorde (op naam).
  * @param {Record<string, any>} elements - de elementen van het DMN-model
  * @param {string} beslissingId
+ * @param {{typeVan?: (gegeven: any) => string}} [opties] - typeVan: het type van het veld waar een
+ *   invoergegeven naar wijst, voor een veld buiten het canonieke model (18-12); "" = onbekend
  * @returns {{soort: "invoer"|"beslissing", elementId: string, uitvoerId?: string, naam: string,
  *   gegeven?: any, type?: string, datatype?: string, enum?: string[]}[]}
  */
-export function bronnenVan(elements, beslissingId) {
+export function bronnenVan(elements, beslissingId, { typeVan } = {}) {
   const uit = [];
   const gezien = new Set();
   for (const conn of Object.values(elements || {})) {
@@ -41,7 +43,7 @@ export function bronnenVan(elements, beslissingId) {
     if (!bron) continue;
     gezien.add(conn.source);
     if (bron.elementType === "inputData") {
-      uit.push({ soort: "invoer", elementId: bron.id, naam: bron.naam || bron.id, gegeven: bron.data?.gegeven || null });
+      uit.push({ soort: "invoer", elementId: bron.id, naam: bron.naam || bron.id, gegeven: bron.data?.gegeven || null, ...(typeVan && bron.data?.gegeven && typeVan(bron.data.gegeven) ? { type: typeVan(bron.data.gegeven) } : {}) });
     } else if (bron.elementType === "decision") {
       const uitvoer = bron.data?.beslistabel?.outputs || [];
       if (!uitvoer.length) uit.push({ soort: "beslissing", elementId: bron.id, naam: bron.naam || bron.id });
@@ -138,7 +140,8 @@ function kolomVoor(b, losVeldOp, bestaand) {
       fieldRef,
       // Zonder FieldRef (een veld buiten het canonieke model, of nog niet gekozen): de naam van het veld.
       veldNaam: b.gegeven?.veldNaam || "",
-      type: fieldRef?.type || "",
+      // Zonder FieldRef: het type van het veld elders (bronnenVan, typeVan), anders wat er al stond.
+      type: fieldRef?.type || b.type || (!fieldRef && bestaand?.type) || "",
       datatype: fieldRef?.datatype || "",
       enum: Array.isArray(fieldRef?.enum) ? fieldRef.enum : [],
     };

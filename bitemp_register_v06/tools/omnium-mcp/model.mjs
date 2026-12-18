@@ -382,7 +382,15 @@ export async function vulBeslistabelInProject(api, { project, beslissing, tabel,
   if (!gevonden.length) throw new Error(`Geen beslissing "${b}" in een DMN DRD van "${p.naam}". Beslissingen: ${kandidaten.map((k) => `${k.el.naam || "(naamloos)"} (${k.el.id})`).join(", ") || "geen"}.`);
   if (gevonden.length > 1) throw new Error(`"${b}" past op meer beslissingen; noem de id: ${gevonden.map((k) => k.el.id).join(", ")}.`);
   const { profielId, el } = gevonden[0];
-  const uitkomst = vulBeslistabel({ elements: proj.profielen[profielId].elements, beslissingId: el.id, opdracht: typeof tabel === "string" ? JSON.parse(tabel) : tabel || {} });
+  // Het type van een veld buiten het canonieke model (18-12): zonder type vergelijkt de engine de
+  // waarde zoals ze is; met het type erbij controleert de tool de cellen ook.
+  const [{ veldenVanElement }, { isBekendType }] = await Promise.all([laad("studio/traceNaarGegeven.js"), laad("transformatie/dmnXmlSchrijver.js")]);
+  const typeVan = (g) => {
+    const velden = veldenVanElement(proj.profielen[g?.profielId]?.elements?.[g?.elementId]);
+    const type = ((g?.uuid && velden.find((v) => v.uuid === g.uuid)) || velden.find((v) => v.naam === g?.veldNaam))?.type || "";
+    return isBekendType(type) ? type : "";
+  };
+  const uitkomst = vulBeslistabel({ elements: proj.profielen[profielId].elements, beslissingId: el.id, typeVan, opdracht: typeof tabel === "string" ? JSON.parse(tabel) : tabel || {} });
   const nieuw = { ...el, data: { ...(el.data || {}), beslistabel: uitkomst.tabel } };
   // Kruisverbanden op een regel of kolom (5a): wat raakt los, en welke regel is veranderd terwijl
   // er iets naar wijst. Ze blijven staan; de modelleur of de agent beslist.

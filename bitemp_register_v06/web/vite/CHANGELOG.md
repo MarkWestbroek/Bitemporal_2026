@@ -44,6 +44,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **Een beslistabel herkent een echte ja/nee of een echt getal ook in een kolom zonder type** (18-12, proef op
+  een kale Operaton). Zo'n kolom kreeg in de DMN het type tekst; de engine koos dan stil de verkeerde regel. De
+  export laat het type nu weg als het onbekend is, en de tabel-editor en de MCP zetten het type van een veld
+  buiten het canonieke model op de kolom.
+- **Een code met een voorloopnul is geen getal** (18-12): `gemeente=0518` kreeg de raad `${0518}`, en dat is 518.
+- **`beslistabel_vullen`: null in een invoercel betekent een lege waarde** (18-12), niet meer "elke waarde".
 - **Vaste procesvariabelen op een taak worden nagekeken** (18-12, na de derde proefrun van de dienstenagent).
   De vorm is `naam=waarde`; JSON las de export als nul variabelen, zonder melding. Een plan van de assistent of
   de MCP zet zo'n waarde nu niet en noemt de goede schrijfwijze; de export meldt het als fout (`BPMN-ZET`).

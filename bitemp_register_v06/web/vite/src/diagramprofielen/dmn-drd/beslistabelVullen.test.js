@@ -152,3 +152,28 @@ test("MAIN en een branch voegen elk een regel toe: verschillende id's, dus geen 
   const ookMain = vulBeslistabel({ elements: elementen(basis), beslissingId: "d1", opdracht: { erbij: true, regels: [{ invoer: { rol: "bestuurder" }, uitvoer: { t: "0" } }] } }).tabel;
   assert.equal(ookMain.rules.find((r) => !basis.rules.some((b) => b.id === r.id)).id, nieuwBranch.id);
 });
+
+// Vierde proefrun en de proef op Operaton (18-12).
+test("een JSON-null in een invoercel is de waarde null, niet een lege cel", () => {
+  const r = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: { hitPolicy: "FIRST", uitvoer: [{ naam: "tarief" }], regels: [
+    { invoer: { rol: null }, uitvoer: { tarief: "onbekend" } },
+    { invoer: { rol: "" }, uitvoer: { tarief: "vol" } },
+  ] } });
+  assert.deepEqual(r.fouten, []);
+  const rol = r.tabel.inputs.find((k) => k.naam === "rol").id;
+  assert.deepEqual(r.tabel.rules.map((x) => x.inputEntries[rol]), ["null", ""]);
+  assert.equal(rekenTabelUit(r.tabel, { object: { rol: null } }).uitkomst.tarief, "onbekend");
+  assert.equal(rekenTabelUit(r.tabel, { object: { rol: "student" } }).uitkomst.tarief, "vol");
+});
+
+test("het type van een veld buiten het canonieke model komt op de kolom, en blijft staan", () => {
+  const typeVan = (g) => (g.veldNaam === "leeftijd" ? "integer" : "");
+  const r = vulBeslistabel({ elements: elementen(), beslissingId: "d1", typeVan, opdracht: { uitvoer: [{ naam: "tarief" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { tarief: "kind" } }] } });
+  assert.deepEqual(r.tabel.inputs.map((k) => [k.naam, k.type]), [["leeftijd", "integer"], ["rol", ""]]);
+  // Het type bewaakt nu ook de cel.
+  const fout = vulBeslistabel({ elements: elementen(), beslissingId: "d1", typeVan, opdracht: { uitvoer: [{ naam: "tarief" }], regels: [{ invoer: { leeftijd: "oud" }, uitvoer: { tarief: "kind" } }] } });
+  assert.match(fout.fouten[0], /leeftijd/);
+  // Zonder typeVan (de export) blijft het opgeslagen type staan.
+  const weer = vulBeslistabel({ elements: elementen(r.tabel), beslissingId: "d1", opdracht: { erbij: true, regels: [] } });
+  assert.equal(weer.tabel.inputs.find((k) => k.naam === "leeftijd").type, "integer");
+});
