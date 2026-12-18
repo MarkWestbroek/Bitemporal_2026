@@ -39,7 +39,7 @@ const dmn = () => ({
     p3: { id: "p3", elementType: "infoReq", source: "soort", target: "bevoegd" },
   },
 });
-const edienst = () => ({ edienst: { naam: "proef", versienummer: "1.0.0" }, artefacten: [
+const edienst = () => ({ edienst: { naam: "proef", versienummer: "1.0.0", bewaartermijn: "P5Y" }, artefacten: [
   { soort: "dmn", identifier: "bevoegd", formaat: "dmn-xml", bron: { model: "dmn", beslissing: "Bevoegd" } },
   { soort: "bpmn", identifier: "behandelen", formaat: "bpmn-xml", engine: "gzac", bron: { model: "bpmn", diagram: "Behandelen" } },
   { soort: "proceskoppeling", identifier: "behandelen", formaat: "gzac-process-link-json" },

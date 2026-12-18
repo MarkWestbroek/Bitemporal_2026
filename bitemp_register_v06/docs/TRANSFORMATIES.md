@@ -2262,8 +2262,25 @@ zaak, voor wat het oppakken niet afving.
     MCP het veld kan vinden (`bronnenVan`, `typeVan`); de export laat een opgeslagen type staan.
   - **Niet getest, want een kale engine kan het niet:** het dossier lezen (`documentDelegateService`), de
     dossierstatus, plugin-acties en de proceskoppeling. Dus ook niet: opgave en oordeel uit het dossier.
-  - **Open:** Operaton 2.1.0 weigert een proces of beslissing zonder `historyTimeToLive`; de export zet die
-    niet (GZAC zet de controle uit). Voor de proef is hij met de hand toegevoegd.
+  - **Opgelost (18-12, bewaartermijn):** Operaton 2.1.0 weigert een proces of beslissing zonder
+    `historyTimeToLive`; voor de proef is hij met de hand toegevoegd. De export zet hem nu als het
+    e-dienstmodel een bewaartermijn noemt, zie hieronder.
+- **Bewaartermijn van de geschiedenis (18-12, besluit Mark: "zonder standaard";
+  `transformatie/bewaartermijn.js`).** Hoe lang de engine de geschiedenis van een afgerond proces of een
+  genomen beslissing bewaart, staat in het e-dienstmodel:
+  - `edienst.bewaartermijn` geldt voor alle processen en beslissingen van de e-dienst;
+  - `bewaartermijn` op een bpmn- of dmn-artefact wijkt voor dat ene artefact af.
+
+  De waarde is een periode in hele jaren, maanden, weken of dagen (`P5Y`, `P30D`, `P1Y6M`) of een heel aantal
+  dagen (`30`). De export schrijft haar als `camunda:historyTimeToLive` op het proces (attribuut uit de
+  regelset bpmn-naar-gzac 0.10.0, `bewaartermijn`) en op elke beslissing in het DMN-bestand, ook de vereiste
+  beslissingen uit de keten (dmn-beslistabel 0.2.0; in DMN heeft de prefix `camunda` een eigen namespace).
+  **Er is geen standaard in de code.** Zonder waarde schrijft de export niets, blijft de XML zoals ze was, en
+  krijgt elk proces en elke beslissing de waarschuwing `BPMN-BEWAARTERMIJN` of `DMN-BEWAARTERMIJN`. Een
+  onleesbare waarde is een fout en wordt niet geschreven. De GPK noemt nog geen termijn: haar payloads en
+  hashes zijn ongewijzigd, alleen de regelsetversie in de herkomst is nieuw.
+  Let op: de engine ruimt alleen op als het opruimen daar aanstaat (history cleanup); dat is een instelling
+  van de omgeving. GZAC eist geen termijn en bewaart zonder termijn onbeperkt, met de procesvariabelen erin.
 - **Variabelenamen (17-12, `transformatie/feelNaam.js`):** een invoerkolom uit het DRD heet naar het
   invoergegeven, bv. "Kaarthouder soort". In de export wordt dat `kaarthouderSoort`, gelijk in de invoerexpressie
   van de tabel en in de input-parameter op de taak; het label houdt de naam. Een naam die al geldig is verandert

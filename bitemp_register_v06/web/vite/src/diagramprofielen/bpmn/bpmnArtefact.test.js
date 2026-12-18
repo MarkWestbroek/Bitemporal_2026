@@ -24,6 +24,12 @@ const tekst = (pad) => fs.readFileSync(new URL(pad, CG), "utf8");
 const lees = (pad) => JSON.parse(tekst(pad));
 const sha256Hex = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
+/**
+ * De GPK-fixture noemt (nog) geen bewaartermijn; dat meldt de export bij elk proces en elke beslissing.
+ * De tests hieronder gaan over de andere meldingen; die over de termijn staan apart.
+ */
+const zonderTermijn = (ds) => ds.filter((d) => !/-BEWAARTERMIJN$/.test(d.code));
+
 /** De invoer van de beslistabel aanvraag-ontvankelijk, zoals de bundel hem aan het proces geeft. */
 let _beslissingen;
 const beslissingen = async () => {
@@ -111,7 +117,7 @@ test("artefact aanvraag-oppakken uit het BPMN-model: bericht start de beoordelin
     sha256Hex,
     beslissingen: await beslissingen(),
   });
-  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(diagnostics.map((d) => [d.code, d.severity]), [["BPMN-BEWAARTERMIJN", "warning"]], "de GPK noemt nog geen bewaartermijn");
   const xml = artefact.artefactInhoud.payload;
   assert.equal(typeof xml, "string");
   assert.equal(artefact.artefactInhoud.payloadHash, sha256Hex(xml));
@@ -167,7 +173,7 @@ test("call activity: een expressie is een fout voor GZAC, een onbekend proces ee
     const m = lees("gpk-processen.bpmn-model.json");
     const el = Object.values(m.model.elements).find((e) => e.data?.bpmnId === "vervolgproces-starten");
     Object.assign(el, { elementType: "taak", data: { bpmnId: "vervolgproces-starten", aangeroepenProces: sleutel } });
-    return (await maakBpmnArtefact({ modelBestand: m, edienst: lees("gpk-edienst.json"), identifier: "aanvraag-oppakken", sha256Hex, beslissingen: await beslissingen() })).diagnostics;
+    return zonderTermijn((await maakBpmnArtefact({ modelBestand: m, edienst: lees("gpk-edienst.json"), identifier: "aanvraag-oppakken", sha256Hex, beslissingen: await beslissingen() })).diagnostics);
   };
   assert.deepEqual((await met("${processDefinitionKey}")).map((d) => [d.code, d.severity]), [["BPMN-AANGEROEPEN", "error"]]);
   assert.deepEqual((await met("bestaat-niet")).map((d) => [d.code, d.severity]), [["BPMN-AANGEROEPEN", "warning"]]);
@@ -203,7 +209,7 @@ test("bericht: zonder message start event in de e-dienst een waarschuwing", asyn
   const m = lees("gpk-processen.bpmn-model.json");
   Object.values(m.model.elements).find((e) => e.data?.bpmnId === "vervolgproces-starten").data.bericht = "niemand-luistert";
   const { diagnostics, gestart } = await maakBpmnArtefact({ modelBestand: m, edienst: lees("gpk-edienst.json"), identifier: "aanvraag-oppakken", sha256Hex, beslissingen: await beslissingen() });
-  assert.deepEqual(diagnostics.map((d) => [d.code, d.severity]), [["BPMN-BERICHT", "warning"]]);
+  assert.deepEqual(zonderTermijn(diagnostics).map((d) => [d.code, d.severity]), [["BPMN-BERICHT", "warning"]]);
   assert.deepEqual(gestart, []);
 });
 
@@ -219,7 +225,7 @@ test("artefact gehandicaptenparkeerkaart-beoordelen; een ontbrekende activityId 
   const edienst = lees("gpk-edienst.json");
   const maak = () => maakBpmnArtefact({ modelBestand: lees("gpk-processen.bpmn-model.json"), edienst, identifier: "gehandicaptenparkeerkaart-beoordelen", sha256Hex });
   const { artefact, diagnostics } = await maak();
-  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(zonderTermijn(diagnostics), []);
   assert.match(artefact.artefactInhoud.payload, /<bpmn:startEvent id="start" name="Zaak aangemaakt">[\s\S]*?<bpmn:messageEventDefinition id="start-definitie" messageRef="Message_gehandicaptenparkeerkaart-beoordelen-gevraagd" \/>/);
   assert.deepEqual(semantiek(artefact.artefactInhoud.payload).knopen.map((k) => [k.id, k.aard]), [
     ["start", "startEvent"],
@@ -228,7 +234,7 @@ test("artefact gehandicaptenparkeerkaart-beoordelen; een ontbrekende activityId 
   ]);
   // activityIds is een losse controle voor process-links die niet uit het model komen.
   edienst.artefacten.find((a) => a.identifier === "gehandicaptenparkeerkaart-beoordelen" && a.soort === "bpmn").activityIds = ["aanvraag-beoordelen", "besluit-vastleggen"];
-  assert.deepEqual((await maak()).diagnostics.map((d) => d.code), ["BPMN-ACTIVITYID"]);
+  assert.deepEqual(zonderTermijn((await maak()).diagnostics).map((d) => d.code), ["BPMN-ACTIVITYID"]);
 });
 
 // Regelset 0.8.0 (FUNDAMENT 08-11): generiek behandelen ↔ specifiek beoordelen met berichten.
@@ -260,7 +266,7 @@ test("berichten: variabele naam erheen, terug wekt het wachtende proces met corr
   ].map((e) => [e.id, e]));
   const nodes = (ids) => ids.map((elementId, i) => ({ elementId, position: { x: i * 150, y: 0 } }));
   const model = { elements, diagrams: { G: { id: "G", naam: "Aanvraag behandelen", nodes: nodes(["g1", "g2", "g3", "g4", "kp", "k1", "k2", "k3"]) }, S: { id: "S", naam: "Beoordelen", nodes: nodes(["s1", "s2", "s3"]) } } };
-  const edienst = { edienst: { naam: "x", versienummer: "1.0.0" }, artefacten: [
+  const edienst = { edienst: { naam: "x", versienummer: "1.0.0", bewaartermijn: "P5Y" }, artefacten: [
     { soort: "bpmn", identifier: "aanvraag-behandelen", engine: "gzac", formaat: "bpmn-xml", bron: { diagram: "Aanvraag behandelen" } },
     { soort: "bpmn", identifier: "gpk-beoordelen", engine: "gzac", formaat: "bpmn-xml", bron: { diagram: "Beoordelen" } },
   ] };
@@ -285,4 +291,36 @@ test("berichten: variabele naam erheen, terug wekt het wachtende proces met corr
   // Start én wacht dezelfde naam: wekken, met een melding.
   elements.g1.data.bericht = "beoordeling-afgerond";
   assert.deepEqual((await maak("gpk-beoordelen")).diagnostics.map((d) => d.code), ["BPMN-BERICHT"]);
+});
+
+test("bewaartermijn: uit de e-dienst op het proces; zonder waarde blijft de XML gelijk, met een melding", async () => {
+  const maak = async (edienstExtra = {}, artefactExtra = {}, regelset) => {
+    const edienst = lees("gpk-edienst.json");
+    Object.assign(edienst.edienst, edienstExtra);
+    Object.assign(edienst.artefacten.find((a) => a.identifier === "aanvraag-oppakken"), artefactExtra);
+    return maakBpmnArtefact({ modelBestand: lees("gpk-processen.bpmn-model.json"), edienst, identifier: "aanvraag-oppakken", sha256Hex, beslissingen: await beslissingen(), regelset });
+  };
+  const termijn = (xml) => afstammelingen(parseXml(xml, { DOMParser }).documentElement, "process")[0].getAttribute("camunda:historyTimeToLive");
+  const meldingen = (uit) => uit.diagnostics.filter((d) => d.code === "BPMN-BEWAARTERMIJN").map((d) => d.severity);
+
+  const zonder = await maak();
+  assert.doesNotMatch(zonder.artefact.artefactInhoud.payload, /historyTimeToLive/);
+  assert.deepEqual(meldingen(zonder), ["warning"]);
+
+  const met = await maak({ bewaartermijn: "P5Y" });
+  assert.equal(termijn(met.artefact.artefactInhoud.payload), "P5Y");
+  assert.deepEqual(meldingen(met), []);
+  assert.equal(met.artefact.artefactInhoud.payload.replace(/ camunda:historyTimeToLive="P5Y"/, ""), zonder.artefact.artefactInhoud.payload);
+
+  // Het artefact wijkt af; onleesbaar = fout en niets geschreven.
+  assert.equal(termijn((await maak({ bewaartermijn: "P5Y" }, { bewaartermijn: "P30D" })).artefact.artefactInhoud.payload), "P30D");
+  const fout = await maak({ bewaartermijn: "lang" });
+  assert.doesNotMatch(fout.artefact.artefactInhoud.payload, /historyTimeToLive/);
+  assert.deepEqual(meldingen(fout), ["error"]);
+
+  // Een regelset die het attribuut niet noemt: niets geschreven, wel gemeld.
+  const { bewaartermijn: _weg, ...kaal } = BPMN_NAAR_GZAC;
+  const zonderAttribuut = await maak({ bewaartermijn: "P5Y" }, {}, kaal);
+  assert.doesNotMatch(zonderAttribuut.artefact.artefactInhoud.payload, /historyTimeToLive/);
+  assert.deepEqual(meldingen(zonderAttribuut), ["warning"]);
 });

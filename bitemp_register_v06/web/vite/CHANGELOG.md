@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Bewaartermijn voor processen en beslissingen** (18-12, besluit Mark: zonder standaard). Zet in het
+  e-dienstmodel `bewaartermijn` bij de e-dienst (bv. `P5Y` of `30` voor dagen); een proces of beslissing kan er met
+  een eigen `bewaartermijn` van afwijken. De export zet de termijn op elk proces en elke beslissing, ook op de
+  vereiste beslissingen in hetzelfde bestand. Staat er geen termijn, dan verandert de export niet en krijg je een
+  waarschuwing: een kale Operaton weigert zo'n bestand, en GZAC bewaart de geschiedenis dan onbeperkt. Er is geen
+  standaardtermijn. De regelset bpmn-naar-gzac is nu 0.10.0, dmn-beslistabel 0.2.0.
 - **Een paneel maken uit een schema** (18-12, akkoord Mark). In de simulatie staat bij een schema zonder paneel de knop
   *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
   gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in

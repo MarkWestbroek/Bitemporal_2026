@@ -72,16 +72,24 @@ const attrs = (obj) =>
  * @param {{id: string, naam?: string, tabel: any, vereistIds?: string[]}} invoer.beslissing - decision-id (= artefact-identifier), naam en beslistabel
  * @param {{id: string, naam?: string, tabel: any, vereistIds?: string[]}[]} [invoer.vereist] - de vereiste beslissingen (keten)
  * @param {string} [invoer.namespace]
+ * @param {{namespaces?: Record<string, string>, beslissing?: Record<string, string>}} [invoer.engine] - wat een
+ *   engine extra wil: attributen op elke beslissing (ook de vereiste) met hun namespaces. Zonder: kale DMN.
  * @returns {{xml: string, diagnostics: any[]}}
  */
-export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.io/schema/dmn" }) {
+export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.io/schema/dmn", engine = null }) {
   const diagnostics = [];
   const r = [];
-  for (const b of [beslissing, ...vereist]) r.push(...schrijfBeslissing(b, diagnostics));
+  const extra = engine?.beslissing || {};
+  const ns = {};
+  for (const p of [...new Set(Object.keys(extra).filter((k) => k.includes(":")).map((k) => k.split(":")[0]))].sort()) {
+    if (!engine?.namespaces?.[p]) throw new Error(`De engine gebruikt prefix "${p}" zonder namespace.`);
+    ns[`xmlns:${p}`] = engine.namespaces[p];
+  }
+  for (const b of [beslissing, ...vereist]) r.push(...schrijfBeslissing(b, diagnostics, extra));
   const id = beslissing.id;
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<dmn:definitions${attrs({ "xmlns:dmn": NS.dmn, id: `Definitions_${id}`, name: beslissing.naam || id, namespace })}>`,
+    `<dmn:definitions${attrs({ "xmlns:dmn": NS.dmn, ...ns, id: `Definitions_${id}`, name: beslissing.naam || id, namespace })}>`,
     ...r,
     `</dmn:definitions>`,
     "",
@@ -90,10 +98,10 @@ export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.
 }
 
 /** Eén `dmn:decision` met haar vereisten en tabel, als regels. */
-function schrijfBeslissing(beslissing, diagnostics) {
+function schrijfBeslissing(beslissing, diagnostics, extra = {}) {
   const id = beslissing.id;
   const r = [];
-  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || beslissing.tabel?.naam || id })}>`);
+  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || beslissing.tabel?.naam || id, ...extra })}>`);
   for (const v of beslissing.vereistIds || []) {
     r.push(`    <dmn:informationRequirement${attrs({ id: `${id}-vereist-${v}` })}>`);
     r.push(`      <dmn:requiredDecision${attrs({ href: `#${v}` })} />`);

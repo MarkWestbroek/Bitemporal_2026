@@ -117,6 +117,7 @@ export const BPMN_SCHRIJVER_SCHEMA = {
     engine: tekst("Engine", "De procesmotor waarvoor deze stand geldt.", { "x-groep": "Engine" }),
     namespaces: { ...tabel("Namespaces", "Voorvoegsel en URI van de extensies van de engine."), "x-groep": "Engine" },
     proces: { ...tabel("Attributen op het proces", "Vaste attributen op elk proces."), "x-groep": "Engine" },
+    bewaartermijn: tekst("Attribuut voor de bewaartermijn", "De naam van het attribuut op het proces voor de bewaartermijn van de geschiedenis; de waarde komt uit het e-dienstmodel.", { "x-groep": "Engine" }),
     asyncAfter: tekst("Attribuut voor een wachtpunt", "De naam van het attribuut dat een wachtpunt na een taak zet.", { "x-groep": "Wachtpunten en lussen" }),
     lus: {
       type: "object",
