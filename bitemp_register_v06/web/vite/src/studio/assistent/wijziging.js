@@ -881,7 +881,8 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     }
   }
 
-  // ── 8. Processen: wijst een taak een beslissing aan, en gebruiken de condities haar uitkomst goed?
+  // ── 8. Processen: wijst een taak een beslissing aan, gebruiken de condities haar uitkomst goed, en
+  // zijn de vaste procesvariabelen te lezen (naam=waarde)?
   // Na alles, want de taak, de conditie en de tabel kunnen in hetzelfde plan zitten. Een verkeerde
   // conditie uit dit plan wordt niet gezet; wat er al stond blijft staan en wordt gemeld. ──
   const letOp = [];
@@ -896,11 +897,11 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     });
     letOp.push(...r.letOp);
     nietUitgevoerd.push(...r.nietGezet.map((x) => x.melding));
-    for (const { id } of r.nietGezet) {
+    for (const { id, sleutel } of r.nietGezet) {
       const el = profielen[pid].elements[id];
-      const { conditie: _weg, ...data } = el.data || {};
-      const oud = huidig(pid).elements?.[id]?.data?.conditie;
-      profielen[pid].elements[id] = { ...el, data: oud === undefined ? data : { ...data, conditie: oud } };
+      const { [sleutel]: _weg, ...data } = el.data || {};
+      const oud = huidig(pid).elements?.[id]?.data?.[sleutel];
+      profielen[pid].elements[id] = { ...el, data: oud === undefined ? data : { ...data, [sleutel]: oud } };
     }
   }
 

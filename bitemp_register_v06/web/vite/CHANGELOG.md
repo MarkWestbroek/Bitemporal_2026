@@ -27,6 +27,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **Vaste procesvariabelen op een taak worden nagekeken** (18-12, na de derde proefrun van de dienstenagent).
+  De vorm is `naam=waarde`; JSON las de export als nul variabelen, zonder melding. Een plan van de assistent of
+  de MCP zet zo'n waarde nu niet en noemt de goede schrijfwijze; de export meldt het als fout (`BPMN-ZET`).
+  `spoed=false` zet de tekst "false" en geen nee: dat geeft een waarschuwing, met `spoed=${false}` als
+  schrijfwijze. De uitleg staat in de aanwijzingen van BPMN (`modeltalen`).
 - **De assistent en de MCP controleren waarden** (17-12, na de eerste proefrun van de dienstenagent): een keuze die
   niet bestaat of een verwijzing die niets aanwijst wordt niet meer stil overgenomen, maar gemeld met wat er wel
   kan. Ja/nee wordt een echte waarde. Een id dat in twee talen voorkomt, is te noemen als `taal::id`, en een nieuw

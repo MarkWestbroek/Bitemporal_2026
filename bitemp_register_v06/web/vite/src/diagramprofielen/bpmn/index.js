@@ -201,7 +201,7 @@ const elementTypes = [
       { key: "dossierstatus", label: "zet dossierstatus (waarde uit de statuslijst)", datatype: "string", placeholder: "bv. nietInBehandeling", zichtbaarAls: { key: "taakSoort", waarde: "service" } },
       // Vaste procesvariabelen (08-11): na de taak staan ze in het proces, bv.
       // beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd.
-      { key: "zetVariabelen", label: "zet procesvariabelen (naam=waarde, …)", datatype: "string", placeholder: "bv. beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd" },
+      { key: "zetVariabelen", label: "zet procesvariabelen (naam=waarde, …)", datatype: "string", placeholder: "bv. beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd, spoed=${false}" },
       KLEUR_VELD,
     ],
   },
@@ -524,6 +524,7 @@ export const bpmnMotorDiagramType = {
     aanwijzingen: [
       "Een taak die een beslistabel gebruikt heeft taakSoort businessRule. In `beslissing` komt het id of de naam van de beslissing (DMN) in dit project, of de identifier van het dmn-artefact als je die kent; de export maakt er de decision-id van.",
       "In `resultaat` komt de naam van de variabele voor de uitkomst. Die uitkomst is een rij met kolommen, ook bij één kolom: noem in een conditie altijd de kolom, als variabele.kolom. Bv. resultaat besluit en uitvoerkolom uitkomst: `besluit.uitkomst == \"verstrekken\"`, dus niet `besluit == \"verstrekken\"` (dat is nooit waar).",
+      "Vaste procesvariabelen zet je op een taak met `zetVariabelen`, in de vorm naam=waarde met komma's ertussen; geen JSON en geen dubbele punt. Een waarde is tekst. Ja/nee en getallen schrijf je als expressie: `spoed=${false}, termijn=${60}, kanaal=post`. Zonder ${…} wordt false de tekst \"false\", en die herkent een beslistabel of conditie niet.",
       "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is.",
     ],
   },

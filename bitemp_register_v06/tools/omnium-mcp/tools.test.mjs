@@ -658,7 +658,28 @@ test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt
   assert.equal(flowVan(goed).data.conditie, 'besluit.uitkomst == "ja"');
 });
 
+test("model_wijzigen: zetVariabelen als JSON wordt niet gezet, met de goede schrijfwijze; tekst in plaats van ja/nee gemeld (18-12)", async () => {
+  const plan = (zet) => ({ elementen: [{ sleutel: "s", type: "taak", naam: "Controleren", diagram: "bd", eigenschappen: { taakSoort: "service", zetVariabelen: zet } }] });
+  const taakVan = (api) => Object.values(Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet))).find((e) => e.naam === "Controleren");
+  const roep = async (api, p) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan: p })).content[0].text;
+
+  const json = nepDienstApi();
+  const t = await roep(json, plan('{"spoed": false, "termijn": 60}'));
+  assert.match(t, /NIET GEDAAN[\s\S]*Controleren: zetVariabelen niet gezet: de vorm is naam=waarde[^\n]*Schrijf: spoed=\$\{false\}, termijn=\$\{60\}\./);
+  assert.equal(taakVan(json).data.zetVariabelen, undefined);
+
+  const tekst = nepDienstApi();
+  assert.match(await roep(tekst, plan("spoed=false")), /Let op:\n- Controleren: spoed=false zet tekst[^\n]*Schrijf: spoed=\$\{false\}\./);
+  assert.equal(taakVan(tekst).data.zetVariabelen, "spoed=false");
+
+  const goed = nepDienstApi();
+  const g = await roep(goed, plan("spoed=${false}, kanaal=post"));
+  assert.ok(!/Let op|NIET GEDAAN/.test(g), g);
+  assert.equal(taakVan(goed).data.zetVariabelen, "spoed=${false}, kanaal=post");
+});
+
 test("modeltalen legt uit hoe een proces de uitkomst van een beslistabel gebruikt", async () => {
   const t = (await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text;
   assert.match(t, /Aanwijzingen:[\s\S]*variabele\.kolom/);
+  assert.match(t, /naam=waarde[\s\S]*spoed=\$\{false\}/);
 });

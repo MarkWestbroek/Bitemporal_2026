@@ -2088,6 +2088,11 @@ Wat de schrijver en de regelset daarvoor doen:
   ("naam=waarde, …"; een komma zonder nieuwe `naam=` hoort bij de waarde). De
   regelset (`variabelenZetten`) maakt er `camunda:outputParameter`s van, in
   hetzelfde `camunda:inputOutput` als de invoer van een beslistabel.
+  Een waarde is tekst, tenzij ze een expressie is: `spoed=${false}` en `termijn=${60}` zetten ja/nee
+  en een getal, `spoed=false` zet de tekst "false". Sinds 18-12 (`bpmn/zetVariabelen.js`, na de derde
+  proefrun) meldt de export `BPMN-ZET`: een fout als de tekst geen `naam=waarde` is (JSON, of
+  `naam: waarde`; die variabelen vallen weg), met de goede schrijfwijze erbij, en een waarschuwing bij
+  `true`, `false` of een getal zonder `${…}`. Het lezen zelf is niet veranderd.
 - **Pools als deelnemer.** Een pool als "Klantportaal" (met start, taak en einde
   erin via `bevat`) is documentatie. Staan er stroomelementen buiten elke pool, dan
   is dát het proces; anders de pool met de meeste stroomelementen. Een andere pool

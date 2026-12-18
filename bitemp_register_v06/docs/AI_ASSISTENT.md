@@ -357,7 +357,11 @@ gebruikt dezelfde.
 - **Beslissing.** Het id of de naam van een beslissing in het project is goed. Vindt het plan niets, dan komt er
   een waarschuwing onder *Let op*. Weigeren kan niet: het kan de identifier van een dmn-artefact zijn, en de
   e-dienst ziet de assistent niet.
-- `modeltalen` legt beide uit, onder *Aanwijzingen* van BPMN.
+- **Vaste procesvariabelen (18-12, derde proefrun).** `zetVariabelen` op een taak heeft de vorm `naam=waarde, …`.
+  JSON of `naam: waarde` las de export als nul variabelen. Het plan zet zo'n waarde niet (*NIET GEDAAN*, met de
+  goede schrijfwijze). `spoed=false` zet tekst en geen nee: dat staat onder *Let op*, met `spoed=${false}` als
+  schrijfwijze. De regels staan in `diagramprofielen/bpmn/zetVariabelen.js`.
+- `modeltalen` legt dit alles uit, onder *Aanwijzingen* van BPMN.
 
 **Grens:** een bestaande relatie is met een plan niet te wijzigen, dus een foute conditie die er al staat
 verbeter je door de sequence flow weg te halen en opnieuw te maken.
