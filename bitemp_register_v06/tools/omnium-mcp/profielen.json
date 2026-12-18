@@ -12598,6 +12598,11 @@
       "sleutel",
       "beginFront"
      ],
+     "waarden": {
+      "beginFront": {
+       "soort": "diagram-verwijzing"
+      }
+     },
      "leden": [
       "vak",
       "draaiknop",
@@ -12641,7 +12646,38 @@
       "verloop",
       "maat",
       "afstellen"
-     ]
+     ],
+     "waarden": {
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "log",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "exp",
+         "label": "volumeknop"
+        }
+       ]
+      },
+      "maat": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "small",
+         "label": "klein"
+        },
+        {
+         "waarde": "large",
+         "label": "groot"
+        }
+       ]
+      },
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "schuif",
@@ -12655,7 +12691,25 @@
       "eenheid",
       "verloop",
       "afstellen"
-     ]
+     ],
+     "waarden": {
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "log",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "exp",
+         "label": "volumeknop"
+        }
+       ]
+      },
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "tuimelschakelaar",
@@ -12665,7 +12719,12 @@
      "eigenschappen": [
       "sleutel",
       "afstellen"
-     ]
+     ],
+     "waarden": {
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "keuzeschakelaar",
@@ -12676,7 +12735,12 @@
       "sleutel",
       "standen",
       "afstellen"
-     ]
+     ],
+     "waarden": {
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
     },
     {
      "id": "drukknop",
@@ -12725,7 +12789,60 @@
       "richting",
       "signaal",
       "cvVorm"
-     ]
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit"
+        }
+       ]
+      },
+      "signaal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "cv",
+         "label": "cv (stuurspanning)"
+        },
+        {
+         "waarde": "audio",
+         "label": "audio"
+        },
+        {
+         "waarde": "gate",
+         "label": "gate"
+        },
+        {
+         "waarde": "trigger",
+         "label": "trigger"
+        },
+        {
+         "waarde": "midi",
+         "label": "midi"
+        }
+       ]
+      },
+      "cvVorm": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "dcv16",
+         "label": "digitaal, 16 bit"
+        },
+        {
+         "waarde": "dcv12",
+         "label": "digitaal, 12 bit"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "realisatie",
@@ -12751,7 +12868,22 @@
      "eigenschappen": [
       "specificatie",
       "taal"
-     ]
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
     },
     {
      "id": "diagramverwijzing",
