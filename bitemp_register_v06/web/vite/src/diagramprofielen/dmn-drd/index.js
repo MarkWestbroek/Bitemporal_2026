@@ -19,6 +19,7 @@
  * vereisten — zo lees je het DRD van eindbeslissing naar bronnen.
  */
 import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/typeRegistry.js";
+import { HERKOMST_OPTIES } from "./herkomst.js";
 
 export const DMN_DRD_ID = "dmn-drd";
 
@@ -56,6 +57,13 @@ const elementTypes = [
       // (16-11). Hieruit volgen de kolom in de beslistabel (invoerUitDrd.js) en een afgeleide
       // koppeling «traceert naar» het element.
       { key: "gegeven", label: "gegeven (veld)", datatype: "veld-verwijzing", koppelsoort: "traceert naar" },
+      // Herkomst (18-12, herkomst.js; modelleerregel P13): een opgave of oordeel staat in een veld
+      // van het dossier, een feit uit een register haalt het proces op. Bij register: de code van
+      // het register, en het veld waarmee gezocht wordt. `gegeven` wijst dan naar het veld in het
+      // model van dat register.
+      { key: "herkomst", label: "herkomst", datatype: "keuze", opties: HERKOMST_OPTIES },
+      { key: "register", label: "register (code)", datatype: "string", placeholder: "bv. brp of handelsregister", zichtbaarAls: { key: "herkomst", waarde: "register" } },
+      { key: "zoeksleutel", label: "zoeksleutel (veld waarmee gezocht wordt)", datatype: "veld-verwijzing", zichtbaarAls: { key: "herkomst", waarde: "register" } },
     ],
   },
   {
@@ -220,8 +228,9 @@ export const dmnDrdDiagramType = {
   id: DMN_DRD_ID,
   // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (16-11): eigenschap
   // `beslistabel` op de beslissing (bewerkbaar in de Studio) en `gegeven` (veld-verwijzing) op het
-  // invoergegeven; minor, oude projecten blijven geldig.
-  versie: "1.1.0",
+  // invoergegeven; minor, oude projecten blijven geldig. 1.2.0 (18-12): `herkomst`, `register` en
+  // `zoeksleutel` op het invoergegeven; alleen velden erbij.
+  versie: "1.2.0",
   label: "DMN DRD",
   // Beschrijving: vóór 2026-10-12 "toelichting" (en uit EA "notes") → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["toelichting", "notes"],
@@ -234,6 +243,16 @@ export const dmnDrdDiagramType = {
   hierarchie: [{ type: "infoReq", omgekeerd: true }, { type: "knowReq", omgekeerd: true }],
   fieldTypes: [],
   elementTypes,
+  // Voor de ✨ assistent en de MCP (18-12): wat een agent uit de typen niet kan zien.
+  assistent: {
+    aanwijzingen: [
+      "Elk invoergegeven heeft precies één herkomst (eigenschap herkomst). opgave: de aanvrager geeft het op. oordeel: een behandelaar of deskundige stelt het vast in een werkstap. register: een feit uit een register, een ander of het eigen. De uitkomst van een eerdere beslissing is geen invoergegeven maar een pijl van die beslissing.",
+      "Een opgave of oordeel wijst met `gegeven` naar een veld van het dossier (<element-id>.<veldnaam>). Een oordeel hoort op het formulier van de gebruikerstaak waarin het ontstaat, vóór de beslissing in het proces.",
+      "Een feit uit een register krijgt geen veld in het model van de dienst. Zet herkomst register, `register` (een code, bv. brp of handelsregister; geen adres), `gegeven` (het veld in het model van dat register) en `zoeksleutel` (het veld waarmee gezocht wordt, bv. het bsn van de aanvrager). Het proces haalt het op met een servicetaak (zie BPMN).",
+      "Lees een feit zoals het register het levert, bv. de gemeente van inschrijving en niet 'ingezetene: ja'. De afleiding naar ja of nee is een eigen kleine beslissing, met een pijl naar de beslissing die haar gebruikt.",
+      "Past een gegeven in twee soorten (opgegeven en vastgesteld), dan zijn het twee invoergegevens.",
+    ],
+  },
   taakbalken: [
     { id: "maken", label: "Maken", acties: "elementTypes" },
     { id: "verbinding", label: "Verbinding", acties: "connectorTypes" },

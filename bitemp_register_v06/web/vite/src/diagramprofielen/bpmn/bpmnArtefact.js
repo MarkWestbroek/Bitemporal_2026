@@ -33,6 +33,7 @@
  * Puur op de hashfunctie na, die wordt meegegeven.
  */
 import { zetMeldingen } from "./zetVariabelen.js";
+import { ACTIE_REGISTER, herkomstFouten } from "./herkomstInProces.js";
 import { jcsHash } from "../../transformatie/jcs.js";
 import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
@@ -165,6 +166,22 @@ export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peil
     const m = zetMeldingen(e.data.zetVariabelen);
     if (m.onleesbaar) diagnostics.push({ severity: "error", code: "BPMN-ZET", message: `Taak "${e.naam}": de procesvariabelen zijn niet te lezen en vallen weg; de vorm is naam=waarde, met komma's ertussen${m.voorstel ? `. Schrijf: ${m.voorstel}` : ` (niet te lezen: ${m.onleesbaar.slice(0, 120)})`}`, sourceId: e.id, path: null });
     else if (m.kaal.length) diagnostics.push({ severity: "warning", code: "BPMN-ZET", message: `Taak "${e.naam}": ${m.kaal.map((x) => `${x.naam}=${x.waarde}`).join(", ")} zet tekst, geen ja/nee of getal. Schrijf: ${m.goed}`, sourceId: e.id, path: null });
+  }
+
+  // Herkomst van wat een beslistabel leest (18-12, herkomstInProces.js): een feit uit een register
+  // wordt vóór de beslissing opgehaald, een dossierwaarde wordt niet verdrongen door een
+  // procesvariabele, en een oordeel heeft een werkstap.
+  const proces = elementen.filter((e) => ids.has(e.id));
+  for (const e of proces) {
+    if (e.elementType === "taak" && e.data?.actie === ACTIE_REGISTER && !String(e.data?.register || "").trim()) diagnostics.push({ severity: "error", code: "BPMN-REGISTER", message: `Taak "${e.naam}" haalt registergegevens op, maar noemt geen register`, sourceId: e.id, path: null });
+  }
+  const gelezenDoor = (taak) => {
+    const past = decisionIds(taak.data.beslissing);
+    return (beslissingen[past.length === 1 ? past[0] : taak.data.beslissing] || []).filter((x) => x.bron === "dossier" || x.bron === "register").map((x) => ({ naam: x.naam, label: x.label, herkomst: x.herkomst, register: x.register, uuid: x.uuid, veldNaam: x.veldNaam }));
+  };
+  for (const f of herkomstFouten(proces, gelezenDoor)) {
+    const code = f.soort === "verdrongen" ? "BPMN-VERDRONGEN" : f.soort === "oordeel" ? "BPMN-OORDEEL" : "BPMN-REGISTER";
+    diagnostics.push({ severity: f.soort === "register-later" ? "error" : "warning", code, message: f.melding, sourceId: f.id, path: null });
   }
 
   // Condities op de uitkomst van een beslistabel: die is een rij met kolommen, geen losse waarde (17-12).

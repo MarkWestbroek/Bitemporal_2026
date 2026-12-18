@@ -70,6 +70,12 @@ function vulEigenschappen(sjabloon, waarden) {
  */
 function pluginKoppeling({ el, activityId, regels, proces, artefacten, diagnostics }) {
   const regel = regels.acties?.[el.data.actie];
+  // Registergegevens ophalen (18-12): welke plugin dat doet weet de regelset nog niet. De taak
+  // krijgt dan geen koppeling; de beslistaak erna stopt op de ontbrekende variabele.
+  if (!regel && el.data.actie === "registerOphalen") {
+    diagnostics.push(meld("warning", "PL-REGISTER", `Taak "${el.naam}": de regelset kent nog geen aansluiting voor register "${el.data.register || "?"}"; de taak haalt niets op en het proces stopt op de beslissing die het gegeven leest`, el.id));
+    return null;
+  }
   if (!regel) {
     diagnostics.push(meld("error", "PL-ACTIE", `Taak "${el.naam}": de regelset kent de actie "${el.data.actie}" niet`, el.id));
     return null;

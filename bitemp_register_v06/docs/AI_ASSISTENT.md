@@ -361,7 +361,14 @@ gebruikt dezelfde.
   JSON of `naam: waarde` las de export als nul variabelen. Het plan zet zo'n waarde niet (*NIET GEDAAN*, met de
   goede schrijfwijze). `spoed=false` zet tekst en geen nee: dat staat onder *Let op*, met `spoed=${false}` als
   schrijfwijze. De regels staan in `diagramprofielen/bpmn/zetVariabelen.js`.
-- `modeltalen` legt dit alles uit, onder *Aanwijzingen* van BPMN.
+- **Herkomst van beslisgegevens (18-12).** Een invoergegeven (DMN) dat het plan maakt of raakt, staat onder
+  *Let op* als het geen herkomst heeft (opgave, oordeel of register) of als er iets ontbreekt: het veld, of bij
+  een register de code, het gegeven of de zoeksleutel. Bij een proces dat het plan raakt: een registerfeit
+  zonder ophaaltaak vóór de beslissing, een procesvariabele die door een dossierwaarde verdrongen wordt, en een
+  oordeel zonder werkstap (een gebruikerstaak met een formulier waar het veld op staat; een formulier dat niet
+  in het project staat, telt als onbekend en geeft geen melding). Dit zijn waarschuwingen: er wordt niets
+  geweigerd. De regels staan in `dmn-drd/herkomst.js` en `bpmn/herkomstInProces.js`; TRANSFORMATIES §11.12.
+- `modeltalen` legt dit alles uit, onder *Aanwijzingen* van BPMN en DMN DRD.
 
 **Grens:** een bestaande relatie is met een plan niet te wijzigen, dus een foute conditie die er al staat
 verbeter je door de sequence flow weg te halen en opnieuw te maken.

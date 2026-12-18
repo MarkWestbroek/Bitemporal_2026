@@ -33,6 +33,7 @@ import { rekenBeslissingUit, vindBeslissing, rekenCel, Onleesbaar } from "./besl
 import { verwachtVoorFormulier, willekeurig, kiesWijze, antwoordUitFixture, toets } from "./gaten.js";
 import { leesAlsCel, isJuel } from "../transformatie/celOmzetting.js";
 import { zetLijst, berichtVariabele } from "../transformatie/bpmnXmlSchrijver.js";
+import { invoergegeven } from "../diagramprofielen/dmn-drd/herkomst.js";
 
 /** GZAC leest een veld van het dossier: `${documentDelegateService.findValueByJsonPointer…("/veld", …)}` (ontwerp §8 vraag 11). */
 const DOSSIERVELD = /^\s*\$\{\s*documentDelegateService\.findValueByJsonPointer(?:OrDefault)?\(\s*["']\/([A-Za-z0-9_/]+)["']/;
@@ -364,6 +365,21 @@ export function maakSimulatie({ m1, scenario }) {
             onleesbaar.push({ naam, type: "string" });
           }
         } else doe({ soort: "variabele", naam, waarde });
+      }
+      if (d.actie === "registerOphalen") {
+        // Feiten uit een register (18-12): wat de beslistabellen uit dit register lezen wordt
+        // gevraagd en als procesvariabele gezet. Leeg laten = het register gaf geen antwoord.
+        const register = String(d.register || "").trim();
+        const velden = [];
+        for (const bestand of m1.beslissingen || []) {
+          for (const g of Object.values((bestand?.model || bestand)?.elements || {})) {
+            if (g?.elementType !== "inputData" || g.data?.herkomst !== "register" || String(g.data?.register || "").trim() !== register) continue;
+            const x = invoergegeven(g);
+            if (!velden.some((v) => v.naam === x.variabele)) velden.push({ naam: x.variabele, type: "string" });
+          }
+        }
+        if (!velden.length) return verder(token);
+        return openGat(token, el, "expressie", velden, { kiest: "variabelen", reden: `register ${register || "?"} bevragen` });
       }
       if (d.actie) {
         // Een actie buiten het cm (zaak, rol, document, status in de Zaken API): een stub geeft een verwijzing.
