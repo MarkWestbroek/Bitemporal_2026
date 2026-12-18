@@ -1754,6 +1754,13 @@ fase 2 een **bewerkbare sandbox**:
     de lijn naar de ouder wijst; de elementenboom nest via `{type: "compositie", omgekeerd: true}`
     (omhangen kent een omgekeerde hiërarchie sinds dezelfde dag). Het canonieke model, MIM,
     SysML en ArchiMate houden het geheel als bron.
+    - **De boom nest niet meer op een compositie** (puur-uml 3.1.1, Mark 19-12). Een klasse kan
+      deel zijn van meer dan één geheel (Module, Rack en Patch zijn alle deel van Project), dus hij
+      zit er niet "in": de compositie is een relatie tussen klassen, geen plek in de boom. De
+      hiërarchie van het Klassediagram is nu alleen `["bevat"]` (package-lidmaatschap). Klassen
+      die onder hun geheel meereisden krijgen bij het openen de map van hun diagram (de boomregel
+      in `boomRegels.js`). Het canonieke model houdt de regel: daar is het deel eigendom van
+      zijn geheel.
     - **Migratie met een merkteken.** Elke aggregatie/compositie in de nieuwe richting draagt
       `geheelAanDoel: true` op het element. De migratie (`puur-uml/geheelDeel.js`,
       `hooks.migreerModel`) draait alleen om wat dat mist: bron en doel, de `bron…`/`doel…`-

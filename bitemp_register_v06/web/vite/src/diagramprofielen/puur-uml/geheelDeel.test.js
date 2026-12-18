@@ -107,7 +107,7 @@ test("omzetten is een eigenschap wijzigen: zelfde element, zelfde type, andere r
   }
 });
 
-test("descriptor: de ruit is een elementsubtype van de associatie; de compositie wijst naar de ouder, de boom omgekeerd", () => {
+test("descriptor: de ruit is een elementsubtype van de associatie; de compositie wijst naar de ouder, de boom nest er niet op", () => {
   registreerPuurUml();
   const dt = getDiagramType("puur-uml");
   const assoc = dt.elementTypes.find((e) => e.id === "associatie");
@@ -117,12 +117,9 @@ test("descriptor: de ruit is een elementsubtype van de associatie; de compositie
   assert.equal(comp.edgePresentatie.markerStart, undefined);
   assert.deepEqual([comp.label, comp.aard, wijstNaarOuder(comp)], ["Compositie", "insluiting", true]);
   assert.deepEqual([assoc.aard, wijstNaarOuder(assoc)], ["associatie", false], "de kale associatie wijst niet naar een ouder");
-  // De hiërarchie noemt het elementsubtype; bij registratie komt de voorwaarde op de eigenschap erbij.
-  assert.deepEqual(dt.hierarchie, ["bevat", { type: "associatie", subtype: "compositie", omgekeerd: true }]);
-  // De voorwaarde is afgeleid: leesbaar voor de boom, maar niet opsombaar, dus niet in een geschreven profiel.
-  assert.deepEqual(dt.hierarchie[1].waar, { aggregatie: "samengesteld" });
-  assert.ok(!JSON.stringify(dt.hierarchie).includes("waar"));
-  assert.equal(dt.versie, "3.1.0");
+  // De boom nest alleen op package-lidmaatschap, niet op de compositie (3.1.1, Mark 19-12).
+  assert.deepEqual(dt.hierarchie, ["bevat"]);
+  assert.equal(dt.versie, "3.1.1");
   // De leesvolgorde leest een associatie met een ruit van geheel naar deel, de kale van bron naar doel.
   const regels = regelsVoorStijl(dt);
   assert.ok(regels.omgekeerd.includes("associatie#compositie") && regels.omgekeerd.includes("associatie#aggregatie"));
@@ -159,20 +156,19 @@ test("een associatie(klasse) als uiteinde: van associatie, generalisatie en depe
   assert.ok(!aanbod("datatype", "klasse").includes("associatie"), "een datatype heeft geen identiteit");
 });
 
-test("de boom: delen onder hun geheel via een associatie met een dichte ruit, niet via een kale of open", () => {
+test("de boom: een compositie nest niet; een deel van meer gehelen staat gewoon los (Mark 19-12)", () => {
   registreerPuurUml();
   const dt = getDiagramType("puur-uml");
   const el = (id) => ({ id, naam: id, elementType: "klasse", compartimenten: [], data: {} });
   const lijn = (id, bron, doel, aggregatie) => ({ id, naam: "", elementType: "associatie", source: bron, target: doel, compartimenten: [], data: aggregatie ? { aggregatie } : {} });
-  const elements = { auto: el("auto"), wiel: el("wiel"), stoel: el("stoel"), weg: el("weg"), c: lijn("c", "wiel", "auto", "samengesteld"), a: lijn("a", "stoel", "auto", "gedeeld"), k: lijn("k", "auto", "weg") };
-  const { ouderVan } = bouwHierarchie(elements, dt.hierarchie);
-  assert.deepEqual([...ouderVan], [["wiel", "auto"]]);
-  // Een deel van een associatieklasse: de verbinding is geen knoop in de boom, dus het deel blijft
-  // een wortel en verdwijnt niet.
-  const metKlasse = { ...elements, cijfer: el("cijfer"), d: lijn("d", "cijfer", "k", "samengesteld") };
-  const boom = bouwHierarchie(metKlasse, dt.hierarchie);
-  assert.equal(boom.ouderVan.get("cijfer"), undefined);
-  assert.deepEqual([...boom.ouderVan], [["wiel", "auto"]]);
+  // Wiel is deel van Auto én van Aanhanger: het hangt onder geen van beide.
+  const elements = { auto: el("auto"), aanhanger: el("aanhanger"), wiel: el("wiel"), stoel: el("stoel"), weg: el("weg"), c: lijn("c", "wiel", "auto", "samengesteld"), c2: lijn("c2", "wiel", "aanhanger", "samengesteld"), a: lijn("a", "stoel", "auto", "gedeeld"), k: lijn("k", "auto", "weg") };
+  const { ouderVan, kinderenVan } = bouwHierarchie(elements, dt.hierarchie);
+  assert.deepEqual([...ouderVan], []);
+  assert.deepEqual([...kinderenVan], []);
+  // Een package bevat wel leden.
+  const metPackage = { ...elements, pkg: { ...el("pkg"), elementType: "package" }, b: { id: "b", naam: "", elementType: "bevat", source: "pkg", target: "wiel", compartimenten: [], data: {} } };
+  assert.deepEqual([...bouwHierarchie(metPackage, dt.hierarchie).ouderVan], [["wiel", "pkg"]]);
 });
 
 test("controles op de associatie: compositie met meer dan één geheel; zichzelf als uiteinde", () => {

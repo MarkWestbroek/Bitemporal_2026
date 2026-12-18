@@ -448,7 +448,10 @@ export const puurUmlDiagramType = {
   // 3.1.0 (12-12, plan C++ als UML gaten 1–4): eigen stereotype en templateparameters op de
   // classifier, zichtbaarheid/statisch/abstract/query op de operatie, statisch op het attribuut,
   // soort van de dependency (use, bind, instantiate, …). Minor: alleen eigenschappen erbij.
-  versie: "3.1.0",
+  // 3.1.1 (19-12, Mark): een compositie nest niet meer in de projectboom. Een klasse kan deel zijn
+  // van meer dan één geheel, dus hij zit er niet "in"; alleen een package (of map) bevat leden.
+  // De ruit, de richting en de boomstijl van de lijn blijven. Patch: alleen de boomweergave.
+  versie: "3.1.1",
   label: "Puur UML (klassediagram)",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
@@ -459,10 +462,10 @@ export const puurUmlDiagramType = {
   // dragen vaak veel lijnen, en die moeten kunnen uitwaaieren.
   randAanhechting: "zwevend",
   meerdereVoorkomens: true,
-  // Boomordening: eerst package-lidmaatschap ("plaatsing in"), daarna de
-  // compositie — wie in een package hangt neemt zo zijn ◆-delen mee. De compositie
-  // wijst sinds 2.0.0 van deel naar geheel: omgekeerd.
-  hierarchie: ["bevat", { type: "associatie", subtype: "compositie", omgekeerd: true }],
+  // Boomordening: alleen package-lidmaatschap ("plaatsing in"). Tot 3.1.1 nestte ook de
+  // compositie (het deel onder zijn geheel); dat is een relatie tussen klassen, geen plek in de
+  // boom (Mark 19-12). Het canonieke model houdt die regel wel: daar is het eigenaarschap.
+  hierarchie: ["bevat"],
   fieldTypes,
   elementTypes,
   referenceTypes,
