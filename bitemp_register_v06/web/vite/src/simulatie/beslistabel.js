@@ -22,6 +22,7 @@
  * Puur.
  */
 import { parseCelExpressie, evalueerCelExpressie } from "../shared/celEvaluator.js";
+import { invoergegeven } from "../diagramprofielen/dmn-drd/herkomst.js";
 import { vrijeVariabelen } from "../transformatie/celOmzetting.js";
 import { bpmnIdUit } from "../transformatie/bpmnXmlSchrijver.js";
 
@@ -139,7 +140,14 @@ export function rekenCel(expressie, context) {
 }
 
 /** De waarde van een invoerkolom. */
-function invoerWaarde(kolom, { object, variabelen, context, perBron }) {
+function invoerWaarde(kolom, { object, variabelen, context, perBron, registerVan }) {
+  // Een feit uit een register (dmn-drd/herkomst.js, 18-12) is een procesvariabele die een taak
+  // in het proces zet. Er is geen terugval op het dossier: ontbreekt ze, dan is er geen antwoord.
+  const uitRegister = registerVan?.(kolom);
+  if (uitRegister) {
+    if (!(uitRegister.variabele in (variabelen || {}))) throw new Onleesbaar(`"${kolom.label || kolom.naam}" komt uit register ${uitRegister.register || "?"}, maar is niet opgehaald (geen taak met actie registerOphalen vóór deze beslissing, of het register gaf geen antwoord)`);
+    if (!kolom.expressie) return variabelen[uitRegister.variabele];
+  }
   if (kolom.expressie) return rekenCel(kolom.expressie, context);
   if (kolom.bron?.soort === "beslissing") {
     const uit = perBron?.[kolom.bron.elementId];
@@ -164,12 +172,12 @@ function invoerWaarde(kolom, { object, variabelen, context, perBron }) {
  *   (op naam in `extra`, en per beslissing-id → uitvoerkolom-id in `perBron`)
  * @returns {{uitkomst: Record<string, any>|null, uitkomstPerKolom: Record<string, any>|null, regel: string|null, invoer: Record<string, any>}}
  */
-export function rekenTabelUit(tabel, { object = {}, variabelen = {}, extra = {}, perBron = {} } = {}) {
+export function rekenTabelUit(tabel, { object = {}, variabelen = {}, extra = {}, perBron = {}, registerVan = undefined } = {}) {
   const context = { ...object, ...variabelen, ...extra };
   const beleid = String(tabel.hitPolicy || "UNIQUE").toUpperCase();
   if (beleid !== "FIRST" && beleid !== "UNIQUE") throw new Onleesbaar(`Hit policy "${tabel.hitPolicy}" speelt de simulatie niet na`);
   const invoer = {};
-  for (const kolom of tabel.inputs || []) invoer[kolom.id] = invoerWaarde(kolom, { object, variabelen, context, perBron });
+  for (const kolom of tabel.inputs || []) invoer[kolom.id] = invoerWaarde(kolom, { object, variabelen, context, perBron, registerVan });
   const raak = (tabel.rules || []).filter((regel) => (tabel.inputs || []).every((kolom) => celPast(regel.inputEntries?.[kolom.id], invoer[kolom.id])));
   const benoemd = Object.fromEntries((tabel.inputs || []).map((k) => [k.label || k.naam || k.id, invoer[k.id]]));
   if (!raak.length) return { uitkomst: null, uitkomstPerKolom: null, regel: null, invoer: benoemd };
@@ -233,5 +241,10 @@ export function rekenBeslissingUit({ model, beslissing }, bij = {}, bezocht = ne
     Object.assign(extra, uit.uitkomst || {});
     perBron[bron.id] = uit.uitkomstPerKolom || {};
   }
-  return { ...rekenTabelUit(tabel, { ...bij, extra, perBron }), onderliggend };
+  // De herkomst staat op het invoergegeven in het diagram.
+  const registerVan = (kolom) => {
+    const g = kolom.bron?.soort === "invoer" ? model.elements[kolom.bron.elementId] : null;
+    return g?.data?.herkomst === "register" ? invoergegeven(g) : null;
+  };
+  return { ...rekenTabelUit(tabel, { ...bij, extra, perBron, registerVan }), onderliggend };
 }

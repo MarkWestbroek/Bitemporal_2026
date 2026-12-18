@@ -2932,6 +2932,10 @@ dag vervangen).
   GPK-voorbeeld mee (`VOORBEELDEN` in `simulatieRun.js`). De Waterstede-scenario's (buurtfeest, jaarmarkt,
   festival) stonden hier op 16-11 ook; ze staan nu als model in het demo-project *Omnium demo — gemeente
   Waterstede* (map "9 Simulatie") en verschijnen daar onder *Uit het project*.
+- **Feiten uit een register** (18-12). Een servicetaak met de actie *registergegevens ophalen* vraagt de
+  waarden die de beslistabellen uit dat register lezen en zet ze als procesvariabele. Laat je een waarde leeg,
+  dan gaf het register geen antwoord: de beslissing erna is dan niet uit te rekenen en vraagt haar uitkomst.
+  Een waarde met dezelfde naam in het object telt niet mee (TRANSFORMATIES §11.12, herkomst).
 - **Bewaarbeleid van simulaties** (13-12, plan *Simulaties bewaren in het register* stap 1a). Op het
   project via *Project → Bewaarbeleid van simulaties…* (`studio/simulatieBewaarbeleid.js`):
   `project.simulatie = {bewaarbeleid: "laatste" | "ouderdan", bewaarAantal}`; ontbreekt = alles. In de

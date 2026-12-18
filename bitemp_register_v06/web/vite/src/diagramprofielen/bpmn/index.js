@@ -93,6 +93,9 @@ const ACTIE_OPTIES = [
   { waarde: "zaakstatusZetten", label: "zaakstatus zetten" },
   // Op een gebruikerstaak: de klant doet hem in het portaal, met het formulier van de taak (08-11).
   { waarde: "portaaltaakAanmaken", label: "portaaltaak aanmaken (klant, portaal)" },
+  // Feiten uit een register ophalen (18-12, dmn-drd/herkomst.js): zet per invoergegeven met dat
+  // register een procesvariabele, voor de beslistabel die erna komt.
+  { waarde: "registerOphalen", label: "registergegevens ophalen" },
 ];
 
 const TAAK_SOORT_OPTIES = [
@@ -196,6 +199,7 @@ const elementTypes = [
       { key: "actie", label: "actie", datatype: "keuze", opties: ACTIE_OPTIES, zichtbaarAls: { key: "taakSoort", waarde: ["service", "user"] } },
       { key: "actieDoel", label: "rol of status (naam in het zaaktype)", datatype: "string", placeholder: "bv. Aanvrager of Ontvangen", zichtbaarAls: { key: "actie" } },
       { key: "actieToelichting", label: "toelichting bij de actie", datatype: "string", zichtbaarAls: { key: "actie" } },
+      { key: "register", label: "register (code, zoals op het invoergegeven)", datatype: "string", placeholder: "bv. brp of handelsregister", zichtbaarAls: { key: "actie", waarde: "registerOphalen" } },
       // Servicetaak die de status van het dossier zet: een waarde uit de statuslijst van het
       // canonieke model (de e-dienst noemt de lijst bij het artefact dossierstatussen).
       { key: "dossierstatus", label: "zet dossierstatus (waarde uit de statuslijst)", datatype: "string", placeholder: "bv. nietInBehandeling", zichtbaarAls: { key: "taakSoort", waarde: "service" } },
@@ -507,8 +511,9 @@ export const bpmnMotorDiagramType = {
   // Profielversie (STUDIO.md "Profielversie in het project"). 1.1.0 (13-11, Simulatie):
   // signaalnaam, filter en eenPerZaak op events, kandidaatgroep op gebruikerstaken — alleen
   // velden erbij, dus minor. 1.2.0 (15-11): type, rol en toestand op data-object/-store,
-  // richting "lezen en schrijven" op de data-associatie.
-  versie: "1.2.0",
+  // richting "lezen en schrijven" op de data-associatie. 1.3.0 (18-12): actie "registergegevens
+  // ophalen" en `register` op een taak.
+  versie: "1.3.0",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
   style: "uml-klassiek",
@@ -524,6 +529,8 @@ export const bpmnMotorDiagramType = {
     aanwijzingen: [
       "Een taak die een beslistabel gebruikt heeft taakSoort businessRule. In `beslissing` komt het id of de naam van de beslissing (DMN) in dit project, of de identifier van het dmn-artefact als je die kent; de export maakt er de decision-id van.",
       "In `resultaat` komt de naam van de variabele voor de uitkomst. Die uitkomst is een rij met kolommen, ook bij één kolom: noem in een conditie altijd de kolom, als variabele.kolom. Bv. resultaat besluit en uitvoerkolom uitkomst: `besluit.uitkomst == \"verstrekken\"`, dus niet `besluit == \"verstrekken\"` (dat is nooit waar).",
+      "Leest een beslistabel een feit uit een register (invoergegeven met herkomst register), dan haalt een servicetaak vóór de beslissing het op: taakSoort service, actie registerOphalen, en in `register` dezelfde code als op het invoergegeven. Eén taak per register. Geeft het register geen antwoord, dan stopt het proces op de beslistaak en pakt een medewerker het op; zet zo'n feit dus niet zelf met zetVariabelen.",
+      "Een opgave of oordeel leest de beslistaak uit het dossier. Een procesvariabele met dezelfde naam heeft daar geen effect. Een oordeel legt een gebruikerstaak vóór de beslissing vast, met een formulier (eigenschap formulier) waar dat veld op staat.",
       "Vaste procesvariabelen zet je op een taak met `zetVariabelen`, in de vorm naam=waarde met komma's ertussen; geen JSON en geen dubbele punt. Een waarde is tekst. Ja/nee en getallen schrijf je als expressie: `spoed=${false}, termijn=${60}, kanaal=post`. Zonder ${…} wordt false de tekst \"false\", en die herkent een beslistabel of conditie niet.",
       "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is.",
     ],

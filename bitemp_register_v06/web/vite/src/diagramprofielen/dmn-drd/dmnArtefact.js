@@ -33,6 +33,12 @@
  * leest de uitvoer onder de naam van de uitvoerkolom; `invoer` bevat de dossierwaarden van de hele
  * keten.
  *
+ * Herkomst (18-12, herkomst.js): een invoergegeven met herkomst **register** komt niet uit het
+ * dossier. De kolom leest een procesvariabele met haar eigen naam, die een taak in het proces zet
+ * (actie "registergegevens ophalen"); `invoer` noemt haar met `bron: "register"`. Bestaat de
+ * variabele niet, dan stopt de beslistaak: er is geen terugval op het dossier. Opgave en oordeel
+ * lezen het dossier, zoals een invoergegeven zonder herkomst.
+ *
  * Zelfde artefactvorm als de andere inrichtingsartefacten; de payload is de
  * XML-tekst en payloadHash = sha256 over de UTF-8-tekst (zoals bpmn).
  *
@@ -48,6 +54,7 @@ import { bronnenVan, metInvoerUitDrd } from "./invoerUitDrd.js";
 import { bpmnIdUit } from "../../transformatie/bpmnXmlSchrijver.js";
 import { isVariabelenaam, variabelenaamUit, vrijeNaam } from "../../transformatie/feelNaam.js";
 import { uitkomstkolommen } from "../bpmn/beslissingInProces.js";
+import { herkomstMeldingen, invoergegeven } from "./herkomst.js";
 
 export const SCHRIJVER_ID = "dmn-xml-schrijver@0.1.0";
 export const REGELSET = { id: "dmn-beslistabel", versie: "0.1.0" };
@@ -283,6 +290,15 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
     const naamVar = c.naam || c.fieldRef?.veldnaam;
     if (gezien.has(naamVar)) continue;
     gezien.add(naamVar);
+    // De herkomst staat op het invoergegeven in het diagram (herkomst.js).
+    const gegevenEl = c.bron?.soort === "invoer" && !c.bronWeg ? elements[c.bron.elementId] : null;
+    const herkomst = gegevenEl ? invoergegeven(gegevenEl) : null;
+    for (const m of gegevenEl ? herkomstMeldingen(gegevenEl) : []) diagnostics.push({ severity: "error", code: "DMN-HERKOMST", message: `Invoergegeven "${gegevenEl.naam}" ${m}`, sourceId: gegevenEl.id, path: null });
+    if (herkomst?.herkomst === "register") {
+      invoer.push({ naam: naamVar, bron: "register", variabele: naamVar, register: herkomst.register, herkomst: "register", veldpad: `register:${herkomst.register}:${herkomst.gegeven?.veldNaam || ""}`, uuid: herkomst.gegeven?.uuid, label: gegevenEl.naam });
+      continue;
+    }
+    const soort = herkomst?.herkomst ? { herkomst: herkomst.herkomst, label: gegevenEl.naam, ...(herkomst.gegeven?.veldNaam ? { veldNaam: herkomst.gegeven.veldNaam } : {}) } : {};
     if (!veldpad) {
       diagnostics.push({ severity: "error", code: "DMN-VELD", message: `Kolom "${c.label || c.id}" is niet gebonden aan een modelveld`, sourceId: c.id, path: null });
       continue;
@@ -294,7 +310,7 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
       if (objecttype) {
         diagnostics.push({ severity: "warning", code: "DMN-VELD", message: `Veld "${veldpad}" (kolom "${c.label || naamVar}") staat niet in het objecttype; de waarde is leeg tot het veld in het model en het formulier staat`, sourceId: c.id, path: null });
       }
-      invoer.push({ naam: naamVar, bron: "dossier", pointer: `/${c.fieldRef.veldnaam || naamVar}`, lijst: false, veldpad, uuid: c.fieldRef.uuid });
+      invoer.push({ naam: naamVar, bron: "dossier", pointer: `/${c.fieldRef.veldnaam || naamVar}`, lijst: false, veldpad, uuid: c.fieldRef.uuid, ...soort });
       continue;
     }
     if (plek.bron === "dossier" && plek.lijst && !c.expressie) {
@@ -303,7 +319,7 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
     if (plek.bron === "variabele" && plek.variabele !== naamVar) {
       diagnostics.push({ severity: "warning", code: "DMN-VELD", message: `Kolom "${c.label || naamVar}" heet anders dan de procesvariabele "${plek.variabele}"`, sourceId: c.id, path: null });
     }
-    invoer.push({ naam: naamVar, ...plek, veldpad, uuid: c.fieldRef.uuid });
+    invoer.push({ naam: naamVar, ...plek, veldpad, uuid: c.fieldRef.uuid, ...soort });
   }
 
   const [hoofd, ...vereist] = keten;
@@ -317,7 +333,7 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
   const traceregels = [
     { bronGE: el.id, regel: "Beslistabel → decisionTable", doelPad: `#${keuzes.identifier}`, actie: "aangemaakt" },
     ...vereist.map((s) => ({ bronGE: s.el.id, regel: "Vereiste beslissing → decision + requiredDecision", doelPad: `#${s.id}`, actie: "aangemaakt" })),
-    ...invoer.map((x) => ({ bronGE: x.veldpad, regel: x.bron === "variabele" ? "Envelopveld → procesvariabele" : "Modelveld → dossierwaarde (JSON-pointer)", doelPad: `#${keuzes.identifier}/input/${x.naam}`, actie: "aangemaakt", ...(x.uuid ? { bronUuid: x.uuid } : {}) })),
+    ...invoer.map((x) => ({ bronGE: x.veldpad, regel: x.bron === "register" ? "Registergegeven → procesvariabele (opgehaald in het proces)" : x.bron === "variabele" ? "Envelopveld → procesvariabele" : "Modelveld → dossierwaarde (JSON-pointer)", doelPad: `#${keuzes.identifier}/input/${x.naam}`, actie: "aangemaakt", ...(x.uuid ? { bronUuid: x.uuid } : {}) })),
   ];
   const artefact = {
     artefactIdentificatie: {
@@ -341,5 +357,6 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
     doelcomponent: keuzes.doelcomponent,
     afhankelijkheden: afhankelijkhedenVan(edienst, keuzes),
   };
-  return { artefact, diagnostics, invoer: invoer.map(({ veldpad, uuid, ...x }) => x) };
+  // De uuid van het veld gaat alleen mee bij een oordeel: daarmee zoekt het proces het formulier.
+  return { artefact, diagnostics, invoer: invoer.map(({ veldpad, uuid, ...x }) => (x.herkomst === "oordeel" && uuid ? { ...x, uuid } : x)) };
 }

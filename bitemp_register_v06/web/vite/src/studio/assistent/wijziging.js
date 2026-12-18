@@ -20,7 +20,7 @@ import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../dia
 import { vindDeel, linkIdVan, delenVan } from "../koppelDeel.js";
 import { metVeldUuid } from "../veldUuid.js";
 import { zoekVerwijzing } from "./eigenschapWaarde.js";
-import { controleerProces } from "./procesControle.js";
+import { controleerProces, controleerHerkomst } from "./procesControle.js";
 import { voorkomenId } from "../../diagramcore/model/voorkomens.js";
 
 const slug = (tekst) =>
@@ -886,14 +886,22 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   // Na alles, want de taak, de conditie en de tabel kunnen in hetzelfde plan zitten. Een verkeerde
   // conditie uit dit plan wordt niet gezet; wat er al stond blijft staan en wordt gemeld. ──
   const letOp = [];
+  const nieuw = (p) => { const uit = { ...huidig(p).elements, ...profielen[p]?.elements }; for (const id of wis[p] || []) delete uit[id]; return uit; };
+  const alleTalen = [...new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])];
+  const vanSoort = (soort) => alleTalen.filter((p) => taal.get(p)?.diagramTypeId === soort).map(nieuw);
+  // De herkomst van invoergegevens (DMN, 18-12): opgave, oordeel of register, en compleet.
+  for (const pid of Object.keys(profielen)) {
+    if (taal.get(pid)?.diagramTypeId === "dmn-drd") letOp.push(...controleerHerkomst({ oud: huidig(pid).elements || {}, elementen: nieuw(pid) }));
+  }
   for (const pid of Object.keys(profielen)) {
     if (taal.get(pid)?.diagramTypeId !== "bpmn-motor") continue;
-    const nieuw = (p) => { const uit = { ...huidig(p).elements, ...profielen[p]?.elements }; for (const id of wis[p] || []) delete uit[id]; return uit; };
     const r = controleerProces({
       oud: huidig(pid).elements || {},
       elementen: nieuw(pid),
       diagrammen: Object.values({ ...huidig(pid).diagrams, ...profielen[pid].diagrams }),
-      beslissingen: [...new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])].flatMap((p) => Object.values(nieuw(p)).filter((e) => e?.elementType === "decision")),
+      beslissingen: alleTalen.flatMap((p) => Object.values(nieuw(p)).filter((e) => e?.elementType === "decision")),
+      dmn: vanSoort("dmn-drd"),
+      formulieren: vanSoort("formulier"),
     });
     letOp.push(...r.letOp);
     nietUitgevoerd.push(...r.nietGezet.map((x) => x.melding));

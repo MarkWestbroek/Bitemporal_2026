@@ -49,6 +49,7 @@ const TAAK = {
         parameter: tekst("Parameter", "Het XML-element van één parameter."),
         dossier: sjabloon("Waarde uit het dossier", "Expressie voor een kolom die uit het dossier komt.", ["pointer"]),
         variabele: sjabloon("Waarde uit een procesvariabele", "Expressie voor een kolom die al een procesvariabele is.", ["variabele"]),
+        register: sjabloon("Feit uit een register", "Expressie voor een kolom die een taak in het proces uit een register ophaalt; ontbreekt de variabele, dan hoort de taak te stoppen.", ["variabele"]),
       },
     },
     extensies: {

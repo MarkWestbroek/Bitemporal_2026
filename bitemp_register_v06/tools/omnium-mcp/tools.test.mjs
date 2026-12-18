@@ -629,9 +629,46 @@ test("model_wijzigen: verwijzing naar een veld, keuzelijst, ja/nee en een id dat
   assert.match(await roep({ posities: [{ diagram: "bd", element: "duur", x: 300, y: 40 }] }), /verplaatst: Duur bepalen/);
 });
 
+test("model_wijzigen: herkomst van een invoergegeven en de ophaaltaak in het proces (18-12)", async () => {
+  const roep = async (api, plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+  // Zonder herkomst, en een registerfeit dat niet compleet is: gemeld, wel gezet.
+  const kaal = nepDienstApi();
+  const k = await roep(kaal, { elementen: [
+    { sleutel: "x", type: "inputData", naam: "ingezetene", diagram: "dd" },
+    { sleutel: "y", type: "inputData", naam: "Gemeente van inschrijving", diagram: "dd", eigenschappen: { herkomst: "register", register: "brp" } },
+  ] });
+  assert.match(k, /Let op:[\s\S]*Invoergegeven "ingezetene" heeft geen herkomst; kies opgave/);
+  assert.match(k, /Invoergegeven "Gemeente van inschrijving" komt uit een register, maar mist: gegeven [^\n]*zoeksleutel/);
+
+  // Compleet, met de pijl naar de beslissing; daarna het proces zonder en met ophaaltaak.
+  const metFeit = async () => {
+    const api = nepDienstApi();
+    const g = await roep(api, {
+      elementen: [{ sleutel: "y", type: "inputData", naam: "Gemeente van inschrijving", diagram: "dd", eigenschappen: { herkomst: "register", register: "brp", gegeven: "ge.soort", zoeksleutel: "ge.soort" } }],
+      connectoren: [{ type: "infoReq", bron: "y", doel: "dmnDrd05::duur" }],
+    });
+    assert.ok(!/Let op|NIET GEDAAN|Weggelaten/.test(g), g);
+    return api;
+  };
+  const proces = (metOphalen) => ({
+    elementen: [
+      ...(metOphalen ? [{ sleutel: "h", type: "taak", naam: "BRP bevragen", diagram: "bd", eigenschappen: { taakSoort: "service", actie: "registerOphalen", register: "brp" } }] : []),
+      { sleutel: "t", type: "taak", naam: "Beoordelen", diagram: "bd", eigenschappen: { taakSoort: "businessRule", beslissing: "Duur bepalen", resultaat: "besluit" } },
+    ],
+    connectoren: metOphalen ? [{ type: "sequence-flow", bron: "h", doel: "t" }] : [],
+  });
+  assert.match(await roep(await metFeit(), proces(false)), /Let op:[\s\S]*Beoordelen leest "Gemeente van inschrijving" \(gemeenteVanInschrijving\) uit register brp, maar geen taak in dit proces haalt het op/);
+  const goed = await roep(await metFeit(), proces(true));
+  assert.ok(!/uit register brp/.test(goed), goed);
+});
+
 test("modeltalen noemt wat er in een eigenschap mag", async () => {
   assert.match((await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text, /taakSoort \(user\|service\|send\|receive\|manual\|script\|businessRule\)/);
-  assert.match((await voerUit({}, "modeltalen", { taal: "dmnDrd05" })).content[0].text, /gegeven \(<element-id>\.<veldnaam>\)/);
+  const dmn = (await voerUit({}, "modeltalen", { taal: "dmnDrd05" })).content[0].text;
+  assert.match(dmn, /gegeven \(<element-id>\.<veldnaam>\)/);
+  assert.match(dmn, /herkomst \(opgave\|oordeel\|register\)/);
+  assert.match(dmn, /Aanwijzingen:[\s\S]*precies één herkomst/);
+  assert.match((await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text, /actie registerOphalen/);
 });
 
 test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt niet gezet, een onbekende beslissing gemeld (17-12)", async () => {

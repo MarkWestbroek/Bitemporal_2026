@@ -45,7 +45,7 @@
 
 export const BPMN_NAAR_GZAC = {
   id: "bpmn-naar-gzac",
-  versie: "0.8.1",
+  versie: "0.9.0",
   titel: "BPMN-profiel → uitvoerbare BPMN voor GZAC (Operaton, Camunda 7-dialect)",
   engine: "operaton",
   namespaces: { camunda: "http://camunda.org/schema/1.0/bpmn" },
@@ -80,6 +80,10 @@ export const BPMN_NAAR_GZAC = {
         // ontbrekende variabele ("no variable found"); getVariable geeft dan null
         // (FUNDAMENT 31-10: bsn staat niet altijd in het verzoek).
         variabele: "${execution.getVariable('{variabele}')}",
+        // 0.9.0 (18-12): een feit uit een register (dmn-drd/herkomst.js). Streng: bestaat de
+        // variabele niet (het register gaf geen antwoord), dan stopt de taak met een incident en
+        // pakt een medewerker het op. Geen null, want dan wordt "niet bereikbaar" een afwijzing.
+        register: "${{variabele}}",
       },
     },
     callActivity: {
