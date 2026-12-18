@@ -86,6 +86,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **Een klasse hangt in de boom niet meer onder het geheel van zijn compositie** (19-12, Mark; Klassediagram
+  3.1.1). Een deel kan bij meer dan één geheel horen, dus het zit er niet "in". Alleen een package of een map
+  bevat nog leden. De ruit en de lijn blijven; in het canonieke model verandert niets.
 - **Een lijn tussen een breed en een smal element liet zich niet meer rechtzetten** (19-12, Mark). Een rechte lijn
   die je te ver opzij sleepte kreeg een knik en kwam bij terugslepen niet mee; nu stopt hij bij de rand van het
   smalste element en blijft hij recht. Een andere lijnvorm kiezen (ook Ctrl+Shift+A en Ctrl+Shift+D) zet de lijn

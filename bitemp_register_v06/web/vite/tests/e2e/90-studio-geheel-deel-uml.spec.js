@@ -98,8 +98,8 @@ test("taakbalk: knoppen Aggregatie en Compositie naast Associatie; geen losse ty
   expect(typen.ids).not.toContain("compositie");
   expect(typen.ids).not.toContain("aggregatie");
   expect(typen.subtypes).toEqual(["aggregatie", "compositie"]);
-  // 3.1.0 (12-12, C++ als UML) houdt het geheel-deel van 3.0.0.
-  expect(typen.versie).toBe("3.1.0");
+  // 3.1.0 (12-12, C++ als UML) houdt het geheel-deel van 3.0.0; 3.1.1 (19-12) nest niet meer in de boom.
+  expect(typen.versie).toBe("3.1.1");
 });
 
 test("een associatieklasse als uiteinde: het vak verschijnt, ook leeg, en de compositie hecht eraan", async ({ page }) => {
