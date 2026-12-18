@@ -32,6 +32,7 @@
  *
  * Puur op de hashfunctie na, die wordt meegegeven.
  */
+import { zetMeldingen } from "./zetVariabelen.js";
 import { jcsHash } from "../../transformatie/jcs.js";
 import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
@@ -155,6 +156,15 @@ export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peil
       diagnostics.push({ severity: "error", code: "BPMN-BESLISSING", message: `Beslistabel "${ref}" is niet meegegeven; zonder haar kolommen krijgt de taak geen invoer`, sourceId: e.id, path: null });
     }
     if (!e.data?.resultaat) diagnostics.push({ severity: "warning", code: "BPMN-BESLISSING", message: `Taak "${e.naam}" zet de uitkomst van "${ref}" in geen variabele`, sourceId: e.id, path: null });
+  }
+
+  // Vaste procesvariabelen (18-12): een vorm die de schrijver niet leest valt stil weg; true, false
+  // of een getal zonder ${…} is tekst.
+  for (const e of elementen) {
+    if (!ids.has(e.id) || e.elementType !== "taak" || !e.data?.zetVariabelen) continue;
+    const m = zetMeldingen(e.data.zetVariabelen);
+    if (m.onleesbaar) diagnostics.push({ severity: "error", code: "BPMN-ZET", message: `Taak "${e.naam}": de procesvariabelen zijn niet te lezen en vallen weg; de vorm is naam=waarde, met komma's ertussen${m.voorstel ? `. Schrijf: ${m.voorstel}` : ` (niet te lezen: ${m.onleesbaar.slice(0, 120)})`}`, sourceId: e.id, path: null });
+    else if (m.kaal.length) diagnostics.push({ severity: "warning", code: "BPMN-ZET", message: `Taak "${e.naam}": ${m.kaal.map((x) => `${x.naam}=${x.waarde}`).join(", ")} zet tekst, geen ja/nee of getal. Schrijf: ${m.goed}`, sourceId: e.id, path: null });
   }
 
   // Condities op de uitkomst van een beslistabel: die is een rij met kolommen, geen losse waarde (17-12).

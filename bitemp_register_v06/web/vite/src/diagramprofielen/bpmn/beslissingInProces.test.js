@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { conditieFouten, uitkomstkolommen, zoekBeslissing } from "./beslissingInProces.js";
+import { zetMeldingen } from "./zetVariabelen.js";
 import { controleerProces } from "../../studio/assistent/procesControle.js";
 import { isVariabelenaam, variabelenaamUit, vrijeNaam } from "../../transformatie/feelNaam.js";
 
@@ -91,4 +92,35 @@ test("feelNaam: geldig blijft, anders camelCase; een botsing krijgt een nummer",
   assert.equal(variabelenaamUit("?!"), "invoer");
   assert.ok(!isVariabelenaam("a b") && !isVariabelenaam("null"));
   assert.equal(vrijeNaam("a", new Set(["a", "a2"])), "a3");
+});
+
+// ── Vaste procesvariabelen (18-12, derde proefrun): de vorm en het soort waarde ──
+test("zetVariabelen: JSON of naam: waarde is niet te lezen, met de goede schrijfwijze erbij", () => {
+  assert.deepEqual(zetMeldingen('{"a": false, "n": 60, "s": "x"}'), { onleesbaar: '{"a": false, "n": 60, "s": "x"}', voorstel: "a=${false}, n=${60}, s=x", kaal: [], goed: null });
+  assert.equal(zetMeldingen("a: false\nb: 60").voorstel, "a=${false}, b=${60}");
+  const r = zetMeldingen("rommel, a=x");
+  assert.equal(r.onleesbaar, "rommel");
+  assert.equal(r.voorstel, null);
+});
+
+test("zetVariabelen: true, false of een getal zonder ${…} is tekst; de rest is goed", () => {
+  const r = zetMeldingen("a=false, n=60, s=x");
+  assert.deepEqual(r.kaal.map((x) => x.naam), ["a", "n"]);
+  assert.equal(r.goed, "a=${false}, n=${60}, s=x");
+  for (const goed of ["", "beoordelingsbericht=gehandicaptenparkeerkaart-beoordelen-gevraagd", "uitkomst=toekennen, toelichting=a, b", "a=${false}, n=${60}", 'p=${documentDelegateService.findValueByJsonPointerOrDefault("/b", execution, null)}']) {
+    assert.deepEqual(zetMeldingen(goed), { onleesbaar: null, voorstel: null, kaal: [], goed: null }, goed);
+  }
+});
+
+test("plan: onleesbare zetVariabelen wordt niet gezet, tekst in plaats van ja/nee gemeld; wat er al stond blijft stil", () => {
+  const met = (zet, oud = {}) => controleerProces({ oud, elementen: { s: { id: "s", elementType: "taak", naam: "Controleren", data: { zetVariabelen: zet } } }, diagrammen: [{ id: "d", nodes: [{ elementId: "s" }] }], beslissingen: [] });
+  const json = met('{"a": false}');
+  assert.deepEqual(json.nietGezet.map((x) => [x.id, x.sleutel]), [["s", "zetVariabelen"]]);
+  assert.match(json.nietGezet[0].melding, /Controleren: zetVariabelen niet gezet: de vorm is naam=waarde.*Schrijf: a=\$\{false\}\./);
+  const tekst = met("a=false");
+  assert.deepEqual(tekst.nietGezet, []);
+  assert.match(tekst.letOp[0], /Controleren: a=false zet tekst.*Schrijf: a=\$\{false\}\./);
+  assert.deepEqual(met("a=${false}"), { letOp: [], nietGezet: [] });
+  const stond = { s: { id: "s", data: { zetVariabelen: '{"a": false}' } } };
+  assert.deepEqual(met('{"a": false}', stond), { letOp: [], nietGezet: [] });
 });

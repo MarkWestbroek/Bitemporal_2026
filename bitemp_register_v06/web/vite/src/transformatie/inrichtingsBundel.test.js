@@ -181,3 +181,21 @@ test("GPK: beslissing als element-id of naam geeft hetzelfde proces als de decis
   assert.deepEqual(fout.map((d) => d.severity), ["error"]);
   assert.match(fout[0].message, /noem de kolom \(ontvankelijk, reden\)/);
 });
+
+test("GPK: de export meldt procesvariabelen die niet te lezen zijn of tekst zetten in plaats van ja/nee (18-12)", async () => {
+  const zet = async (tekst) => {
+    const i = invoer();
+    const m = i.bpmnModellen["project:bpmnMotor05"];
+    const taak = Object.values((m.model || m).elements).find((e) => e.elementType === "taak" && e.data?.zetVariabelen);
+    if (tekst !== undefined) taak.data.zetVariabelen = tekst;
+    const b = (await maakInrichtingsBundel(i)).filter((x) => x.soort === "bpmn");
+    return b.flatMap((x) => x.diagnostics).filter((d) => d.code === "BPMN-ZET");
+  };
+  assert.deepEqual(await zet(), []);
+  const json = await zet('{"spoed": false, "termijn": 60}');
+  assert.deepEqual(json.map((d) => d.severity), ["error"]);
+  assert.match(json[0].message, /niet te lezen en vallen weg.*Schrijf: spoed=\$\{false\}, termijn=\$\{60\}/);
+  const tekst = await zet("spoed=false");
+  assert.deepEqual(tekst.map((d) => d.severity), ["warning"]);
+  assert.match(tekst[0].message, /spoed=false zet tekst.*Schrijf: spoed=\$\{false\}/);
+});
