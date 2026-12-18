@@ -24,6 +24,7 @@
  * Puur: geen DOM nodig, de uitvoer is tekst.
  */
 import { celNaarFeel } from "./celOmzetting.js";
+import { leesWaarde } from "../simulatie/beslistabel.js";
 
 const NS = {
   dmn: "https://www.omg.org/spec/DMN/20191111/MODEL/",
@@ -72,16 +73,24 @@ const attrs = (obj) =>
  * @param {{id: string, naam?: string, tabel: any, vereistIds?: string[]}} invoer.beslissing - decision-id (= artefact-identifier), naam en beslistabel
  * @param {{id: string, naam?: string, tabel: any, vereistIds?: string[]}[]} [invoer.vereist] - de vereiste beslissingen (keten)
  * @param {string} [invoer.namespace]
+ * @param {{namespaces?: Record<string, string>, beslissing?: Record<string, string>}} [invoer.engine] - wat een
+ *   engine extra wil: attributen op elke beslissing (ook de vereiste) met hun namespaces. Zonder: kale DMN.
  * @returns {{xml: string, diagnostics: any[]}}
  */
-export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.io/schema/dmn" }) {
+export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.io/schema/dmn", engine = null }) {
   const diagnostics = [];
   const r = [];
-  for (const b of [beslissing, ...vereist]) r.push(...schrijfBeslissing(b, diagnostics));
+  const extra = engine?.beslissing || {};
+  const ns = {};
+  for (const p of [...new Set(Object.keys(extra).filter((k) => k.includes(":")).map((k) => k.split(":")[0]))].sort()) {
+    if (!engine?.namespaces?.[p]) throw new Error(`De engine gebruikt prefix "${p}" zonder namespace.`);
+    ns[`xmlns:${p}`] = engine.namespaces[p];
+  }
+  for (const b of [beslissing, ...vereist]) r.push(...schrijfBeslissing(b, diagnostics, extra));
   const id = beslissing.id;
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<dmn:definitions${attrs({ "xmlns:dmn": NS.dmn, id: `Definitions_${id}`, name: beslissing.naam || id, namespace })}>`,
+    `<dmn:definitions${attrs({ "xmlns:dmn": NS.dmn, ...ns, id: `Definitions_${id}`, name: beslissing.naam || id, namespace })}>`,
     ...r,
     `</dmn:definitions>`,
     "",
@@ -90,10 +99,10 @@ export function schrijfDmn({ beslissing, vereist = [], namespace = "http://bpmn.
 }
 
 /** Eén `dmn:decision` met haar vereisten en tabel, als regels. */
-function schrijfBeslissing(beslissing, diagnostics) {
+function schrijfBeslissing(beslissing, diagnostics, extra = {}) {
   const id = beslissing.id;
   const r = [];
-  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || beslissing.tabel?.naam || id })}>`);
+  r.push(`  <dmn:decision${attrs({ id, name: beslissing.naam || beslissing.tabel?.naam || id, ...extra })}>`);
   for (const v of beslissing.vereistIds || []) {
     r.push(`    <dmn:informationRequirement${attrs({ id: `${id}-vereist-${v}` })}>`);
     r.push(`      <dmn:requiredDecision${attrs({ href: `#${v}` })} />`);
@@ -102,6 +111,22 @@ function schrijfBeslissing(beslissing, diagnostics) {
   r.push(...schrijfBeslistabel(beslissing, diagnostics));
   r.push(`  </dmn:decision>`);
   return r;
+}
+
+/**
+ * Een uitkomstcel voor de engine (18-12). Een waarde ("tekst", 12, true) gaat ongewijzigd door. Een
+ * expressie is CEL in het model en wordt FEEL, net als de invoerexpressie: `bedrag * 0.5`,
+ * `leeftijd(geboortedatum, peildatum)`. Kan dat niet, dan is het een fout en blijft de tekst staan;
+ * is het geen CEL, dan gaat ze door als FEEL, met een melding.
+ */
+function uitkomstNaarFeel(t, regel, kolom, diagnostics) {
+  if (!t || leesWaarde(t)) return t;
+  const om = celNaarFeel(t);
+  if (om.tekst) return om.tekst;
+  const wie = `Regel "${regel.id}", uitkomst "${kolom.naam || kolom.id}"`;
+  if (om.geenCel) diagnostics.push({ severity: "warning", code: "DMN-SCHRIJVER", message: `${wie}: de expressie is geen CEL en gaat ongewijzigd door als FEEL`, sourceId: regel.id, path: null });
+  else diagnostics.push({ severity: "error", code: "DMN-EXPRESSIE", message: `${wie}: ${om.fout}`, sourceId: regel.id, path: null });
+  return t;
 }
 
 /**
@@ -154,7 +179,7 @@ export function schrijfBeslistabel(beslissing, diagnostics) {
     for (const c of outputs) {
       const t = String(regel.outputEntries?.[c.id] ?? "").trim();
       if (!t) meld(`Regel "${regel.id}": geen uitkomst voor "${c.naam}"`, regel.id);
-      r.push(`        <dmn:outputEntry${attrs({ id: `${regel.id}-${c.id}` })}><dmn:text>${esc(t)}</dmn:text></dmn:outputEntry>`);
+      r.push(`        <dmn:outputEntry${attrs({ id: `${regel.id}-${c.id}` })}><dmn:text>${esc(uitkomstNaarFeel(t, regel, c, diagnostics))}</dmn:text></dmn:outputEntry>`);
     }
     r.push(`      </dmn:rule>`);
   }

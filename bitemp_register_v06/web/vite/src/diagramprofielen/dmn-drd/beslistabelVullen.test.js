@@ -177,3 +177,27 @@ test("het type van een veld buiten het canonieke model komt op de kolom, en blij
   const weer = vulBeslistabel({ elements: elementen(r.tabel), beslissingId: "d1", opdracht: { erbij: true, regels: [] } });
   assert.equal(weer.tabel.inputs.find((k) => k.naam === "leeftijd").type, "integer");
 });
+
+test("uitvoercel: wat de export niet kan omzetten is een fout met de reden; rekenen en datums met peildatum kunnen", () => {
+  const bekend = new Set(["leeftijd", "inkomen", "geboortedatum", "peildatum", "ontvangen"]);
+  const getal = { type: "number" };
+  // De verzonnen functie uit de proefruns: niet meer als voorstel aanvaard.
+  assert.match(normaliseerUitvoerCel("ouderdom(geboortedatum)", getal, bekend).fout, /kan de export niet omzetten: de functie ouderdom\(…\) bestaat niet \(wel: string, size, int, leeftijd/);
+  assert.match(normaliseerUitvoerCel("leeftijd(geboortedatum)", getal, bekend).fout, /zonder peildatum/);
+  assert.match(normaliseerUitvoerCel("inkomen.filter(x, x > 1).size()", getal, bekend).fout ?? "", /^$/);
+  for (const goed of ["inkomen * 0.1", "inkomen - 100", "inkomen / 12", "(inkomen - 100) * 0.5", "leeftijd(geboortedatum, peildatum)", "dagenTussen(ontvangen, peildatum)"]) {
+    const uit = normaliseerUitvoerCel(goed, getal, bekend);
+    assert.equal(uit.fout, undefined, goed);
+    assert.equal(uit.cel, goed);
+  }
+  // In een hele opdracht: de regel met de verzonnen functie komt niet in de tabel.
+  const a = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: { uitvoer: [{ naam: "korting", type: "number" }], regels: [{ invoer: {}, uitvoer: { korting: "ouderdom(leeftijd)" } }] } });
+  assert.ok(a.fouten.some((f) => /bestaat niet/.test(f)), a.fouten.join(" | "));
+});
+
+test("rekenen in een uitkomst: de simulatie rekent het uit", () => {
+  const a = vulBeslistabel({ elements: elementen(), beslissingId: "d1", opdracht: { hitPolicy: "first", uitvoer: [{ naam: "tarief", type: "number" }], regels: [{ invoer: { leeftijd: "< 18" }, uitvoer: { tarief: "leeftijd * 2 - 1" } }, { invoer: {}, uitvoer: { tarief: "100 / 4" } }] } });
+  assert.deepEqual(a.fouten, []);
+  assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 10, rol: "x" } }).uitkomst.tarief, 19);
+  assert.equal(rekenTabelUit(a.tabel, { object: { leeftijd: 40, rol: "x" } }).uitkomst.tarief, 25);
+});

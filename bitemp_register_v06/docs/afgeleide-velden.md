@@ -174,13 +174,22 @@ CEL (Common Expression Language) is een niet-Turing-complete expressietaal, ontw
 
 | Operator                    | Betekenis               | Voorbeeld                              |
 |-----------------------------|-------------------------|----------------------------------------|
-| `+`, `-`, `*`, `/`, `%`    | Rekenkundig             | `prijs * aantal`                       |
-| `+`                         | String concatenatie     | `voornaam + " " + achternaam`          |
+| `-`, `*`, `/`, `-x`         | Rekenen (sinds 18-12-2026) | `prijs * aantal - korting`          |
+| `+`                         | Tekst samenvoegen, **ook bij twee getallen** (`1 + 2` is `"12"`) | `voornaam + " " + achternaam` |
 | `==`, `!=`                  | Gelijkheid              | `status == "actief"`                   |
 | `<`, `<=`, `>`, `>=`       | Vergelijking            | `leeftijd >= 18`                       |
 | `&&`, `\|\|`, `!`          | Logisch                 | `actief && !geblokkeerd`               |
 | `? :`                       | Ternary / conditioneel  | `x > 0 ? x : -x`                      |
 | `in`                        | Bevat (list/map)        | `"NL" in landcodes`                    |
+
+**Rekenen (18-12-2026).** `-`, `*`, `/` en de unaire min werken alleen met getallen. Is een van beide
+geen getal (tekst, leeg, ja/nee), of deel je door nul, dan is de uitkomst `null`. `*` en `/` gaan voor `+`
+en `-`; haakjes mogen. Delen geeft een breuk (`10 / 4` is `2.5`). Een uitkomst wordt op 15 cijfers gebracht,
+zodat `99.5 * 0.1 - 5` gewoon `4.95` is. Een min vlak voor een cijfer hoort bij het getal, behalve na een
+waarde: `a -1` is een aftrekking. `%` bestaat niet. Let op: `+` telt niet op maar plakt tekst aan elkaar,
+ook bij twee getallen; dat is bestaand gedrag (vastgelegd in `testdata/cel-pariteit.json`) en is niet
+veranderd. De frontend (`shared/celEvaluator.js`) en de backend (`celexpr`) rekenen gelijk; dezelfde
+pariteitsgevallen toetsen beide.
 
 ### Null-handling
 
@@ -213,6 +222,15 @@ Naam.voorletters + (Naam.tussenvoegsel != null ? " " + Naam.tussenvoegsel : "") 
 |--------------------------------------|-----------------------------------------------|----------------------------------------|
 | `leeftijd(geb)`                      | Leeftijd in hele jaren op vandaag             | `leeftijd(Persoonsgegevens.geboortedatum)` |
 | `leeftijd(geb, peildatum)`           | Leeftijd op een expliciete peildatum          | `leeftijd(geb, "2026-07-09")`          |
+| `dagenTussen(van, tot)`              | Hele dagen van `van` tot `tot` (sinds 18-12-2026) | `dagenTussen(ontvangen, peildatum)` |
+
+`dagenTussen` is positief als `tot` later is, 0 op dezelfde dag en negatief als `tot` eerder is. Beide
+datums zijn verplicht en moeten volledig zijn en bestaan (`JJJJ-MM-DD`; een tijd erachter telt niet mee);
+anders is de uitkomst `null`. Er is geen "vandaag".
+
+**In een beslistabel of proces is de peildatum verplicht** (besluit Mark 18-12-2026): `leeftijd(geb)` zonder
+peildatum gaat niet naar de engine en het gereedschap keurt het af. Een beslissing die van "vandaag"
+afhangt is niet te herhalen. In een afgeleid veld bestaat de vorm zonder peildatum nog wel.
 
 Zie [Leeftijdsberekening — `leeftijd()`](#leeftijdsberekening--leeftijd-juli-2026) voor
 DatumIncompleet-gedrag en peildatum-semantiek.

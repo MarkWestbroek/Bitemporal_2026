@@ -14,6 +14,12 @@ import { maakObjecttypeArtefact } from "../canoniek-uml/objecttypeArtefact.js";
 const CG = new URL("../canoniek-uml/fixtures/cg-test/", import.meta.url);
 const lees = (naam) => JSON.parse(fs.readFileSync(new URL(naam, CG), "utf8"));
 const sha256Hex = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
+
+/**
+ * De GPK-fixture noemt (nog) geen bewaartermijn; dat meldt de export bij elk proces en elke beslissing.
+ * De tests hieronder gaan over de andere meldingen; die over de termijn staan apart.
+ */
+const zonderTermijn = (ds) => ds.filter((d) => !/-BEWAARTERMIJN$/.test(d.code));
 const datatypen = JSON.parse(fs.readFileSync(new URL("../../../../../testdata/gegevenstypen.json", import.meta.url), "utf8")).datatypes;
 
 const objecttype = async () =>
@@ -51,7 +57,7 @@ test("aanvraag-ontvankelijk: DMN 1.3, FIRST, vijf regels, invoer per kolom", asy
     sha256Hex,
   });
   // Sinds Mark het rijbewijsnummer toevoegde (31-10) staat elk veld in het objecttype.
-  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(zonderTermijn(diagnostics), []);
 
   const xml = artefact.artefactInhoud.payload;
   assert.equal(artefact.artefactInhoud.payloadHash, sha256Hex(xml));
@@ -123,7 +129,7 @@ test("kolom gebonden via de uuid volgt een hernoeming; export op het naampad van
   kolom.fieldRef.uuid = veld.uuid; // opgeslagen met de oude naam
 
   const { artefact, diagnostics, invoer } = await maakDmnArtefact({ modelBestand: dmn, edienst, identifier: "aanvraag-ontvankelijk", objecttype: objecttypeNu, v3Model: v3, sha256Hex });
-  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(zonderTermijn(diagnostics), []);
   assert.deepEqual(invoer.find((x) => x.naam === "soort"), { naam: "soort", bron: "dossier", pointer: "/kaartsoort", lijst: false });
   const trace = artefact.traceregels.find((t) => t.doelPad === "#aanvraag-ontvankelijk/input/soort");
   assert.equal(trace.bronGE, "Gehandicaptenparkeerkaartaanvraag.GpkAanvraagKaart.kaartsoort");
@@ -229,4 +235,54 @@ test("schrijver: een kolom zonder type krijgt geen typeRef; met type wel", () =>
   assert.match(xml, /<dmn:inputExpression id="b-expressie" typeRef="number">/);
   assert.match(xml, /<dmn:output id="o" label="ok" name="ok" \/>/);
   assert.match(xml, /<dmn:output id="p" label="reden" name="reden" typeRef="string" \/>/);
+});
+
+test("bewaartermijn: op de beslissing en op elke vereiste beslissing; zonder waarde niets, met een melding", async () => {
+  const maak = (edienstExtra = {}, artefactExtra = {}) =>
+    maakDmnArtefact({
+      modelBestand: ketenModel(),
+      edienst: { edienst: { naam: "proef", versienummer: "1.0.0", ...edienstExtra }, artefacten: [{ soort: "dmn", identifier: "bepaal-tarief", formaat: "dmn-xml", bron: { beslissing: "Top" }, ...artefactExtra }] },
+      identifier: "bepaal-tarief",
+      objecttype: { traceregels: [{ bronGE: "envelop:naam", doelPad: "x" }, { bronGE: "envelop:inkomen", doelPad: "x" }] },
+      sha256Hex,
+    });
+  const termijnen = (xml) => [...new DOMParser().parseFromString(xml, "text/xml").getElementsByTagName("dmn:decision")].map((b) => b.getAttribute("camunda:historyTimeToLive"));
+
+  // Zonder waarde: de XML is die van voorheen, en er is een waarschuwing. Geen standaard.
+  const zonder = await maak();
+  assert.doesNotMatch(zonder.artefact.artefactInhoud.payload, /camunda|historyTimeToLive/);
+  assert.deepEqual(zonder.diagnostics.filter((d) => d.code === "DMN-BEWAARTERMIJN").map((d) => d.severity), ["warning"]);
+
+  // Met een waarde in de e-dienst: op beide beslissingen, met de namespace van de engine voor DMN.
+  const met = await maak({ bewaartermijn: "P5Y" });
+  assert.deepEqual(termijnen(met.artefact.artefactInhoud.payload), ["P5Y", "P5Y"]);
+  assert.match(met.artefact.artefactInhoud.payload, /xmlns:camunda="http:\/\/camunda\.org\/schema\/1\.0\/dmn"/);
+  assert.deepEqual(met.diagnostics.filter((d) => d.code === "DMN-BEWAARTERMIJN"), []);
+  // Op de termijn na is het bestand gelijk.
+  assert.equal(met.artefact.artefactInhoud.payload.replace(/ camunda:historyTimeToLive="P5Y"/g, "").replace(/ xmlns:camunda="[^"]+"/, ""), zonder.artefact.artefactInhoud.payload);
+
+  // Het artefact wijkt af; een onleesbare waarde is een fout en wordt niet geschreven.
+  assert.deepEqual(termijnen((await maak({ bewaartermijn: "P5Y" }, { bewaartermijn: "30" })).artefact.artefactInhoud.payload), ["30", "30"]);
+  const fout = await maak({ bewaartermijn: "vijf jaar" });
+  assert.doesNotMatch(fout.artefact.artefactInhoud.payload, /historyTimeToLive/);
+  assert.deepEqual(fout.diagnostics.filter((d) => d.code === "DMN-BEWAARTERMIJN").map((d) => d.severity), ["error"]);
+});
+
+test("schrijver: een uitkomst met een expressie gaat als FEEL naar de engine; een waarde blijft zoals ze is", () => {
+  const tabel = (uit) => ({ hitPolicy: "FIRST", inputs: [{ id: "i1", naam: "inkomen", type: "number" }], outputs: [{ id: "o1", naam: "bedrag", type: "number" }], rules: [{ id: "r1", inputEntries: { i1: "" }, outputEntries: { o1: uit } }] });
+  const schrijf = (uit) => {
+    const { xml, diagnostics } = schrijfDmn({ beslissing: { id: "b", naam: "B", tabel: tabel(uit) } });
+    return { tekst: new DOMParser().parseFromString(xml, "text/xml").getElementsByTagName("dmn:outputEntry")[0].getElementsByTagName("dmn:text")[0].textContent, diagnostics };
+  };
+  assert.equal(schrijf('"vol"').tekst, '"vol"');
+  assert.equal(schrijf("12.5").tekst, "12.5");
+  assert.equal(schrijf("inkomen * 0.1 - 5").tekst, "inkomen * 0.1 - 5");
+  assert.equal(schrijf("inkomen == 0 ? 0 : 100 / inkomen").tekst, "if inkomen = 0 then 0 else 100 / inkomen");
+  assert.equal(schrijf("leeftijd(geboortedatum, peildatum)").tekst, "years and months duration(date(geboortedatum), date(peildatum)).years");
+  assert.equal(schrijf("dagenTussen(ontvangen, peildatum)").tekst, "(date(peildatum) - date(ontvangen)).days");
+  assert.deepEqual(schrijf("inkomen * 2").diagnostics, []);
+  // Niet om te zetten: een fout, de tekst blijft staan.
+  const fout = schrijf("ouderdom(geboortedatum)");
+  assert.equal(fout.tekst, "ouderdom(geboortedatum)");
+  assert.deepEqual(fout.diagnostics.map((d) => [d.severity, d.code]), [["error", "DMN-EXPRESSIE"]]);
 });

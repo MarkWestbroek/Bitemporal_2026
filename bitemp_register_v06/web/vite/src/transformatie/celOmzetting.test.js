@@ -116,3 +116,40 @@ test("juelNaarCel: ${…} eraf, woordoperatoren naar tekens, strings ongemoeid",
   assert.match(juelNaarCel("${empty bijlagen}").fout, /empty/);
   assert.ok(juelNaarCel("${a ==}").fout);
 });
+
+test("rekenen: aftrekken, vermenigvuldigen en delen gaan gelijk naar JUEL en FEEL, met de goede haakjes", () => {
+  const beide = (cel, juel, feel = juel) => {
+    assert.equal(celNaarJuel(cel).tekst, `\${${juel}}`, `JUEL: ${cel}`);
+    assert.equal(celNaarFeel(cel).tekst, feel, `FEEL: ${cel}`);
+  };
+  beide("a - b", "a - b");
+  beide("a - b - c", "a - b - c");
+  beide("a - (b - c)", "a - (b - c)");
+  beide("a * b / c", "a * b / c");
+  beide("a / (b * c)", "a / (b * c)");
+  beide("(a - b) * c", "(a - b) * c");
+  beide("a - b * c", "a - b * c");
+  beide("-a * 2", "-a * 2");
+  beide("-(a - b)", "-(a - b)");
+  beide("a * -2", "a * -2");
+  beide("inkomen - aftrek >= 1000", "inkomen - aftrek >= 1000");
+  beide("o.bedrag * 0.5", "o.bedrag * 0.5");
+  assert.equal(celNaarFeel("bedrag * aantal == 100").tekst, "bedrag * aantal = 100");
+});
+
+test("datums: leeftijd en dagenTussen naar FEEL, de peildatum is verplicht; JUEL kan het niet", () => {
+  assert.equal(celNaarFeel("leeftijd(geboortedatum, peildatum) >= 18").tekst, "years and months duration(date(geboortedatum), date(peildatum)).years >= 18");
+  assert.equal(celNaarFeel("leeftijd(a.geboortedatum, '2026-01-01')").tekst, 'years and months duration(date(a.geboortedatum), date("2026-01-01")).years');
+  assert.equal(celNaarFeel("dagenTussen(ontvangen, peildatum) <= 42").tekst, "(date(peildatum) - date(ontvangen)).days <= 42");
+  assert.match(celNaarFeel("leeftijd(geboortedatum) >= 18").fout, /zonder peildatum/);
+  assert.match(celNaarFeel("dagenTussen(a)").fout, /twee datums/);
+  assert.match(celNaarJuel("leeftijd(g, p) >= 18").fout, /reken met datums in een beslistabel/);
+  assert.match(celNaarJuel("dagenTussen(a, b) > 3").fout, /reken met datums in een beslistabel/);
+});
+
+test("een functie die niet bestaat is een fout, met wat er wel is", () => {
+  for (const om of [celNaarFeel("ouderdom(geboortedatum) > 17"), celNaarJuel("ouderdom(geboortedatum) > 17"), celNaarFeel("vandaag()")]) {
+    assert.equal(om.tekst, null);
+    assert.match(om.fout, /bestaat niet \(wel: string, size, int, leeftijd\(geboortedatum, peildatum\), dagenTussen\(van, tot\)\)/);
+  }
+});

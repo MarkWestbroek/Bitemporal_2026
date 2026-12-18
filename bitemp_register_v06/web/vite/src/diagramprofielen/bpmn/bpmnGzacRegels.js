@@ -45,11 +45,17 @@
 
 export const BPMN_NAAR_GZAC = {
   id: "bpmn-naar-gzac",
-  versie: "0.9.0",
+  versie: "0.10.0",
   titel: "BPMN-profiel → uitvoerbare BPMN voor GZAC (Operaton, Camunda 7-dialect)",
   engine: "operaton",
   namespaces: { camunda: "http://camunda.org/schema/1.0/bpmn" },
   proces: { isExecutable: "true" },
+  /**
+   * 0.10.0 (18-12): het attribuut voor de bewaartermijn van de geschiedenis, op elk proces. De
+   * waarde komt uit het e-dienstmodel (transformatie/bewaartermijn.js); zonder waarde staat het
+   * attribuut er niet. Er is geen standaard.
+   */
+  bewaartermijn: "camunda:historyTimeToLive",
   /** Het attribuut voor een wachtpunt ná de taak: elke servicetaak krijgt er een, bij multi-instance per instantie. */
   asyncAfter: "camunda:asyncAfter",
   /** Multi-instance: verzameling en elementvariabele (data.lusVerzameling / data.lusElement). */

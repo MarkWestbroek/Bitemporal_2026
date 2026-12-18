@@ -12,6 +12,26 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   *Schakeling* de keuze *Module*: kies een `.wasm`-bestand, zie wat de module over zichzelf zegt, laat haar klinken op
   ruis of een toon en zet haar controls. De browser onthoudt het bestand. Nog los van het paneel, en zonder toonhoogte
   en gate.
+- **Rekenen in een expressie** (18-12, akkoord Mark): aftrekken, vermenigvuldigen en delen (`a - b`, `a * b`,
+  `a / b`, `-a`, haakjes), in afgeleide velden, beslistabellen, condities en de simulatie. Alleen met getallen;
+  anders is de uitkomst leeg. De export zet het om naar de engine. `+` blijft tekst samenvoegen.
+  **De backend rekent hetzelfde (pakket `celexpr`): dit vraagt een api-release samen met de Studio.**
+- **Rekenen met datums, met een verplichte peildatum** (18-12, besluit Mark): `leeftijd(geboortedatum, peildatum)`
+  en de nieuwe `dagenTussen(van, tot)` werken in een beslistabel en gaan als FEEL naar de engine. Zonder
+  peildatum keurt het gereedschap de expressie af; "vandaag" bestaat niet. In een conditie op een flow kan het
+  niet: reken in een beslistabel en gebruik de uitkomst. Op een lokale Operaton 2.1.0 geeft de engine dezelfde
+  uitkomsten als de simulatie.
+- **Het gereedschap keurt een expressie af die de export niet kan omzetten** (18-12), met de reden erbij: een
+  functie die niet bestaat, of `leeftijd` zonder peildatum. In een beslistabel is de cel dan een fout, in een
+  proces wordt de conditie niet gezet. Een uitkomstcel met een expressie gaat nu ook echt als FEEL naar de engine.
+- **Melding bij een gebruikerstaak zonder formulier en bij een timer** (18-12): de assistent en de MCP zeggen
+  "Let op", ze weigeren niet. Een timer kan in het model nog geen duur dragen; dat zegt de melding.
+- **Bewaartermijn voor processen en beslissingen** (18-12, besluit Mark: zonder standaard). Zet in het
+  e-dienstmodel `bewaartermijn` bij de e-dienst (bv. `P5Y` of `30` voor dagen); een proces of beslissing kan er met
+  een eigen `bewaartermijn` van afwijken. De export zet de termijn op elk proces en elke beslissing, ook op de
+  vereiste beslissingen in hetzelfde bestand. Staat er geen termijn, dan verandert de export niet en krijg je een
+  waarschuwing: een kale Operaton weigert zo'n bestand, en GZAC bewaart de geschiedenis dan onbeperkt. Er is geen
+  standaardtermijn. De regelset bpmn-naar-gzac is nu 0.10.0, dmn-beslistabel 0.2.0.
 - **Een paneel maken uit een schema** (18-12, akkoord Mark). In de simulatie staat bij een schema zonder paneel de knop
   *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
   gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in

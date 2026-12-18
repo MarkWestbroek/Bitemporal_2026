@@ -2262,8 +2262,51 @@ zaak, voor wat het oppakken niet afving.
     MCP het veld kan vinden (`bronnenVan`, `typeVan`); de export laat een opgeslagen type staan.
   - **Niet getest, want een kale engine kan het niet:** het dossier lezen (`documentDelegateService`), de
     dossierstatus, plugin-acties en de proceskoppeling. Dus ook niet: opgave en oordeel uit het dossier.
-  - **Open:** Operaton 2.1.0 weigert een proces of beslissing zonder `historyTimeToLive`; de export zet die
-    niet (GZAC zet de controle uit). Voor de proef is hij met de hand toegevoegd.
+  - **Opgelost (18-12, bewaartermijn):** Operaton 2.1.0 weigert een proces of beslissing zonder
+    `historyTimeToLive`; voor de proef is hij met de hand toegevoegd. De export zet hem nu als het
+    e-dienstmodel een bewaartermijn noemt, zie hieronder.
+- **Rekenen en datums in een beslistabel (18-12, akkoord Mark; `transformatie/celOmzetting.js`).** De
+  expressietaal van het model kent nu `-`, `*`, `/` en de unaire min, en naast `leeftijd` de functie
+  `dagenTussen(van, tot)` (docs/afgeleide-velden.md). Naar de engine:
+  - rekenen gaat met dezelfde tekens naar FEEL (beslistabel) en JUEL (conditie);
+  - `leeftijd(geboortedatum, peildatum)` wordt in FEEL
+    `years and months duration(date(geboortedatum), date(peildatum)).years`;
+  - `dagenTussen(van, tot)` wordt `(date(tot) - date(van)).days`;
+  - **de peildatum is verplicht**: `leeftijd(x)` zonder peildatum is een fout, er is geen "vandaag";
+  - JUEL kan niet met datums rekenen: zo'n conditie is een fout met de raad het in een beslistabel te doen;
+  - een functie die niet bestaat is een fout die noemt welke er wel zijn.
+
+  **Een uitkomstcel met een expressie gaat nu als FEEL naar de engine** (`uitkomstNaarFeel` in
+  `dmnXmlSchrijver.js`), net als de invoerexpressie. Een waarde (`"tekst"`, `12`, `true`) gaat ongewijzigd
+  door; daardoor blijft de GPK gelijk. Voorheen ging de tekst van de cel zo door.
+  **Het gereedschap keurt af wat de export niet kan omzetten:** een uitvoercel in `beslistabel_vullen` is
+  dan een fout, een conditie in een plan wordt niet gezet (NIET GEDAAN), beide met de reden.
+  **Proef op Operaton 2.1.0 (18-12, lokale container):** een tabel met `leeftijd`, `dagenTussen`,
+  `inkomen * 0.1 - 5`, `(inkomen - 100) / 4`, `-inkomen` en `leeftijd(…) >= 18` als uitkomst, met drie
+  gevallen (de dag voor de verjaardag, de verjaardag, een schrikkeldag). De engine en de simulatie geven
+  dezelfde uitkomsten. Eén verschil gevonden en opgelost: de engine rekent decimaal (`4.95`), de simulatie
+  gaf `4.950000000000001`; uitkomsten gaan nu op 15 cijfers. Niet geprobeerd: een halve datum
+  (`1990-00-00`); die geeft in de simulatie de BRP-middenwaarde en in FEEL naar verwachting `null`.
+  **Niet veranderd:** `+` plakt in het model tekst aan elkaar, ook bij twee getallen, terwijl FEEL en JUEL
+  dan optellen. Dat verschil bestond al; de simulatie van toestandsmachines leunt op het huidige gedrag.
+  **Nog niet:** een timer heeft in het BPMN-profiel geen duur of tijdstip; de export schrijft een lege timer.
+  De plancontrole meldt dat ("Let op"), net als een gebruikerstaak zonder formulier.
+- **Bewaartermijn van de geschiedenis (18-12, besluit Mark: "zonder standaard";
+  `transformatie/bewaartermijn.js`).** Hoe lang de engine de geschiedenis van een afgerond proces of een
+  genomen beslissing bewaart, staat in het e-dienstmodel:
+  - `edienst.bewaartermijn` geldt voor alle processen en beslissingen van de e-dienst;
+  - `bewaartermijn` op een bpmn- of dmn-artefact wijkt voor dat ene artefact af.
+
+  De waarde is een periode in hele jaren, maanden, weken of dagen (`P5Y`, `P30D`, `P1Y6M`) of een heel aantal
+  dagen (`30`). De export schrijft haar als `camunda:historyTimeToLive` op het proces (attribuut uit de
+  regelset bpmn-naar-gzac 0.10.0, `bewaartermijn`) en op elke beslissing in het DMN-bestand, ook de vereiste
+  beslissingen uit de keten (dmn-beslistabel 0.2.0; in DMN heeft de prefix `camunda` een eigen namespace).
+  **Er is geen standaard in de code.** Zonder waarde schrijft de export niets, blijft de XML zoals ze was, en
+  krijgt elk proces en elke beslissing de waarschuwing `BPMN-BEWAARTERMIJN` of `DMN-BEWAARTERMIJN`. Een
+  onleesbare waarde is een fout en wordt niet geschreven. De GPK noemt nog geen termijn: haar payloads en
+  hashes zijn ongewijzigd, alleen de regelsetversie in de herkomst is nieuw.
+  Let op: de engine ruimt alleen op als het opruimen daar aanstaat (history cleanup); dat is een instelling
+  van de omgeving. GZAC eist geen termijn en bewaart zonder termijn onbeperkt, met de procesvariabelen erin.
 - **Variabelenamen (17-12, `transformatie/feelNaam.js`):** een invoerkolom uit het DRD heet naar het
   invoergegeven, bv. "Kaarthouder soort". In de export wordt dat `kaarthouderSoort`, gelijk in de invoerexpressie
   van de tabel en in de input-parameter op de taak; het label houdt de naam. Een naam die al geldig is verandert
