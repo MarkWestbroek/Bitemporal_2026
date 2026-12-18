@@ -124,3 +124,9 @@ test("plan: onleesbare zetVariabelen wordt niet gezet, tekst in plaats van ja/ne
   const stond = { s: { id: "s", data: { zetVariabelen: '{"a": false}' } } };
   assert.deepEqual(met('{"a": false}', stond), { letOp: [], nietGezet: [] });
 });
+
+test("zetVariabelen: een code met een voorloopnul is geen getal (proef op Operaton, 18-12)", () => {
+  assert.deepEqual(zetMeldingen("gemeente=0518").kaal, []);
+  assert.deepEqual(zetMeldingen("n=0, m=10, k=0.5").kaal.map((x) => x.naam), ["n", "m", "k"]);
+  assert.equal(zetMeldingen('{"gemeente": "0518", "n": 5}').voorstel, "gemeente=0518, n=${5}");
+});

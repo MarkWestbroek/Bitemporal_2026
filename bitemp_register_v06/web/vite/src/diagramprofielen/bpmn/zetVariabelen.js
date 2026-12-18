@@ -17,7 +17,8 @@
 import { zetLijst } from "../../transformatie/bpmnXmlSchrijver.js";
 
 const NAAM_IS = /^[A-Za-z_]\w*\s*=/;
-const KAAL = /^(true|false|-?\d+(\.\d+)?)$/;
+// Een waarde met een voorloopnul (0518, een gemeentecode) is een code en geen getal.
+const KAAL = /^(true|false|-?(0|[1-9]\d*)(\.\d+)?)$/;
 
 /** Een waarde zoals ze in `naam=waarde` hoort: ja/nee en getallen als expressie, de rest als tekst. */
 const alsWaarde = (w) => (typeof w === "boolean" || typeof w === "number" ? `\${${w}}` : KAAL.test(String(w).trim()) ? `\${${String(w).trim()}}` : String(w ?? ""));

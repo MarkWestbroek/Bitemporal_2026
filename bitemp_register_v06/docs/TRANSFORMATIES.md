@@ -2092,7 +2092,8 @@ Wat de schrijver en de regelset daarvoor doen:
   en een getal, `spoed=false` zet de tekst "false". Sinds 18-12 (`bpmn/zetVariabelen.js`, na de derde
   proefrun) meldt de export `BPMN-ZET`: een fout als de tekst geen `naam=waarde` is (JSON, of
   `naam: waarde`; die variabelen vallen weg), met de goede schrijfwijze erbij, en een waarschuwing bij
-  `true`, `false` of een getal zonder `${…}`. Het lezen zelf is niet veranderd.
+  `true`, `false` of een getal zonder `${…}`. Een waarde met een voorloopnul (`0518`) is een code en geen
+  getal. Het lezen zelf is niet veranderd.
 - **Pools als deelnemer.** Een pool als "Klantportaal" (met start, taak en einde
   erin via `bevat`) is documentatie. Staan er stroomelementen buiten elke pool, dan
   is dát het proces; anders de pool met de meeste stroomelementen. Een andere pool
@@ -2247,6 +2248,22 @@ zaak, voor wat het oppakken niet afving.
   proces op de beslistaak; in de simulatie vul je de waarde in. Het type van een veld buiten het canonieke
   model komt nog niet op de kolom. De GPK-payloads zijn ongewijzigd; alleen `regelsetVersie` in de herkomst
   van de bpmn-artefacten en proceskoppelingen is 0.9.0.
+- **Proef op een kale Operaton 2.1.0 (18-12, lokale container, zonder GZAC).** Met de eigen export (DMN en BPMN,
+  regelset bpmn-naar-gzac) en kolommen die procesvariabelen lezen. Bevestigd: de variabelenaam uit een naam met
+  spaties; `${false}` en `${60}` worden Boolean en Long, zonder `${…}` tekst (de tabel kiest dan stil de
+  verkeerde regel); met `singleResult` is de uitkomst een object en is `besluit.besluit == "…"` waar,
+  `besluit == "…"` stil onwaar; een ontbrekend registerfeit geeft een incident ("Unknown property used in
+  expression") en het proces blijft staan. Het incident hangt aan de taak vóór de beslistaak, waar het
+  wachtpunt zit.
+  - **Geen typeRef zonder type.** Een kolom zonder type kreeg `typeRef="string"`. De engine zet de waarde dan
+    om naar tekst, en een cel `false` of `60` past niet meer op een echte ja/nee of een echt getal. De
+    schrijver laat de typeRef nu weg als het type onbekend is (in- en uitvoer); de engine vergelijkt dan de
+    waarde zoals ze is. Het type van een veld buiten het canonieke model komt op de kolom waar de Studio of de
+    MCP het veld kan vinden (`bronnenVan`, `typeVan`); de export laat een opgeslagen type staan.
+  - **Niet getest, want een kale engine kan het niet:** het dossier lezen (`documentDelegateService`), de
+    dossierstatus, plugin-acties en de proceskoppeling. Dus ook niet: opgave en oordeel uit het dossier.
+  - **Open:** Operaton 2.1.0 weigert een proces of beslissing zonder `historyTimeToLive`; de export zet die
+    niet (GZAC zet de controle uit). Voor de proef is hij met de hand toegevoegd.
 - **Variabelenamen (17-12, `transformatie/feelNaam.js`):** een invoerkolom uit het DRD heet naar het
   invoergegeven, bv. "Kaarthouder soort". In de export wordt dat `kaarthouderSoort`, gelijk in de invoerexpressie
   van de tabel en in de input-parameter op de taak; het label houdt de naam. Een naam die al geldig is verandert

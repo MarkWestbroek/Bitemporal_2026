@@ -214,3 +214,19 @@ test("namen: hetzelfde gegeven in twee beslissingen van de keten is één variab
   const { invoer } = await maakDmnArtefact({ modelBestand: m, edienst, identifier: "bepaal-tarief", objecttype: { traceregels: [{ bronGE: "envelop:naam", doelPad: "x" }] }, sha256Hex });
   assert.deepEqual(invoer.map((x) => x.naam), ["deNaam"]);
 });
+
+// Proef op een kale Operaton (18-12): typeRef="string" op een kolom zonder type maakt van een echte
+// ja/nee of een echt getal tekst, en dan past de cel `false` of `60` niet meer.
+test("schrijver: een kolom zonder type krijgt geen typeRef; met type wel", () => {
+  const tabel = {
+    hitPolicy: "FIRST",
+    inputs: [{ id: "a", naam: "spoed" }, { id: "b", naam: "termijn", type: "integer" }],
+    outputs: [{ id: "o", naam: "ok" }, { id: "p", naam: "reden", type: "string" }],
+    rules: [{ id: "r", inputEntries: { a: "false", b: "60" }, outputEntries: { o: "true", p: '"x"' } }],
+  };
+  const { xml } = schrijfDmn({ beslissing: { id: "d", tabel } });
+  assert.match(xml, /<dmn:inputExpression id="a-expressie">/);
+  assert.match(xml, /<dmn:inputExpression id="b-expressie" typeRef="number">/);
+  assert.match(xml, /<dmn:output id="o" label="ok" name="ok" \/>/);
+  assert.match(xml, /<dmn:output id="p" label="reden" name="reden" typeRef="string" \/>/);
+});

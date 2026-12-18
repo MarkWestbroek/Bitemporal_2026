@@ -49,6 +49,14 @@ const TYPE_REF = {
   datum: "date",
 };
 export const typeRef = (type) => TYPE_REF[String(type || "").toLowerCase()] || "string";
+/** Een type dat de schrijver kent (anders wordt het "string"). */
+export const isBekendType = (type) => String(type || "").toLowerCase() in TYPE_REF;
+/**
+ * De typeRef in de XML. Zonder type géén typeRef (18-12, proef op een kale Operaton): met
+ * typeRef="string" zet de engine een echte ja/nee of een echt getal om naar tekst, en past een cel
+ * `false` of `60` er niet meer op. Zonder typeRef vergelijkt de engine de waarde zoals ze is.
+ */
+const typeRefOf = (type) => (String(type || "").trim() ? typeRef(type) : undefined);
 
 const HIT_POLICIES = new Set(["UNIQUE", "FIRST", "PRIORITY", "ANY", "COLLECT", "RULE ORDER", "OUTPUT ORDER"]);
 
@@ -118,7 +126,7 @@ export function schrijfBeslistabel(beslissing, diagnostics) {
     const naam = c.naam || c.fieldRef?.veldnaam;
     if (!naam && !c.expressie) meld(`Input-kolom ${i + 1} heeft geen naam of expressie`, c.id);
     r.push(`      <dmn:input${attrs({ id: c.id, label: c.label || naam })}>`);
-    r.push(`        <dmn:inputExpression${attrs({ id: `${c.id}-expressie`, typeRef: typeRef(c.type) })}>`);
+    r.push(`        <dmn:inputExpression${attrs({ id: `${c.id}-expressie`, typeRef: typeRefOf(c.type) })}>`);
     // De invoerexpressie is CEL in het model; de engine krijgt FEEL (besluit Mark 12-11,
     // celOmzetting.js). Is het geen geldige CEL, dan is het nog FEEL: ongewijzigd door, met een melding.
     let expressie = c.expressie || "";
@@ -134,7 +142,7 @@ export function schrijfBeslistabel(beslissing, diagnostics) {
   });
   outputs.forEach((c, i) => {
     if (!c.naam) meld(`Output-kolom ${i + 1} heeft geen naam`, c.id);
-    r.push(`      <dmn:output${attrs({ id: c.id, label: c.label || c.naam, name: c.naam, typeRef: typeRef(c.type) })} />`);
+    r.push(`      <dmn:output${attrs({ id: c.id, label: c.label || c.naam, name: c.naam, typeRef: typeRefOf(c.type) })} />`);
   });
   for (const regel of tabel.rules || []) {
     r.push(`      <dmn:rule${attrs({ id: regel.id })}>`);
