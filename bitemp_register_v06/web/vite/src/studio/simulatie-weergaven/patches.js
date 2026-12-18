@@ -32,14 +32,16 @@ const moduleIdVan = (/** @type {Paneel} */ paneel) => `mod_omnium_${paneel.id}`;
 const moduleIn = (/** @type {Paneel} */ paneel, /** @type {Patch|null|undefined} */ patch) => patch?.omhulsel?.moduleId || moduleIdVan(paneel);
 const rackIdVan = (/** @type {Paneel} */ paneel) => `rack_omnium_${paneel.id}`;
 
-/** De controls die in een patch horen: alles behalve het afstellen. */
-export const patchControls = (/** @type {Paneel} */ paneel) => Object.entries(paneel.controls).filter(([, c]) => !c.afstellen).map(([id]) => id);
+/** Een control met een stand tussen 0 en 1; een schakelaar is aan of uit. */
+const isRegelaar = (/** @type {{soort: string}} */ c) => c.soort === "knob" || c.soort === "slider";
+/** De controls die in een patch horen: regelaars en schakelaars, zonder het afstellen. */
+export const patchControls = (/** @type {Paneel} */ paneel) => Object.entries(paneel.controls).filter(([, c]) => !c.afstellen && (isRegelaar(c) || c.soort === "toggle")).map(([id]) => id);
 
 const rond = (/** @type {number} */ x) => Math.round(x * 10) / 10;
 
 /** De standen van het paneel als `controlState` van één module. */
 export function naarControlState(/** @type {Paneel} */ paneel, /** @type {Standen} */ standen) {
-  return Object.fromEntries(patchControls(paneel).map((id) => [id, paneel.controls[id].soort === "knob" ? rond(Number(standen[id] ?? 0.5) * 100) : !!standen[id]]));
+  return Object.fromEntries(patchControls(paneel).map((id) => [id, isRegelaar(paneel.controls[id]) ? rond(Number(standen[id] ?? 0.5) * 100) : !!standen[id]]));
 }
 
 /** De standen die een patch zet. Wat er niet in staat (of geen getal is), blijft zoals het is. */
@@ -49,7 +51,7 @@ export function standenVan(/** @type {Paneel} */ paneel, /** @type {Patch} */ pa
   const uit = {};
   for (const id of patchControls(paneel)) {
     const w = staat[id];
-    if (paneel.controls[id].soort !== "knob") { if (typeof w === "boolean") uit[id] = w; }
+    if (!isRegelaar(paneel.controls[id])) { if (typeof w === "boolean") uit[id] = w; }
     else if (typeof w === "number" && Number.isFinite(w)) uit[id] = Math.min(1, Math.max(0, w / 100));
   }
   return uit;
@@ -78,15 +80,15 @@ export function maakPatch(/** @type {Paneel} */ paneel, /** @type {Standen} */ s
  */
 function moduleVan(/** @type {Paneel} */ paneel) {
   const front = paneel.fronts.find((f) => f.poorten) || paneel.fronts[0];
-  const controls = Object.entries(paneel.controls).map(([id, c]) => (c.soort === "knob"
-    ? { kind: "knob", id, label: c.naam, min: 0, max: 100, defaultValue: 50, unit: "%", taper: "lin", size: front.controls[id]?.maat || "medium" }
+  const controls = Object.entries(paneel.controls).filter(([, c]) => isRegelaar(c) || c.soort === "toggle").map(([id, c]) => (isRegelaar(c)
+    ? { kind: c.soort, ...(c.soort === "slider" ? { orientation: "v" } : {}), id, label: c.naam, min: 0, max: 100, defaultValue: 50, unit: "%", taper: "lin", size: front.controls[id]?.maat || "medium" }
     : { kind: "toggle", id, label: c.naam, defaultValue: false }));
   const ports = Object.entries(paneel.poorten).map(([id, p]) => ({ id, name: p.naam, signalType: p.signaal, direction: p.richting === "uit" ? "out" : "in" }));
   const plek = (/** @type {Record<string, {x: number, y: number}>} */ lijst = {}) => Object.fromEntries(Object.entries(lijst).map(([id, { x, y }]) => [id, { x, y }]));
   const visual = {
     hpWidth: Math.ceil(front.breedte / HP), heightMm: 128.5, texture: "aluminum",
     texts: front.vakken.map((v) => ({ x: v.x + 2, y: v.y + 4, text: v.naam, fontSize: 2.8 })),
-    controlPlacements: plek(front.controls), portPlacements: plek(front.poorten),
+    controlPlacements: plek(Object.fromEntries(Object.entries(front.controls).filter(([id]) => controls.some((c) => c.id === id)))), portPlacements: plek(front.poorten),
   };
   return {
     type: { id: typeIdVan(paneel), categoryId: "vco", variant: paneel.naam, notes: "Paneel uit Omnium Studio; het schema erachter staat in Omnium.", ports, controls },

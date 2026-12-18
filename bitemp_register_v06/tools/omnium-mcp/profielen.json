@@ -12584,6 +12584,496 @@
    ]
   },
   {
+   "id": "paneel05",
+   "naam": "Paneel",
+   "diagramTypeId": "paneel",
+   "elementen": [
+    {
+     "id": "module",
+     "label": "Module",
+     "omschrijving": "Het apparaat of de kaart waar het paneel op zit. Sleep controls, poorten en vakken op de plaat.",
+     "container": "bevat",
+     "uitwerking": true,
+     "eigenschappen": [
+      "sleutel",
+      "beginFront"
+     ],
+     "waarden": {
+      "beginFront": {
+       "soort": "diagram-verwijzing"
+      }
+     },
+     "leden": [
+      "vak",
+      "draaiknop",
+      "schuif",
+      "tuimelschakelaar",
+      "keuzeschakelaar",
+      "drukknop",
+      "led",
+      "display",
+      "meter",
+      "poort"
+     ]
+    },
+    {
+     "id": "vak",
+     "label": "Vak",
+     "omschrijving": "Een kader met een kop op de plaat, om controls bij elkaar te zetten (Envelop, Filter).",
+     "container": "bevat",
+     "leden": [
+      "draaiknop",
+      "schuif",
+      "tuimelschakelaar",
+      "keuzeschakelaar",
+      "drukknop",
+      "led",
+      "display",
+      "meter",
+      "poort"
+     ]
+    },
+    {
+     "id": "draaiknop",
+     "label": "Draaiknop",
+     "omschrijving": "Een knop van 0 tot 100%; rechtsom is meer.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "min",
+      "max",
+      "eenheid",
+      "verloop",
+      "maat",
+      "afstellen"
+     ],
+     "waarden": {
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "log",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "exp",
+         "label": "volumeknop"
+        }
+       ]
+      },
+      "maat": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "small",
+         "label": "klein"
+        },
+        {
+         "waarde": "large",
+         "label": "groot"
+        }
+       ]
+      },
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
+    },
+    {
+     "id": "schuif",
+     "label": "Schuif",
+     "omschrijving": "Een staande schuif; omhoog is meer.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "min",
+      "max",
+      "eenheid",
+      "verloop",
+      "afstellen"
+     ],
+     "waarden": {
+      "verloop": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "log",
+         "label": "logaritmisch"
+        },
+        {
+         "waarde": "exp",
+         "label": "volumeknop"
+        }
+       ]
+      },
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
+    },
+    {
+     "id": "tuimelschakelaar",
+     "label": "Tuimelschakelaar",
+     "omschrijving": "Aan of uit; omhoog is aan.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "afstellen"
+     ],
+     "waarden": {
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
+    },
+    {
+     "id": "keuzeschakelaar",
+     "label": "Keuzeschakelaar",
+     "omschrijving": "Een schakelaar met meer standen.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "standen",
+      "afstellen"
+     ],
+     "waarden": {
+      "afstellen": {
+       "soort": "boolean"
+      }
+     }
+    },
+    {
+     "id": "drukknop",
+     "label": "Drukknop",
+     "omschrijving": "Aan zolang je hem indrukt.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel"
+     ]
+    },
+    {
+     "id": "led",
+     "label": "Led",
+     "omschrijving": "Licht op naar wat het systeem doet.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel"
+     ]
+    },
+    {
+     "id": "display",
+     "label": "Display",
+     "omschrijving": "Toont een getal of tekst.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "Meter",
+     "omschrijving": "Toont een spanning.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "eenheid"
+     ]
+    },
+    {
+     "id": "poort",
+     "label": "Poort",
+     "omschrijving": "Een aansluiting op het paneel, met een richting en een soort signaal.",
+     "vast": true,
+     "eigenschappen": [
+      "sleutel",
+      "richting",
+      "signaal",
+      "cvVorm"
+     ],
+     "waarden": {
+      "richting": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "in",
+         "label": "in"
+        },
+        {
+         "waarde": "uit",
+         "label": "uit"
+        }
+       ]
+      },
+      "signaal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "cv",
+         "label": "cv (stuurspanning)"
+        },
+        {
+         "waarde": "audio",
+         "label": "audio"
+        },
+        {
+         "waarde": "gate",
+         "label": "gate"
+        },
+        {
+         "waarde": "trigger",
+         "label": "trigger"
+        },
+        {
+         "waarde": "midi",
+         "label": "midi"
+        }
+       ]
+      },
+      "cvVorm": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "dcv16",
+         "label": "digitaal, 16 bit"
+        },
+        {
+         "waarde": "dcv12",
+         "label": "digitaal, 12 bit"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "realisatie",
+     "label": "Realisatie",
+     "omschrijving": "Wat er achter het paneel zit: per control of poort het onderdeel dat hem uitvoert.",
+     "velden": [
+      {
+       "id": "koppelingen",
+       "soort": "attribuut",
+       "fieldType": "koppeling"
+      }
+     ]
+    },
+    {
+     "id": "boundary",
+     "label": "Kader",
+     "omschrijving": "Informeel kader: groepeert visueel, zonder betekenis in het model."
+    },
+    {
+     "id": "constraint",
+     "label": "Constraint",
+     "omschrijving": "Regel die het standaardarsenaal niet kan uitdrukken (UML Constraint), tussen {…}; koppel hem met annotatie-lijnen aan wat hij beperkt (bv. {xor} tussen twee relaties).",
+     "eigenschappen": [
+      "specificatie",
+      "taal"
+     ],
+     "waarden": {
+      "taal": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "OCL",
+         "label": "OCL"
+        },
+        {
+         "waarde": "CEL",
+         "label": "CEL (wat het register evalueert)"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "diagramverwijzing",
+     "label": "Diagramverwijzing",
+     "omschrijving": "Verwijst naar een ander diagram (ook in een andere taal); dubbelklik opent het."
+    }
+   ],
+   "connectoren": [
+    {
+     "id": "realiseert",
+     "label": "Realiseert",
+     "omschrijving": "Deze realisatie voert het paneel van de module uit.",
+     "regels": [
+      {
+       "bron": [
+        "realisatie"
+       ],
+       "doel": [
+        "module"
+       ]
+      }
+     ],
+     "naarOuder": true
+    },
+    {
+     "id": "notitielijn",
+     "label": "Annotatie-lijn",
+     "omschrijving": "Van een notitie of constraint naar het element waar hij over gaat (UML annotatedElement / constrainedElement).",
+     "regels": [
+      {
+       "bron": [
+        "constraint"
+       ],
+       "doel": [
+        "module",
+        "vak",
+        "draaiknop",
+        "schuif",
+        "tuimelschakelaar",
+        "keuzeschakelaar",
+        "drukknop",
+        "led",
+        "display",
+        "meter",
+        "poort",
+        "realisatie",
+        "boundary",
+        "constraint",
+        "diagramverwijzing"
+       ]
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "leesvolgorde-tb",
+     "label": "Leesvolgorde, van boven naar beneden (standaard)"
+    },
+    {
+     "id": "leesvolgorde-lr",
+     "label": "Leesvolgorde, van links naar rechts"
+    },
+    {
+     "id": "leesvolgorde-bt",
+     "label": "Leesvolgorde, van onder naar boven"
+    },
+    {
+     "id": "leesvolgorde-rl",
+     "label": "Leesvolgorde, van rechts naar links"
+    }
+   ],
+   "aanwijzingen": [
+    "Een front is een diagram: zet de module erop en daarop de controls die een speler daar nodig heeft.",
+    "Koppel een control niet zelf aan een schema; dat doet een regel in een realisatie.",
+    "Wijzig de sleutel van een control niet: bestaande patches verwijzen ernaar."
+   ],
+   "layoutTypen": [
+    {
+     "id": "module",
+     "containerVoor": "bevat",
+     "minBreedte": 80,
+     "minHoogte": 80
+    },
+    {
+     "id": "vak",
+     "containerVoor": "bevat",
+     "minBreedte": 60,
+     "minHoogte": 40
+    },
+    {
+     "id": "control",
+     "isAbstract": true,
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "draaiknop",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "schuif",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "tuimelschakelaar",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "keuzeschakelaar",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "drukknop",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "led",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "display",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "meter",
+     "erft": "control",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "poort",
+     "minBreedte": 8,
+     "minHoogte": 8
+    },
+    {
+     "id": "realisatie"
+    },
+    {
+     "id": "notitie",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "boundary",
+     "minBreedte": 140,
+     "minHoogte": 90
+    },
+    {
+     "id": "bevat",
+     "isConnector": true,
+     "aard": "insluiting"
+    },
+    {
+     "id": "realiseert",
+     "isConnector": true,
+     "aard": "realisatie"
+    },
+    {
+     "id": "notitielijn",
+     "isConnector": true,
+     "aard": "annotatie"
+    },
+    {
+     "id": "constraint",
+     "minBreedte": 100,
+     "minHoogte": 44
+    },
+    {
+     "id": "diagramverwijzing",
+     "minBreedte": 120,
+     "minHoogte": 44
+    }
+   ]
+  },
+  {
    "id": "m3Profiel05",
    "naam": "Profiel (M3)",
    "diagramTypeId": "profiel-ontwerp",

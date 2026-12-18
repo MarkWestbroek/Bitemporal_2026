@@ -475,6 +475,17 @@ export const IconSchakeling05 = (p) => (
   </svg>
 );
 
+/** Paneel: een plaat met twee knoppen en een schakelaar. */
+export const IconPaneel05 = (p) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="8.5" cy="10" r="2.8" />
+    <path d="M8.5 10V7.6" />
+    <rect x="14.5" y="7.5" width="3" height="5" rx="1" fill="currentColor" stroke="none" />
+    <path d="M6.5 16.5h11" />
+  </svg>
+);
+
 /** Business (Eriksson-Penker): de proces-pijl. */
 export const IconBusiness05 = (p) => (
   <svg {...base} {...p}>

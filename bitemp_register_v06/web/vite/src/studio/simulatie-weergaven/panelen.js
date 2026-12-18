@@ -19,7 +19,7 @@
  *   bij een oscillator met een potmeter in de weerstand). `wat`: wat er gemeten is.
  */
 /**
- * @typedef {{naam: string, soort: "knob" | "toggle", aan: string, omgekeerd?: boolean, afstellen?: boolean, uitleg: string, waarden?: Waarden}} PaneelControl
+ * @typedef {{naam: string, soort: "knob" | "slider" | "toggle" | "switch" | "button" | "led" | "display" | "meter", aan: string, omgekeerd?: boolean, afstellen?: boolean, uitleg: string, waarden?: Waarden}} PaneelControl
  *   `omgekeerd`: de potmeter geeft rechtsom minder; op het paneel is rechtsom altijd meer.
  *   `afstellen`: hoort bij het instrument en niet bij een klank; een patch laat hem met rust.
  * @typedef {{naam: string, richting: "in" | "uit", signaal: "audio" | "cv" | "gate", aan: string}} PaneelPoort

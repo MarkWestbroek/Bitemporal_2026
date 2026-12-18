@@ -1,0 +1,43 @@
+# Profiel Paneel (`paneel05`)
+
+Het paneel van een apparaat of module als model: wat een speler ziet en bedient, los van wat erachter zit.
+Ontwerp en besluiten: [plan Profiel Paneel](<../../../../../docs/plans/2026-12-17 Profiel Paneel — een paneel tekenen en koppelen (voorstel).md>).
+
+| Begrip | In het model |
+|---|---|
+| Module | element `module`: de plaat; bevat controls, poorten en vakken |
+| Control | `draaiknop`, `schuif`, `tuimelschakelaar`, `keuzeschakelaar`, `drukknop` (bedienen); `led`, `display`, `meter` (tonen) |
+| Poort | element `poort`, met richting en signaal (cv, audio, gate, trigger, midi) |
+| Vak | element `vak`: een kader met een kop |
+| Front | een **diagram** met de module en een keuze uit haar controls |
+| Realisatie | element `realisatie` met een regel per control of poort: naar welk onderdeel hij wijst |
+
+## Bestanden
+
+| Bestand | Wat |
+|---|---|
+| `descriptor.js` | de typen, verbindingen en eigenschappen |
+| `vormen.js` | de tekening, in millimeters (`MM` = 4 beeldpunten per mm) |
+| `controle.js` | bij welke module iets hoort, de sleutel, en de meldingen in de inspector |
+| `omzetten.js` | model → bespeelbaar paneel (`paneelUitModel`) en paneel uit code → model (`modelUitPaneel`) |
+| `iconen.jsx`, `index.js` | iconen en registratie |
+
+## Goed om te weten
+
+- **De sleutel** van een control is zijn naam in een patch. Zonder eigen sleutel volgt hij uit de naam; hernoemen
+  breekt dan oude patches. Zet dus een sleutel voordat je patches bewaart.
+- **Een control hoort bij één vak**, ook als hij op meer fronts staat.
+- **Omgekeerd en gemeten waarden** staan op de regel in de realisatie, want ze zeggen iets over dát schema.
+  `gemetenBij` op de realisatie is de vingerafdruk van het schema waar ze gelden; klopt die niet, dan toont het
+  paneel procenten.
+- **De simulatie** (`studio/simulatie-weergaven/paneelBron.js`) kiest het paneel waarvan een realisatie naar onderdelen
+  van het gekozen schema wijst. Is er geen, dan geldt het vaste paneel van de stem in `panelen.js`.
+- **De figuur van een control** zit in een groep `paneel-figuur`. In de simulatie wijkt die voor de bespeelbare knop;
+  de naam en de plaat blijven van de tekenaar.
+
+## Nog niet
+
+- Een keuzeschakelaar is te tekenen, maar doet in de simulatie niets: Schakeling kent geen onderdeel met meer standen.
+- Een paneel of schema uit een gebruikt project: de simulatie kiest alleen schema's uit het eigen project.
+- Een melding bij een draaiknop aan een schakelaar. Die staat in de simulatie wel bleek en doet niets.
+- Bereik, eenheid en verloop van een control: je kunt ze invullen, maar de simulatie gebruikt ze nog niet.

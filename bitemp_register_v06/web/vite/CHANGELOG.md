@@ -8,6 +8,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Nieuwe taal: Paneel (1.0.0)** (17-12, akkoord Mark). Teken het paneel van een apparaat: een module met knoppen,
+  schuiven, schakelaars, leds en aansluitingen. Elk front is een diagram met een keuze daaruit. Een realisatie koppelt
+  de controls aan een schema.
+- **De simulatie speelt op een paneel uit het model** (17-12): wijst een realisatie naar het schema dat je simuleert, dan
+  verschijnt dat paneel, met de fronts zoals je ze getekend hebt. Een control die nergens aan hangt staat er bleek. Zonder
+  paneel in het project blijft dat van de stem werken.
 - **Een nieuw account begint in het lichte thema** (17-12, Mark). Plaatjes die je uit de Studio exporteert zijn dan
   ook licht. Wie al een thema koos of de Studio al gebruikte, houdt wat die had. De render-API was zonder `theme`
   al licht; dat ligt nu vast in een test.
