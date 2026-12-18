@@ -13,7 +13,7 @@ const OMZETTEN = `${BASIS}diagramprofielen/paneel/omzetten.js`;
 const PANELEN = `${BASIS}studio/simulatie-weergaven/panelen.js`;
 const naar = (page, activiteit) => page.locator(`.studio-activitybar [title^='${activiteit}']`).first().click();
 
-/** Zet een voorbeeldschema in de store, met een paneel als model ernaast. `paneel` null: dat van de stem. */
+/** Zet een voorbeeldschema in de store, met een paneel als model ernaast. `paneel` null: dat van de stem; false: geen. */
 async function laad(page, voorbeeld, paneel) {
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
   await openStudio(page);
@@ -25,6 +25,7 @@ async function laad(page, voorbeeld, paneel) {
       const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === voorbeeld);
       m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
       const koppel = (aan, poort) => (aan ? { profielId: "schakeling05", elementId: `vb:${voorbeeld}:${aan}${poort ? ".1" : ""}` } : null);
+      if (paneel === false) return; // alleen het schema
       const model = m[OMZETTEN].modelUitPaneel(paneel || { ...m[PANELEN].STEM, naam: "Mijn stem" }, { koppel });
       m[REGISTER].getProfieltype("paneel05").useStore.getState().laadModel({ diagramTypeId: "paneel", ...model, actiefDiagramId: Object.keys(model.diagrams)[0] });
     },
@@ -95,6 +96,41 @@ test("de fuzz met een eigen paneel: een knop en een schuif spelen, wat niet geko
   expect((await onderdeel(page, "P2")).pos).toBeCloseTo(0.8, 1);
   await expect(paneel.locator('[data-control="kleur"]')).toHaveAttribute("data-los", "ja");
   await expect(paneel.locator('[data-control="fuzz"]')).not.toHaveAttribute("data-los", "ja");
+});
+
+test("paneel maken uit een schema: de fuzz krijgt een knop per potmeter, al gekoppeld, en de knop verdwijnt", async ({ page }) => {
+  test.setTimeout(120_000);
+  await laad(page, "fuzz", false);
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await expect(page.getByTestId("simulatie-paneel")).toHaveCount(0);
+  await page.getByTestId("simulatie-paneel-maken").click();
+  const paneel = page.getByTestId("simulatie-paneel");
+  await expect(paneel).toBeVisible();
+  await expect(page.getByTestId("simulatie-paneel-maken")).toHaveCount(0);
+  // Het model staat in de taal Paneel: een module, een front en een realisatie met een regel per onderdeel.
+  const model = await page.evaluate((r) => {
+    const { elements, diagrams } = window.__e2eModules[r].getProfieltype("paneel05").useStore.getState();
+    const soorten = Object.values(elements).map((e) => e.elementType);
+    const real = Object.values(elements).find((e) => e.elementType === "realisatie");
+    return { modules: soorten.filter((t) => t === "module").length, knoppen: soorten.filter((t) => t === "draaiknop").length, poorten: soorten.filter((t) => t === "poort").length, regels: real.compartimenten[0].velden.map((v) => v.data.onderdeel?.elementId), diagrammen: Object.values(diagrams).map((d) => d.naam) };
+  }, REGISTER);
+  expect(model.modules).toBe(1);
+  expect(model.knoppen).toBeGreaterThanOrEqual(2);
+  expect(model.poorten).toBeGreaterThanOrEqual(2);
+  expect(model.regels).toContain("vb:fuzz:P1");
+  expect(model.regels.every(Boolean)).toBe(true);
+  expect(model.diagrammen).toEqual(["Front", "Koppeling"]);
+  // Elke knop is gekoppeld en speelt: draaien aan de eerste zet P1.
+  await expect(paneel.locator("[data-control]")).toHaveCount(model.knoppen);
+  await expect(paneel.locator('[data-control][data-los="ja"]')).toHaveCount(0);
+  const voor = (await onderdeel(page, "P1")).pos;
+  const b = await paneel.locator('[data-control="p1"]').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 30, { steps: 4 });
+  await page.mouse.up();
+  expect((await onderdeel(page, "P1")).pos).not.toBeCloseTo(voor, 2);
 });
 
 test("tekenen: een knop op de plaat hoort bij de module, en de inspector zegt wat er nog ontbreekt", async ({ page }) => {

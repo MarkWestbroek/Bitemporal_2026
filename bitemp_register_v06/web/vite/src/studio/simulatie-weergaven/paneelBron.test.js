@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { panelenBij } from "./paneelBron.js";
+import { panelenBij, paneelModelVoor } from "./paneelBron.js";
+import { paneelUitSchema, poortUitNaam } from "../../diagramprofielen/paneel/uitSchema.js";
 import { STEM } from "./panelen.js";
 import { modelUitPaneel } from "../../diagramprofielen/paneel/omzetten.js";
 import { VOORBEELDEN } from "../../diagramprofielen/schakeling/voorbeelden/schakelingen.js";
@@ -61,4 +62,56 @@ test("paneelbron: het project Schematics heeft het paneel van de stem, gekoppeld
   assert.equal(Object.keys(p.controls).length, 10);
   assert.equal(Object.keys(p.poorten).length, 5);
   assert.equal(p.gemeten, true);
+});
+
+test("paneel uit een schema: de fuzz krijgt een knop per potmeter en een poort per stekker, en speelt meteen", () => {
+  const f = voorbeeld("fuzz");
+  assert.equal(panelenBij(f.elements, ids(f), null).length, 0);
+  const m = paneelModelVoor(f.elements, ids(f), { naam: "Fuzz", prefix: "pan_fuzz" });
+  assert.equal(m.vast, false);
+  const [p] = panelenBij(f.elements, ids(f), m.staat);
+  assert.equal(p.id, m.realisatieId);
+  assert.equal(p.paneel.naam, "Fuzz");
+  const potmeters = ids(f).filter((id) => f.elements[id].elementType === "potmeter");
+  assert.ok(potmeters.length >= 2);
+  assert.deepEqual(Object.values(p.controls).sort(), potmeters.sort());
+  assert.ok(Object.values(p.paneel.controls).every((c) => c.soort === "knob"));
+  assert.equal(p.poorten.uit, "vb:fuzz:UIT.1");
+  assert.equal(p.paneel.poorten.uit.richting, "uit");
+  assert.equal(p.gemeten, false);
+  // Alles ligt op de plaat, en niets op dezelfde plek.
+  const [front] = p.paneel.fronts;
+  const plekken = [...Object.values(front.controls), ...Object.values(front.poorten)];
+  assert.ok(plekken.every((q) => q.x > 0 && q.x < front.breedte && q.y > 0 && q.y < front.hoogte));
+  assert.equal(new Set(plekken.map((q) => `${q.x},${q.y}`)).size, plekken.length);
+});
+
+test("paneel uit een schema: de naam komt uit de functie, en dezelfde naam twee keer geeft twee sleutels", () => {
+  const elements = {
+    a: { id: "a", naam: "P1", elementType: "potmeter", data: { functie: "attack" } },
+    b: { id: "b", naam: "P2", elementType: "potmeter", data: { functie: "attack" } },
+    c: { id: "c", naam: "S1", elementType: "schakelaar", data: {} },
+    d: { id: "d", naam: "D1", elementType: "diode", data: { bibliotheek: "LED:rood" } },
+    e: { id: "e", naam: "R1", elementType: "weerstand", data: {} },
+  };
+  const u = paneelUitSchema(elements, Object.keys(elements), { naam: "Proef" });
+  assert.deepEqual(u.controls, { attack: "a", attack2: "b", s1: "c", d1: "d" });
+  assert.deepEqual(Object.values(u.paneel.controls).map((c) => c.soort), ["knob", "knob", "toggle", "led"]);
+  const m = paneelModelVoor(elements, Object.keys(elements), { naam: "Proef", prefix: "x" });
+  const regels = m.staat.elements[m.realisatieId].compartimenten[0].velden.map((v) => [v.data.typeLabel, v.data.onderdeel.elementId]);
+  assert.deepEqual(regels, [["P1", "a"], ["P2", "b"], ["S1", "c"], ["D1", "d"]]);
+  assert.equal(paneelUitSchema({ e: elements.e }, ["e"]), null);
+  assert.deepEqual(poortUitNaam("Gate in"), { richting: "in", signaal: "gate" });
+  assert.deepEqual(poortUitNaam("CV"), { richting: "in", signaal: "cv" });
+});
+
+test("paneel uit een schema: de stem houdt haar vaste paneel, met fronts en gemeten waarden", () => {
+  const v = voorbeeld("stem");
+  const m = paneelModelVoor(v.elements, ids(v), { naam: "Stem", prefix: "pan_stem" });
+  assert.equal(m.vast, true);
+  const [p] = panelenBij(v.elements, ids(v), m.staat);
+  assert.equal(p.uitModel, true);
+  assert.equal(p.gemeten, true);
+  assert.deepEqual(p.paneel.fronts.map((f) => f.naam), ["Spelen", "Alles"]);
+  assert.equal(p.controls.attack, "vb:stem:P1");
 });

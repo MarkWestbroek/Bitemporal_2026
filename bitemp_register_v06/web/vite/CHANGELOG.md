@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een paneel maken uit een schema** (18-12, akkoord Mark). In de simulatie staat bij een schema zonder paneel de knop
+  *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
+  gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in
+  Modelleren. Bij de stem zet de knop haar vaste paneel in het model.
 - **Nieuwe taal: Paneel (1.0.0)** (17-12, akkoord Mark). Teken het paneel van een apparaat: een module met knoppen,
   schuiven, schakelaars, leds en aansluitingen. Elk front is een diagram met een keuze daaruit. Een realisatie koppelt
   de controls aan een schema.
