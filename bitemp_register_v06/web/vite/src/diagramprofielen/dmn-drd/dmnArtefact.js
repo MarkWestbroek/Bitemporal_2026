@@ -47,6 +47,7 @@
 import { jcsHash } from "../../transformatie/jcs.js";
 import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
+import { bewaartermijnVan } from "../../transformatie/bewaartermijn.js";
 import { schrijfDmn } from "../../transformatie/dmnXmlSchrijver.js";
 import { fieldRefsOpUuid, verversFieldRef } from "../../modelpicker/modelTree.js";
 import { pickerTypesUitV3 } from "../../modelpicker/pickerTypesUitV3.js";
@@ -57,7 +58,14 @@ import { uitkomstkolommen } from "../bpmn/beslissingInProces.js";
 import { herkomstMeldingen, invoergegeven } from "./herkomst.js";
 
 export const SCHRIJVER_ID = "dmn-xml-schrijver@0.1.0";
-export const REGELSET = { id: "dmn-beslistabel", versie: "0.1.0" };
+export const REGELSET = { id: "dmn-beslistabel", versie: "0.2.0" };
+
+/**
+ * Wat de engine op een beslissing wil (0.2.0, 18-12): de bewaartermijn van de geschiedenis. Operaton
+ * en Camunda 7 lezen haar uit `camunda:historyTimeToLive`; in DMN heeft die prefix een eigen namespace.
+ * De waarde komt uit het e-dienstmodel (transformatie/bewaartermijn.js); zonder waarde staat er niets.
+ */
+export const DMN_ENGINE = { namespaces: { camunda: "http://camunda.org/schema/1.0/dmn" }, bewaartermijn: "camunda:historyTimeToLive" };
 
 const DATA = "/jsonSchema/properties/data";
 
@@ -322,11 +330,16 @@ export async function maakDmnArtefact({ modelBestand, edienst, identifier, objec
     invoer.push({ naam: naamVar, ...plek, veldpad, uuid: c.fieldRef.uuid, ...soort });
   }
 
+  // Bewaartermijn (18-12): op deze beslissing en op elke vereiste beslissing in hetzelfde bestand.
+  const bewaar = bewaartermijnVan(edienst, keuzes);
+  if (bewaar.melding) diagnostics.push({ severity: bewaar.melding.severity, code: "DMN-BEWAARTERMIJN", message: bewaar.melding.message, sourceId: null, path: null });
+
   const [hoofd, ...vereist] = keten;
   const { xml, diagnostics: schrijf } = schrijfDmn({
     beslissing: { id: hoofd.id, naam: keuzes.naam || el.naam, tabel: hoofd.tabel, vereistIds: hoofd.vereistIds },
     vereist: vereist.map((s) => ({ id: s.id, naam: s.el.naam, tabel: s.tabel, vereistIds: s.vereistIds })),
     namespace: keuzes.namespace,
+    engine: bewaar.termijn ? { namespaces: DMN_ENGINE.namespaces, beslissing: { [DMN_ENGINE.bewaartermijn]: bewaar.termijn } } : null,
   });
   diagnostics.push(...schrijf);
 

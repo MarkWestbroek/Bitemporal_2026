@@ -37,6 +37,7 @@ import { ACTIE_REGISTER, herkomstFouten } from "./herkomstInProces.js";
 import { jcsHash } from "../../transformatie/jcs.js";
 import { afhankelijkhedenVan } from "../../transformatie/afhankelijkheden.js";
 import { doelVersieRange } from "../../transformatie/doelVersie.js";
+import { bewaartermijnVan } from "../../transformatie/bewaartermijn.js";
 import { schrijfBpmn, berichtVariabele, deelnemersBuitenProces } from "../../transformatie/bpmnXmlSchrijver.js";
 import { BPMN_NAAR_GZAC } from "./bpmnGzacRegels.js";
 import { conditieFouten, zoekBeslissing } from "./beslissingInProces.js";
@@ -107,12 +108,18 @@ export async function maakBpmnArtefact({ modelBestand, edienst, identifier, peil
     const past = ref ? decisionIds(ref) : [];
     if (past.length === 1 && past[0] !== ref) vertaald[e.id] = { ...e, data: { ...e.data, beslissing: past[0] } };
   }
+  // Bewaartermijn van de geschiedenis (18-12): uit het e-dienstmodel, op het proces. Zonder waarde
+  // staat er niets en blijft de XML zoals ze was; dat geeft een melding, geen standaard.
+  const bewaar = bewaartermijnVan(edienst, keuzes);
+  if (bewaar.melding) diagnostics.push({ severity: bewaar.melding.severity, code: "BPMN-BEWAARTERMIJN", message: bewaar.melding.message, sourceId: null, path: null });
+  if (bewaar.termijn && !engine.bewaartermijn) diagnostics.push({ severity: "warning", code: "BPMN-BEWAARTERMIJN", message: `De regelset ${engine.id} zegt niet in welk attribuut de bewaartermijn hoort; er is geen termijn geschreven`, sourceId: null, path: null });
+  const metTermijn = bewaar.termijn && engine.bewaartermijn ? { ...engine, proces: { ...engine.proces, [engine.bewaartermijn]: bewaar.termijn } } : engine;
   const { xml, ids, diagnostics: schrijf } = schrijfBpmn({
     model: Object.keys(vertaald).length ? { ...model, elements: { ...model.elements, ...vertaald } } : model,
     diagramId: diagram.id,
     proces: { id: keuzes.identifier, naam: keuzes.naam || diagram.naam },
     targetNamespace: keuzes.targetNamespace,
-    engine,
+    engine: metTermijn,
     beslissingen,
     wekbareBerichten: new Set(wachtBericht.keys()),
   });
