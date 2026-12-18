@@ -32,7 +32,7 @@ import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
 import { maakStapel } from "./simulatieKlavier.js";
-import { gemiddelde, GOLF_TOT, TIJD_DIV, tijdTekst, VAKKEN_T, VAKKEN_V, VOLT_DIV, voltTekst, volgendeDiv } from "./simulatieScoop.js";
+import { gemiddelde, GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
 import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
 import { ijk, ijkTabel, cvVoorNoot, afwijking, toonVan, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
 import { scoopLengte, vensterVan } from "../../diagramprofielen/schakeling/simulatie/scoop.js";
@@ -44,8 +44,10 @@ import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js"
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
-import { panelenBij, paneelModelVoor } from "../simulatie-weergaven/paneelBron.js";
+import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
 import { useModellerenStore } from "./modellerenActivity.jsx";
+import { ZweefVenster } from "../simulatie-weergaven/ZweefVenster.jsx";
+import { ScoopSchaal, ScoopVolgen, ScoopGreep, GolfBeeld, Vakjes, useGrafiekMaat } from "../simulatie-weergaven/Scoop.jsx";
 import { FrontPaneel } from "../simulatie-weergaven/FrontPaneel.jsx";
 import { PatchBalk } from "../simulatie-weergaven/PatchBalk.jsx";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
@@ -134,8 +136,10 @@ export const useSchakelingRun = create(() => ({
   /** @type {null | Record<string, Float32Array>} */
   scoop: null,
   /** Wat er in beeld staat als het schema een paneel heeft: het schema, het paneel of allebei. */
-  /** @type {"schema" | "paneel" | "beide"} */
+  /** @type {"schema" | "paneel" | "beide" | "los"} */
   beeld: "beide",
+  /** Staat het klavier in een los venster (in plaats van onder het schema)? */
+  klavierLos: false,
   /** Welk front van het paneel (null: het eerste), en welk paneel als er meer bij het schema horen. */
   /** @type {string|null} */
   front: null,
@@ -1771,98 +1775,11 @@ function Status() {
   );
 }
 
-/** Een keuze in stappen: een keuzelijst met − en +, zoals de draaiknop van een scoop. */
-function Stappen({ naam, testid, titel, lijst, waarde, nu, tekst, zetWaarde }) {
-  const stap = (d) => zetWaarde(volgendeDiv(lijst, waarde, d, nu));
-  const klein = { ...knop, padding: "0 6px" };
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: 3 }} title={titel}>
-      {naam}
-      <button type="button" data-testid={`${testid}-min`} style={klein} aria-label={`${naam}: fijner`} onClick={() => stap(-1)}>−</button>
-      {/* Na een keuze de focus los: de lettertoetsen van het klavier spelen dan weer. */}
-      <select data-testid={testid} aria-label={naam} style={veld} value={waarde} onChange={(e) => { zetWaarde(Number(e.target.value)); e.target.blur(); }}>
-        <option value={0}>auto</option>
-        {lijst.map((x) => <option key={x} value={x}>{tekst(x)}</option>)}
-      </select>
-      <button type="button" data-testid={`${testid}-plus`} style={klein} aria-label={`${naam}: grover`} onClick={() => stap(1)}>+</button>
-    </span>
-  );
-}
-
-/** De schaal van de scoop instellen. `nuT` en `nuV`: wat er nu per vakje in beeld staat. */
-function ScoopSchaal({ live, nuT, nuV }) {
+/** De schaal van de scoop, met de stand uit de run van de schakeling. `nuT` en `nuV`: wat er nu per vakje in beeld staat. */
+function Schaal({ live, nuT, nuV }) {
   const s = useSchakelingRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac })));
   // Bij Nauwkeurig is er een punt per rasterstap: fijner dan 50 ms per vakje valt er niets te zien.
-  const tijden = live ? TIJD_DIV : TIJD_DIV.filter((x) => x > GOLF_TOT);
-  return (
-    <>
-      <Stappen naam="Tijd/vakje" testid="simulatie-scoop-tijd" titel={`Hoeveel tijd één vakje is; het scherm is ${VAKKEN_T} vakjes breed`} lijst={tijden} waarde={tijden.includes(s.tijdDiv) ? s.tijdDiv : 0} nu={nuT} tekst={tijdTekst} zetWaarde={(v) => zet({ tijdDiv: v })} />
-      <Stappen naam="Volt/vakje" testid="simulatie-scoop-volt" titel={`Hoeveel volt één vakje is; het scherm is ${VAKKEN_V} vakjes hoog, met 0 V in het midden`} lijst={VOLT_DIV} waarde={s.voltDiv} nu={nuV} tekst={voltTekst} zetWaarde={(v) => zet({ voltDiv: v })} />
-      <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="AC: het gemiddelde gaat eraf, zodat een kleine golf op een grote gelijkspanning te zien is. Geldt alleen voor het beeld.">
-        <input type="checkbox" data-testid="simulatie-scoop-ac" checked={s.ac} onChange={(e) => zet({ ac: e.target.checked })} />
-        AC
-      </label>
-    </>
-  );
-}
-
-const GRAFIEK_SLEUTEL = "studio05-scoop-hoogte";
-const GRAFIEK_MIN = 70, GRAFIEK_STANDAARD = 110;
-
-/**
- * De maat van de grafiek: zo breed als het vak, en zo hoog als de gebruiker wil (Mark 17-12): een greep
- * aan de bovenrand, bewaard per browser. De tekening krijgt er ruimte bij; de letters blijven even groot.
- * B en H: het tekenvlak; R en O: de rechter- en onderrand van de assen.
- */
-function useGrafiekMaat() {
-  const [vak, setVak] = useState(/** @type {HTMLDivElement|null} */ (null));
-  const [breedte, setBreedte] = useState(0);
-  const [hoogte, setHoogte] = useState(() => {
-    try {
-      const h = Number(localStorage.getItem(GRAFIEK_SLEUTEL));
-      return h >= GRAFIEK_MIN ? h : GRAFIEK_STANDAARD;
-    } catch {
-      return GRAFIEK_STANDAARD;
-    }
-  });
-  useEffect(() => {
-    if (!vak) return undefined;
-    const kijk = new ResizeObserver(() => setBreedte(vak.clientWidth - 24));
-    kijk.observe(vak);
-    return () => kijk.disconnect();
-  }, [vak]);
-  const zetHoogte = (h) => {
-    // Het schema, het paneel en het klavier moeten er ook nog bij.
-    const nieuw = Math.round(Math.max(GRAFIEK_MIN, Math.min(h, window.innerHeight * 0.6)));
-    setHoogte(nieuw);
-    try {
-      localStorage.setItem(GRAFIEK_SLEUTEL, String(nieuw));
-    } catch {
-      /* geen opslag: de hoogte geldt dan tot je weggaat */
-    }
-  };
-  const sleep = useRef(/** @type {null | {y: number, h: number}} */ (null));
-  const greep = {
-    onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); sleep.current = { y: e.clientY, h: hoogte }; },
-    onPointerMove: (e) => { if (sleep.current) zetHoogte(sleep.current.h + sleep.current.y - e.clientY); },
-    onPointerUp: () => { sleep.current = null; },
-    onPointerCancel: () => { sleep.current = null; },
-    onDoubleClick: () => zetHoogte(GRAFIEK_STANDAARD),
-  };
-  // 1,1 beeldpunt per eenheid: op de standaardhoogte is het tekenvlak 100 hoog.
-  const B = Math.max(300, Math.round((breedte || 660) / 1.1)), H = hoogte / 1.1;
-  return { maat: { hoogte, B, H, R: B - 8, O: H - 8 }, vak: setVak, greep };
-}
-
-/** De vakjes van de scoop, over het tekenvlak van de grafiek; alleen in de richting met een vaste schaal. */
-function Vakjes({ tijd, volt, maat: { R, O } }) {
-  const stijl = { stroke: "var(--s-fg-muted, #64748b)", strokeOpacity: 0.55, strokeWidth: 0.5, strokeDasharray: "1 3" };
-  return (
-    <g data-vakjes="" pointerEvents="none">
-      {tijd && Array.from({ length: VAKKEN_T }, (_, k) => <line key={`t${k}`} x1={44 + ((k + 1) * (R - 44)) / VAKKEN_T} x2={44 + ((k + 1) * (R - 44)) / VAKKEN_T} y1="8" y2={O} {...stijl} />)}
-      {volt && Array.from({ length: VAKKEN_V }, (_, k) => <line key={`v${k}`} x1="44" x2={R} y1={8 + (k * (O - 8)) / VAKKEN_V} y2={8 + (k * (O - 8)) / VAKKEN_V} {...stijl} strokeDasharray={k === VAKKEN_V / 2 ? undefined : "1 3"} />)}
-    </g>
-  );
+  return <ScoopSchaal stand={s} zet={zet} tijden={live ? TIJD_DIV : TIJD_DIV.filter((x) => x > GOLF_TOT)} nuT={nuT} nuV={nuV} />;
 }
 
 /**
@@ -1872,7 +1789,6 @@ function Vakjes({ tijd, volt, maat: { R, O } }) {
  * vakje is het scherm zo breed; zonder *Toon volgen* loopt het beeld dan vrij.
  */
 function Golfvorm({ maat }) {
-  const { B, H, R, O } = maat;
   const s = useSchakelingRun(useShallow((x) => ({ volgen: x.volgen, tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
   const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
   // Waar de fase en de meting vandaan komen: de toon zelf als daar een meter op zit, anders wat je hoort.
@@ -1892,63 +1808,10 @@ function Golfvorm({ maat }) {
     liveMotor?.scoop?.([], 0);
     zet({ scoop: null });
   }, []);
-  // De schaal groeit meteen mee en krimpt langzaam, zodat een uitstervende toon ook klein oogt.
-  const schaal = useRef({ min: 0, max: 0 });
-  const knipId = useId();
   const venster = x?.length && toon ? vensterVan(x, s.fs, toon.f, s.perioden, vasteBreedte) : null;
-  const breed = venster ? venster.lengte : Math.min(vasteBreedte || 0.02 * s.fs, (x?.length || 1) - 1);
-  const begin = venster ? venster.begin : (x?.length || 1) - 1 - breed;
-  const reeksen = [];
-  let min = Infinity, max = -Infinity;
-  for (const m of s.meters) {
-    const y = s.scoop?.[`v(${m.knoop.toLowerCase()})`];
-    if (!y || y.length < 2 || y.length !== x?.length) continue;
-    const i0 = Math.max(0, Math.floor(begin)), i1 = Math.min(y.length - 1, Math.ceil(begin + breed));
-    const nul = s.ac ? gemiddelde(y, i0, i1) : 0;
-    for (let i = i0; i <= i1; i++) { const w = y[i] - nul; if (w < min) min = w; if (w > max) max = w; }
-    reeksen.push({ ...m, y, i0, i1, nul });
-  }
-  if (!reeksen.length) return <p data-testid="simulatie-golfvorm-leeg" style={{ ...zacht, margin: 0 }}>De golfvorm verschijnt zodra de simulatie loopt.</p>;
-  const oud = schaal.current;
-  if (oud.max > oud.min) {
-    min = Math.min(min, oud.min + 0.04 * (oud.max - oud.min));
-    max = Math.max(max, oud.max - 0.04 * (oud.max - oud.min));
-  }
-  if (max - min < 0.01) { const midden = (min + max) / 2; min = midden - 0.005; max = midden + 0.005; }
-  schaal.current = { min, max };
-  if (s.voltDiv) { max = (s.voltDiv * VAKKEN_V) / 2; min = -max; }
-  const X = (i) => 44 + ((i - begin) / breed) * (R - 44);
-  const Y = (v) => 8 + (1 - (v - min) / (max - min)) * (O - 8);
-  const decimalen = max - min < 1 ? 3 : max - min < 4 ? 2 : 1;
-  const ms = (breed / s.fs) * 1000;
-  return (
-    <>
-      <svg data-testid="simulatie-golfvorm" data-begin={begin.toFixed(2)} data-perioden={venster?.perioden ?? 0} viewBox={`0 0 ${B} ${H}`} style={{ width: "100%", height: maat.hoogte, display: "block" }} role="img" aria-label="De golfvorm op de meters">
-        <line x1="44" y1="8" x2="44" y2={O} stroke="var(--s-border, #cbd5e1)" />
-        <line x1="44" y1={O} x2={R} y2={O} stroke="var(--s-border, #cbd5e1)" />
-        <Vakjes maat={maat} tijd={!!vasteBreedte} volt={!!s.voltDiv} />
-        <defs><clipPath id={knipId}><rect x="44" y="7" width={R - 44} height={O - 6} /></clipPath></defs>
-        {venster && !vasteBreedte && Array.from({ length: venster.perioden }, (_, k) => {
-          const px = 44 + ((k + 1) / venster.perioden) * (R - 44);
-          return <line key={k} x1={px} x2={px} y1="8" y2={O} stroke="var(--s-border, #cbd5e1)" strokeDasharray="2 3" />;
-        })}
-        <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{max.toFixed(decimalen)} V</text>
-        <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)} V</text>
-        {reeksen.map((r) => {
-          // Hooguit ongeveer 1200 punten per lijn; meer ziet niemand.
-          const stap = Math.max(1, Math.floor((r.i1 - r.i0) / 1200));
-          let punten = "";
-          for (let i = r.i0; i <= r.i1; i += stap) punten += `${X(i).toFixed(1)},${Y(r.y[i] - r.nul).toFixed(1)} `;
-          return <polyline key={r.knoop} data-golf-van={r.knoop} points={punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId})`} />;
-        })}
-        <text x="44" y={H - 1} fontSize="8" fill="var(--s-fg-muted, #64748b)">0 ms</text>
-        <text x={R} y={H - 1} fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{ms.toFixed(ms < 10 ? 2 : 1)} ms</text>
-      </svg>
-      <p data-testid="simulatie-golfvorm-toon" style={{ ...zacht, margin: 0 }}>
-        {venster ? `${toon.f.toFixed(1).replace(".", ",")} Hz${toon.gemeten ? " (gemeten)" : ""}${vasteBreedte ? "" : `, ${venster.perioden} ${venster.perioden === 1 ? "periode" : "perioden"}`}` : `${s.volgen ? "Geen toon te volgen" : "Vrijlopend"}: de laatste ${ms < 10 ? ms.toFixed(1).replace(".", ",") : Math.round(ms)} ms.`}
-      </p>
-    </>
-  );
+  const reeksen = s.meters.map((m) => ({ sleutel: m.knoop, kleur: m.kleur, y: s.scoop?.[`v(${m.knoop.toLowerCase()})`] }));
+  // Het tekenen zelf is gedeeld met de WASM-module (simulatie-weergaven/Scoop.jsx).
+  return <GolfBeeld maat={maat} reeksen={reeksen} lengte={x?.length || 0} fs={s.fs} toon={toon} venster={venster} vasteBreedte={vasteBreedte} stand={s} />;
 }
 
 /**
@@ -2026,7 +1889,7 @@ function Metergrafiek() {
   const nu = lijnen ? lijnen.X(Math.min(t, lijnen.eind)) : 0;
   return (
     <div ref={vak} data-testid="simulatie-schakeling-grafiek" style={{ flexShrink: 0, padding: "0 12px 8px" }}>
-      <div {...greep} data-testid="simulatie-grafiek-greep" title="Sleep om de grafiek groter of kleiner te maken; dubbelklik: standaardhoogte" style={{ height: 7, margin: "0 -12px", cursor: "row-resize", touchAction: "none", borderTop: "1px solid var(--s-border, #e2e8f0)" }} />
+      <ScoopGreep greep={greep} />
       {lijnen && !live && (
         <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, justifyContent: "flex-end" }} title="Toont licht en gestippeld wat er komt als niemand iets bedient">
           <input type="checkbox" data-testid="simulatie-schakeling-vooruit" checked={vooruitAan} onChange={(e) => setVooruit(e.target.checked)} />
@@ -2035,23 +1898,13 @@ function Metergrafiek() {
       )}
       {lijnen && !live && (
         <div style={{ ...zacht, display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <ScoopSchaal live={false} nuT={venster / VAKKEN_T} nuV={(lijnen.max - lijnen.min) / VAKKEN_V} />
+          <Schaal live={false} nuT={venster / VAKKEN_T} nuV={(lijnen.max - lijnen.min) / VAKKEN_V} />
         </div>
       )}
       {live && (
         <div style={{ ...zacht, display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <ScoopSchaal live nuT={golf ? 0.002 : venster / VAKKEN_T} nuV={lijnen ? (lijnen.max - lijnen.min) / VAKKEN_V : 0} />
-          {volgen && !tijdDiv && (
-            <label style={{ display: "flex", alignItems: "center", gap: 4 }} title="Hoeveel perioden van de toon er in beeld staan">
-              Perioden
-              <input type="range" data-testid="simulatie-golfvorm-perioden" min={1} max={16} step={1} value={perioden} onChange={(e) => zet({ perioden: Number(e.target.value) })} style={{ width: 90 }} />
-              <span style={{ minWidth: 14, textAlign: "right" }}>{perioden}</span>
-            </label>
-          )}
-          <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="Toon de golfvorm, stilstaand: een paar perioden van de toon die je erop zet of die het schema zelf maakt. Uit: het verloop in seconden.">
-            <input type="checkbox" data-testid="simulatie-toon-volgen" checked={volgen} onChange={(e) => zet({ volgen: e.target.checked })} />
-            Toon volgen
-          </label>
+          <Schaal live nuT={golf ? 0.002 : venster / VAKKEN_T} nuV={lijnen ? (lijnen.max - lijnen.min) / VAKKEN_V : 0} />
+          <ScoopVolgen stand={{ volgen, perioden, tijdDiv }} zet={zet} />
         </div>
       )}
       {golf ? (
@@ -2097,12 +1950,18 @@ function Metergrafiek() {
 
 /** Het schermtoetsenbord onder het schema, met de noot die klinkt en wat er naar het schema gaat. */
 function Klavier() {
-  const s = useSchakelingRun(useShallow((x) => ({ aan: klavierAan(x), noot: x.noot, mod: !!(x.poorten?.mod || x.poorten?.cutoff), modwiel: x.modwiel, cv: !!x.poorten?.cv, poort: naarPoort(x), ijking: x.ijking, geijkt: x.geijkt, loopt: !!x.live && x.status === "klaar" })));
+  const s = useSchakelingRun(useShallow((x) => ({ los: x.klavierLos, aan: klavierAan(x), noot: x.noot, mod: !!(x.poorten?.mod || x.poorten?.cutoff), modwiel: x.modwiel, cv: !!x.poorten?.cv, poort: naarPoort(x), ijking: x.ijking, geijkt: x.geijkt, loopt: !!x.live && x.status === "klaar" })));
   if (!s.aan) return null;
   let tekst = "Speel met de muis of de letters; + en − voor een octaaf.";
   if (!s.loopt) tekst = "Druk eerst op Simuleer.";
   else if (s.noot != null) tekst = `${nootNaam(s.noot)}${s.cv ? ` · CV ${cvVanNoot(s.noot).toFixed(3).replace(".", ",")} V` : s.poort ? "" : ` · ${midiNaarHz(s.noot).toFixed(1).replace(".", ",")} Hz`}`;
-  return <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} modwiel={s.mod ? s.modwiel : null} zetModwiel={zetModwiel} />;
+  const balk = <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} modwiel={s.mod ? s.modwiel : null} zetModwiel={zetModwiel} extra={s.los ? null : <button type="button" data-testid="simulatie-klavier-los" style={losKnop} title="Zet het klavier in een los venster dat je neerzet waar je wilt" onClick={() => zet({ klavierLos: true })}>Los</button>} />;
+  if (!s.los) return balk;
+  return (
+    <ZweefVenster sleutel="klavier" testid="zweef-klavier" titel="Klavier" begin={{ x: 360, y: 640, b: 720, h: 150 }} minB={360} minH={110} sluit={() => zet({ klavierLos: false })}>
+      {balk}
+    </ZweefVenster>
+  );
 }
 
 /** De panelen die bij het gekozen schema horen (paneelBron.js), het beste eerst. */
@@ -2139,7 +1998,7 @@ function tonendeStanden({ paneel, controls }, s) {
  * Het paneel onder (of in plaats van) het schema: de speler ziet attack en cutoff, niet P1 en P7
  * (notitie "Speel en verander patch"). Draaien op het paneel is draaien aan het onderdeel.
  */
-function Paneel({ gevonden, panelen, diagramId, alleen }) {
+function Paneel({ gevonden, panelen, diagramId, alleen, los = false }) {
   const { bedienbaar, poortAan, front: frontId, knoopVan, patch } = useSchakelingRun(useShallow((s) => ({ patch: s.patch, bedienbaar: s.bedienbaar, poortAan: s.poortAan, front: s.front, knoopVan: s.knoopVan })));
   const { paneel, controls, poorten, gemeten, staat } = gevonden;
   const tonend = useSchakelingRun(useShallow((s) => tonendeStanden(gevonden, s)));
@@ -2168,28 +2027,50 @@ function Paneel({ gevonden, panelen, diagramId, alleen }) {
   }));
   const alsOnderdeel = (id, stand) => /** @type {[string, {pos?: number, dicht?: boolean}]} */ ([controls[id], isRegelaar(paneel.controls[id]) ? { pos: paneelStand(paneel.controls[id], Number(stand)) } : { dicht: !!stand }]);
   const zetStand = (id, stand) => bedien(...alsOnderdeel(id, stand));
-  return (
-    <div style={{ padding: "6px 12px", borderTop: "1px solid var(--s-border, #e2e8f0)", flex: alleen ? "1 1 0" : "0 0 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+  // Kreeg een onderdeel na het maken van het paneel een functie, dan kan de naam van de knop mee.
+  const schema = useSchakeling().elements;
+  const nieuweNamen = useMemo(() => (gevonden.uitModel ? namenUitSchema(staat.elements, gevonden.id, schema) : { zet: {}, namen: [] }), [gevonden, staat, schema]);
+  const vol = alleen || los;
+  const inhoud = (
+    <div style={{ padding: "6px 12px", borderTop: los ? "none" : "1px solid var(--s-border, #e2e8f0)", flex: vol ? "1 1 0" : "0 0 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
         {panelen.length > 1 ? (
           <select data-testid="simulatie-paneel-keuze" aria-label="Paneel" style={veld} value={gevonden.id} onChange={(e) => { zet({ paneel: e.target.value, front: null }); e.target.blur(); }}>
             {panelen.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}
           </select>
-        ) : (
+        ) : los ? null : (
           <span style={{ ...zacht, marginRight: 4 }}>Paneel {paneel.naam}</span>
         )}
         {paneel.fronts.map((f) => (
           <button key={f.id} type="button" data-testid={`simulatie-front-${f.naam.toLowerCase()}`} aria-pressed={f.id === front.id} style={f.id === front.id ? hoofdknop : knop} onClick={() => zet({ front: f.id })}>{f.naam}</button>
         ))}
+        {nieuweNamen.namen.length > 0 && (
+          <button
+            type="button"
+            data-testid="simulatie-paneel-namen"
+            style={knop}
+            title={`De onderdelen in het schema hebben intussen een functie: ${nieuweNamen.namen.map((n) => `${n.van} wordt ${n.naar}`).join(", ")}. Een naam die je zelf gaf blijft staan.`}
+            onClick={() => getProfieltype(PANEEL_PROFIEL)?.useStore?.getState?.().patchElementen({ zet: nieuweNamen.zet, wis: [] })}
+          >
+            Namen uit het schema ({nieuweNamen.namen.length})
+          </button>
+        )}
         <span style={{ flex: 1 }} />
         <PatchBalk key={paneel.id} paneel={paneel} standen={standen} gekozen={patch} kies={(id) => zet({ patch: id })} zetStanden={(nieuw) => bedienMeer(Object.entries(nieuw).filter(([id]) => gekoppeld[id]).map(([id, w]) => alsOnderdeel(id, w)))} />
       </div>
-      <FrontPaneel staat={staat} paneel={paneel} front={front} standen={standen} gekoppeld={gekoppeld} zet={zetStand} actief={Object.fromEntries(Object.entries(paneel.poorten).filter(([, p]) => p.signaal === "gate" && p.richting === "in").map(([s]) => [s, poortAan]))} gemeten={gemeten} stijl={alleen ? { flex: "1 1 0", minHeight: 0 } : { maxHeight: front.poorten ? 300 : 190 }} />
+      <FrontPaneel staat={staat} paneel={paneel} front={front} standen={standen} gekoppeld={gekoppeld} zet={zetStand} actief={Object.fromEntries(Object.entries(paneel.poorten).filter(([, p]) => p.signaal === "gate" && p.richting === "in").map(([s]) => [s, poortAan]))} gemeten={gemeten} stijl={vol ? { flex: "1 1 0", minHeight: 0 } : { maxHeight: front.poorten ? 300 : 190 }} />
     </div>
+  );
+  if (!los) return inhoud;
+  return (
+    <ZweefVenster sleutel="paneel" testid="zweef-paneel" titel={`Paneel ${paneel.naam}`} begin={{ x: 360, y: 380, b: 620, h: 400 }} minB={260} minH={180} sluit={() => zet({ beeld: "beide" })}>
+      {inhoud}
+    </ZweefVenster>
   );
 }
 
-const BEELDEN = [["schema", "Schema"], ["beide", "Beide"], ["paneel", "Paneel"]];
+const BEELDEN = [["schema", "Schema"], ["beide", "Beide"], ["paneel", "Paneel"], ["los", "Los"]];
+const losKnop = { ...knop, padding: "1px 8px", fontSize: 11 };
 
 /**
  * Een paneel maken uit het schema (plan "Profiel Paneel", stap 3): een module met een front en een
@@ -2254,13 +2135,13 @@ export function Main() {
       {(gevonden || diagramId) && (
         <div style={{ display: "flex", gap: 4, padding: "4px 12px", alignItems: "center" }}>
           {gevonden && BEELDEN.map(([id, naam]) => (
-            <button key={id} type="button" data-testid={`simulatie-beeld-${id}`} title="Wat er in beeld staat: het schema, het paneel om op te spelen, of allebei" aria-pressed={beeld === id} style={beeld === id ? hoofdknop : knop} onClick={() => zet({ beeld: /** @type {any} */ (id) })}>{naam}</button>
+            <button key={id} type="button" data-testid={`simulatie-beeld-${id}`} title="Wat er in beeld staat: het schema, het paneel om op te spelen, allebei, of het paneel in een los venster dat je neerzet waar je wilt" aria-pressed={beeld === id} style={beeld === id ? hoofdknop : knop} onClick={() => zet({ beeld: /** @type {any} */ (id) })}>{naam}</button>
           ))}
           {!gevonden?.uitModel && diagramId && <MaakPaneel key={diagramId} diagramId={diagramId} vast={!!gevonden} />}
         </div>
       )}
       {beeld !== "paneel" && <SchemaMetLicht diagramId={diagramId} />}
-      {beeld !== "schema" && gevonden && <Paneel key={gevonden.id} gevonden={gevonden} panelen={panelen} diagramId={diagramId} alleen={beeld === "paneel"} />}
+      {beeld !== "schema" && gevonden && <Paneel key={gevonden.id} gevonden={gevonden} panelen={panelen} diagramId={diagramId} alleen={beeld === "paneel"} los={beeld === "los"} />}
       <Klavier />
       <Metergrafiek />
     </div>

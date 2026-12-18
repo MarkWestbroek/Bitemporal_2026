@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { panelenBij, paneelModelVoor } from "./paneelBron.js";
+import { panelenBij, paneelModelVoor, namenUitSchema } from "./paneelBron.js";
 import { paneelUitSchema, poortUitNaam } from "../../diagramprofielen/paneel/uitSchema.js";
 import { STEM } from "./panelen.js";
 import { modelUitPaneel } from "../../diagramprofielen/paneel/omzetten.js";
@@ -114,4 +114,30 @@ test("paneel uit een schema: de stem houdt haar vaste paneel, met fronts en geme
   assert.equal(p.gemeten, true);
   assert.deepEqual(p.paneel.fronts.map((f) => f.naam), ["Spelen", "Alles"]);
   assert.equal(p.controls.attack, "vb:stem:P1");
+});
+
+test("namen uit het schema: wie nog P1 heet krijgt de functie, een eigen naam en de sleutel blijven", () => {
+  const elements = {
+    a: { id: "a", naam: "P1", elementType: "potmeter", data: {} },
+    b: { id: "b", naam: "P2", elementType: "potmeter", data: {} },
+    c: { id: "c", naam: "P3", elementType: "potmeter", data: {} },
+  };
+  const m = paneelModelVoor(elements, Object.keys(elements), { naam: "Filter", prefix: "x" });
+  // Zonder functies valt er niets bij te werken.
+  assert.deepEqual(namenUitSchema(m.staat.elements, m.realisatieId, elements).namen, []);
+  // Daarna vul je functies in, en hernoem je één knop zelf.
+  const later = { ...elements, a: { ...elements.a, data: { functie: "cutoff" } }, b: { ...elements.b, data: { functie: "resonance" } }, c: { ...elements.c, data: { functie: "drive" } } };
+  const model = { ...m.staat.elements, x_p3: { ...m.staat.elements.x_p3, naam: "Vervorming" } };
+  const { zet, namen } = namenUitSchema(model, m.realisatieId, later);
+  assert.deepEqual(namen, [{ van: "P1", naar: "cutoff" }, { van: "P2", naar: "resonance" }]);
+  assert.equal(zet.x_p1.naam, "cutoff");
+  assert.equal(zet.x_p1.data.sleutel, "p1");
+  assert.equal(zet.x_p3, undefined);
+  assert.deepEqual(zet[m.realisatieId].compartimenten[0].velden.map((v) => v.naam), ["cutoff", "resonance", "P3"]);
+  // Het paneel speelt daarna onder de nieuwe naam, met dezelfde koppeling.
+  const [p] = panelenBij(later, Object.keys(later), { elements: { ...model, ...zet }, diagrams: m.staat.diagrams });
+  assert.equal(p.paneel.controls.p1.naam, "cutoff");
+  assert.equal(p.controls.p1, "a");
+  // Nog een keer: niets meer te doen.
+  assert.deepEqual(namenUitSchema({ ...model, ...zet }, m.realisatieId, later).namen, []);
 });

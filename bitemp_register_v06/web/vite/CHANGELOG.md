@@ -8,6 +8,24 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **De module heeft dezelfde scoop als een schakeling** (18-12, Mark). Tijd en hoogte per vakje, AC, *Toon volgen*,
+  perioden en de greep om de scoop groter te maken; de lijnen zijn de invoer en de uitgang. Het scherm is ook
+  hetzelfde ingedeeld: klavier en scoop onderaan. De scoop zelf staat nu op één plek (`simulatie-weergaven/Scoop.jsx`).
+- **Een filter in een module kan zelf oscilleren** (18-12, Mark). Het MS-20-filter bleef met de resonantie open
+  stil zolang er geen invoer was: een rekenmodel begint niet uit volkomen stilte. Onder elke invoer ligt nu
+  onhoorbare grondruis (−120 dB), zoals een schakeling die altijd heeft.
+- **Welke build van een module** (18-12, Mark). Bij *Wat de module zegt* staan de datum en de grootte van het
+  bestand: een module geeft zelf geen versie, en een oudere build kan zich anders gedragen.
+- **Het paneel en het klavier in een los venster** (18-12, Mark). In de simulatie van een schakeling staat naast
+  *Schema*, *Beide* en *Paneel* de keuze *Los*: het paneel zweeft dan boven het schema. Je versleept het aan de kop
+  en maakt het groter aan de hoek; plek en grootte worden onthouden. Het klavier heeft een knop *Los*. De rest van
+  het scherm blijft te bedienen; *Vastzetten* zet het terug.
+- **Namen uit het schema** (18-12, Mark). Kreeg een onderdeel een functie nadat je het paneel maakte, dan staat er bij
+  het paneel een knop die de knoppen die nog P1 heten de nieuwe naam geeft. Een naam die je zelf gaf blijft staan, en
+  patches blijven werken.
+- **De proef met een WASM-module heeft het klavier** (18-12). Heeft de module een ingang voor toonhoogte of gate
+  (zoals *acid* en de CR-78), dan speelt het klavier daarop. De invoer kent dezelfde vormen als bij een schakeling:
+  zaagtand, blok, sinus en ruis.
 - **Proef: een WASM-module van MusicBrain laten klinken** (18-12, akkoord Mark). In Simulatie staat naast *Proces* en
   *Schakeling* de keuze *Module*: kies een `.wasm`-bestand, zie wat de module over zichzelf zegt, laat haar klinken op
   ruis of een toon en zet haar controls. De browser onthoudt het bestand. Nog los van het paneel, en zonder toonhoogte

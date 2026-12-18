@@ -20,7 +20,7 @@ function open() {
   });
 }
 
-/** @param {{naam: string, bytes: ArrayBuffer}} bestand */
+/** @param {{naam: string, bytes: ArrayBuffer, gewijzigd?: number|null}} bestand */
 export async function onthoud(bestand) {
   const db = await open();
   if (!db) return;
@@ -32,7 +32,7 @@ export async function onthoud(bestand) {
   db.close();
 }
 
-/** @returns {Promise<{naam: string, bytes: ArrayBuffer}|null>} */
+/** @returns {Promise<{naam: string, bytes: ArrayBuffer, gewijzigd?: number|null}|null>} */
 export async function onthouden() {
   const db = await open();
   if (!db) return null;

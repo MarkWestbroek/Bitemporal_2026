@@ -133,6 +133,68 @@ test("paneel maken uit een schema: de fuzz krijgt een knop per potmeter, al geko
   expect((await onderdeel(page, "P1")).pos).not.toBeCloseTo(voor, 2);
 });
 
+test("los venster: het paneel zweeft boven het schema, laat zich verslepen en speelt; namen komen uit het schema", async ({ page }) => {
+  test.setTimeout(120_000);
+  await laad(page, "fuzz", false);
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await page.getByTestId("simulatie-paneel-maken").click();
+  await expect(page.getByTestId("simulatie-paneel")).toBeVisible();
+  await expect(page.getByTestId("zweef-paneel")).toHaveCount(0);
+
+  await page.getByTestId("simulatie-beeld-los").click();
+  const venster = page.getByTestId("zweef-paneel");
+  await expect(venster).toBeVisible();
+  await expect(venster.getByTestId("simulatie-paneel")).toBeVisible();
+  // Verslepen aan de kop.
+  const voor = await venster.boundingBox();
+  const kop = await page.getByTestId("zweef-paneel-kop").boundingBox();
+  await page.mouse.move(kop.x + 40, kop.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(kop.x + 40 - 150, kop.y + 8 - 120, { steps: 5 });
+  await page.mouse.up();
+  const na = await venster.boundingBox();
+  expect(Math.round(na.x - voor.x)).toBe(-150);
+  expect(Math.round(na.y - voor.y)).toBe(-120);
+  // Groter maken aan de hoek.
+  const hoek = await page.getByTestId("zweef-paneel-hoek").boundingBox();
+  await page.mouse.move(hoek.x + 8, hoek.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(hoek.x + 8 + 60, hoek.y + 8 + 40, { steps: 4 });
+  await page.mouse.up();
+  const groter = await venster.boundingBox();
+  expect(Math.round(groter.width - na.width)).toBe(60);
+  expect(Math.round(groter.height - na.height)).toBe(40);
+  // Het paneel speelt in het venster.
+  const start = (await onderdeel(page, "P1")).pos;
+  const b = await venster.locator('[data-control="p1"]').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 30, { steps: 4 });
+  await page.mouse.up();
+  expect((await onderdeel(page, "P1")).pos).not.toBeCloseTo(start, 2);
+
+  // Het onderdeel krijgt in het schema een functie: de knop kan die naam overnemen.
+  await expect(page.getByTestId("simulatie-paneel-namen")).toHaveCount(0);
+  await page.evaluate((r) => {
+    const st = window.__e2eModules[r].getProfieltype("schakeling05").useStore.getState();
+    const p1 = st.elements["vb:fuzz:P1"];
+    st.patchElementen({ zet: { [p1.id]: { ...p1, data: { ...p1.data, functie: "fuzz" } } }, wis: [] });
+  }, REGISTER);
+  await page.getByTestId("simulatie-paneel-namen").click();
+  await expect(venster.locator('[data-control="p1"]')).toContainText("fuzz");
+  await expect(page.getByTestId("simulatie-paneel-namen")).toHaveCount(0);
+
+  // Vastzetten zet het paneel terug onder het schema; de plek van het venster is onthouden.
+  await page.getByTestId("zweef-paneel-vast").click();
+  await expect(page.getByTestId("zweef-paneel")).toHaveCount(0);
+  await expect(page.getByTestId("simulatie-paneel")).toBeVisible();
+  await page.getByTestId("simulatie-beeld-los").click();
+  const terug = await page.getByTestId("zweef-paneel").boundingBox();
+  expect(Math.round(terug.x)).toBe(Math.round(groter.x));
+  expect(Math.round(terug.width)).toBe(Math.round(groter.width));
+});
+
 test("tekenen: een knop op de plaat hoort bij de module, en de inspector zegt wat er nog ontbreekt", async ({ page }) => {
   test.setTimeout(120_000);
   await laad(page, "stem", null);
