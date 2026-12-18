@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Proef: een WASM-module van MusicBrain laten klinken** (18-12, akkoord Mark). In Simulatie staat naast *Proces* en
+  *Schakeling* de keuze *Module*: kies een `.wasm`-bestand, zie wat de module over zichzelf zegt, laat haar klinken op
+  ruis of een toon en zet haar controls. De browser onthoudt het bestand. Nog los van het paneel, en zonder toonhoogte
+  en gate.
 - **Rekenen in een expressie** (18-12, akkoord Mark): aftrekken, vermenigvuldigen en delen (`a - b`, `a * b`,
   `a / b`, `-a`, haakjes), in afgeleide velden, beslistabellen, condities en de simulatie. Alleen met getallen;
   anders is de uitkomst leeg. De export zet het om naar de engine. `+` blijft tekst samenvoegen.

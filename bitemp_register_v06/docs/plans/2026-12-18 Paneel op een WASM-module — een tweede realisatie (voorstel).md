@@ -128,3 +128,22 @@ Mark noemde de CR-78 als nagebouwde analoge schakelingen. Nagekeken in `firmware
 De CR-78 is daarmee een goede derde proef: een drum met een gate, naast een schema van dezelfde drum zodra dat er
 is. Voor het vergelijken telt dat de twee kanten elk hun eigen ruis hebben en dus nooit gelijk klinken; je
 vergelijkt de klankkleur en het verloop, niet de golfvorm.
+
+## 8. Stap 1 (SIMSCH, 18-12)
+
+Branch `feat/wasm-gastheer`. In de activiteit Simulatie staat naast *Proces* en *Schakeling* de keuze **Module**:
+kies een `.wasm`-bestand, zie wat de module zegt, laat haar klinken op ruis of een toon en zet haar controls. De code
+staat in `web/vite/src/studio/simulatie-wasm/` (zie de README daar).
+
+Wat de proef met het MS-20-filter laat zien:
+
+- **Het werkt.** De module laadt zonder iets van buiten te vragen en klinkt in de browser. De afsnijfrequentie
+  verandert het geluid, in een unittest en in een browsertest gemeten.
+- **Het kost weinig.** Op deze pc rekent het filter ongeveer 300 tot 400 keer sneller dan de werkelijke tijd.
+- **Het bereik van een control staat niet in de module.** §2 zei "niet nagekeken of elke control van 0 tot 1
+  loopt": dat is niet zo. `cutoff` is in Hz, `cv_amt` begint op 2, `type` is een nummer. Voor stap 2 betekent dit
+  dat het paneel het bereik moet dragen (de eigenschappen laagste en hoogste waarde en verloop bestaan al), of dat
+  het uit de moduledefinitie van MusicBrain komt. De schuif in het proefscherm is geraden.
+
+Nog niet: toonhoogte en gate (dus *acid* en de CR-78 klinken nog niet), meer dan één uitgang tegelijk, en de koppeling
+met een paneel.

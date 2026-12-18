@@ -1,6 +1,6 @@
 /**
  * simulatieSubject — wat de activiteit Simulatie doorrekent: een proces (BPMN met DMN, zoals het
- * was) of een schakeling (plan "Simulatie van software en hardware" §5.9, Mark 13-12). Bewust een
+ * was), een WASM-module (proef, 18-12) of een schakeling (plan "Simulatie van software en hardware" §5.9, Mark 13-12). Bewust een
  * klein los bestand: de activiteit wisselt hierop, en het scherm voor de schakeling
  * (activities/simulatieSchakeling.jsx) wordt pas geladen als iemand "schakeling" kiest.
  */
@@ -9,7 +9,8 @@ import { create } from "zustand";
 const SLEUTEL = "studio-simulatie-subject";
 const lees = () => {
   try {
-    return globalThis.localStorage?.getItem(SLEUTEL) === "schakeling" ? "schakeling" : "proces";
+    const bewaard = globalThis.localStorage?.getItem(SLEUTEL);
+    return bewaard === "schakeling" || bewaard === "module" ? bewaard : "proces";
   } catch {
     return "proces";
   }
@@ -30,6 +31,7 @@ export const useSimulatieSubject = create((set) => ({
 const SUBJECTEN = [
   ["proces", "Proces", "Een BPMN-proces met zijn beslistabellen"],
   ["schakeling", "Schakeling", "Een elektronisch schema, doorgerekend in de tijd"],
+  ["module", "Module", "Proef: een WASM-module van MusicBrain laten klinken"],
 ];
 
 /** De keuze bovenaan de zijbalk van de activiteit. */
