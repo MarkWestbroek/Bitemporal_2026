@@ -6,11 +6,20 @@
  *
  * De gastheer staat in ../simulatie-wasm/ (mmbModule.js: lezen en rekenen; wasmGeluid.js: de worklet).
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { create } from "zustand";
-import { laadModule, beschrijf, bereikVan, meetSnelheid } from "../simulatie-wasm/mmbModule.js";
+import { useShallow } from "zustand/react/shallow";
+import { laadModule, beschrijf, bereikVan, meetSnelheid, klavierIngangen } from "../simulatie-wasm/mmbModule.js";
 import { maakWasmGeluid } from "../simulatie-wasm/wasmGeluid.js";
 import { onthoud, onthouden, vergeet } from "../simulatie-wasm/bestandOnthouden.js";
+import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
+import { maakStapel } from "./simulatieKlavier.js";
+import { midiNaarHz, nootNaam } from "./simulatieMidi.js";
+import { ZweefVenster } from "../simulatie-weergaven/ZweefVenster.jsx";
+import { ScoopSchaal, ScoopVolgen, ScoopGreep, GolfBeeld, useGrafiekMaat } from "../simulatie-weergaven/Scoop.jsx";
+import { GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
+import { toonVan } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
+import { scoopLengte, vensterVan, SCOOP_MAX } from "../../diagramprofielen/schakeling/simulatie/scoop.js";
 
 const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
 const hoofdknop = { ...knop, background: "linear-gradient(90deg, #60a5fa, #6366f1)", color: "#fff", border: "1px solid #6366f1" };
@@ -18,25 +27,30 @@ const kop = { fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterS
 const veld = { fontSize: 12, padding: "2px 4px", border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 3, background: "var(--s-bg, #fff)", color: "var(--s-fg, #1f2937)" };
 const zacht = { fontSize: 12, color: "var(--s-fg-muted, #64748b)" };
 
-const LEEG = { naam: "", bytes: null, beschrijving: null, snelheid: null, fout: "", speelt: false, standen: {}, ingang: -1, uitgang: 0, piek: 0, onderbrekingen: null };
+const LEEG = { naam: "", gewijzigd: null, bytes: null, beschrijving: null, snelheid: null, fout: "", speelt: false, standen: {}, ingang: -1, uitgang: 0, piek: 0, onderbrekingen: null, noot: null };
 
-export const useModuleRun = create(() => ({ ...LEEG, bron: { soort: "ruis", f: 110, ampl: 0.5 }, volume: 0.3 }));
+/**
+ * `klavier`: bepaalt het klavier de toon van de invoer (bij een module zonder ingang voor toonhoogte of gate)?
+ * `tijdDiv`, `voltDiv`, `ac`, `volgen`, `perioden`: de stand van de scoop, zoals bij een schakeling.
+ */
+export const useModuleRun = create(() => ({ ...LEEG, bron: { soort: "ruis", f: 110, ampl: 0.5 }, volume: 0.3, klavier: false, klavierLos: false, tijdDiv: 0, voltDiv: 0, ac: false, volgen: true, perioden: 3 }));
 const zet = (deel) => useModuleRun.setState(deel);
 
-/** Het geluid dat nu loopt, en het laatste beeld van de golfvorm (buiten de store: tien keer per seconde). */
+/** Het geluid dat nu loopt. */
 let geluid = null;
-let laatsteBeeld = null;
-const kijkers = new Set();
+/** Het laatste beeld van de scoop: de invoer en de uitgang. In een eigen store: het komt twintig keer per seconde. */
+const useScoopBeeld = create(() => ({ beeld: /** @type {{in: Float32Array, uit: Float32Array} | null} */ (null) }));
 
 /** Lees een bestand in: controleren, beschrijven en meten. De fout is een zin voor de gebruiker. */
-export async function kiesBestand(naam, bytes, { bewaar = true } = {}) {
+/** `gewijzigd`: wanneer het bestand voor het laatst gewijzigd is (ms), als de browser dat weet: zo zie je welke build het is. */
+export async function kiesBestand(naam, bytes, { bewaar = true, gewijzigd = null } = {}) {
   await stop();
   try {
     const beschrijving = beschrijf(laadModule(bytes));
     const ingang = beschrijving.ingangen.findIndex((p) => p.soort === "audio");
     const uitgang = Math.max(0, beschrijving.uitgangen.findIndex((p) => p.soort === "audio"));
-    zet({ ...LEEG, naam, bytes, beschrijving, ingang, uitgang, snelheid: meetSnelheid(bytes, { seconden: 1 }).keerSnellerDanEcht });
-    if (bewaar) onthoud({ naam, bytes });
+    zet({ ...LEEG, naam, gewijzigd, bytes, beschrijving, ingang, uitgang, snelheid: meetSnelheid(bytes, { seconden: 1 }).keerSnellerDanEcht });
+    if (bewaar) onthoud({ naam, bytes, gewijzigd });
   } catch (fout) {
     zet({ ...LEEG, naam, fout: String(fout?.message || fout) });
   }
@@ -52,13 +66,17 @@ export async function start() {
       uitgang: s.uitgang,
       volume: s.volume,
       controls: Object.entries(s.standen).map(([i, v]) => [Number(i), v]),
+      scoop: SCOOP_MAX,
       opBeeld: (beeld, piek) => {
-        laatsteBeeld = beeld;
-        for (const k of kijkers) k(beeld);
+        useScoopBeeld.setState({ beeld });
         if (Math.abs(piek - useModuleRun.getState().piek) > 0.005) zet({ piek, onderbrekingen: geluid?.onderbrekingen() ?? null });
       },
       opFout: (fout) => zet({ fout, speelt: false }),
     });
+    // Een gate-ingang begint laag: anders weet de module niet dat er iets op zit.
+    const { gate } = klavierIngangen(s.beschrijving);
+    if (gate >= 0) geluid.zetVast(gate, 0);
+    if (klavierOpToon(s)) geluid.zetBron({ ...s.bron, ampl: 0 });
     zet({ speelt: true, fout: "" });
   } catch (fout) {
     geluid = null;
@@ -69,9 +87,42 @@ export async function start() {
 export async function stop() {
   const g = geluid;
   geluid = null;
-  laatsteBeeld = null;
+  useScoopBeeld.setState({ beeld: null });
   if (g) await g.stop();
-  if (useModuleRun.getState().speelt) zet({ speelt: false, piek: 0 });
+  stapel.leeg();
+  if (useModuleRun.getState().speelt) zet({ speelt: false, piek: 0, noot: null });
+}
+
+/** De invoervormen met een toonhoogte. */
+const TONEN = ["zaagtand", "blok", "sinus"];
+
+/** Wat er ingedrukt is; één stem, de laatste toets klinkt (zoals bij een schakeling). */
+const stapel = maakStapel();
+
+/** Heeft de module ingangen voor het klavier (toonhoogte of gate)? */
+const heeftPoort = (d) => { const k = klavierIngangen(d); return k.voct >= 0 || k.gate >= 0; };
+/** Bepaalt het klavier de toon van de invoer? Dan zwijgt de toon zonder toets. */
+const klavierOpToon = (s) => !!s.beschrijving && !heeftPoort(s.beschrijving) && s.klavier && s.ingang >= 0 && s.bron.soort !== "ruis" && s.bron.soort !== "geen";
+const klavierAan = (s) => !!s.beschrijving && (heeftPoort(s.beschrijving) || klavierOpToon(s));
+
+/**
+ * Een toets van het klavier. Heeft de module een ingang voor toonhoogte of gate, dan gaat de noot
+ * daarheen (1 V per octaaf met 0 V op de middelste C; gate 1 of 0). Anders zet hij de toon van de invoer.
+ */
+export function speelNoot(bron, noot) {
+  const n = stapel.zet(bron, noot);
+  const s = useModuleRun.getState();
+  if (n === s.noot || !s.beschrijving) return;
+  zet({ noot: n });
+  const { voct, gate } = klavierIngangen(s.beschrijving);
+  if (voct >= 0 || gate >= 0) {
+    if (n != null && voct >= 0) geluid?.zetVast(voct, (n - 60) / 12);
+    if (gate >= 0) geluid?.zetVast(gate, n == null ? 0 : 1);
+  } else if (klavierOpToon(s)) {
+    const f = n == null ? s.bron.f : Math.round(midiNaarHz(n) * 100) / 100;
+    zet({ bron: { ...s.bron, f } });
+    geluid?.zetBron({ ...s.bron, f, ampl: n == null ? 0 : s.bron.ampl });
+  }
 }
 
 function zetControl(i, v) {
@@ -79,7 +130,13 @@ function zetControl(i, v) {
   zet({ standen: { ...useModuleRun.getState().standen, [i]: v } });
   geluid?.zetControl(i, v);
 }
-const zetBron = (deel) => { const bron = { ...useModuleRun.getState().bron, ...deel }; zet({ bron }); geluid?.zetBron(bron); };
+const zetBron = (deel) => {
+  const bron = { ...useModuleRun.getState().bron, ...deel };
+  zet({ bron });
+  const s = useModuleRun.getState();
+  geluid?.zetBron(klavierOpToon(s) && s.noot == null ? { ...bron, ampl: 0 } : bron);
+};
+const zetKlavier = (aan) => { zet({ klavier: aan }); zetBron({}); };
 
 /** Een schuif van 0 tot 1000 over het bereik, logaritmisch bij een frequentie. */
 const naarSchuif = (b, v) => Math.round(1000 * (b.log ? Math.log(Math.max(v, b.min) / b.min) / Math.log(b.max / b.min) : (v - b.min) / (b.max - b.min || 1)));
@@ -99,6 +156,9 @@ function Control({ i, control }) {
   );
 }
 
+/** Een tijdstip als "12-12-2026 23:29". */
+const datumTekst = (ms) => { const d = new Date(ms), n = (x) => String(x).padStart(2, "0"); return `${n(d.getDate())}-${n(d.getMonth() + 1)}-${d.getFullYear()} ${n(d.getHours())}:${n(d.getMinutes())}`; };
+
 const poorten = (lijst) => lijst.map((p) => `${p.id} (${p.soort})`).join(", ") || "geen";
 
 export function Sidebar() {
@@ -107,7 +167,7 @@ export function Sidebar() {
   // Het bestand van de vorige keer, als de browser het nog heeft.
   useEffect(() => {
     if (useModuleRun.getState().bytes) return;
-    onthouden().then((b) => { if (b && !useModuleRun.getState().bytes) kiesBestand(b.naam, b.bytes, { bewaar: false }); });
+    onthouden().then((b) => { if (b && !useModuleRun.getState().bytes) kiesBestand(b.naam, b.bytes, { bewaar: false, gewijzigd: b.gewijzigd ?? null }); });
   }, []);
   // Wie het scherm verlaat, hoort niets meer.
   useEffect(() => () => { stop(); }, []);
@@ -116,7 +176,7 @@ export function Sidebar() {
   return (
     <div style={{ padding: "8px 10px", overflow: "auto" }} data-testid="simulatie-module">
       <p style={{ ...kop, marginTop: 0 }}>WASM-module (proef)</p>
-      <input ref={kies} type="file" accept=".wasm,application/wasm" style={{ display: "none" }} data-testid="module-bestand" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) kiesBestand(f.name, await f.arrayBuffer()); }} />
+      <input ref={kies} type="file" accept=".wasm,application/wasm" style={{ display: "none" }} data-testid="module-bestand" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) kiesBestand(f.name, await f.arrayBuffer(), { gewijzigd: f.lastModified || null }); }} />
       <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
         <button type="button" style={knop} onClick={() => kies.current?.click()}>Kies een .wasm-bestand…</button>
         {s.bytes && <button type="button" style={knop} title="Haalt het bestand uit de browser; het bestand op je pc blijft" onClick={async () => { await stop(); await vergeet(); zet({ ...LEEG }); }}>Vergeet</button>}
@@ -128,6 +188,7 @@ export function Sidebar() {
           <p style={kop}>Wat de module zegt</p>
           <div style={{ fontSize: 12, lineHeight: 1.5 }} data-testid="module-beschrijving">
             <div><b>{d.typeId}</b></div>
+            <div data-testid="module-bestand-kenmerk" title="De module geeft zelf geen versie; aan de datum en de grootte zie je welke build dit is">Bestand: {s.gewijzigd ? `${datumTekst(s.gewijzigd)}, ` : ""}{s.bytes.byteLength.toLocaleString("nl-NL")} bytes</div>
             <div>Klok: {d.rate} Hz, blok van {d.blok}</div>
             <div>In: {poorten(d.ingangen)}</div>
             <div>Uit: {poorten(d.uitgangen)}</div>
@@ -139,10 +200,18 @@ export function Sidebar() {
             <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
               <select style={veld} aria-label="Invoer" data-testid="module-bron" value={s.bron.soort} onChange={(e) => zetBron({ soort: e.target.value })}>
                 <option value="ruis">ruis</option>
-                <option value="toon">toon (zaagtand)</option>
+                <option value="zaagtand">zaagtand</option>
+                <option value="blok">blok</option>
+                <option value="sinus">sinus</option>
                 <option value="geen">geen</option>
               </select>
-              {s.bron.soort === "toon" && <label style={zacht}><input type="number" min={20} max={5000} style={{ ...veld, width: 60 }} value={s.bron.f} onChange={(e) => zetBron({ f: Number(e.target.value) || 110 })} /> Hz</label>}
+              {/* Dezelfde schuif als bij de toon op een schakeling. */}
+              {TONEN.includes(s.bron.soort) && (
+                <>
+                  <input data-testid="module-bron-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(s.bron.f)} onChange={(e) => zetBron({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
+                  <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{s.noot != null && klavierOpToon(s) ? nootNaam(s.noot) : `${Math.round(s.bron.f)} Hz`}</span>
+                </>
+              )}
               {audioIn.length > 1 && (
                 <select style={veld} aria-label="Op ingang" value={s.ingang} onChange={(e) => { const ingang = Number(e.target.value); zet({ ingang }); geluid?.kiesIngang(ingang); }}>
                   {audioIn.map(([i, p]) => <option key={i} value={i}>op {p.id}</option>)}
@@ -150,8 +219,15 @@ export function Sidebar() {
               )}
             </div>
           ) : (
-            <p style={{ ...zacht, margin: 0 }}>Deze module heeft geen audio-ingang. Toonhoogte en gate komen in een volgende stap.</p>
+            <p style={{ ...zacht, margin: 0 }}>Deze module heeft geen audio-ingang.</p>
           )}
+          {heeftPoort(d) ? (
+            <p style={{ ...zacht, margin: "4px 0 0" }}>Het klavier speelt op {[klavierIngangen(d).voct >= 0 && "de toonhoogte", klavierIngangen(d).gate >= 0 && "de gate"].filter(Boolean).join(" en ")} van de module.</p>
+          ) : audioIn.length > 0 && TONEN.includes(s.bron.soort) ? (
+            <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, margin: "4px 0 0", cursor: "pointer" }} title="De toon klinkt dan alleen als je een toets indrukt, op de hoogte van die toets">
+              <input type="checkbox" data-testid="module-klavier-aan" checked={s.klavier} onChange={(e) => zetKlavier(e.target.checked)} /> klavier bepaalt de toon
+            </label>
+          ) : null}
 
           <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 0" }}>
             <button type="button" style={s.speelt ? knop : hoofdknop} data-testid="module-start" onClick={() => (s.speelt ? stop() : start())}>{s.speelt ? "Stop" : "Laat horen"}</button>
@@ -167,49 +243,91 @@ export function Sidebar() {
   );
 }
 
-/** De golfvorm van de uitgang, zoals de worklet hem tien keer per seconde stuurt. */
-function Golfvorm() {
-  const doek = useRef(null);
+/** De kleuren van de lijnen: de invoer en de uitgang, zoals de toon en de eerste meter bij een schakeling. */
+const KLEUR_IN = "#06b6d4", KLEUR_UIT = "#f97316";
+/** De scoop houdt 0,3 s vast: langer dan 20 ms per vakje past niet. */
+const TIJDEN = TIJD_DIV.filter((x) => x <= GOLF_TOT);
+
+/**
+ * De scoop van de module: dezelfde als bij een schakeling (simulatie-weergaven/Scoop.jsx), met de invoer
+ * en de uitgang als lijnen. Hij staat stil op de toon van de invoer; zwijgt die, dan op de toon die de
+ * module zelf maakt (een oscillator, of een filter dat zelf oscilleert).
+ */
+function Scoop() {
+  const { maat, vak, greep } = useGrafiekMaat();
+  const s = useModuleRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, volgen: x.volgen, perioden: x.perioden, bron: x.bron, noot: x.noot, ingang: x.ingang, uitgang: x.uitgang, speelt: x.speelt, fs: x.beschrijving?.rate || 44100, voct: x.beschrijving ? klavierIngangen(x.beschrijving).voct : -1, opToon: klavierOpToon(x), uitNaam: x.beschrijving?.uitgangen[x.uitgang]?.id || "uit" })));
+  const beeld = useScoopBeeld((x) => x.beeld);
+  const invoerAan = s.ingang >= 0 && s.bron.soort !== "geen";
+  // De toon van de invoer is bekend zolang hij klinkt.
+  const bekend = invoerAan && TONEN.includes(s.bron.soort) && s.bron.ampl > 0 && !(s.opToon && s.noot == null) ? s.bron.f : null;
+  const x = beeld ? (bekend ? beeld.in : beeld.uit) : null;
+  const vasteBreedte = s.tijdDiv ? s.tijdDiv * VAKKEN_T * s.fs : 0;
+  const verwacht = s.voct >= 0 && s.noot != null ? midiNaarHz(s.noot) : null;
+  const toon = useMemo(() => (x && s.volgen ? toonVan(x, s.fs, { bekend, verwacht }) : null), [x, s.fs, bekend, verwacht, s.volgen]);
+  // De gemeten toon beweegt iets; de lengte hoeft pas mee als het een stap van een achtste octaaf is.
+  const grof = toon ? 2 ** (Math.floor(Math.log2(toon.f) * 8) / 8) : null;
   useEffect(() => {
-    const teken = (beeld) => {
-      const c = doek.current;
-      if (!c) return;
-      const g = c.getContext("2d"), w = c.width, h = c.height;
-      g.clearRect(0, 0, w, h);
-      g.strokeStyle = "#94a3b8";
-      g.lineWidth = 1;
-      g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-      if (!beeld) return;
-      g.strokeStyle = "#6366f1";
-      g.lineWidth = 1.5;
-      g.beginPath();
-      for (let k = 0; k < beeld.length; k++) {
-        const x = (k / (beeld.length - 1)) * w, y = h / 2 - Math.max(-1, Math.min(1, beeld[k])) * (h / 2 - 4);
-        if (k) g.lineTo(x, y); else g.moveTo(x, y);
-      }
-      g.stroke();
-    };
-    teken(laatsteBeeld);
-    kijkers.add(teken);
-    return () => { kijkers.delete(teken); };
-  }, []);
-  return <canvas ref={doek} width={900} height={260} data-testid="module-golfvorm" style={{ width: "100%", maxWidth: 900, height: 260, border: "1px solid var(--s-border, #e2e8f0)", borderRadius: 4, background: "var(--s-bg, #fff)" }} />;
+    if (s.speelt) geluid?.zetScoop(scoopLengte(grof, s.perioden, s.fs, vasteBreedte));
+  }, [grof, s.perioden, s.fs, vasteBreedte, s.speelt]);
+  const venster = x?.length && toon ? vensterVan(x, s.fs, toon.f, s.perioden, vasteBreedte) : null;
+  const reeksen = [
+    ...(invoerAan ? [{ sleutel: "in", naam: "invoer", kleur: KLEUR_IN, y: beeld?.in }] : []),
+    { sleutel: "uit", naam: `uitgang ${s.uitNaam}`, kleur: KLEUR_UIT, y: beeld?.uit },
+  ];
+  const stip = (kleur) => <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: kleur, marginRight: 4 }} />;
+  return (
+    <div ref={vak} data-testid="simulatie-module-scoop" style={{ flexShrink: 0, padding: "0 12px 8px" }}>
+      <ScoopGreep greep={greep} />
+      <div style={{ ...zacht, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {invoerAan && <span>{stip(KLEUR_IN)}invoer</span>}
+        <span style={{ marginRight: "auto" }}>{stip(KLEUR_UIT)}uitgang {s.uitNaam}</span>
+        <ScoopSchaal stand={s} zet={zet} tijden={TIJDEN} nuT={0.002} nuV={2 / VAKKEN_V} eenheid="" />
+        <ScoopVolgen stand={s} zet={zet} />
+      </div>
+      <GolfBeeld maat={maat} reeksen={reeksen} lengte={x?.length || 0} fs={s.fs} toon={toon} venster={venster} vasteBreedte={vasteBreedte} stand={s} eenheid="" leeg="De golfvorm verschijnt zodra de module speelt (Laat horen)." />
+    </div>
+  );
 }
 
-export function Main() {
-  const { beschrijving: d, speelt, piek, onderbrekingen } = useModuleRun();
+/** Het klavier van de simulatie, hier op de module; vast onder de golfvorm of in een los venster. */
+function Klavier() {
+  const s = useModuleRun();
+  if (!klavierAan(s)) return null;
+  const k = klavierIngangen(s.beschrijving);
+  let tekst = "Speel met de muis of de letters; + en − voor een octaaf.";
+  if (!s.speelt) tekst = "Druk eerst op Laat horen.";
+  else if (s.noot != null) tekst = `${nootNaam(s.noot)}${k.voct >= 0 ? ` · CV ${((s.noot - 60) / 12).toFixed(3).replace(".", ",")} V` : k.gate >= 0 ? "" : ` · ${midiNaarHz(s.noot).toFixed(1).replace(".", ",")} Hz`}`;
+  const balk = <KlavierBalk noot={s.noot} speel={speelNoot} tekst={tekst} extra={s.klavierLos ? null : <button type="button" data-testid="simulatie-klavier-los" style={{ ...knop, padding: "1px 8px", fontSize: 11 }} title="Zet het klavier in een los venster dat je neerzet waar je wilt" onClick={() => zet({ klavierLos: true })}>Los</button>} />;
+  if (!s.klavierLos) return balk;
   return (
-    <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, height: "100%", minHeight: 0, overflow: "auto" }} data-testid="simulatie-module-main">
+    <ZweefVenster sleutel="klavier" testid="zweef-klavier" titel="Klavier" begin={{ x: 360, y: 640, b: 720, h: 150 }} minB={360} minH={110} sluit={() => zet({ klavierLos: false })}>
+      {balk}
+    </ZweefVenster>
+  );
+}
+
+/**
+ * Dezelfde indeling als bij een schakeling: bovenaan wat er speelt, in het midden de plek van het paneel,
+ * onderaan het klavier en de scoop.
+ */
+export function Main() {
+  const { beschrijving: d, speelt, piek, onderbrekingen, uitgang } = useModuleRun(useShallow((s) => ({ beschrijving: s.beschrijving, speelt: s.speelt, piek: s.piek, onderbrekingen: s.onderbrekingen, uitgang: s.uitgang })));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }} data-testid="simulatie-module-main">
       {!d ? (
-        <p style={zacht}>Kies links een .wasm-bestand van een module. Je hoort haar daarna op ruis of een toon, en zet haar controls.</p>
+        <p style={{ ...zacht, padding: 16, margin: 0 }}>Kies links een .wasm-bestand van een module. Je hoort haar daarna op ruis of een toon, of speelt haar met het klavier, en zet haar controls.</p>
       ) : (
         <>
-          <div style={{ fontSize: 13 }}><b>{d.typeId}</b> <span style={zacht}>— uitgang {d.uitgangen[useModuleRun.getState().uitgang]?.id || "geen"}</span></div>
-          <Golfvorm />
-          <div style={zacht} data-testid="module-status" data-speelt={speelt ? "ja" : "nee"} data-piek={piek.toFixed(3)}>
-            {speelt ? `Speelt. Piek ${piek.toFixed(2)} (1 is vol).` : "Staat stil."}
-            {speelt && onderbrekingen != null ? ` Onderbrekingen in het geluid: ${onderbrekingen}.` : ""}
+          <div style={{ padding: "8px 12px", fontSize: 13 }}>
+            <b>{d.typeId}</b> <span style={zacht}>— uitgang {d.uitgangen[uitgang]?.id || "geen"}</span>
+            <div style={zacht} data-testid="module-status" data-speelt={speelt ? "ja" : "nee"} data-piek={piek.toFixed(3)}>
+              {speelt ? `Speelt. Piek ${piek.toFixed(2)} (1 is vol).` : "Staat stil."}
+              {speelt && onderbrekingen != null ? ` Onderbrekingen in het geluid: ${onderbrekingen}.` : ""}
+            </div>
           </div>
+          <div style={{ ...zacht, flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, textAlign: "center" }}>Hier komt het paneel van de module. Tot die tijd staan haar controls links.</div>
+          <Klavier />
+          <Scoop />
         </>
       )}
     </div>

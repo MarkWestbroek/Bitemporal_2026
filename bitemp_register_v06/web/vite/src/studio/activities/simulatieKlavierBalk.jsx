@@ -22,8 +22,9 @@ function bewaardOctaaf() {
 }
 
 /** @param {{noot: number|null, speel: (bron: string, noot: number|null) => void, tekst: string,
- *   modwiel?: number|null, zetModwiel?: (w: number) => void}} props `modwiel` (0–1): null = geen mod wheel */
-export function KlavierBalk({ noot, speel, tekst, modwiel = null, zetModwiel }) {
+ *   modwiel?: number|null, zetModwiel?: (w: number) => void, extra?: any}} props `modwiel` (0–1): null = geen mod wheel;
+ *   `extra`: iets achteraan op de balk (de knop *Los*) */
+export function KlavierBalk({ noot, speel, tekst, modwiel = null, zetModwiel, extra = null }) {
   const [octaaf, zetOctaaf] = useState(bewaardOctaaf);
   const toetsen = useMemo(() => klavierToetsen(octaaf), [octaaf]);
   const vak = useRef(/** @type {HTMLDivElement|null} */ (null));
@@ -57,7 +58,7 @@ export function KlavierBalk({ noot, speel, tekst, modwiel = null, zetModwiel }) 
   useEffect(() => {
     const neer = (/** @type {KeyboardEvent} */ e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || isTypveld(e.target)) return;
-      if (!vak.current?.offsetParent) return; // de activiteit is niet in beeld
+      if (!vak.current?.getClientRects().length) return; // de activiteit is niet in beeld (ook goed in een los venster)
       const stap = octaafStap(e.key);
       const i = LETTERS[e.code];
       if (!stap && i == null) return;
@@ -135,6 +136,7 @@ export function KlavierBalk({ noot, speel, tekst, modwiel = null, zetModwiel }) 
       </svg>
       <button type="button" data-testid="simulatie-klavier-hoger" style={knop} disabled={octaaf >= OCTAAF_MAX} onClick={() => schuif(1)} title="Een octaaf hoger (toets +)" aria-label="Een octaaf hoger">+</button>
       <span data-testid="simulatie-klavier-noot" style={{ flex: "1 1 0", minWidth: 110, fontSize: 12, color: "var(--s-fg-muted, #64748b)", fontVariantNumeric: "tabular-nums" }}>{tekst}</span>
+      {extra}
     </div>
   );
 }

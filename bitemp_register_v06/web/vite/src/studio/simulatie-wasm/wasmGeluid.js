@@ -5,13 +5,11 @@
  * kabels ertussen en meerstemmigheid doet de speler van MusicBrain; dat is hier niet nodig (Mark 18-12).
  *
  * De pagina controleert het bestand (`laadModule`); de worklet krijgt de bytes en bouwt de module
- * opnieuw, op de audiodraad. Keten: module → volume → begrenzer → uitgang. Ongeveer tien keer per
- * seconde gaat er een stukje golfvorm terug naar de pagina, met de piek.
+ * opnieuw, op de audiodraad. Keten: module → volume → begrenzer → uitgang. Twintig keer per seconde
+ * gaan de laatste monsters van de invoer en de uitgang terug naar de pagina, met de piek: het beeld
+ * van de scoop (dezelfde scoop als bij een schakeling; de pagina zegt met `zetScoop` hoeveel monsters).
  */
 import { MmbModule, MmbBron, MmbSpeler, laadModule, beschrijf } from "./mmbModule.js";
-
-/** Monsters per beeld van de golfvorm. */
-export const BEELD = 512;
 
 // De processor, als tekst: een worklet-module laadt geen modules van de bundel.
 export const PROCESSOR = `
@@ -23,8 +21,6 @@ class OmniumWasmModule extends AudioWorkletProcessor {
     super();
     const p = opties.processorOptions;
     this.volume = p.volume;
-    this.beeld = new Float32Array(${BEELD});
-    this.n = 0;
     this.piek = 0;
     this.wacht = 0;
     try {
@@ -32,6 +28,7 @@ class OmniumWasmModule extends AudioWorkletProcessor {
       for (const [i, v] of p.controls || []) module.zetControl(i, v);
       this.bron = new MmbBron(p.bron);
       this.speler = new MmbSpeler(module, this.bron, { ingang: p.ingang, uitgang: p.uitgang, rate: sampleRate });
+      this.speler.zetScoop(p.scoop || 0);
       this.port.postMessage({ soort: "klaar" });
     } catch (fout) {
       this.speler = null;
@@ -46,6 +43,7 @@ class OmniumWasmModule extends AudioWorkletProcessor {
       else if (b.soort === "uitgang") this.speler.uitgang = b.i;
       else if (b.soort === "vast") this.speler.zetVast(b.i, b.v);
       else if (b.soort === "volume") this.volume = b.v;
+      else if (b.soort === "scoop") this.speler.zetScoop(b.n);
     };
   }
   process(_in, uit) {
@@ -56,8 +54,6 @@ class OmniumWasmModule extends AudioWorkletProcessor {
         const y = this.speler.monster();
         const a = y < 0 ? -y : y;
         if (a > this.piek) this.piek = a;
-        if (this.wacht > 0) this.wacht--;
-        else if (this.n < ${BEELD}) this.beeld[this.n++] = y;
         kanaal[k] = Math.tanh(y * this.volume);
       }
     } catch (fout) {
@@ -66,13 +62,12 @@ class OmniumWasmModule extends AudioWorkletProcessor {
       return false;
     }
     for (let c = 1; c < uit[0].length; c++) uit[0][c].set(kanaal);
-    if (this.n >= ${BEELD}) {
-      const beeld = this.beeld;
-      this.port.postMessage({ soort: "beeld", beeld, piek: this.piek }, [beeld.buffer]);
-      this.beeld = new Float32Array(${BEELD});
-      this.n = 0;
+    this.wacht -= kanaal.length;
+    if (this.wacht <= 0) {
+      const beeld = this.speler.scoopBeeld();
+      this.port.postMessage({ soort: "beeld", beeld, piek: this.piek }, beeld ? [beeld.in.buffer, beeld.uit.buffer] : []);
       this.piek = 0;
-      this.wacht = Math.max(0, Math.round(sampleRate / 10) - ${BEELD});
+      this.wacht = Math.round(sampleRate / 20);
     }
     return true;
   }
@@ -84,10 +79,12 @@ registerProcessor("omnium-wasm-module", OmniumWasmModule);
  * Start een module met geluid.
  * @param {ArrayBuffer} bytes het `.wasm`-bestand
  * @param {{bron: {soort: string, f?: number, ampl?: number}, ingang: number, uitgang: number, volume?: number,
- *   controls?: [number, number][], opBeeld?: (beeld: Float32Array, piek: number) => void, opFout?: (fout: string) => void}} opties
- *   `controls`: standen die afwijken van het begin (index, waarde)
+ *   controls?: [number, number][], scoop?: number,
+ *   opBeeld?: (beeld: {in: Float32Array, uit: Float32Array} | null, piek: number) => void, opFout?: (fout: string) => void}} opties
+ *   `controls`: standen die afwijken van het begin (index, waarde); `scoop`: monsters per beeld
+ *   (0: geen beeld, alleen de piek). De monsters staan op de klok van de module (`beschrijving.rate`).
  */
-export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, controls = [], opBeeld, opFout }) {
+export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, controls = [], scoop = 0, opBeeld, opFout }) {
   const beschrijving = beschrijf(laadModule(bytes)); // gooit een leesbare fout als het bestand niet deugt
   const Ctx = globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
   if (!Ctx) throw new Error("Deze browser heeft geen geluid (AudioContext).");
@@ -101,7 +98,7 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
   const knoop = new AudioWorkletNode(ctx, "omnium-wasm-module", {
     numberOfInputs: 0,
     outputChannelCount: [2],
-    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, controls },
+    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, controls, scoop },
   });
   const klaar = new Promise((goed, fout) => {
     knoop.port.onmessage = (e) => {
@@ -130,6 +127,8 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
     kiesUitgang: (/** @type {number} */ i) => stuur({ soort: "uitgang", i }),
     zetVast: (/** @type {number} */ i, /** @type {number|null} */ v) => stuur({ soort: "vast", i, v }),
     zetVolume: (/** @type {number} */ v) => stuur({ soort: "volume", v }),
+    /** Hoeveel monsters een beeld van de scoop heeft (0: uit). */
+    zetScoop: (/** @type {number} */ n) => stuur({ soort: "scoop", n }),
     /** Onderbrekingen in het geluid sinds het begin, als de browser ze telt. */
     onderbrekingen: () => /** @type {any} */ (ctx).playbackStats?.underrunEvents ?? null,
     stop: async () => {

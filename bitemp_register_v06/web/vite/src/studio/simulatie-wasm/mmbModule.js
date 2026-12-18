@@ -76,12 +76,18 @@ export class MmbModule {
 
 /**
  * Een toon of ruis als invoer, op de klok van de module.
- * `bron`: `{soort: "toon"|"ruis"|"geen", f, ampl}`; ampl in dezelfde eenheid als audio (1 is vol).
+ * `bron`: `{soort: "zaagtand"|"blok"|"sinus"|"ruis"|"geen", f, ampl}`, dezelfde vormen als de invoer van
+ * een schakeling; ampl in dezelfde eenheid als audio (1 is vol).
+ *
+ * Onder elke invoer ligt **grondruis** van een miljoenste (−120 dB, onhoorbaar). Een echte schakeling
+ * heeft altijd ruis; een rekenmodel dat op volkomen stilte begint, blijft voor altijd stil. Zonder die
+ * ruis komt een filter met de resonantie open nooit aan het oscilleren (Mark 18-12, de MS-20).
  */
 export class MmbBron {
   constructor(/** @type {any} */ bron) {
     this.fase = 0;
     this.zaad = 22222;
+    this.grond = 13579;
     this.zet(bron);
   }
 
@@ -91,17 +97,20 @@ export class MmbBron {
     this.ampl = Number.isFinite(Number(bron?.ampl)) ? Number(bron.ampl) : 0.5;
   }
 
-  /** Vul een blok. Een toon is een zaagtand: daar hoor je een filter aan werken. */
+  /** Vul een blok. */
   vul(/** @type {Float32Array} */ buf, /** @type {number} */ rate) {
+    const soort = this.soort;
     for (let k = 0; k < buf.length; k++) {
-      if (this.soort === "toon") {
+      this.grond = (this.grond * 1664525 + 1013904223) >>> 0;
+      const ruisje = (this.grond / 2147483648 - 1) * 1e-6;
+      if (soort === "ruis") {
+        this.zaad = (this.zaad * 1664525 + 1013904223) >>> 0;
+        buf[k] = (this.zaad / 2147483648 - 1) * this.ampl + ruisje;
+      } else if (soort === "zaagtand" || soort === "blok" || soort === "sinus") {
         this.fase += this.f / rate;
         if (this.fase >= 1) this.fase -= 1;
-        buf[k] = (2 * this.fase - 1) * this.ampl;
-      } else if (this.soort === "ruis") {
-        this.zaad = (this.zaad * 1664525 + 1013904223) >>> 0;
-        buf[k] = (this.zaad / 2147483648 - 1) * this.ampl;
-      } else buf[k] = 0;
+        buf[k] = (soort === "zaagtand" ? 2 * this.fase - 1 : soort === "blok" ? (this.fase < 0.5 ? 1 : -1) : Math.sin(2 * Math.PI * this.fase)) * this.ampl + ruisje;
+      } else buf[k] = ruisje;
     }
   }
 }
@@ -125,6 +134,12 @@ export class MmbSpeler {
     this.i = module.blok;
     /** @type {Record<number, number>} */
     this.vast = {};
+    // De scoop: de laatste monsters van de invoer en de uitgang, op de klok van de module.
+    this.scoopN = 0;
+    this.scoopP = 0;
+    this.scoopVol = 0;
+    this.scoopIn = /** @type {Float32Array|null} */ (null);
+    this.scoopUit = /** @type {Float32Array|null} */ (null);
     this.kiesIngang(opties.ingang);
   }
 
@@ -142,12 +157,47 @@ export class MmbSpeler {
     this.m.verbind(i, v != null || i === this.ingang);
   }
 
+  /** Hoeveel monsters de scoop vasthoudt (hooguit 14400, 0,3 s); 0 zet hem uit. */
+  zetScoop(/** @type {number} */ n) {
+    this.scoopN = Math.max(0, Math.min(14400, n | 0));
+    if (this.scoopN && !this.scoopUit) {
+      this.scoopIn = new Float32Array(14400);
+      this.scoopUit = new Float32Array(14400);
+    }
+  }
+
+  /** De laatste monsters van de invoer en de uitgang, het nieuwste achteraan; null als de scoop uit staat. */
+  scoopBeeld() {
+    if (!this.scoopN || !this.scoopIn || !this.scoopUit) return null;
+    const n = Math.min(this.scoopN, this.scoopVol), begin = (this.scoopP - n + 14400) % 14400;
+    const knip = (/** @type {Float32Array} */ ring) => {
+      const uit = new Float32Array(n), eerst = Math.min(n, 14400 - begin);
+      uit.set(ring.subarray(begin, begin + eerst));
+      uit.set(ring.subarray(0, n - eerst), eerst);
+      return uit;
+    };
+    return { in: knip(this.scoopIn), uit: knip(this.scoopUit) };
+  }
+
   /** Het volgende monster van de module, op haar eigen klok. */
   lees() {
     if (this.i >= this.m.blok) {
       if (this.ingang >= 0) this.bron.vul(this.m.beeld(this.m.ingangen[this.ingang].ptr), this.m.rate);
       for (const k in this.vast) if (Number(k) !== this.ingang) this.m.beeld(this.m.ingangen[k].ptr).fill(this.vast[k]);
+      const meet = this.scoopN > 0 && this.scoopIn && this.scoopUit, blok = this.m.blok;
+      if (meet) {
+        // De invoer vóór het rekenen: een module mag haar ingang als werkruimte gebruiken.
+        const van = this.ingang >= 0 ? this.m.beeld(this.m.ingangen[this.ingang].ptr) : null;
+        for (let k = 0, p = this.scoopP; k < blok; k++) { this.scoopIn[p] = van ? van[k] : 0; if (++p === 14400) p = 0; }
+      }
       this.m.render();
+      if (meet) {
+        const poort = this.m.uitgangen[this.uitgang], van = poort ? this.m.beeld(poort.ptr) : null;
+        let p = this.scoopP;
+        for (let k = 0; k < blok; k++) { this.scoopUit[p] = van ? van[k] : 0; if (++p === 14400) p = 0; }
+        this.scoopP = p;
+        this.scoopVol = Math.min(14400, this.scoopVol + blok);
+      }
       this.i = 0;
     }
     const uit = this.m.uitgangen[this.uitgang];
@@ -226,4 +276,17 @@ export function meetSnelheid(bytes, { seconden = 2, nu = () => performance.now()
   }
   const ms = nu() - begin;
   return { keerSnellerDanEcht: ms > 0 ? (seconden * 1000) / ms : Infinity, ms };
+}
+
+/**
+ * Waar het klavier op een module speelt: de ingang voor de toonhoogte (cv, 1 V per octaaf) en die voor de
+ * gate. -1: die ingang is er niet. Zonder beide bepaalt het klavier de toon van de invoer.
+ * @param {{ingangen: {id: string, soort: string}[]}} beschrijving
+ */
+export function klavierIngangen(beschrijving) {
+  const ins = beschrijving.ingangen;
+  const eerst = (/** @type {(p: {id: string, soort: string}) => boolean} */ f) => ins.findIndex(f);
+  const voct = eerst((p) => p.soort === "cv" && /^(v_?oct|pitch|note)$/i.test(p.id));
+  const gate = eerst((p) => p.soort === "gate" && /^(gate|trig|trigger)$/i.test(p.id));
+  return { voct, gate: gate >= 0 ? gate : eerst((p) => p.soort === "gate") };
 }

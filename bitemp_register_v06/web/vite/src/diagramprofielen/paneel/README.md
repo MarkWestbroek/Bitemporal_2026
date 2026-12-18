@@ -50,6 +50,16 @@ geraden uit de naam van de stekker (UIT, GATE, CV) en dus een voorstel. Er is ni
 Hoort er een vast paneel uit de code bij (de stem), dan heet de knop **Zet paneel in het model** en wordt dát paneel het
 model, met zijn fronts en gemeten waarden. Heeft het schema eenmaal een paneel in het model, dan is de knop weg.
 
+Krijgt een onderdeel later een functie, dan biedt de simulatie **Namen uit het schema** aan (`namenUitSchema` in
+`paneelBron.js`): een control die nog het nummer van zijn onderdeel draagt, krijgt die functie als naam. De sleutel
+blijft, dus patches blijven werken. Een naam die je zelf gaf, blijft staan.
+
+## Een los venster
+
+In de simulatie kan het paneel in een los venster staan (keuze *Los*; `ZweefVenster.jsx` in
+`studio/simulatie-weergaven/`). Het is niet blokkerend. Het klavier kan hetzelfde. Dit is de opstap naar meer panelen
+naast elkaar.
+
 ## Nog niet
 
 - Een paneel maken vanuit Modelleren (het menu van een schema): de knop staat alleen in de simulatie.

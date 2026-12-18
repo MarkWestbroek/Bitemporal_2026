@@ -7,7 +7,7 @@ repo). Stap 1 van het voorstel `docs/plans/2026-12-18 Paneel op een WASM-module 
 | Bestand | Wat |
 |---|---|
 | `mmbModule.js` | het bestand controleren (`laadModule`), de module lezen (`MmbModule`, `beschrijf`), een toon of ruis als invoer (`MmbBron`), afspelen op de klok van de geluidskaart (`MmbSpeler`), en meten hoe snel ze rekent |
-| `wasmGeluid.js` | de AudioWorklet en `maakWasmGeluid`: module → volume → begrenzer → uitgang, met tien keer per seconde een stukje golfvorm terug |
+| `wasmGeluid.js` | de AudioWorklet en `maakWasmGeluid`: module → volume → begrenzer → uitgang, met twintig keer per seconde de laatste monsters van invoer en uitgang terug (de scoop) |
 | `bestandOnthouden.js` | het laatst gekozen bestand in de browser (IndexedDB) |
 
 Het scherm is `studio/activities/simulatieModule.jsx`: in de activiteit Simulatie de keuze **Module**.
@@ -23,7 +23,16 @@ Het scherm is `studio/activities/simulatieModule.jsx`: in de activiteit Simulati
   vraagt wordt geweigerd. De modules van MusicBrain vragen er geen.
 - **Omrekenen** naar de klok van de geluidskaart gaat lineair tussen twee monsters. Voor een proef is dat genoeg;
   een module die op 48 kHz rekent en op 44,1 kHz wordt afgespeeld kan er vouwtonen van krijgen.
-- **Een vaste waarde op een cv- of gate-ingang** kan de speler al (`zetVast`); het scherm gebruikt het nog niet.
+- **Het klavier** is dat van de simulatie van een schakeling (`KlavierBalk`, `maakStapel`). Heeft de module een
+  ingang voor toonhoogte (`voct`) of een gate, dan zet het klavier daar een vaste waarde op (`zetVast`): 1 V per
+  octaaf met 0 V op de middelste C, en de gate 1 of 0. Anders kan het de toon van de invoer bepalen.
+- **De invoer** kent dezelfde vormen als die van een schakeling: zaagtand, blok, sinus en ruis.
+
+- **De scoop** is die van een schakeling (`simulatie-weergaven/Scoop.jsx`). De speler houdt de laatste monsters
+  van de invoer en de uitgang vast, op de klok van de module (`zetScoop`, `scoopBeeld`); het scherm meet de toon
+  en zet het beeld stil, met dezelfde hulpen als de schakeling (`toonVan`, `vensterVan`).
+- **Grondruis:** onder elke invoer ligt een miljoenste aan ruis (−120 dB). Een rekenmodel dat op volkomen stilte
+  begint, blijft stil; zonder die ruis komt een filter met de resonantie open nooit aan het oscilleren.
 
 ## Testen
 

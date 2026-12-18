@@ -147,3 +147,26 @@ Wat de proef met het MS-20-filter laat zien:
 
 Nog niet: toonhoogte en gate (dus *acid* en de CR-78 klinken nog niet), meer dan één uitgang tegelijk, en de koppeling
 met een paneel.
+
+## 9. Klavier op de module, en losse vensters (SIMSCH, 18-12)
+
+Branch `feat/invoer-en-zwevend-paneel`, op vraag van Mark: de invoer van de schakeling hergebruiken, en het paneel
+los kunnen neerzetten.
+
+- **Het klavier van de schakeling speelt nu ook de module.** Met een ingang voor toonhoogte of gate gaat de noot
+  daarheen; *acid* klinkt daarmee, gemeten in een browsertest. Een filter kan zijn toon van het klavier krijgen.
+- **Dezelfde vormen** voor de invoer: zaagtand, blok, sinus, ruis. Gedeeld zijn het klavier, de stapel van
+  ingedrukte toetsen en de vormen. De keuze *Toon op* van een schakeling is niet gedeeld: die kiest een knoop in
+  het schema, en dat heeft een module niet.
+- **Losse vensters** voor het paneel en het klavier (`ZweefVenster.jsx`), niet blokkerend. Dit is de opstap naar
+  meer panelen met kabels ertussen.
+- **Dezelfde scoop** (Mark, na het proberen: "een andere oplossing en layout voor twee soortgelijke simulaties
+  is verwarrend"). De scoop staat nu los van zijn bron in `simulatie-weergaven/Scoop.jsx`: schaal per vakje, AC,
+  toon volgen, perioden en de greep om hem groter te maken. De schakeling levert de meters, de module haar
+  invoer en haar uitgang. De indeling van het modulescherm is die van een schakeling: klavier en scoop onderaan,
+  de plek van het paneel in het midden.
+- **Grondruis.** Het MS-20-filter kwam met de resonantie open niet aan het oscilleren; de schakeling wel. De
+  oorzaak: het model oscilleert wel (boven q ≈ 0,93, op de afsnijfrequentie), maar begint niet uit volkomen
+  stilte, en zonder ingedrukte toets was de invoer precies nul. Een schakeling heeft altijd ruis. De gastheer
+  legt daarom een miljoenste aan ruis (−120 dB) onder elke invoer. Getoetst met de echte module: 1000 Hz bij een
+  afsnijfrequentie van 1000 Hz, zonder invoer.

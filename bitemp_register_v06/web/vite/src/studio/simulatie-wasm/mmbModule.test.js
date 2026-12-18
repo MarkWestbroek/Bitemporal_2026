@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { MmbModule, MmbBron, MmbSpeler, laadModule, beschrijf, bereikVan, meetSnelheid } from "./mmbModule.js";
+import { MmbModule, MmbBron, MmbSpeler, laadModule, beschrijf, bereikVan, meetSnelheid, klavierIngangen } from "./mmbModule.js";
 import { PROCESSOR } from "./wasmGeluid.js";
 
 /**
@@ -63,7 +63,7 @@ test("module: ze beschrijft zichzelf — type, klok, poorten met hun soort en co
 test("speler: op de klok van de module komt de invoer er per blok doorheen, met de stand van de control", () => {
   const ex = nepModule();
   const m = new MmbModule(ex);
-  const s = new MmbSpeler(m, new MmbBron({ soort: "toon", f: 250, ampl: 1 }), { ingang: 0, uitgang: 0, rate: 1000 });
+  const s = new MmbSpeler(m, new MmbBron({ soort: "zaagtand", f: 250, ampl: 1 }), { ingang: 0, uitgang: 0, rate: 1000 });
   assert.deepEqual(ex.staat.verbonden, [1, 0]);
   // Zaagtand van 250 Hz op 1 kHz: −0,5 0 0,5 −1, maal gain 0,5. Het eerste monster is de aanloop (0).
   const uit = Array.from({ length: 9 }, () => +s.monster().toFixed(3));
@@ -90,13 +90,28 @@ test("speler: een andere klok van de geluidskaart rekent lineair om, en een vast
   assert.deepEqual(ex.staat.verbonden, [0, 0]);
 });
 
-test("bron: ruis blijft binnen de amplitude en is geen stilte; geen is stilte", () => {
+test("bron: ruis blijft binnen de amplitude en is geen stilte; geen is op de grondruis na stilte", () => {
   const buf = new Float32Array(2000);
   new MmbBron({ soort: "ruis", ampl: 0.5 }).vul(buf, 44100);
-  assert.ok(buf.every((v) => Math.abs(v) <= 0.5));
+  assert.ok(buf.every((v) => Math.abs(v) <= 0.5 + 1e-6));
   assert.ok(Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) > 0.2);
   new MmbBron({ soort: "geen" }).vul(buf, 44100);
-  assert.ok(buf.every((v) => v === 0));
+  assert.ok(buf.every((v) => Math.abs(v) <= 1e-6));
+});
+
+test("bron: blok en sinus op de klok van de module", () => {
+  const buf = new Float32Array(4);
+  new MmbBron({ soort: "blok", f: 250, ampl: 1 }).vul(buf, 1000);
+  assert.deepEqual([...buf].map((v) => Math.round(v * 1000) / 1000 + 0), [1, -1, -1, 1]);
+  new MmbBron({ soort: "sinus", f: 250, ampl: 1 }).vul(buf, 1000);
+  assert.deepEqual([...buf].map((v) => Math.round(v * 1000) / 1000 + 0), [1, 0, -1, 0]);
+});
+
+test("klavier: de ingangen voor toonhoogte en gate, op naam en anders de eerste gate", () => {
+  const acid = { ingangen: [{ id: "voct", soort: "cv" }, { id: "gate", soort: "gate" }, { id: "accent", soort: "gate" }, { id: "cutoff_cv", soort: "cv" }] };
+  assert.deepEqual(klavierIngangen(acid), { voct: 0, gate: 1 });
+  assert.deepEqual(klavierIngangen({ ingangen: [{ id: "accent", soort: "gate" }, { id: "in", soort: "audio" }] }), { voct: -1, gate: 0 });
+  assert.deepEqual(klavierIngangen({ ingangen: [{ id: "in", soort: "audio" }, { id: "cv", soort: "cv" }] }), { voct: -1, gate: -1 });
 });
 
 test("laden: een leeg bestand, iets anders dan WASM en een WASM zonder de interface krijgen elk hun eigen zin", () => {
@@ -140,4 +155,43 @@ test("echte module: het MS-20-filter laat bij een lage afsnijfrequentie minder r
   const laag = sterkte(200), hoog = sterkte(8000);
   assert.ok(laag > 0.005 && hoog > 2 * laag, `laag ${laag}, hoog ${hoog}`);
   assert.ok(meetSnelheid(bytes, { seconden: 1 }).keerSnellerDanEcht > 10);
+});
+
+test("scoop: de speler houdt de laatste monsters van de invoer en de uitgang vast, het nieuwste achteraan", () => {
+  const m = new MmbModule(nepModule());
+  const s = new MmbSpeler(m, new MmbBron({ soort: "blok", f: 250, ampl: 1 }), { ingang: 0, uitgang: 0, rate: 1000 });
+  assert.equal(s.scoopBeeld(), null, "uit zolang niemand erom vraagt");
+  s.zetScoop(8);
+  for (let k = 0; k < 20; k++) s.monster();
+  const beeld = s.scoopBeeld();
+  assert.equal(beeld.in.length, 8);
+  assert.equal(beeld.uit.length, 8);
+  // Een blok van 250 Hz op 1 kHz: twee monsters hoog, twee laag; de uitgang is de invoer maal de gain (0,5).
+  for (let k = 0; k < 8; k++) {
+    assert.ok(Math.abs(Math.abs(beeld.in[k]) - 1) < 1e-5, `invoer ${beeld.in[k]}`);
+    assert.ok(Math.abs(beeld.uit[k] - beeld.in[k] * 0.5) < 1e-6);
+  }
+  assert.ok(beeld.in[0] * beeld.in[2] < 0, "de golf wisselt elke twee monsters");
+  s.zetScoop(0);
+  assert.equal(s.scoopBeeld(), null);
+});
+
+test("grondruis: ook zonder invoer is een ingang nooit volkomen stil, maar wel onhoorbaar", () => {
+  const buf = new Float32Array(64);
+  new MmbBron({ soort: "geen" }).vul(buf, 1000);
+  assert.ok(buf.some((x) => x !== 0));
+  assert.ok(buf.every((x) => Math.abs(x) <= 1e-6));
+});
+
+test("echte module: het MS-20-filter oscilleert zelf met de resonantie open, zonder invoer", { skip: !MAP || !fs.existsSync(path.join(MAP, "tp_mmb_ms20.wasm")) }, () => {
+  const m = laadModule(fs.readFileSync(path.join(MAP, "tp_mmb_ms20.wasm")));
+  const zet = (id, v) => m.zetControl(m.controls.findIndex((c) => c.id === id), v);
+  zet("q", 1);
+  zet("cutoff", 1000);
+  const s = new MmbSpeler(m, new MmbBron({ soort: "geen" }), { ingang: 0, uitgang: 0, rate: m.rate });
+  for (let k = 0; k < m.rate; k++) s.monster(); // een seconde om op gang te komen
+  let piek = 0, omhoog = 0, vorig = 0;
+  for (let k = 0; k < m.rate; k++) { const y = s.monster(); piek = Math.max(piek, Math.abs(y)); if (vorig <= 0 && y > 0) omhoog++; vorig = y; }
+  assert.ok(piek > 0.1, `piek ${piek}`);
+  assert.ok(Math.abs(omhoog - 1000) < 30, `${omhoog} Hz bij een afsnijfrequentie van 1000 Hz`);
 });

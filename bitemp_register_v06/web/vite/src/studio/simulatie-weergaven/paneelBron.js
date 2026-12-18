@@ -97,3 +97,40 @@ export function paneelModelVoor(elements, onderdelen, { naam, prefix, profielId 
   });
   return { staat, moduleId: `${prefix}_module`, realisatieId: `${prefix}_realisatie`, vast: !!vast };
 }
+
+/**
+ * Namen bijwerken uit het schema: een control of poort die nog het nummer van zijn onderdeel draagt (P1),
+ * krijgt de *functie* die het onderdeel intussen heeft (cutoff). Een naam die je zelf gaf blijft staan,
+ * en de sleutel verandert niet, dus patches blijven werken.
+ * @param {Record<string, any>} paneelElements het model in de taal Paneel
+ * @param {string} realisatieId
+ * @param {Record<string, any>} elements van het schema
+ * @returns {{zet: Record<string, any>, namen: {van: string, naar: string}[]}} de gewijzigde elementen
+ *   (controls, poorten en de realisatie met haar regels); leeg als er niets te doen is
+ */
+export function namenUitSchema(paneelElements, realisatieId, elements) {
+  const real = paneelElements[realisatieId];
+  /** @type {Record<string, any>} */
+  const zet = {};
+  const namen = [];
+  if (real?.elementType !== "realisatie") return { zet, namen };
+  let regelsAnders = false;
+  const compartimenten = (real.compartimenten || []).map((c) => (c.compartmentType !== "koppelingen" ? c : {
+    ...c,
+    velden: (c.velden || []).map((/** @type {any} */ v) => {
+      const d = v.data || {};
+      const control = paneelElements[d.control?.elementId];
+      const onderdeel = d.onderdeel?.projectId ? null : elements[d.onderdeel?.elementId];
+      const functie = String(onderdeel?.data?.functie || "").trim();
+      if (!control || !functie || control.naam === functie) return v;
+      // Alleen wie nog het nummer van het onderdeel draagt: een eigen naam is een keuze.
+      if (control.naam !== onderdeel.naam && control.naam !== d.typeLabel) return v;
+      zet[control.id] = { ...control, naam: functie };
+      namen.push({ van: control.naam, naar: functie });
+      regelsAnders = true;
+      return { ...v, naam: functie };
+    }),
+  }));
+  if (regelsAnders) zet[real.id] = { ...real, compartimenten };
+  return { zet, namen };
+}
