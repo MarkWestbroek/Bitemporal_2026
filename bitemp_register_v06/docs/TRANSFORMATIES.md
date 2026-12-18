@@ -2214,6 +2214,39 @@ zaak, voor wat het oppakken niet afving.
 - **Conditie op de uitkomst (17-12):** de uitkomst is door `singleResult` een rij met kolommen. Een conditie die
   de variabele zelf vergelijkt, of een kolom noemt die de tabel niet heeft, is een fout (`BPMN-CONDITIE`) met
   de goede schrijfwijze erbij. `== null` mag wel. Zet een andere taak dezelfde variabele, dan is er geen toets.
+- **Herkomst van de invoer (18-12, `dmn-drd/herkomst.js`, `bpmn/herkomstInProces.js`; besluit Mark "per soort",
+  modelleerregel P13).** Elk invoergegeven heeft één herkomst (eigenschap `herkomst`, profiel dmn-drd 1.2.0):
+
+  | Herkomst | Waar de beslistaak het leest | Wat het model erbij zegt |
+  |---|---|---|
+  | opgave | het dossier (JSON-pointer) | `gegeven`: het veld |
+  | oordeel | het dossier (JSON-pointer) | `gegeven`: het veld; een gebruikerstaak vóór de beslissing heeft het op haar formulier |
+  | register | een procesvariabele met de naam van de kolom | `register` (code, bv. `brp`), `gegeven` (het veld in het model van dat register), `zoeksleutel` (het veld waarmee gezocht wordt) |
+  | leeg | zoals vóór 18-12: het dossier | |
+
+  Een feit uit een register krijgt geen veld in het dossier. Een servicetaak met de actie
+  `registerOphalen` en dezelfde registercode (profiel bpmn 1.3.0) haalt het vóór de beslissing op en zet de
+  variabele. De regelset `bpmn-naar-gzac` 0.9.0 heeft er een eigen sjabloon voor
+  (`businessRuleTask.invoer.register`: `${naam}`). Dat is met opzet streng: bestaat de variabele niet (het
+  register gaf geen antwoord), dan stopt de taak met een incident en pakt een medewerker het op (besluit Mark
+  18-12). Met `null` zou "niet bereikbaar" ongemerkt een afwijzing worden. **Er is geen terugval** van de ene
+  bron op de andere.
+
+  Lees een feit zoals het register het levert (de gemeente van inschrijving) en maak de afleiding naar ja of
+  nee een eigen beslissing in de keten (besluit Mark 18-12: het feit zelf bewaren).
+
+  Meldingen: `DMN-HERKOMST` (fout: een opgave of oordeel zonder veld, een registerfeit zonder register,
+  gegeven of zoeksleutel), `BPMN-REGISTER` (fout: de ophaaltaak komt na de beslissing, of noemt geen register;
+  waarschuwing: geen ophaaltaak in dit proces, want de variabele kan uit een eerder proces komen),
+  `BPMN-VERDRONGEN` (waarschuwing: een taak zet een procesvariabele met de naam van een dossierkolom; de
+  dossierwaarde gaat voor), `BPMN-OORDEEL` (waarschuwing: geen gebruikerstaak met een formulier vóór de
+  beslissing) en `PL-REGISTER` (waarschuwing: de regelset kent nog geen plugin voor het register).
+
+  **Nog niet (deel B en C van het ontwerp):** de gebruikte waarde met datum bewaren bij de Beslissing in het
+  canonieke model, en het echte ophalen in GZAC. Tot dan doet de ophaaltaak in de engine niets en stopt het
+  proces op de beslistaak; in de simulatie vul je de waarde in. Het type van een veld buiten het canonieke
+  model komt nog niet op de kolom. De GPK-payloads zijn ongewijzigd; alleen `regelsetVersie` in de herkomst
+  van de bpmn-artefacten en proceskoppelingen is 0.9.0.
 - **Variabelenamen (17-12, `transformatie/feelNaam.js`):** een invoerkolom uit het DRD heet naar het
   invoergegeven, bv. "Kaarthouder soort". In de export wordt dat `kaarthouderSoort`, gelijk in de invoerexpressie
   van de tabel en in de input-parameter op de taak; het label houdt de naam. Een naam die al geldig is verandert

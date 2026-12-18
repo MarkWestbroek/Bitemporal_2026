@@ -12,6 +12,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
   gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in
   Modelleren. Bij de stem zet de knop haar vaste paneel in het model.
+- **Een invoergegeven van een beslissing zegt waar het vandaan komt** (18-12, besluit Mark "per soort"). Kies bij
+  *herkomst*: een opgave van de aanvrager, een oordeel uit een werkstap, of een feit uit een register. Bij een
+  register vul je de code in (bv. `brp`), het gegeven en het veld waarmee gezocht wordt. In het proces haalt een
+  servicetaak met de actie *registergegevens ophalen* het op, vóór de beslissing. Geeft het register geen
+  antwoord, dan stopt het proces daar en pakt een medewerker het op. De export, de assistent, de MCP en de
+  simulatie kennen het. Nog niet: het echte ophalen in GZAC en het bewaren van de gebruikte waarde bij de
+  beslissing. DMN DRD is nu 1.2.0, BPMN 1.3.0, de regelset bpmn-naar-gzac 0.9.0.
 - **Nieuwe taal: Paneel (1.0.0)** (17-12, akkoord Mark). Teken het paneel van een apparaat: een module met knoppen,
   schuiven, schakelaars, leds en aansluitingen. Elk front is een diagram met een keuze daaruit. Een realisatie koppelt
   de controls aan een schema.

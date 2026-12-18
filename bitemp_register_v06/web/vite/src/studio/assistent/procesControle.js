@@ -7,6 +7,8 @@
  * Puur en store-loos.
  */
 import { zetMeldingen } from "../../diagramprofielen/bpmn/zetVariabelen.js";
+import { herkomstFouten } from "../../diagramprofielen/bpmn/herkomstInProces.js";
+import { herkomstMeldingen, invoergegevensVan } from "../../diagramprofielen/dmn-drd/herkomst.js";
 import { conditieFouten, uitkomstkolommen, zoekBeslissing } from "../../diagramprofielen/bpmn/beslissingInProces.js";
 
 /**
@@ -15,10 +17,12 @@ import { conditieFouten, uitkomstkolommen, zoekBeslissing } from "../../diagramp
  * @param {Record<string, any>} p.elementen   - dezelfde taal na het plan
  * @param {any[]} p.diagrammen                - de diagrammen na het plan; één diagram is één proces
  * @param {any[]} p.beslissingen              - de beslissingen (DMN) van het hele project na het plan
+ * @param {Record<string, any>[]} [p.dmn]     - per DMN-taal de elementen na het plan (voor de herkomst van de invoer)
+ * @param {Record<string, any>[]} [p.formulieren] - per formuliertaal de elementen na het plan
  * @returns {{letOp: string[], nietGezet: {id: string, sleutel: string, melding: string}[]}} nietGezet:
  *   eigenschappen uit dit plan die fout zijn (een conditie, of zetVariabelen in een vorm die niet te lezen is)
  */
-export function controleerProces({ oud, elementen, diagrammen, beslissingen }) {
+export function controleerProces({ oud, elementen, diagrammen, beslissingen, dmn = [], formulieren = [] }) {
   const letOp = [];
   const tabellen = beslissingen.map((b) => ({ elementId: b.id, naam: b.naam || "", kolommen: uitkomstkolommen(b) }));
   const anders = (e, sleutel) => e?.data?.[sleutel] !== oud[e?.id]?.data?.[sleutel];
@@ -59,5 +63,60 @@ export function controleerProces({ oud, elementen, diagrammen, beslissingen }) {
       gemeld.add(f.id);
     }
   }
+  // Herkomst van wat een beslistabel leest (18-12): alleen voor een proces dat dit plan raakt.
+  const gelezenDoor = (taak) => {
+    const past = zoekBeslissing(taak.data.beslissing, tabellen);
+    const model = past.length === 1 ? dmn.find((m) => m[past[0].elementId]) : null;
+    return model ? invoergegevensVan(model, past[0].elementId).map((g) => ({ naam: g.variabele, label: g.naam, herkomst: g.herkomst, register: g.register, uuid: g.gegeven?.uuid, veldNaam: g.gegeven?.veldNaam })) : [];
+  };
+  for (const d of diagrammen) {
+    const op = new Set((d.nodes || []).map((n) => n.elementId));
+    const proces = Object.values(elementen).filter((e) => e && (e.source ? op.has(e.source) && op.has(e.target) : op.has(e.id)));
+    if (!proces.some((e) => JSON.stringify(e) !== JSON.stringify(oud[e.id] ?? null))) continue;
+    for (const f of herkomstFouten(proces, gelezenDoor, { formulierVelden: (code) => formulierVelden(formulieren, code) })) {
+      if (!letOp.includes(`${f.melding}.`)) letOp.push(`${f.melding}.`);
+    }
+  }
   return { letOp, nietGezet };
+}
+
+/**
+ * De velden op een formulier (uuid, sleutel en veldnaam), met die van zijn stappen en groepen.
+ * Null als het formulier niet in het project staat (dan is het alleen in de e-dienst te zien).
+ * @param {Record<string, any>[]} formulieren
+ * @param {string} code - `formulier` op de taak: id, code of naam van het formulier
+ */
+export function formulierVelden(formulieren, code) {
+  const t = String(code || "").trim().toLowerCase();
+  for (const els of formulieren) {
+    const f = Object.values(els).find((e) => e?.elementType === "formulier" && [e.id, e.data?.code, e.naam].some((x) => String(x || "").trim().toLowerCase() === t));
+    if (!f) continue;
+    const uit = new Set();
+    const gezien = new Set();
+    const loop = (id) => {
+      if (gezien.has(id)) return;
+      gezien.add(id);
+      for (const c of els[id]?.compartimenten || []) for (const v of c.velden || []) for (const x of [v.data?.uuid, v.data?.key, String(v.data?.veld || "").split(".").pop()]) if (x) uit.add(x);
+      for (const c of Object.values(els)) if (c?.elementType === "bevat" && c.source === id) loop(c.target);
+    };
+    loop(f.id);
+    return uit;
+  }
+  return null;
+}
+
+/**
+ * De herkomst van de invoergegevens in een DMN-taal na een plan: alleen wat het plan maakt of raakt.
+ * @param {{oud: Record<string, any>, elementen: Record<string, any>}} p
+ * @returns {string[]}
+ */
+export function controleerHerkomst({ oud, elementen }) {
+  const uit = [];
+  for (const e of Object.values(elementen)) {
+    if (e?.elementType !== "inputData") continue;
+    const was = oud[e.id];
+    if (was && ["herkomst", "register", "gegeven", "zoeksleutel"].every((k) => JSON.stringify(e.data?.[k] ?? null) === JSON.stringify(was.data?.[k] ?? null))) continue;
+    for (const m of herkomstMeldingen(e, { leegMelden: true })) uit.push(`Invoergegeven "${e.naam || e.id}" ${m}.`);
+  }
+  return uit;
 }

@@ -621,7 +621,9 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       const lijst = beslissingen[el.data.beslissing];
       if (!lijst) meld(`Beslistabel "${el.data.beslissing}" is niet meegegeven; de businessRuleTask krijgt geen invoer`, el.id);
       // Per kolom een sjabloon voor zijn bron (dossier: {pointer}, variabele: {variabele}).
-      const sjabloon = (x) => (x.bron === "dossier" ? regel.invoer.dossier?.split("{pointer}").join(x.pointer) : regel.invoer.variabele?.split("{variabele}").join(x.variabele));
+      // Een feit uit een register (18-12) heeft een eigen, streng sjabloon; een regelset die dat niet
+      // kent leest de variabele zoals elke andere.
+      const sjabloon = (x) => (x.bron === "dossier" ? regel.invoer.dossier?.split("{pointer}").join(x.pointer) : ((x.bron === "register" && regel.invoer.register) || regel.invoer.variabele)?.split("{variabele}").join(x.variabele));
       const params = (lijst || []).filter((x) => sjabloon(x));
       if (params.length) {
         io.tag = regel.invoer.tag;
