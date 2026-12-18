@@ -86,6 +86,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   instrument en niet bij een patch.
 
 ### Hersteld
+- **Een lijn tussen een breed en een smal element liet zich niet meer rechtzetten** (19-12, Mark). Een rechte lijn
+  die je te ver opzij sleepte kreeg een knik en kwam bij terugslepen niet mee; nu stopt hij bij de rand van het
+  smalste element en blijft hij recht. Een andere lijnvorm kiezen (ook Ctrl+Shift+A en Ctrl+Shift+D) zet de lijn
+  terug op zijn eigen plek.
+- **Een afgeronde hoekige lijn werd bij het eerste slepen schuin** (19-12, Mark). De afgeronde hoek werd als
+  afgesneden hoek bewaard, waarna de lijn "allemaal knikken" kreeg. De hoek telt nu als hoek.
 - **Een beslistabel herkent een echte ja/nee of een echt getal ook in een kolom zonder type** (18-12, proef op
   een kale Operaton). Zo'n kolom kreeg in de DMN het type tekst; de engine koos dan stil de verkeerde regel. De
   export laat het type nu weg als het onbekend is, en de tabel-editor en de MCP zetten het type van een veld

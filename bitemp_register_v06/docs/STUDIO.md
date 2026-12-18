@@ -1249,7 +1249,11 @@ te wijzigen.
 >   (niet hoekig, of hoekig maar één recht stuk) zijwaarts slepen zet
 >   `diagram.lijnen[connector].verschuiving` (px): `verschuifUiteinden` (`zwevendeRand.js`)
 >   schuift beide uiteinden langs hun zijde (boven/onder in x, links/rechts in y, 8 px van de
->   hoek), dus de lijn blijft recht en evenwijdig. Zonder eigen verschuiving waaieren meer kale
+>   hoek), dus de lijn blijft recht en evenwijdig. De verschuiving stopt waar het eerste uiteinde
+>   zijn rand raakt (`begrensVerschuiving`, 19-12): tussen een breed en een smal element schoof
+>   anders alleen het brede uiteinde door, kreeg de lijn een knik en liep de bewaarde waarde op,
+>   zodat terugslepen niets leek te doen. Een andere lijnvorm kiezen (menu, Ctrl+Shift+A/D) wist de
+>   verschuiving, net als de knikken. Zonder eigen verschuiving waaieren meer kale
 >   lijnen tussen hetzelfde paar uit (`spreidParallel`, 28 px, op connector-id). Hoekige lijnen
 >   met meer stukken houden het segment-duwen (knikken). Canvas (ConnectorEdge) en tekenaar
 >   (lijnen.js) rekenen hetzelfde.

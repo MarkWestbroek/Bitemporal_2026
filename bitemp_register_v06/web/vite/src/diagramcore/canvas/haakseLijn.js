@@ -126,6 +126,37 @@ export function vereenvoudig(punten) {
   return uit;
 }
 
+/**
+ * De hoekpunten van een getekend haaks pad (M/L/Q, zoals getSmoothStepPath van React Flow het
+ * levert): begin, hoeken, eind. Een bochtje `L voor Q hoek na` telt als zijn **hoek** (het
+ * controlepunt). Tot 19-12 namen we het begin en het eind van het bochtje: dan was de hoek
+ * afgesneden, bij *Hoekig, afgerond* tien pixels schuin, en werd de lijn bij het eerste slepen een
+ * lijn met schuine knikken (Mark: "allemaal knikken"). `null` bij een kromme of minder dan drie punten.
+ * @param {string} pad
+ * @returns {Punt[]|null}
+ */
+export function padNaarPunten(pad) {
+  if (!pad || /C/.test(pad)) return null; // bezier-krommen: niet segmenteerbaar
+  /** @type {Punt[]} */
+  const pts = [];
+  const re = /([MLQ])\s*([-\d.]+)[ ,]+([-\d.]+)/g;
+  let m;
+  while ((m = re.exec(pad))) pts.push({ x: +m[2], y: +m[3] });
+  if (pts.length < 3) return null;
+  const uit = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const a = uit[uit.length - 1];
+    const b = pts[i];
+    const c = pts[i + 1];
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 2) continue;
+    const kruis = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (Math.abs(kruis) < 0.5) continue; // collineair: overslaan
+    uit.push(b);
+  }
+  uit.push(pts[pts.length - 1]);
+  return uit.length >= 3 ? uit : null;
+}
+
 /** Ligt p in (of op de rand van) de rechthoek? */
 function binnen(rect, p, tolerantie = 1.5) {
   return (
