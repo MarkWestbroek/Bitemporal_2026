@@ -44,7 +44,8 @@ import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js"
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
-import { panelenBij } from "../simulatie-weergaven/paneelBron.js";
+import { panelenBij, paneelModelVoor } from "../simulatie-weergaven/paneelBron.js";
+import { useModellerenStore } from "./modellerenActivity.jsx";
 import { FrontPaneel } from "../simulatie-weergaven/FrontPaneel.jsx";
 import { PatchBalk } from "../simulatie-weergaven/PatchBalk.jsx";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
@@ -2190,6 +2191,53 @@ function Paneel({ gevonden, panelen, diagramId, alleen }) {
 
 const BEELDEN = [["schema", "Schema"], ["beide", "Beide"], ["paneel", "Paneel"]];
 
+/**
+ * Een paneel maken uit het schema (plan "Profiel Paneel", stap 3): een module met een front en een
+ * realisatie die al gekoppeld is, in de taal Paneel en in de map van het schema. Hoort er een vast
+ * paneel uit de code bij (de stem), dan wordt dat het model. Eén keer per schema: daarna pas je het
+ * paneel aan in Modelleren.
+ * @returns {string|null} de realisatie, of null als er niets op een paneel te zetten is
+ */
+export function maakPaneel(diagramId) {
+  const st = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  const paneelStore = getProfieltype(PANEEL_PROFIEL)?.useStore?.getState?.();
+  if (!st?.diagrams?.[diagramId] || !paneelStore) return null;
+  const naam = st.diagrams[diagramId].naam || "Paneel";
+  const basis = `paneel_${diagramId.replace(/[^A-Za-z0-9]+/g, "_")}`;
+  let prefix = basis;
+  for (let n = 2; paneelStore.elements[`${prefix}_module`]; n++) prefix = `${basis}_${n}`;
+  const m = paneelModelVoor(st.elements, spiceBereik(st, diagramId).onderdelen, { naam, prefix, profielId: PROFIEL });
+  if (!m) return null;
+  paneelStore.patchElementen({ zet: m.staat.elements, wis: [] });
+  paneelStore.patchDiagrammen({ zet: m.staat.diagrams });
+  // In de boom hangt alles onder de module; zij en de diagrammen komen in de map van het schema.
+  const ms = useModellerenStore.getState();
+  const map = ms.plaatsing?.[`${PROFIEL}::${diagramId}`];
+  if (map) ms.plaatsPerMap({ [map]: [`el::${PANEEL_PROFIEL}::${m.moduleId}`, ...Object.keys(m.staat.diagrams).map((id) => `${PANEEL_PROFIEL}::${id}`)] });
+  zet({ paneel: m.realisatieId, front: null, beeld: "beide" });
+  return m.realisatieId;
+}
+
+/** De knop bij een schema dat nog geen paneel in het model heeft. */
+function MaakPaneel({ diagramId, vast }) {
+  const [niets, zetNiets] = useState(false);
+  if (!getProfieltype(PANEEL_PROFIEL)?.useStore) return null;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="simulatie-paneel-maken"
+        style={knop}
+        title={vast ? "Zet dit paneel als model in het project, in de taal Paneel. Daarna kun je het in Modelleren aanpassen." : "Maakt een paneel in de taal Paneel: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al gekoppeld aan dit schema. Daarna schuif je alles in Modelleren op zijn plek."}
+        onClick={() => zetNiets(!maakPaneel(diagramId))}
+      >
+        {vast ? "Zet paneel in het model" : "Maak een paneel"}
+      </button>
+      {niets && <span style={zacht} data-testid="simulatie-paneel-niets">Op dit schema staat geen potmeter, schakelaar, led of stekker.</span>}
+    </>
+  );
+}
+
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
   const gekozen = useSchakelingRun((s) => s.beeld);
@@ -2203,11 +2251,12 @@ export function Main() {
       <Bediening />
       <Status />
       <BewaarRun />
-      {gevonden && (
-        <div style={{ display: "flex", gap: 4, padding: "4px 12px" }} title="Wat er in beeld staat: het schema, het paneel om op te spelen, of allebei">
-          {BEELDEN.map(([id, naam]) => (
-            <button key={id} type="button" data-testid={`simulatie-beeld-${id}`} aria-pressed={beeld === id} style={beeld === id ? hoofdknop : knop} onClick={() => zet({ beeld: /** @type {any} */ (id) })}>{naam}</button>
+      {(gevonden || diagramId) && (
+        <div style={{ display: "flex", gap: 4, padding: "4px 12px", alignItems: "center" }}>
+          {gevonden && BEELDEN.map(([id, naam]) => (
+            <button key={id} type="button" data-testid={`simulatie-beeld-${id}`} title="Wat er in beeld staat: het schema, het paneel om op te spelen, of allebei" aria-pressed={beeld === id} style={beeld === id ? hoofdknop : knop} onClick={() => zet({ beeld: /** @type {any} */ (id) })}>{naam}</button>
           ))}
+          {!gevonden?.uitModel && diagramId && <MaakPaneel key={diagramId} diagramId={diagramId} vast={!!gevonden} />}
         </div>
       )}
       {beeld !== "paneel" && <SchemaMetLicht diagramId={diagramId} />}

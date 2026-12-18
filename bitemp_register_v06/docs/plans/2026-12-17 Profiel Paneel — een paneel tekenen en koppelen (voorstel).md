@@ -148,4 +148,20 @@ Anders dan in §5 en §8 stond:
 - De melding bij een **draaiknop aan een schakelaar** is er nog niet. Een profiel ziet de elementen van een andere taal niet;
   in de simulatie staat zo'n knop bleek.
 
-Volgende: stap 3, een paneel maken uit een schema.
+## 11. Stap 3 (SIMSCH, 18-12)
+
+Branch `feat/paneel-uit-schema`. In de simulatie staat bij een schema zonder paneel in het model de knop **Maak een
+paneel**. Hij maakt een module met één front en een realisatie die al gekoppeld is, in de map van het schema; daarna
+speel je er meteen op. De regels staan in de README van het profiel. De fuzz is de proef, in een unittest en een
+browsertest.
+
+Anders dan in §5 stond:
+
+- De handeling staat **in de simulatie**, niet in het menu van een schema in Modelleren. Daar kies je al een schema, en
+  het resultaat is er meteen te bespelen. Een handeling in het menu van Schakeling kan erbij; die taal is van
+  M2-ELECTRONICA.
+- Bij **de stem** maakt de knop geen nieuw voorstel maar zet hij het vaste paneel in het model, zodat fronts en gemeten
+  waarden blijven.
+- Een **voedingsstekker** wordt ook een poort; het schema zegt niet wat een stekker doet. Die haal je zelf weg.
+
+Volgende: stap 4, meten.

@@ -9,6 +9,7 @@
  * Beide komen in dezelfde vorm terug, met het model erbij waaruit het front getekend wordt. Puur.
  */
 import { modelUitPaneel, panelenUitModel } from "../../diagramprofielen/paneel/omzetten.js";
+import { paneelUitSchema } from "../../diagramprofielen/paneel/uitSchema.js";
 import { paneelVoor, vingerafdruk } from "./panelen.js";
 
 /**
@@ -61,4 +62,38 @@ export function panelenBij(elements, onderdelen, paneelStaat) {
   const staat = modelUitPaneel(vast.paneel, { koppel: () => null });
   const [terug] = panelenUitModel(staat);
   return [{ id: `vast:${vast.paneel.id}`, naam: vast.paneel.naam, paneel: terug.paneel, controls: vast.controls, poorten: vast.poorten, gemeten: vast.gemeten, staat, uitModel: false }];
+}
+
+/**
+ * Een paneel als model voor dit schema (stap 3): het vaste paneel uit de code als dat erbij hoort (de
+ * stem houdt zo haar fronts en gemeten waarden), anders een voorstel uit de onderdelen van het schema.
+ * @param {Record<string, any>} elements van het schema
+ * @param {Iterable<string>} onderdelen de elementen van dit schema (`spiceBereik`)
+ * @param {{naam: string, prefix: string, profielId?: string}} opties `naam` van de module (voor een voorstel);
+ *   `prefix` van de nieuwe ids; `profielId` van de taal van het schema
+ * @returns {{staat: {elements: Record<string, any>, diagrams: Record<string, any>}, moduleId: string, realisatieId: string, vast: boolean} | null}
+ *   null: er staat niets op het schema om op een paneel te zetten
+ */
+export function paneelModelVoor(elements, onderdelen, { naam, prefix, profielId = "schakeling05" }) {
+  const lijst = [...onderdelen];
+  const vast = paneelVoor(elements, new Set(lijst));
+  const bron = vast || paneelUitSchema(elements, lijst, { naam });
+  if (!bron) return null;
+  // `koppel` krijgt de naam van het onderdeel; op volgorde, zodat twee onderdelen met dezelfde naam elk hun eigen regel krijgen.
+  const rij = (/** @type {Record<string, any>} */ soort, /** @type {Record<string, string>} */ ids) => {
+    /** @type {Map<string, string[]>} */
+    const uit = new Map();
+    for (const [s, c] of Object.entries(soort)) if (ids[s]) uit.set(c.aan, [...(uit.get(c.aan) || []), ids[s]]);
+    return uit;
+  };
+  const controls = rij(bron.paneel.controls, bron.controls), poorten = rij(bron.paneel.poorten, bron.poorten);
+  const staat = modelUitPaneel(bron.paneel, {
+    prefix,
+    realisatieNaam: naam,
+    koppel: (aan, poort) => {
+      const id = (poort ? poorten : controls).get(aan)?.shift();
+      return id ? { profielId, elementId: id } : null;
+    },
+  });
+  return { staat, moduleId: `${prefix}_module`, realisatieId: `${prefix}_realisatie`, vast: !!vast };
 }

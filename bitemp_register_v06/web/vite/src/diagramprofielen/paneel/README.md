@@ -20,6 +20,7 @@ Ontwerp en besluiten: [plan Profiel Paneel](<../../../../../docs/plans/2026-12-1
 | `vormen.js` | de tekening, in millimeters (`MM` = 4 beeldpunten per mm) |
 | `controle.js` | bij welke module iets hoort, de sleutel, en de meldingen in de inspector |
 | `omzetten.js` | model → bespeelbaar paneel (`paneelUitModel`) en paneel uit code → model (`modelUitPaneel`) |
+| `uitSchema.js` | een voorstel voor een paneel uit een schema (`paneelUitSchema`) |
 | `iconen.jsx`, `index.js` | iconen en registratie |
 
 ## Goed om te weten
@@ -35,7 +36,23 @@ Ontwerp en besluiten: [plan Profiel Paneel](<../../../../../docs/plans/2026-12-1
 - **De figuur van een control** zit in een groep `paneel-figuur`. In de simulatie wijkt die voor de bespeelbare knop;
   de naam en de plaat blijven van de tekenaar.
 
+## Een paneel maken uit een schema
+
+In de simulatie staat bij een schema zonder paneel de knop **Maak een paneel** (`maakPaneel` in
+`studio/activities/simulatieSchakeling.jsx`). Die zet in het model:
+
+- een module met de naam van het schema, in de map van dat schema;
+- een draaiknop per potmeter, een tuimelschakelaar per schakelaar, een led per led en een poort per stekker;
+- één front waarop alles in rijen staat, en een realisatie waarin elke regel al naar zijn onderdeel wijst.
+
+De naam komt uit de *functie* van het onderdeel, anders uit zijn nummer. Richting en signaal van een poort zijn
+geraden uit de naam van de stekker (UIT, GATE, CV) en dus een voorstel. Er is niets gemeten: de knoppen tonen procenten.
+Hoort er een vast paneel uit de code bij (de stem), dan heet de knop **Zet paneel in het model** en wordt dát paneel het
+model, met zijn fronts en gemeten waarden. Heeft het schema eenmaal een paneel in het model, dan is de knop weg.
+
 ## Nog niet
+
+- Een paneel maken vanuit Modelleren (het menu van een schema): de knop staat alleen in de simulatie.
 
 - Een keuzeschakelaar is te tekenen, maar doet in de simulatie niets: Schakeling kent geen onderdeel met meer standen.
 - Een paneel of schema uit een gebruikt project: de simulatie kiest alleen schema's uit het eigen project.

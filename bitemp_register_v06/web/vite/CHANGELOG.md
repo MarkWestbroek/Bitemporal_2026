@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Een paneel maken uit een schema** (18-12, akkoord Mark). In de simulatie staat bij een schema zonder paneel de knop
+  *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
+  gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in
+  Modelleren. Bij de stem zet de knop haar vaste paneel in het model.
 - **Een invoergegeven van een beslissing zegt waar het vandaan komt** (18-12, besluit Mark "per soort"). Kies bij
   *herkomst*: een opgave van de aanvrager, een oordeel uit een werkstap, of een feit uit een register. Bij een
   register vul je de code in (bv. `brp`), het gegeven en het veld waarmee gezocht wordt. In het proces haalt een
