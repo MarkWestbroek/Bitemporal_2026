@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Proef: een WASM-module van MusicBrain laten klinken** (18-12, akkoord Mark). In Simulatie staat naast *Proces* en
+  *Schakeling* de keuze *Module*: kies een `.wasm`-bestand, zie wat de module over zichzelf zegt, laat haar klinken op
+  ruis of een toon en zet haar controls. De browser onthoudt het bestand. Nog los van het paneel, en zonder toonhoogte
+  en gate.
 - **Een paneel maken uit een schema** (18-12, akkoord Mark). In de simulatie staat bij een schema zonder paneel de knop
   *Maak een paneel*: een knop per potmeter, een schakelaar per schakelaar, een led per led en een poort per stekker, al
   gekoppeld en meteen te bespelen. De naam komt uit de functie van het onderdeel. Schuiven en hernoemen doe je daarna in

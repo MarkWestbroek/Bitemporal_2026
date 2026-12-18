@@ -1146,7 +1146,7 @@ function Inspector() {
 // dan (13-12). Niet bij het verdwijnen van Main: bij een wissel van activiteit loopt het afspelen
 // bewust door, zodat je het token ook in Modelleren ziet (zie speelAf in simulatieRun.js).
 useSimulatieSubject.subscribe((s, voor) => {
-  if (s.subject === "schakeling" && voor.subject !== "schakeling" && speeltAf()) pauzeer();
+  if (s.subject !== "proces" && voor.subject === "proces" && speeltAf()) pauzeer();
 });
 
 /**
@@ -1156,10 +1156,13 @@ useSimulatieSubject.subscribe((s, voor) => {
  */
 const schakeling = (deel) => lazy(() => import("./simulatieSchakeling.jsx").then((m) => ({ default: m[deel] })));
 const SCHAKELING = { Sidebar: schakeling("Sidebar"), Main: schakeling("Main"), Inspector: schakeling("Inspector") };
+// De proef met een WASM-module (18-12) wisselt op dezelfde manier.
+const module = (deel) => lazy(() => import("./simulatieModule.jsx").then((m) => ({ default: m[deel] })));
+const MODULE = { Sidebar: module("Sidebar"), Main: module("Main"), Inspector: module("Inspector") };
 const wissel = (deel, Proces) =>
   function Gewisseld(props) {
     const subject = useSimulatieSubject((s) => s.subject);
-    const Deel = subject === "schakeling" ? SCHAKELING[deel] : Proces;
+    const Deel = subject === "schakeling" ? SCHAKELING[deel] : subject === "module" ? MODULE[deel] : Proces;
     return (
       <>
         {deel === "Sidebar" && <SubjectKeuze />}
