@@ -59,3 +59,20 @@ MusicBrain effectiever dan met SPICE?
 
 Mark kiest of het toestandsmodel een vervolg krijgt (optimaliseren en een tweede module), of dat
 eerst de keten uit het simulatieplan (stap 4 en 6) met ngspice wordt afgemaakt.
+
+## Vervolg (13-12 t/m 18-12)
+
+De sessie liep door na de eerste export; de export is op 18-12 opnieuw gemaakt en bevat nu alles.
+
+- Het toestandsmodel is gebouwd als live rekenmotor in JavaScript naast ngspice
+  (`web/vite/src/diagramprofielen/schakeling/simulatie/toestandsmodel/`, zie de README daar).
+  ADR-0018 is aanvaard, ADR-0019 is nog een voorstel.
+- Uitgebreid met onder meer deelstappen, het fijne model, digitale chips en de koppeling met de
+  zichtbare simulatie (sessie SIMSCH).
+- Warme kernen (17-12, `e2fe4696`): de code van een kern is gesplitst in vorm en getallen, zodat een
+  andere stand van een potmeter dezelfde, al opgewarmde functie hergebruikt. Gemeten in de browser
+  over 360 standen: de onderbrekingen bij het draaien gingen van 1969 naar 0 (stem) en van 4 naar 0
+  (fuzz met ruis). Uitgebracht in studio 0.68.0.
+- Open: ongeveer twintig monsters in de fuzz met ruis die 7–9 ms kosten, een schakelaar die de vorm
+  verandert (koude kern), de multivibrator, ADR-0019, en de toets van de digitale chips tegen
+  ngspice.
