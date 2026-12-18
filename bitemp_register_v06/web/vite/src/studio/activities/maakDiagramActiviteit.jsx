@@ -3021,9 +3021,10 @@ export function maakDiagramActiviteit(opties) {
                   // EA-import brengt ze mee — "Hoekig" deed dan niets (Mark,
                   // 10-10; zoals Boomstijl hieronder). Ctrl+Z zet ze terug.
                   // Tussen hoekig en afgerond wisselen verandert alleen de hoeken: de knikken blijven.
+                  // Een andere vorm begint schoon: ook de zijwaartse verschuiving gaat weg (19-12).
                   onClick: () => {
                     const blijft = ["hoekig", "afgerond"].includes(vorm) && ["hoekig", "afgerond"].includes(huidig);
-                    useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, { ...stijlLijn(vorm), ...(blijft ? {} : { knikken: [] }) });
+                    useStore.getState().zetLijn(useStore.getState().actiefDiagramId, connectorId, { ...stijlLijn(vorm), ...(blijft ? {} : { knikken: [], verschuiving: null }) });
                   },
                 })),
                 // Boomstijl in één klik: haakse vorm + uiteinden vastgezet
@@ -3612,7 +3613,7 @@ export function maakDiagramActiviteit(opties) {
             const vorm = actie.slice("lijn:".length);
             // Een lijn die het profiel zelf legt (M3 `lijnVast`) doet niet mee.
             const ids = (api?.selectieConnectorIds?.() || []).filter((cid) => !isKoppelingId(cid) && !ontleedVreemdeId(cid) && s.elements[cid] && !elementTypesById[s.elements[cid].elementType]?.lijnVast);
-            if (s.actiefDiagramId && ids.length) s.zetLijnen(s.actiefDiagramId, Object.fromEntries(ids.map((cid) => [cid, { vorm, knikken: [] }])));
+            if (s.actiefDiagramId && ids.length) s.zetLijnen(s.actiefDiagramId, Object.fromEntries(ids.map((cid) => [cid, { vorm, knikken: [], verschuiving: null }])));
           } else if (actie === "canvas:maat-inhoud") {
             const s = useStore.getState();
             if (s.actiefDiagramId) for (const { nodeId } of api?.selectieIds?.() || []) s.wisNodeMaten(s.actiefDiagramId, nodeId);

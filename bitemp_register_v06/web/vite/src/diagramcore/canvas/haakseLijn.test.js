@@ -1,7 +1,7 @@
 // Orthogonal Square (Mark 06-12): de gevallen uit Marks EA-reeks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { haakseRoute, vereenvoudig, trekRecht, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
+import { haakseRoute, padNaarPunten, vereenvoudig, trekRecht, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe } from "./haakseLijn.js";
 
 const BOVEN = { x: 100, y: 0, width: 100, height: 60 }; // bron
 const ONDER = { x: 300, y: 300, width: 100, height: 60 }; // doel, rechtsonder
@@ -123,4 +123,23 @@ test("Orthogonal Rounded: een boogje in elke hoek, begin en eind blijven, straal
   assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }]).includes("NaN"), false);
   // Zonder hoeken: een rechte lijn.
   assert.equal(afgerondPad([{ x: 0, y: 0 }, { x: 10, y: 0 }]), "M 0 0 L 10 0");
+});
+
+test("padNaarPunten: een afgerond bochtje telt als zijn hoek, niet als een afgesneden hoek (Mark 19-12)", async () => {
+  const { getSmoothStepPath } = await import("@xyflow/system");
+  // Rack (breed) boven PolyGroep: de lijn zakt, springt 23 px opzij en zakt verder.
+  const [pad] = getSmoothStepPath({ sourceX: 1320, sourceY: 262, sourcePosition: "bottom", targetX: 1343, targetY: 437, targetPosition: "top", borderRadius: 10 });
+  const pts = padNaarPunten(pad);
+  assert.ok(pts && pts.length === 4, pad);
+  assert.ok(zijnHaaks(pts), "alle stukken horizontaal of verticaal: " + JSON.stringify(pts));
+  assert.deepEqual([pts[0], pts[3]], [{ x: 1320, y: 262 }, { x: 1343, y: 437 }]);
+  assert.equal(pts[1].x, 1320);
+  assert.equal(pts[2].x, 1343);
+  assert.equal(pts[1].y, pts[2].y);
+  // De route die het slepen ervan maakt blijft haaks (voorheen: schuine knikken bewaard).
+  const bron = { x: 50, y: 50, width: 1283, height: 212 }, doel = { x: 1001, y: 437, width: 356, height: 138 };
+  const route = haakseRoute({ bronRect: bron, doelRect: doel, knikken: pts.slice(1, -1).map((q) => ({ x: q.x - 100, y: q.y })) });
+  assert.ok(zijnHaaks([{ x: route.sourceX, y: route.sourceY }, ...route.knikken, { x: route.targetX, y: route.targetY }]));
+  assert.equal(padNaarPunten("M 0 0 C 1 1, 2 2, 3 3"), null);
+  assert.equal(padNaarPunten("M 0 0 L 10 0"), null);
 });

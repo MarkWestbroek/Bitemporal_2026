@@ -385,6 +385,36 @@ export function kortsteToppen({ bronRect, doelRect, vast, bron, doel, bronOmtrek
 }
 
 /**
+ * De verschuiving die beide uiteinden nog kunnen maken (Mark 19-12: een lijn tussen een breed en een
+ * smal element liet zich niet meer terugslepen). Tot dan werd elk uiteinde apart binnen zijn eigen
+ * rand gehouden: voorbij de rand van het smalste element schoof alleen het andere uiteinde door, de
+ * rechte lijn kreeg een knik, en de bewaarde verschuiving liep onbegrensd op, zodat terugslepen
+ * eerst al die onzichtbare pixels moest inlopen. Nu stopt de verschuiving waar het eerste uiteinde
+ * zijn rand raakt. Zonder maten, of als de uiteinden al niet samen binnen hun rand passen: ongewijzigd.
+ * @param {{sourceX:number, sourceY:number, targetX:number, targetY:number, sourcePosition:string, targetPosition:string}} u
+ * @param {number} d
+ * @param {Rechthoek|null} [bronRect]
+ * @param {Rechthoek|null} [doelRect]
+ * @returns {number}
+ */
+export function begrensVerschuiving(u, d, bronRect = null, doelRect = null) {
+  if (!d || !u) return d || 0;
+  let laag = -Infinity, hoog = Infinity;
+  const ruimte = (x, y, zijde, rect) => {
+    if (!rect) return;
+    const horizontaal = zijde === "top" || zijde === "bottom";
+    const [p, min, max] = horizontaal ? [x, rect.x + 8, rect.x + rect.width - 8] : [y, rect.y + 8, rect.y + rect.height - 8];
+    if (min > max) return; // te smal voor een marge: dit uiteinde blijft in het midden
+    laag = Math.max(laag, min - p);
+    hoog = Math.min(hoog, max - p);
+  };
+  ruimte(u.sourceX, u.sourceY, u.sourcePosition, bronRect);
+  ruimte(u.targetX, u.targetY, u.targetPosition, doelRect);
+  if (laag > hoog) return d;
+  return Math.max(laag, Math.min(hoog, d));
+}
+
+/**
  * Verschuif beide uiteinden van een lijn langs hun zijde (Mark, 06-11: "twee RELs tussen Partij en
  * Medisch advies niet anders scheiden dan door te knikken; ik wil ze recht houden en eentje
  * kunnen pakken en schuiven"). Op een boven- of onderzijde schuift het punt in x, op een linker-
@@ -395,8 +425,11 @@ export function kortsteToppen({ bronRect, doelRect, vast, bron, doel, bronOmtrek
  * @param {Rechthoek|null} [bronRect]
  * @param {Rechthoek|null} [doelRect]
  */
-export function verschuifUiteinden(u, d, bronRect = null, doelRect = null) {
-  if (!d || !u) return u;
+export function verschuifUiteinden(u, d0, bronRect = null, doelRect = null) {
+  if (!d0 || !u) return u;
+  // Eerst samen begrensd (de lijn blijft recht), daarna per uiteinde binnen zijn eigen rand.
+  const d = begrensVerschuiving(u, d0, bronRect, doelRect);
+  if (!d) return u;
   const binnen = (v, min, max) => (min > max ? (min + max) / 2 : Math.max(min, Math.min(max, v)));
   const schuif = (x, y, zijde, rect) => {
     const horizontaal = zijde === "top" || zijde === "bottom";

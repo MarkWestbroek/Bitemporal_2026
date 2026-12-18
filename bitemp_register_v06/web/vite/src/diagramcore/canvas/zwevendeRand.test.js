@@ -301,3 +301,17 @@ test("oortje: klein bij de rustigste hoek (Mark 07-12)", async () => {
   const k = lusGeometrie({ x: 0, y: 0, width: 40, height: 40 }, "lo");
   assert.deepEqual([k.sourceX, k.sourceY, k.targetX, k.targetY], [10, 40, 0, 30]);
 });
+
+test("begrensVerschuiving: stopt waar het eerste uiteinde zijn rand raakt, de lijn blijft recht (Mark 19-12)", async () => {
+  const { begrensVerschuiving } = await import("./zwevendeRand.js");
+  // Breed element boven een smal: een verticale lijn op het midden van het smalle.
+  const bron = { x: 0, y: 0, width: 1000, height: 100 }, doel = { x: 700, y: 200, width: 200, height: 80 };
+  const u = { sourceX: 800, sourceY: 100, targetX: 800, targetY: 200, sourcePosition: "bottom", targetPosition: "top" };
+  assert.equal(begrensVerschuiving(u, 30, bron, doel), 30);
+  assert.equal(begrensVerschuiving(u, 5000, bron, doel), 92, "tot 8 px van de hoek van het smalle element");
+  assert.equal(begrensVerschuiving(u, -5000, bron, doel), -92);
+  const v = verschuifUiteinden(u, 5000, bron, doel);
+  assert.equal(v.sourceX, v.targetX, "nog steeds recht");
+  assert.equal(v.targetX, 892);
+  assert.equal(begrensVerschuiving(u, 40), 40, "zonder maten: ongewijzigd");
+});

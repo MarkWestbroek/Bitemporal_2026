@@ -49,8 +49,8 @@ import {
   useStore,
   useInternalNode,
 } from "@xyflow/react";
-import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, boomPunten, onderLabel, lusGeometrie } from "./zwevendeRand.js";
-import { haakseRoute, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe, afgerondPad, heeftRondeHoeken, HOEK_STRAAL } from "./haakseLijn.js";
+import { zwevendeUiteinden, nodeRechthoek, verschuifUiteinden, begrensVerschuiving, boomPunten, onderLabel, lusGeometrie } from "./zwevendeRand.js";
+import { haakseRoute, padNaarPunten, zijnHaaks, teBewarenKnikken, verplaatsHoek, klapHoekOm, voegBultToe, afgerondPad, heeftRondeHoeken, HOEK_STRAAL } from "./haakseLijn.js";
 import { splitsLeesrichting, leesrichtingHoek, driehoekPunten } from "./leesrichting.js";
 import { InlineNaamContext } from "./inlineNaam.js";
 import NaamEditor from "./NaamEditor.jsx";
@@ -453,34 +453,13 @@ function ConnectorEdge({
 
   /**
    * Polylijn van het huidige pad (alleen haakse vormen). Basis voor
-   * segment-slepen: M/L-punten plus Q-eindpunten (smoothstep-bochtjes),
-   * daarna vereenvoudigd (dubbele/collineaire punten weg).
+   * segment-slepen: de hoekpunten van het pad (haakseLijn.padNaarPunten).
    */
   const huidigePolyline = () => {
     if (knikkenBasis) {
       return [{ x: sourceX, y: sourceY }, ...knikkenBasis, { x: targetX, y: targetY }];
     }
-    if (/C/.test(edgePath)) return null; // bezier-krommen: niet segmenteerbaar
-    const pts = [];
-    const re = /([MLQ])\s*([-\d.]+)[ ,]+([-\d.]+)(?:[ ,]+([-\d.]+)[ ,]+([-\d.]+))?/g;
-    let m;
-    while ((m = re.exec(edgePath))) {
-      if (m[1] === "Q" && m[4] !== undefined) pts.push({ x: +m[4], y: +m[5] });
-      else pts.push({ x: +m[2], y: +m[3] });
-    }
-    if (pts.length < 3) return null;
-    const uit = [pts[0]];
-    for (let i = 1; i < pts.length - 1; i += 1) {
-      const a = uit[uit.length - 1];
-      const b = pts[i];
-      const c = pts[i + 1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) < 2) continue;
-      const kruis = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-      if (Math.abs(kruis) < 0.5) continue; // collineair: overslaan
-      uit.push(b);
-    }
-    uit.push(pts[pts.length - 1]);
-    return uit.length >= 3 ? uit : null;
+    return padNaarPunten(edgePath);
   };
 
   const netGesleeptRef = useRef(false);
@@ -529,10 +508,13 @@ function ConnectorEdge({
     const start = { x: e.clientX, y: e.clientY };
     // Langs welke as schuift het? Volgens de zijde van de bron (boven/onder → x, links/rechts → y).
     const inX = sourcePosition === "top" || sourcePosition === "bottom";
-    const basis = p.verschuiving || 0;
+    // Begrensd op wat beide uiteinden kunnen (zwevendeRand.begrensVerschuiving): ook een oude,
+    // te grote bewaarde waarde, zodat de lijn bij het terugslepen meteen meekomt.
+    const begrens = (d) => begrensVerschuiving(uiteinden0, d, nodeRechthoek(bronNode), nodeRechthoek(doelNode));
+    const basis = begrens(p.verschuiving || 0);
     let nieuw = basis;
     const beweeg = (ev) => {
-      nieuw = basis + ((inX ? ev.clientX - start.x : ev.clientY - start.y) / zoom);
+      nieuw = begrens(basis + ((inX ? ev.clientX - start.x : ev.clientY - start.y) / zoom));
       setVerschuivingLive(nieuw);
     };
     const klaar = () => {
