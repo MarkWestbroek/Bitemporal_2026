@@ -24,6 +24,7 @@
  * Puur: geen DOM nodig, de uitvoer is tekst.
  */
 import { celNaarFeel } from "./celOmzetting.js";
+import { leesWaarde } from "../simulatie/beslistabel.js";
 
 const NS = {
   dmn: "https://www.omg.org/spec/DMN/20191111/MODEL/",
@@ -113,6 +114,22 @@ function schrijfBeslissing(beslissing, diagnostics, extra = {}) {
 }
 
 /**
+ * Een uitkomstcel voor de engine (18-12). Een waarde ("tekst", 12, true) gaat ongewijzigd door. Een
+ * expressie is CEL in het model en wordt FEEL, net als de invoerexpressie: `bedrag * 0.5`,
+ * `leeftijd(geboortedatum, peildatum)`. Kan dat niet, dan is het een fout en blijft de tekst staan;
+ * is het geen CEL, dan gaat ze door als FEEL, met een melding.
+ */
+function uitkomstNaarFeel(t, regel, kolom, diagnostics) {
+  if (!t || leesWaarde(t)) return t;
+  const om = celNaarFeel(t);
+  if (om.tekst) return om.tekst;
+  const wie = `Regel "${regel.id}", uitkomst "${kolom.naam || kolom.id}"`;
+  if (om.geenCel) diagnostics.push({ severity: "warning", code: "DMN-SCHRIJVER", message: `${wie}: de expressie is geen CEL en gaat ongewijzigd door als FEEL`, sourceId: regel.id, path: null });
+  else diagnostics.push({ severity: "error", code: "DMN-EXPRESSIE", message: `${wie}: ${om.fout}`, sourceId: regel.id, path: null });
+  return t;
+}
+
+/**
  * De `dmn:decisionTable` van een beslissing, als regels (ingesprongen als kind van `dmn:decision`).
  * Los beschikbaar voor de DRD-schrijver (`drdXmlSchrijver.js`), die de beslissing zelf schrijft.
  * @param {{id: string, tabel: any}} beslissing
@@ -162,7 +179,7 @@ export function schrijfBeslistabel(beslissing, diagnostics) {
     for (const c of outputs) {
       const t = String(regel.outputEntries?.[c.id] ?? "").trim();
       if (!t) meld(`Regel "${regel.id}": geen uitkomst voor "${c.naam}"`, regel.id);
-      r.push(`        <dmn:outputEntry${attrs({ id: `${regel.id}-${c.id}` })}><dmn:text>${esc(t)}</dmn:text></dmn:outputEntry>`);
+      r.push(`        <dmn:outputEntry${attrs({ id: `${regel.id}-${c.id}` })}><dmn:text>${esc(uitkomstNaarFeel(t, regel, c, diagnostics))}</dmn:text></dmn:outputEntry>`);
     }
     r.push(`      </dmn:rule>`);
   }

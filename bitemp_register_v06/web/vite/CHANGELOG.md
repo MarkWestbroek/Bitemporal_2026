@@ -8,6 +8,20 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Rekenen in een expressie** (18-12, akkoord Mark): aftrekken, vermenigvuldigen en delen (`a - b`, `a * b`,
+  `a / b`, `-a`, haakjes), in afgeleide velden, beslistabellen, condities en de simulatie. Alleen met getallen;
+  anders is de uitkomst leeg. De export zet het om naar de engine. `+` blijft tekst samenvoegen.
+  **De backend rekent hetzelfde (pakket `celexpr`): dit vraagt een api-release samen met de Studio.**
+- **Rekenen met datums, met een verplichte peildatum** (18-12, besluit Mark): `leeftijd(geboortedatum, peildatum)`
+  en de nieuwe `dagenTussen(van, tot)` werken in een beslistabel en gaan als FEEL naar de engine. Zonder
+  peildatum keurt het gereedschap de expressie af; "vandaag" bestaat niet. In een conditie op een flow kan het
+  niet: reken in een beslistabel en gebruik de uitkomst. Op een lokale Operaton 2.1.0 geeft de engine dezelfde
+  uitkomsten als de simulatie.
+- **Het gereedschap keurt een expressie af die de export niet kan omzetten** (18-12), met de reden erbij: een
+  functie die niet bestaat, of `leeftijd` zonder peildatum. In een beslistabel is de cel dan een fout, in een
+  proces wordt de conditie niet gezet. Een uitkomstcel met een expressie gaat nu ook echt als FEEL naar de engine.
+- **Melding bij een gebruikerstaak zonder formulier en bij een timer** (18-12): de assistent en de MCP zeggen
+  "Let op", ze weigeren niet. Een timer kan in het model nog geen duur dragen; dat zegt de melding.
 - **Bewaartermijn voor processen en beslissingen** (18-12, besluit Mark: zonder standaard). Zet in het
   e-dienstmodel `bewaartermijn` bij de e-dienst (bv. `P5Y` of `30` voor dagen); een proces of beslissing kan er met
   een eigen `bewaartermijn` van afwijken. De export zet de termijn op elk proces en elke beslissing, ook op de

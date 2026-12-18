@@ -10,6 +10,7 @@ import { zetMeldingen } from "../../diagramprofielen/bpmn/zetVariabelen.js";
 import { herkomstFouten } from "../../diagramprofielen/bpmn/herkomstInProces.js";
 import { herkomstMeldingen, invoergegevensVan } from "../../diagramprofielen/dmn-drd/herkomst.js";
 import { conditieFouten, uitkomstkolommen, zoekBeslissing } from "../../diagramprofielen/bpmn/beslissingInProces.js";
+import { celNaarJuel, isJuel } from "../../transformatie/celOmzetting.js";
 
 /**
  * @param {Object} p
@@ -63,6 +64,32 @@ export function controleerProces({ oud, elementen, diagrammen, beslissingen, dmn
       gemeld.add(f.id);
     }
   }
+  // Een conditie die de export niet naar de engine kan omzetten (18-12): niet zetten, met de reden.
+  // Alleen wat dit plan zet of wijzigt; wat al met ${ begint is nog JUEL en gaat ongewijzigd door.
+  for (const e of Object.values(elementen)) {
+    const conditie = e?.source ? String(e.data?.conditie || "").trim() : "";
+    if (!conditie || gemeld.has(e.id) || !anders(e, "conditie") || isJuel(conditie)) continue;
+    const om = celNaarJuel(conditie);
+    if (!om.fout) continue;
+    const naam = e.naam || `${elementen[e.source]?.naam || e.source} → ${elementen[e.target]?.naam || e.target}`;
+    nietGezet.push({ id: e.id, sleutel: "conditie", melding: `${naam}: conditie \`${conditie}\` niet gezet: ${om.fout}.` });
+    gemeld.add(e.id);
+  }
+
+  // Wat een proces nog mist om te kunnen lopen (18-12): een melding, geen weigering, want in een
+  // schets mag het ontbreken. Alleen bij wat dit plan maakt of wijzigt.
+  const geraakt = (e) => JSON.stringify(e) !== JSON.stringify(oud[e.id] ?? null);
+  for (const e of Object.values(elementen)) {
+    if (!e || e.source || !geraakt(e)) continue;
+    const wie = e.naam || e.id;
+    if (e.elementType === "taak" && e.data?.taakSoort === "user" && !String(e.data?.formulier || "").trim()) {
+      letOp.push(`${wie}: een gebruikerstaak zonder formulier. De behandelaar krijgt dan niets om in te vullen; noem het formulier in de eigenschap formulier.`);
+    }
+    if (e.data?.soort === "timer") {
+      letOp.push(`${wie}: een timer heeft in dit model nog geen duur of tijdstip. De export schrijft een lege timer en een engine weigert die; het wachten is dus alleen een schets.`);
+    }
+  }
+
   // Herkomst van wat een beslistabel leest (18-12): alleen voor een proces dat dit plan raakt.
   const gelezenDoor = (taak) => {
     const past = zoekBeslissing(taak.data.beslissing, tabellen);

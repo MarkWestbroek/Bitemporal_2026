@@ -251,6 +251,7 @@ export const dmnDrdDiagramType = {
       "Een feit uit een register krijgt geen veld in het model van de dienst. Zet herkomst register, `register` (een code, bv. brp of handelsregister; geen adres), `gegeven` (het veld in het model van dat register) en `zoeksleutel` (het veld waarmee gezocht wordt, bv. het bsn van de aanvrager). Het proces haalt het op met een servicetaak (zie BPMN).",
       "Lees een feit zoals het register het levert, bv. de gemeente van inschrijving en niet 'ingezetene: ja'. De afleiding naar ja of nee is een eigen kleine beslissing, met een pijl naar de beslissing die haar gebruikt.",
       "Past een gegeven in twee soorten (opgegeven en vastgesteld), dan zijn het twee invoergegevens.",
+      "Rekenen kan in een uitvoercel, als expressie over de invoerkolommen: a - b, a * b, a / b en haakjes, bv. `inkomen * 0.1 - 50`. Let op: + plakt tekst aan elkaar en telt niet op; schrijf `a - (0 - b)` als je moet optellen. Met datums: `leeftijd(geboortedatum, peildatum)` geeft hele jaren en `dagenTussen(van, tot)` hele dagen. De peildatum is verplicht en is zelf een invoergegeven; 'vandaag' bestaat niet. Andere functies zijn er niet: maak er geen oordeel van de behandelaar van als het zo te berekenen is.",
     ],
   },
   taakbalken: [

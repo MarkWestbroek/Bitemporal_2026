@@ -66,8 +66,13 @@ const kanNiet = (wat, taal) => {
 };
 
 // Bindingssterkte, laag → hoog; een kind met een lagere sterkte dan de plek vraagt krijgt haakjes.
-const STERKTE = { ternary: 1, or: 2, and: 3, eq: 4, neq: 4, gt: 4, gte: 4, lt: 4, lte: 4, add: 5, not: 6 };
-const sterkte = (n) => STERKTE[n.type] || 7;
+const STERKTE = { ternary: 1, or: 2, and: 3, eq: 4, neq: 4, gt: 4, gte: 4, lt: 4, lte: 4, add: 5, sub: 5, mul: 6, div: 6, not: 7, neg: 7 };
+const sterkte = (n) => STERKTE[n.type] || 8;
+/** Rekenen (18-12): het teken in JUEL en FEEL is hetzelfde als in CEL. Links-associatief: rechts een stap sterker. */
+const REKEN = { sub: "-", mul: "*", div: "/" };
+/** De functies van de expressietaal (shared/celEvaluator.js); een andere naam rekent de evaluator stil uit als null. */
+const FUNCTIES = new Set(["string", "size", "int", "leeftijd", "dagenTussen"]);
+const BESTAAT_NIET = (naam) => `de functie ${naam}(…) bestaat niet (wel: string, size, int, leeftijd(geboortedatum, peildatum), dagenTussen(van, tot))`;
 const VERGELIJK = { eq: "==", neq: "!=", gt: ">", gte: ">=", lt: "<", lte: "<=" };
 
 function juel(n, min = 0) {
@@ -84,13 +89,19 @@ function juel(n, min = 0) {
     case "ident":
       return n.name;
     case "field":
-      return `${juel(n.obj, 7)}.${n.field}`;
+      return `${juel(n.obj, 8)}.${n.field}`;
     case "index":
-      return `${juel(n.obj, 7)}[${juel(n.key)}]`;
+      return `${juel(n.obj, 8)}[${juel(n.key)}]`;
     case "not":
-      return haak(`!${juel(n.expr, 6)}`);
+      return haak(`!${juel(n.expr, 7)}`);
+    case "neg":
+      return haak(`-${juel(n.expr, 7)}`);
     case "add":
       return haak(`${juel(n.left, 5)} + ${juel(n.right, 6)}`);
+    case "sub":
+    case "mul":
+    case "div":
+      return haak(`${juel(n.left, sterkte(n))} ${REKEN[n.type]} ${juel(n.right, sterkte(n) + 1)}`);
     case "and":
       return haak(`${juel(n.left, 3)} && ${juel(n.right, 4)}`);
     case "or":
@@ -100,6 +111,9 @@ function juel(n, min = 0) {
     case "methodcall":
       return kanNiet(`.${n.method}(…)`, "JUEL");
     case "funcall":
+      // JUEL kan niet met datums rekenen: dat hoort in een beslissing (FEEL), niet in een conditie.
+      if (n.name === "leeftijd" || n.name === "dagenTussen") throw new Onvertaalbaar(`${n.name}(…) is niet uit te drukken in JUEL: reken met datums in een beslistabel en gebruik hier de uitkomst`);
+      if (!FUNCTIES.has(n.name)) throw new Onvertaalbaar(BESTAAT_NIET(n.name));
       return kanNiet(`${n.name}(…)`, "JUEL");
     default:
       if (VERGELIJK[n.type]) return haak(`${juel(n.left, 5)} ${VERGELIJK[n.type]} ${juel(n.right, 5)}`);
@@ -127,15 +141,21 @@ function feel(n, min = 0, namen = {}) {
     case "ident":
       return namen[n.name] || n.name;
     case "field":
-      return `${f(n.obj, 7)}.${n.field}`;
+      return `${f(n.obj, 8)}.${n.field}`;
     case "index":
       // FEEL telt vanaf 1.
-      if (n.key.type === "number" && Number.isInteger(n.key.value) && n.key.value >= 0) return `${f(n.obj, 7)}[${n.key.value + 1}]`;
+      if (n.key.type === "number" && Number.isInteger(n.key.value) && n.key.value >= 0) return `${f(n.obj, 8)}[${n.key.value + 1}]`;
       return kanNiet("een index die geen vast getal is", "FEEL");
     case "not":
       return `not(${f(n.expr)})`;
+    case "neg":
+      return haak(`-${f(n.expr, 7)}`);
     case "add":
       return haak(`${f(n.left, 5)} + ${f(n.right, 6)}`);
+    case "sub":
+    case "mul":
+    case "div":
+      return haak(`${f(n.left, sterkte(n))} ${REKEN[n.type]} ${f(n.right, sterkte(n) + 1)}`);
     case "and":
       return haak(`${f(n.left, 3)} and ${f(n.right, 4)}`);
     case "or":
@@ -143,7 +163,7 @@ function feel(n, min = 0, namen = {}) {
     case "ternary":
       return zwak(`if ${f(n.cond, 2)} then ${f(n.then, 2)} else ${f(n.else, 2)}`);
     case "methodcall": {
-      const lijst = () => f(n.obj, 7);
+      const lijst = () => f(n.obj, 8);
       if (n.method === "exists") return zwak(`some ${n.varName} in ${lijst()} satisfies ${f(n.body, 2)}`);
       if (n.method === "all") return zwak(`every ${n.varName} in ${lijst()} satisfies ${f(n.body, 2)}`);
       if (n.method === "map") return zwak(`for ${n.varName} in ${lijst()} return ${f(n.body, 2)}`);
@@ -155,6 +175,17 @@ function feel(n, min = 0, namen = {}) {
       if (n.name === "size" && n.args.length === 1) return `count(${f(n.args[0])})`;
       if (n.name === "string" && n.args.length === 1) return `string(${f(n.args[0])})`;
       if (n.name === "int" && n.args.length === 1) return `number(${f(n.args[0])})`;
+      // Datums (18-12, besluit Mark: de peildatum is verplicht, geen "vandaag"). date(…) leest
+      // een datum als tekst (JJJJ-MM-DD) of een datum met tijd; een halve datum geeft in FEEL null.
+      if (n.name === "leeftijd") {
+        if (n.args.length !== 2) throw new Onvertaalbaar("leeftijd(geboortedatum) zonder peildatum gaat niet naar de engine: geef de peildatum als tweede argument, leeftijd(geboortedatum, peildatum)");
+        return `years and months duration(date(${f(n.args[0])}), date(${f(n.args[1])})).years`;
+      }
+      if (n.name === "dagenTussen") {
+        if (n.args.length !== 2) throw new Onvertaalbaar("dagenTussen vraagt twee datums: dagenTussen(van, tot)");
+        return `(date(${f(n.args[1])}) - date(${f(n.args[0])})).days`;
+      }
+      if (!FUNCTIES.has(n.name)) throw new Onvertaalbaar(BESTAAT_NIET(n.name));
       return kanNiet(`${n.name}(…)`, "FEEL");
     default:
       if (FEEL_VERGELIJK[n.type]) return haak(`${f(n.left, 5)} ${FEEL_VERGELIJK[n.type]} ${f(n.right, 5)}`);
