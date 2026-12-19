@@ -8,6 +8,52 @@
 
 ---
 
+## api 0.46.0 / studio 0.69.0 / render 0.6.17 (2026-12-19)
+
+Mark 19-12: "er staan geen vragen meer open voor we kunnen releasen"; het werk aan de schakelingentaal, de
+simulatie daarvan en het afspelen van WASM-modules "mag allemaal mee". API en Studio gaan samen uit: de
+expressietaal rekent in beide.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Geen nieuwe env-variabelen.
+
+Backend (alleen `celexpr`, de expressietaal van afgeleide velden en afgeleide relaties):
+- **Rekenen**: `-`, `*`, `/` en de unaire min, alleen met getallen; anders of bij delen door nul `null`.
+  Uitkomsten op 15 cijfers, zoals de engine.
+- **`dagenTussen(van, tot)`** naast `leeftijd(geboortedatum, peildatum)`.
+- **Het plusteken telt op bij twee getallen** (besluit Mark 19-12): `1 + 2` is `3`, was `"12"`. Is een van
+  beide tekst of leeg, dan plakt `+` zoals altijd. **Gedrag veranderd**: een afgeleid veld dat twee
+  getalvelden met `+` aan elkaar plakte, telt ze nu op. In de modellen in de repo en in de projecten van
+  gebruiker claude op app komt dat niet voor; plakken doe je met `a + "" + b` of `string(…)`.
+- `APIVersion` 0.46.0.
+
+Studio 0.69.0 / render 0.6.17:
+- **Dienstenmodule inrichten** (OMNIUM-UI, op verzoek van INRICHTEN_VIZ): herkomst van een invoergegeven
+  (opgave, oordeel of register); rekenen en datums in een beslistabel, met een verplichte peildatum; het
+  gereedschap keurt af wat de export niet kan omzetten; bewaartermijn van proces en beslissing uit het
+  e-dienstmodel, zonder standaard; meldingen bij een timer en bij een gebruikerstaak zonder formulier;
+  controles op waarden, verwijzingen, vaste procesvariabelen en beslistabellen in een proces (na drie
+  proefruns van de dienstenagent en een proef op een kale Operaton 2.1.0).
+- **MCP**: één vorm voor het antwoord op een voorstel (oordeel, meldingen met niveau en code, ook
+  gestructureerd); toepassen met waarschuwingen vraagt `waarschuwingenVoorgelegd: true`; een veld weghalen.
+  **Let op voor agents**: een voorstel met waarschuwingen wordt zonder dat veld niet meer doorgevoerd.
+- **Studio**: profielen, weergaven en transformaties alleen-lezen voor een modelleur; een nieuw account
+  begint in het lichte thema; een verschoven lijn blijft recht en een afgeronde hoek telt als hoek;
+  Klassediagram 3.1.1 (een compositie nest niet meer in de projectboom).
+- **Schakelingen en simulatie** (SIMSCH, M2-ELECTRONICA, CC-SPICE, SIMULATIE): nieuwe taal Paneel 1.0.0 en
+  de simulatie speelt op een getekend front; een paneel maken uit een schema; paneel en klavier in een los
+  venster; patches voor de stem, ms en Hz op het paneel, schaal op de scoop; de grafiek in hoogte te
+  verslepen; leesbaar in het donkere thema; Schakeling 1.38.1.
+- **Proef: een WASM-module van MusicBrain laten klinken in de simulatie**, met klavier en dezelfde scoop.
+  De module zelf staat niet in de repo; je kiest het bestand.
+- render 0.6.17: de code van studio 0.69.0 (Paneel 1.0.0, Klassediagram 3.1.1, DMN DRD 1.2.0, BPMN 1.3.0,
+  Schakeling 1.38.1).
+
+Uitrol:
+- App: `bitemp-go-api:0.46.0`, `bitemp-viz-frontend:0.69.0` en `bitemp-render-svc:0.6.17`; de api eerst of
+  tegelijk, nooit de Studio eerst.
+- Fundament: een nieuwe devloop (api 0.46.0), te bouwen door BACKEND; uitrol door FUNDAMENT.
+
 ## studio 0.68.0 / render 0.6.16 (2026-12-17; api blijft 0.45.0)
 
 Alleen Studio en render: sinds api 0.45.0 is er geen `.go`- of `.sql`-bestand gewijzigd. Geen
