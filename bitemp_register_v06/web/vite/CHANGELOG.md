@@ -7,6 +7,12 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+
+## [studio/v0.69.0] — 2026-12-19
+
+Samen met api 0.46.0 en render 0.6.17 (het plusteken en het rekenen zitten ook in de backend). Geen
+schemawijziging, geen rebuild.
+
 ### Gewijzigd
 - **Het plusteken telt op bij twee getallen** (19-12, besluit Mark). `1 + 2` is `3` (was `"12"`); is een van
   beide tekst, dan plakt `+` zoals altijd. Gelijk in de Studio, de simulatie en de backend (`celexpr`), met
