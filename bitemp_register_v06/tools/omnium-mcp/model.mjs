@@ -302,7 +302,7 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   // Alle talen van het project: een nieuw id moet overal uniek zijn, en een verwijzing of een
   // plaatsing in de boom mag naar elke taal wijzen.
   const alleTalen = Object.keys(proj.profielen || {});
-  const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, profielen: Object.fromEntries([...new Set([...talen.map((t) => t.id), ...alleTalen])].map((id) => [id, proj.profielen[id] || { elements: {}, diagrams: {} }])) };
+  const stand = { mappen: proj.mappen, plaatsing: proj.plaatsing, links: proj.links, profielen: Object.fromEntries([...new Set([...talen.map((t) => t.id), ...alleTalen])].map((id) => [id, proj.profielen[id] || { elements: {}, diagrams: {} }])) };
   const layoutLijsten = Object.fromEntries(await Promise.all(talen.map(async (t) => [t.id, await layoutsVoor(t.diagramTypeId)])));
   // De code van een taal (handelingen, M3 `acties`; de hook naVerplaatsen): alleen laden voor talen
   // waarvoor het plan een handeling noemt of iets verplaatst.
@@ -545,6 +545,7 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
     const typeVan = (n) => (plan.veldenBij || []).find((x) => x.id === v.id)?.velden.find((x) => x.naam === n)?.type;
     if (v.toegevoegd.length) r.push(`~ ${v.naam || v.id}: ${soort} erbij — ${v.toegevoegd.map((n) => (typeVan(n) ? `${n}: ${typeVan(n)}` : n)).join(", ")}`);
     if (v.gewijzigd.length) r.push(`~ ${v.naam || v.id}: ${soort} gewijzigd — ${v.gewijzigd.map((g) => `${g.naam} (${g.wat.join(", ")})`).join(", ")}`);
+    if (v.verwijderd?.length) r.push(`- ${v.naam || v.id}: ${soort} weg — ${v.verwijderd.join(", ")}`);
     if (v.ongewijzigd.length) r.push(`  ${v.naam || v.id}: ${v.ongewijzigd.length} ${soort} al zo, niets veranderd`);
   }
   for (const z of plan.eigenschapZet || []) if (Object.keys(z.data).length) r.push(`~ ${z.naam || z.id}: ${Object.entries(z.data).map(([k, v]) => `${k} = ${String(v).slice(0, 80)}`).join(", ")}`);

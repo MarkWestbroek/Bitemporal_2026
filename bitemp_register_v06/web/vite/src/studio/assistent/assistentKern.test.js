@@ -489,6 +489,21 @@ test("velden wijzigen (Mark 08-11: 'alle velden optioneel'): bestaand veld → w
   const niets = maakWijziging(controleerPlan({ uitleg: "", elementen: [{ bestaand: "ge", velden: [{ naam: "url", type: "string" }] }], connectoren: [] }, [cm], b), stand, { mapId: null, samenvattingen: [cm], nu: 1 });
   assert.equal(niets.samenvatting, "geen wijzigingen");
   assert.deepEqual(niets.veldenEffect[0].ongewijzigd, ["url"]);
+
+  // Een veld weghalen (19-12): het gaat weg, het voorstel telt het, en een verband op dat veld
+  // staat onder Let op (het blijft staan, zoals in de Studio). Een onbekend veld: niets, en gemeld.
+  const link = { id: "l1", soort: "komt voort uit", rij: { profielId: "diagram05", elementId: "ge", deel: { soort: "veld", id: "iban", naam: "iban" } }, kolom: { profielId: "anders05", elementId: "x" } };
+  const wegPlan = controleerPlan({ uitleg: "", elementen: [{ bestaand: "ge", velden: [{ naam: "IBAN", verwijderen: true }, { naam: "bestaatNiet", verwijderen: true }] }], connectoren: [] }, [cm], b);
+  assert.deepEqual(wegPlan.problemen, []);
+  const weg = maakWijziging(wegPlan, { ...stand, links: [link] }, { mapId: null, samenvattingen: [cm], nu: 1 });
+  assert.deepEqual(weg.profielen.diagram05.elements.ge.compartimenten[0].velden.map((v) => v.naam), ["bsn", "url"]);
+  assert.deepEqual(weg.veldenEffect[0].verwijderd, ["iban"]);
+  assert.equal(weg.samenvatting, "1 veld weggehaald");
+  assert.equal(weg.letOp.length, 1);
+  assert.match(weg.letOp[0], /Veld "iban" van .* gaat weg: het verband "komt voort uit" met "x" raakt los/);
+  assert.match(weg.nietUitgevoerd.join("\n"), /heeft geen veld "bestaatNiet"; niets weggehaald/);
+  // Zonder verbanden op het veld: geen waarschuwing.
+  assert.deepEqual(maakWijziging(wegPlan, stand, { mapId: null, samenvattingen: [cm], nu: 1 }).letOp, []);
 });
 
 test("leesAntwoord: kale JSON, codeblok of tekst eromheen", () => {

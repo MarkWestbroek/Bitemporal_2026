@@ -294,8 +294,8 @@ const SCHEMA_PLAN = {
           eigenschappen: { type: "object", additionalProperties: { type: "string" } },
           velden: {
             type: "array",
-            description: "attributen (naam + type) of waarden (alleen naam) erbij; bij een bestaand veld (zelfde naam): alleen wat verandert (verplicht, type, nieuweNaam)",
-            items: { type: "object", additionalProperties: false, required: ["naam"], properties: { naam: { type: "string" }, type: { type: "string" }, verplicht: { type: "boolean" }, nieuweNaam: { type: "string" }, compartiment: { type: "string" } } },
+            description: "attributen (naam + type) of waarden (alleen naam) erbij; bij een bestaand veld (zelfde naam): alleen wat verandert (verplicht, type, nieuweNaam), of verwijderen: true om het veld weg te halen",
+            items: { type: "object", additionalProperties: false, required: ["naam"], properties: { naam: { type: "string" }, type: { type: "string" }, verplicht: { type: "boolean" }, nieuweNaam: { type: "string" }, verwijderen: { type: "boolean" }, compartiment: { type: "string" } } },
           },
         },
       },
@@ -549,7 +549,8 @@ export function vraagVoorOpdracht(talen, opdracht, { mapNaam = "", submappen = [
     "- Komt een id in meer dan één taal voor, schrijf dan `<taal>::<id>`.",
     "- Doorklikken: `verwijstNaar` op een element (nieuw of bestaand) met het id of de sleutel van een diagram — ook in een andere taal. Dubbelklik op het element opent dan dat diagram (zoals een deelbeeld onder een component).",
     "- Velden (attributen van een klasse, waarden van een enumeratie): `velden` op het element, nieuw of bestaand ({\"bestaand\": \"<id>\", \"velden\": [{\"naam\": \"…\", \"type\": \"…\"}]}); bij waarden alleen de naam.",
-    "- Een bestaand veld wijzigen (staat onder WAT ER AL IS, \"(verplicht)\" = verplicht): noem het in `velden` met zijn huidige naam en ALLEEN wat verandert: `verplicht` (true/false), `type` (alleen als het type echt anders wordt) of `nieuweNaam`. Bv. alle velden optioneel: {\"naam\": \"bsn\", \"verplicht\": false} per veld. Een veld weghalen kan niet.",
+    "- Een bestaand veld wijzigen (staat onder WAT ER AL IS, \"(verplicht)\" = verplicht): noem het in `velden` met zijn huidige naam en ALLEEN wat verandert: `verplicht` (true/false), `type` (alleen als het type echt anders wordt) of `nieuweNaam`. Bv. alle velden optioneel: {\"naam\": \"bsn\", \"verplicht\": false} per veld.",
+    "- Een bestaand veld weghalen: noem het in `velden` met zijn huidige naam en `verwijderen: true`, bv. {\"naam\": \"merk\", \"verwijderen\": true}. Alleen als de gebruiker erom vraagt; een veld verhuizen = bij het ene element weghalen en bij het andere toevoegen.",
     "- Iets in een container zetten (bv. een use case in een systeemkader): `in` met de sleutel of het id van de container — ook voor een bestaand element ({\"bestaand\": \"<id>\", \"in\": \"<container>\"}). Zeg in de uitleg alleen wat het plan echt doet.",
     "- Nieuwe diagrammen in een submap: zet `map` (naam); een bestaande submap met die naam wordt hergebruikt.",
     "- Een diagram onder een element hangen (bv. een activiteitendiagram onder een use case): zet `map` op de naam of het id van een element dat een uitwerking kan dragen — een bestaand element, of een nieuw element uit dit plan (zijn sleutel). Het diagram komt dan in de boom onder dat element.",
@@ -794,6 +795,8 @@ export function controleerPlan(antwoord, talen, bestaand = []) {
         type: comp.soort === "waarde" ? "" : tekst(v?.type),
         ...(comp.soort !== "waarde" && typeof v?.verplicht === "boolean" ? { verplicht: v.verplicht } : {}),
         ...(tekst(v?.nieuweNaam) ? { nieuweNaam: tekst(v.nieuweNaam) } : {}),
+        // Weghalen (19-12): alleen bij een bestaand element; bij een nieuw element is er niets weg te halen.
+        ...(v?.verwijderen === true ? { verwijderen: true } : {}),
       }))
       .filter((v) => v.naam);
     return velden.length ? { compartiment: comp.id, fieldType: comp.fieldType, soort: comp.soort, velden } : null;
