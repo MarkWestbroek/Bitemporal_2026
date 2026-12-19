@@ -252,7 +252,11 @@ toevoegen (bestaande namen werden stil overgeslagen, dus het voorstel deed niets
   levert een nieuw voorstel; er verandert pas iets bij *Toepassen*.
 - De MCP (`model_wijzigen`) kent hetzelfde: de toolbeschrijving noemt `verplicht`/`nieuweNaam`/`verwijderen`, en
   het antwoord meldt erbij / gewijzigd / weg / al zo. De waarschuwing komt bij de agent terecht: de
-  toolbeschrijving vraagt hem die aan de gebruiker voor te leggen vóór `toepassen: true`.
+  toolbeschrijving vraagt hem die aan de gebruiker voor te leggen vóór `toepassen: true`. Sinds 19-12
+  weigert de tool het toepassen van een voorstel met waarschuwingen zonder `waarschuwingenVoorgelegd: true`,
+  en heeft het antwoord van de drie vul-tools één vorm (oordeel + meldingen met niveau en code): zie
+  `tools/omnium-mcp/README.md` §Het antwoord op een voorstel. `maakWijziging` geeft daarvoor `letOpInfo`
+  mee (per Let op-tekst een vaste code en het element).
 
 ## Sequence-berichten en de code van de MCP (AI-3, 08-11)
 

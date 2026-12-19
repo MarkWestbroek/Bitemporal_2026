@@ -8,9 +8,15 @@
 // AI-1 stap 2 (14-10): modellen lezen en wijzigen (modeltalen, project_bekijken, model_wijzigen)
 // met dezelfde regelset en toepasser als de ✨ assistent in de Studio — zie model.mjs.
 import { codeStand, codeStandTekst } from "./codestand.mjs";
+import { gestructureerd, VOORGELEGD_SCHEMA } from "./meldingen.mjs";
 import { profielen, zoekProject, leesProject, zoekMap, mapPad, boomTekst, wijzigModel, wijzigingTekst, vulBeslistabelInProject, beslistabelTekst, vulFormulierInProject, formulierVullenTekst, tabellenEnVerbandenTekst, zoekElementen, vergelijkOverzicht, vergelijkTekst } from "./model.mjs";
 
+/** Wat de drie vul-tools over hun antwoord zeggen (19-12): één vorm, zie meldingen.mjs. */
+const ANTWOORD_UITLEG =
+  "Het antwoord begint met een oordeel: in orde, met waarschuwingen of met fouten. Fout = gevraagd maar het gebeurt niet; waarschuwing (Let op, verbanden om na te kijken) = het gebeurt, maar er raakt iets los of klopt iets niet; informatie (Bijgestuurd) = iets anders dan letterlijk gevraagd. Dezelfde meldingen staan gestructureerd in structuredContent: {oordeel, toegepast, toepasbaar, meldingen: [{niveau, code, tekst, element?}]}. Heeft het voorstel waarschuwingen, leg die dan aan de gebruiker voor en geef bij toepassen: true ook waarschuwingenVoorgelegd: true; zonder weigert de tool en verandert er niets. ";
 const tekst = (t) => ({ content: [{ type: "text", text: t }] });
+/** Antwoord op een voorstel of een toepassing: de tekst, plus oordeel en meldingen gestructureerd (meldingen.mjs). */
+const metOordeel = (t, uit, { isFout = false, toepasbaar = true } = {}) => ({ content: [{ type: "text", text: t }], structuredContent: gestructureerd(uit.meldingen || [], { toegepast: uit.verstuurd > 0, toepasbaar }), ...(isFout || uit.geweigerd ? { isError: true } : {}) });
 const tekstVan = (x) => String(x ?? "").trim();
 const fout = (t) => ({ content: [{ type: "text", text: t }], isError: true });
 
@@ -274,6 +280,7 @@ ${codeStandTekst()}`);
     description:
       "Maak of wijzig modellen in een map van een Studio-project met een plan (JSON), gecontroleerd tegen de modeltalen. " +
       "Standaard alleen een voorstel; met toepassen: true gaat het als projectsync-operaties naar de server en zien open Studio's het live. " +
+      ANTWOORD_UITLEG +
       "Plan: {uitleg, diagrammen: [{sleutel, taal, naam, map?} | {sleutel, bestaand: <diagram-id>, naam?}] (naam bij bestaand = diagram hernoemen), " +
       "elementen: [{sleutel, type, naam, diagram: <sleutel>, in?: <container>, eigenschappen?, velden?} | {bestaand: <element-id>, naam?, diagram?, velden?: [{naam, type?, verplicht?, nieuweNaam?, verwijderen?}], verwijstNaar?: <diagram-id of sleutel>}] (eigenschappen: zie modeltalen per type; staat er iets tussen haakjes achter, dan mag alleen dat: een van de waarden, true/false, of een verwijzing zoals <element-id>.<veldnaam>; een waarde die niet klopt wordt niet gezet en gemeld; `beschrijving` kan altijd; velden = attributen of enumeratiewaarden; een veld met een bestaande naam wordt gewijzigd: geef dan alleen wat verandert — verplicht true/false, type, nieuweNaam; met verwijderen: true gaat het veld weg, en het voorstel noemt onder Let op de verbanden die daardoor losraken: leg die aan de gebruiker voor vóór toepassen; verwijstNaar = doorklik naar een diagram, ook in een andere taal), " +
       "connectoren: [{type, bron, doel, naam?, eigenschappen?}] (bron/doel = sleutel van een nieuw element of id van een bestaand; komt een id in meer talen voor, schrijf dan overal <taal>::<id>), " +
@@ -294,22 +301,24 @@ ${codeStandTekst()}`);
         map: { type: "string", description: "pad van de doelmap, \"/\" of leeg = hoofdmap" },
         plan: { type: "object", description: "het plan, zie de beschrijving" },
         toepassen: { type: "boolean", description: "false (standaard): alleen voorstel; true: doorvoeren" },
+        waarschuwingenVoorgelegd: VOORGELEGD_SCHEMA,
       },
       required: ["project", "plan"],
     },
-    async run(api, { project, map, plan, toepassen = false }) {
-      const uit = await wijzigModel(api, { project, map, plan: typeof plan === "string" ? JSON.parse(plan) : plan, toepassen });
+    async run(api, { project, map, plan, toepassen = false, waarschuwingenVoorgelegd = false }) {
+      const uit = await wijzigModel(api, { project, map, plan: typeof plan === "string" ? JSON.parse(plan) : plan, toepassen, waarschuwingenVoorgelegd });
       // AI-3 (08-11): draait deze server oude code, zeg dat erbij (07-11 gaf dat lege sequence-diagrammen).
       const stand = codeStand();
-      return tekst(`${stand.verouderd ? `${codeStandTekst(stand)}
+      return metOordeel(`${stand.verouderd ? `${codeStandTekst(stand)}
 
-` : ""}${wijzigingTekst(uit, toepassen)}`);
+` : ""}${wijzigingTekst(uit, toepassen)}`, uit);
     },
   },
   {
     name: "beslistabel_vullen",
     description:
       "Vul de beslistabel van een DMN-beslissing (taal DMN DRD), gecontroleerd. Standaard een voorstel; met toepassen: true gaat de tabel als één wijziging naar de server (open Studio's zien het live). Met fouten verandert er niets. " +
+      ANTWOORD_UITLEG +
       "De invoerkolommen volgen uit het diagram: elke pijl (information requirement) van een invoergegeven of beslissing naar deze beslissing is één kolom; maak die eerst met model_wijzigen. Uitvoerkolommen maak je hier. " +
       "tabel: {hitPolicy?: UNIQUE|FIRST|PRIORITY|ANY|COLLECT|RULE ORDER|OUTPUT ORDER, uitvoer?: [{naam, type?: string|number|boolean|date, waarden?: [vaste waarden]}], " +
       "regels: [{id?, invoer: {<kolomnaam of id>: <cel>}, uitvoer: {<kolomnaam of id>: <cel>}}], erbij?: boolean}. " +
@@ -323,19 +332,22 @@ ${codeStandTekst()}`);
         beslissing: { type: "string", description: "id of naam van de beslissing (elementtype decision)" },
         tabel: { type: "object", description: "de opdracht, zie de beschrijving" },
         toepassen: { type: "boolean", description: "false (standaard): alleen voorstel; true: doorvoeren" },
+        waarschuwingenVoorgelegd: VOORGELEGD_SCHEMA,
       },
       required: ["project", "beslissing", "tabel"],
     },
-    async run(api, { project, beslissing, tabel, toepassen = false }) {
-      const uit = await vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen });
+    async run(api, { project, beslissing, tabel, toepassen = false, waarschuwingenVoorgelegd = false }) {
+      const uit = await vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen, waarschuwingenVoorgelegd });
       const t = await beslistabelTekst(uit, toepassen);
-      return uit.uitkomst.fouten.length ? fout(t) : tekst(t);
+      const fouten = uit.uitkomst.fouten.length > 0;
+      return metOordeel(t, uit, { isFout: fouten, toepasbaar: !fouten });
     },
   },
   {
     name: "formulier_vullen",
     description:
       "Lees of vul een formulier (taal formulierdiagram: een inwonerformulier of een taakformulier voor een behandelaar), gecontroleerd. Zonder layout: de huidige layout als JSON, met een id per onderdeel. Met layout: een voorstel; met toepassen: true gaat het als één wijziging naar de server. Met fouten verandert er niets. " +
+      ANTWOORD_UITLEG +
       "Het formulier zelf maak je eerst met model_wijzigen (type formulier op een diagram). De layout beschrijft het hele formulier: wat er niet in staat gaat weg. Wijzig dus de gelezen layout en laat de id's staan van wat blijft (een veld met id mag een andere key, label of plek krijgen). " +
       "layout: {soort?: \"taak\", code?, doeltype?, elementen: [onderdeel]}. Onderdelen: " +
       "{type: \"veld\", key?, label, veld?: \"ENT.rol.veld\" (pad in het canonieke model) of bron: \"dossier\"|\"proces\" met bronPad, verplicht?, beschrijving?, readonly?, verborgen?, leesUit?, afleiding?, vorm?, vormConfig?, breedte?}; " +
@@ -349,13 +361,16 @@ ${codeStandTekst()}`);
         formulier: { type: "string", description: "id, code of naam van het formulier" },
         layout: { type: "object", description: "het hele formulier, zie de beschrijving; weglaten = lezen" },
         toepassen: { type: "boolean", description: "false (standaard): alleen voorstel; true: doorvoeren" },
+        waarschuwingenVoorgelegd: VOORGELEGD_SCHEMA,
       },
       required: ["project", "formulier"],
     },
-    async run(api, { project, formulier, layout, toepassen = false }) {
-      const uit = await vulFormulierInProject(api, { project, formulier, layout, toepassen });
+    async run(api, { project, formulier, layout, toepassen = false, waarschuwingenVoorgelegd = false }) {
+      const uit = await vulFormulierInProject(api, { project, formulier, layout, toepassen, waarschuwingenVoorgelegd });
       const t = await formulierVullenTekst(uit, toepassen);
-      return uit.uitkomst?.fouten.length ? fout(t) : tekst(t);
+      if (!uit.uitkomst) return tekst(t); // alleen lezen: geen voorstel, dus geen oordeel
+      const fouten = uit.uitkomst.fouten.length > 0;
+      return metOordeel(t, uit, { isFout: fouten, toepasbaar: !fouten });
     },
   },
 ];

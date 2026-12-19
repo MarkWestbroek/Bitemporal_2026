@@ -534,7 +534,7 @@ test("4b: formulier_vullen leest, vult en meldt een verband dat los raakt; foute
   const mis = await roep("formulier_vullen", { formulier: "f", layout: { elementen: [{ type: "veld", label: "X" }] }, toepassen: true });
   assert.ok(mis.isError && ops.length === 0);
   const id = /key besluit .* \[([0-9a-f-]{36})\]/.exec(voorstel)[1];
-  const na = (await roep("formulier_vullen", { formulier: "f", layout, toepassen: true })).content[0].text;
+  const na = (await roep("formulier_vullen", { formulier: "f", layout, toepassen: true, waarschuwingenVoorgelegd: true })).content[0].text;
   assert.ok(na.startsWith("Toegepast") && na.includes(id));
   assert.deepEqual(ops.map((o) => o.op), ["patchDiagrammen", "patchElementen"]);
   const gelezen = JSON.parse((await roep("formulier_vullen", { formulier: "f" })).content[0].text.split("\n").slice(1).join("\n"));
@@ -611,7 +611,7 @@ test("formulier_vullen met een canoniek model in het project: werkt in gewone No
 
 test("model_wijzigen: verwijzing naar een veld, keuzelijst, ja/nee en een id dat in twee talen voorkomt", async () => {
   const api = nepDienstApi();
-  const roep = async (plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+  const roep = async (plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, waarschuwingenVoorgelegd: true, plan })).content[0].text;
   const t = await roep({ elementen: [
     { bestaand: "i", eigenschappen: { gegeven: "ge.soort" } },
     { bestaand: "bpmnMotor05::duur", eigenschappen: { taakSoort: "bedrijfsregel" } },
@@ -681,7 +681,7 @@ test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt
     connectoren: [{ type: "sequence-flow", bron: "t", doel: "g" }, { type: "sequence-flow", bron: "g", doel: "e", eigenschappen: { conditie } }],
   });
   const flowVan = (api) => Object.values(Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet))).find((e) => e.elementType === "sequence-flow" && /verstrekt/.test(e.target));
-  const roep = async (api, plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan })).content[0].text;
+  const roep = async (api, plan) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, waarschuwingenVoorgelegd: true, plan })).content[0].text;
 
   const fout = nepDienstApi();
   const t = await roep(fout, proces('besluit == "ja"', "dmnDrd05-onbekend"));
@@ -698,7 +698,7 @@ test("model_wijzigen: een conditie op de hele uitkomst van een beslistabel wordt
 test("model_wijzigen: zetVariabelen als JSON wordt niet gezet, met de goede schrijfwijze; tekst in plaats van ja/nee gemeld (18-12)", async () => {
   const plan = (zet) => ({ elementen: [{ sleutel: "s", type: "taak", naam: "Controleren", diagram: "bd", eigenschappen: { taakSoort: "service", zetVariabelen: zet } }] });
   const taakVan = (api) => Object.values(Object.assign({}, ...api.ops.filter((o) => o.op === "patchElementen").map((o) => o.args[0].zet))).find((e) => e.naam === "Controleren");
-  const roep = async (api, p) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, plan: p })).content[0].text;
+  const roep = async (api, p) => (await voerUit(api, "model_wijzigen", { project: "Zandbak", toepassen: true, waarschuwingenVoorgelegd: true, plan: p })).content[0].text;
 
   const json = nepDienstApi();
   const t = await roep(json, plan('{"spoed": false, "termijn": 60}'));
@@ -719,4 +719,50 @@ test("modeltalen legt uit hoe een proces de uitkomst van een beslistabel gebruik
   const t = (await voerUit({}, "modeltalen", { taal: "bpmnMotor05" })).content[0].text;
   assert.match(t, /Aanwijzingen:[\s\S]*variabele\.kolom/);
   assert.match(t, /naam=waarde[\s\S]*spoed=\$\{false\}/);
+});
+
+test("één vorm voor het antwoord: oordeel, meldingen, en toepassen met waarschuwingen vraagt waarschuwingenVoorgelegd (19-12)", async () => {
+  const plan = { elementen: [{ sleutel: "s", type: "taak", naam: "Controleren", diagram: "bd", eigenschappen: { taakSoort: "service", zetVariabelen: "spoed=false" } }] };
+  // Voorstel: het oordeel staat op de tweede regel en gestructureerd erbij; de slotregel noemt het veld.
+  const v = await voerUit(nepDienstApi(), "model_wijzigen", { project: "Zandbak", plan });
+  assert.match(v.content[0].text, /^Voorstel[^\n]*\nOordeel: met waarschuwingen \(1 waarschuwing\)\./);
+  assert.match(v.content[0].text, /leg ze eerst aan de gebruiker voor[^\n]*waarschuwingenVoorgelegd: true/);
+  assert.equal(v.structuredContent.oordeel, "met waarschuwingen");
+  assert.equal(v.structuredContent.toegepast, false);
+  assert.deepEqual(v.structuredContent.meldingen.map((m) => [m.niveau, m.code]), [["waarschuwing", "let-op"]]);
+  assert.ok(!v.isError);
+  // Toepassen zonder de verklaring: geweigerd, niets verstuurd.
+  const geweigerd = nepDienstApi();
+  const w = await voerUit(geweigerd, "model_wijzigen", { project: "Zandbak", plan, toepassen: true });
+  assert.ok(w.isError);
+  assert.match(w.content[0].text, /^NIET toegepast \(waarschuwingen niet voorgelegd\)[\s\S]*Er is niets veranderd\./);
+  assert.equal(geweigerd.ops.length, 0);
+  assert.equal(w.structuredContent.toegepast, false);
+  // Met de verklaring: toegepast, het oordeel blijft erbij staan.
+  const door = nepDienstApi();
+  const d = await voerUit(door, "model_wijzigen", { project: "Zandbak", plan, toepassen: true, waarschuwingenVoorgelegd: true });
+  assert.ok(!d.isError && door.ops.length > 0);
+  assert.match(d.content[0].text, /^Toegepast[^\n]*\nOordeel: met waarschuwingen/);
+  assert.equal(d.structuredContent.toegepast, true);
+  // Zonder meldingen: in orde, en toepassen gaat zonder de verklaring.
+  const schoon = nepDienstApi();
+  const s = await voerUit(schoon, "model_wijzigen", { project: "Zandbak", toepassen: true, plan: { elementen: [{ sleutel: "s", type: "taak", naam: "Controleren", diagram: "bd", eigenschappen: { taakSoort: "service", zetVariabelen: "spoed=${false}" } }] } });
+  assert.match(s.content[0].text, /^Toegepast[^\n]*\nOordeel: in orde\./);
+  assert.deepEqual(s.structuredContent, { oordeel: "in orde", toegepast: true, toepasbaar: true, meldingen: [] });
+});
+
+test("meldingen: zwaarste niveau eerst, preciezere code en element waar de bron die geeft", async () => {
+  const { maakMeldingen, oordeelVan, oordeelRegel, weigerToepassen } = await import("./meldingen.mjs");
+  const m = maakMeldingen([
+    { niveau: "informatie", code: "bijgestuurd", lijst: ["a"] },
+    { niveau: "waarschuwing", code: "let-op", lijst: ["b", "c"], info: { c: { code: "verband-raakt-los", element: "e1" } } },
+    { niveau: "fout", code: "weggelaten", lijst: ["d"] },
+  ]);
+  assert.deepEqual(m.map((x) => [x.niveau, x.code, x.tekst, x.element]), [["fout", "weggelaten", "d", undefined], ["waarschuwing", "let-op", "b", undefined], ["waarschuwing", "verband-raakt-los", "c", "e1"], ["informatie", "bijgestuurd", "a", undefined]]);
+  assert.equal(oordeelVan(m), "met fouten");
+  assert.equal(oordeelRegel(m), "Oordeel: met fouten (1 fout, 2 waarschuwingen, 1 ter informatie).");
+  assert.equal(weigerToepassen(m, { toepassen: true }), true);
+  assert.equal(weigerToepassen(m, { toepassen: true, waarschuwingenVoorgelegd: true }), false);
+  assert.equal(weigerToepassen(m, { toepassen: false }), false);
+  assert.equal(oordeelVan([]), "in orde");
 });

@@ -230,6 +230,8 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   let nVeldenWeg = 0;
   /** Waarschuwingen bij weggehaalde velden; gaan onderaan in `letOp`. */
   const veldenLetOp = [];
+  /** Per Let op-tekst een vaste code en het element, voor wie het antwoord gestructureerd leest (de MCP). */
+  const letOpInfo = {};
   for (const e of plan.elementen) nVelden += telVelden(bij(e.profielId).elements[idVan.get(e.sleutel)]?.compartimenten);
   /** Per element wat de velden van het plan echt doen (voorstel: erbij / gewijzigd / al zo). */
   const veldenEffect = [];
@@ -251,7 +253,9 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
       for (const { link, deel, ander, stand: st } of nietKloppendeDelen({ links: stand.links, profielId: v.profielId, element: nieuwEl })) {
         if (st !== "los" || alLos.has(link)) continue;
         const anderEl = elementVan(ander?.profielId, ander?.elementId);
-        veldenLetOp.push(`Veld "${deel.naam || deel.id}" van ${v.naam || v.id} gaat weg: het verband "${link.soort}" met "${anderEl?.naam || ander?.elementId}"${ander?.deel ? ` (${deelTekst(anderEl, ander.deel)})` : ""} raakt los. Het blijft staan; haal het weg of leg het opnieuw.`);
+        const tekst = `Veld "${deel.naam || deel.id}" van ${v.naam || v.id} gaat weg: het verband "${link.soort}" met "${anderEl?.naam || ander?.elementId}"${ander?.deel ? ` (${deelTekst(anderEl, ander.deel)})` : ""} raakt los. Het blijft staan; haal het weg of leg het opnieuw.`;
+        veldenLetOp.push(tekst);
+        letOpInfo[tekst] = { code: "verband-raakt-los", element: v.id };
       }
     }
   }
@@ -979,6 +983,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     plaatsingWis,
     nietUitgevoerd,
     letOp,
+    letOpInfo,
     veldenEffect,
     verwijsEffect,
     handelingEffect,

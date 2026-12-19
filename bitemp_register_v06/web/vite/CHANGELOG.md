@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **MCP: één vorm voor het antwoord op een voorstel** (19-12, Mark). `model_wijzigen`, `beslistabel_vullen` en
+  `formulier_vullen` geven een oordeel (in orde, met waarschuwingen, met fouten) en dezelfde meldingen
+  gestructureerd (niveau, code, tekst, element). Toepassen met waarschuwingen vraagt `waarschuwingenVoorgelegd: true`;
+  zonder weigert de tool. Zie `tools/omnium-mcp/README.md`.
 - **Assistent en MCP: een veld weghalen** (19-12, wens van MB-ARCH). In het plan `velden` met
   `verwijderen: true`; het voorstel toont wat weggaat en waarschuwt onder *Let op* als een verband naar dat veld
   losraakt. Er verandert pas iets bij *Toepassen* (MCP: `toepassen: true`). Zie `docs/AI_ASSISTENT.md`.
