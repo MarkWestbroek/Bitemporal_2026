@@ -17,7 +17,7 @@ import { berekenUitlijning } from "../../diagramcore/layout/uitlijnen.js";
 import { plaatsSequenceUitPlan } from "../../diagramprofielen/sequence/plaatsUitPlan.js";
 import { boomLijn, boomKinderen, stijlLijn, ZIJDE } from "../../diagramcore/model/lijnvorm.js";
 import { voerHandelingUit, voerNaVerplaatsenUit, standVerschil } from "../../diagramcore/types/handelingen.js";
-import { vindDeel, linkIdVan, delenVan } from "../koppelDeel.js";
+import { vindDeel, linkIdVan, delenVan, nietKloppendeDelen, deelTekst } from "../koppelDeel.js";
 import { metVeldUuid } from "../veldUuid.js";
 import { zoekVerwijzing } from "./eigenschapWaarde.js";
 import { controleerProces, controleerHerkomst } from "./procesControle.js";
@@ -50,7 +50,7 @@ function voegVeldenToe(compartimenten, { compartiment, fieldType, soort, velden 
   const namen = new Set((oud?.velden || []).map((v) => String(v.naam).toLowerCase()));
   const nieuw = [];
   for (const v of velden) {
-    if (namen.has(v.naam.toLowerCase())) continue;
+    if (v.verwijderen || namen.has(v.naam.toLowerCase())) continue; // weghalen is geen veld erbij
     namen.add(v.naam.toLowerCase());
     nieuw.push({ naam: v.naam, fieldType, data: soort === "waarde" ? {} : { ...(v.type ? { typeLabel: v.type } : {}), ...(v.verplicht ? { verplicht: true } : {}) } });
   }
@@ -63,14 +63,17 @@ function voegVeldenToe(compartimenten, { compartiment, fieldType, soort, velden 
  * Velden van het plan op een bestaand element (08-11, Mark: "alle velden optioneel" werd "velden
  * erbij"): een veld met een bestaande naam (hoofdletterongevoelig, in elk compartiment) wordt
  * **gewijzigd** — alleen wat het plan noemt (verplicht, type, nieuweNaam) — en een nieuwe naam
- * komt erbij. Uit: de nieuwe compartimenten plus wat er echt gebeurt, zodat het voorstel eerlijk
+ * komt erbij. Met `verwijderen: true` gaat het veld **weg** (19-12); bestaat het niet, dan staat het
+ * onder `nietGevonden` en komt er niets bij. Uit: de nieuwe compartimenten plus wat er echt gebeurt, zodat het voorstel eerlijk
  * kan zeggen wat erbij komt, wat verandert en wat al zo was.
- * @returns {{compartimenten: any[], toegevoegd: string[], gewijzigd: {naam: string, wat: string[]}[], ongewijzigd: string[]}}
+ * @returns {{compartimenten: any[], toegevoegd: string[], gewijzigd: {naam: string, wat: string[]}[], ongewijzigd: string[], verwijderd: string[], nietGevonden: string[]}}
  */
 export function werkVeldenBij(compartimenten, v) {
   const toegevoegd = [];
   const gewijzigd = [];
   const ongewijzigd = [];
+  const verwijderd = [];
+  const nietGevonden = [];
   let comps = compartimenten || [];
   const nieuweVelden = [];
   for (const veld of v.velden || []) {
@@ -81,6 +84,10 @@ export function werkVeldenBij(compartimenten, v) {
       const i = (c.velden || []).findIndex((x) => String(x.naam).toLowerCase() === sleutel);
       if (i < 0) return c;
       const oud = c.velden[i];
+      if (veld.verwijderen) {
+        gevonden = { naam: oud.naam, weg: true };
+        return { ...c, velden: c.velden.filter((_, j) => j !== i) };
+      }
       const data = { ...(oud.data || {}) };
       const wat = [];
       if (v.soort !== "waarde" && typeof veld.verplicht === "boolean" && !!data.verplicht !== veld.verplicht) {
@@ -102,7 +109,9 @@ export function werkVeldenBij(compartimenten, v) {
       velden[i] = { ...oud, naam, data };
       return { ...c, velden };
     });
-    if (gevonden) (gevonden.wat.length ? gewijzigd : ongewijzigd).push(gevonden.wat.length ? gevonden : gevonden.naam);
+    if (gevonden?.weg) verwijderd.push(gevonden.naam);
+    else if (veld.verwijderen) nietGevonden.push(veld.naam);
+    else if (gevonden) (gevonden.wat.length ? gewijzigd : ongewijzigd).push(gevonden.wat.length ? gevonden : gevonden.naam);
     else if (!nieuweVelden.some((x) => x.naam.toLowerCase() === sleutel)) nieuweVelden.push(veld);
   }
   if (nieuweVelden.length) {
@@ -110,7 +119,7 @@ export function werkVeldenBij(compartimenten, v) {
     comps = voegVeldenToe(comps, { ...v, velden: nieuweVelden });
     if (comps !== voor) toegevoegd.push(...nieuweVelden.map((x) => x.naam));
   }
-  return { compartimenten: comps, toegevoegd, gewijzigd, ongewijzigd };
+  return { compartimenten: comps, toegevoegd, gewijzigd, ongewijzigd, verwijderd, nietGevonden };
 }
 const CONTAINER = { breedte: 320, hoogte: 200 };
 
@@ -218,6 +227,9 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   const telVelden = (comps) => (comps || []).reduce((t, c) => t + (c.velden || []).length, 0);
   let nVelden = 0;
   let nVeldenGewijzigd = 0;
+  let nVeldenWeg = 0;
+  /** Waarschuwingen bij weggehaalde velden; gaan onderaan in `letOp`. */
+  const veldenLetOp = [];
   for (const e of plan.elementen) nVelden += telVelden(bij(e.profielId).elements[idVan.get(e.sleutel)]?.compartimenten);
   /** Per element wat de velden van het plan echt doen (voorstel: erbij / gewijzigd / al zo). */
   const veldenEffect = [];
@@ -227,8 +239,21 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
     const r = werkVeldenBij(el.compartimenten || [], v);
     nVelden += r.toegevoegd.length;
     nVeldenGewijzigd += r.gewijzigd.length;
-    veldenEffect.push({ profielId: v.profielId, id: v.id, naam: v.naam, soort: v.soort, toegevoegd: r.toegevoegd, gewijzigd: r.gewijzigd, ongewijzigd: r.ongewijzigd });
+    nVeldenWeg += r.verwijderd.length;
+    veldenEffect.push({ profielId: v.profielId, id: v.id, naam: v.naam, soort: v.soort, toegevoegd: r.toegevoegd, gewijzigd: r.gewijzigd, ongewijzigd: r.ongewijzigd, verwijderd: r.verwijderd });
+    for (const n of r.nietGevonden) nietUitgevoerd.push(`${v.naam || v.id} heeft geen ${v.soort === "waarde" ? "waarde" : "veld"} "${n}"; niets weggehaald.`);
     if (r.compartimenten !== el.compartimenten) bij(v.profielId).elements[v.id] = { ...el, compartimenten: r.compartimenten };
+    // Wat naar een weggehaald veld wees (19-12): kruisverbanden raken los. Ze blijven staan, zoals
+    // in de Studio; de modelleur of de agent beslist. Alleen wat dóór dit plan losraakt.
+    if (r.verwijderd.length) {
+      const nieuwEl = { ...el, compartimenten: r.compartimenten };
+      const alLos = new Set(nietKloppendeDelen({ links: stand.links, profielId: v.profielId, element: el }).filter((x) => x.stand === "los").map((x) => x.link));
+      for (const { link, deel, ander, stand: st } of nietKloppendeDelen({ links: stand.links, profielId: v.profielId, element: nieuwEl })) {
+        if (st !== "los" || alLos.has(link)) continue;
+        const anderEl = elementVan(ander?.profielId, ander?.elementId);
+        veldenLetOp.push(`Veld "${deel.naam || deel.id}" van ${v.naam || v.id} gaat weg: het verband "${link.soort}" met "${anderEl?.naam || ander?.elementId}"${ander?.deel ? ` (${deelTekst(anderEl, ander.deel)})` : ""} raakt los. Het blijft staan; haal het weg of leg het opnieuw.`);
+      }
+    }
   }
   for (const h of plan.hernoemd) {
     const el = elementVan(h.profielId, h.id);
@@ -885,7 +910,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   // zijn de vaste procesvariabelen te lezen (naam=waarde)?
   // Na alles, want de taak, de conditie en de tabel kunnen in hetzelfde plan zitten. Een verkeerde
   // conditie uit dit plan wordt niet gezet; wat er al stond blijft staan en wordt gemeld. ──
-  const letOp = [];
+  const letOp = [...veldenLetOp];
   const nieuw = (p) => { const uit = { ...huidig(p).elements, ...profielen[p]?.elements }; for (const id of wis[p] || []) delete uit[id]; return uit; };
   const alleTalen = [...new Set([...Object.keys(stand.profielen || {}), ...Object.keys(profielen)])];
   const vanSoort = (soort) => alleTalen.filter((p) => taal.get(p)?.diagramTypeId === soort).map(nieuw);
@@ -930,6 +955,7 @@ export function maakWijziging(plan, stand, { mapId = null, samenvattingen, prefi
   if (nVerwijzingen) delen.push(`${nVerwijzingen} doorklik${nVerwijzingen === 1 ? "" : "ken"}`);
   if (nVelden) delen.push(`${nVelden} veld${nVelden === 1 ? "" : "en"}`);
   if (nVeldenGewijzigd) delen.push(`${nVeldenGewijzigd} veld${nVeldenGewijzigd === 1 ? "" : "en"} gewijzigd`);
+  if (nVeldenWeg) delen.push(`${nVeldenWeg} veld${nVeldenWeg === 1 ? "" : "en"} weggehaald`);
   if (plan.leden?.length) delen.push(`${plan.leden.length} in een container gezet`);
   if (uitgelijnd.size) delen.push(`${uitgelijnd.size === 1 ? "diagram" : `${uitgelijnd.size} diagrammen`} opnieuw opgesteld`);
   if (links.length) delen.push(`${links.length} verband${links.length === 1 ? "" : "en"}`);

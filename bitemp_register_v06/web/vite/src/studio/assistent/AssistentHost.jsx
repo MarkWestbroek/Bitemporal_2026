@@ -72,7 +72,9 @@ async function leesStand(profielIds) {
     const st = getProfieltype(id)?.useStore?.getState?.();
     if (st) profielen[id] = { elements: st.elements || {}, diagrams: st.diagrams || {} };
   }
-  return { mappen: ms.mappen, plaatsing: ms.plaatsing, profielen };
+  // De kruisverbanden: het voorstel waarschuwt als een verband losraakt (een veld weghalen, 19-12).
+  const { useKruisStore } = await import("../activities/koppelingenActivity.jsx");
+  return { mappen: ms.mappen, plaatsing: ms.plaatsing, profielen, links: useKruisStore.getState().links || [] };
 }
 
 function Voorstel({ voorstel, talen }) {
@@ -148,6 +150,7 @@ function Voorstel({ voorstel, talen }) {
           <div key={v.id} data-testid="assistent-velden">
             {v.toegevoegd.length > 0 && <p><strong>{v.naam || v.id}, {soort} erbij:</strong> {v.toegevoegd.map((n) => (typeVan(n) ? `${n}: ${typeVan(n)}` : n)).join(", ")}</p>}
             {v.gewijzigd.length > 0 && <p><strong>{v.naam || v.id}, {soort} gewijzigd:</strong> {v.gewijzigd.map((g) => `${g.naam} (${g.wat.join(", ")})`).join(", ")}</p>}
+            {v.verwijderd?.length > 0 && <p className="ast-weg" data-testid="assistent-velden-weg"><strong>{v.naam || v.id}, {soort} weg:</strong> {v.verwijderd.join(", ")}</p>}
             {v.ongewijzigd.length > 0 && <p className="mld-hulp">{v.naam || v.id}: {v.ongewijzigd.length} {soort} al zo, niets veranderd ({v.ongewijzigd.slice(0, 8).join(", ")}{v.ongewijzigd.length > 8 ? ", …" : ""}).</p>}
           </div>
         );
@@ -173,9 +176,9 @@ function Voorstel({ voorstel, talen }) {
           <ul>{[...(plan.nietGedaan || []), ...(wijziging.nietUitgevoerd || [])].map((t, i) => <li key={i}>{t}</li>)}</ul>
         </div>
       )}
-      {!mapNaam.size && !plan.diagrammen.length && !plan.connectoren.length && !plan.hernoemd.length && !plan.diagramHernoemd?.length && !plan.verbanden.length && !plan.leden?.length && !plan.opstelling?.length && !plan.posities?.length && !plan.boom?.length && !(wijziging.handelingEffect || []).some((h) => !h.nietsVeranderd) && !plan.verwijzingen?.length && !plan.verwijderen?.length && !(wijziging.veldenEffect || []).some((v) => v.toegevoegd.length || v.gewijzigd.length) && (
+      {!mapNaam.size && !plan.diagrammen.length && !plan.connectoren.length && !plan.hernoemd.length && !plan.diagramHernoemd?.length && !plan.verbanden.length && !plan.leden?.length && !plan.opstelling?.length && !plan.posities?.length && !plan.boom?.length && !(wijziging.handelingEffect || []).some((h) => !h.nietsVeranderd) && !plan.verwijzingen?.length && !plan.verwijderen?.length && !(wijziging.veldenEffect || []).some((v) => v.toegevoegd.length || v.gewijzigd.length || v.verwijderd?.length) && (
         // Eerlijk (melding #11): de uitleg kan iets beloven wat de assistent niet kan.
-        <p className="ast-niets" data-testid="assistent-niets">Dit voorstel verandert niets. De assistent kan elementen, relaties, diagrammen en mappen maken, hernoemen, mappen verschuiven, elementen en diagrammen in een map zetten, in een kader zetten, uitlijnen en verplaatsen, verbanden leggen en elementen of relaties weghalen, velden toevoegen en wijzigen (verplicht, type, naam) — geen diagrammen of mappen weghalen, en geen kleuren of lijnroutes.</p>
+        <p className="ast-niets" data-testid="assistent-niets">Dit voorstel verandert niets. De assistent kan elementen, relaties, diagrammen en mappen maken, hernoemen, mappen verschuiven, elementen en diagrammen in een map zetten, in een kader zetten, uitlijnen en verplaatsen, verbanden leggen en elementen of relaties weghalen, velden toevoegen, wijzigen (verplicht, type, naam) en weghalen — geen diagrammen of mappen weghalen, en geen kleuren of lijnroutes.</p>
       )}
     </div>
   );
@@ -288,7 +291,7 @@ export default function AssistentHost() {
       const plan = controleerPlan(antwoord, talen, bestaand);
       // Alle talen van het project: een nieuw id moet overal uniek zijn, en een verwijzing of een
       // plaatsing in de boom mag naar elke taal wijzen.
-      const stand = { mappen: standAlle.mappen, plaatsing: standAlle.plaatsing, profielen: Object.fromEntries([...new Set([...ids, ...Object.keys(standAlle.profielen || {})])].map((id) => [id, standAlle.profielen[id] || { elements: {}, diagrams: {} }])) };
+      const stand = { mappen: standAlle.mappen, plaatsing: standAlle.plaatsing, links: standAlle.links, profielen: Object.fromEntries([...new Set([...ids, ...Object.keys(standAlle.profielen || {})])].map((id) => [id, standAlle.profielen[id] || { elements: {}, diagrams: {} }])) };
       // Layouts (hierarchisch, gelaagd-lr, …) draaien met de strategieën van het profiel.
       const wijziging = maakWijziging(plan, stand, { mapId: verzoek.mapId || null, samenvattingen: talen, gemeten: meetKnopen(), layouts: (pid) => getProfieltype(pid)?.descriptor?.layouts || [], descriptor: (pid) => getProfieltype(pid)?.descriptor || null, aardVan: (pid, type) => getProfieltype(pid)?.descriptor?.elementTypes?.find((t) => t.id === type)?.aard, stam: uuidStam() });
       setGesprek([...gesprek, { role: "user", content: vraagTekst }, { role: "assistant", content: antwoordTekst }]);

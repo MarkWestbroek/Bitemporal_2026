@@ -235,14 +235,24 @@ toevoegen (bestaande namen werden stil overgeslagen, dus het voorstel deed niets
   velden per element).
 - **Een veld met een bestaande naam is een wijziging**, geen nieuw veld: in het plan `velden` met de
   huidige naam en alleen wat verandert: `verplicht` (true/false), `type`, `nieuweNaam`
-  (`werkVeldenBij` in `studio/assistent/wijziging.js`). Een veld weghalen kan niet.
+  (`werkVeldenBij` in `studio/assistent/wijziging.js`).
+- **Een veld weghalen** (19-12, wens van MB-ARCH; Mark: "een voorstel en een definitief uitvoeren"):
+  in `velden` de huidige naam met `verwijderen: true`. Het voorstel toont *velden weg* en telt
+  "n velden weggehaald". Wijst een kruisverband naar dat veld, dan staat er onder **Let op** welk
+  verband losraakt (`nietKloppendeDelen` in `studio/koppelDeel.js`, dezelfde controle als bij de
+  beslistabel); het verband blijft staan, net als wanneer je het veld in de Studio met ✕ weghaalt.
+  Daarvoor krijgt `maakWijziging` de bestaande verbanden mee in `stand.links`. Bestaat het veld niet,
+  dan staat dat onder *Niet gedaan* en komt er niets bij. Marks op het veld worden niet gecontroleerd:
+  die blijven verweesd staan tot je ze in het Marks-paneel opruimt. Een veld **verhuizen** is nu
+  weghalen en opnieuw toevoegen; het nieuwe veld is een ander veld, verbanden gaan niet mee.
 - **Het voorstel is eerlijk over het effect** (`wijziging.veldenEffect`): per element *erbij*,
   *gewijzigd* (bv. `bsn (optioneel)`, `type string → int`) en *al zo, niets veranderd*; de
   samenvatting telt "n velden gewijzigd". Doet het voorstel niets, dan zegt de Studio dat.
 - **De knop heet *Bijsturen*** (was *Aanpassen*): hij stuurt je reactie als vervolgbericht en
   levert een nieuw voorstel; er verandert pas iets bij *Toepassen*.
-- De MCP (`model_wijzigen`) kent hetzelfde: de toolbeschrijving noemt `verplicht`/`nieuweNaam`, en
-  het antwoord meldt erbij / gewijzigd / al zo.
+- De MCP (`model_wijzigen`) kent hetzelfde: de toolbeschrijving noemt `verplicht`/`nieuweNaam`/`verwijderen`, en
+  het antwoord meldt erbij / gewijzigd / weg / al zo. De waarschuwing komt bij de agent terecht: de
+  toolbeschrijving vraagt hem die aan de gebruiker voor te leggen vóór `toepassen: true`.
 
 ## Sequence-berichten en de code van de MCP (AI-3, 08-11)
 

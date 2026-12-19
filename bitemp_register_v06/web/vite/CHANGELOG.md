@@ -8,6 +8,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 ### Toegevoegd
+- **Assistent en MCP: een veld weghalen** (19-12, wens van MB-ARCH). In het plan `velden` met
+  `verwijderen: true`; het voorstel toont wat weggaat en waarschuwt onder *Let op* als een verband naar dat veld
+  losraakt. Er verandert pas iets bij *Toepassen* (MCP: `toepassen: true`). Zie `docs/AI_ASSISTENT.md`.
 - **De module heeft dezelfde scoop als een schakeling** (18-12, Mark). Tijd en hoogte per vakje, AC, *Toon volgen*,
   perioden en de greep om de scoop groter te maken; de lijnen zijn de invoer en de uitgang. Het scherm is ook
   hetzelfde ingedeeld: klavier en scoop onderaan. De scoop zelf staat nu op één plek (`simulatie-weergaven/Scoop.jsx`).
