@@ -6,7 +6,7 @@
 //   (<wachtwoord-env> mag ook een env-var met een API-token "omt_…" zijn; <gebruiker> is dan vrij)
 //   opdrachten:
 //     maak <naam>                    project aanmaken (leeg werkbestand v3) → id
-//     plan <project> <map> <plan.json> [toepassen]
+//     plan <project> <map> <plan.json> [toepassen [voorgelegd]]   (voorgelegd: de waarschuwingen zijn gezien, zie meldingen.mjs)
 //     boom <project>
 //     export <project> <uit.json>    werkbestand (snapshot + operaties nagespeeld) als v3-JSON
 //
@@ -51,9 +51,9 @@ if (opdracht === "maak") {
   const meta = await api.post("/api/studio/projecten", { id, naam, inhoud });
   console.log(JSON.stringify(meta));
 } else if (opdracht === "plan") {
-  const [project, map, bestand, toep] = rest;
+  const [project, map, bestand, toep, voorgelegd] = rest;
   const plan = JSON.parse(fs.readFileSync(bestand, "utf8"));
-  const uit = await wijzigModel(api, { project, map: map === "/" ? "" : map, plan, toepassen: toep === "toepassen" });
+  const uit = await wijzigModel(api, { project, map: map === "/" ? "" : map, plan, toepassen: toep === "toepassen", waarschuwingenVoorgelegd: voorgelegd === "voorgelegd" });
   console.log(wijzigingTekst(uit, toep === "toepassen"));
 } else if (opdracht === "boom") {
   const p = await zoekProject(api, rest[0]);

@@ -11,6 +11,7 @@
 // EA-import uit git). De profielen (M2) komen uit profielen.json, gegenereerd met
 // web/vite/scripts/profielen-voor-mcp.mjs.
 import { readFileSync } from "node:fs";
+import { maakMeldingen, oordeelRegel, weigerToepassen, vervolgRegel } from "./meldingen.mjs";
 
 const SRC = new URL("../../web/vite/src/", import.meta.url);
 const laad = (pad) => import(new URL(pad, SRC).href);
@@ -286,7 +287,7 @@ export const mcpVia = () => via;
  * Controleer een plan en maak de wijziging; met `toepassen` gaat ze naar de server.
  * @returns {Promise<{plan, wijziging, verstuurd: number}>}
  */
-export async function wijzigModel(api, { project, map, plan, toepassen = false }) {
+export async function wijzigModel(api, { project, map, plan, toepassen = false, waarschuwingenVoorgelegd = false }) {
   const k = await kern();
   const p = await zoekProject(api, project);
   if (toepassen && p.recht && p.recht === "lezen") throw new Error(`Je hebt alleen leesrecht op "${p.naam}".`);
@@ -309,8 +310,18 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
   const metHandeling = new Set([...(gecontroleerd.handelingen || []), ...(gecontroleerd.posities || []), ...(gecontroleerd.opstelling || [])].map((h) => h.profielId));
   const descriptors = Object.fromEntries(await Promise.all(talen.filter((t) => metHandeling.has(t.id)).map(async (t) => [t.id, await descriptorVoor(t.diagramTypeId)])));
   const wijziging = k.maakWijziging(gecontroleerd, stand, { mapId, samenvattingen: talen, prefix: "mcp", layouts: (pid) => layoutLijsten[pid] || [], descriptor: (pid) => descriptors[pid] || null, aardVan: (pid, type) => alle.find((t) => t.id === pid)?.layoutTypen?.find((t) => t.id === type)?.aard, stam: p.herkomst?.ouderProject || p.id });
+  // Eén vorm voor het antwoord (meldingen.mjs): fout = gebeurt niet, waarschuwing = gebeurt maar er
+  // raakt iets los, informatie = anders dan gevraagd. De rest van een plan met fouten gaat wel door.
+  const meldingen = maakMeldingen([
+    { niveau: "fout", code: "weggelaten", lijst: gecontroleerd.problemen },
+    { niveau: "fout", code: "niet-gedaan", lijst: [...(gecontroleerd.nietGedaan || []), ...(wijziging.nietUitgevoerd || [])] },
+    { niveau: "waarschuwing", code: "let-op", lijst: wijziging.letOp, info: wijziging.letOpInfo },
+    { niveau: "informatie", code: "bijgestuurd", lijst: gecontroleerd.opmerkingen },
+    { niveau: "informatie", code: "relatie-zonder-diagram", lijst: wijziging.zonderDiagram.length ? [`${wijziging.zonderDiagram.length} relatie(s) staan op geen diagram.`] : [] },
+  ]);
+  const geweigerd = weigerToepassen(meldingen, { toepassen, waarschuwingenVoorgelegd });
   let verstuurd = 0;
-  if (toepassen) {
+  if (toepassen && !geweigerd) {
     const ops = k.naarOps(wijziging);
     if (ops.length) {
       const basis = Date.now() * 10;
@@ -322,7 +333,7 @@ export async function wijzigModel(api, { project, map, plan, toepassen = false }
       verstuurd = ops.length;
     }
   }
-  return { project: p, map: doel ? mapPad(proj, doel.id) : "(hoofdmap)", plan: gecontroleerd, wijziging, bestaand, verstuurd };
+  return { project: p, map: doel ? mapPad(proj, doel.id) : "(hoofdmap)", plan: gecontroleerd, wijziging, bestaand, verstuurd, meldingen, geweigerd };
 }
 
 /**
@@ -365,7 +376,7 @@ export async function tabellenEnVerbandenTekst(proj, bestaand, { max = 200 } = {
  * fouten gaat er niets naar de server.
  * @returns {Promise<{project, profielId: string, beslissing: any, uitkomst: any, verstuurd: number}>}
  */
-export async function vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen = false }) {
+export async function vulBeslistabelInProject(api, { project, beslissing, tabel, toepassen = false, waarschuwingenVoorgelegd = false }) {
   const { vulBeslistabel } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
   const p = await zoekProject(api, project);
   if (toepassen && p.recht && p.recht === "lezen") throw new Error(`Je hebt alleen leesrecht op "${p.naam}".`);
@@ -400,8 +411,15 @@ export async function vulBeslistabelInProject(api, { project, beslissing, tabel,
     const doel = `"${anderEl?.naam || ander?.elementId}"${ander?.deel ? ` (${deelTekst(anderEl, ander.deel)})` : ""}`;
     return `${DEEL_LABEL[deel.soort]} ${deel.id} ("${deel.naam || ""}") — ${link.soort} — ${doel}: ${stand === "los" ? "raakt los, de " + DEEL_LABEL[deel.soort] + " staat niet meer in de tabel" : "de regel heeft een andere inhoud dan bij het koppelen; klopt het verband nog?"}`;
   });
+  const meldingen = maakMeldingen([
+    { niveau: "fout", code: "fout", lijst: uitkomst.fouten },
+    { niveau: "waarschuwing", code: "verband-nakijken", lijst: verwijzingen },
+    { niveau: "waarschuwing", code: "let-op", lijst: uitkomst.waarschuwingen },
+    { niveau: "informatie", code: "bijgestuurd", lijst: uitkomst.opmerkingen },
+  ]);
+  const geweigerd = weigerToepassen(meldingen, { toepassen: toepassen && !uitkomst.fouten.length, waarschuwingenVoorgelegd });
   let verstuurd = 0;
-  if (toepassen && !uitkomst.fouten.length) {
+  if (toepassen && !uitkomst.fouten.length && !geweigerd) {
     await api.post(`/api/studio/projecten/${encodeURIComponent(p.id)}/ops`, {
       clientId: CLIENT_ID,
       via,
@@ -409,17 +427,17 @@ export async function vulBeslistabelInProject(api, { project, beslissing, tabel,
     });
     verstuurd = 1;
   }
-  return { project: p, profielId, beslissing: el, uitkomst, verwijzingen, verstuurd };
+  return { project: p, profielId, beslissing: el, uitkomst, verwijzingen, verstuurd, meldingen, geweigerd };
 }
 
 /** Uitkomst van vulBeslistabelInProject als tekst (en de tabel met alle id's). */
-export async function beslistabelTekst({ project, beslissing, uitkomst, verwijzingen = [], verstuurd }, toepassen) {
+export async function beslistabelTekst({ project, beslissing, uitkomst, verwijzingen = [], verstuurd, meldingen = [], geweigerd = false }, toepassen) {
   const { tabelTekst } = await laad("diagramprofielen/dmn-drd/beslistabelVullen.js");
   const { fouten, waarschuwingen, opmerkingen, regels, weg } = uitkomst;
   const kop = fouten.length
     ? `NIET ${toepassen ? "toegepast" : "goed"}: de beslistabel van "${beslissing.naam}" (${beslissing.id}) in ${project.naam} heeft fouten. Los ze op en roep beslistabel_vullen opnieuw aan; er is niets veranderd.`
-    : `${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"}: beslistabel van "${beslissing.naam}" (${beslissing.id}) in ${project.naam}.`;
-  const r = [kop];
+    : `${geweigerd ? "NIET toegepast (waarschuwingen niet voorgelegd)" : toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"}: beslistabel van "${beslissing.naam}" (${beslissing.id}) in ${project.naam}.`;
+  const r = [kop, oordeelRegel(meldingen)];
   if (fouten.length) r.push("", "Fouten:", ...fouten.map((x) => `- ${x}`));
   const telling = ["nieuw", "gewijzigd", "ongewijzigd"].map((s) => [s, regels.filter((x) => x.status === s).length]).filter(([, n]) => n);
   if (telling.length || weg.length) r.push("", `Regels: ${[...telling.map(([s, n]) => `${n} ${s}`), ...(weg.length ? [`${weg.length} weg (${weg.join(", ")})`] : [])].join(", ")}.`);
@@ -427,7 +445,7 @@ export async function beslistabelTekst({ project, beslissing, uitkomst, verwijzi
   if (verwijzingen.length) r.push("", "Verwijzingen om na te kijken (ze blijven staan; leg het verband opnieuw met model_wijzigen, of haal het in de Studio weg):", ...verwijzingen.map((x) => `- ${x}`));
   if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
   if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
-  if (!toepassen && !fouten.length) r.push("", "Roep beslistabel_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
+  if ((!toepassen || geweigerd) && !fouten.length) r.push("", vervolgRegel("beslistabel_vullen", meldingen, { geweigerd, extra: "; de id's blijven dezelfde" }));
   return r.join("\n");
 }
 
@@ -449,7 +467,7 @@ async function veldpadenVan(proj) {
  * Een formulier lezen of vullen (17-12, dienstenmodule punt 4b). De regels staan in
  * web/vite/src/diagramprofielen/formulier/formulierVullen.js. Zonder `layout`: de huidige layout.
  */
-export async function vulFormulierInProject(api, { project, formulier, layout, toepassen = false }) {
+export async function vulFormulierInProject(api, { project, formulier, layout, toepassen = false, waarschuwingenVoorgelegd = false }) {
   const { vulFormulier, leesFormulier } = await laad("diagramprofielen/formulier/formulierVullen.js");
   const p = await zoekProject(api, project);
   if (toepassen && p.recht === "lezen") throw new Error(`Je hebt alleen leesrecht op "${p.naam}".`);
@@ -480,8 +498,15 @@ export async function vulFormulierInProject(api, { project, formulier, layout, t
       verwijzingen.push(`${r.deel ? deelTekst(voor.element, r.deel) : `${voor.element.elementType} "${voor.element.naam}"`} — ${l.soort} — "${anderEl?.naam || ander?.elementId}" raakt los`);
     }
   }
+  const meldingen = maakMeldingen([
+    { niveau: "fout", code: "fout", lijst: uitkomst.fouten },
+    { niveau: "waarschuwing", code: "verband-raakt-los", lijst: verwijzingen },
+    { niveau: "waarschuwing", code: "let-op", lijst: uitkomst.waarschuwingen },
+    { niveau: "informatie", code: "bijgestuurd", lijst: uitkomst.opmerkingen },
+  ]);
+  const geweigerd = weigerToepassen(meldingen, { toepassen: toepassen && !uitkomst.fouten.length, waarschuwingenVoorgelegd });
   let verstuurd = 0;
-  if (toepassen && !uitkomst.fouten.length) {
+  if (toepassen && !uitkomst.fouten.length && !geweigerd) {
     const ops = [];
     const store = `model:${profielId}`;
     if (Object.keys(uitkomst.diagrammen).length) ops.push({ store, op: "patchDiagrammen", args: [{ zet: uitkomst.diagrammen, wis: [], handeling: true }] });
@@ -493,36 +518,37 @@ export async function vulFormulierInProject(api, { project, formulier, layout, t
       verstuurd = ops.length;
     }
   }
-  return { project: p, formulier: el, uitkomst, verwijzingen, verstuurd };
+  return { project: p, formulier: el, uitkomst, verwijzingen, verstuurd, meldingen, geweigerd };
 }
 
 /** Uitkomst van vulFormulierInProject als tekst. */
-export async function formulierVullenTekst({ project, formulier, layout, uitkomst, verwijzingen = [], verstuurd }, toepassen) {
+export async function formulierVullenTekst({ project, formulier, layout, uitkomst, verwijzingen = [], verstuurd, meldingen = [], geweigerd = false }, toepassen) {
   const naam = `"${formulier.naam}" (${formulier.id}) in ${project.naam}`;
   if (!uitkomst) return `Formulier ${naam}, huidige layout. Wijzig hem en stuur hem in zijn geheel terug; laat de id's staan van wat blijft.\n${JSON.stringify(layout, null, 1)}`;
   const { fouten, waarschuwingen, opmerkingen, onderdelen, weg } = uitkomst;
-  if (fouten.length) return [`NIET ${toepassen ? "toegepast" : "goed"}: de layout van ${naam} heeft fouten. Los ze op en roep formulier_vullen opnieuw aan; er is niets veranderd.`, "", "Fouten:", ...fouten.map((x) => `- ${x}`)].join("\n");
+  if (fouten.length) return [`NIET ${toepassen ? "toegepast" : "goed"}: de layout van ${naam} heeft fouten. Los ze op en roep formulier_vullen opnieuw aan; er is niets veranderd.`, oordeelRegel(meldingen), "", "Fouten:", ...fouten.map((x) => `- ${x}`)].join("\n");
   const { formulierTekst } = await laad("diagramprofielen/formulier/formulierVullen.js");
   const tel = (lijst) => ["nieuw", "gewijzigd", "ongewijzigd"].map((s) => [s, lijst.filter((x) => x.status === s).length]).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(", ");
   const velden = onderdelen.filter((x) => x.type === "veld"), overig = onderdelen.filter((x) => x.type !== "veld");
-  const r = [`${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen: het formulier is al zo") : "Voorstel (nog niet toegepast)"}: formulier ${naam}.`,
+  const r = [`${geweigerd ? "NIET toegepast (waarschuwingen niet voorgelegd)" : toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen: het formulier is al zo") : "Voorstel (nog niet toegepast)"}: formulier ${naam}.`,
+    oordeelRegel(meldingen),
     `Velden: ${tel(velden) || "geen"}. Overige onderdelen: ${tel(overig)}.`];
   if (weg.length) r.push(`Weg: ${weg.map((x) => `${x.type} "${x.naam}" [${x.id}]`).join(", ")}.`);
   r.push("", formulierTekst(onderdelen));
   if (verwijzingen.length) r.push("", "Verbanden om na te kijken (ze blijven staan):", ...verwijzingen.map((x) => `- ${x}`));
   if (waarschuwingen.length) r.push("", "Let op:", ...waarschuwingen.map((x) => `- ${x}`));
   if (opmerkingen.length) r.push("", "Bijgestuurd:", ...opmerkingen.map((x) => `- ${x}`));
-  if (!toepassen) r.push("", "Roep formulier_vullen opnieuw aan met toepassen: true om dit door te voeren; de id's blijven dezelfde.");
+  if (!toepassen || geweigerd) r.push("", vervolgRegel("formulier_vullen", meldingen, { geweigerd, extra: "; de id's blijven dezelfde" }));
   return r.join("\n");
 }
 
 /** Een gecontroleerd plan + wijziging als leesbare tekst. */
-export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstuurd }, toepassen) {
+export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstuurd, meldingen = [], geweigerd = false }, toepassen) {
   // Naamloze elementen (begin, eind) heten naar hun type.
   const naamVanBestaand = new Map(bestaand.flatMap((b) => b.elementen.map((e) => [e.id, e.naam || `(${e.type})`])));
   const naamVanNieuw = new Map(plan.elementen.map((e) => [e.sleutel, e.naam || `(${e.type})`]));
   const naam = (r) => (r?.nieuw ? naamVanNieuw.get(r.nieuw) : naamVanBestaand.get(r?.id)) || "?";
-  const r = [`${toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"} in ${project.naam} / ${map}: ${wijziging.samenvatting}.`];
+  const r = [`${geweigerd ? "NIET toegepast (waarschuwingen niet voorgelegd)" : toepassen ? (verstuurd ? "Toegepast" : "Niets toe te passen") : "Voorstel (nog niet toegepast)"} in ${project.naam} / ${map}: ${wijziging.samenvatting}.`, oordeelRegel(meldingen)];
   const nieuweIds = new Map(wijziging.mappen.map((m) => [m.id, m.naam]));
   for (const m of wijziging.mappen) r.push(`+ map ${m.naam}${m.ouderId && nieuweIds.has(m.ouderId) ? ` (in ${nieuweIds.get(m.ouderId)})` : ""}`);
   for (const b of plan.boom || []) {
@@ -574,6 +600,6 @@ export function wijzigingTekst({ project, map, plan, wijziging, bestaand, verstu
   const niet = [...(plan.nietGedaan || []), ...(wijziging.nietUitgevoerd || [])];
   if (niet.length) r.push("", "NIET GEDAAN (meld dit aan de gebruiker):", ...niet.map((x) => `- ${x}`));
   if (wijziging.zonderDiagram.length) r.push("", `${wijziging.zonderDiagram.length} relatie(s) staan op geen diagram.`);
-  if (!toepassen) r.push("", "Roep model_wijzigen opnieuw aan met toepassen: true om dit door te voeren (open Studio's zien het live).");
+  if (!toepassen || geweigerd) r.push("", vervolgRegel("model_wijzigen", meldingen, { geweigerd, extra: " (open Studio's zien het live)" }));
   return r.join("\n");
 }

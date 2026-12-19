@@ -30,7 +30,7 @@ const server = new Server(
       "boomstijl en vaste uiteinden van relaties; handelingen van een taal uitvoeren (modeltalen noemt ze; bv. draden opnieuw leggen); verbanden " +
       "tussen talen; elementen en relaties weghalen. Wat ze NIET kunnen: diagrammen of mappen weghalen, kleuren, " +
       "knikpunten of eigen lijnroutes, en elementmaten. Beweer nooit dat iets gedaan is wat in het antwoord onder 'Weggelaten' of " +
-      "'NIET GEDAAN' staat.",
+      "'NIET GEDAAN' staat. Elk voorstel begint met een oordeel (in orde, met waarschuwingen, met fouten); heeft het waarschuwingen, leg die dan aan de gebruiker voor en geef bij toepassen: true ook waarschuwingenVoorgelegd: true, anders weigert de tool.",
   },
 );
 

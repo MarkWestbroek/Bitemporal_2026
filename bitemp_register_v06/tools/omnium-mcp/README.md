@@ -90,6 +90,39 @@ starten. `omnium_wie_ben_ik` noemt de commit waarop hij startte en waarschuwt al
 is; `model_wijzigen` zet die waarschuwing boven zijn antwoord (`codestand.mjs`, AI-3 08-11). Dan
 de server herstarten (in Claude Code: `/mcp` → herstarten, of een nieuwe sessie).
 
+## Het antwoord op een voorstel
+
+`model_wijzigen`, `beslistabel_vullen` en `formulier_vullen` werken in twee stappen: eerst een
+**voorstel** (er verandert niets), daarna **toepassen** (`toepassen: true`). Hun antwoord heeft één
+vorm (19-12, `meldingen.mjs`; Mark: "een voorstel en een definitief uitvoeren", "doe het maar
+congruent"). Er is geen standaard die dit voorschrijft; de niveaus zijn de gangbare drie van editors
+en controleprogramma's (LSP, SARIF), de opzet "eerst het plan, dan uitvoeren" is die van Terraform.
+
+| Niveau | Betekenis | Kopjes in de tekst |
+|---|---|---|
+| `fout` | gevraagd, maar het gebeurt niet | *Fouten*, *Weggelaten*, *NIET GEDAAN* |
+| `waarschuwing` | het gebeurt, maar er raakt iets los of klopt iets niet | *Let op*, *Verbanden/verwijzingen om na te kijken* |
+| `informatie` | iets anders dan letterlijk gevraagd, of iets om te weten | *Bijgestuurd* |
+
+- **Het oordeel** volgt uit het zwaarste niveau: `in orde`, `met waarschuwingen` of `met fouten`. Het
+  staat op de tweede regel van de tekst (`Oordeel: met waarschuwingen (2 waarschuwingen).`).
+- **Gestructureerd** staat hetzelfde in `structuredContent`:
+  `{oordeel, toegepast, toepasbaar, meldingen: [{niveau, code, tekst, element?}]}`. Een agent hoeft dus
+  niet op kopjes te zoeken.
+- **De code** is vast en zegt om wat voor melding het gaat; de tekst is voor mensen en mag veranderen.
+  De meeste meldingen dragen de code van hun groep (`weggelaten`, `niet-gedaan`, `fout`, `let-op`,
+  `verband-nakijken`, `bijgestuurd`, `relatie-zonder-diagram`); waar de bron het weet staat er een
+  preciezere (`verband-raakt-los`, met het element). Preciezere codes komen erbij waar ze nodig blijken.
+- **Fouten**: bij de beslistabel en het formulier verandert er met fouten niets (`toepasbaar: false`).
+  Bij `model_wijzigen` gaat de rest van het plan wel door; wat niet gebeurt, staat bij de fouten.
+- **Toepassen met waarschuwingen** vraagt `waarschuwingenVoorgelegd: true` in dezelfde aanroep. Dat is
+  geen extra stap, wel een uitdrukkelijke verklaring: de agent heeft de waarschuwingen aan de gebruiker
+  voorgelegd (of, zonder gebruiker, zelf gewogen). Zonder weigert de tool: er verandert niets, het
+  antwoord is een fout (`isError`) en zegt wat er moet gebeuren.
+
+De ✨ assistent in de Studio heeft dit niet nodig: daar ziet de gebruiker het voorstel zelf, met
+*Let op* erin, en klikt op *Toepassen*.
+
 ## Instellen (eenmalig)
 
 1. **Afhankelijkheden:** `cd bitemp_register_v06/tools/omnium-mcp && npm install`
