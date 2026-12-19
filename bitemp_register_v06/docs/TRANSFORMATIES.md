@@ -2287,8 +2287,25 @@ zaak, voor wat het oppakken niet afving.
   dezelfde uitkomsten. Eén verschil gevonden en opgelost: de engine rekent decimaal (`4.95`), de simulatie
   gaf `4.950000000000001`; uitkomsten gaan nu op 15 cijfers. Niet geprobeerd: een halve datum
   (`1990-00-00`); die geeft in de simulatie de BRP-middenwaarde en in FEEL naar verwachting `null`.
-  **Niet veranderd:** `+` plakt in het model tekst aan elkaar, ook bij twee getallen, terwijl FEEL en JUEL
-  dan optellen. Dat verschil bestond al; de simulatie van toestandsmachines leunt op het huidige gedrag.
+  **Het plusteken (19-12, besluit Mark):** `+` telt in het model op als beide kanten een getal zijn en plakt
+  anders tekst aan elkaar (docs/afgeleide-velden.md). Daarmee is het verschil met de engine bij twee getallen
+  weg. **Proef op Operaton 2.1.0 (19-12, kale lokale container):**
+
+  | Expressie | Model en simulatie | FEEL (beslistabel) | JUEL (conditie, proces) |
+  |---|---|---|---|
+  | getal + getal | telt op | telt op | telt op |
+  | tekst + tekst | plakt | plakt | **fout** ("Cannot coerce"), het proces start niet of krijgt een incident |
+  | tekst + getal | plakt (`"x2"`) | **`null`**, zonder melding | **fout** |
+  | getal als tekst + getal (`"5" + 2`) | plakt (`"52"`) | `null` | telt op (`7`) |
+  | tekst + `string(getal)` | plakt | plakt | niet geprobeerd |
+
+  Wat de export eraan doet: staat in een beslistabel zeker tekst naast zeker een getal (een tekst tussen
+  aanhalingstekens naast een getal, een som of `leeftijd(…)`), dan schrijft hij `string(…)` om het getal
+  (`"nr " + 5` wordt `"nr " + string(5)`); op de engine gecontroleerd. **Wat blijft:** bij een naam weet de
+  export niet of het tekst of een getal is, dus `"nr " + aantal` gaat ongewijzigd door en geeft in de engine
+  `null`; schrijf in het model `"nr " + string(aantal)`. En tekst plakken in een conditie (JUEL) kan de engine
+  niet met `+`; daar keurt het gereedschap nog niets voor af. De vertaler van toestandsdiagrammen naar JS
+  (live motor van digitale chips) weigert `+` nog; in de gewone simulatie telt `n = n + 1`.
   **Nog niet:** een timer heeft in het BPMN-profiel geen duur of tijdstip; de export schrijft een lege timer.
   De plancontrole meldt dat ("Let op"), net als een gebruikerstaak zonder formulier.
 - **Bewaartermijn van de geschiedenis (18-12, besluit Mark: "zonder standaard";

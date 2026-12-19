@@ -710,7 +710,17 @@ func evalBinair(n *node, s scope) any {
 	l, r := evaluate(n.left, s), evaluate(n.right, s)
 	switch n.str {
 	case "+":
-		// Zoals de frontend: + voegt altijd tekst samen; null telt als "".
+		// Zoals de frontend: twee echte getallen tellen op (19-12); anders voegt + tekst samen en telt
+		// null als "". Tekst "5" is geen getal.
+		if lf, lok := echtGetal(l); lok {
+			if rf, rok := echtGetal(r); rok {
+				som := lf + rf
+				if math.IsNaN(som) || math.IsInf(som, 0) {
+					return nil
+				}
+				return rondAf(som)
+			}
+		}
 		lt, rt := "", ""
 		if l != nil {
 			lt = Tekst(l)

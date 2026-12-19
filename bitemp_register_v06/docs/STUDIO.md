@@ -2963,8 +2963,9 @@ dag vervangen).
   - *trigger*: de naam van een gebeurtenis, of `when(<CEL>)`: gaat af op het moment dat de uitdrukking waar wordt
     (opgaande flank `when(clk)`, neergaande `when(!clk)`);
   - *guard*: CEL over signalen en variabelen, of `else`;
-  - *effect*: `naam = <CEL>`, `n++`, `n--` of een vrije actie, gescheiden door `;`. `n = n + 1` telt niet: `+`
-    voegt in onze CEL teksten samen. Het lezen geeft daar een melding van.
+  - *effect*: `naam = <CEL>`, `n++`, `n--` of een vrije actie, gescheiden door `;`. `n = n + 1` telt sinds 19-12 ook,
+    want `+` telt op bij twee getallen. Voor de live motor (digitale chips) weigert de vertaler naar JS `+` nog:
+    gebruik daar `n++`.
 
   Samengestelde toestanden, keuze, junction, historie, entry- en exit-point en interne transities werken volgens
   UML; een submachine telt als gewone toestand en `after(…)` gaat niet af (beide met een melding). Aanleiding:

@@ -175,7 +175,7 @@ CEL (Common Expression Language) is een niet-Turing-complete expressietaal, ontw
 | Operator                    | Betekenis               | Voorbeeld                              |
 |-----------------------------|-------------------------|----------------------------------------|
 | `-`, `*`, `/`, `-x`         | Rekenen (sinds 18-12-2026) | `prijs * aantal - korting`          |
-| `+`                         | Tekst samenvoegen, **ook bij twee getallen** (`1 + 2` is `"12"`) | `voornaam + " " + achternaam` |
+| `+`                         | Optellen bij **twee getallen** (`1 + 2` is `3`, sinds 19-12-2026); anders tekst samenvoegen | `prijs + toeslag`, `voornaam + " " + achternaam` |
 | `==`, `!=`                  | Gelijkheid              | `status == "actief"`                   |
 | `<`, `<=`, `>`, `>=`       | Vergelijking            | `leeftijd >= 18`                       |
 | `&&`, `\|\|`, `!`          | Logisch                 | `actief && !geblokkeerd`               |
@@ -186,9 +186,15 @@ CEL (Common Expression Language) is een niet-Turing-complete expressietaal, ontw
 geen getal (tekst, leeg, ja/nee), of deel je door nul, dan is de uitkomst `null`. `*` en `/` gaan voor `+`
 en `-`; haakjes mogen. Delen geeft een breuk (`10 / 4` is `2.5`). Een uitkomst wordt op 15 cijfers gebracht,
 zodat `99.5 * 0.1 - 5` gewoon `4.95` is. Een min vlak voor een cijfer hoort bij het getal, behalve na een
-waarde: `a -1` is een aftrekking. `%` bestaat niet. Let op: `+` telt niet op maar plakt tekst aan elkaar,
-ook bij twee getallen; dat is bestaand gedrag (vastgelegd in `testdata/cel-pariteit.json`) en is niet
-veranderd. De frontend (`shared/celEvaluator.js`) en de backend (`celexpr`) rekenen gelijk; dezelfde
+waarde: `a -1` is een aftrekking. `%` bestaat niet. 
+
+**Het plusteken (19-12-2026, besluit Mark: "1 + 1 lijkt me goed om dat mogelijk te maken. Als je strings
+wil concateneren, moet je ze gewoon in quotes zetten").** `+` telt op als **beide** kanten een echt getal zijn.
+In elk ander geval plakt het tekst aan elkaar, zoals altijd: `"a" + 1` is `"a1"`, een getal als tekst (`"5" + 1`)
+is `"51"`, en leeg telt als lege tekst (`leeg + 1` is `"1"`). Het gaat van links naar rechts: `1 + 2 + "x"` is
+`"3x"`, `"x" + 1 + 2` is `"x12"`. Twee getallen plakken doe je met een lege tekst ertussen (`1 + "" + 2`) of met
+`string(…)`. Voorheen plakte `+` ook twee getallen (`"12"`); in de modellen in de repo kwam dat nergens voor.
+De frontend (`shared/celEvaluator.js`) en de backend (`celexpr`) rekenen gelijk; dezelfde
 pariteitsgevallen toetsen beide.
 
 ### Null-handling

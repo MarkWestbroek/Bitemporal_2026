@@ -73,6 +73,23 @@ const REKEN = { sub: "-", mul: "*", div: "/" };
 /** De functies van de expressietaal (shared/celEvaluator.js); een andere naam rekent de evaluator stil uit als null. */
 const FUNCTIES = new Set(["string", "size", "int", "leeftijd", "dagenTussen"]);
 const BESTAAT_NIET = (naam) => `de functie ${naam}(…) bestaat niet (wel: string, size, int, leeftijd(geboortedatum, peildatum), dagenTussen(van, tot))`;
+/**
+ * Wat een deel van een expressie zeker oplevert: "tekst", "getal" of null (onbekend: een naam, een veld).
+ * Voor `+` (19-12): het model telt op bij twee getallen en plakt anders; FEEL geeft bij tekst + getal
+ * stil `null` (proef op Operaton 2.1.0). Waar het zeker is, zet de export het getal daarom om met string(…).
+ */
+const GETALFUNCTIES = new Set(["int", "size", "leeftijd", "dagenTussen"]);
+export function zekereSoort(n) {
+  if (!n) return null;
+  if (n.type === "string") return "tekst";
+  if (n.type === "number" || n.type === "sub" || n.type === "mul" || n.type === "div" || n.type === "neg") return "getal";
+  if (n.type === "funcall") return n.name === "string" ? "tekst" : GETALFUNCTIES.has(n.name) ? "getal" : null;
+  if (n.type === "add") {
+    const [l, r] = [zekereSoort(n.left), zekereSoort(n.right)];
+    return l === "tekst" || r === "tekst" ? "tekst" : l === "getal" && r === "getal" ? "getal" : null;
+  }
+  return null;
+}
 const VERGELIJK = { eq: "==", neq: "!=", gt: ">", gte: ">=", lt: "<", lte: "<=" };
 
 function juel(n, min = 0) {
@@ -150,8 +167,13 @@ function feel(n, min = 0, namen = {}) {
       return `not(${f(n.expr)})`;
     case "neg":
       return haak(`-${f(n.expr, 7)}`);
-    case "add":
-      return haak(`${f(n.left, 5)} + ${f(n.right, 6)}`);
+    case "add": {
+      // Tekst + getal: FEEL geeft null, het model plakt. Zet het getal om waar dat zeker is.
+      const [l, r] = [zekereSoort(n.left), zekereSoort(n.right)];
+      const links = l === "getal" && r === "tekst" ? `string(${f(n.left)})` : f(n.left, 5);
+      const rechts = l === "tekst" && r === "getal" ? `string(${f(n.right)})` : f(n.right, 6);
+      return haak(`${links} + ${rechts}`);
+    }
     case "sub":
     case "mul":
     case "div":
