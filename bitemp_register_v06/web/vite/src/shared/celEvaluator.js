@@ -570,6 +570,10 @@ function evaluate(node, ctx) {
     case "add": {
       const l = evaluate(node.left, ctx);
       const r = evaluate(node.right, ctx);
+      // Twee echte getallen: optellen (19-12, Mark: "1 + 1 lijkt me goed om dat mogelijk te maken. Als je
+      // strings wil concateneren, moet je ze gewoon in quotes zetten"). Anders plakken, zoals altijd:
+      // tekst "5" is geen getal, en null telt als "".
+      if (isGetal(l) && isGetal(r)) { const som = l + r; return isGetal(som) ? rondAf(som) : null; }
       if (l == null || r == null) return (l ?? "") + (r ?? "");
       return String(l) + String(r);
     }

@@ -7,6 +7,13 @@ versionering volgens [`docs/versiebeheer.md`](../../docs/versiebeheer.md) (prefi
 De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
+### Gewijzigd
+- **Het plusteken telt op bij twee getallen** (19-12, besluit Mark). `1 + 2` is `3` (was `"12"`); is een van
+  beide tekst, dan plakt `+` zoals altijd. Gelijk in de Studio, de simulatie en de backend (`celexpr`), met
+  dezelfde pariteitsgevallen. De export naar een beslistabel zet een getal naast zekere tekst om met
+  `string(…)`, omdat de engine daar anders `null` geeft. De melding "telt niet op maar plakt" bij een
+  toestandsdiagram is weg. Zie `docs/afgeleide-velden.md` en `docs/TRANSFORMATIES.md`.
+
 ### Toegevoegd
 - **MCP: één vorm voor het antwoord op een voorstel** (19-12, Mark). `model_wijzigen`, `beslistabel_vullen` en
   `formulier_vullen` geven een oordeel (in orde, met waarschuwingen, met fouten) en dezelfde meldingen

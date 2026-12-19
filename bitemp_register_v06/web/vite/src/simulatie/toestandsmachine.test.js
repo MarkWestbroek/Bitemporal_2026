@@ -116,7 +116,8 @@ test("wat niet kan: een melding bij het lezen, of een fout in plaats van eindelo
   const { meldingen } = leesToestandsmachine(model({ b: ["begin"], S: ["submachine"], T: ["toestand", { doe: ["iets"] }] }, [["b", "S"], ["S", "T", "after(5s)"], ["T", "S", "x", "", "a ="]]));
   assert.equal(meldingen.length, 4);
   const plus = leesToestandsmachine(model({ b: ["begin"], S: ["toestand"] }, [["b", "S", "", "", "n = 0"], ["S", "S", "x", "", "n = n + 1"]]));
-  assert.match(plus.meldingen[0], /plakt tekst aan elkaar; tellen doe je met n\+\+/);
+  // Sinds 19-12 telt + op bij twee getallen: geen melding meer, en n = n + 1 telt.
+  assert.deepEqual(plus.meldingen, []);
   const tekst = lees({ b: ["begin"], S: ["toestand"] }, [["b", "S", "", "", "n = 'a'"], ["S", "S", "x", "", "n++"]]);
   assert.throws(() => loopDoor(tekst, ["x"]), /"n" is geen getal/);
   assert.throws(() => leesToestandsmachine(model({ S: ["toestand"] }, [])), /geen begin/);

@@ -18,8 +18,9 @@
  *    neemt de machine de stand over zonder iets af te laten gaan: een klok die hoog begint is geen flank.
  *  - guard: CEL over de signalen en de variabelen; `else` geldt als geen andere uitgang geldt.
  *  - effect: toekenningen (`open = true`, rechts CEL), tellen (`n++`, `n--`) en vrije acties,
- *    gescheiden door `;`. Tellen heeft een eigen schrijfwijze omdat `+` in onze CEL teksten
- *    samenvoegt (`1 + 2` is "12", vastgelegd in testdata/cel-pariteit.json).
+ *    gescheiden door `;`. Tellen heeft een eigen schrijfwijze; sinds 19-12 telt `n = n + 1` ook, want
+ *    `+` telt op bij twee getallen (testdata/cel-pariteit.json). De vertaler naar JS voor de live
+ *    motor (toestandsmachineNaarJs.js) weigert `+` nog: gebruik daar `n++`.
  * Een activiteit in een toestand: `entry / …`, `do / …`, `exit / …`, of `trigger [guard] / effect`
  * (een interne transitie: wel het effect, geen exit en entry).
  *
@@ -177,8 +178,6 @@ export function leesToestandsmachine(modelBestand, diagram) {
     for (const e of effect) {
       if (!("zet" in e)) continue;
       toetsCel(e.cel, waar);
-      // Een som met een getal en zonder letterlijke tekst: bijna zeker bedoeld als optellen.
-      if (/\+\s*\d|\d\s*\+/.test(e.cel) && !/["']/.test(e.cel)) meldingen.push(`${waar}: "${e.cel}" telt niet op maar plakt tekst aan elkaar; tellen doe je met ${e.zet}++.`);
     }
   };
   for (const k of Object.values(knopen)) {

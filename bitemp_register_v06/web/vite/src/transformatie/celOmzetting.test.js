@@ -153,3 +153,18 @@ test("een functie die niet bestaat is een fout, met wat er wel is", () => {
     assert.match(om.fout, /bestaat niet \(wel: string, size, int, leeftijd\(geboortedatum, peildatum\), dagenTussen\(van, tot\)\)/);
   }
 });
+
+test("plus naar FEEL (19-12): optellen en tekst plakken gaan zo door; tekst + zeker getal krijgt string(…)", () => {
+  // Proef op Operaton 2.1.0: getal + getal telt op, tekst + tekst plakt, tekst + getal geeft stil null.
+  assert.equal(celNaarFeel("a + b").tekst, "a + b");
+  assert.equal(celNaarFeel("2 + 3 * 4").tekst, "2 + 3 * 4");
+  assert.equal(celNaarFeel("voornaam + ' ' + achternaam").tekst, 'voornaam + " " + achternaam');
+  assert.equal(celNaarFeel("'nr ' + 5").tekst, '"nr " + string(5)');
+  assert.equal(celNaarFeel("5 + ' stuks'").tekst, 'string(5) + " stuks"');
+  assert.equal(celNaarFeel("'over ' + (a - b)").tekst, '"over " + string(a - b)');
+  assert.equal(celNaarFeel("'leeftijd ' + leeftijd(g, p)").tekst.startsWith('"leeftijd " + string(years and months duration'), true);
+  assert.equal(celNaarFeel("1 + 2 + 'x'").tekst, 'string(1 + 2) + "x"');
+  // Een naam kan tekst of getal zijn: de export laat hem staan (in het model: zet het getal zelf om met string).
+  assert.equal(celNaarFeel("'nr ' + a").tekst, '"nr " + a');
+  assert.equal(celNaarFeel("'nr ' + string(a)").tekst, '"nr " + string(a)');
+});
