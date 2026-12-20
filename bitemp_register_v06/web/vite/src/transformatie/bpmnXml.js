@@ -20,6 +20,7 @@
  * Opdracht Mark via EA-SYNC (2026-10-09/10): BPMN- en DMN-lezers uit hun
  * native uitwisselformaat, als lezer → regelset → toepasser.
  */
+import { TIMER_SOORT_VAN_TAG } from "./bpmnTimer.js";
 import { parseXml, lokaal, kinderen, kind, afstammelingen, attr, tekstVan, getal, idUitHref } from "./xmlBoom.js";
 
 export const BPMN_NAMESPACE = "http://www.omg.org/spec/BPMN/20100524/MODEL";
@@ -172,6 +173,12 @@ export function leesBpmn(tekst, opties = {}) {
           const def = kinderen(el).find((k) => /EventDefinition$/.test(lokaal(k)));
           knoop.eventDefinitie = def ? lokaal(def).replace(/EventDefinition$/, "").toLowerCase() : "";
           if (def && attr(def, "messageRef")) knoop.bericht = berichtNaam.get(attr(def, "messageRef")) || attr(def, "messageRef");
+          // Timer (20-12): de duur, het tijdstip of de herhaling onder de definitie.
+          const tijd = def && kinderen(def).find((k) => lokaal(k) in TIMER_SOORT_VAN_TAG);
+          if (tijd) {
+            knoop.timerSoort = TIMER_SOORT_VAN_TAG[lokaal(tijd)];
+            knoop.timer = tekstVan(tijd).trim();
+          }
           if (aard === "boundaryEvent") {
             knoop.randVan = attr(el, "attachedToRef");
             knoop.onderbrekend = attr(el, "cancelActivity") !== "false";
