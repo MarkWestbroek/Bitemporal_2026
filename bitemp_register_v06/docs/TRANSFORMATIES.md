@@ -2118,7 +2118,7 @@ BPMN-model.
 
 Nog niet in de schrijver: notities en de inhoud van subprocessen
 (melding `BPMN-SCHRIJVER`). Een boundary event gaat sinds 20-12 wel mee, ook in de uitvoer voor een
-engine: `boundaryEvent` met `attachedToRef` op zijn gastheer.
+engine: `boundaryEvent` met `attachedToRef` op zijn gastheer. Pools, lanes en message flows zijn notatie (info).
 
 **Timer (20-12, akkoord Mark).** Een event met soort timer draagt in het model `data.timer` (de
 waarde) en `data.timerSoort` (leeg = duur, `tijdstip`, `herhaling`); dat kan op het start-, het
@@ -2139,7 +2139,7 @@ Nagegaan op een kale Operaton 2.1.0 (20-12): duur op een tussen-event, duur, exp
 op een onderbrekend boundary-event, een herhaling op een niet-onderbrekend boundary-event en op een
 start-event lopen af zoals bedoeld. Een lege timer weigert de engine bij het uitrollen
 ("Timer needs configuration"), een foute waarde pas bij het starten van het proces.
-De simulatie in de Studio speelt een timer niet na: het token blijft erop staan. Pools, lanes en message flows zijn notatie (info).
+De simulatie in de Studio speelt een timer niet na: het token blijft erop staan.
 
 **Data-objecten (16-11, ontwerp Simulatie §11.8).** De schrijver schrijft data in de
 vorm die bpmn.io ook schrijft:
