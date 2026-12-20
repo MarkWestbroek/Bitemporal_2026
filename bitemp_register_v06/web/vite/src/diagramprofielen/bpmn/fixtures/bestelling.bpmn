@@ -3,6 +3,7 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   id="Definitions_bestelling" name="Bestelling" targetNamespace="http://omnium.example/bpmn">
   <bpmn:collaboration id="Collab_1">
     <bpmn:participant id="Pool_klant" name="Klant" processRef="Proces_klant" />
@@ -48,7 +49,9 @@
       <bpmn:sequenceFlow id="SF_s2" sourceRef="Taak_inpakken" targetRef="Eind_sub" />
     </bpmn:subProcess>
     <bpmn:boundaryEvent id="Boundary_timer" name="Na 2 dagen" attachedToRef="Sub_verzenden" cancelActivity="false">
-      <bpmn:timerEventDefinition id="TED_1" />
+      <bpmn:timerEventDefinition id="TED_1">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
     </bpmn:boundaryEvent>
     <bpmn:endEvent id="Eind_afgewezen" name="Afgewezen" />
     <bpmn:endEvent id="Eind_verzonden" name="Verzonden" />

@@ -82,7 +82,7 @@ test("de vorm van het bestand: collaboration, een proces per pool, lanes, bounda
   // Het boundary event hoort in de lane van zijn gastheer.
   const magazijn = xml.slice(xml.indexOf('<bpmn:lane id="Lane_magazijn" name="Magazijn">'), xml.indexOf("</bpmn:laneSet>"));
   assert.deepEqual([...magazijn.matchAll(/<bpmn:flowNodeRef>([^<]+)</g)].map((m) => m[1]).sort(), ["Boundary_timer", "Eind_verzonden", "Sub_verzenden"]);
-  assert.match(xml, /<bpmn:boundaryEvent id="Boundary_timer" name="Na 2 dagen" attachedToRef="Sub_verzenden" cancelActivity="false">\s*<bpmn:timerEventDefinition /);
+  assert.match(xml, /<bpmn:boundaryEvent id="Boundary_timer" name="Na 2 dagen" attachedToRef="Sub_verzenden" cancelActivity="false">\s*<bpmn:timerEventDefinition id="[^"]+"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D<\/bpmn:timeDuration><\/bpmn:timerEventDefinition>/);
   // De inhoud staat in het subproces, en op een eigen vlak.
   const sub = xml.slice(xml.indexOf('<bpmn:subProcess id="Sub_verzenden"'), xml.indexOf("</bpmn:subProcess>"));
   assert.match(sub, /<bpmn:task id="Taak_inpakken" name="Inpakken">/);
@@ -102,7 +102,7 @@ test("zonder pools: lanes, een notitie en een boundary event in één proces; ee
       l: { id: "l", naam: "Balie", elementType: "lane", data: {} },
       s: { id: "s", naam: "Start", elementType: "start-event", data: {} },
       t: { id: "t", naam: "Behandelen", elementType: "taak", data: { taakSoort: "user" } },
-      b: { id: "b", naam: "Te laat", elementType: "boundary-event", data: { soort: "timer", onderbrekend: true, randVan: "t" } },
+      b: { id: "b", naam: "Te laat", elementType: "boundary-event", data: { soort: "timer", timerSoort: "tijdstip", timer: "${uiterlijk}", onderbrekend: true, randVan: "t" } },
       los: { id: "los", naam: "Zwerver", elementType: "boundary-event", data: { soort: "timer", randVan: "weg" } },
       e: { id: "e", naam: "Klaar", elementType: "eind-event", data: {} },
       n: { id: "n", naam: "", elementType: "notitie", data: { tekst: "Let op <dit>" } },
@@ -131,6 +131,9 @@ test("zonder pools: lanes, een notitie en een boundary event in één proces; ee
   assert.match(xml, /<bpmn:laneSet id="LaneSet_balie">\s*<bpmn:lane id="balie-2" name="Balie">\s*<bpmn:flowNodeRef>start<\/bpmn:flowNodeRef>\s*<bpmn:flowNodeRef>behandelen<\/bpmn:flowNodeRef>\s*<bpmn:flowNodeRef>te-laat<\/bpmn:flowNodeRef>/);
   assert.match(xml, /<bpmn:boundaryEvent id="te-laat" name="Te laat" attachedToRef="behandelen">\s*<bpmn:outgoing>flow-2<\/bpmn:outgoing>/);
   assert.doesNotMatch(xml, /cancelActivity/, "onderbrekend is de standaard");
+  // De timer draagt zijn tijdstip, hier een expressie (20-12); xsi is daarvoor gedeclareerd.
+  assert.match(xml, /<bpmn:timerEventDefinition id="te-laat-definitie"><bpmn:timeDate xsi:type="bpmn:tFormalExpression">\$\{uiterlijk\}<\/bpmn:timeDate><\/bpmn:timerEventDefinition>/);
+  assert.match(xml, /xmlns:xsi=/);
   assert.match(xml, /<bpmn:text>Let op &lt;dit&gt;<\/bpmn:text>/);
   // Gastheer op 140,60 plus 70,62; het BPMNDI-vak (36) ligt met zijn midden op de figuur (26): 5 terug.
   assert.match(xml, /<bpmndi:BPMNShape id="te-laat_di" bpmnElement="te-laat"><dc:Bounds x="205" y="117" width="36" height="36" \/>/);

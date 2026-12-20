@@ -52,6 +52,7 @@ test("lezer: pools, lanes, flow nodes, event-definities, boundary, default flow,
   assert.equal(k.Taak_bestellen.groep, "Pool_klant");
   assert.equal(k.Boundary_timer.randVan, "Sub_verzenden");
   assert.equal(k.Boundary_timer.onderbrekend, false);
+  assert.deepEqual([k.Boundary_timer.timerSoort, k.Boundary_timer.timer], ["", "P2D"]);
   assert.equal(k.Taak_inpakken.subproces, "Sub_verzenden");
   assert.equal(k.Ann_1.tekst, "Betaling via iDEAL");
   const v = Object.fromEntries(g.verbindingen.map((x) => [x.id, x]));
@@ -75,6 +76,8 @@ test("import: model met pools/lanes als containers, soorten, boundary op de rand
   const boundary = perNaam("Na 2 dagen");
   assert.equal(boundary.elementType, "boundary-event");
   assert.equal(boundary.data.soort, "timer");
+  assert.equal(boundary.data.timer, "P2D");
+  assert.ok(!boundary.data.timerSoort, "een duur is de standaardsoort");
   assert.equal(boundary.data.onderbrekend, false);
   assert.equal(boundary.data.randVan, perNaam("Verzenden").id);
   // Lidmaatschap: pool ∋ lane, lane ∋ taak.

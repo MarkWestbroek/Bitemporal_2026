@@ -1104,7 +1104,8 @@ profielen.
 | Aansluiting + registratie (stores geïnjecteerd) | `diagramprofielen/bpmn/bpmnXmlImport.js`, `diagramprofielen/dmn-drd/dmnXmlImport.js`; wiring `studio/activities/bpmnDmnTransformaties.js` |
 | Tests met fixtures (`bestelling.bpmn`, `kredietbeoordeling.dmn`) | `bpmnXmlImport.test.js`, `dmnXmlImport.test.js` |
 
-Regelset-bijzonderheden: de event-*soort* (bericht/timer/fout/signaal) is een
+Regelset-bijzonderheden: een timer neemt zijn duur, tijdstip of herhaling mee (`timerSoort`, `timer`;
+regelset versie 5, 20-12). De event-*soort* (bericht/timer/fout/signaal) is een
 vaste vertaling van `eventDefinitie` — één regel per (event, definitie)-paar,
 gegenereerd uit twee tabelletjes maar nog steeds data. Event-based en complex
 gateways hebben geen eigen type en worden exclusief/inclusief, gemeld. Een
@@ -2115,8 +2116,30 @@ Wat de schrijver en de regelset daarvoor doen:
 (niet JCS, afspraak FUNDAMENT). bronmodelHash = sha256 over JCS van het
 BPMN-model.
 
-Nog niet in de schrijver: notities, boundary events en de inhoud van subprocessen
-(melding `BPMN-SCHRIJVER`). Pools, lanes en message flows zijn notatie (info).
+Nog niet in de schrijver: notities en de inhoud van subprocessen
+(melding `BPMN-SCHRIJVER`). Een boundary event gaat sinds 20-12 wel mee, ook in de uitvoer voor een
+engine: `boundaryEvent` met `attachedToRef` op zijn gastheer.
+
+**Timer (20-12, akkoord Mark).** Een event met soort timer draagt in het model `data.timer` (de
+waarde) en `data.timerSoort` (leeg = duur, `tijdstip`, `herhaling`); dat kan op het start-, het
+tussen- en het boundary-event. De schrijver zet de waarde als kind onder de definitie, de lezer
+haalt haar er weer uit (`transformatie/bpmnTimer.js` is de ene plek voor de drie soorten):
+
+| `timerSoort` | BPMN | voorbeeld |
+|---|---|---|
+| leeg (duur) | `timeDuration` | `P6W`, `PT5M`, `P1DT12H` |
+| `tijdstip` | `timeDate` | `2027-01-31T12:00:00Z` |
+| `herhaling` | `timeCycle` | `R3/PT10M`, `R/P1D` |
+
+De waarde is ISO 8601, of een expressie die de engine uitrekent als de timer start, bijvoorbeeld
+een termijn uit een procesvariabele: `${termijn}`. Een expressie toetst de schrijver niet. Een
+waarde die niet bij de soort past, en een timer zonder waarde, geven een melding
+(`BPMN-SCHRIJVER`); de timer zonder waarde blijft een lege definitie, zoals voorheen.
+Nagegaan op een kale Operaton 2.1.0 (20-12): duur op een tussen-event, duur, expressie en tijdstip
+op een onderbrekend boundary-event, een herhaling op een niet-onderbrekend boundary-event en op een
+start-event lopen af zoals bedoeld. Een lege timer weigert de engine bij het uitrollen
+("Timer needs configuration"), een foute waarde pas bij het starten van het proces.
+De simulatie in de Studio speelt een timer niet na: het token blijft erop staan. Pools, lanes en message flows zijn notatie (info).
 
 **Data-objecten (16-11, ontwerp Simulatie §11.8).** De schrijver schrijft data in de
 vorm die bpmn.io ook schrijft:
@@ -2306,8 +2329,9 @@ zaak, voor wat het oppakken niet afving.
   `null`; schrijf in het model `"nr " + string(aantal)`. En tekst plakken in een conditie (JUEL) kan de engine
   niet met `+`; daar keurt het gereedschap nog niets voor af. De vertaler van toestandsdiagrammen naar JS
   (live motor van digitale chips) weigert `+` nog; in de gewone simulatie telt `n = n + 1`.
-  **Nog niet:** een timer heeft in het BPMN-profiel geen duur of tijdstip; de export schrijft een lege timer.
-  De plancontrole meldt dat ("Let op"), net als een gebruikerstaak zonder formulier.
+  Een timer draagt sinds 20-12 een duur, tijdstip of herhaling (§11.11, *Timer*). De plancontrole meldt
+  ("Let op") een timer zonder waarde en een waarde die niet bij de soort past, net als een gebruikerstaak
+  zonder formulier.
 - **Bewaartermijn van de geschiedenis (18-12, besluit Mark: "zonder standaard";
   `transformatie/bewaartermijn.js`).** Hoe lang de engine de geschiedenis van een afgerond proces of een
   genomen beslissing bewaart, staat in het e-dienstmodel:

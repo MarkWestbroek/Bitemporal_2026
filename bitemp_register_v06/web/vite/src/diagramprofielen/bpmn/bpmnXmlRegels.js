@@ -31,17 +31,20 @@ const EVENTS = [
   ["intermediateThrowEvent", "tussen-event"],
 ];
 
+// Timer (20-12): soort (duur/tijdstip/herhaling) en waarde, zoals de lezer ze levert.
+const TIMER_DATA = { timerSoort: "{timerSoort}", timer: "{timer}" };
+
 const eventRegels = [];
 for (const [aard, type] of EVENTS) {
   for (const [definitie, soort] of SOORTEN) {
-    const data = { soort, bpmnId: "{id}", ...(aard === "intermediateThrowEvent" ? { richting: "werpt" } : {}), ...(definitie === "message" ? { bericht: "{bericht}" } : {}) };
+    const data = { soort, bpmnId: "{id}", ...(aard === "intermediateThrowEvent" ? { richting: "werpt" } : {}), ...(definitie === "message" ? { bericht: "{bericht}" } : {}), ...(definitie === "timer" ? TIMER_DATA : {}) };
     eventRegels.push({ naam: `${aard} (${definitie})`, bij: "knoop", als: { aard, eventDefinitie: definitie }, maak: { type, data } });
   }
   eventRegels.push({ naam: `${aard}`, bij: "knoop", als: { aard }, maak: { type, data: { soort: "", bpmnId: "{id}", ...(aard === "intermediateThrowEvent" ? { richting: "werpt" } : {}) } } });
 }
 const boundaryRegels = [];
 for (const [definitie, soort] of SOORTEN) {
-  boundaryRegels.push({ naam: `boundaryEvent (${definitie})`, bij: "knoop", als: { aard: "boundaryEvent", eventDefinitie: definitie }, maak: { type: "boundary-event", data: { soort, onderbrekend: "{onderbrekend}", bpmnId: "{id}", ...(definitie === "message" ? { bericht: "{bericht}" } : {}) } } });
+  boundaryRegels.push({ naam: `boundaryEvent (${definitie})`, bij: "knoop", als: { aard: "boundaryEvent", eventDefinitie: definitie }, maak: { type: "boundary-event", data: { soort, onderbrekend: "{onderbrekend}", bpmnId: "{id}", ...(definitie === "timer" ? TIMER_DATA : {}), ...(definitie === "message" ? { bericht: "{bericht}" } : {}) } } });
 }
 boundaryRegels.push({ naam: "boundaryEvent", bij: "knoop", als: { aard: "boundaryEvent" }, maak: { type: "boundary-event", data: { soort: "", onderbrekend: "{onderbrekend}", bpmnId: "{id}" } } });
 
@@ -77,7 +80,7 @@ const SUBPROCESSEN = ["subProcess", "adHocSubProcess", "transaction"];
 
 export const BPMN_XML_NAAR_BPMN = {
   id: "bpmn-xml-naar-bpmn-motor",
-  versie: 4,
+  versie: 5,
   titel: "BPMN 2.0 XML → BPMN-profiel",
   bron: "bpmn-xml",
   doel: "bpmn-motor",

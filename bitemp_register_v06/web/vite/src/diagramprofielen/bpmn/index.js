@@ -61,6 +61,7 @@ import { registreerDiagramType, getDiagramType } from "../../diagramcore/types/t
 import { registreerGedragTypeIconen } from "../gedragTypeIconen.jsx";
 import "./vormen.js"; // de ShapeTypes (één tekenaar, stap 4): canvas, documenten en render-svc
 import { sequenceFlowPresentatie, sequenceFlowLabels } from "./sequenceFlow.js";
+import { TIMER_SOORT_OPTIES } from "../../transformatie/bpmnTimer.js";
 
 export const BPMN_ID = "bpmn-motor";
 
@@ -125,6 +126,12 @@ const SIGNAAL_VELD = { key: "signaal", label: "signaalnaam", datatype: "string",
 // deze zaak (Mark 16-11; simulatie.js, filterPast).
 const SIGNAAL_FILTER_VELD = { key: "filter", label: "filter op de lading (CEL)", datatype: "string", placeholder: "bv. zaaktype == 'GPK' (de lading is de zaak); op een boundary event: url == ontvanger.zaakUrl", zichtbaarAls: { key: "soort", waarde: "signaal" } };
 
+// Timer (20-12, akkoord Mark): een timer draagt een duur, een tijdstip of een herhaling, op het
+// start-, tussen- en boundary-event. De waarde is ISO 8601 of een expressie (${termijn}) die de
+// engine uitrekent; de export schrijft timeDuration, timeDate of timeCycle (transformatie/bpmnTimer.js).
+const TIMER_SOORT_VELD = { key: "timerSoort", label: "timer: soort", datatype: "keuze", opties: TIMER_SOORT_OPTIES, zichtbaarAls: { key: "soort", waarde: "timer" } };
+const TIMER_VELD = { key: "timer", label: "timer: duur of tijdstip", datatype: "string", placeholder: "bv. PT5M, P6W, 2027-01-31T12:00:00Z, R3/PT10M of ${termijn}", zichtbaarAls: { key: "soort", waarde: "timer" } };
+
 // Sequence flow: wat kan hem verlaten/bereiken. Start alleen bron, eind
 // alleen doel; een boundary event alleen bron (het uitzonderingspad).
 const ACTIVITEITEN = ["taak", "subproces"];
@@ -154,6 +161,8 @@ const elementTypes = [
       BERICHT_VELD,
       SIGNAAL_VELD,
       SIGNAAL_FILTER_VELD,
+      TIMER_SOORT_VELD,
+      TIMER_VELD,
       // Eén instantie per zaak (13-11): start niet als er voor deze zaak al een instantie van dit
       // proces loopt. Hoort bij een start op een omroep; een dubbele start is dan een fout.
       { key: "eenPerZaak", label: "één lopende instantie per zaak", datatype: "boolean", zichtbaarAls: { key: "soort", waarde: "signaal" } },
@@ -238,7 +247,7 @@ const elementTypes = [
     resizebaar: false,
     // Rand-element (§3.1): woont op de rand van een activiteit.
     randElement: { ouderTypes: ACTIVITEITEN },
-    properties: [SOORT_VELD, BERICHT_VELD, SIGNAAL_VELD, SIGNAAL_FILTER_VELD, { key: "onderbrekend", label: "onderbrekend", datatype: "boolean" }],
+    properties: [SOORT_VELD, BERICHT_VELD, SIGNAAL_VELD, SIGNAAL_FILTER_VELD, TIMER_SOORT_VELD, TIMER_VELD, { key: "onderbrekend", label: "onderbrekend", datatype: "boolean" }],
   },
   {
     id: "tussen-event",
@@ -257,6 +266,8 @@ const elementTypes = [
       BERICHT_VELD,
       SIGNAAL_VELD,
       SIGNAAL_FILTER_VELD,
+      TIMER_SOORT_VELD,
+      TIMER_VELD,
     ],
   },
   {
@@ -512,8 +523,9 @@ export const bpmnMotorDiagramType = {
   // signaalnaam, filter en eenPerZaak op events, kandidaatgroep op gebruikerstaken — alleen
   // velden erbij, dus minor. 1.2.0 (15-11): type, rol en toestand op data-object/-store,
   // richting "lezen en schrijven" op de data-associatie. 1.3.0 (18-12): actie "registergegevens
-  // ophalen" en `register` op een taak.
-  versie: "1.3.0",
+  // ophalen" en `register` op een taak. 1.4.0 (20-12): een timer draagt een duur, tijdstip of
+  // herhaling (`timerSoort`, `timer`) op start-, tussen- en boundary-event.
+  versie: "1.4.0",
   // Beschrijving: wat de EA-import vóór 2026-10-12 als "notes" bewaarde → M3 data.beschrijving.
   oudeBeschrijvingSleutels: ["notes"],
   style: "uml-klassiek",
@@ -533,7 +545,7 @@ export const bpmnMotorDiagramType = {
       "Een opgave of oordeel leest de beslistaak uit het dossier. Een procesvariabele met dezelfde naam heeft daar geen effect. Een oordeel legt een gebruikerstaak vóór de beslissing vast, met een formulier (eigenschap formulier) waar dat veld op staat.",
       "Vaste procesvariabelen zet je op een taak met `zetVariabelen`, in de vorm naam=waarde met komma's ertussen; geen JSON en geen dubbele punt. Een waarde is tekst. Ja/nee en getallen schrijf je als expressie: `spoed=${false}, termijn=${60}, kanaal=post`. Zonder ${…} wordt false de tekst \"false\", en die herkent een beslistabel of conditie niet.",
       "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is. Rekenen met getallen kan (a - b, a * b, a / b); rekenen met datums niet: doe dat in een beslistabel en gebruik hier de uitkomst.",
-      "Een gebruikerstaak (taakSoort user) noemt in `formulier` het formulier waarmee de behandelaar haar doet. Een timer kan in dit model nog geen duur of tijdstip dragen: de export schrijft een lege timer. Gebruik hem alleen als schets en zeg dat erbij.",
+      "Een gebruikerstaak (taakSoort user) noemt in `formulier` het formulier waarmee de behandelaar haar doet. Een timer (soort timer op een start-, tussen- of boundary-event) draagt in `timer` zijn waarde en in `timerSoort` wat die waarde is: leeg = een duur ('P6W', 'PT5M'), 'tijdstip' = een moment ('2027-01-31T12:00:00Z'), 'herhaling' = telkens opnieuw ('R3/PT10M'). Schrijf ISO 8601, of een expressie als de termijn uit een procesvariabele komt: ${termijn}. Een timer zonder waarde is alleen een schets; een engine weigert hem.",
     ],
   },
   // Weergave (M3 LayoutStijl, 18-10): de auto-layout leest de aard van de typen

@@ -6012,6 +6012,8 @@
       "bericht",
       "signaal",
       "filter",
+      "timerSoort",
+      "timer",
       "eenPerZaak"
      ],
      "waarden": {
@@ -6057,6 +6059,19 @@
         {
          "waarde": "terminate",
          "label": "terminate ●"
+        }
+       ]
+      },
+      "timerSoort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip (wacht tot dan)"
+        },
+        {
+         "waarde": "herhaling",
+         "label": "herhaling (telkens opnieuw)"
         }
        ]
       },
@@ -6191,6 +6206,8 @@
       "bericht",
       "signaal",
       "filter",
+      "timerSoort",
+      "timer",
       "onderbrekend"
      ],
      "waarden": {
@@ -6239,6 +6256,19 @@
         }
        ]
       },
+      "timerSoort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip (wacht tot dan)"
+        },
+        {
+         "waarde": "herhaling",
+         "label": "herhaling (telkens opnieuw)"
+        }
+       ]
+      },
       "onderbrekend": {
        "soort": "boolean"
       }
@@ -6254,7 +6284,9 @@
       "richting",
       "bericht",
       "signaal",
-      "filter"
+      "filter",
+      "timerSoort",
+      "timer"
      ],
      "waarden": {
       "soort": {
@@ -6308,6 +6340,19 @@
         {
          "waarde": "werpt",
          "label": "werpt (throw)"
+        }
+       ]
+      },
+      "timerSoort": {
+       "soort": "keuze",
+       "opties": [
+        {
+         "waarde": "tijdstip",
+         "label": "tijdstip (wacht tot dan)"
+        },
+        {
+         "waarde": "herhaling",
+         "label": "herhaling (telkens opnieuw)"
         }
        ]
       }
@@ -6689,7 +6734,7 @@
     "Een opgave of oordeel leest de beslistaak uit het dossier. Een procesvariabele met dezelfde naam heeft daar geen effect. Een oordeel legt een gebruikerstaak vóór de beslissing vast, met een formulier (eigenschap formulier) waar dat veld op staat.",
     "Vaste procesvariabelen zet je op een taak met `zetVariabelen`, in de vorm naam=waarde met komma's ertussen; geen JSON en geen dubbele punt. Een waarde is tekst. Ja/nee en getallen schrijf je als expressie: `spoed=${false}, termijn=${60}, kanaal=post`. Zonder ${…} wordt false de tekst \"false\", en die herkent een beslistabel of conditie niet.",
     "Een conditie staat op de sequence flow (eigenschap conditie), in CEL, zonder ${…}. Geef bij een exclusive gateway één uitgaande flow `standaard: true`; die geldt als geen conditie waar is. Rekenen met getallen kan (a - b, a * b, a / b); rekenen met datums niet: doe dat in een beslistabel en gebruik hier de uitkomst.",
-    "Een gebruikerstaak (taakSoort user) noemt in `formulier` het formulier waarmee de behandelaar haar doet. Een timer kan in dit model nog geen duur of tijdstip dragen: de export schrijft een lege timer. Gebruik hem alleen als schets en zeg dat erbij."
+    "Een gebruikerstaak (taakSoort user) noemt in `formulier` het formulier waarmee de behandelaar haar doet. Een timer (soort timer op een start-, tussen- of boundary-event) draagt in `timer` zijn waarde en in `timerSoort` wat die waarde is: leeg = een duur ('P6W', 'PT5M'), 'tijdstip' = een moment ('2027-01-31T12:00:00Z'), 'herhaling' = telkens opnieuw ('R3/PT10M'). Schrijf ISO 8601, of een expressie als de termijn uit een procesvariabele komt: ${termijn}. Een timer zonder waarde is alleen een schets; een engine weigert hem."
    ],
    "layoutStijlen": [
     {

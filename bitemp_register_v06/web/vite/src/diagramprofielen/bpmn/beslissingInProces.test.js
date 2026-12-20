@@ -153,8 +153,13 @@ test("plan: een gebruikerstaak zonder formulier en een timer geven een melding, 
   assert.deepEqual(los({ ...gebruiker, data: { taakSoort: "user", formulier: "aanvraag-beoordelen" } }).letOp, []);
   assert.deepEqual(los({ ...gebruiker, data: { taakSoort: "service" } }).letOp, []);
   const timer = { id: "w", elementType: "tussen-event", naam: "Wacht zes weken", data: { soort: "timer" } };
-  assert.match(los(timer).letOp[0], /^Wacht zes weken: een timer heeft in dit model nog geen duur/);
+  assert.match(los(timer).letOp[0], /^Wacht zes weken: een timer zonder duur of tijdstip/);
   assert.deepEqual(los({ ...timer, data: { soort: "bericht", bericht: "x" } }).letOp, []);
+  // Met een waarde is de melding weg; een waarde die niet bij de soort past geeft een eigen melding (20-12).
+  assert.deepEqual(los({ ...timer, data: { soort: "timer", timer: "P6W" } }).letOp, []);
+  assert.deepEqual(los({ ...timer, data: { soort: "timer", timer: "${termijn}" } }).letOp, []);
+  assert.match(los({ ...timer, data: { soort: "timer", timer: "zes weken" } }).letOp[0], /^Wacht zes weken: de timer klopt niet: "zes weken" is geen duur/);
+  assert.match(los({ ...timer, data: { soort: "timer", timerSoort: "tijdstip", timer: "P6W" } }).letOp[0], /is geen tijdstip/);
   // Wat er al stond en niet verandert, wordt niet gemeld.
   assert.deepEqual(controleerProces({ oud: { u: gebruiker }, elementen: { u: gebruiker }, diagrammen: [], beslissingen: [] }).letOp, []);
 });

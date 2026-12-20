@@ -65,6 +65,7 @@
 
 import { kebab } from "./sleutel.js";
 import { celNaarJuel, isJuel } from "./celOmzetting.js";
+import { TIMER_TAG, timerFout } from "./bpmnTimer.js";
 
 const TAAK_TAG = {
   "": "task",
@@ -347,7 +348,9 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
         notities.set(el.id, { el, vorm: { x: n.position.x, y: n.position.y, width: maat.width, height: maat.height }, scope, vlak });
         continue;
       }
-      const rand = volledig && el.elementType === "boundary-event";
+      // Een boundary event gaat ook mee in de uitvoer voor een engine (20-12): een timer op de rand
+      // van een taak is de gewone vorm van een termijn.
+      const rand = el.elementType === "boundary-event";
       const tag = rand ? "boundaryEvent" : tagVan(el);
       if (!tag) {
         if (el.id === procesPool) info(`Pool "${el.naam || el.id}" is het proces; de pool zelf is notatie`, el.id);
@@ -528,6 +531,8 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
       .get(sleutel);
   sc("");
 
+  /** Een timer met een waarde gebruikt xsi:type, net als een conditie. */
+  let timerMetWaarde = false;
   const naamVan = (el) => (el.naam ? el.naam : undefined);
   for (const { el, tag, scope } of opDiagram.values()) {
     const id = ids.get(el.id);
@@ -586,7 +591,17 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
         if (bericht) for (const [k, v] of Object.entries(metNs(regel.definitie))) d[k] = String(v).split("{bericht}").join(naamExpr);
         else meld(`Werpend bericht-event "${el.naam || el.id}" heeft geen berichtnaam`, el.id);
       }
-      kinderen.push(`<bpmn:${definitie}${attrs(d)} />`);
+      // Timer (20-12): de duur, het tijdstip of de herhaling als kind van de definitie. Zonder
+      // waarde blijft de definitie leeg en volgt een melding; een engine weigert een lege timer.
+      const timerTag = el.data?.soort === "timer" ? TIMER_TAG[el.data?.timerSoort || ""] : "";
+      const timerWaarde = String(el.data?.timer ?? "").trim();
+      if (el.data?.soort === "timer") {
+        const fout = timerFout(el.data?.timerSoort, timerWaarde);
+        if (fout) meld(`Timer "${el.naam || el.id}": ${fout}`, el.id);
+      }
+      if (timerTag && timerWaarde) timerMetWaarde = true;
+      if (timerTag && timerWaarde) kinderen.push(`<bpmn:${definitie}${attrs(d)}><bpmn:${timerTag} xsi:type="bpmn:tFormalExpression">${esc(timerWaarde)}</bpmn:${timerTag}></bpmn:${definitie}>`);
+      else kinderen.push(`<bpmn:${definitie}${attrs(d)} />`);
     }
     if (meervoudig) {
       const lus = { isSequential: meervoudig === "sequentieel" ? "true" : undefined };
@@ -674,7 +689,7 @@ export function schrijfBpmn({ model, diagramId, proces, targetNamespace = "http:
     }
   }
 
-  let xsi = false;
+  let xsi = timerMetWaarde;
   for (const e of seq) {
     const r = sc(opDiagram.get(e.source).scope).flows;
     const a = { id: ids.get(e.id), name: e.naam || undefined, sourceRef: ids.get(e.source), targetRef: ids.get(e.target) };

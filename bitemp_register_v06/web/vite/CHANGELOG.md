@@ -8,6 +8,19 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+- **BPMN: een timer draagt een duur, een tijdstip of een herhaling** (20-12, akkoord Mark). Op het
+  start-, tussen- en boundary-event verschijnen bij soort timer twee eigenschappen: wat de waarde is
+  (duur, tijdstip of herhaling) en de waarde zelf, in ISO 8601 (`P6W`, `2027-01-31T12:00:00Z`,
+  `R3/PT10M`) of als expressie (`${termijn}`). De BPMN-uitvoer schrijft `timeDuration`, `timeDate`
+  of `timeCycle`; de import leest ze terug. Een timer zonder waarde of met een waarde die niet bij
+  de soort past geeft een melding, in de export en in het voorstel van de assistent en de MCP.
+  Profiel BPMN 1.4.0, regelset van de import versie 5.
+
+### Gewijzigd
+- **BPMN-uitvoer voor een engine: een boundary event gaat mee** (`boundaryEvent` op zijn gastheer).
+  Voorheen alleen in de losse export; de uitvoer voor een engine sloeg hem met een melding over.
+
 ## [studio/v0.69.0] — 2026-12-19
 
 Samen met api 0.46.0 en render 0.6.17 (het plusteken en het rekenen zitten ook in de backend). Geen

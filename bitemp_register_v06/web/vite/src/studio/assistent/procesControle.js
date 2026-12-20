@@ -11,6 +11,7 @@ import { herkomstFouten } from "../../diagramprofielen/bpmn/herkomstInProces.js"
 import { herkomstMeldingen, invoergegevensVan } from "../../diagramprofielen/dmn-drd/herkomst.js";
 import { conditieFouten, uitkomstkolommen, zoekBeslissing } from "../../diagramprofielen/bpmn/beslissingInProces.js";
 import { celNaarJuel, isJuel } from "../../transformatie/celOmzetting.js";
+import { timerFout } from "../../transformatie/bpmnTimer.js";
 
 /**
  * @param {Object} p
@@ -86,7 +87,12 @@ export function controleerProces({ oud, elementen, diagrammen, beslissingen, dmn
       letOp.push(`${wie}: een gebruikerstaak zonder formulier. De behandelaar krijgt dan niets om in te vullen; noem het formulier in de eigenschap formulier.`);
     }
     if (e.data?.soort === "timer") {
-      letOp.push(`${wie}: een timer heeft in dit model nog geen duur of tijdstip. De export schrijft een lege timer en een engine weigert die; het wachten is dus alleen een schets.`);
+      // Zonder waarde is de timer een schets; met een waarde die niet bij de soort past weigert de engine hem ook.
+      if (!String(e.data?.timer ?? "").trim()) letOp.push(`${wie}: een timer zonder duur of tijdstip. De export schrijft een lege timer en een engine weigert die; vul de eigenschap timer in (bv. P6W), anders is het wachten alleen een schets.`);
+      else {
+        const fout = timerFout(e.data?.timerSoort, e.data?.timer);
+        if (fout) letOp.push(`${wie}: de timer klopt niet: ${fout}.`);
+      }
     }
   }
 
