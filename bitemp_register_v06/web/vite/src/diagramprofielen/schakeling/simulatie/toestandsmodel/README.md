@@ -41,7 +41,7 @@ try {
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
 | `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
-| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /`, `exp`, `tanh`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
+| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
 | `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
 | `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
 | `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
@@ -582,3 +582,22 @@ nog een factor vier ruimte.
 - Een kruispunt van een grote schakelmatrix omzetten zonder tik (het stelsel bijwerken in plaats van
   opnieuw oplossen).
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
+
+## Buizen: het Koren-model van een triode
+
+Sinds 22-12 rekent de kern het Koren-model van een triode (ECC83), geschreven als één stroombron
+`B … I=2*pow(max(V(A,K)/kP*ln(1+exp(kP*(1/mu+V(G,K)/sqrt(kVB+V(A,K)*V(A,K))))),0),x)/kG1`.
+Daarvoor kwamen `ln`, `sqrt`, `pow` met een vaste exponent en de quotiëntregel in `uitdrukking.js`.
+
+- `ln(1+exp(x))` wordt bij het lezen één knoop (`splus`), met `sigm` als afgeleide. De schrijver
+  rekent die uit zonder overloop (boven x = 30 geldt x). Dat is nodig omdat `exp` in de kern boven
+  40 een rechte is (`lexp`), en `ln` daarvan het verkeerde antwoord geeft.
+- De triode krijgt geen stapbegrenzing (pnjlim herkent alleen `exp(V/c)`); de kromme groeit als een
+  macht, en gewone Newton komt er in 3 tot 8 rondes uit. De roosterdiode houdt pnjlim.
+- Gemeten tegen ngspice (triodetrap, B+ 250 V, 1 kHz): de zwaai op anode en uitgang scheelt
+  hooguit 0,13 % bij 0,1 en 0,5 V top en 0,09 % bij 2 V top (48 kHz). Voeding inschakelen in 1 µs
+  en oversturen tot 100 V top blijven eindig; boven 20 V top vallen enkele monsters terug op
+  deelstappen. Een blokgolf van 100 V top-top met een flank van 1 µs laat 25 monsters zonder
+  oplossing: buiten het gebied waar dit model iets zegt.
+- Toelichting voor wie buizen kent, met de verschillen ten opzichte van SPICE:
+  `docs/plans/2026-12-22 Buizen in de live kern — verschillen met SPICE (notitie).md`.

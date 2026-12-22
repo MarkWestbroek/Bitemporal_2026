@@ -31,7 +31,8 @@ const lit = (x) => {
 /** Zoveel tekens aan uitgangen gaan er hooguit in één functie (ruim onder de 60 KB bytecode van V8). */
 const UIT_STUK = 12000;
 const OP = { "+": "+", "-": "-", "*": "*", "/": "/" };
-const FN = { exp: "lexp", tanh: "Math.tanh" };
+const KEUZE = new Set(["min", "max", "kies"]);
+const FN = { exp: "lexp", tanh: "Math.tanh", ln: "Math.log", sqrt: "Math.sqrt", splus: "splus", sigm: "sigm" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
@@ -154,6 +155,8 @@ export function schrijfKern(model, opties = {}) {
     for (const st of stromen) zoek(st.f);
   }
   const fn = (n, a) => {
+    // pow heeft zijn exponent als getal in b (zie uitdrukking.js); een macht 0 of 1 komt bij het afleiden voor.
+    if (n.t === "pow") return n.b.v === 1 ? a : n.b.v === 0 ? "1" : `Math.pow(${a}, ${lit(n.b.v)})`;
     if (n.t !== "tanh" || !drempels.has(JSON.stringify(n.a))) return `${FN[n.t]}(${a})`;
     if (!gaNr.has(a)) gaNr.set(a, gaNr.size);
     return `Math.tanh(ga[${gaNr.get(a)}] = ${a})`;
@@ -168,6 +171,7 @@ export function schrijfKern(model, opties = {}) {
     if (n.t === "w") return `w0_${n.q}`;
     if (n.t === "neg") return `(-${kaal(n.a)})`;
     if (OP[n.t]) return `(${kaal(n.a)} ${OP[n.t]} ${kaal(n.b)})`;
+    if (!FN[n.t] && n.t !== "pow" && !KEUZE.has(n.t)) throw new Error(`onbekende knoop ${n.t}`);
     if (n.t === "min" || n.t === "max" || n.t === "kies") return keuze(n, kaal);
     return fn(n, kaal(n.a));
   };
@@ -647,6 +651,9 @@ export function schrijfKern(model, opties = {}) {
     ...extra,
     `// exp met een rechte boven x = 40: de oplossing komt daar niet, maar Newton onderweg wel.`,
     `function lexp(x) { return x > 40 ? 2.3538526683702e17 * (x - 39) : Math.exp(x); }`,
+    `// ln(1 + exp(x)) en zijn afgeleide, zonder overloop: boven x = 30 is het verschil met x kleiner dan 1e-13.`,
+    `function splus(x) { return x > 30 ? x : Math.log(1 + Math.exp(x)); }`,
+    `function sigm(x) { return x > 30 ? 1 : x < -700 ? 0 : 1 / (1 + Math.exp(-x)); }`,
     `function pnjlim(vn, vo, vt, vcrit) {`,
     `  if (vn > vcrit && Math.abs(vn - vo) > 2 * vt) {`,
     `    if (vo > 0) { const a = 1 + (vn - vo) / vt; vn = a > 0 ? vo + vt * Math.log(a) : vcrit; }`,

@@ -7,7 +7,11 @@
  *   { t: "w", q: 2 }              stuurspanning nummer q (een V(a) of V(a,b) uit de netlijst)
  *   { t: "neg", a }               min
  *   { t: "+" | "-" | "*" | "/", a, b }
- *   { t: "exp" | "tanh", a }
+ *   { t: "exp" | "tanh" | "ln" | "sqrt", a }
+ *   { t: "pow", a, b }            a tot de macht b; b is een getal (geen V() in de exponent)
+ *   { t: "splus", a }             ln(1 + exp(a)), zo herkend bij het lezen: de schrijver rekent het
+ *                                 uit zonder dat exp overloopt (het Koren-model van een buis)
+ *   { t: "sigm", a }              1 / (1 + exp(−a)): de afgeleide van splus
  *   { t: "min" | "max", a, b }
  *   { t: "kies", w: "min" | "max", a, b, da, db }   de afgeleide van min/max: da als a de kleinste
  *                                                   (grootste) is, anders db
@@ -18,7 +22,7 @@
 /** @typedef {{t: string, v?: number, q?: number, a?: any, b?: any}} Boom */
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
-const FUNCTIES = new Set(["exp", "tanh"]);
+const FUNCTIES = new Set(["exp", "tanh", "ln", "log", "sqrt"]);
 const TWEE = new Set(["min", "max"]);
 
 /**
@@ -97,10 +101,25 @@ export function leesUitdrukking(tekst, stuur, params = {}) {
       eis(")");
       return { t: naam.toLowerCase(), a, b };
     }
+    if (naam.toLowerCase() === "pow") {
+      const a = som();
+      eis(",");
+      const b = vast(som());
+      eis(")");
+      if (b === undefined) throw fout("de exponent van pow moet een getal zijn");
+      return { t: "pow", a, b: { t: "c", v: b } };
+    }
     if (!FUNCTIES.has(naam.toLowerCase())) throw fout(`functie ${naam} wordt niet ondersteund`);
     const a = som();
     eis(")");
-    return { t: naam.toLowerCase(), a };
+    // log is in een B-bron van ngspice de natuurlijke logaritme, net als ln.
+    const t = naam.toLowerCase() === "log" ? "ln" : naam.toLowerCase();
+    // ln(1 + exp(x)) of ln(exp(x) + 1) wordt één knoop.
+    if (t === "ln" && a.t === "+") {
+      const [een, e] = a.a.t === "exp" ? [a.b, a.a] : [a.a, a.b];
+      if (e.t === "exp" && een.t === "c" && een.v === 1) return { t: "splus", a: e.a };
+    }
+    return { t, a };
   };
 
   const boom = som();
@@ -110,6 +129,17 @@ export function leesUitdrukking(tekst, stuur, params = {}) {
 }
 
 const C = (v) => ({ t: "c", v });
+/** De waarde van een boom zonder stuurspanning; undefined als er een in zit of de vorm onbekend is. */
+function vast(n) {
+  if (n.t === "c") return n.v;
+  if (n.t === "neg") { const a = vast(n.a); return a === undefined ? undefined : -a; }
+  if ("+-*/".includes(n.t) && n.t.length === 1) {
+    const a = vast(n.a), b = vast(n.b);
+    if (a === undefined || b === undefined) return undefined;
+    return n.t === "+" ? a + b : n.t === "-" ? a - b : n.t === "*" ? a * b : a / b;
+  }
+  return undefined;
+}
 /** Is dit het getal nul? */
 export const isNul = (n) => n.t === "c" && n.v === 0;
 const isEen = (n) => n.t === "c" && n.v === 1;
@@ -153,9 +183,19 @@ export function leidAfNaar(n, k) {
     }
     case "/": {
       const da = leidAfNaar(n.a, k), db = leidAfNaar(n.b, k);
-      if (!isNul(db)) throw new Error("deling door een uitdrukking met V() wordt niet ondersteund");
-      return s({ t: "/", a: da, b: n.b });
+      if (isNul(db)) return s({ t: "/", a: da, b: n.b });
+      // Quotiëntregel: (a/b)' = (a'·b − a·b') / b²
+      return { t: "/", a: s({ t: "-", a: s({ t: "*", a: da, b: n.b }), b: s({ t: "*", a: n.a, b: db }) }), b: { t: "*", a: n.b, b: n.b } };
     }
+    case "ln": return s({ t: "/", a: leidAfNaar(n.a, k), b: n.a });
+    case "sqrt": return s({ t: "/", a: leidAfNaar(n.a, k), b: { t: "*", a: C(2), b: n } });
+    case "pow": {
+      const da = leidAfNaar(n.a, k);
+      if (isNul(da)) return C(0);
+      return s({ t: "*", a: { t: "*", a: C(n.b.v), b: { t: "pow", a: n.a, b: C(n.b.v - 1) } }, b: da });
+    }
+    case "splus": return s({ t: "*", a: { t: "sigm", a: n.a }, b: leidAfNaar(n.a, k) });
+    case "sigm": return s({ t: "*", a: { t: "*", a: n, b: { t: "-", a: C(1), b: n } }, b: leidAfNaar(n.a, k) });
     case "exp": return s({ t: "*", a: n, b: leidAfNaar(n.a, k) });
     case "tanh": return s({ t: "*", a: { t: "-", a: C(1), b: { t: "*", a: n, b: n } }, b: leidAfNaar(n.a, k) });
     case "min":
