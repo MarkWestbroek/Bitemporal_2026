@@ -24,7 +24,9 @@
  *  - een trigger die geen `when(…)` is: een schakeling heeft alleen signalen;
  *  - een keuze of begin zonder uitgang die altijd geldt (`else` of geen guard);
  *  - transities zonder trigger die in een kring kunnen lopen;
- *  - andere waarden dan getal en waar/onwaar, en een variabele die van soort wisselt.
+ *  - andere waarden dan getal en waar/onwaar, en een variabele die van soort wisselt;
+ *  - `+` met iets anders dan twee getallen (de uitvoerder plakt dan tekst), en `+` in een diagram dat
+ *    breuken rekent: de CEL rondt een som met breuken af via tekst, en dat is allocatie.
  * Vrije acties en `do` doen in een schakeling niets; die geven een melding.
  *
  * **Eén verschil:** een variabele die gelezen wordt voordat zij gezet is, is hier 0 of onwaar; de
@@ -78,6 +80,8 @@ export function vertaalNaarJs(machine, { lees, uit }) {
   /** @type {Map<string, "getal"|"logisch">} */
   const soorten = new Map(effecten.flatMap((e) => ("tel" in e ? [[e.tel, "getal"]] : [])));
   const ontleed = (cel) => { try { return parseCelExpressie(cel); } catch (e) { return weiger(`"${cel}" is geen geldige CEL (${e.message})`); } };
+  /** Staat er ergens in de ontlede CEL een getal met een breuk? */
+  const heeftBreuk = (n) => !!n && typeof n === "object" && ((n.type === "number" && !Number.isInteger(n.value)) || Object.values(n).some(heeftBreuk));
   const VERGELIJK = { gt: ">", gte: ">=", lt: "<", lte: "<=" };
   /** @returns {{js: string, soort: "getal"|"logisch"|null}} soort null: hangt af van een variabele waarvan de soort nog niet bekend is */
   const naarJs = (n, cel) => {
@@ -105,7 +109,12 @@ export function vertaalNaarJs(machine, { lees, uit }) {
         if (a.soort && b.soort && a.soort !== b.soort) weiger(`"${cel}" geeft de ene keer een getal en de andere keer waar/onwaar`);
         return { js: `(${logisch(n.cond)} ? ${a.js} : ${b.js})`, soort: a.soort ?? b.soort };
       }
-      case "add": return weiger(`"${cel}": + voegt tekst samen; tellen doe je met ++`);
+      case "add": {
+        const [a, b] = [naarJs(n.left, cel), naarJs(n.right, cel)];
+        if (a.soort === "logisch" || b.soort === "logisch") weiger(`"${cel}": optellen kan alleen met getallen, niet met waar/onwaar`);
+        if (heeftBreuk(n) || toekenningen.some((t) => heeftBreuk(t.boom))) weiger(`"${cel}": optellen kan in een schakeling alleen met hele getallen`);
+        return { js: `(${a.js} + ${b.js})`, soort: "getal" };
+      }
       default: return weiger(`"${cel}" gebruikt iets anders dan getallen en waar/onwaar`);
     }
   };

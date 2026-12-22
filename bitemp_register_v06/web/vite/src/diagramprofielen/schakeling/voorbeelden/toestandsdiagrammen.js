@@ -2,7 +2,7 @@
 /**
  * Het gedrag van digitale chips als toestandsdiagram (profiel statemachine), voor `digitaleChips.js`
  * (Schakeling 1.37.0). Signaalnamen zijn de poorten van het subcircuit in kleine letters; tellen is
- * `n++` (de vertaler naar JS voor de live motor weigert `n + 1` nog); een opgaande flank is `when(clk)`.
+ * `n++` of `n = n + 1`; een opgaande flank is `when(clk)`.
  *
  *  - de 4017 (CNT4017): tien toestanden in een ring in een samengestelde toestand, waar de reset aan
  *    hangt; het ontwerp van SIMULATIE (simulatie/fixtures/toestandsdiagrammen.js);

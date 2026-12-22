@@ -2964,8 +2964,7 @@ dag vervangen).
     (opgaande flank `when(clk)`, neergaande `when(!clk)`);
   - *guard*: CEL over signalen en variabelen, of `else`;
   - *effect*: `naam = <CEL>`, `n++`, `n--` of een vrije actie, gescheiden door `;`. `n = n + 1` telt sinds 19-12 ook,
-    want `+` telt op bij twee getallen. Voor de live motor (digitale chips) weigert de vertaler naar JS `+` nog:
-    gebruik daar `n++`.
+    want `+` telt op bij twee getallen; sinds 23-12 ook in de live motor (digitale chips), met hele getallen.
 
   Samengestelde toestanden, keuze, junction, historie, entry- en exit-point en interne transities werken volgens
   UML; een submachine telt als gewone toestand en `after(…)` gaat niet af (beide met een melding). Aanleiding:
@@ -2978,8 +2977,9 @@ dag vervangen).
   pinnen heten in het diagram zoals in het subcircuit (`clk`, `q0`). De motor levert 0 en 1: drempels en
   schmitt-trigger horen bij de elektrische kant.
   - *Geweigerd* (`NietTeVertalen`), omdat het in de audiolus een fout zou geven: een trigger zonder `when(…)`, een
-    keuze of begin zonder uitgang die altijd geldt, transities zonder trigger in een kring, en andere waarden dan
-    getal en waar/onwaar.
+    keuze of begin zonder uitgang die altijd geldt, transities zonder trigger in een kring, andere waarden dan
+    getal en waar/onwaar, en `+` met iets anders dan hele getallen (een som met breuken rondt de CEL af via tekst,
+    en dat is allocatie).
   - *Toets*: 600 willekeurige diagrammen lopen stap voor stap naast de uitvoerder. In de live motor (optie `chips`
     van `leidAf`, zie `toestandsmodel/digitaal.js`) geeft de 4017 uit het diagram op elk monster bit voor bit
     dezelfde uitgangen als de ingebouwde: 15 V, 1× en 4×, reset, CKEN, trage flanken en een klok die hoog begint.

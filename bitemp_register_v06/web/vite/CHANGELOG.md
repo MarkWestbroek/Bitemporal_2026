@@ -21,6 +21,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   bij een groot signaal; de live motor (CC-SPICE, sinds 22-12) geeft hetzelfde. In KiCad gaat het model mee als `ECC83.lib`.
 
 ### Gewijzigd
+- **Live simuleren: een digitale chip telt ook met `+`** (23-12, akkoord Mark). `n = n + 1` in het
+  toestandsdiagram van een chip werkt nu in de live motor, met hele getallen; voorheen alleen `n++`.
 - **BPMN-uitvoer voor een engine: een boundary event gaat mee** (`boundaryEvent` op zijn gastheer).
   Voorheen alleen in de losse export; de uitvoer voor een engine sloeg hem met een melding over.
 

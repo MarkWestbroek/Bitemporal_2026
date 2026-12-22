@@ -36,8 +36,8 @@ function willekeurigDiagram(r) {
   const knopen = {};
   const lijnen = [];
   const toestanden = [];
-  const expr = () => kies(["a", "!a", "b", "!b", "a && !b", "n > 2", "n == 1", "v", "a || v", "n < 4 ? a : b", "v == b"]);
-  const effect = () => [kans(0.3) && kies(["n++", "n--", "n = 0"]), kans(0.3) && `v = ${kies([expr(), ...toestanden.map((t) => `in_${t}`)])}`].filter(Boolean).join("; ");
+  const expr = () => kies(["a", "!a", "b", "!b", "a && !b", "n > 2", "n == 1", "v", "a || v", "n < 4 ? a : b", "v == b", "n + 1 > 3", "n + n == 4"]);
+  const effect = () => [kans(0.3) && kies(["n++", "n--", "n = 0", "n = n + 1", "n = 2 + n"]), kans(0.3) && `v = ${kies([expr(), ...toestanden.map((t) => `in_${t}`)])}`].filter(Boolean).join("; ");
   const vul = (ouder, diepte) => {
     const bij = ouder ? { in: ouder } : {};
     const prefix = ouder || "r";
@@ -130,6 +130,23 @@ test("4017: telt, reset, CKEN, CO; een klok die hoog begint is geen flank", () =
   assert.equal(stand(ander.stap({ clk: true })), 2);
 });
 
+test("optellen: n = n + 1 en n = n + stapje tellen zoals n++, gelijk aan de uitvoerder", () => {
+  for (const [tel, tikken] of [["n++", 3], ["n = n + 1", 3], ["n = n + stapje + 1", 1], ["n = n + (a ? 1 : 5)", 3]]) {
+    const machine = machineVan({ b: ["begin"], S: ["toestand"] }, [["b", "S", "", "", "n = 0; stapje = 2; q = false"], ["S", "S", "when(a)", "", `${tel}; q = n + 1 > 3`]]);
+    const chip = maakChip(vertaalNaarJs(machine, { lees: ["a"], uit: ["q"] }));
+    let { toestand } = begin(machine, { signalen: { a: false } });
+    chip.begin({ a: false });
+    let eerste = 0;
+    for (let i = 1; i <= 5; i++) for (const a of [true, false]) {
+      ({ toestand } = stap(machine, toestand, { signalen: { a } }));
+      const { q } = chip.stap({ a });
+      assert.equal(q, toestand.variabelen.q, `${tel}, tik ${i}`);
+      if (q && !eerste) eerste = i;
+    }
+    assert.equal(eerste, tikken, tel);
+  }
+});
+
 test("geweigerd wordt wat in een schakeling niet kan", () => {
   const S = { b: ["begin"], S: ["toestand", { doe: ["entry / q = true"] }], T: ["toestand", { doe: ["entry / q = false"] }] };
   const weigert = (lijnen, reden, pinnen = { lees: ["a"], uit: ["q"] }, knopen = S) =>
@@ -142,6 +159,11 @@ test("geweigerd wordt wat in een schakeling niet kan", () => {
   weigert([["S", "T", "when(a)", "n"], ["T", "S", "when(a)", "", "n++"]], /geen voorwaarde/);
   weigert([["S", "T", "when(a)", "", "t = 'x'"]], /iets anders dan getallen/);
   weigert([["S", "T", "when(a)", "", "a = true"]], /is een ingang/);
+  weigert([["S", "T", "when(a)", "", "n = 1; n = n + a"]], /alleen met getallen/);
+  weigert([["S", "T", "when(a)", "", "n = 1; n = n + q"]], /alleen met getallen/);
+  weigert([["S", "T", "when(a)", "", "n = 1; n = n + 'x'"]], /iets anders dan getallen/);
+  weigert([["S", "T", "when(a)", "", "n = 0; n = n + 0.1"]], /alleen met hele getallen/);
+  weigert([["S", "T", "when(a)", "", "m = 0.1; n = m + m"]], /alleen met hele getallen/);
   weigert([], /uitgang "z"/, { lees: ["a"], uit: ["z"] });
 });
 
