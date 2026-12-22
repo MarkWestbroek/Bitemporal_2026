@@ -10,6 +10,7 @@
 import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij } from "./bouw.js";
 import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
+import { ECC83 } from "./ecc83.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
 export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer"];
@@ -265,7 +266,7 @@ const SPECS = [
     id: "triodetrap",
     naam: "Triodetrap (ECC83)",
     rubriek: "Buizen",
-    beschrijving: "De voorversterkertrap uit vrijwel elke gitaarversterker: één helft van een ECC83 (12AX7) met kathodeweerstand en ontkoppeling.",
+    beschrijving: "De voorversterkertrap uit vrijwel elke gitaarversterker: één helft van een ECC83 (12AX7) met kathodeweerstand en ontkoppeling, op 250 V. V1 heeft een simulatiemodel (Koren): de trap versterkt ongeveer 58 keer en knipt scheef af bij een groot signaal. Rekent in ngspice, nog niet live.",
     onderdelen: [
       ["IN", "aansluiting", "", 6, 22],
       ["C1", "condensator", "22n", 14, 22],
@@ -283,9 +284,12 @@ const SPECS = [
       net("", [30, 16], "R1.2", "V1.A", "C3.1"),
       net("", [42, 16], "C3.2", "UIT.1"),
       net("", [30, 28], "V1.K", "R2.1", "C2.+"),
-      voeding("B+", "R1.1"),
+      // De voeding draagt haar spanning in de naam: zo zet de simulatie er een bron op. In het
+      // blokschema heet hetzelfde net B+ en komt het uit de voeding (zie bouwBuizenversterker).
+      voeding("+250V", "R1.1"),
       aardeBij([28, 39], "R3.2", "R2.2", "C2.-"),
     ],
+    definities: { V1: ECC83 },
   },
   {
     id: "cascode",
@@ -402,10 +406,11 @@ const SPECS = [
  * (IN, UIT) vervallen en worden de poorten van het blok; de onderdelen krijgen een eigen
  * nummerreeks, want in één toestel is er maar één R1.
  * @param {any} spec - de schakeling
- * @param {{id: string, naam: string, plus: number, poorten: Record<string, string>, voeding?: string[], deelNetten: Record<string, string>}} p
- *   `poorten`: aansluitpunt → pootje-id van het blok; `voeding`: netten die een voedingsnet worden
+ * @param {{id: string, naam: string, plus: number, poorten: Record<string, string>, voeding?: string[], hernoem?: Record<string, string>, deelNetten: Record<string, string>}} p
+ *   `poorten`: aansluitpunt → pootje-id van het blok; `voeding`: netten die een voedingsnet worden;
+ *   `hernoem`: netnaam → naam in het toestel (de "+250V" van de losse trap is hier B+)
  */
-function alsBinnenkant(spec, { id, naam, plus, poorten, voeding: voedingsNetten = [], deelNetten }) {
+function alsBinnenkant(spec, { id, naam, plus, poorten, voeding: voedingsNetten = [], hernoem = {}, deelNetten }) {
   const nieuw = (ref) => (ref in poorten ? ref : ref.replace(/^([A-Za-z]+)(\d+)(.*)$/, (_, l, n, rest) => `${l}${Number(n) + plus}${rest}`));
   const pin = (a) => {
     const [ref, ...rest] = a.split(".");
@@ -422,10 +427,12 @@ function alsBinnenkant(spec, { id, naam, plus, poorten, voeding: voedingsNetten 
   }
   const netten = spec.netten.map((n) => ({
     ...n,
+    ...(n.naam in hernoem ? { naam: hernoem[n.naam] } : {}),
     ...(voedingsNetten.includes(n.naam) ? { soort: "voeding" } : {}),
     voorkomens: n.voorkomens.map((vk) => ({ ...vk, aan: vk.aan.map((a) => (Array.isArray(a) ? [pin(a[0]), ...a.slice(1)] : pin(a))) })),
   }));
-  return { ...spec, id, naam, prefix: `vb:${id}`, onderdelen, netten, poorten: plekken, deelNetten };
+  const definities = spec.definities ? Object.fromEntries(Object.entries(spec.definities).map(([ref, d]) => [nieuw(ref), d])) : undefined;
+  return { ...spec, id, naam, prefix: `vb:${id}`, onderdelen, netten, poorten: plekken, deelNetten, ...(definities ? { definities } : {}) };
 }
 
 const spec = (id) => /** @type {any} */ (SPECS.find((s) => s.id === id));
@@ -454,7 +461,7 @@ function bouwBuizenversterker() {
   });
   const deelNetten = { "voeding|B+": `${pre}:net:B+` };
   const delen = [
-    alsBinnenkant(spec("triodetrap"), { id: "buizenversterker-voorversterker", naam: "Voorversterker (binnenkant)", plus: 0, poorten: { IN: `${pre}:Voorversterker.IN`, UIT: `${pre}:Voorversterker.UIT` }, deelNetten }),
+    alsBinnenkant(spec("triodetrap"), { id: "buizenversterker-voorversterker", naam: "Voorversterker (binnenkant)", plus: 0, poorten: { IN: `${pre}:Voorversterker.IN`, UIT: `${pre}:Voorversterker.UIT` }, hernoem: { "+250V": "B+" }, deelNetten }),
     alsBinnenkant(spec("eindtrap-el34"), { id: "buizenversterker-eindtrap", naam: "Eindtrap (binnenkant)", plus: 10, poorten: { IN: `${pre}:Eindtrap.IN` }, deelNetten }),
     alsBinnenkant(spec("buizenvoeding"), { id: "buizenversterker-voeding", naam: "Voeding (binnenkant)", plus: 20, poorten: { "B+": `${pre}:Voeding.B+` }, voeding: ["B+"], deelNetten }),
   ].map((s) => bouwSchakeling(s));

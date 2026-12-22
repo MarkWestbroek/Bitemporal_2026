@@ -49,6 +49,9 @@ export const voedingBij = (naam, op, ...aan) => ({ naam, soort: "voeding", voork
  *   diagram; een net verbindt ermee als "@naam"
  * @param {Record<string, string>} [spec.deelNetten] - aarde en voeding die meer diagrammen delen:
  *   "soort|naam" → net-id. Wordt aangevuld met wat hier ontstaat (hetzelfde object doorgeven).
+ * @param {Record<string, {naam: string, beschrijving?: string, sim: Record<string, string>, simModel: string}>} [spec.definities]
+ *   onderdeel → zijn onderdeeldefinitie met simulatiemodel (bv. V1 → ECC83). Eén definitie per
+ *   naam; onderdelen met dezelfde naam delen haar.
  * @param {string} [spec.prefix]
  */
 export function bouwSchakeling(spec) {
@@ -166,6 +169,15 @@ export function bouwSchakeling(spec) {
     const regels = Math.ceil((tekst.length * 6.4) / (breedte * PX - 24)) + tekst.split("\n").length - 1;
     nodes.push({ elementId: id, position: { x: x * PX, y: y * PX }, size: { width: breedte * PX, height: Math.max(36, regels * 17 + 20) } });
   });
+
+  // De onderdeeldefinities met hun simulatiemodel: zo vindt de vertaler (spice.js) het subcircuit.
+  for (const [ref, d] of Object.entries(spec.definities || {})) {
+    const did = `${pre}:def:${d.naam}`;
+    elements[did] ??= { id: did, naam: d.naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { ...(d.beschrijving ? { beschrijving: d.beschrijving } : {}), sim: d.sim, simModel: d.simModel } };
+    const o = elements[`${pre}:${ref}`];
+    if (!o) throw new Error(`${spec.id}: definitie voor onbekend onderdeel ${ref}`);
+    o.data.definitie = did;
+  }
 
   const diagram = { id: `${pre}:diagram`, naam: spec.naam, diagramType: SCHAKELING_ID, nodes, edges: [], connectorVoorkomens, lijnen };
   return { id: spec.id, naam: spec.naam, rubriek: spec.rubriek || "", beschrijving: spec.beschrijving || "", elements, diagram };

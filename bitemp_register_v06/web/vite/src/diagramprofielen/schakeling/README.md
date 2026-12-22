@@ -102,6 +102,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **Buizen rekenen: de ECC83** (1.39.0; `voorbeelden/ecc83.js`, voorstel SIMSCH 21-12). De triodetrap
+  heeft een onderdeeldefinitie *ECC83* met het model van Norman Koren (1996; 12AX7: mu 100, ex 1,4,
+  kg1 1060, kp 600, kvb 300, rgi 2k), geschreven met één stroombron. Pinnen A, G, K (`Sim.Pins 1=A 2=G
+  3=K`). De voeding heet `+250V`, zodat de simulatie er een bron op zet; in het blokschema van de
+  buizenversterker heet hetzelfde net B+ (`alsBinnenkant` met `hernoem`). In ngspice bij 1 kHz: anode in
+  rust 170 V, kathode 1,2 V, 58 keer bij 0,1 V top, scheef afknippen met roosterstroom bij 2 V top. De
+  live motor kent `ln`, `sqrt` en `pow` nog niet (CC-SPICE); ECC84, EL34 en GZ34 hebben nog geen model.
+  Een spec van een voorbeeld kan nu `definities` dragen (onderdeel → definitie met `sim` en `simModel`).
 - **Tekstkleur in een symbool** (1.38.1; `opVlak.js`). In het donkere thema is het canvas donker en een
   chip licht. Een tekst waarvan het midden op een gevuld vlak van het symbool ligt (een pinnaam, of de
   waarde in de chip) krijgt `thema.inktOpVlak`; de rest, zoals de naam ernaast, `thema.inkt`. De plek
