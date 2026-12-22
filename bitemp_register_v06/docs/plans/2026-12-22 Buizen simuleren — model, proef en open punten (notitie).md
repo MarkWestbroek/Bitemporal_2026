@@ -1,7 +1,7 @@
 # Buizen simuleren — model, proef en open punten (notitie)
 
-*22-12-2026, sessie SIMSCH. Stand: proef gedaan; de live kern rekent de triode; in de Studio
-heeft nog geen voorbeeld een buismodel.*
+*22-12-2026, sessie SIMSCH. Stand: proef gedaan; de live kern rekent de triode en de
+transformator; in de Studio heeft nog geen voorbeeld een buis- of transformatormodel.*
 
 Deze notitie beschrijft hoe Omnium Studio een elektronenbuis laat doorrekenen, wat de eerste
 proef opleverde en wat er nog niet klopt of ontbreekt. Ze is geschreven voor iemand die
@@ -146,10 +146,16 @@ Wat dit eenvoudige model niet doet, en wat voor een eindtrap juist telt:
 - **Middenaftakking en ultralineaire aftakkingen**: te maken met meer gekoppelde spoelen, nog
   niet geprobeerd.
 
-De live kern kent nu geen spoelen en dus ook geen transformatoren. Een eindtrap is daarmee
-voorlopig alleen achteraf door te rekenen, niet te beluisteren. Schatting van CC-SPICE (niet in
-de code uitgezocht): een dag voor een spoel, een halve dag voor gekoppelde spoelen erbij.
-Verzadiging van de kern is apart werk, omdat de spoel dan niet-lineair wordt.
+De live kern rekent sinds 22-12 ook spoelen en gekoppelde spoelen, met dezelfde rekenregel als
+ngspice (trapeziumregel). Gemeten door CC-SPICE op dezelfde transformator en dezelfde bron:
+primair −5,008 tot +4,998 V, secundair ±0,199 V, primaire stroom ±1,00 mA en secundaire
+±24,9 mA, gelijk aan ngspice. Ook getoetst: een middenaftakking (drie gekoppelde spoelen) en een
+triode met de transformator in de anode, waarbij de anode boven B+ uit zwaait zoals het hoort.
+
+In de live kern ontbreken, net als in het model hierboven, de verzadiging en de verliezen van de
+kern. Koperweerstand, spreiding en wikkelcapaciteit zijn met gewone weerstanden, spoelen en
+condensatoren om het model heen te zetten. Een eindtrap met een ideale transformator is daarmee
+in principe ook te beluisteren; dat is alleen los getoetst, nog niet in de Studio.
 
 ## 6. Vragen aan wie buizen kent
 
@@ -171,9 +177,10 @@ Verzadiging van de kern is apart werk, omdat de spoel dan niet-lineair wordt.
 | Triode in ngspice via modeltekst | werkt in de proef (buiten de Studio gedraaid) | SIMSCH |
 | ECC83 als onderdeeldefinitie in het voorbeeld | voorgesteld | M2-ELECTRONICA |
 | Live kern: de triode (`ln`, `sqrt`, `pow`, delen door een spanning) | gebouwd en gemeten, 22-12 | CC-SPICE |
-| Live kern: spoel en gekoppelde spoelen | geschat op anderhalve dag, wacht op Mark | CC-SPICE |
+| Live kern: spoel en gekoppelde spoelen | gebouwd en gemeten, 22-12 (niet in de browser geprobeerd) | CC-SPICE |
+| Transformator als onderdeeldefinitie in een voorbeeld | nog niet voorgesteld | M2-ELECTRONICA |
 | Scoop en meters op honderden volts | nog te controleren | SIMSCH |
-| Pentode, gelijkrichtbuis, uitgangstransformator met verzadiging | open | — |
+| Pentode, gelijkrichtbuis, verzadiging van de transformatorkern | open | — |
 
 **De live kern naast ngspice** (gemeten door CC-SPICE op dezelfde trap, zwaai van de uitgang):
 
