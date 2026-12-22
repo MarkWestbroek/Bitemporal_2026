@@ -146,6 +146,67 @@ test("triode: voeding inschakelen en zwaar oversturen blijft eindig", () => {
   }
 });
 
+test("spoel: gelijk aan de trapeziumregel met de hand, en een kortsluiting voor gelijkstroom", () => {
+  const net = "rl\nV1 in 0 SIN(0 1 1k)\nR1 in a 1k\nL1 a 0 100m\n";
+  const { y: va } = reken(net, { uitgangen: ["a"], inslingeren: 0 }, 4800);
+  const { y: il } = reken(net, { uitgangen: ["@l1[i]"], inslingeren: 0 }, 4800);
+  // i' = i + T/2L·(v + v'), met v' = u' − R·i'
+  const T = 1 / FS, R = 1e3, L = 0.1;
+  let i = 0, v = 0, foutI = 0, foutV = 0;
+  for (let n = 0; n < 4800; n++) {
+    const u = Math.sin(2 * Math.PI * 1000 * (n / FS));
+    i = (i + (T / (2 * L)) * (v + u)) / (1 + (T * R) / (2 * L));
+    v = u - R * i;
+    foutI = Math.max(foutI, Math.abs(il[n] - i)); foutV = Math.max(foutV, Math.abs(va[n] - v));
+  }
+  assert.ok(foutI < 1e-12 && foutV < 1e-9, `verschil stroom ${foutI}, spanning ${foutV}`);
+  const { y: a } = reken("dc\nV1 in 0 10\nR1 in a 1k\nL1 a b 1\nR2 b 0 1k\n", { uitgangen: ["a"] }, 8);
+  const { y: b } = reken("dc\nV1 in 0 10\nR1 in a 1k\nL1 a b 1\nR2 b 0 1k\n", { uitgangen: ["b"] }, 8);
+  assert.ok(Math.abs(a[7] - 5) < 1e-6 && Math.abs(b[7] - 5) < 1e-6, `a ${a[7]}, b ${b[7]}`);
+});
+
+test("LC-kring: de eigenfrequentie is die van de trapeziumregel", () => {
+  const fs = 192000;
+  const kern = maakKern(leidAf("lc\nI1 0 a PULSE(0 1m 1m 1u 1u 50u 1)\nL1 a 0 10m\nC1 a 0 100n\nR1 a 0 1Meg\n", { fs, uitgangen: ["a"] }));
+  kern.inslingeren();
+  const y = new Float64Array(9600);
+  kern.blok(9600, y);
+  const door = [];
+  for (let n = 400; n < 9600; n++) if (y[n - 1] < 0 && y[n] >= 0) door.push(n - 1 + y[n - 1] / (y[n - 1] - y[n]));
+  const f = (door.length - 1) / ((door[door.length - 1] - door[0]) / fs);
+  const f0 = 1 / (2 * Math.PI * Math.sqrt(10e-3 * 100e-9));
+  // De trapeziumregel buigt de frequentie-as: f = fs/π · atan(π·f0/fs).
+  const verwacht = (fs / Math.PI) * Math.atan((Math.PI * f0) / fs);
+  assert.ok(Math.abs(f - verwacht) < 0.5, `${f} Hz tegenover ${verwacht} (formule zonder buiging ${f0})`);
+});
+
+test("gekoppelde spoelen: een uitgangstransformator 5k : 8 ohm, zoals in ngspice", () => {
+  // IJkgetallen uit ngspice: primair ±5,01 V, secundair ±0,199 V, primaire stroom ±1,0 mA, secundaire ±24,9 mA.
+  const net = "trafo\nV1 in 0 SIN(0 10 1k)\nRS in p 5k\nX1 p 0 s 0 OT5K8\nRL s 0 8\n.subckt OT5K8 P1 P2 S1 S2\nLP P1 P2 20\nLS S1 S2 0.032\nKPS LP LS 0.998\nRP P1 P2 1Meg\n.ends OT5K8\n";
+  const top = (uitgang) => { const { y } = reken(net, { uitgangen: [uitgang] }, 1440); return hoogste(y.slice(960).map(Math.abs)); };
+  assert.ok(Math.abs(top("p") - 5.01) < 0.02, `primair ${top("p")}`);
+  assert.ok(Math.abs(top("s") - 0.199) < 0.001, `secundair ${top("s")}`);
+  assert.ok(Math.abs(top("@rs[i]") - 1.0e-3) < 0.01e-3, `primaire stroom ${top("@rs[i]")}`);
+  assert.ok(Math.abs(top("@rl[i]") - 24.9e-3) < 0.1e-3, `secundaire stroom ${top("@rl[i]")}`);
+  // Middenaftakking: twee helften primair en een secundaire, drie koppelingen. De helften spiegelen.
+  const pp = "pp\nV1 in 0 SIN(0 10 1k)\nR1 in pa 1k\nLA pa ct 5\nLB ct pb 5\nLS s 0 0.032\nK1 LA LB 0.999\nK2 LA LS 0.998\nK3 LB LS 0.998\nRCT ct 0 1m\nRB pb 0 1Meg\nRL s 0 8\n";
+  const { y: pa } = reken(pp, { uitgangen: ["pa"] }, 1440);
+  const { y: pb } = reken(pp, { uitgangen: ["pb"] }, 1440);
+  // 8 ohm gezien door 5 H : 32 mH is 1250 ohm; met 1k ervoor staat er 10·1250/2250 = 5,56 V.
+  assert.ok(Math.abs(hoogste(pa.slice(960)) - 5.56) < 0.03, `pa ${hoogste(pa.slice(960))}`);
+  // De koppeling is niet volmaakt (k = 0,998 en 0,999), dus de spiegeling klopt op een paar procent.
+  { const v = grootsteVerschil(pa.slice(960), pb.slice(960).map((x) => -x)); assert.ok(v < 0.3, `pb is het spiegelbeeld van pa: verschil ${v}`); }
+});
+
+test("triode met een transformator in de anode: blijft eindig en convergeert", () => {
+  const net = `se\nVB B 0 250\nLP B A 20\nLS S 0 0.032\nK1 LP LS 0.998\nRP B A 1Meg\nRL S 0 8\nX1 A G K ECC83\nRK K 0 1.5k\nCK K 0 25u\nRG G 0 1Meg\nCIN IN G 22n\nVIN IN 0 SIN(0 2 1k)\n${ECC83}`;
+  const { y, kern } = reken(net, { uitgangen: ["A"] }, 4800);
+  assert.ok(y.every((x) => Number.isFinite(x) && x > 0 && x < 600), `anode ${laagste(y)} tot ${hoogste(y)}`);
+  // Met een spoel als belasting zwaait de anode boven B+ uit.
+  assert.ok(hoogste(y) > 250, `anode komt tot ${hoogste(y)}`);
+  assert.equal(kern.teller.nietGeconvergeerd, 0);
+});
+
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
   const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
   const a = 1 / FS / (2 * 1e3 * 100e-9);
@@ -368,10 +429,13 @@ test("wat niet past, zegt welk onderdeel het tegenhoudt", () => {
     try { leidAf(net, opties); } catch (e) { return e; }
     return null;
   };
-  let e = fout("spoel\nV1 a 0 DC 1\nL1 a 0 10m\n");
+  let e = fout("lijn\nV1 a 0 DC 1\nT1 a 0 b 0 Z0=50 TD=1n\n");
   assert.ok(e instanceof NietAfleidbaar);
-  assert.equal(e.onderdeel, "L1");
-  assert.match(e.reden, /spoel/);
+  assert.equal(e.onderdeel, "T1");
+  assert.match(e.reden, /soort T/);
+  e = fout("koppeling\nV1 a 0 DC 1\nL1 a 0 10m\nK1 L1 L2 0.9\n");
+  assert.equal(e.onderdeel, "K1");
+  assert.match(e.reden, /l2/);
   e = fout("sub\nV1 a 0 DC 1\nXU1 a 0 ONBEKEND\n");
   assert.equal(e.onderdeel, "XU1");
   e = fout("model\nV1 a 0 DC 1\nD1 a 0 WEG\n");
