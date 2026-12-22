@@ -644,7 +644,7 @@ export const schakelingDiagramType = {
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
   // 1.39.0 (22-12, voorstel SIMSCH, akkoord Mark): de triodetrap rekent: V1 heeft de definitie
   // ECC83 met het model van Koren (voorbeelden/ecc83.js), de voeding heet +250V; een spec van een
-  // voorbeeld kan onderdeeldefinities dragen (bouw.js). Alleen ngspice; live nog niet.
+  // voorbeeld kan onderdeeldefinities dragen (bouw.js). Rekent in ngspice en live (de live kern kent ln/sqrt/pow sinds 22-12).
   // 1.38.1 (17-12, bevinding SIMSCH): in het donkere thema is een pinnaam in een chip weer te lezen
   // (opVlak.js), en de naam boven een losse poort ook.
   // 1.38.0 (17-12, vraag Mark via SIMSCH): een onderdeel heeft een functie ("attack" bij P1), als

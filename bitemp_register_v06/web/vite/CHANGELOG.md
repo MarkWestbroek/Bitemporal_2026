@@ -18,7 +18,7 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   Profiel BPMN 1.4.0, regelset van de import versie 5.
 - **Schakeling 1.39.0: de triodetrap rekent.** V1 heeft een onderdeeldefinitie ECC83 met het buismodel van
   Koren (12AX7); de voeding heet +250V. In ngspice versterkt de trap ongeveer 58 keer en knipt hij scheef af
-  bij een groot signaal. De live motor rekent buizen nog niet. In KiCad gaat het model mee als `ECC83.lib`.
+  bij een groot signaal; de live motor (CC-SPICE, sinds 22-12) geeft hetzelfde. In KiCad gaat het model mee als `ECC83.lib`.
 
 ### Gewijzigd
 - **BPMN-uitvoer voor een engine: een boundary event gaat mee** (`boundaryEvent` op zijn gastheer).

@@ -3,7 +3,7 @@
  * Het simulatiemodel van de ECC83 (12AX7), één triodehelft, als modeltekst voor een
  * onderdeeldefinitie (`data.simModel`). Het model van Norman Koren (1996) met zijn gangbare
  * parameters voor de 12AX7: mu 100, ex 1,4, kg1 1060, kp 600, kvb 300, rgi 2k. Geschreven met
- * één stroombron (B-bron), zoals SIMSCH het aanleverde: die vorm past ook het toestandsmodel.
+ * één stroombron (B-bron), zoals SIMSCH het aanleverde: die vorm rekent ook het toestandsmodel (live).
  * Nagerekend met ngspice door SIMSCH (21-12-2026) in de triodetrap bij 250 V: anode in rust
  * 170,0 V, kathode 1,20 V; 58 keer bij 0,1 V top, 42 keer en scheef bij 2 V top (roosterstroom).
  * De pinnen: A, G, K, in de volgorde van het subcircuit.
@@ -26,7 +26,7 @@ D3 5 K DXECC83
 /** De onderdeeldefinitie voor een triodehelft van een ECC83. */
 export const ECC83 = {
   naam: "ECC83",
-  beschrijving: "Dubbeltriode ECC83 (12AX7), één helft. Simulatiemodel van Koren (1996); rekent in ngspice, nog niet live.",
+  beschrijving: "Dubbeltriode ECC83 (12AX7), één helft. Simulatiemodel van Koren (1996); rekent in ngspice en live.",
   sim: { device: "SUBCKT", name: "ECC83", pins: "1=A 2=G 3=K" },
   simModel: ECC83_MODEL,
 };

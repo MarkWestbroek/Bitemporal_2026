@@ -262,3 +262,22 @@ test("ngspice: de triodetrap staat op 170 V in rust en versterkt ongeveer 58 kee
   assert.ok(gem > 165 && gem < 175, `anode in rust ${gem.toFixed(1)} V`);
   assert.ok(keer > 50 && keer < 65, `${keer.toFixed(1)} keer`);
 });
+
+test("live: de triodetrap geeft dezelfde 170 V en 58 keer als ngspice (1.39.0)", async () => {
+  const { naarSpice } = await import("../spice.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb("triodetrap");
+  const n = naarSpice(v.elements, { titel: "triodetrap" });
+  const k = (ref) => n.knoopVan[`vb:triodetrap:${ref}`];
+  const net = n.tekst
+    .replace(/\.end\n$/, `VB ${k("R1.1")} 0 DC 250\nVIN ${k("IN.1")} 0 SIN(0 0.1 1k)\nRL ${k("UIT.1")} 0 1Meg\n.tran 1e-4 0.3\n.end\n`)
+    .replace(/[^\x09\x0a\x20-\x7e]/g, "-");
+  const live = maakLive(net, { knopen: [k("UIT.1"), k("V1.1")], stap: 1 / 48000 });
+  const r = live.verder(Math.round(0.3 * 48000));
+  const uit = r[`v(${k("UIT.1").toLowerCase()})`].slice(-4800);
+  const anode = r[`v(${k("V1.1").toLowerCase()})`].slice(-4800);
+  const gem = anode.reduce((s, x) => s + x, 0) / anode.length;
+  const keer = (Math.max(...uit) - Math.min(...uit)) / 0.2;
+  assert.ok(gem > 165 && gem < 175, `anode in rust ${gem.toFixed(1)} V`);
+  assert.ok(keer > 50 && keer < 65, `${keer.toFixed(1)} keer`);
+});

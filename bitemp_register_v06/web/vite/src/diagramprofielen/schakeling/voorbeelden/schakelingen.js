@@ -266,7 +266,7 @@ const SPECS = [
     id: "triodetrap",
     naam: "Triodetrap (ECC83)",
     rubriek: "Buizen",
-    beschrijving: "De voorversterkertrap uit vrijwel elke gitaarversterker: één helft van een ECC83 (12AX7) met kathodeweerstand en ontkoppeling, op 250 V. V1 heeft een simulatiemodel (Koren): de trap versterkt ongeveer 58 keer en knipt scheef af bij een groot signaal. Rekent in ngspice, nog niet live.",
+    beschrijving: "De voorversterkertrap uit vrijwel elke gitaarversterker: één helft van een ECC83 (12AX7) met kathodeweerstand en ontkoppeling, op 250 V. V1 heeft een simulatiemodel (Koren): de trap versterkt ongeveer 58 keer en knipt scheef af bij een groot signaal.",
     onderdelen: [
       ["IN", "aansluiting", "", 6, 22],
       ["C1", "condensator", "22n", 14, 22],

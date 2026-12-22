@@ -108,7 +108,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   3=K`). De voeding heet `+250V`, zodat de simulatie er een bron op zet; in het blokschema van de
   buizenversterker heet hetzelfde net B+ (`alsBinnenkant` met `hernoem`). In ngspice bij 1 kHz: anode in
   rust 170 V, kathode 1,2 V, 58 keer bij 0,1 V top, scheef afknippen met roosterstroom bij 2 V top. De
-  live motor kent `ln`, `sqrt` en `pow` nog niet (CC-SPICE); ECC84, EL34 en GZ34 hebben nog geen model.
+  live motor rekent het model ook (sinds 22-12, CC-SPICE: `ln`, `sqrt`, `pow`) en geeft dezelfde 170 V en
+  58 keer. ECC84, EL34 en GZ34 hebben nog geen model.
   Een spec van een voorbeeld kan nu `definities` dragen (onderdeel → definitie met `sim` en `simModel`).
 - **Tekstkleur in een symbool** (1.38.1; `opVlak.js`). In het donkere thema is het canvas donker en een
   chip licht. Een tekst waarvan het midden op een gevuld vlak van het symbool ligt (een pinnaam, of de
