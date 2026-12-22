@@ -642,6 +642,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.39.0 (22-12, voorstel SIMSCH, akkoord Mark): de triodetrap rekent: V1 heeft de definitie
+  // ECC83 met het model van Koren (voorbeelden/ecc83.js), de voeding heet +250V; een spec van een
+  // voorbeeld kan onderdeeldefinities dragen (bouw.js). Alleen ngspice; live nog niet.
   // 1.38.1 (17-12, bevinding SIMSCH): in het donkere thema is een pinnaam in een chip weer te lezen
   // (opVlak.js), en de naam boven een losse poort ook.
   // 1.38.0 (17-12, vraag Mark via SIMSCH): een onderdeel heeft een functie ("attack" bij P1), als
@@ -715,7 +718,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.38.1",
+  versie: "1.39.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

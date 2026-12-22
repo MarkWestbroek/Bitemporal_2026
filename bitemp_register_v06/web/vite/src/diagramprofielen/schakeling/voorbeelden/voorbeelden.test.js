@@ -185,7 +185,9 @@ test("blokken gaan naar KiCad: een bladsymbool per blok, de binnenkant als eigen
   const uit = exporteerBlokkenKicad(m, id);
   // Geen melding: ook de netlijst over alle bladen heen is die van het model.
   assert.deepEqual(uit.diagnostiek, []);
-  assert.equal(uit.bestanden.length, 4);
+  // Vier bladen, en het model van de ECC83 als bibliotheek naast de voorversterker (1.39.0).
+  assert.equal(uit.bestanden.filter((b) => b.naam.endsWith(".kicad_sch")).length, 4);
+  assert.deepEqual(uit.bestanden.filter((b) => !b.naam.endsWith(".kicad_sch")).map((b) => b.naam), ["ECC83.lib"]);
   const [hoofd, voor] = uit.bestanden;
   assert.equal((hoofd.tekst.match(/\(sheet\b/g) || []).length, 3);
   assert.match(hoofd.tekst, /"Sheetfile" "Voorversterker_binnenkant_\.kicad_sch"/);
@@ -213,4 +215,50 @@ test("een aardesymbool midden op een draad krijgt een draadeinde: KiCad hangt ee
   assert.ok(aarde);
   const einden = [...tekst.matchAll(/\(pts \(xy ([\d.]+) ([\d.]+)\) \(xy ([\d.]+) ([\d.]+)\)/g)].flatMap((x) => [`${x[1]},${x[2]}`, `${x[3]},${x[4]}`]);
   assert.ok(einden.includes(`${aarde[1]},${aarde[2]}`));
+});
+
+test("de triodetrap rekent: V1 is het subcircuit ECC83 uit zijn definitie, B+ heet +250V (1.39.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const v = vb("triodetrap");
+  const def = v.elements[v.elements["vb:triodetrap:V1"].data.definitie];
+  assert.equal(def.elementType, "onderdeeldefinitie");
+  assert.equal(def.naam, "ECC83");
+  const n = simulatieNetlijst(v.elements, { duur: 0.06 });
+  assert.match(n.tekst, /^XV1 \S+ \S+ \S+ ECC83$/m);
+  assert.match(n.tekst, /^\.subckt ECC83 A G K$/m);
+  assert.match(n.tekst, /^Vvoed_\S+ \S+ 0 DC 250$/m);
+  assert.ok(!n.overgeslagen.some((o) => /V1/.test(o.naam)), JSON.stringify(n.overgeslagen));
+  // A, G en K liggen aan anode-, rooster- en kathodenet.
+  const [, a, g, k] = /^XV1 (\S+) (\S+) (\S+) ECC83$/m.exec(n.tekst);
+  assert.equal(new Set([a, g, k]).size, 3);
+});
+
+test("in het blokschema heeft de voorversterker dezelfde ECC83 en hangt hij aan het gedeelde B+", () => {
+  const v = vb("buizenversterker");
+  const v1 = v.elements["vb:buizenversterker-voorversterker:V1"];
+  assert.equal(v.elements[v1.data.definitie]?.naam, "ECC83");
+  const namen = new Set(Object.values(v.elements).filter((e) => e.elementType === "voeding" || e.elementType === "net").map((e) => e.naam));
+  assert.ok(!namen.has("+250V"));
+});
+
+test("ngspice: de triodetrap staat op 170 V in rust en versterkt ongeveer 58 keer (1.39.0, ijkpunt SIMSCH)", async () => {
+  const { naarSpice } = await import("../spice.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const v = vb("triodetrap");
+  const n = naarSpice(v.elements, { titel: "triodetrap" });
+  const k = (ref) => n.knoopVan[`vb:triodetrap:${ref}`];
+  const net = n.tekst
+    .replace(/\.end\n$/, `VB ${k("R1.1")} 0 DC 250\nVIN ${k("IN.1")} 0 SIN(0 0.1 1k)\nRL ${k("UIT.1")} 0 1Meg\n.tran 10u 60m 40m\n.end\n`)
+    .replace(/[^\x09\x0a\x20-\x7e]/g, "-");
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(net);
+  const r = await sim.runSim();
+  const w = (nm) => r.data.find((d) => d.name.toLowerCase() === `v(${nm.toLowerCase()})`).values;
+  const uit = w(k("UIT.1"));
+  const anode = w(k("V1.1"));
+  const gem = anode.reduce((s, x) => s + x, 0) / anode.length;
+  const keer = (Math.max(...uit) - Math.min(...uit)) / 0.2;
+  assert.ok(gem > 165 && gem < 175, `anode in rust ${gem.toFixed(1)} V`);
+  assert.ok(keer > 50 && keer < 65, `${keer.toFixed(1)} keer`);
 });

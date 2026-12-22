@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+- **Schakeling 1.39.0: de triodetrap rekent.** V1 heeft een onderdeeldefinitie ECC83 met het buismodel van
+  Koren (12AX7); de voeding heet +250V. In ngspice versterkt de trap ongeveer 58 keer en knipt hij scheef af
+  bij een groot signaal. De live motor rekent buizen nog niet. In KiCad gaat het model mee als `ECC83.lib`.
+
 ## [studio/v0.69.0] — 2026-12-19
 
 Samen met api 0.46.0 en render 0.6.17 (het plusteken en het rekenen zitten ook in de backend). Geen
