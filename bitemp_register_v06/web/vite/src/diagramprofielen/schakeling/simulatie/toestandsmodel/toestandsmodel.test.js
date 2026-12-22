@@ -57,6 +57,95 @@ test("uitdrukking: de afgeleide klopt met een differentiequotiënt", () => {
   assert.throws(() => leesUitdrukking("limit(V(a),0,1)", nr), /wordt niet ondersteund/);
 });
 
+// Het Koren-model van een triode (ECC83), in de vorm met één stroombron.
+const ECC83 = `.subckt ECC83 A G K
+B2 A K I=2*pow(max(V(A,K)/600*ln(1+exp(600*(1/100+V(G,K)/sqrt(300+V(A,K)*V(A,K))))),0),1.4)/1060
+RCP A K 1G
+C1 G K 1.6p
+C2 G A 1.7p
+C3 A K 0.46p
+R1 G 5 2k
+D3 5 K DXECC83
+.model DXECC83 D(IS=1n RS=1 CJO=10p TT=1n)
+.ends ECC83
+`;
+const triodetrap = (vin, vb = "250") => `triodetrap\nVB B 0 ${vb}\nRA B A 100k\nX1 A G K ECC83\nRK K 0 1.5k\nCK K 0 25u\nRG G 0 1Meg\nCIN IN G 22n\nVIN IN 0 ${vin}\nCUIT A UIT 22n\nRL UIT 0 1Meg\n${ECC83}`;
+
+test("uitdrukking: ln, sqrt, pow, delen door een spanning en ln(1+exp(x))", () => {
+  const stuur = [];
+  const nr = (a, b) => { const s = `${a},${b}`; return stuur.includes(s) ? stuur.indexOf(s) : stuur.push(s) - 1; };
+  const waarde = (n, w) => {
+    const a = n.a && n.t !== "kies" ? waarde(n.a, w) : 0;
+    switch (n.t) {
+      case "c": return n.v;
+      case "w": return w[n.q];
+      case "neg": return -a;
+      case "+": return a + waarde(n.b, w);
+      case "-": return a - waarde(n.b, w);
+      case "*": return a * waarde(n.b, w);
+      case "/": return a / waarde(n.b, w);
+      case "exp": return Math.exp(a);
+      case "ln": return Math.log(a);
+      case "sqrt": return Math.sqrt(a);
+      case "pow": return Math.pow(a, n.b.v);
+      case "splus": return Math.log(1 + Math.exp(a));
+      case "sigm": return 1 / (1 + Math.exp(-a));
+      case "max": return Math.max(a, waarde(n.b, w));
+      case "kies": return waarde(n.a, w) >= waarde(n.b, w) ? waarde(n.da, w) : waarde(n.db, w);
+      default: throw new Error(n.t);
+    }
+  };
+  const koren = "2*pow(max(V(a,k)/600*ln(1+exp(600*(1/100+V(g,k)/sqrt(300+V(a,k)*V(a,k))))),0),1.4)/1060";
+  for (const [tekst, punten] of [
+    [koren, [[170, -1.2], [75, 1.3], [240, -2.6], [20, 0.5]]],
+    ["ln(V(a,k))*sqrt(V(g,k)) + log(2+V(g,k))/V(a,k) + pow(V(a,k), 3/2) + pow(V(g,k), 2)", [[3, 2], [0.5, 7]]],
+  ]) {
+    stuur.length = 0;
+    const boom = leesUitdrukking(tekst, nr);
+    assert.deepEqual(stuur, ["a,k", "g,k"]);
+    for (const w of punten) for (let q = 0; q < 2; q++) {
+      const stap = 1e-5, op = w.slice(), neer = w.slice();
+      op[q] += stap; neer[q] -= stap;
+      const quotient = (waarde(boom, op) - waarde(boom, neer)) / (2 * stap);
+      const afgeleide = waarde(leidAfNaar(boom, q), w);
+      assert.ok(Math.abs(quotient - afgeleide) <= 1e-6 * Math.max(1e-9, Math.abs(afgeleide)), `${tekst} in ${w} naar w${q}: ${quotient} tegenover ${afgeleide}`);
+    }
+  }
+  // ln(1+exp(x)) wordt één knoop, in beide volgordes; de anodestroom in het werkpunt is die van het model.
+  assert.equal(leesUitdrukking("ln(1+exp(V(a)))", nr).t, "splus");
+  assert.equal(leesUitdrukking("log(exp(V(a))+1)", nr).t, "splus");
+  stuur.length = 0;
+  const ia = waarde(leesUitdrukking(koren, nr), [168.8, -1.2]);
+  assert.ok(Math.abs(ia - 0.8e-3) < 0.05e-3, `anodestroom ${ia}`);
+  assert.throws(() => leesUitdrukking("pow(V(a), V(b))", nr), /exponent van pow moet een getal/);
+});
+
+test("triode (Koren, ECC83): de trap versterkt zoals in ngspice", () => {
+  // IJkgetallen uit ngspice (.tran 10u 60m 40m, venster 40–60 ms): [anode laag, anode hoog, uit laag, uit hoog].
+  const ijk = [[0.1, 164.182, 175.838, -5.868, 5.787], [0.5, 139.722, 197.425, -29.830, 27.888], [2, 74.361, 242.844, -102.910, 66.372]];
+  for (const [top, aLaag, aHoog, uLaag, uHoog] of ijk) {
+    const { y: a, kern } = reken(triodetrap(`SIN(0 ${top} 1k)`), { uitgangen: ["A"] }, 2880);
+    const { y: u } = reken(triodetrap(`SIN(0 ${top} 1k)`), { uitgangen: ["UIT"] }, 2880);
+    const slot = (r) => r.slice(1920);
+    // Top-top binnen 0,5 %: de koppelcondensatoren zijn in ngspice na 40 ms nog niet helemaal in rust,
+    // dus het midden mag iets schelen, de zwaai niet.
+    const zwaai = (r) => hoogste(slot(r)) - laagste(slot(r));
+    assert.ok(Math.abs(zwaai(a) / (aHoog - aLaag) - 1) < 0.005, `${top} V: zwaai anode ${zwaai(a)} tegenover ${aHoog - aLaag}`);
+    assert.ok(Math.abs(zwaai(u) / (uHoog - uLaag) - 1) < 0.005, `${top} V: zwaai uit ${zwaai(u)} tegenover ${uHoog - uLaag}`);
+    assert.ok(Math.abs(hoogste(slot(a)) - aHoog) < 0.2 && Math.abs(laagste(slot(a)) - aLaag) < 0.2, `${top} V: anode ${laagste(slot(a))} tot ${hoogste(slot(a))}`);
+    assert.equal(kern.teller.nietGeconvergeerd, 0);
+    assert.equal(kern.teller.deelstappen, 0);
+  }
+});
+
+test("triode: voeding inschakelen en zwaar oversturen blijft eindig", () => {
+  for (const [vin, vb] of [["SIN(0 0.5 1k)", "PULSE(0 250 1m 1u 1u 1 2)"], ["SIN(0 20 1k)", "250"], ["SIN(0 100 1k)", "250"]]) {
+    const { y, kern } = reken(triodetrap(vin, vb), { uitgangen: ["A"] }, 4800);
+    assert.ok(y.every((x) => Number.isFinite(x) && x > -5 && x < 255), `${vin} / ${vb}: anode ${laagste(y)} tot ${hoogste(y)}`);
+    assert.equal(kern.teller.nietGeconvergeerd, 0);
+  }
+});
+
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
   const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
   const a = 1 / FS / (2 * 1e3 * 100e-9);
