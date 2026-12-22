@@ -16,6 +16,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   of `timeCycle`; de import leest ze terug. Een timer zonder waarde of met een waarde die niet bij
   de soort past geeft een melding, in de export en in het voorstel van de assistent en de MCP.
   Profiel BPMN 1.4.0, regelset van de import versie 5.
+- **Schakeling 1.40.0: bij een onderdeel staat of het kan rekenen** (23-12, vraag Mark). De regel *simulatie*
+  in de inspector noemt het model (uit een definitie, ingebouwd, of standaard) en of het nauwkeurig en live
+  rekent, of waarom het niet meedoet.
 - **Schakeling 1.39.0: de triodetrap rekent.** V1 heeft een onderdeeldefinitie ECC83 met het buismodel van
   Koren (12AX7); de voeding heet +250V. In ngspice versterkt de trap ongeveer 58 keer en knipt hij scheef af
   bij een groot signaal; de live motor (CC-SPICE, sinds 22-12) geeft hetzelfde. In KiCad gaat het model mee als `ECC83.lib`.
@@ -25,6 +28,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   toestandsdiagram van een chip werkt nu in de live motor, met hele getallen; voorheen alleen `n++`.
 - **BPMN-uitvoer voor een engine: een boundary event gaat mee** (`boundaryEvent` op zijn gastheer).
   Voorheen alleen in de losse export; de uitvoer voor een engine sloeg hem met een melding over.
+
+### Hersteld
+- **De inspector toont een definitie die als kaal id bewaard is.** Bij de voorbeeldschakelingen stond er
+  "(geen)", terwijl de simulatie de definitie wel gebruikte. Het advies "Bijwerken uit de bibliotheek" blijft
+  weg bij een definitie die alleen een simulatiemodel heeft.
 
 ## [studio/v0.69.0] — 2026-12-19
 

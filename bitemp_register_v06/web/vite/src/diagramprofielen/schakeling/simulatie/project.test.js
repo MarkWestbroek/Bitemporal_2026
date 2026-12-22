@@ -17,7 +17,7 @@ const h = (id) => id.replace(/[:@]/g, "_");
 const apparaten = (tekst) => tekst.split("\n").filter((r) => /^[A-Z]/.test(r)).length;
 
 test("project Schematics: elke chip vindt zijn definitie", () => {
-  const los = Object.values(elements).filter((e) => e.data?.definitie && !elements[e.data.definitie]).map((e) => e.id);
+  const los = Object.values(elements).filter((e) => e.data?.definitie && !elements[e.data.definitie.elementId]).map((e) => e.id);
   assert.deepEqual(los, []);
 });
 

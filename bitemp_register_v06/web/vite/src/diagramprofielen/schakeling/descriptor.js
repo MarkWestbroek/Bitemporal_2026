@@ -32,6 +32,7 @@ import { vastleggen } from "./bibliotheek/vastleggen.js";
 import { maakBinnenkant } from "./bibliotheek/binnenwerk.js";
 import { alsDeelVanNieuweBehuizing, plaatsVolgendDeel, controleerBehuizing, hernoemDelen } from "./bibliotheek/delen.js";
 import { andereVorm } from "./bibliotheek/vormen.js";
+import { simulatieRegel } from "./simulatieStand.js";
 
 /**
  * "Draden opnieuw leggen" op een onderdeel of net. Bij een selectie (M3 ctx.selectie, 12-12)
@@ -272,6 +273,8 @@ export const elementTypes = [
       valideer: (el, ctx) => [...controleerOnderdeelTegenDefinitie(el, ctx), ...controleerBehuizing(el, ctx)],
       // Een behuizing hernoemen: de delen heten mee (U3 → U3A, U3B; 1.14.0).
       naHernoemen: hernoemDelen,
+      // Kan dit onderdeel rekenen, en waaruit? Alleen-lezen regel in de inspector (1.40.0).
+      afgeleideEigenschappen: simulatieRegel,
       // Kiezen bij plaatsen vanuit de taakbalk (1.12.0): de knoppen Onderdeel en IC bieden de
       // definities uit de bibliotheek aan, of een leeg onderdeel.
       keuzeBijPlaatsen: kiesDefinitieBijPlaatsen,
@@ -642,6 +645,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.40.0 (23-12, vraag Mark): bij een onderdeel staat of en waaruit het rekent (regel "simulatie",
+  // simulatieStand.js: geprobeerd met de vertaler en de live motor). De voorbeelden verwijzen naar
+  // hun definitie met profiel en element, zodat de inspector haar toont.
   // 1.39.0 (22-12, voorstel SIMSCH, akkoord Mark): de triodetrap rekent: V1 heeft de definitie
   // ECC83 met het model van Koren (voorbeelden/ecc83.js), de voeding heet +250V; een spec van een
   // voorbeeld kan onderdeeldefinities dragen (bouw.js). Rekent in ngspice en live (de live kern kent ln/sqrt/pow sinds 22-12).
@@ -718,7 +724,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.39.0",
+  versie: "1.40.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

@@ -102,6 +102,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **Kan dit onderdeel rekenen?** (1.40.0; `simulatieStand.js`, vraag Mark 23-12). De inspector toont bij
+  een onderdeel de alleen-lezen regel *simulatie*: waaruit het rekent (model uit definitie ECC83, ingebouwd
+  model CNT4017, eigen Sim-velden of het standaardmodel) en of dat ook live kan, of "doet niet mee" met de
+  reden. Het onderdeel gaat daarvoor los door dezelfde vertaler en de afleiding van de live motor, met aan
+  elk pootje een eigen net; de regel gaat dus over het model en niet over de bedrading.
+  De verwijzing `data.definitie` is `{profielId, elementId}`; de kiezer leest ook een kaal id, zoals oudere
+  projecten het hebben (`verwijzingUit` in `studio/elementVerwijzing.jsx`).
 - **Buizen rekenen: de ECC83** (1.39.0; `voorbeelden/ecc83.js`, voorstel SIMSCH 21-12). De triodetrap
   heeft een onderdeeldefinitie *ECC83* met het model van Norman Koren (1996; 12AX7: mu 100, ex 1,4,
   kg1 1060, kp 600, kvb 300, rgi 2k), geschreven met één stroombron. Pinnen A, G, K (`Sim.Pins 1=A 2=G

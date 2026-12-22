@@ -220,7 +220,7 @@ test("een aardesymbool midden op een draad krijgt een draadeinde: KiCad hangt ee
 test("de triodetrap rekent: V1 is het subcircuit ECC83 uit zijn definitie, B+ heet +250V (1.39.0)", async () => {
   const { simulatieNetlijst } = await import("../simulatie/transient.js");
   const v = vb("triodetrap");
-  const def = v.elements[v.elements["vb:triodetrap:V1"].data.definitie];
+  const def = v.elements[v.elements["vb:triodetrap:V1"].data.definitie.elementId];
   assert.equal(def.elementType, "onderdeeldefinitie");
   assert.equal(def.naam, "ECC83");
   const n = simulatieNetlijst(v.elements, { duur: 0.06 });
@@ -236,7 +236,7 @@ test("de triodetrap rekent: V1 is het subcircuit ECC83 uit zijn definitie, B+ he
 test("in het blokschema heeft de voorversterker dezelfde ECC83 en hangt hij aan het gedeelde B+", () => {
   const v = vb("buizenversterker");
   const v1 = v.elements["vb:buizenversterker-voorversterker:V1"];
-  assert.equal(v.elements[v1.data.definitie]?.naam, "ECC83");
+  assert.equal(v.elements[v1.data.definitie.elementId]?.naam, "ECC83");
   const namen = new Set(Object.values(v.elements).filter((e) => e.elementType === "voeding" || e.elementType === "net").map((e) => e.naam));
   assert.ok(!namen.has("+250V"));
 });

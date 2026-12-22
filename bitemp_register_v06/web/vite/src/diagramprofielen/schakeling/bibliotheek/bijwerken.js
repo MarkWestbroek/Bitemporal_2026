@@ -241,6 +241,8 @@ export function controleerOnderdeelTegenDefinitie(onderdeel, { elements } = {}) 
     if (definitieRef(onderdeel.data.definitie)?.projectId) return [{ niveau: "info", tekst: "De definitie staat in een gebruikt project dat niet geladen is; bijwerken en controleren kan pas als het geladen is." }];
     return [{ niveau: "waarschuwing", tekst: "De gekozen definitie bestaat niet (meer)." }];
   }
+  // Een definitie met alleen een simulatiemodel (geen pootjes, geen symbool): er valt niets bij te werken.
+  if (!pootjesVan(d).length) return [];
   if (onderdeel.data.definitieVersie == null) return [{ niveau: "info", tekst: `Definitie ${d.naam} gekozen: kies "Bijwerken uit de bibliotheek" voor de pootjes en het symbool.` }];
   if (!isBij(onderdeel, elements)) return [{ niveau: "info", tekst: `De definitie ${d.naam} is veranderd sinds dit onderdeel is getekend (versie ${onderdeel.data.definitieVersie}, nu ${versieVan(d)}). Kies "Bijwerken uit de bibliotheek".` }];
   return [];
