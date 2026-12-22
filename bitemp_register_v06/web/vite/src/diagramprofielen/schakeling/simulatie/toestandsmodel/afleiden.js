@@ -16,7 +16,7 @@
  * De uitkomst is een gewoon object (JSON): de tussenvorm. Daaruit maakt `schrijfJs` een kern voor
  * de browser; `afleiden.py` (de proef) geeft op dezelfde netlijst dezelfde tussenvorm.
  */
-import { leesNetlijst, NietAfleidbaar } from "./netlijst.js";
+import { leesNetlijst, NietAfleidbaar, GYR } from "./netlijst.js";
 import { leesUitdrukking, leidAfNaar, isNul, loopAf, stuurVan } from "./uitdrukking.js";
 
 /**
@@ -136,13 +136,15 @@ export function leidAf(tekst, opties) {
     }
     const a = apparaten.get(m[1].toLowerCase()), wat = m[2].toLowerCase();
     if (a?.soort === "R" && wat === "i") return { naam, grootheid: "stroom", weerstand: a };
+    // De stroom door een spoel is de spanning op haar stroomknoop maal GYR (zie netlijst.js).
+    if (a?.soort === "L" && wat === "i") return { naam, grootheid: "stroom", weerstand: { a: a.x, b: "0", w: 1 / GYR } };
     if (a?.soort === "D" && wat === "id") return { naam, grootheid: "stroom", termen: [[stroomNr(a.naam), 1]] };
     if (a?.soort === "Q" && ["ic", "ib", "ie"].includes(wat)) {
       const [ce, be, bc] = ["_ce", "_be", "_bc"].map((x) => stroomNr(a.naam + x)), s = a.pnp ? -1 : 1;
       const termen = wat === "ic" ? [[ce, s], [bc, -s]] : wat === "ib" ? [[be, s], [bc, s]] : [[ce, -s], [be, -s]];
       return { naam, grootheid: "stroom", termen };
     }
-    throw new NietAfleidbaar(m[1], `de stroom ${naam} kan het toestandsmodel niet leveren (wel: @d…[id], @r…[i], @q…[ic|ib|ie])`);
+    throw new NietAfleidbaar(m[1], `de stroom ${naam} kan het toestandsmodel niet leveren (wel: @d…[id], @r…[i], @l…[i], @q…[ic|ib|ie])`);
   });
 
   const nk = knopen.size;

@@ -102,8 +102,10 @@ Dit geldt voor beide rekenkernen, omdat ze hetzelfde model gebruiken.
 - **Geen gloeidraad**: geen opwarmen, geen brom, geen invloed van de gloeispanning.
 - **Geen ruis en geen microfonie.**
 - **Geen grenswaarden**: het model rekent door boven de maximale dissipatie of anodespanning.
-- **Alleen de triode.** Pentodes, gelijkrichtbuizen en uitgangstransformatoren zijn er nog niet.
-  De live kern kent bovendien nog geen spoelen.
+- **Alleen de triode.** Pentodes en gelijkrichtbuizen zijn er nog niet.
+- **Transformatoren zijn ideaal.** Beide kernen rekenen spoelen en gekoppelde spoelen (de live
+  kern sinds 22-12, met dezelfde uitkomst als SPICE op een uitgangstransformator 5 kΩ : 8 Ω).
+  Verzadiging en verliezen van de kern zitten er niet in.
 
 ## 6. Welke gegevens we zoeken
 

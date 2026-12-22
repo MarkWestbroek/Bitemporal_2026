@@ -1,7 +1,7 @@
 /**
  * Leest een SPICE-netlijst tot de onderdelen waar het toestandsmodel mee kan rekenen.
  *
- * Woordenschat: R, C, V en I (DC, SIN, PULSE, PWL), E, G, B met `I=` of `V=<uitdrukking>`, `.param`, S met een SW-model,
+ * Woordenschat: R, C, L en K (gekoppelde spoelen), V en I (DC, SIN, PULSE, PWL), E, G, B met `I=` of `V=<uitdrukking>`, `.param`, S met een SW-model,
  * D, Q (NPN en PNP), J (NJF en PJF), M (NMOS en PMOS, level 1) en X. Een X wordt uitgeschreven uit zijn `.subckt` (genest mag); alleen de
  * opamp `TL07X` heeft een vaste lineaire vorm met een klem (zie hieronder). Alles wat hier niet
  * in past geeft een {@link NietAfleidbaar} met het onderdeel dat het tegenhoudt.
@@ -20,6 +20,18 @@
  */
 
 import { CHIPS, keurChip } from "./digitaal.js";
+
+/**
+ * Een spoel wordt een gyrator met een condensator: twee gestuurde stroombronnen (geleiding GYR) en
+ * een knoop `<naam>_i` waarvan de spanning de spoelstroom is, gedeeld door GYR. De condensator op
+ * die knoop is L·GYR². Zo is een spoel voor de rest van de motor een gewone toestand: dezelfde
+ * trapeziumregel, en in het werkpunt (condensator open) een kortsluiting, zoals het hoort.
+ * Gekoppelde spoelen (K) delen hun condensatoren: tussen de twee stroomknopen staat −M·GYR²,
+ * met M = k·√(L1·L2), en naar aarde (L + de som van zijn M's)·GYR². Dat is de inductiematrix,
+ * geschreven als capaciteitsmatrix; een enkele condensator daarin mag negatief zijn.
+ * GYR = 1 mS: een stroom van 1 mA staat als 1 V op de stroomknoop.
+ */
+export const GYR = 1e-3;
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, g: 1e9, t: 1e12 };
 /** kT/q bij 27 graden (300,15 K), zoals ngspice. */
@@ -124,6 +136,10 @@ function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
 export function leesNetlijst(tekst, opties = {}) {
   /** @type {Onderdelen} */
   const o = { R: [], C: [], V: [], I: [], E: [], B: [], SW: [], digitaal: [], richtlijnen: {}, apparaten: new Map() };
+  /** @type {{naam: string, a: string, b: string, w: number, x: string, m: number}[]} */
+  const spoelen = [];
+  /** @type {{naam: string, l1: string, l2: string, k: number}[]} */
+  const koppelingen = [];
   for (const m of tekst.matchAll(/^\*\s*@(\w+)\s+(\S+)/gm)) o.richtlijnen[m[1]] = m[2];
 
   // Regels: de titel eraf, vervolgregels (+) aan elkaar, commentaar weg.
@@ -191,6 +207,17 @@ export function leesNetlijst(tekst, opties = {}) {
     const k = naam[0].toUpperCase();
     if (k === "R") { eis(3); o.R.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]) }); o.apparaten.set(naam.toLowerCase(), { soort: "R", ...o.R[o.R.length - 1] }); }
     else if (k === "C") { eis(3); o.C.push({ naam, a: kn(d[0]), b: kn(d[1]), w: getal(d[2]), stijf: false }); }
+    else if (k === "L") {
+      eis(3);
+      const w = getal(d[2]);
+      if (!(w > 0)) throw new NietAfleidbaar(naam, `een spoel vraagt een zelfinductie groter dan nul: ${r}`);
+      spoelen.push({ naam, a: kn(d[0]), b: kn(d[1]), w, x: naam + "_i", m: 0 });
+    } else if (k === "K") {
+      eis(3);
+      const kf = getal(d[2]);
+      if (!(Math.abs(kf) <= 1)) throw new NietAfleidbaar(naam, `de koppelfactor ligt tussen −1 en 1: ${r}`);
+      koppelingen.push({ naam, l1: (d[0] + achter).toLowerCase(), l2: (d[1] + achter).toLowerCase(), k: kf });
+    }
     else if (k === "V" || k === "I") o[k].push({ naam, a: kn(d[0]), b: kn(d[1]), bron: leesBron(naam, d.slice(2).join(" ")) });
     else if (k === "E" || k === "G") { eis(5); o.E.push({ naam, a: kn(d[0]), b: kn(d[1]), c: kn(d[2]), d: kn(d[3]), w: getal(d[4]), stroom: k === "G" }); }
     else if (k === "S") {
@@ -301,11 +328,26 @@ export function leesNetlijst(tekst, opties = {}) {
       const binnen = (knoop) => (knoop === "0" ? "0" : op.get(knoop) ?? `${naam}.${knoop}`);
       for (const rr of s.regels) kaart(rr, binnen, "." + naam, diepte + 1, { ...globaal, ...s.params });
     } else {
-      const wat = { L: "een spoel" }[k] || `een onderdeel van soort ${k}`;
-      throw new NietAfleidbaar(naam, `${wat} kent het toestandsmodel nog niet`);
+      throw new NietAfleidbaar(naam, `een onderdeel van soort ${k} kent het toestandsmodel nog niet`);
     }
   };
   for (const r of kaarten) kaart(r, (x) => x, "", 0, globaal);
+
+  // Spoelen en hun koppelingen (zie GYR). Pas hier, omdat een K naar spoelen wijst die later in de netlijst mogen staan.
+  const spoel = new Map(spoelen.map((s) => [s.naam.toLowerCase(), s]));
+  for (const kp of koppelingen) {
+    const s1 = spoel.get(kp.l1), s2 = spoel.get(kp.l2);
+    if (!s1 || !s2 || s1 === s2) throw new NietAfleidbaar(kp.naam, `de koppeling wijst naar een spoel die niet in de netlijst staat (${!s1 ? kp.l1 : kp.l2})`);
+    const M = kp.k * Math.sqrt(s1.w * s2.w);
+    s1.m += M; s2.m += M;
+    if (M !== 0) o.C.push({ naam: kp.naam + "_m", a: s1.x, b: s2.x, w: -M * GYR * GYR, stijf: false });
+  }
+  for (const s of spoelen) {
+    o.E.push({ naam: "G" + s.naam, a: s.a, b: s.b, c: s.x, d: "0", w: GYR, stroom: true });        // de spoelstroom, van a naar b
+    o.E.push({ naam: "G" + s.naam + "_v", a: "0", b: s.x, c: s.a, d: s.b, w: GYR, stroom: true });  // de spanning over de spoel laadt de stroomknoop
+    if (s.w + s.m !== 0) o.C.push({ naam: s.naam + "_l", a: s.x, b: "0", w: (s.w + s.m) * GYR * GYR, stijf: false });
+    o.apparaten.set(s.naam.toLowerCase(), { soort: "L", naam: s.naam, x: s.x });
+  }
 
   if (rshunt > 0) {
     // Zoals ngspice: een lek op elke knoop, zodat een open ingang niet zweeft. Ook op een knoop

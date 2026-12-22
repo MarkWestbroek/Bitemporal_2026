@@ -38,6 +38,7 @@ try {
 | Kaart | Wat de afleiding ermee doet |
 |---|---|
 | `R`, `C` | Weerstand; condensator (een toestand, trapeziumregel) |
+| `L`, `K` | Spoel en gekoppelde spoelen (transformator); zie Spoelen (22-12) |
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
 | `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
@@ -50,7 +51,7 @@ try {
 | `X` | Uitgeschreven uit zijn `.subckt` (genest mag); `TL07X` heeft een vaste lineaire vorm |
 | `.options rshunt` | Een lek op elke knoop, zoals ngspice |
 
-Wat er niet in zit (spoel, een MOSFET boven level 1 of met body-effect los van de
+Wat er niet in zit (een MOSFET boven level 1 of met body-effect los van de
 source, een JFET met doping-staart `B ≠ 1`, een functie buiten dit rijtje, `.include`) geeft een
 `NietAfleidbaar` met het onderdeel en de reden. Richtlijnen in de netlijst vullen de opties aan:
 `* @uitgang <knoop>`, `* @klem <volt>`, `* @inslingeren <s>`.
@@ -601,3 +602,23 @@ Daarvoor kwamen `ln`, `sqrt`, `pow` met een vaste exponent en de quotiëntregel 
   oplossing: buiten het gebied waar dit model iets zegt.
 - Toelichting voor wie buizen kent, met de verschillen ten opzichte van SPICE:
   `docs/plans/2026-12-22 Buizen in de live kern — verschillen met SPICE (notitie).md`.
+
+## Spoelen en transformatoren
+
+Een spoel `L a b <henry>` wordt bij het lezen een gyrator met een condensator: twee gestuurde
+stroombronnen en een extra knoop `<naam>_i`, waarvan de spanning de spoelstroom is (1 V per mA).
+Voor de rest van de motor is een spoel daarmee een gewone toestand. Dezelfde trapeziumregel als
+ngspice, en in het werkpunt een kortsluiting. Aan afleiden.js en de schrijver veranderde niets.
+
+Gekoppelde spoelen `K <naam> L1 L2 <k>` delen hun condensatoren: de inductiematrix staat er als
+capaciteitsmatrix, met M = k·√(L1·L2). Meer dan twee spoelen mag (een middenaftakking is twee
+helften met elk hun koppeling naar de secundaire en naar elkaar). De stroom door een spoel is als
+uitgang op te vragen: `@l1[i]`.
+
+Getoetst: een RL-kring tegen de trapeziumregel met de hand (verschil < 1e-12 A), een LC-kring op
+haar eigenfrequentie, en de uitgangstransformator 5 kΩ : 8 Ω (20 H, 32 mH, k = 0,998) tegen ngspice:
+primair ±5,01 V, secundair ±0,199 V, 1,0 mA en 24,9 mA.
+
+Niet meegenomen: verzadiging en verliezen van de kern (de spoel is lineair), en de
+beginvoorwaarde `IC=`. Een transformator met koperweerstand, spreiding en wikkelcapaciteit maak je
+met gewone R, L en C eromheen.
