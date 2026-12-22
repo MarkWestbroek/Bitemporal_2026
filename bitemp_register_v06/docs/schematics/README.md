@@ -107,3 +107,8 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
 - **17-12-2026 — functie op de knoppen van de envelop en de stem.** Veertien onderdelen kregen hun *functie* (attack,
   decay, sustain, release; bij de stem ook schaal, stemming, cutoff, resonantie, LFO-snelheid en S1 = LFO naar
   filter). Verder is er niets veranderd; het project telt nog steeds 3932 elementen (sessie SIMSCH, op verzoek van Mark).
+- **23-12-2026 — de triodetrap rekent.** De *Triodetrap (ECC83)* en de voorversterker in de *Buizenversterker*
+  kregen elk een onderdeeldefinitie *ECC83* met het buismodel van Koren (Schakeling 1.39.0), en V1 wijst ernaar.
+  Het voedingsnet van de losse trap heet nu +250V (was B+), zodat de simulatie er een bron op zet; in het
+  blokschema blijft het B+. Tekeningen en diagrammen zijn niet veranderd. Het project telt nu 3934 elementen
+  (sessie M2-ELECTRONICA, op verzoek van Mark).
