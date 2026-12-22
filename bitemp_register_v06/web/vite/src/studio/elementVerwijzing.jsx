@@ -92,12 +92,26 @@ const selectStijl = {
 };
 
 /**
+ * De waarde van een element-verwijzing als `{projectId?, profielId, elementId}`. Een kaal id (oudere
+ * projecten; de simulatie las het wel, de kiezer toonde "(geen)", 23-12) krijgt het profiel waarin
+ * het element staat. Zonder vindplaats het eerste toegestane profiel, zodat de kiezer het id toont.
+ * @param {any} waarde @param {{profielen?: string[]}} regel
+ */
+export function verwijzingUit(waarde, regel) {
+  if (!waarde) return {};
+  if (typeof waarde !== "string") return waarde;
+  const ids = regel?.profielen || getProfieltypen().map((p) => p.id);
+  const profielId = ids.find((id) => standVan(null, id)?.elements?.[waarde]) || ids[0] || null;
+  return { profielId, elementId: waarde };
+}
+
+/**
  * Picker profiel → element; waarde {profielId, elementId}. Met `regel.aard` (M3-aard, bv.
  * "gegevens" voor het type van een BPMN-data-object, 15-11) alleen profielen en elementen
  * waarvan het elementtype die aard heeft.
  */
 function ElementVerwijzingEditor({ regel, waarde, onChange }) {
-  const ref = waarde || {};
+  const ref = verwijzingUit(waarde, regel);
   // Gebruikte projecten die geladen zijn: dan kiest de picker eerst het project.
   const geladen = useGebruikteProjecten((s) => s.projecten);
   const gebruikt = Object.values(geladen).filter((p) => p.status === "geladen" && p.stand);

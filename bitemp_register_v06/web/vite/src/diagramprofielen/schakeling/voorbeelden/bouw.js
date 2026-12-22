@@ -30,6 +30,12 @@ export const aarde = (...aan) => ({ naam: "GND", soort: "aarde", voorkomens: aan
 /** Aarde op een eigen plek, met meer pootjes eraan. */
 export const aardeBij = (op, ...aan) => ({ naam: "GND", soort: "aarde", voorkomens: [{ op, aan }] });
 /** Voeding: elk genoemd pootje krijgt zijn eigen voedingssymbool. */
+/**
+ * De verwijzing naar een onderdeeldefinitie (`data.definitie`), in de vorm van het datatype
+ * element-verwijzing. Met een kaal id rekende de simulatie wel, maar toonde de inspector "(geen)".
+ * @param {string} id
+ */
+export const naarDefinitie = (id) => ({ profielId: SCHAKELING_ID, elementId: id });
 export const voeding = (naam, ...aan) => ({ naam, soort: "voeding", voorkomens: aan.map((a) => ({ op: null, aan: [a] })) });
 /** Voeding op een eigen plek, met meer pootjes eraan. */
 export const voedingBij = (naam, op, ...aan) => ({ naam, soort: "voeding", voorkomens: [{ op, aan }] });
@@ -176,7 +182,7 @@ export function bouwSchakeling(spec) {
     elements[did] ??= { id: did, naam: d.naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { ...(d.beschrijving ? { beschrijving: d.beschrijving } : {}), sim: d.sim, simModel: d.simModel } };
     const o = elements[`${pre}:${ref}`];
     if (!o) throw new Error(`${spec.id}: definitie voor onbekend onderdeel ${ref}`);
-    o.data.definitie = did;
+    o.data.definitie = naarDefinitie(did);
   }
 
   const diagram = { id: `${pre}:diagram`, naam: spec.naam, diagramType: SCHAKELING_ID, nodes, edges: [], connectorVoorkomens, lijnen };

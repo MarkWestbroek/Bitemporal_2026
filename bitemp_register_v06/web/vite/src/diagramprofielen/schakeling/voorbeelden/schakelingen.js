@@ -7,7 +7,7 @@
  *
  * Maat: rastereenheden (1 = 10 px); zie bouw.js voor de schrijfwijze.
  */
-import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij } from "./bouw.js";
+import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij, naarDefinitie } from "./bouw.js";
 import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
 import { ECC83 } from "./ecc83.js";
@@ -559,7 +559,7 @@ function bouwVcfStem() {
   // De definitie van de chip, met het gedragsmodel: zo vindt de vertaler (spice.js) het subcircuit.
   const def = `${pre}:def:SSI2140`;
   v.elements[def] = { id: def, naam: "SSI2140", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "Spanningsgestuurd filter, vier cellen en een Q-VCA (Sound Semiconductor). Gedragsmodel uit de datasheet.", sim: { device: "SUBCKT", name: "SSI2140" }, simModel: SSI2140_MODEL } };
-  v.elements[`${pre}:U1`].data.definitie = def;
+  v.elements[`${pre}:U1`].data.definitie = naarDefinitie(def);
   return v;
 }
 
@@ -635,8 +635,8 @@ function bouwTrommel({ id, naam, beschrijving, ct, cb }) {
     v.elements[did] = { id: did, naam, elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving, sim: { device, name: naam }, simModel: model } };
     return did;
   };
-  v.elements[`${pre}:D505`].data.definitie = def("DSIG", ".model DSIG D(IS=2.5n RS=0.6 N=1.7 BV=100)", "D", "Signaaldiode zoals in de CR-78 (model uit de proef cr78-bd).");
-  v.elements[`${pre}:T1`].data.definitie = def("QCR78", ".model QCR78 NPN(IS=1e-14 BF=200)", "NPN", "Kleine NPN (model uit de proef cr78-bd: IS en BF).");
+  v.elements[`${pre}:D505`].data.definitie = naarDefinitie(def("DSIG", ".model DSIG D(IS=2.5n RS=0.6 N=1.7 BV=100)", "D", "Signaaldiode zoals in de CR-78 (model uit de proef cr78-bd)."));
+  v.elements[`${pre}:T1`].data.definitie = naarDefinitie(def("QCR78", ".model QCR78 NPN(IS=1e-14 BF=200)", "NPN", "Kleine NPN (model uit de proef cr78-bd: IS en BF)."));
   // De drukknop: een concreet onderdeel, dus zijn weergave staat bij het onderdeel (notitie
   // Simulatieweergaven): zolang je drukt is hij dicht.
   v.elements[`${pre}:S1`].data.simWeergave = { soort: "button", label: "slag", vasthouden: true, maat: "medium" };
@@ -795,10 +795,10 @@ function bouwMs20() {
     return did;
   };
   const ota = def("OTA13700", OTA13700_MODEL, "SUBCKT", OTA13700_UITLEG);
-  v.elements[`${pre}:U1`].data.definitie = ota;
-  v.elements[`${pre}:U2`].data.definitie = ota;
+  v.elements[`${pre}:U1`].data.definitie = naarDefinitie(ota);
+  v.elements[`${pre}:U2`].data.definitie = naarDefinitie(ota);
   const d4148 = def("D1N4148", ".model D1N4148 D(IS=2.52n N=1.752 RS=0.568)", "D", "Signaaldiode 1N4148.");
-  for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) v.elements[`${pre}:${d}`].data.definitie = d4148;
+  for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) v.elements[`${pre}:${d}`].data.definitie = naarDefinitie(d4148);
   return v;
 }
 
@@ -941,7 +941,7 @@ function bouwVca() {
   });
   const did = `${pre}:def:OTA13700`;
   v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
-  v.elements[`${pre}:U1`].data.definitie = did;
+  v.elements[`${pre}:U1`].data.definitie = naarDefinitie(did);
   v.elements[`${pre}:S1`].data.simWeergave = { soort: "button", label: "", vasthouden: true, maat: "medium" };
   return v;
 }
@@ -1074,7 +1074,7 @@ function bouwPhaser() {
   });
   const did = `${pre}:def:OTA13700`;
   v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
-  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:U${k}`].data.definitie = did;
+  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:U${k}`].data.definitie = naarDefinitie(did);
   return v;
 }
 
@@ -1194,7 +1194,7 @@ function bouwPhaserJfet() {
   });
   const did = `${pre}:def:J201`;
   v.elements[did] = { id: did, naam: "J201", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "N-kanaal-JFET J201 (model van CC-SPICE, 13-12).", sim: { device: "NJFET", name: "J201" }, simModel: ".model J201 NJF(Beta=1.304m Vto=-0.5952 Lambda=2.5m Rd=1 Rs=1 Is=114.5f)" } };
-  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:Q${k}`].data.definitie = did;
+  for (const k of [1, 2, 3, 4]) v.elements[`${pre}:Q${k}`].data.definitie = naarDefinitie(did);
   return v;
 }
 
@@ -1613,10 +1613,10 @@ function bouwStem() {
   });
   const did = `${pre}:def:OTA13700`;
   v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
-  for (const u of ["U3", "U5", "U6", "U7", "U9"]) v.elements[`${pre}:${u}`].data.definitie = did;
+  for (const u of ["U3", "U5", "U6", "U7", "U9"]) v.elements[`${pre}:${u}`].data.definitie = naarDefinitie(did);
   const dd = `${pre}:def:D1N4148`;
   v.elements[dd] = { id: dd, naam: "D1N4148", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: "Signaaldiode 1N4148.", sim: { device: "D", name: "D1N4148" }, simModel: ".model D1N4148 D(IS=2.52n N=1.752 RS=0.568)" } };
-  for (const d of ["D5", "D6", "D7", "D8", "D9", "D10"]) v.elements[`${pre}:${d}`].data.definitie = dd;
+  for (const d of ["D5", "D6", "D7", "D8", "D9", "D10"]) v.elements[`${pre}:${d}`].data.definitie = naarDefinitie(dd);
   return v;
 }
 
@@ -1751,7 +1751,7 @@ function bouwSequencer() {
   });
   const did = `${pre}:def:OTA13700`;
   v.elements[did] = { id: did, naam: "OTA13700", elementType: "onderdeeldefinitie", compartimenten: [], data: { beschrijving: OTA13700_UITLEG, sim: { device: "SUBCKT", name: "OTA13700" }, simModel: OTA13700_MODEL } };
-  v.elements[`${pre}:U3`].data.definitie = did;
+  v.elements[`${pre}:U3`].data.definitie = naarDefinitie(did);
   return v;
 }
 
@@ -1841,7 +1841,7 @@ function bouwDeler4013() {
     id: did, naam: "CD4013", elementType: "onderdeeldefinitie", compartimenten: [],
     data: { omschrijving: "Dubbele D-flipflop met set en reset; het gedrag als toestandsdiagram staat in de basisbibliotheek.", toestandsdiagram: { projectId: BASISBIBLIOTHEEK, profielId: "statemachine05", diagramId: "gedrag-4013" } },
   };
-  v.elements[`${pre}:U1`].data.definitie = did;
+  v.elements[`${pre}:U1`].data.definitie = naarDefinitie(did);
   return v;
 }
 
