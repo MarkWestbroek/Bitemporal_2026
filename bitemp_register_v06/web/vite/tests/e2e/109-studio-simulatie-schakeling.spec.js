@@ -1477,4 +1477,27 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   expect(run.bp, `B+ ${run.bp} V`).toBeGreaterThan(290);
   expect(run.bp, `B+ ${run.bp} V`).toBeLessThan(320);
   await expect(page.getByTestId("simulatie-voeding-B+")).toContainText("komt uit de schakeling");
+
+  // Beluisteren: de luidspreker zit ín de eindtrap, het blokschema heeft er geen draad van. Met
+  // "In beeld" kijk je in het blok en prik je daar een meter; de hele versterker blijft rekenen.
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  await schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]').click({ force: true });
+  await expect(page.getByTestId("simulatie-bladen").locator("button")).toHaveText(["Buizenversterker (blokschema)", "Voorversterker (binnenkant)", "Eindtrap (binnenkant)", "Voeding (binnenkant)"]);
+  await page.getByTestId("simulatie-blad-Eindtrap (binnenkant)").click();
+  await schema.locator('[data-prik="vb:buizenversterker-eindtrap:LS11.1:d"]').click({ force: true });
+  const knopen = await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.map((m) => m.knoop), SCHERM);
+  expect(knopen).toHaveLength(2);
+  // Een sinus op de ingang: over de luidspreker staat dan wisselspanning van volts.
+  await page.getByTestId("simulatie-invoer-knoop").selectOption(knopen[0]);
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+  const zwaai = () => page.evaluate(({ pad, knoop }) => {
+    const w = window.__e2eModules[pad].useSchakelingRun.getState().uitkomst.vectoren[`v(${knoop.toLowerCase()})`].slice(-4800);
+    return Math.max(...w) - Math.min(...w);
+  }, { pad: SCHERM, knoop: knopen[1] });
+  await expect.poll(zwaai, { timeout: 30_000 }).toBeGreaterThan(2);
+  console.log("[buizenversterker live] zwaai over de luidspreker", await zwaai());
+  // Terug naar het blokschema: de meter in het blok blijft staan (en klinken).
+  await page.getByTestId("simulatie-blad-Buizenversterker (blokschema)").click();
+  await expect(schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]')).toHaveCount(1);
+  expect(await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(2);
 });

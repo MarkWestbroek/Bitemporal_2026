@@ -92,6 +92,12 @@ const METERKLEUR = ["#f97316", "#06b6d4", "#a855f7", "#84cc16", "#ec4899", "#eab
 export const useSchakelingRun = create(() => ({
   diagramId: /** @type {string|null} */ (null),
   /**
+   * Welk blad van de schakeling in beeld staat (null: het gekozen diagram zelf). Een blokschema
+   * rekent met de binnenkant van zijn blokken; hier kijk je in zo'n blok, om er te meten en te
+   * luisteren. Het verandert niets aan wat er rekent.
+   */
+  blad: /** @type {string|null} */ (null),
+  /**
    * Welke motor rekent: `nauwkeurig` is ngspice (een run, in stukken verlengd), `live` het
    * toestandsmodel dat per monster met de klok mee rekent (plan Live simulatie).
    */
@@ -2139,8 +2145,32 @@ function MaakPaneel({ diagramId, vast }) {
   );
 }
 
+/**
+ * De bladen van wat er rekent: het gekozen diagram en de binnenkant van zijn subschakelingen,
+ * diep (dezelfde wandeling als `spiceBereik`, maar dan de diagrammen in plaats van de onderdelen).
+ * @returns {{id: string, naam: string}[]}
+ */
+export function bladenVan(elements, diagrams, diagramId) {
+  const uit = [], gezien = new Set(), rij = [diagramId];
+  while (rij.length) {
+    const id = rij.shift();
+    if (!id || gezien.has(id) || !diagrams?.[id]) continue;
+    gezien.add(id);
+    uit.push({ id, naam: diagrams[id].naam || id });
+    for (const n of diagrams[id].nodes || []) {
+      const e = elements?.[n.elementId];
+      if (e?.elementType === "subschakeling" && typeof e.data?.gedragDiagramId === "string") rij.push(e.data.gedragDiagramId);
+    }
+  }
+  return uit;
+}
+
 export function Main() {
   const diagramId = useSchakelingRun((s) => s.diagramId);
+  const { elements, diagrams } = useSchakeling();
+  const bladen = useMemo(() => (diagramId ? bladenVan(elements, diagrams, diagramId) : []), [elements, diagrams, diagramId]);
+  const gekozenBlad = useSchakelingRun((s) => s.blad);
+  const blad = bladen.some((b) => b.id === gekozenBlad) ? gekozenBlad : diagramId;
   const gekozen = useSchakelingRun((s) => s.beeld);
   const panelen = usePanelen(diagramId);
   const paneelId = useSchakelingRun((s) => s.paneel);
@@ -2160,7 +2190,17 @@ export function Main() {
           {!gevonden?.uitModel && diagramId && <MaakPaneel key={diagramId} diagramId={diagramId} vast={!!gevonden} />}
         </div>
       )}
-      {beeld !== "paneel" && <SchemaMetLicht diagramId={diagramId} />}
+      {beeld !== "paneel" && bladen.length > 1 && (
+        <div style={{ display: "flex", gap: 4, padding: "0 12px 4px", alignItems: "center", flexWrap: "wrap" }} data-testid="simulatie-bladen">
+          <span style={zacht}>In beeld:</span>
+          {bladen.map((b) => (
+            <button key={b.id} type="button" data-testid={`simulatie-blad-${b.naam}`} title="Kijk in dit blok: prik er een meter om er te meten of te luisteren. De hele schakeling blijft rekenen." aria-pressed={blad === b.id} style={blad === b.id ? hoofdknop : knop} onClick={() => zet({ blad: b.id })}>
+              {b.naam}
+            </button>
+          ))}
+        </div>
+      )}
+      {beeld !== "paneel" && <SchemaMetLicht diagramId={blad} />}
       {beeld !== "schema" && gevonden && <Paneel key={gevonden.id} gevonden={gevonden} panelen={panelen} diagramId={diagramId} alleen={beeld === "paneel"} los={beeld === "los"} />}
       <Klavier />
       <Metergrafiek />
