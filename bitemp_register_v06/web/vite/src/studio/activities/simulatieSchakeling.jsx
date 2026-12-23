@@ -1401,6 +1401,26 @@ function GeluidBlok() {
   );
 }
 
+/**
+ * Een voedingsnet zonder spanning in de naam (B+): de simulatie zet er zelf geen bron op. Komt de
+ * spanning uit de schakeling (de buizenversterker maakt B+ met zijn gelijkrichter), dan staat hier
+ * wat de run op het net vond; anders dat het niet aan staat. Leest de laatste waarde, afgerond op
+ * hele volt, zodat de zijbalk niet elk beeldje opnieuw tekent.
+ */
+function VoedingUitSchakeling({ voeding }) {
+  const volt = useSchakelingRun((s) => {
+    const rij = s.uitkomst ? spanningVan(s.uitkomst, voeding.knoop) : null;
+    const v = rij?.length ? rij[rij.length - 1] : null;
+    return v == null || !Number.isFinite(v) ? null : Math.round(v);
+  });
+  const tekst = volt == null ? "geen spanning in de naam" : Math.abs(volt) >= 1 ? `komt uit de schakeling: ${volt} V` : "geen spanning in de naam; staat niet aan";
+  return (
+    <p data-testid={`simulatie-voeding-${voeding.naam}`} style={{ ...zacht, margin: 0 }}>
+      {voeding.naam}: {tekst}
+    </p>
+  );
+}
+
 export function Sidebar() {
   const { elements, diagrams } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
@@ -1482,9 +1502,9 @@ export function Sidebar() {
           <p style={kop}>Voeding</p>
           {run.voedingen.length ? (
             run.voedingen.map((v) => (
-              <p key={v.knoop} style={{ ...zacht, margin: 0 }}>
-                {v.naam}: {v.volt == null ? "geen spanning in de naam; staat niet aan" : `${v.volt} V`}
-              </p>
+              v.volt == null ? <VoedingUitSchakeling key={v.knoop} voeding={v} /> : (
+                <p key={v.knoop} style={{ ...zacht, margin: 0 }}>{v.naam}: {v.volt} V</p>
+              )
             ))
           ) : (
             <p style={{ ...zacht, margin: 0 }}>Geen voedingsnet gevonden: er staat nergens spanning op.</p>
