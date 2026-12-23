@@ -18,9 +18,9 @@ test("de regel noemt het model: uit een definitie, ingebouwd, standaard, of geen
   assert.equal(stand("triodetrap", "V1").waarde, "model uit definitie ECC83 · nauwkeurig en live");
   assert.match(stand("sequencer", "U1").waarde, /^ingebouwd model CNT4017 · nauwkeurig en live$/);
   assert.equal(stand("triodetrap", "R1").waarde, "standaardmodel · nauwkeurig en live");
-  const buis = stand("eindtrap-el34", "V1");
+  const buis = stand("cascode", "V1a");
   assert.equal(buis.waarde, "doet niet mee");
-  assert.match(buis.uitleg, /geen simulatiemodel \(EL34\)/);
+  assert.match(buis.uitleg, /geen simulatiemodel \(½ ECC84\)/);
   assert.equal(stand("triodetrap", "IN"), null, "een aansluitpunt heeft geen regel");
 });
 

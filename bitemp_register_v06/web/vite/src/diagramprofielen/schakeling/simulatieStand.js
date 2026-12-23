@@ -62,7 +62,7 @@ function bereken(element, elements) {
   const model = definitie?.data?.simModel
     ? `model uit definitie ${definitie.naam || definitie.id}`
     : sim.device || sim.name
-      ? "eigen Sim-velden"
+      ? (definitie?.data?.sim ? `Sim-velden van definitie ${definitie.naam || definitie.id}` : "eigen Sim-velden")
       : chip
         ? `ingebouwd model${"naam" in chip && chip.naam ? ` ${chip.naam}` : ""}`
         : "standaardmodel";

@@ -102,6 +102,18 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **De buizenversterker rekent als geheel** (1.41.0; `voorbeelden/eindtrap.js`, voorstel SIMSCH 23-12). De
+  eindtrap, de voeding en de luidspreker hebben een definitie met een model:
+  - *EL34*: pentode naar Koren; kG1 en kG2 zijn op het gegevensblad gekozen, want de EL34 staat niet in zijn
+    tabel. Bij 250 V en −13,5 V: 100 mA anode, 14,9 mA schermrooster, 12,6 mA/V (blad 100, 14,9 en 12,5);
+    bij −14,5 V 82 mA waar het blad 70 noemt.
+  - *GZ34*: driehalvemachtswet, k = 1,21 mA/V^1,5. 2× 400 V bij 250 mA geeft 406 V (blad 400), met
+    smoorspoel 325 V (blad 326). Geen opwarmtijd.
+  - *Transformatoren*: gekoppelde spoelen met koperweerstand. De waarden zijn aannamen; geen verzadiging.
+  - *Luidspreker*: een weerstand van 8 Ω. *Lichtnet* (symbool `wisselbron`): 230 V, 50 Hz.
+  In het voorbeeld van de voeding is R1 1 kΩ (was 4k7): anders zakt B+ onder de eindtrap te ver in. In ngspice:
+  B+ 302 V, en 0,2 V top op IN geeft 6,5 V effectief op 8 Ω. De EL34 vraagt `atan`; zolang de live kern die niet
+  kent, rekent hij alleen nauwkeurig. De modellen worden nog door een kenner beoordeeld.
 - **Kan dit onderdeel rekenen?** (1.40.0; `simulatieStand.js`, vraag Mark 23-12). De inspector toont bij
   een onderdeel de alleen-lezen regel *simulatie*: waaruit het rekent (model uit definitie ECC83, ingebouwd
   model CNT4017, eigen Sim-velden of het standaardmodel) en of dat ook live kan, of "doet niet mee" met de
@@ -116,7 +128,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   buizenversterker heet hetzelfde net B+ (`alsBinnenkant` met `hernoem`). In ngspice bij 1 kHz: anode in
   rust 170 V, kathode 1,2 V, 58 keer bij 0,1 V top, scheef afknippen met roosterstroom bij 2 V top. De
   live motor rekent het model ook (sinds 22-12, CC-SPICE: `ln`, `sqrt`, `pow`) en geeft dezelfde 170 V en
-  58 keer. ECC84, EL34 en GZ34 hebben nog geen model.
+  58 keer. De ECC84 heeft nog geen model.
   Een spec van een voorbeeld kan nu `definities` dragen (onderdeel → definitie met `sim` en `simModel`).
 - **Tekstkleur in een symbool** (1.38.1; `opVlak.js`). In het donkere thema is het canvas donker en een
   chip licht. Een tekst waarvan het midden op een gevuld vlak van het symbool ligt (een pinnaam, of de

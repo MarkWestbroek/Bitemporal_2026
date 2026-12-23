@@ -90,7 +90,7 @@ test("de netlijsten kloppen met de schakeling", () => {
   assert.deepEqual(leden(vb("cascode"), "V1b:3"), ["V1a:1", "V1b:3"]);
   // EL34: anode naar de uitgangstrafo, schermrooster via R3 naar de hoogspanning.
   assert.deepEqual(leden(vb("eindtrap-el34"), "V1:3"), ["TR1:2", "V1:3"]);
-  assert.deepEqual(leden(vb("eindtrap-el34"), "B+"), ["R3:2", "TR1:1"]);
+  assert.deepEqual(leden(vb("eindtrap-el34"), "+300V"), ["R3:2", "TR1:1"]);
   // Buizenvoeding: beide anoden aan de trafo, de middenaftakking aan aarde.
   assert.deepEqual(leden(vb("buizenvoeding"), "GND"), ["C1:2", "C2:2", "TR1:4"]);
   assert.deepEqual(leden(vb("buizenvoeding"), "B+"), ["B+:1", "C2:1", "R1:2"]);
@@ -187,7 +187,7 @@ test("blokken gaan naar KiCad: een bladsymbool per blok, de binnenkant als eigen
   assert.deepEqual(uit.diagnostiek, []);
   // Vier bladen, en het model van de ECC83 als bibliotheek naast de voorversterker (1.39.0).
   assert.equal(uit.bestanden.filter((b) => b.naam.endsWith(".kicad_sch")).length, 4);
-  assert.deepEqual(uit.bestanden.filter((b) => !b.naam.endsWith(".kicad_sch")).map((b) => b.naam), ["ECC83.lib"]);
+  assert.deepEqual(uit.bestanden.filter((b) => !b.naam.endsWith(".kicad_sch")).map((b) => b.naam), ["ECC83.lib", "EL34.lib", "OT5K8.lib", "NT300.lib", "GZ34.lib"]);
   const [hoofd, voor] = uit.bestanden;
   assert.equal((hoofd.tekst.match(/\(sheet\b/g) || []).length, 3);
   assert.match(hoofd.tekst, /"Sheetfile" "Voorversterker_binnenkant_\.kicad_sch"/);
@@ -280,4 +280,48 @@ test("live: de triodetrap geeft dezelfde 170 V en 58 keer als ngspice (1.39.0)",
   const keer = (Math.max(...uit) - Math.min(...uit)) / 0.2;
   assert.ok(gem > 165 && gem < 175, `anode in rust ${gem.toFixed(1)} V`);
   assert.ok(keer > 50 && keer < 65, `${keer.toFixed(1)} keer`);
+});
+
+/** Een voorbeeld doorgerekend in ngspice: de laatste 20 ms, met een sinus van 1 kHz op `op`. */
+async function reken(id, { duur, op = null, top = 0 }) {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const n = simulatieNetlijst(vb(id).elements, { duur });
+  assert.deepEqual(n.overgeslagen, []);
+  const net = n.tekst.replace(/^\.tran.*$/m, `.tran 50u ${duur} ${duur - 0.02} 50u`).replace(/\.end\n$/, `${op ? `VINP ${n.knoopVan[op]} 0 SIN(0 ${top} 1k)\n` : ""}.end\n`);
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(net);
+  const r = await sim.runSim();
+  const golf = (pootje) => r.data.find((d) => d.name.toLowerCase() === `v(${n.knoopVan[pootje].toLowerCase()})`).values;
+  const t = r.data.find((d) => d.name === "time").values;
+  const gem = (x) => x.reduce((s, y, i) => (i ? s + ((y + x[i - 1]) / 2) * (t[i] - t[i - 1]) : 0), 0) / (t.at(-1) - t[0]);
+  return { golf, gem, eff: (a, b) => { const x = golf(a), y = golf(b); return Math.sqrt(gem(x.map((v, i) => (v - y[i]) ** 2))); } };
+}
+const tussen = (x, laag, hoog, wat) => assert.ok(x > laag && x < hoog, `${wat}: ${x.toFixed(2)}`);
+
+test("ngspice: het model van de EL34 klopt met het gegevensblad (250 V, −13,5 V; 1.41.0)", async () => {
+  const { EL34 } = await import("./eindtrap.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(`el34\n${EL34.simModel}\nVAA a 0 250\nVG2 g2 0 250\nVG g 0 -13.5\nX1 a g 0 g2 EL34\n.tran 10u 1m\n.end\n`);
+  const r = await sim.runSim();
+  const mA = (naam) => -1000 * r.data.find((d) => d.name.toLowerCase() === `i(${naam})`).values.at(-1);
+  tussen(mA("vaa"), 97, 103, "anodestroom (blad 100 mA)");
+  tussen(mA("vg2"), 14, 16, "schermroosterstroom (blad 14,9 mA)");
+});
+
+test("ngspice: de voeding levert onbelast ongeveer 415 V, de eindtrap ongeveer 4 W (1.41.0)", async () => {
+  const voeding = await reken("buizenvoeding", { duur: 1.5 });
+  tussen(voeding.gem(voeding.golf("vb:buizenvoeding:V1.8")), 400, 430, "kathode van de GZ34");
+  const e = await reken("eindtrap-el34", { duur: 0.42, op: "vb:eindtrap-el34:IN.1", top: 8 });
+  tussen(e.gem(e.golf("vb:eindtrap-el34:V1.8")), 20, 25, "kathode van de EL34");
+  tussen(e.eff("vb:eindtrap-el34:LS1.1", "vb:eindtrap-el34:LS1.2") ** 2 / 8, 3, 5, "vermogen");
+});
+
+test("ngspice: de hele buizenversterker rekent vanaf het lichtnet (1.41.0)", async () => {
+  const e = await reken("buizenversterker", { duur: 1.5, op: "vb:buizenversterker:IN.1", top: 0.2 });
+  tussen(e.gem(e.golf("vb:buizenversterker-eindtrap:R13.2")), 285, 320, "B+");
+  tussen(e.eff("vb:buizenversterker-eindtrap:LS11.1", "vb:buizenversterker-eindtrap:LS11.2"), 5.5, 7.5, "luidspreker");
 });
