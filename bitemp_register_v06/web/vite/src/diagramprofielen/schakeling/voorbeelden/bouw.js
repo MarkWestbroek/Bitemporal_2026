@@ -20,6 +20,7 @@ import { tekenOnderdeel, variantNaam, standaardSymbool, MM } from "../plaats.js"
 import { SYMBOLEN } from "./symbolen.js";
 import { POOTJE_MAAT, POORT_MAAT, NET_MAAT, AARDE_MAAT, VOEDING_MAAT } from "../vormen.js";
 import { SCHAKELING_ID } from "../descriptor.js";
+import { PROFIEL_ID } from "../bibliotheek/definitie.js";
 
 const PX = 10;
 
@@ -33,9 +34,11 @@ export const aardeBij = (op, ...aan) => ({ naam: "GND", soort: "aarde", voorkome
 /**
  * De verwijzing naar een onderdeeldefinitie (`data.definitie`), in de vorm van het datatype
  * element-verwijzing. Met een kaal id rekende de simulatie wel, maar toonde de inspector "(geen)".
+ * `profielId` is het profiel (schakeling05), niet het diagramtype (schakeling): met dat laatste rekende
+ * de simulatie wel, maar toonde de inspector "(niet gevonden)" (hersteld 23-12).
  * @param {string} id
  */
-export const naarDefinitie = (id) => ({ profielId: SCHAKELING_ID, elementId: id });
+export const naarDefinitie = (id) => ({ profielId: PROFIEL_ID, elementId: id });
 export const voeding = (naam, ...aan) => ({ naam, soort: "voeding", voorkomens: aan.map((a) => ({ op: null, aan: [a] })) });
 /** Voeding op een eigen plek, met meer pootjes eraan. */
 export const voedingBij = (naam, op, ...aan) => ({ naam, soort: "voeding", voorkomens: [{ op, aan }] });
