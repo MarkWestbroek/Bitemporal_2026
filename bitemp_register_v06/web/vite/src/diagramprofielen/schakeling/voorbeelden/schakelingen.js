@@ -11,6 +11,7 @@ import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij, naarDefiniti
 import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
 import { ECC83 } from "./ecc83.js";
+import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LUIDSPREKER, LICHTNET } from "./eindtrap.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
 export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer"];
@@ -239,26 +240,26 @@ const SPECS = [
     id: "buizenvoeding",
     naam: "Buizenvoeding met gelijkrichtbuis (GZ34)",
     rubriek: "Voedingen",
-    beschrijving: "Dubbelfasige gelijkrichting: de middenaftakking van de trafo is aarde, de kathode levert de hoogspanning; daarna afvlakking C–R–C.",
+    beschrijving: "Dubbelfasige gelijkrichting: de middenaftakking van de trafo is aarde, de kathode levert de hoogspanning; daarna afvlakking C–R–C. Rekent vanaf het lichtnet: onbelast ongeveer 415 V, in de buizenversterker 302 V.",
     onderdelen: [
-      ["L", "aansluiting", "230 V~", 4, 14],
-      ["N", "aansluiting", "", 4, 18],
+      ["NET", "wisselbron", "230 V~", 4, 16],
       ["TR1", "trafoMidden", "2× 300 V", 14, 16, { label: "boven" }],
       ["V1", "gelijkrichtbuis", "GZ34", 30, 16, { rot: 270, label: "boven" }],
       ["C1", "elco", "32µ", 40, 21, { rot: 90 }],
-      ["R1", "weerstand", "4k7", 46, 16],
+      ["R1", "weerstand", "1k", 46, 16],
       ["C2", "elco", "32µ", 52, 21, { rot: 90 }],
-      ["B+", "aansluiting", "≈ 380 V", 60, 16, { rot: 180 }],
+      ["B+", "aansluiting", "≈ 400 V onbelast", 60, 16, { rot: 180 }],
     ],
     netten: [
-      net("", [8, 14], "L.1", "TR1.P1"),
-      net("", [8, 18], "N.1", "TR1.P2"),
+      net("", [8, 14], "NET.L", "TR1.P1"),
+      net("", [8, 18], "NET.N", "TR1.P2"),
       net("", [21, 14], "TR1.S1", "V1.A2"),
       net("", [21, 18], "TR1.S2", "V1.A1"),
       net("", [40, 16], "V1.K", "C1.+", "R1.1"),
       net("B+", [52, 16], "R1.2", "C2.+", "B+.1"),
       aarde("TR1.M", "C1.-", "C2.-"),
     ],
+    definities: { NET: LICHTNET, TR1: NETTRAFO, V1: GZ34 },
   },
 
   // ── Buizen ─────────────────────────────────────────────────────────────
@@ -326,7 +327,7 @@ const SPECS = [
     id: "eindtrap-el34",
     naam: "Eindtrap met EL34 (klasse A)",
     rubriek: "Buizen",
-    beschrijving: "Enkelvoudige eindtrap: de pentode stuurt de uitgangstransformator, die de luidspreker aanpast. Het schermrooster hangt via een weerstand aan de hoogspanning.",
+    beschrijving: "Enkelvoudige eindtrap: de pentode stuurt de uitgangstransformator, die de luidspreker aanpast. Het schermrooster hangt via een weerstand aan de hoogspanning. Rekent met een geijkt model van de EL34 en een eenvoudige uitgangstransformator: 8 V top op IN geeft ongeveer 4 W.",
     onderdelen: [
       ["IN", "aansluiting", "", 6, 25],
       ["C1", "condensator", "22n", 15, 25],
@@ -346,9 +347,10 @@ const SPECS = [
       net("", [30, 31], "V1.K", "R2.1", "C2.+"),
       net("", [45, 10], "TR1.S1", "LS1.+"),
       net("", [45, 14], "TR1.S2", "LS1.-"),
-      voeding("B+", "TR1.P1", "R3.2"),
+      voeding("+300V", "TR1.P1", "R3.2"),
       aardeBij([28, 43], "R1.2", "R2.2", "C2.-"),
     ],
+    definities: { V1: EL34, TR1: UITGANGSTRAFO, LS1: LUIDSPREKER },
   },
 
   // ── Digitale schakelingen ──────────────────────────────────────────────
@@ -449,7 +451,7 @@ function bouwBuizenversterker() {
     id: "buizenversterker",
     naam: "Buizenversterker (blokschema)",
     rubriek: "Buizen",
-    beschrijving: "Het hele toestel in drie blokken. Dubbelklik op een blok opent zijn binnenkant; de poorten van het blok staan daar ook, met een draad naar binnen.",
+    beschrijving: "Het hele toestel in drie blokken. Dubbelklik op een blok opent zijn binnenkant; de poorten van het blok staan daar ook, met een draad naar binnen. Het hele toestel rekent, vanaf het lichtnet: 0,2 V top op IN geeft ongeveer 5 W in de luidspreker.",
     onderdelen: [
       ["IN", "aansluiting", "gitaar", 6, 12],
       ["Voorversterker", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "triodetrap met ECC83", 20, 12, { binnen: binnen("voorversterker") }],
@@ -462,7 +464,7 @@ function bouwBuizenversterker() {
   const deelNetten = { "voeding|B+": `${pre}:net:B+` };
   const delen = [
     alsBinnenkant(spec("triodetrap"), { id: "buizenversterker-voorversterker", naam: "Voorversterker (binnenkant)", plus: 0, poorten: { IN: `${pre}:Voorversterker.IN`, UIT: `${pre}:Voorversterker.UIT` }, hernoem: { "+250V": "B+" }, deelNetten }),
-    alsBinnenkant(spec("eindtrap-el34"), { id: "buizenversterker-eindtrap", naam: "Eindtrap (binnenkant)", plus: 10, poorten: { IN: `${pre}:Eindtrap.IN` }, deelNetten }),
+    alsBinnenkant(spec("eindtrap-el34"), { id: "buizenversterker-eindtrap", naam: "Eindtrap (binnenkant)", plus: 10, poorten: { IN: `${pre}:Eindtrap.IN` }, hernoem: { "+300V": "B+" }, deelNetten }),
     alsBinnenkant(spec("buizenvoeding"), { id: "buizenversterker-voeding", naam: "Voeding (binnenkant)", plus: 20, poorten: { "B+": `${pre}:Voeding.B+` }, voeding: ["B+"], deelNetten }),
   ].map((s) => bouwSchakeling(s));
   for (const d of delen) Object.assign(hoofd.elements, d.elements);

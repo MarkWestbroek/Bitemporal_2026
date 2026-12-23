@@ -16,6 +16,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   of `timeCycle`; de import leest ze terug. Een timer zonder waarde of met een waarde die niet bij
   de soort past geeft een melding, in de export en in het voorstel van de assistent en de MCP.
   Profiel BPMN 1.4.0, regelset van de import versie 5.
+- **Schakeling 1.41.0: de buizenversterker rekent als geheel, vanaf het lichtnet** (23-12, vraag Mark). De EL34,
+  de GZ34, beide transformatoren en de luidspreker hebben een model; de buizen zijn geijkt op hun gegevensblad.
+  0,2 V top op de ingang geeft ongeveer 5 W. De eindtrap en de voeding rekenen ook los.
 - **Schakeling 1.40.0: bij een onderdeel staat of het kan rekenen** (23-12, vraag Mark). De regel *simulatie*
   in de inspector noemt het model (uit een definitie, ingebouwd, of standaard) en of het nauwkeurig en live
   rekent, of waarom het niet meedoet.

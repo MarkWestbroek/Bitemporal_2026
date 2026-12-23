@@ -179,6 +179,12 @@ export const SYMBOLEN = {
     vormen: [lijn([-1.2, -0.3], [1.2, -0.3]), doos(-0.6, 0.2, 0.6, 0.45, "rand"), ...PLUSJE(-1.2, -1.1)],
     pennen: [["+", "1", 0, -2, 0, 1, 1.7], ["-", "2", 0, 2, 0, -1, 1.55]],
   },
+  /** Wisselspanningsbron (het lichtnet): L boven, N onder, aansluitingen rechts. */
+  wisselbron: {
+    type: "onderdeel",
+    vormen: [cirkel(-1, 0, 1.5, "vlak"), lijn([-1, -2], [-1, -1.5]), lijn([-1, 2], [-1, 1.5]), lijn([-1.8, 0], [-1.6, -0.45], [-1.4, -0.45], [-1, 0], [-0.6, 0.45], [-0.4, 0.45], [-0.2, 0])],
+    pennen: [["L", "1", 2, -2, -1, 0, 3], ["N", "2", 2, 2, -1, 0, 3]],
+  },
   luidspreker: {
     type: "onderdeel",
     vormen: [doos(-0.6, -1, 0.2, 1), vlak("vlak", [0.2, -1], [1.6, -2.2], [1.6, 2.2], [0.2, 1])],
