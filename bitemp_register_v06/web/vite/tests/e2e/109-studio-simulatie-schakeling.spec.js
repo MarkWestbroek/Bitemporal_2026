@@ -1461,8 +1461,8 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   await page.getByTestId("simulatie-schakeling-start").click();
   const status = page.getByTestId("simulatie-schakeling-status");
   await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
-  // Alle blokken tellen mee: voeding, voortrap en eindtrap, 21 onderdelen samen.
-  await expect(status).toContainText("21 onderdelen");
+  // Alle blokken tellen mee: voeding, voortrap, toonregeling en eindtrap, 38 onderdelen samen.
+  await expect(status).toContainText("38 onderdelen");
   // De voeding komt op: de gelijkrichtbuis laadt de afvlakking in een paar seconden.
   await expect.poll(nu, { timeout: 120_000 }).toBeGreaterThan(6);
   const run = await page.evaluate((pad) => {
@@ -1480,13 +1480,11 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   expect(run.bp, `B+ ${run.bp} V`).toBeLessThan(320);
   await expect(page.getByTestId("simulatie-voeding-B+")).toContainText("komt uit de schakeling");
 
-  // Beluisteren: de luidspreker zit ín de eindtrap, het blokschema heeft er geen draad van. Met
-  // "In beeld" kijk je in het blok en prik je daar een meter; de hele versterker blijft rekenen.
+  // Beluisteren: de luidspreker staat op het blokschema (Schakeling 1.42.0). Een meter op IN en
+  // een op de luidspreker.
   const schema = page.getByTestId("simulatie-schakeling-schema");
   await schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]').click({ force: true });
-  await expect(page.getByTestId("simulatie-bladen").locator("button")).toHaveText(["Buizenversterker (blokschema)", "Voorversterker (binnenkant)", "Eindtrap (binnenkant)", "Voeding (binnenkant)"]);
-  await page.getByTestId("simulatie-blad-Eindtrap (binnenkant)").click();
-  await schema.locator('[data-prik="vb:buizenversterker-eindtrap:LS11.1:d"]').click({ force: true });
+  await schema.locator('[data-prik="vb:buizenversterker:LS1.1:d"]').click({ force: true });
   const knopen = await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.map((m) => m.knoop), SCHERM);
   expect(knopen).toHaveLength(2);
   // Een sinus op de ingang: over de luidspreker staat dan wisselspanning van volts.
@@ -1506,15 +1504,26 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   await expect.poll(async () => Number(await vu.getAttribute("data-volt")), { timeout: 15_000 }).toBeGreaterThan(2);
   console.log("[buizenversterker live] VU over de luidspreker", await vu.getAttribute("data-volt"));
   expect(Number(await vu.getAttribute("data-volt"))).toBeLessThan(12);
-  // De sterkte van de toon is instelbaar: op 100 mV is de versterker niet meer overstuurd en
-  // staat er duidelijk minder over de luidspreker.
+  // De sterkte van de toon is instelbaar. Met twee trioden vóór de eindtrap is 100 mV nog
+  // overstuurd; op 10 mV staat er duidelijk minder over de luidspreker.
   const luid = Number(await vu.getAttribute("data-volt"));
-  await page.getByTestId("simulatie-invoer-top").fill("-1");
-  await expect(page.getByTestId("simulatie-invoer-top-tekst")).toHaveText("100 mV");
+  await page.getByTestId("simulatie-invoer-top").fill("-2");
+  await expect(page.getByTestId("simulatie-invoer-top-tekst")).toHaveText("10 mV");
   await expect.poll(async () => Number(await vu.getAttribute("data-volt")), { timeout: 15_000 }).toBeLessThan(luid * 0.7);
-  console.log("[buizenversterker live] VU bij 100 mV top", await vu.getAttribute("data-volt"));
-  // Terug naar het blokschema: de meter in het blok blijft staan (en klinken).
+  console.log("[buizenversterker live] VU bij 10 mV top", await vu.getAttribute("data-volt"));
+  // De volumeknop (P5, in het blok Toonregeling) dicht: het wordt stil over de luidspreker.
+  await page.getByTestId("simulatie-invoer-top").fill("0");
+  await page.getByTestId("simulatie-bedien-P5").fill("0");
+  await expect.poll(async () => Number(await vu.getAttribute("data-volt")), { timeout: 15_000 }).toBeLessThan(0.2);
+  await page.getByTestId("simulatie-bedien-P5").fill("0.5");
+
+  // Kijken in een blok: met "In beeld" prik je een meter in de eindtrap (het signaal na Volume);
+  // de hele versterker blijft rekenen, en de meters blijven staan als je teruggaat.
+  await expect(page.getByTestId("simulatie-bladen").locator("button")).toHaveText(["Buizenversterker (blokschema)", "Voorversterker (binnenkant)", "Toonregeling (binnenkant)", "Eindtrap (binnenkant)", "Voeding (binnenkant)"]);
+  await page.getByTestId("simulatie-blad-Eindtrap (binnenkant)").click();
+  await schema.locator('[data-prik="vb:buizenversterker-eindtrap:C11.1:d"]').click({ force: true });
+  await expect.poll(() => page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(3);
   await page.getByTestId("simulatie-blad-Buizenversterker (blokschema)").click();
   await expect(schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]')).toHaveCount(1);
-  expect(await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(2);
+  expect(await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(3);
 });
