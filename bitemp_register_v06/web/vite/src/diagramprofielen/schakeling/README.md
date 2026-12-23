@@ -112,8 +112,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   - *Transformatoren*: gekoppelde spoelen met koperweerstand. De waarden zijn aannamen; geen verzadiging.
   - *Luidspreker*: een weerstand van 8 Ω. *Lichtnet* (symbool `wisselbron`): 230 V, 50 Hz.
   In het voorbeeld van de voeding is R1 1 kΩ (was 4k7): anders zakt B+ onder de eindtrap te ver in. In ngspice:
-  B+ 302 V, en 0,2 V top op IN geeft 6,5 V effectief op 8 Ω. De EL34 vraagt `atan`; zolang de live kern die niet
-  kent, rekent hij alleen nauwkeurig. De modellen worden nog door een kenner beoordeeld.
+  B+ 302 V, en 0,2 V top op IN geeft 6,5 V effectief op 8 Ω. De live motor
+  (met `atan`, 23-12, CC-SPICE) geeft hetzelfde: 6,49 V en B+ 302 V. De modellen worden nog door een kenner beoordeeld.
 - **Kan dit onderdeel rekenen?** (1.40.0; `simulatieStand.js`, vraag Mark 23-12). De inspector toont bij
   een onderdeel de alleen-lezen regel *simulatie*: waaruit het rekent (model uit definitie ECC83, ingebouwd
   model CNT4017, eigen Sim-velden of het standaardmodel) en of dat ook live kan, of "doet niet mee" met de
