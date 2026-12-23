@@ -1,7 +1,7 @@
 // Tests voor de bibliotheek van simulatieweergaven (notitie "Simulatieweergaven" §3–4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SOORTEN, soortInfo, standaardWeergave, standaardMeter, weergaveVoor, ledHelderheid, ledKleurUitWaarde, formatteerMeting, meterWijzer, meterSchaal, displayTekst, METER_HALVE_SLAG } from "./weergaven.js";
+import { SOORTEN, soortInfo, standaardWeergave, standaardMeter, weergaveVoor, ledHelderheid, ledKleurUitWaarde, formatteerMeting, meterWijzer, meterSchaal, effectieveWaarde, displayTekst, METER_HALVE_SLAG } from "./weergaven.js";
 import { vanTaper, naarTaper, effectieveTaper, wielStap, sleepwegPx, draaiStap } from "./taper.js";
 
 test("acht soorten, elk toont of bedient", () => {
@@ -100,4 +100,18 @@ test("taper: lin, log en exp heen en terug", () => {
 
 test("een dubbele potmeter krijgt één draaiknop, zoals een potmeter", () => {
   assert.equal(standaardWeergave({ elementType: "dubbelepotmeter", naam: "P1", data: {} })?.soort, "knob");
+});
+
+test("effectieveWaarde: het wisselende deel, zonder de gelijkspanning (VU-meter)", () => {
+  // Een sinus van 10 V top op 250 V gelijkspanning, 1 kHz, bemonsterd op 48 kHz: 10/√2 = 7,07 V.
+  const n = 48000, tijd = Array.from({ length: n }, (_, k) => k / 48000);
+  const sinus = tijd.map((t) => 250 + 10 * Math.sin(2 * Math.PI * 1000 * t));
+  assert.ok(Math.abs(effectieveWaarde(tijd, sinus, n - 1) - 10 / Math.SQRT2) < 0.01);
+  // Zuivere gelijkspanning geeft 0, geen uitslag van honderden volt.
+  assert.ok(effectieveWaarde(tijd, tijd.map(() => 250), n - 1) < 1e-6);
+  // Een ongelijkmatige tijdas (ngspice) weegt op tijd: een blok van ±2 V is 2 V effectief.
+  const t2 = [0, 0.001, 0.0011, 0.002, 0.0021, 0.003], blok = [2, 2, -2, -2, 2, 2];
+  assert.ok(Math.abs(effectieveWaarde(t2, blok, 5) - 2) < 0.2);
+  assert.equal(effectieveWaarde(tijd, null, 10), null);
+  assert.equal(effectieveWaarde(tijd, sinus, 0), null);
 });
