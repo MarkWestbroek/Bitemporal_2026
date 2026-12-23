@@ -285,8 +285,14 @@ onderdelen, niets overgeslagen, vanaf het lichtnet.
 - In de live kern, in het scherm (SIMSCH, 23-12): B+ 305 V na 6 s; M2-ELECTRONICA mat live
   6,49 V effectief over 8 Ω.
 
-Er is een vaste browsertest die het blokschema live start en B+ controleert. Met een toon op de
-ingang beluisterd is de versterker nog niet.
+Er is een vaste browsertest die het blokschema live start en B+ controleert.
+
+**Beluisteren (23-12).** De luidspreker zit in het blok Eindtrap. In het simulatiescherm kies je
+bij "In beeld" de binnenkant van een blok en prik je daar een meter; de hele versterker blijft
+rekenen. Een meter kan als VU-meter staan: de effectieve waarde van het wisselende deel over
+300 ms, zonder de gelijkspanning. De toon op de ingang heeft een instelbare sterkte (10 mV tot
+10 V top). Gemeten live over de 8 Ω: 7,7 V effectief bij 1 V top op de ingang (overstuurd) en
+4,0 V bij 100 mV top.
 
 ## 8. Vragen aan wie buizen kent
 
@@ -316,7 +322,8 @@ ingang beluisterd is de versterker nog niet.
 | Live kern: `atan` voor de pentode | gebouwd en gemeten, 23-12 | CC-SPICE |
 | EL34, GZ34, transformatoren, luidspreker en lichtnet in de voorbeelden | in Schakeling 1.41.0, uitgebracht in Studio 0.70.0 (23-12) | M2-ELECTRONICA |
 | Scoop en meters op honderden volts | nog te controleren | SIMSCH |
-| De hele versterker live en in het scherm | werkt, browsertest erbij (23-12); nog niet beluisterd | SIMSCH |
+| De hele versterker live en in het scherm | werkt, browsertest erbij (23-12); te beluisteren via "In beeld" | SIMSCH |
+| Volume, drive en toonregeling in de versterker | voorstel van M2-ELECTRONICA, nog niet gebouwd | M2-ELECTRONICA |
 | Verzadiging van de transformatorkern; opwarmen van de kathode | open | — |
 
 **De live kern naast ngspice** (gemeten door CC-SPICE op dezelfde trap, zwaai van de uitgang):
