@@ -1394,3 +1394,43 @@ test("scoop: tijd en volt per vakje, met AC, stilstaand of vrijlopend", async ({
   await page.getByTestId("simulatie-scoop-tijd").selectOption({ label: "auto" });
   await expect(tekst).toHaveText("220,0 Hz, 3 perioden");
 });
+
+test("buis: de triodetrap met de ECC83 rekent live in het scherm, op het rustpunt van ngspice (170 V en 1,20 V)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "triodetrap");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const klok = page.getByTestId("simulatie-schakeling-klok");
+  const nu = async () => Number((await klok.textContent()).split("/")[0]);
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  // De buis mag niet zijn overgeslagen: dan liep de motor wel, maar zonder V1.
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 30_000 });
+  // Een meter op de anode (pootje 1) en op de kathode (pootje 3) van V1.
+  await schema.locator('[data-prik="vb:triodetrap:V1.1:d"]').click({ force: true });
+  await schema.locator('[data-prik="vb:triodetrap:V1.3:d"]').click({ force: true });
+  await expect.poll(nu, { timeout: 30_000 }).toBeGreaterThan(0.5);
+  const run = await page.evaluate((pad) => {
+    const s = window.__e2eModules[pad].useSchakelingRun.getState();
+    const laatste = (m) => { const w = s.uitkomst.vectoren[`v(${m.knoop.toLowerCase()})`]; return w[w.length - 1]; };
+    return { meters: s.meters.length, anode: laatste(s.meters[0]), kathode: laatste(s.meters[1]), overgeslagen: (s.netlijst?.overgeslagen || []).map((o) => o.naam) };
+  }, SCHERM);
+  console.log("[triodetrap live]", JSON.stringify(run));
+  expect(run.meters).toBe(2);
+  expect(run.overgeslagen, "V1 rekent mee").not.toContain("V1");
+  // ngspice op dezelfde trap (22-12-2026): anode 170,0 V, kathode 1,20 V.
+  expect(Math.abs(run.anode - 170), `anode ${run.anode} V`).toBeLessThan(3);
+  expect(Math.abs(run.kathode - 1.2), `kathode ${run.kathode} V`).toBeLessThan(0.05);
+});
