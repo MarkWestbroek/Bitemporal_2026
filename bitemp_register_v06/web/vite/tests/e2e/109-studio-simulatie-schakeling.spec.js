@@ -112,7 +112,9 @@ test("de multivibrator knippert: twee leds lichten om en om op in het schema", a
   // In de inspector analoog zetten: een wijzer met een schaal rond wat de meter te zien krijgt.
   await page.getByTestId("simulatie-meterstijl-" + (await meter.getAttribute("data-meter"))).selectOption("analoog");
   await expect(meter.locator('[data-weergave="meter"][data-stijl="analoog"]')).toHaveCount(1);
-  // Een klik op de meter zelf zet hem weer digitaal.
+  // Een klik op de meter zelf gaat verder: eerst de VU-meter, dan weer digitaal.
+  await meter.locator('[data-weergave="meter"]').click();
+  await expect(meter.first()).toHaveAttribute("data-meterstijl", "vu");
   await meter.locator('[data-weergave="meter"]').click();
   await expect(meter.locator('[data-weergave="meter"][data-stijl="digitaal"]')).toHaveCount(1);
   // De emitter hangt aan aarde: 0 V. Nog een keer prikken op dezelfde knoop haalt de meter weg.
@@ -1496,6 +1498,21 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   }, { pad: SCHERM, knoop: knopen[1] });
   await expect.poll(zwaai, { timeout: 30_000 }).toBeGreaterThan(2);
   console.log("[buizenversterker live] zwaai over de luidspreker", await zwaai());
+  // Als VU-meter: de effectieve waarde van het wisselende deel, een rustige uitslag in volts.
+  await page.getByTestId("simulatie-meterstijl-" + knopen[1]).selectOption("vu");
+  const vu = schema.locator(`[data-meter="${knopen[1]}"]`);
+  await expect(vu).toHaveAttribute("data-meterstijl", "vu");
+  await expect(vu.locator('[data-weergave="meter"][data-stijl="analoog"]')).toHaveAttribute("data-tekst", /V~$/);
+  await expect.poll(async () => Number(await vu.getAttribute("data-volt")), { timeout: 15_000 }).toBeGreaterThan(2);
+  console.log("[buizenversterker live] VU over de luidspreker", await vu.getAttribute("data-volt"));
+  expect(Number(await vu.getAttribute("data-volt"))).toBeLessThan(12);
+  // De sterkte van de toon is instelbaar: op 100 mV is de versterker niet meer overstuurd en
+  // staat er duidelijk minder over de luidspreker.
+  const luid = Number(await vu.getAttribute("data-volt"));
+  await page.getByTestId("simulatie-invoer-top").fill("-1");
+  await expect(page.getByTestId("simulatie-invoer-top-tekst")).toHaveText("100 mV");
+  await expect.poll(async () => Number(await vu.getAttribute("data-volt")), { timeout: 15_000 }).toBeLessThan(luid * 0.7);
+  console.log("[buizenversterker live] VU bij 100 mV top", await vu.getAttribute("data-volt"));
   // Terug naar het blokschema: de meter in het blok blijft staan (en klinken).
   await page.getByTestId("simulatie-blad-Buizenversterker (blokschema)").click();
   await expect(schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]')).toHaveCount(1);

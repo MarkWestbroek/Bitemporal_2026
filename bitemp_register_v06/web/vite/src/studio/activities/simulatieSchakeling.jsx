@@ -42,7 +42,7 @@ import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/n
 import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
-import { weergaveVoor, standaardMeter, meterSchaal, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
+import { weergaveVoor, standaardMeter, meterSchaal, effectieveWaarde, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
 import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
 import { useModellerenStore } from "./modellerenActivity.jsx";
@@ -180,7 +180,7 @@ export const useSchakelingRun = create(() => ({
    * De vaste invoer: een toon op een knoop (plan Live simulatie §4.1). De simulatie voegt haar
    * toe aan de netlijst; het schema weet er niet van.
    */
-  /** @type {null | {knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number}} */
+  /** @type {null | {knoop: string, vorm: "sinus" | "zaagtand" | "blok", f: number, ampl: number, top?: number}} */
   invoer: null,
   /**
    * Een live run nagerekend met ngspice (de scheidsrechter, ADR-0018): de uitkomst van ngspice op
@@ -222,9 +222,9 @@ export const useSchakelingRun = create(() => ({
   knoopVan: {},
   /**
    * De meters: waar je geprikt hebt (id van draad, pootje of net), op welke knoop, in welke kleur
-   * en stijl (digitaal of analoog).
+   * en stijl (digitaal, analoog of vu: de effectieve waarde van het wisselende deel).
    */
-  /** @type {{plek: string, knoop: string, kleur: string, stijl?: "digitaal" | "analoog", grootte?: "S" | "M" | "L"}[]} */
+  /** @type {{plek: string, knoop: string, kleur: string, stijl?: "digitaal" | "analoog" | "vu", grootte?: "S" | "M" | "L"}[]} */
   meters: [],
   /**
    * De opstelling: welke weergave een onderdeel krijgt als het niet de standaard is (notitie
@@ -382,9 +382,14 @@ const bespeelbaar = (s) => s.motor === "live" && (naarPoort(s) || !!s.invoer);
 /** Staat het schermtoetsenbord er? Bij een toon pas als je het aanzet: hij zwijgt dan zonder toets. */
 const klavierAan = (s) => bespeelbaar(s) && (s.klavier ?? naarPoort(s));
 
-/** De toon op een knoop bijstellen (vorm, f, ampl, knoop). */
+/**
+ * De toon op een knoop bijstellen (vorm, f, ampl, top, knoop). `top` is de ingestelde sterkte in
+ * volt top; `ampl` is wat de motor krijgt: `top` zolang de toon klinkt, 0 als hij zwijgt (geen
+ * toets ingedrukt). Wie `ampl: 1` zet, zet de toon dus aan op de ingestelde sterkte.
+ */
 function zetInvoer(deel) {
-  const nu = { vorm: "zaagtand", f: 220, ampl: 1, ...useSchakelingRun.getState().invoer, ...deel };
+  const nu = { vorm: "zaagtand", f: 220, ampl: 1, top: 1, ...useSchakelingRun.getState().invoer, ...deel };
+  if (nu.ampl > 0) nu.ampl = nu.top;
   zet({ invoer: nu.knoop ? nu : null });
   pasInvoerToe();
 }
@@ -916,9 +921,11 @@ export function zetWeergave(onderdeel, weergave) {
 }
 
 /**
- * Een meter digitaal of analoog.
+ * Een meter digitaal, analoog of als VU-meter. De VU-meter toont de effectieve waarde van het
+ * wisselende deel (de gelijkspanning eraf) over de laatste 300 ms: hoe hard het geluid is, in
+ * plaats van een spanning die tussen −x en +x heen en weer gaat.
  * @param {string} knoop
- * @param {"digitaal" | "analoog"} stijl
+ * @param {"digitaal" | "analoog" | "vu"} stijl
  */
 export function zetMeterStijl(knoop, stijl) {
   zet({ meters: useSchakelingRun.getState().meters.map((m) => (m.knoop === knoop ? { ...m, stijl } : m)) });
@@ -1297,7 +1304,7 @@ function GeluidBlok() {
             ))}
           </select>
           {run.invoer.vorm === "ruis" ? (
-            <span style={{ ...zacht, flex: 1 }}>{run.motor === "live" ? "witte ruis, ±1 V" : "witte ruis (ngspice: TRNOISE)"}</span>
+            <span style={{ ...zacht, flex: 1 }}>{run.motor === "live" ? "witte ruis" : "witte ruis (ngspice: TRNOISE)"}</span>
           ) : (
             <>
               <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
@@ -1305,6 +1312,13 @@ function GeluidBlok() {
             </>
           )}
         </div>
+      )}
+      {run.invoer && (
+        <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 4px", fontSize: 12 }} title="De sterkte van de toon in volt top (10 mV tot 10 V). Een versterker wil een klein signaal: 1 V op een gitaaringang is flink overstuurd.">
+          <span style={{ minWidth: 52 }}>Sterkte</span>
+          <input data-testid="simulatie-invoer-top" type="range" min="-2" max="1" step="0.01" value={Math.log10(run.invoer.top ?? 1)} onChange={(e) => zetInvoer({ top: Number((10 ** Number(e.target.value)).toPrecision(2)) })} style={{ flex: 1, minWidth: 40 }} />
+          <span data-testid="simulatie-invoer-top-tekst" style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{(run.invoer.top ?? 1) < 1 ? `${Math.round((run.invoer.top ?? 1) * 1000)} mV` : `${run.invoer.top ?? 1} V`}</span>
+        </label>
       )}
       {run.motor === "live" && run.poorten?.gate && (
         <button
@@ -1703,7 +1717,12 @@ function SchemaWeergaven({ plekken }) {
   const schalen = useMemo(() => {
     /** @type {Record<string, {min: number, max: number}>} */
     const uit = {};
-    for (const p of plekken) if (p.wat === "meter") uit[p.knoop] = meterSchaal((uitkomst && spanningVan(uitkomst, p.knoop)) || []);
+    for (const p of plekken) {
+      if (p.wat !== "meter") continue;
+      const s = meterSchaal((uitkomst && spanningVan(uitkomst, p.knoop)) || []);
+      // Een VU-meter begint bij 0; een sinus die de hele zwaai vult komt op 0,35 keer die zwaai.
+      uit[p.knoop] = p.weergave.stijl === "vu" ? { min: 0, max: meterSchaal([0, (s.max - s.min) / 2]).max } : s;
+    }
     return uit;
   }, [plekken, uitkomst]);
   const K = WEERGAVE_SCHAAL;
@@ -1720,12 +1739,14 @@ function SchemaWeergaven({ plekken }) {
         </g>
       );
     }
-    const v = uitkomst ? spanningVan(uitkomst, p.knoop)?.[i] : null;
-    const analoog = p.weergave.stijl === "analoog";
-    const weergave = analoog ? { ...p.weergave, ...schalen[p.knoop] } : p.weergave;
+    const vu = p.weergave.stijl === "vu";
+    const v = !uitkomst ? null : vu ? effectieveWaarde(uitkomst.tijd, spanningVan(uitkomst, p.knoop), i) : spanningVan(uitkomst, p.knoop)?.[i];
+    const analoog = vu || p.weergave.stijl === "analoog";
+    const weergave = analoog ? { ...p.weergave, ...schalen[p.knoop], ...(vu ? { stijl: "analoog", eenheid: "V~" } : {}) } : p.weergave;
+    const volgende = vu ? "digitaal" : analoog ? "vu" : "analoog";
     const M = METER_MATEN[p.grootte] ?? METER_SCHAAL;
     return (
-      <g key={p.sleutel} data-meter={p.knoop} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${M})`}>
+      <g key={p.sleutel} data-meter={p.knoop} data-meterstijl={p.weergave.stijl} data-volt={v == null ? "" : v.toFixed(3)} transform={`translate(${p.x} ${p.y}) scale(${M})`}>
         {/* De stip ligt op de draad: een klik daar haalt de meter weg (de prikplek eronder). */}
         <circle cx={0} cy={0} r={4 / M} fill={p.weergave.kleur} stroke="#fff" strokeWidth={1 / M} pointerEvents="none" />
         {/* Het kruisje boven de stip haalt de meter weg. */}
@@ -1735,8 +1756,8 @@ function SchemaWeergaven({ plekken }) {
           <path d="M -0.6 -3.8 L 0.6 -2.6 M 0.6 -3.8 L -0.6 -2.6" stroke="var(--s-fg, #1f2937)" strokeWidth={0.3} strokeLinecap="round" />
         </g>
         {/* Een klik op de meter zelf wisselt tussen digitaal en analoog. */}
-        <g style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); zetMeterStijl(p.knoop, analoog ? "digitaal" : "analoog"); }}>
-          <title>{`Klik: ${analoog ? "digitaal" : "analoog"}`}</title>
+        <g style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); zetMeterStijl(p.knoop, volgende); }}>
+          <title>{`${vu ? "VU: de effectieve waarde van het wisselende deel over 300 ms. " : ""}Klik: ${volgende === "vu" ? "VU-meter" : volgende}`}</title>
           <MeterGlyph weergave={weergave} x={1.6} y={analoog ? -6.5 : -2.6} waarde={v ?? null} links tekstKleur="var(--s-fg, #1f2937)" />
         </g>
       </g>
@@ -2295,10 +2316,11 @@ export function Inspector() {
             <p key={m.knoop} style={{ fontSize: 12, margin: "0 0 2px", display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
               <span style={{ width: 10, height: 10, borderRadius: 5, background: m.kleur }} />
               <span style={{ flex: 1 }} title={`Knoop ${m.knoop} in de netlijst`}>{knoopNaam(m.knoop)}</span>
-              <span>{(spanningVan(run.uitkomst, m.knoop)?.[i] ?? 0).toFixed(2)} V</span>
+              <span>{m.stijl === "vu" ? `${(effectieveWaarde(run.uitkomst.tijd, spanningVan(run.uitkomst, m.knoop), i) ?? 0).toFixed(2)} V~` : `${(spanningVan(run.uitkomst, m.knoop)?.[i] ?? 0).toFixed(2)} V`}</span>
               <select data-testid={`simulatie-meterstijl-${m.knoop}`} title="Hoe de meter op het schema staat" style={{ ...veld, padding: "0 2px" }} value={m.stijl ?? "digitaal"} onChange={(e) => zetMeterStijl(m.knoop, /** @type {any} */ (e.target.value))}>
                 <option value="digitaal">digitaal</option>
                 <option value="analoog">analoog</option>
+                <option value="vu">VU (effectief)</option>
               </select>
               <select data-testid={`simulatie-metermaat-${m.knoop}`} title="De maat van de meter op het schema" style={{ ...veld, padding: "0 2px" }} value={m.grootte ?? "M"} onChange={(e) => zetMeterGrootte(m.knoop, /** @type {any} */ (e.target.value))}>
                 <option value="S">S</option>

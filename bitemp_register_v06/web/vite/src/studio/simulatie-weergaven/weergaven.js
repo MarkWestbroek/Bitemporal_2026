@@ -177,6 +177,32 @@ export function meterSchaal(waarden) {
 }
 
 /**
+ * De effectieve waarde van het wisselende deel van een signaal, over het laatste stuk tot en met
+ * index `i`: eerst het gemiddelde eraf (de gelijkspanning), dan de wortel uit het gemiddelde
+ * kwadraat. Dat is wat een VU-achtige meter toont: geluid wisselt tussen −x en +x, het
+ * gemiddelde zegt niets, de effectieve waarde zegt hoe hard het is. 300 ms is de traagheid van
+ * een VU-meter. De tijdas mag ongelijkmatig zijn (ngspice): er wordt op tijd gewogen.
+ * @param {ArrayLike<number>} tijd
+ * @param {ArrayLike<number> | null | undefined} waarden
+ * @param {number} i
+ * @param {number} [venster] seconden
+ * @returns {number | null}
+ */
+export function effectieveWaarde(tijd, waarden, i, venster = 0.3) {
+  if (!waarden || !tijd || i < 1 || i >= waarden.length) return null;
+  const vanaf = tijd[i] - venster;
+  let duur = 0, som = 0, kwadraat = 0;
+  for (let k = i; k > 0 && tijd[k] > vanaf; k--) {
+    const dt = tijd[k] - tijd[k - 1], w = waarden[k];
+    if (!(dt > 0) || !Number.isFinite(w)) continue;
+    duur += dt; som += w * dt; kwadraat += w * w * dt;
+  }
+  if (!(duur > 0)) return null;
+  const gemiddeld = som / duur;
+  return Math.sqrt(Math.max(0, kwadraat / duur - gemiddeld * gemiddeld));
+}
+
+/**
  * Wat een display laat zien: de waarde in het formaat, op `cijfers` tekens (rechts uitgelijnd;
  * te lang wordt afgekapt).
  * @param {number|string|boolean|null|undefined} v
