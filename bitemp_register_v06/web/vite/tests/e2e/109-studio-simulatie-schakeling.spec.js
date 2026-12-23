@@ -1434,3 +1434,47 @@ test("buis: de triodetrap met de ECC83 rekent live in het scherm, op het rustpun
   expect(Math.abs(run.anode - 170), `anode ${run.anode} V`).toBeLessThan(3);
   expect(Math.abs(run.kathode - 1.2), `kathode ${run.kathode} V`).toBeLessThan(0.05);
 });
+
+test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ komt uit zijn eigen voeding", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  // Het blokschema met de binnenkant van zijn blokken: de simulatie rekent ze als één schakeling.
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "buizenversterker");
+      const diagrams = Object.fromEntries([v.diagram, ...(v.binnen || [])].map((d) => [d.id, d]));
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const klok = page.getByTestId("simulatie-schakeling-klok");
+  const nu = async () => Number((await klok.textContent()).split("/")[0]);
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  const status = page.getByTestId("simulatie-schakeling-status");
+  await expect(status).toContainText("live op 48 kHz", { timeout: 60_000 });
+  // Alle blokken tellen mee: voeding, voortrap en eindtrap, 21 onderdelen samen.
+  await expect(status).toContainText("21 onderdelen");
+  // De voeding komt op: de gelijkrichtbuis laadt de afvlakking in een paar seconden.
+  await expect.poll(nu, { timeout: 120_000 }).toBeGreaterThan(6);
+  const run = await page.evaluate((pad) => {
+    const s = window.__e2eModules[pad].useSchakelingRun.getState();
+    const bp = s.voedingen.find((v) => v.naam === "B+");
+    const w = bp ? s.uitkomst.vectoren[`v(${bp.knoop.toLowerCase()})`] : null;
+    return { bp: w ? w[w.length - 1] : null, volt: bp?.volt ?? null, overgeslagen: s.overgeslagen.map((o) => o.naam) };
+  }, SCHERM);
+  console.log("[buizenversterker live]", JSON.stringify(run));
+  expect(run.overgeslagen, "geen onderdeel overgeslagen").toEqual([]);
+  // B+ heeft geen spanning in de naam: er staat geen bron op, de schakeling maakt hem zelf.
+  expect(run.volt).toBeNull();
+  // ngspice, belast: 302 V (M2-ELECTRONICA, 23-12-2026); live na 6 s: 305 V.
+  expect(run.bp, `B+ ${run.bp} V`).toBeGreaterThan(290);
+  expect(run.bp, `B+ ${run.bp} V`).toBeLessThan(320);
+  await expect(page.getByTestId("simulatie-voeding-B+")).toContainText("komt uit de schakeling");
+});
