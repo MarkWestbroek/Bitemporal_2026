@@ -102,6 +102,15 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+- **De buizenversterker heeft knoppen en een uitgang** (1.42.0, vraag Mark 23-12). Vier blokken:
+  *Voorversterker* (V1a, Drive, V1b: samen één ECC83), *Toonregeling* (Bas, Midden, Hoog en Volume; het
+  passieve netwerk van gitaarversterkers), *Eindtrap* met poort UIT, en *Voeding*. De luidspreker LS1
+  staat op het blokschema; één kant van de secundaire wikkeling ligt aan aarde. R6 en C6 filteren de
+  voeding van de voorversterker, anders versterkt V1b de rimpel van B+ mee. Alle potmeters: einde 1 aan
+  aarde (of kortgesloten), dus stand 0 is dicht; hun verloop is lineair, dat van echte volumeknoppen
+  meestal logaritmisch. Knoppen halverwege, 50 mV top bij 1 kHz: 2,92 V effectief (1,1 W) in ngspice en
+  live; Drive en Volume open geven bij 10 mV al 4 V. Zonder signaal 17 mV brom. De losse triodetrap en
+  eindtrap houden hun schakeling, dus de binnenkanten zijn nu eigen beschrijvingen in `schakelingen.js`.
 - **De buizenversterker rekent als geheel** (1.41.0; `voorbeelden/eindtrap.js`, voorstel SIMSCH 23-12). De
   eindtrap, de voeding en de luidspreker hebben een definitie met een model:
   - *EL34*: pentode naar Koren; kG1 en kG2 zijn op het gegevensblad gekozen, want de EL34 staat niet in zijn
@@ -226,7 +235,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   is, de naam van de variant uit `voorbeelden/symbolen.js` (`data.symboolVariant`: `elco`, `zener`,
   `pnp`, `ne555`, …). `symboolVoor` (plaats.js) neemt die variant; in KiCad heet het symbool dan
   `Omnium:sym_<variant>`. Daarmee kan zo'n onderdeel ook draaien en spiegelen. Alle voorbeelden
-  gaan zonder melding naar KiCad; de buizenversterker met zijn blokken als vier bestanden
+  gaan zonder melding naar KiCad; de buizenversterker met zijn blokken als vijf bestanden
   (1.34.0, zie *Terug naar KiCad*). Een voorbeeld dat al in een project staat, krijgt dit pas als het opnieuw
   wordt neergezet.
 
@@ -408,7 +417,7 @@ de pootjes die eraan hangen.
 Vijftien schakelingen, zelf uitgetekend als model en diagram, in zeven rubrieken: spanningsdeler,
 RC-filter, led; transistorversterker, astabiele multivibrator; inverterende en niet-inverterende
 opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84), eindtrap
-(EL34) en een buizenversterker als blokschema met drie subschakelingen; NE555; ATtiny85.
+(EL34) en een buizenversterker als blokschema met vier subschakelingen; NE555; ATtiny85.
 
 - `symbolen.js` — de symbolen (één stijl: Europees, weerstand als rechthoekje), ook triode,
   pentode en gelijkrichtbuis; `icSymbool` en `blokSymbool` maken een IC of een blok uit lijstjes.

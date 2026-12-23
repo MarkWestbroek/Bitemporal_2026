@@ -8,6 +8,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+- **Schakeling 1.42.0: de buizenversterker krijgt knoppen en een uitgang** (23-12, vraag Mark). Drive tussen twee
+  trioden, een toonregeling met Bas, Midden en Hoog, en Volume. De luidspreker staat op het blokschema, zodat
+  je daar meet en luistert. Met de knoppen halverwege geeft 50 mV op de ingang ruim 1 W.
+
 ### Opgelost
 - **Schakeling: de voorbeelden verwijzen naar hun definitie met het juiste profiel** (23-12). De inspector toonde
   bij *definitie* "(niet gevonden)"; het rekenen klopte al.

@@ -127,9 +127,9 @@ test("de bouwer: draaien en spiegelen verplaatst de pootjes; fouten in de beschr
 
 test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden buiten en binnen", () => {
   const v = vb("buizenversterker");
-  assert.equal(v.binnen.length, 3);
+  assert.equal(v.binnen.length, 4);
   const blokken = Object.values(v.elements).filter((e) => e.elementType === "subschakeling");
-  assert.deepEqual(blokken.map((b) => b.naam), ["Voorversterker", "Eindtrap", "Voeding"]);
+  assert.deepEqual(blokken.map((b) => b.naam), ["Voorversterker", "Toonregeling", "Eindtrap", "Voeding"]);
   // Elk blok wijst naar zijn binnendiagram.
   for (const b of blokken) assert.ok(v.binnen.some((d) => d.id === b.data.gedragDiagramId), b.naam);
   // De poort UIT van de voorversterker staat buiten op het blok en binnen los op het diagram.
@@ -137,19 +137,21 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
   assert.ok(v.diagram.nodes.some((n) => n.elementId === uit));
   assert.ok(v.binnen[0].nodes.some((n) => n.elementId === uit));
   assert.ok(v.elements[`${uit}:d`] && v.elements[`${uit}:in`], "een draad buiten en een draad binnen");
-  // De netlijst loopt door de blokken heen: de koppelcondensator van de voorversterker hangt aan
-  // die van de eindtrap, en alle trappen hangen aan dezelfde B+ en dezelfde aarde.
-  assert.deepEqual(leden(v, "C3:2"), ["C11:1", "C3:2"]);
-  assert.deepEqual(leden(v, "B+"), ["C22:1", "R13:2", "R1:1", "R21:2", "TR11:1"].sort());
-  assert.deepEqual(leden(v, "GND"), ["C12:2", "C21:2", "C22:2", "C2:2", "R11:2", "R12:2", "R2:2", "R3:2", "TR21:4"].sort());
+  // De netlijst loopt door de blokken heen: van de voorversterker naar de toonregeling, van de loper
+  // van Volume naar de eindtrap, en van de uitgangstrafo naar de luidspreker op het blokschema.
+  assert.deepEqual(leden(v, "C4:2"), ["C31:1", "C4:2", "R31:1", "R7:1"]);
+  assert.deepEqual(leden(v, "C11:1"), ["C11:1", "P5:3"]);
+  assert.deepEqual(leden(v, "LS1:1"), ["LS1:1", "TR11:3"]);
+  assert.deepEqual(leden(v, "B+"), ["C22:1", "R13:2", "R21:2", "R6:2", "TR11:1"].sort());
+  assert.deepEqual(leden(v, "GND"), ["C12:2", "C21:2", "C22:2", "C2:2", "C5:2", "C6:2", "LS1:2", "P1:1", "P3:1", "P5:1", "R11:2", "R12:2", "R2:2", "R3:2", "R5:2", "R7:2", "TR11:4", "TR21:4"].sort());
   assert.equal(Object.values(v.elements).filter((e) => e.elementType === "aarde").length, 1, "één aarde voor het hele toestel");
 });
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 35);
+  assert.equal(Object.keys(m.diagrams).length, 36);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 35);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 36);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
@@ -161,7 +163,7 @@ test("elk voorbeeld gaat naar KiCad: stand en symboolvariant staan op het onderd
     // De buizenversterker bestaat uit blokken met een binnenkant op een ander diagram: zonder die
     // diagrammen erbij gaan de blokken niet mee (met: zie de test hieronder). Al het andere zonder
     // één melding, dus ook met dezelfde netlijst als het model.
-    if (v.id === "buizenversterker") assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), /Voorversterker, Eindtrap, Voeding/);
+    if (v.id === "buizenversterker") assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), /Voorversterker, Toonregeling, Eindtrap, Voeding/);
     else assert.deepEqual(uit.diagnostiek, [], `${v.id}: ${JSON.stringify(uit.diagnostiek)}`);
   }
   // De variant bepaalt het symbool: een elco is geen gewone condensator, een IC heeft zijn eigen pootjes.
@@ -185,11 +187,11 @@ test("blokken gaan naar KiCad: een bladsymbool per blok, de binnenkant als eigen
   const uit = exporteerBlokkenKicad(m, id);
   // Geen melding: ook de netlijst over alle bladen heen is die van het model.
   assert.deepEqual(uit.diagnostiek, []);
-  // Vier bladen, en het model van de ECC83 als bibliotheek naast de voorversterker (1.39.0).
-  assert.equal(uit.bestanden.filter((b) => b.naam.endsWith(".kicad_sch")).length, 4);
+  // Vijf bladen, en het model van de ECC83 als bibliotheek naast de voorversterker (1.39.0).
+  assert.equal(uit.bestanden.filter((b) => b.naam.endsWith(".kicad_sch")).length, 5);
   assert.deepEqual(uit.bestanden.filter((b) => !b.naam.endsWith(".kicad_sch")).map((b) => b.naam), ["ECC83.lib", "EL34.lib", "OT5K8.lib", "NT300.lib", "GZ34.lib"]);
   const [hoofd, voor] = uit.bestanden;
-  assert.equal((hoofd.tekst.match(/\(sheet\b/g) || []).length, 3);
+  assert.equal((hoofd.tekst.match(/\(sheet\b/g) || []).length, 4);
   assert.match(hoofd.tekst, /"Sheetfile" "Voorversterker_binnenkant_\.kicad_sch"/);
   assert.match(hoofd.tekst, /\(pin "UIT" passive/);
   // Binnen is de poort een hiërarchisch label met dezelfde naam.
@@ -200,10 +202,10 @@ test("blokken gaan naar KiCad: een bladsymbool per blok, de binnenkant als eigen
   assert.ok(pad && pad.startsWith(`/${/\(uuid "([^"]+)"/.exec(hoofd.tekst)?.[1]}/`));
   const alle = (re) => uit.bestanden.flatMap((b) => b.tekst.match(re) || []);
   for (const re of [/\(uuid "[^"]+"\)/g, /\(reference "[^"]+"\)/g]) assert.equal(new Set(alle(re)).size, alle(re).length);
-  // Terug te lezen als één schema met vier bladen.
+  // Terug te lezen als één schema met vijf bladen.
   const perNaam = new Map(uit.bestanden.map((b) => [b.naam, b.tekst]));
   const terug = leesKicad(hoofd.tekst, { bestandsnaam: hoofd.naam, leesBlad: (n) => perNaam.get(n) ?? null });
-  assert.equal(terug.bladen.length, 4);
+  assert.equal(terug.bladen.length, 5);
 });
 
 test("een aardesymbool midden op een draad krijgt een draadeinde: KiCad hangt een pen niet aan het midden (1.34.0)", async () => {
@@ -235,8 +237,7 @@ test("de triodetrap rekent: V1 is het subcircuit ECC83 uit zijn definitie, B+ he
 
 test("in het blokschema heeft de voorversterker dezelfde ECC83 en hangt hij aan het gedeelde B+", () => {
   const v = vb("buizenversterker");
-  const v1 = v.elements["vb:buizenversterker-voorversterker:V1"];
-  assert.equal(v.elements[v1.data.definitie.elementId]?.naam, "ECC83");
+  for (const helft of ["V1a", "V1b"]) assert.equal(v.elements[v.elements[`vb:buizenversterker-voorversterker:${helft}`].data.definitie.elementId]?.naam, "ECC83");
   const namen = new Set(Object.values(v.elements).filter((e) => e.elementType === "voeding" || e.elementType === "net").map((e) => e.naam));
   assert.ok(!namen.has("+250V"));
 });
@@ -320,10 +321,40 @@ test("ngspice: de voeding levert onbelast ongeveer 415 V, de eindtrap ongeveer 4
   tussen(e.eff("vb:eindtrap-el34:LS1.1", "vb:eindtrap-el34:LS1.2") ** 2 / 8, 3, 5, "vermogen");
 });
 
-test("ngspice: de hele buizenversterker rekent vanaf het lichtnet (1.41.0)", async () => {
-  const e = await reken("buizenversterker", { duur: 1.5, op: "vb:buizenversterker:IN.1", top: 0.2 });
+test("ngspice: de hele buizenversterker rekent vanaf het lichtnet, met alle knoppen halverwege (1.42.0)", async () => {
+  const e = await reken("buizenversterker", { duur: 2.5, op: "vb:buizenversterker:IN.1", top: 0.05 });
   tussen(e.gem(e.golf("vb:buizenversterker-eindtrap:R13.2")), 285, 320, "B+");
-  tussen(e.eff("vb:buizenversterker-eindtrap:LS11.1", "vb:buizenversterker-eindtrap:LS11.2"), 5.5, 7.5, "luidspreker");
+  tussen(e.gem(e.golf("vb:buizenversterker-voorversterker:V1b.1")), 150, 195, "anode van de tweede triode");
+  const ls = e.golf("vb:buizenversterker:LS1.1"), g = e.gem(ls);
+  tussen(Math.sqrt(e.gem(ls.map((x) => (x - g) ** 2))), 2, 4, "luidspreker");
+});
+
+test("live: Drive, Volume en de toonregeling doen wat erop staat, en zonder signaal bromt het toestel niet (1.42.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb("buizenversterker");
+  const knop = (functie) => Object.values(v.elements).find((e) => e.data?.functie === functie).id;
+  /** Effectieve waarde (zonder gelijkspanning) op de luidspreker, bij `top` volt van `f` hertz op IN. */
+  const luid = (top, f, standen = {}) => {
+    const n = simulatieNetlijst(v.elements, { duur: 1.4, stand: Object.fromEntries(Object.entries(standen).map(([k, pos]) => [knop(k), { pos }])) });
+    assert.deepEqual(n.bedienbaar.map((b) => b.naam), ["P1", "P2", "P3", "P4", "P5"]);
+    const k = n.knoopVan["vb:buizenversterker:LS1.1"];
+    const live = maakLive(n.tekst.replace(/\.end\n$/, `VINP ${n.knoopVan["vb:buizenversterker:IN.1"]} 0 SIN(0 ${top} ${f})\n.end\n`), { knopen: [k], stap: 1 / 48000 });
+    live.verder(62400);
+    const x = Array.from(live.verder(4800)[`v(${k.toLowerCase()})`]);
+    const g = x.reduce((s, y) => s + y, 0) / x.length;
+    return Math.sqrt(x.reduce((s, y) => s + (y - g) ** 2, 0) / x.length);
+  };
+  const midden = luid(0.01, 500);
+  assert.ok(luid(0, 500) < 0.05, "brom");
+  for (const functie of ["drive", "volume"]) {
+    assert.ok(luid(0.01, 500, { [functie]: 1 }) > 1.3 * midden, `${functie} open`);
+    assert.ok(luid(0.01, 500, { [functie]: 0 }) < 0.1 * midden + 0.05, `${functie} dicht`);
+  }
+  for (const [functie, f] of [["bas", 80], ["midden", 500], ["hoog", 5000]]) {
+    const [dicht, open] = [luid(0.01, f, { [functie]: 0 }), luid(0.01, f, { [functie]: 1 })];
+    assert.ok(open > 1.8 * dicht, `${functie}: ${dicht.toFixed(3)} → ${open.toFixed(3)} V`);
+  }
 });
 
 test("elke verwijzing naar een definitie noemt het profiel schakeling05 en een bestaande definitie (23-12)", () => {
