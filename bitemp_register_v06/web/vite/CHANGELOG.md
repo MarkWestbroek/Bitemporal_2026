@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.70.0] — 2026-12-23
+
+Samen met render 0.6.18; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.
+
 ### Toegevoegd
 - **BPMN: een timer draagt een duur, een tijdstip of een herhaling** (20-12, akkoord Mark). Op het
   start-, tussen- en boundary-event verschijnen bij soort timer twee eigenschappen: wat de waarde is

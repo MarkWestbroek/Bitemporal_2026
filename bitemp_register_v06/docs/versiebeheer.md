@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.69.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.70.0`**
+  (2026-12-23: BPMN-timer met duur, tijdstip of herhaling en een boundary event in de uitvoer voor een engine (BPMN 1.4.0); Schakeling 1.41.0: triodetrap met de ECC83, de buizenversterker rekent als geheel, bij een onderdeel staat of en waaruit het rekent; de live kern rekent triode, spoelen en atan; een digitale chip telt live met +; met render 0.6.18, api blijft 0.46.0), daarvoor **`studio/v0.69.0`**
   (2026-12-19: rekenen, datums en het plusteken in expressies, herkomst van beslisgegevens, bewaartermijn, één antwoordvorm voor de MCP-tools en een veld weghalen; taal Paneel 1.0.0, paneel en klavier in een los venster, proef met een WASM-module; profielen alleen-lezen voor een modelleur, licht thema als begin; met api 0.46.0 en render 0.6.17), daarvoor **`studio/v0.68.0`**
   (2026-12-17: verbanden op een veld of beslisregel zien en leggen, MCP-tools beslistabel_vullen en formulier_vullen, rechtsklikmenu op Mappen; stempaneel, schermtoetsenbord en toon volgen, live chips uit een toestandsdiagram, geen gaten meer in het geluid; Schakeling 1.38.0; met render 0.6.16, api blijft 0.45.0), daarvoor **`studio/v0.67.0`**
   (2026-12-16: diepe link naar een modelonderdeel, wetsverwijzing op ArchiMate-requirement en -constraint (ArchiMate 1.3.0, ArchiMate 4 1.2.0), MCP-tools elementen_zoeken, project_afsplitsen en project_vergelijken; muzieksimulatie — opnemen, ruis, midi, envelop en stem, ijken, LFO, mod wheel en DAC; live motor zuiverder en sneller; Schakeling 1.36.2; met render 0.6.15, api blijft 0.45.0), daarvoor **`studio/v0.66.0`**
