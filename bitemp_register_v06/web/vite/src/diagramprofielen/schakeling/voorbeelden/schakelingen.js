@@ -440,9 +440,102 @@ function alsBinnenkant(spec, { id, naam, plus, poorten, voeding: voedingsNetten 
 const spec = (id) => /** @type {any} */ (SPECS.find((s) => s.id === id));
 
 /**
- * De buizenversterker als geheel: een blokschema met drie subschakelingen, elk met zijn
- * binnenkant op een eigen diagram. De poorten van een blok staan ook binnen, en hangen daar
- * aan het net binnen; B+ en aarde zijn overal hetzelfde net.
+ * De voorversterker van het toestel: beide helften van een ECC83, met Drive ertussen. Zo stuurt Drive
+ * de tweede triode over terwijl Volume (in de toonregeling) de sterkte bepaalt. R6 en C6 filteren de
+ * voeding: zonder hen versterkt de tweede triode de rimpel van B+ mee en bromt het toestel.
+ * De potmeters: einde 1 aan aarde, dus stand 0 is dicht en 1 is open; het verloop is lineair.
+ */
+const VOORVERSTERKER = {
+  rubriek: "Buizen",
+  beschrijving: "Twee trioden (samen één ECC83) met Drive ertussen; R6 en C6 houden de brom van de voeding weg.",
+  onderdelen: [
+    ["IN", "aansluiting", "", 6, 22],
+    ["C1", "condensator", "22n", 14, 22],
+    ["R3", "weerstand", "1M", 20, 28, { rot: 90 }],
+    ["V1a", "triode", "½ ECC83", 30, 22],
+    ["R1", "weerstand", "100k", 30, 11, { rot: 90 }],
+    ["R2", "weerstand", "1k5", 30, 32, { rot: 90 }],
+    ["C2", "elco", "25µ", 36, 32, { rot: 90 }],
+    ["C3", "condensator", "22n", 37, 16],
+    ["P1", "potmeter", "1M", 44, 22, { rot: 90, spiegel: true, label: "links", functie: "drive" }],
+    ["V1b", "triode", "½ ECC83", 58, 22],
+    ["R4", "weerstand", "100k", 58, 11, { rot: 90 }],
+    ["R5", "weerstand", "1k5", 58, 32, { rot: 90 }],
+    ["C5", "elco", "25µ", 64, 32, { rot: 90 }],
+    ["C4", "condensator", "100n", 65, 16],
+    ["R7", "weerstand", "1M", 70, 26, { rot: 90 }],
+    ["R6", "weerstand", "22k", 66, 5],
+    ["C6", "elco", "32µ", 44, 9, { rot: 90 }],
+    ["UIT", "aansluiting", "", 74, 16, { rot: 180 }],
+  ],
+  netten: [
+    net("", [10, 22], "IN.1", "C1.1"),
+    net("", [20, 22], "C1.2", "V1a.G", "R3.1"),
+    net("", [30, 16], "R1.2", "V1a.A", "C3.1"),
+    net("", [44, 16], "C3.2", "P1.2"),
+    net("", [30, 28], "V1a.K", "R2.1", "C2.+"),
+    net("", [50, 22], "P1.loper", "V1b.G"),
+    net("", [58, 16], "R4.2", "V1b.A", "C4.1"),
+    net("", [58, 28], "V1b.K", "R5.1", "C5.+"),
+    net("", [70, 16], "C4.2", "UIT.1", "R7.1"),
+    net("", [58, 5], "R4.1", "R6.1", ["R1.1", [30, 5]], ["C6.+", [44, 5]]),
+    voeding("B+", "R6.2"),
+    aarde("C6.-"),
+    aardeBij([44, 39], "R3.2", "R2.2", "C2.-", "P1.1", "R5.2", "C5.-", "R7.2"),
+  ],
+  definities: { V1a: ECC83, V1b: ECC83 },
+};
+
+/**
+ * De toonregeling: het passieve netwerk van gitaarversterkers (Fender, Marshall). Hoog kiest tussen de
+ * tak door C31 en de rest; Bas en Midden zijn regelbare weerstanden. Volume sluit het blok af.
+ */
+const TOONREGELING = {
+  rubriek: "Buizen",
+  beschrijving: "Passieve toonregeling met Bas, Midden en Hoog, en Volume naar de eindtrap.",
+  onderdelen: [
+    ["IN", "aansluiting", "", 4, 14],
+    ["C31", "condensator", "470p", 16, 5],
+    ["R31", "weerstand", "56k", 16, 14],
+    ["C32", "condensator", "22n", 28, 14],
+    ["C33", "condensator", "22n", 28, 24],
+    ["P4", "potmeter", "250k", 38, 8, { rot: 90, spiegel: true, label: "links", functie: "hoog" }],
+    ["P2", "potmeter", "250k", 38, 18, { rot: 90, spiegel: true, label: "links", functie: "bas" }],
+    ["P3", "potmeter", "25k", 38, 28, { rot: 90, spiegel: true, label: "links", functie: "midden" }],
+    ["P5", "potmeter", "1M", 52, 14, { rot: 90, spiegel: true, label: "links", functie: "volume" }],
+    ["UIT", "aansluiting", "", 62, 14, { rot: 180 }],
+  ],
+  netten: [
+    net("", [10, 14], "IN.1", "R31.1", ["C31.1", [10, 5]]),
+    net("", [30, 5], "C31.2", "P4.2"),
+    net("", [22, 14], "R31.2", "C32.1", ["C33.1", [22, 24]]),
+    net("", [38, 14], "C32.2", "P4.1", "P2.2", ["P2.loper", [43, 18], [43, 14]]),
+    net("", [38, 24], "C33.2", "P2.1", "P3.2", ["P3.loper", [43, 28], [43, 24]]),
+    net("", [52, 8], "P4.loper", "P5.2"),
+    net("", [58, 14], "P5.loper", "UIT.1"),
+    aardeBij([38, 36], "P3.1", "P5.1"),
+  ],
+};
+
+/** De losse eindtrap, met een uitgang in plaats van de luidspreker; één kant van de wikkeling aan aarde. */
+function eindtrapMetUitgang() {
+  const e = spec("eindtrap-el34");
+  const { LS1: _luidspreker, ...definities } = e.definities;
+  const secundair = (n) => n.voorkomens.some((vk) => vk.aan.some((a) => /^TR1\.S/.test(a)));
+  return {
+    ...e,
+    beschrijving: "Enkelvoudige eindtrap met de EL34. De luidspreker staat op het blokschema, aan UIT.",
+    onderdelen: [...e.onderdelen.filter(([ref]) => ref !== "LS1"), ["UIT", "aansluiting", "", 54, 10, { rot: 180 }]],
+    netten: [...e.netten.filter((n) => !secundair(n)), net("", [46, 10], "TR1.S1", "UIT.1"), aardeBij([44, 17], "TR1.S2")],
+    definities,
+  };
+}
+
+/**
+ * De buizenversterker als geheel: een blokschema met vier subschakelingen, elk met zijn
+ * binnenkant op een eigen diagram, en de luidspreker (23-12: Drive, toonregeling, Volume en een
+ * uitgang, vraag Mark). De poorten van een blok staan ook binnen, en hangen daar aan het net
+ * binnen; B+ en aarde zijn overal hetzelfde net.
  */
 function bouwBuizenversterker() {
   const pre = "vb:buizenversterker";
@@ -451,21 +544,33 @@ function bouwBuizenversterker() {
     id: "buizenversterker",
     naam: "Buizenversterker (blokschema)",
     rubriek: "Buizen",
-    beschrijving: "Het hele toestel in drie blokken. Dubbelklik op een blok opent zijn binnenkant; de poorten van het blok staan daar ook, met een draad naar binnen. Het hele toestel rekent, vanaf het lichtnet: 0,2 V top op IN geeft ongeveer 5 W in de luidspreker.",
+    beschrijving: "Het hele toestel in vier blokken, met de luidspreker aan de eindtrap. Dubbelklik op een blok opent zijn binnenkant; de poorten van het blok staan daar ook, met een draad naar binnen. Het hele toestel rekent, vanaf het lichtnet. Drive zit in de voorversterker; Bas, Midden, Hoog en Volume in de toonregeling.",
     onderdelen: [
       ["IN", "aansluiting", "gitaar", 6, 12],
-      ["Voorversterker", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "triodetrap met ECC83", 20, 12, { binnen: binnen("voorversterker") }],
-      ["Eindtrap", blokSymbool({ links: ["IN"] }), "EL34 met uitgangstrafo en luidspreker", 42, 12, { binnen: binnen("eindtrap") }],
-      ["Voeding", blokSymbool({ boven: ["B+"] }), "trafo, GZ34 en afvlakking", 31, 26, { binnen: binnen("voeding") }],
+      ["Voorversterker", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "twee trioden (ECC83) met Drive", 20, 12, { binnen: binnen("voorversterker") }],
+      ["Toonregeling", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "Bas, Midden, Hoog en Volume", 40, 12, { binnen: binnen("toonregeling") }],
+      ["Eindtrap", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "EL34 met uitgangstrafo", 60, 12, { binnen: binnen("eindtrap") }],
+      ["Voeding", blokSymbool({ boven: ["B+"] }), "trafo, GZ34 en afvlakking", 40, 26, { binnen: binnen("voeding") }],
+      ["LS1", "luidspreker", "8 Ω", 75, 13],
     ],
-    netten: [net("", [10, 12], "IN.1", "Voorversterker.IN"), net("", [31, 12], "Voorversterker.UIT", "Eindtrap.IN"), voedingBij("B+", [31, 19], "Voeding.B+")],
+    netten: [
+      net("", [10, 12], "IN.1", "Voorversterker.IN"),
+      net("", [30, 12], "Voorversterker.UIT", "Toonregeling.IN"),
+      net("", [50, 12], "Toonregeling.UIT", "Eindtrap.IN"),
+      net("", [70, 12], "Eindtrap.UIT", "LS1.+"),
+      voedingBij("B+", [40, 19], "Voeding.B+"),
+      aardeBij([71, 18], "LS1.-"),
+    ],
     notities: [[6, 2, 34, "Dubbelklik op een blok voor de binnenkant."]],
+    definities: { LS1: LUIDSPREKER },
   });
-  const deelNetten = { "voeding|B+": `${pre}:net:B+` };
+  const deelNetten = { "voeding|B+": `${pre}:net:B+`, "aarde|GND": `${pre}:net:GND` };
+  const poorten = (blok, ...namen) => Object.fromEntries(namen.map((n) => [n, `${pre}:${blok}.${n}`]));
   const delen = [
-    alsBinnenkant(spec("triodetrap"), { id: "buizenversterker-voorversterker", naam: "Voorversterker (binnenkant)", plus: 0, poorten: { IN: `${pre}:Voorversterker.IN`, UIT: `${pre}:Voorversterker.UIT` }, hernoem: { "+250V": "B+" }, deelNetten }),
-    alsBinnenkant(spec("eindtrap-el34"), { id: "buizenversterker-eindtrap", naam: "Eindtrap (binnenkant)", plus: 10, poorten: { IN: `${pre}:Eindtrap.IN` }, hernoem: { "+300V": "B+" }, deelNetten }),
-    alsBinnenkant(spec("buizenvoeding"), { id: "buizenversterker-voeding", naam: "Voeding (binnenkant)", plus: 20, poorten: { "B+": `${pre}:Voeding.B+` }, voeding: ["B+"], deelNetten }),
+    alsBinnenkant(VOORVERSTERKER, { id: "buizenversterker-voorversterker", naam: "Voorversterker (binnenkant)", plus: 0, poorten: poorten("Voorversterker", "IN", "UIT"), deelNetten }),
+    alsBinnenkant(TOONREGELING, { id: "buizenversterker-toonregeling", naam: "Toonregeling (binnenkant)", plus: 0, poorten: poorten("Toonregeling", "IN", "UIT"), deelNetten }),
+    alsBinnenkant(eindtrapMetUitgang(), { id: "buizenversterker-eindtrap", naam: "Eindtrap (binnenkant)", plus: 10, poorten: poorten("Eindtrap", "IN", "UIT"), hernoem: { "+300V": "B+" }, deelNetten }),
+    alsBinnenkant(spec("buizenvoeding"), { id: "buizenversterker-voeding", naam: "Voeding (binnenkant)", plus: 20, poorten: poorten("Voeding", "B+"), voeding: ["B+"], deelNetten }),
   ].map((s) => bouwSchakeling(s));
   for (const d of delen) Object.assign(hoofd.elements, d.elements);
   return { ...hoofd, binnen: delen.map((d) => d.diagram) };
