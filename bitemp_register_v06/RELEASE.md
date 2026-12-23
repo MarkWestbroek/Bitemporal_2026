@@ -8,6 +8,34 @@
 
 ---
 
+## studio 0.70.0 / render 0.6.18 (2026-12-23) — api blijft 0.46.0
+
+Mark 23-12: "ja, breng 0.70.0 zo, na het bericht van SIMSCH uit en rol uit op app en Fundament". Alleen de
+Studio en de render-service; in de backend is sinds 0.46.0 niets veranderd, dus geen nieuwe api en geen
+nieuwe devloop.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Geen nieuwe env-variabelen.
+
+- **BPMN 1.4.0: een timer draagt een duur, een tijdstip of een herhaling** (OMNIUM-UI, akkoord Mark via
+  INRICHTEN_VIZ): `timerSoort` en `timer` op het start-, tussen- en boundary-event, in ISO 8601 of als
+  expressie (`${termijn}`); de uitvoer schrijft `timeDuration`, `timeDate` of `timeCycle`, de import leest
+  ze terug. Een timer zonder waarde of met een verkeerde waarde geeft een melding. Nagegaan op een kale
+  Operaton 2.1.0.
+- **BPMN-uitvoer voor een engine: een boundary event gaat mee.** **Gedrag veranderd**: een proces met een
+  boundary event kreeg in de uitvoer voor een engine een melding en geen `boundaryEvent`; nu staat hij erin.
+  De GPK-artefacten zijn byte-gelijk gebleven.
+- **Schakeling 1.38.1 → 1.41.0** (M2-ELECTRONICA): de triodetrap rekent met de ECC83 (buismodel van Koren);
+  bij een onderdeel staat of en waaruit het rekent; de buizenversterker rekent als geheel vanaf het
+  lichtnet (EL34, GZ34, uitgangs- en nettransformator, luidspreker), in ngspice.
+- **Live kern** (CC-SPICE): triode, spoelen en gekoppelde spoelen, en `atan` (voor een pentode). Een
+  digitale chip telt in de live motor ook met `+`.
+- **Simulatie in het scherm** (SIMSCH): gedeelde scoop, klavier op de WASM-module, browsertest die de
+  triodetrap live op het rustpunt van ngspice legt (170 V en 1,20 V).
+- render 0.6.18: de code van studio 0.70.0 (BPMN 1.4.0, Schakeling 1.41.0).
+- Fundament (api 0.46.0 via devloop 0.49.0): frontend 0.70.0 en render 0.6.18 kunnen er direct overheen;
+  geen nieuwe devloop.
+
 ## api 0.46.0 / studio 0.69.0 / render 0.6.17 (2026-12-19)
 
 Mark 19-12: "er staan geen vragen meer open voor we kunnen releasen"; het werk aan de schakelingentaal, de
