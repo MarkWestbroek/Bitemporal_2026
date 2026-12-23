@@ -7,7 +7,7 @@
  *   { t: "w", q: 2 }              stuurspanning nummer q (een V(a) of V(a,b) uit de netlijst)
  *   { t: "neg", a }               min
  *   { t: "+" | "-" | "*" | "/", a, b }
- *   { t: "exp" | "tanh" | "ln" | "sqrt", a }
+ *   { t: "exp" | "tanh" | "ln" | "sqrt" | "atan", a }
  *   { t: "pow", a, b }            a tot de macht b; b is een getal (geen V() in de exponent)
  *   { t: "splus", a }             ln(1 + exp(a)), zo herkend bij het lezen: de schrijver rekent het
  *                                 uit zonder dat exp overloopt (het Koren-model van een buis)
@@ -22,7 +22,7 @@
 /** @typedef {{t: string, v?: number, q?: number, a?: any, b?: any}} Boom */
 
 const SUFFIX = { meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
-const FUNCTIES = new Set(["exp", "tanh", "ln", "log", "sqrt"]);
+const FUNCTIES = new Set(["exp", "tanh", "ln", "log", "sqrt", "atan"]);
 const TWEE = new Set(["min", "max"]);
 
 /**
@@ -188,6 +188,8 @@ export function leidAfNaar(n, k) {
       return { t: "/", a: s({ t: "-", a: s({ t: "*", a: da, b: n.b }), b: s({ t: "*", a: n.a, b: db }) }), b: { t: "*", a: n.b, b: n.b } };
     }
     case "ln": return s({ t: "/", a: leidAfNaar(n.a, k), b: n.a });
+    // (atan a)' = a' / (1 + a*a): de knie van een pentode in het model van Koren.
+    case "atan": return s({ t: "/", a: leidAfNaar(n.a, k), b: { t: "+", a: C(1), b: { t: "*", a: n.a, b: n.a } } });
     case "sqrt": return s({ t: "/", a: leidAfNaar(n.a, k), b: { t: "*", a: C(2), b: n } });
     case "pow": {
       const da = leidAfNaar(n.a, k);

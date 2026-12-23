@@ -32,7 +32,7 @@ const lit = (x) => {
 const UIT_STUK = 12000;
 const OP = { "+": "+", "-": "-", "*": "*", "/": "/" };
 const KEUZE = new Set(["min", "max", "kies"]);
-const FN = { exp: "lexp", tanh: "Math.tanh", ln: "Math.log", sqrt: "Math.sqrt", splus: "splus", sigm: "sigm" };
+const FN = { exp: "lexp", tanh: "Math.tanh", ln: "Math.log", sqrt: "Math.sqrt", atan: "Math.atan", splus: "splus", sigm: "sigm" };
 
 /**
  * @param {object} model de tussenvorm van `leidAf`

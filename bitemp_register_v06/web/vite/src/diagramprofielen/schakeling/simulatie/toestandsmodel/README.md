@@ -42,7 +42,7 @@ try {
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
 | `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
-| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
+| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `atan`, `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
 | `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
 | `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
 | `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
@@ -584,7 +584,7 @@ nog een factor vier ruimte.
   opnieuw oplossen).
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
 
-## Buizen: het Koren-model van een triode
+## Buizen: het Koren-model van triode en pentode
 
 Sinds 22-12 rekent de kern het Koren-model van een triode (ECC83), geschreven als één stroombron
 `B … I=2*pow(max(V(A,K)/kP*ln(1+exp(kP*(1/mu+V(G,K)/sqrt(kVB+V(A,K)*V(A,K))))),0),x)/kG1`.
@@ -602,6 +602,32 @@ Daarvoor kwamen `ln`, `sqrt`, `pow` met een vaste exponent en de quotiëntregel 
   oplossing: buiten het gebied waar dit model iets zegt.
 - Toelichting voor wie buizen kent, met de verschillen ten opzichte van SPICE:
   `docs/plans/2026-12-22 Buizen in de live kern — verschillen met SPICE (notitie).md`.
+
+### Pentode: `atan` als knie (23-12)
+
+Het Koren-model van een pentode vraagt daarbovenop `atan` (de knie van de anodekromme) en een
+hulpspanning op een eigen knoop (`B … V=`, bestond al):
+
+    B1 7 0 V=max(V(G2,K),0.001)/kP*ln(1+exp(kP*(1/mu+V(G1,K)/max(V(G2,K),0.001))))
+    B2 A K I=2*pow(max(V(7),0),x)/kG1*atan(V(A,K)/kVB)
+    B3 G2 K I=pow(max(V(G1,K)+V(G2,K)/mu,0),1.5)/kG2
+
+Gemeten tegen ngspice (proef van SIMSCH: EL34, B+ 250 V, 470 Ω met 47 µF in de kathode, G2 via 1 kΩ,
+uitgangstransformator 5 kΩ : 8 Ω, 1 kHz, 48 kHz zonder overbemonsteren):
+
+| | ngspice | live kern |
+|---|---|---|
+| rust: anode / G2 / kathode | 250,0 / 248,56 / 17,68 V | 250,000 / 248,564 / 17,677 V |
+| 5 V top, anode | 99,96 tot 379,31 V | 99,93 tot 379,21 V |
+| 5 V top, secundair | −5,146 tot +5,966 V | −5,146 tot +5,963 V |
+| 10 V top, secundair | −6,902 tot +8,024 V | −6,902 tot +8,025 V |
+| 20 V top, secundair | −7,387 tot +8,686 V | −7,398 tot +8,686 V |
+| 20 V top, anode | 32,33 tot 435,60 V | 32,34 tot 442,87 V |
+
+Newton komt er in hooguit 14 rondes uit, geen monster niet geconvergeerd; de trap kost ongeveer
+4,5 % van realtime (Node). Bij 20 V top komt de anodepiek 7 V hoger uit dan in ngspice; aan de
+luidsprekerkant is dat niet terug te zien. De parameters van de proef (mu 11, x 1,35, kG1 650,
+kG2 4200, kP 60, kVB 24) zijn niet nagezocht: het gaat hier om de vorm.
 
 ## Spoelen en transformatoren
 

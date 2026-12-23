@@ -87,6 +87,7 @@ test("uitdrukking: ln, sqrt, pow, delen door een spanning en ln(1+exp(x))", () =
       case "exp": return Math.exp(a);
       case "ln": return Math.log(a);
       case "sqrt": return Math.sqrt(a);
+      case "atan": return Math.atan(a);
       case "pow": return Math.pow(a, n.b.v);
       case "splus": return Math.log(1 + Math.exp(a));
       case "sigm": return 1 / (1 + Math.exp(-a));
@@ -99,6 +100,8 @@ test("uitdrukking: ln, sqrt, pow, delen door een spanning en ln(1+exp(x))", () =
   for (const [tekst, punten] of [
     [koren, [[170, -1.2], [75, 1.3], [240, -2.6], [20, 0.5]]],
     ["ln(V(a,k))*sqrt(V(g,k)) + log(2+V(g,k))/V(a,k) + pow(V(a,k), 3/2) + pow(V(g,k), 2)", [[3, 2], [0.5, 7]]],
+    // atan: de knie van een pentode (Koren), hier met een macht ervoor.
+    ["atan(V(a,k)/24)*pow(V(g,k), 1.35) + atan(V(g,k))", [[3, 2], [250, 7], [-10, 0.5]]],
   ]) {
     stuur.length = 0;
     const boom = leesUitdrukking(tekst, nr);
@@ -205,6 +208,47 @@ test("triode met een transformator in de anode: blijft eindig en convergeert", (
   // Met een spoel als belasting zwaait de anode boven B+ uit.
   assert.ok(hoogste(y) > 250, `anode komt tot ${hoogste(y)}`);
   assert.equal(kern.teller.nietGeconvergeerd, 0);
+});
+
+// Het Koren-model van een pentode (EL34), zoals SIMSCH het in ngspice draaide (23-12): de hulpspanning
+// E1 op een eigen knoop (B met V=), de anodestroom met atan als knie, en de stroom van het schermrooster.
+// De parameters zijn die van de proef (niet nagezocht); het gaat om de vorm.
+const EL34 = `.subckt EL34 A G2 G1 K
+B1 7 0 V=max(V(G2,K),0.001)/60*ln(1+exp(60*(1/11+V(G1,K)/max(V(G2,K),0.001))))
+RE1 7 0 1G
+B2 A K I=2*pow(max(V(7),0),1.35)/650*atan(V(A,K)/24)
+B3 G2 K I=pow(max(V(G1,K)+V(G2,K)/11,0),1.5)/4200
+RCP A K 1G
+C1 G1 K 15p
+C2 G1 A 1p
+C3 A K 8p
+R1 G1 5 1k
+D3 5 K DXEL34
+.model DXEL34 D(IS=1n RS=1 CJO=10p TT=1n)
+.ends EL34
+.subckt OT5K8 P1 P2 S1 S2
+LP P1 P2 20
+LS S1 S2 0.032
+KPS LP LS 0.998
+RP P1 P2 1Meg
+.ends OT5K8
+`;
+
+test("pentode (Koren, EL34) met uitgangstransformator: de eindtrap rekent zoals in ngspice", () => {
+  const net = (top) => `eindtrap\nVB BP 0 DC 250\nVIN IN 0 SIN(0 ${top} 1k)\nCIN IN G1 22n\nRG G1 0 220k\nXV1 A G2 G1 K EL34\nRK K 0 470\nCK K 0 47u\nRG2 BP G2 1k\nXT BP A S 0 OT5K8\nRL S 0 8\n${EL34}`;
+  // IJkgetallen uit ngspice (.tran 10u 1.02 1): in rust anode 250,0 V, schermrooster 248,56 V, kathode 17,68 V.
+  for (const [knoop, volt] of [["A", 250.0], ["G2", 248.56], ["K", 17.68]]) {
+    const { y } = reken(net(0), { uitgangen: [knoop] }, 480);
+    assert.ok(Math.abs(y[479] - volt) < 0.02, `${knoop} in rust ${y[479]}`);
+  }
+  // Bij 5 V top: anode 99,96 tot 379,31 V, secundair -5,146 tot +5,966 V (scheef: de buis knijpt af).
+  const n = Math.round(1.02 * FS), venster = FS;
+  const a = reken(net(5), { uitgangen: ["A"] }, n);
+  const s = reken(net(5), { uitgangen: ["S"] }, n);
+  const ya = a.y.slice(venster), ys = s.y.slice(venster);
+  assert.ok(Math.abs(laagste(ya) - 99.96) < 0.5 && Math.abs(hoogste(ya) - 379.31) < 0.5, `anode ${laagste(ya)} tot ${hoogste(ya)}`);
+  assert.ok(Math.abs(laagste(ys) + 5.146) < 0.02 && Math.abs(hoogste(ys) - 5.966) < 0.02, `secundair ${laagste(ys)} tot ${hoogste(ys)}`);
+  assert.equal(a.kern.teller.nietGeconvergeerd, 0);
 });
 
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
