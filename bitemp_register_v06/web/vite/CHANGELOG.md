@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Opgelost
+- **Schakeling: de voorbeelden verwijzen naar hun definitie met het juiste profiel** (23-12). De inspector toonde
+  bij *definitie* "(niet gevonden)"; het rekenen klopte al.
+
 ## [studio/v0.70.0] — 2026-12-23
 
 Samen met render 0.6.18; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.

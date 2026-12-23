@@ -112,3 +112,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   Het voedingsnet van de losse trap heet nu +250V (was B+), zodat de simulatie er een bron op zet; in het
   blokschema blijft het B+. Tekeningen en diagrammen zijn niet veranderd. Het project telt nu 3934 elementen
   (sessie M2-ELECTRONICA, op verzoek van Mark).
+- **23-12-2026 — de hele buizenversterker rekent.** De *Eindtrap met EL34*, de *Buizenvoeding* en de eindtrap en de
+  voeding in de *Buizenversterker* kregen de modellen van Schakeling 1.41.0: EL34, GZ34, uitgangstrafo, nettrafo,
+  luidspreker en lichtnet. In beide voedingen vervangt het symbool NET (lichtnet) de aansluitingen L en N, en is de
+  weerstand 1k (was 4k7). Het voedingsnet van de losse eindtrap heet nu +300V (was B+). De schema's waren vooraf gelijk
+  aan de oorspronkelijke voorbeelden; hun oudere symboolmaten zijn gebleven. Het project telt nu 3944 elementen
+  (sessie M2-ELECTRONICA, op verzoek van Mark).

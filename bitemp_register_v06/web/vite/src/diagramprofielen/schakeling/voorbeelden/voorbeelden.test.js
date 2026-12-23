@@ -325,3 +325,15 @@ test("ngspice: de hele buizenversterker rekent vanaf het lichtnet (1.41.0)", asy
   tussen(e.gem(e.golf("vb:buizenversterker-eindtrap:R13.2")), 285, 320, "B+");
   tussen(e.eff("vb:buizenversterker-eindtrap:LS11.1", "vb:buizenversterker-eindtrap:LS11.2"), 5.5, 7.5, "luidspreker");
 });
+
+test("elke verwijzing naar een definitie noemt het profiel schakeling05 en een bestaande definitie (23-12)", () => {
+  let n = 0;
+  for (const v of VOORBEELDEN) for (const e of Object.values(v.elements)) {
+    const d = e.data?.definitie;
+    if (!d) continue;
+    n += 1;
+    assert.equal(d.profielId, "schakeling05", e.id);
+    assert.equal(v.elements[d.elementId]?.elementType, "onderdeeldefinitie", e.id);
+  }
+  assert.ok(n > 30, `${n} verwijzingen`);
+});
