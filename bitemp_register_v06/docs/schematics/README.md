@@ -118,3 +118,9 @@ importeer het in de Studio, of zet een kopie van het hele project onder een ande
   weerstand 1k (was 4k7). Het voedingsnet van de losse eindtrap heet nu +300V (was B+). De schema's waren vooraf gelijk
   aan de oorspronkelijke voorbeelden; hun oudere symboolmaten zijn gebleven. Het project telt nu 3944 elementen
   (sessie M2-ELECTRONICA, op verzoek van Mark).
+- **24-12-2026 — de buizenversterker heeft knoppen.** De *Buizenversterker* op app is vervangen door
+  die van Schakeling 1.42.0 (studio 0.71.0): Drive, een toonregeling (hoog, midden, bas), Volume en de
+  luidspreker op het blokschema. 135 elementen erbij, 30 bijgewerkt, 15 weg; één diagram erbij
+  (Toonregeling) en vier vervangen. De rest van het project is ongewijzigd (operaties 165–167). Teruggelezen en
+  live doorgerekend: B+ 301 V en 2,8 V op de luidspreker bij 50 mV top, knoppen halverwege
+  (sessie M2-ELECTRONICA, op verzoek van Mark).
