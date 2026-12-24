@@ -3,6 +3,9 @@
  * bestandOnthouden — het laatst gekozen `.wasm`-bestand bewaren in de browser (IndexedDB), zodat je het
  * na herladen niet opnieuw hoeft te kiezen (besluit Mark 18-12: eerst zo, de server later). Alleen in
  * deze browser op deze pc. Lukt het bewaren niet, dan werkt de rest gewoon.
+ *
+ * Met een eigen `sleutel` bewaart het ook een ander bestand, bv. het geluidsfragment van de invoer
+ * (`"fragment"`, zie activities/simulatieFragment.js).
  */
 const DB = "omnium-wasm-module", WINKEL = "bestand", SLEUTEL = "laatste";
 
@@ -21,23 +24,23 @@ function open() {
 }
 
 /** @param {{naam: string, bytes: ArrayBuffer, gewijzigd?: number|null}} bestand */
-export async function onthoud(bestand) {
+export async function onthoud(bestand, sleutel = SLEUTEL) {
   const db = await open();
   if (!db) return;
   await new Promise((goed) => {
     const t = db.transaction(WINKEL, "readwrite");
-    t.objectStore(WINKEL).put(bestand, SLEUTEL);
+    t.objectStore(WINKEL).put(bestand, sleutel);
     t.oncomplete = t.onerror = t.onabort = () => goed(null);
   });
   db.close();
 }
 
 /** @returns {Promise<{naam: string, bytes: ArrayBuffer, gewijzigd?: number|null}|null>} */
-export async function onthouden() {
+export async function onthouden(sleutel = SLEUTEL) {
   const db = await open();
   if (!db) return null;
   const uit = await new Promise((goed) => {
-    const v = db.transaction(WINKEL).objectStore(WINKEL).get(SLEUTEL);
+    const v = db.transaction(WINKEL).objectStore(WINKEL).get(sleutel);
     v.onsuccess = () => goed(v.result || null);
     v.onerror = () => goed(null);
   });
@@ -45,12 +48,12 @@ export async function onthouden() {
   return /** @type {any} */ (uit);
 }
 
-export async function vergeet() {
+export async function vergeet(sleutel = SLEUTEL) {
   const db = await open();
   if (!db) return;
   await new Promise((goed) => {
     const t = db.transaction(WINKEL, "readwrite");
-    t.objectStore(WINKEL).delete(SLEUTEL);
+    t.objectStore(WINKEL).delete(sleutel);
     t.oncomplete = t.onerror = t.onabort = () => goed(null);
   });
   db.close();

@@ -20,6 +20,7 @@ import { liveOpzet } from "./live.js";
 import { Menger, Voorraad } from "./toestandsmodel/menger.js";
 import { Stuur } from "./stuurspanning.js";
 import { Scoop, SCOOP_MAX } from "./scoop.js";
+import { Testklank, KLANKVORMEN } from "./testklank.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
@@ -34,6 +35,7 @@ const Menger = ${Menger.toString()};
 const Voorraad = ${Voorraad.toString()};
 const Stuur = ${Stuur.toString()};
 const Scoop = ${Scoop.toString()};
+const Testklank = ${Testklank.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
   constructor(opties) {
     super();
@@ -42,7 +44,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     this.voorraad = new Voorraad(); this.vormen = new Map();
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.neem = false; this.opname = [];
-    this.ruis = 0; this.extern = new Float64Array(128);
+    this.ruis = 0; this.extern = new Float64Array(128); this.klank = new Testklank();
     this.stuur = new Stuur(p.fs || 48000);
     this.scoop = new Scoop(${SCOOP_MAX}); this.scoopBlokken = 0;
     this.port.onmessage = (e) => {
@@ -63,6 +65,8 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
       else if (d.soort === "ruis") this.ruis = d.ampl || 0;
+      else if (d.soort === "klank") this.klank.zet(d.klank);
+      else if (d.soort === "fragment") this.klank.zetFragment(d.monsters, d.rate);
       else if (d.soort === "vast") this.stuur.vast = d.waarden || {};
       else if (d.soort === "dac") this.stuur.dac = d.dac || {};
       else if (d.soort === "lfo") this.stuur.lfo = d.lfo || null;
@@ -77,13 +81,18 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     const kanaal = uit[0][0], n = kanaal.length;
     if (!this.menger || !this.loopt) return true;
     if (this.rijen.length && this.rijen[0].length < n) this.rijen = this.rijen.map(() => new Float64Array(n));
-    // Externe ingangen: witte ruis op VINVOER (de invoer "ruis", gelijkmatig tussen ±ampl) en vaste
+    // Externe ingangen: witte ruis op VINVOER (de invoer "ruis", gelijkmatig tussen ±ampl), of een snaar
+    // of een fragment (testklank.js), en vaste
     // waarden per blok (de poort en de stuurspanningen van een toets of midi-keyboard: VGATE, VCV, …),
     // met de digitale LFO erbij en door de DAC van elke poort (stuurspanning.js).
     let extern = null;
     if (this.ruis > 0) {
       if (this.extern.length < n) this.extern = new Float64Array(n);
       for (let i = 0; i < n; i++) this.extern[i] = (Math.random() * 2 - 1) * this.ruis;
+      extern = { VINVOER: this.extern };
+    } else if (this.klank.aan) {
+      if (this.extern.length < n) this.extern = new Float64Array(n);
+      this.klank.vul(this.extern, n, sampleRate);
       extern = { VINVOER: this.extern };
     }
     const stuur = this.stuur.blok(n);
@@ -224,6 +233,10 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     luister: (/** @type {string|null} */ naam) => knoop.port.postMessage({ soort: "luister", index: index(naam) }),
     /** Witte ruis op de invoer (VINVOER) met deze amplitude; 0 is uit. */
     ruis: (/** @type {number} */ ampl) => knoop.port.postMessage({ soort: "ruis", ampl }),
+    /** Een snaar of een fragment op de invoer (testklank.js): `{vorm, f, ampl}`; een andere vorm is uit. */
+    klank: (/** @type {{vorm?: string, f?: number, ampl?: number}|null} */ klank) => knoop.port.postMessage({ soort: "klank", klank }),
+    /** Het fragment zelf: mono, top 1, met zijn klok (een kopie gaat naar de worklet); null haalt het weg. */
+    fragment: (/** @type {Float32Array|null} */ monsters, /** @type {number} */ rate) => knoop.port.postMessage({ soort: "fragment", monsters: monsters ? monsters.slice() : null, rate }),
     /** Vaste waarden op externe ingangen (bv. { VGATE: 15, VCV: 0.25 }), tot de volgende keer. */
     vast: (/** @type {Record<string, number>} */ waarden) => knoop.port.postMessage({ soort: "vast", waarden }),
     /** De DAC per poort (bits, bereik), zie stuurspanning.js. */
@@ -279,10 +292,13 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
  * simulatie §4.1): een spanningsbron van de knoop naar aarde. Ruis: voor de live motor een bron
  * `DC 0` die de worklet per monster vult (de externe ingang VINVOER van de kern, gelijkmatig
  * tussen ±ampl); voor ngspice TRNOISE met dezelfde effectieve waarde (ampl / √3), andere monsters.
- * @param {{knoop: string, vorm: "sinus" | "zaagtand" | "blok" | "ruis", f: number, ampl: number}} invoer
+ * Snaar en fragment (testklank.js) komen ook per monster van buiten: de bron is `DC 0`. ngspice krijgt
+ * ze niet en rekent dan met stilte op de invoer.
+ * @param {{knoop: string, vorm: "sinus" | "zaagtand" | "blok" | "ruis" | "snaar" | "fragment", f: number, ampl: number}} invoer
  * @param {{live?: boolean}} [opties]
  */
 export function invoerRegel({ knoop, vorm, f, ampl }, { live = false } = {}) {
+  if (KLANKVORMEN.includes(vorm)) return `Vinvoer ${knoop} 0 DC 0`;
   if (vorm === "ruis") return live ? `Vinvoer ${knoop} 0 DC 0` : `Vinvoer ${knoop} 0 DC 0 TRNOISE(${Number((ampl / Math.sqrt(3)).toPrecision(6))} ${Number((1 / 48000).toPrecision(6))} 0 0)`;
   const per = 1 / f, a = ampl;
   const g = (/** @type {number} */ x) => Number(x.toPrecision(9));

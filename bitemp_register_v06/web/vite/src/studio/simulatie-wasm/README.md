@@ -26,7 +26,11 @@ Het scherm is `studio/activities/simulatieModule.jsx`: in de activiteit Simulati
 - **Het klavier** is dat van de simulatie van een schakeling (`KlavierBalk`, `maakStapel`). Heeft de module een
   ingang voor toonhoogte (`voct`) of een gate, dan zet het klavier daar een vaste waarde op (`zetVast`): 1 V per
   octaaf met 0 V op de middelste C, en de gate 1 of 0. Anders kan het de toon van de invoer bepalen.
-- **De invoer** kent dezelfde vormen als die van een schakeling: zaagtand, blok, sinus en ruis.
+- **De invoer** kent dezelfde vormen als die van een schakeling: zaagtand, blok, sinus, ruis, en sinds 24-12-2026
+  een getokkelde **snaar** en een **fragment** (een geluidsbestand dat je zelf kiest, in een lus; de browser
+  onthoudt het). Die twee komen uit `Testklank` (`diagramprofielen/schakeling/simulatie/testklank.js`), die de
+  worklet als tekst meekrijgt; `MmbBron` krijgt er een mee. Het klavier kan ook de snaar bespelen: elke toets
+  slaat hem opnieuw aan. Beide schermen delen één fragment (`activities/simulatieFragment.js`).
 
 - **De scoop** is die van een schakeling (`simulatie-weergaven/Scoop.jsx`). De speler houdt de laatste monsters
   van de invoer en de uitgang vast, op de klok van de module (`zetScoop`, `scoopBeeld`); het scherm meet de toon

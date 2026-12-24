@@ -77,14 +77,16 @@ export class MmbModule {
 /**
  * Een toon of ruis als invoer, op de klok van de module.
  * `bron`: `{soort: "zaagtand"|"blok"|"sinus"|"ruis"|"geen", f, ampl}`, dezelfde vormen als de invoer van
- * een schakeling; ampl in dezelfde eenheid als audio (1 is vol).
+ * een schakeling; ampl in dezelfde eenheid als audio (1 is vol). Met een `klank` erbij (een Testklank,
+ * zie testklank.js van het profiel Schakeling) ook "snaar" en "fragment"; zonder zijn die twee stil.
  *
  * Onder elke invoer ligt **grondruis** van een miljoenste (−120 dB, onhoorbaar). Een echte schakeling
  * heeft altijd ruis; een rekenmodel dat op volkomen stilte begint, blijft voor altijd stil. Zonder die
  * ruis komt een filter met de resonantie open nooit aan het oscilleren (Mark 18-12, de MS-20).
  */
 export class MmbBron {
-  constructor(/** @type {any} */ bron) {
+  constructor(/** @type {any} */ bron, /** @type {any} */ klank = null) {
+    this.klank = klank;
     this.fase = 0;
     this.zaad = 22222;
     this.grond = 13579;
@@ -95,11 +97,20 @@ export class MmbBron {
     this.soort = bron?.soort || "geen";
     this.f = Number(bron?.f) || 110;
     this.ampl = Number.isFinite(Number(bron?.ampl)) ? Number(bron.ampl) : 0.5;
+    if (this.klank) this.klank.zet({ soort: this.soort, f: this.f, ampl: this.ampl });
   }
 
   /** Vul een blok. */
   vul(/** @type {Float32Array} */ buf, /** @type {number} */ rate) {
     const soort = this.soort;
+    if (this.klank && this.klank.aan) {
+      this.klank.vul(buf, buf.length, rate);
+      for (let k = 0; k < buf.length; k++) {
+        this.grond = (this.grond * 1664525 + 1013904223) >>> 0;
+        buf[k] += (this.grond / 2147483648 - 1) * 1e-6;
+      }
+      return;
+    }
     for (let k = 0; k < buf.length; k++) {
       this.grond = (this.grond * 1664525 + 1013904223) >>> 0;
       const ruisje = (this.grond / 2147483648 - 1) * 1e-6;
