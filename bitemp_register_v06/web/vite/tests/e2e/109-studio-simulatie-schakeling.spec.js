@@ -13,6 +13,15 @@ const REGISTER = "/viz/react/src/studio/profieltypeRegistry.js";
 const SCHERM = "/viz/react/src/studio/activities/simulatieSchakeling.jsx";
 const naar = (page, activiteit) => page.locator(`.studio-activitybar [title^='${activiteit}']`).first().click();
 
+/** Een wav-bestand (mono, 16 bit, 48 kHz) met een sinus, als geluidsfragment voor de invoer. */
+function toonWav(/** @type {number} */ f, /** @type {number} */ seconden) {
+  const n = Math.round(48000 * seconden), b = Buffer.alloc(44 + 2 * n);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * n, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * f * i) / 48000)), 44 + 2 * i);
+  return b;
+}
+
 test("de multivibrator knippert: twee leds lichten om en om op in het schema", async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
@@ -496,6 +505,29 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   // Ruis op de ingang: ook te horen.
   await page.getByTestId("simulatie-invoer-vorm").selectOption("ruis");
   await expect(page.getByTestId("simulatie-schakeling-geluid")).toContainText("witte ruis");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Een fragment: zonder bestand is het stil; met een geluidsbestand speelt dat in een lus op de ingang.
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("fragment");
+  const fragment = page.getByTestId("simulatie-fragment-naam");
+  await expect(fragment).toHaveText("nog geen geluid gekozen");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeLessThan(0.005);
+  await page.getByTestId("simulatie-fragment-bestand").setInputFiles({ name: "gitaar.wav", mimeType: "audio/wav", buffer: toonWav(440, 0.5) });
+  await expect(fragment).toHaveText("gitaar.wav · 0,5 s");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Het zachte bestand (top een kwart) is op de sterkte van de invoer gebracht: 1 V top op de ingang.
+  const topIn = () => page.evaluate((SCHERM) => { const s = window.__e2eModules[SCHERM].useSchakelingRun.getState(); const w = (s.uitkomst.vectoren[`v(${s.invoer.knoop.toLowerCase()})`] || []).slice(-2000); return Math.max(0, ...w.map(Math.abs)); }, SCHERM);
+  await laadModule(page, SCHERM);
+  await expect.poll(topIn, { timeout: 15_000 }).toBeGreaterThan(0.9);
+  expect(await topIn()).toBeLessThan(1.01);
+  // Een bestand zonder geluid krijgt een zin; het vorige fragment speelt door.
+  await page.getByTestId("simulatie-fragment-bestand").setInputFiles({ name: "niets.wav", mimeType: "audio/wav", buffer: Buffer.from("dit is geen geluid") });
+  await expect(fragment).toContainText("kan dit bestand niet als geluid lezen");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Een getokkelde snaar: een schuif voor de toonhoogte, en te horen bij elke aanslag.
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("snaar");
+  await expect(page.getByTestId("simulatie-invoer-f")).toBeVisible();
+  await expect(fragment).toHaveCount(0);
+  await expect.poll(topIn, { timeout: 15_000 }).toBeGreaterThan(0.3);
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
   await page.getByTestId("simulatie-invoer-vorm").selectOption("zaagtand");
   // De meter op de uitgang beweegt mee, en de tijd blijft lopen.

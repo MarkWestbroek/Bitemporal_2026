@@ -63,6 +63,52 @@ test("het MS-20-filter: de module beschrijft zichzelf, klinkt op ruis, en de afs
   await expect(page.getByTestId("module-beschrijving")).toContainText("tp_mmb_ms20");
 });
 
+/** Een wav-bestand (mono, 16 bit, 48 kHz) met een sinus, als geluidsfragment voor de invoer. */
+function toonWav(/** @type {number} */ f, /** @type {number} */ seconden) {
+  const n = Math.round(48000 * seconden), b = Buffer.alloc(44 + 2 * n);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * n, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * f * i) / 48000)), 44 + 2 * i);
+  return b;
+}
+
+test("het MS-20-filter: een getokkelde snaar en een geluidsfragment als invoer; de browser onthoudt het fragment", async ({ page }) => {
+  test.skip(!MS20 || !fs.existsSync(MS20), "MMB_WASM_DIR wijst niet naar de modules van MusicBrain");
+  test.setTimeout(90_000);
+  await open(page);
+  await page.getByTestId("module-bestand").setInputFiles(MS20);
+  await expect(page.getByTestId("module-beschrijving")).toContainText("tp_mmb_ms20");
+  const status = page.getByTestId("module-status");
+  const piek = async () => Number(await status.getAttribute("data-piek"));
+  // Fragment zonder bestand: stil (op de grondruis na).
+  await page.getByTestId("module-bron").selectOption("fragment");
+  const fragment = page.getByTestId("simulatie-fragment-naam");
+  await expect(fragment).toHaveText("nog geen geluid gekozen");
+  await page.getByTestId("module-start").click();
+  await expect(status).toHaveAttribute("data-speelt", "ja");
+  await page.waitForTimeout(500);
+  expect(await piek()).toBeLessThan(0.01);
+  // Met een bestand klinkt het, ook als je het kiest terwijl de module speelt.
+  await page.getByTestId("simulatie-fragment-bestand").setInputFiles({ name: "gitaar.wav", mimeType: "audio/wav", buffer: toonWav(440, 0.5) });
+  await expect(fragment).toHaveText("gitaar.wav · 0,5 s");
+  await expect.poll(piek, { timeout: 15_000 }).toBeGreaterThan(0.05);
+  // De snaar: een schuif voor de toonhoogte, en te horen.
+  await page.getByTestId("module-bron").selectOption("snaar");
+  await expect(page.getByTestId("module-bron-f")).toBeVisible();
+  await expect(fragment).toHaveCount(0);
+  await expect.poll(piek, { timeout: 15_000 }).toBeGreaterThan(0.05);
+  await page.getByTestId("module-start").click();
+  await expect(status).toHaveAttribute("data-speelt", "nee");
+
+  // Na herladen heeft de browser het fragment nog.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".studio-activitybar", { timeout: 60_000 });
+  await naar(page, "Simulatie");
+  await expect(page.getByTestId("module-beschrijving")).toContainText("tp_mmb_ms20");
+  await page.getByTestId("module-bron").selectOption("fragment");
+  await expect(page.getByTestId("simulatie-fragment-naam")).toHaveText("gitaar.wav · 0,5 s");
+});
+
 test("het MS-20-filter: dezelfde scoop als bij een schakeling, en met de resonantie open oscilleert het zelf", async ({ page }) => {
   test.skip(!MS20 || !fs.existsSync(MS20), "MMB_WASM_DIR wijst niet naar de modules van MusicBrain");
   test.setTimeout(90_000);
