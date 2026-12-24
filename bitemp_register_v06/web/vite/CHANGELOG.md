@@ -19,6 +19,10 @@ Samen met render 0.6.20; de api blijft 0.46.0. Geen schemawijziging, geen rebuil
   74x245's past nu in de echte tijd; vier multiplexers kosten de helft.
 
 ### Toegevoegd
+- **Schakeling 1.49.0: de A/D-converter AD7606 rekent** (24-12, vraag Mark), nauwkeurig en live: acht kanalen tegelijk,
+  16 bits, ±5 of ±10 V, in de seriële stand. Voor een klok tot 8 kHz.
+- **Schakeling 1.48.0: de A/D-converter MCP3208 rekent** (24-12, vraag Mark), nauwkeurig en live: acht kanalen of
+  vier paren, 12 bits, met de seriële volgorde van de echte chip. Voor een klok tot 8 kHz.
 - **Schakeling 1.47.0: flipflops, registers en tellers rekenen** (24-12, vraag Mark), nauwkeurig en live: 74HC74, 273,
   374, 574, 161, 163, 393 en de 4020, 4024 en 4040. Voor klokken tot een paar kilohertz.
 - **Schakeling 1.45.0: gewone poorten rekenen** (24-12, vraag Mark), nauwkeurig en live: AND, OR, NAND, NOR, XOR,

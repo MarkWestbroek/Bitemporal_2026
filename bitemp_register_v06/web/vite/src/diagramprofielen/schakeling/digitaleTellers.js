@@ -14,8 +14,9 @@
 import { drempel, logisch, klokFasen, uitgang, trap, reeks, opNummer, lek, ingang, uitLos, model, reeks74, type4000 } from "./digitaleBouwstenen.js";
 
 /** Aan bij het begin: de eerste 50 µs in reset. */
-const STARTRESET = "V_por por 0 PULSE(1 0 50u 1u 1u 1e9 2e9)";
-const hoog = (/** @type {string} */ k) => drempel(`V(${k})-0.5`);
+export const STARTRESET = "V_por por 0 PULSE(1 0 50u 1u 1u 1e9 2e9)";
+/** De stand van een geheugenknoop als 0 of 1. */
+export const hoog = (/** @type {string} */ k) => drempel(`V(${k})-0.5`);
 const namen = (/** @type {string} */ letter, /** @type {number} */ n, van = 0) => reeks(n, van).map((i) => `${letter}${i}`);
 
 /**
@@ -97,9 +98,9 @@ function register374(ttl, type) {
 // ── Tellers ──────────────────────────────────────────────────────────────────────────────────
 
 /** De knopen die een teller doorgeeft: c0 = `aan`, c(i+1) = c(i) en q(i). */
-const overdracht = (/** @type {number} */ n, /** @type {string} */ aan) => [`B_c0 c0 0 V = ${aan}`, ...reeks(n - 1).map((i) => `B_c${i + 1} c${i + 1} 0 V = V(c${i})*${hoog(`f${i}q`)}`)];
+export const overdracht = (/** @type {number} */ n, /** @type {string} */ aan) => [`B_c0 c0 0 V = ${aan}`, ...reeks(n - 1).map((i) => `B_c${i + 1} c${i + 1} 0 V = V(c${i})*${hoog(`f${i}q`)}`)];
 /** De volgende stand van bit i: omklappen als alles eronder hoog is. */
-const volgende = (/** @type {number} */ i) => `(V(f${i}q)+V(c${i})-2*V(f${i}q)*V(c${i}))`;
+export const volgende = (/** @type {number} */ i) => `(V(f${i}q)+V(c${i})-2*V(f${i}q)*V(c${i}))`;
 
 /** Binaire teller op de neergaande flank van CLK; RST hoog houdt hem op nul. */
 const kernTeller = (/** @type {string} */ naam, /** @type {number} */ n) => model(naam, `Binaire teller van ${n} bits op de neergaande flank, gedrag`, ["clk", "rst", ...namen("q", n), "vdd", "vss"], [

@@ -645,6 +645,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.49.0 (24-12, vraag Mark): de A/D-converter AD7606 rekent in de seriële stand; de MCP3208 rondt goed af bij een
+  // klok tot 8 kHz (was 6).
+  // 1.48.0 (24-12, vraag Mark): de A/D-converter MCP3208 rekent (digitaleOmzetters.js), nauwkeurig en live; een
+  // digitale chip in de live kern kan daarvoor ook spanningen lezen (`analoog` in digitaal.js).
   // 1.47.0 (24-12, vraag Mark): flipflops, registers en tellers rekenen (digitaleTellers.js): 74x74, 273, 374, 574,
   // 161, 163, 393 en 4020, 4024, 4040 (ook als 74HC). De ULN2803A en 6N138 hebben een stroomgrens.
   // 1.46.0 (24-12, vraag Mark): de 74x245, ADG408, ADG409 en 4051 rekenen live sneller (vier 245's: 277 → 17 %
@@ -742,7 +746,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.47.0",
+  versie: "1.49.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

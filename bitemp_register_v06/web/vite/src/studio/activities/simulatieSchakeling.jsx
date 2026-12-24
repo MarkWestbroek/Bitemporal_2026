@@ -32,6 +32,9 @@ import { maakLive } from "../../diagramprofielen/schakeling/simulatie/live.js";
 import { maakLiveGeluid, metInvoer } from "../../diagramprofielen/schakeling/simulatie/liveGeluid.js";
 import { luisterMidi, midiNaarHz, nootNaam } from "./simulatieMidi.js";
 import { maakStapel } from "./simulatieKlavier.js";
+import { Testklank, KLANKVORMEN } from "../../diagramprofielen/schakeling/simulatie/testklank.js";
+import { useFragment, fragmentMonsters } from "./simulatieFragment.js";
+import { FragmentKeuze } from "./simulatieFragmentKeuze.jsx";
 import { gemiddelde, GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
 import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
 import { ijk, ijkTabel, cvVoorNoot, afwijking, toonVan, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
@@ -450,13 +453,31 @@ export async function ijkOscillator() {
   }
 }
 
-/** Ruis op de invoer van de live motor (de worklet, of de kern in de pagina): amplitude, of 0. */
+/**
+ * Wat per monster van buiten op de invoer van de live motor komt (de worklet, of de kern in de pagina):
+ * ruis (amplitude, of 0), of een snaar of fragment (testklank.js).
+ */
 let paginaRuis = 0;
+const paginaKlank = new Testklank();
 function zetRuis() {
   const inv = useSchakelingRun.getState().invoer;
   paginaRuis = inv?.vorm === "ruis" ? inv.ampl : 0;
   liveMotor?.ruis?.(paginaRuis);
+  const klank = inv && KLANKVORMEN.includes(inv.vorm) ? { vorm: inv.vorm, f: inv.f, ampl: inv.ampl } : null;
+  paginaKlank.zet(klank || undefined);
+  liveMotor?.klank?.(klank);
 }
+
+/** Het gekozen fragment naar de motor (bij de start van een run, en als je een ander bestand kiest). */
+function zetFragment() {
+  const f = fragmentMonsters();
+  paginaKlank.zetFragment(f?.monsters || null, f?.rate || 48000);
+  liveMotor?.fragment?.(f?.monsters || null, f?.rate || 48000);
+}
+useFragment.subscribe((nu, was) => { if (nu.nr !== was.nr) zetFragment(); });
+
+/** De netlijst die de live motor nu rekent, voor zover de invoer hem zette (zie `pasInvoerToe`). */
+let invoerTekst = "";
 
 function useSchakeling() {
   const useStore = getProfieltype(PROFIEL)?.useStore;
@@ -549,6 +570,8 @@ async function startLive(n, begin, volgnr, chips) {
     }
     liveMotor = motor;
     paginaStuur = motor.loop ? null : new Stuur(motor.fs);
+    invoerTekst = n.tekst;
+    zetFragment();
     zetRuis();
     stapel.leeg();
     zet({ noot: null });
@@ -592,7 +615,7 @@ export async function neemOp() {
   if (!monsters.length) return;
   const titel = /** @type {any} */ (nu).opname?.titel || "Simulatie";
   const luister = luisterNaam(nu);
-  const opmerking = [luister ? `Luister: ${luister.replace(/^v\((.*)\)$/, "$1").toUpperCase()}` : "", nu.invoer?.knoop ? `Toon op ${nu.invoer.knoop}: ${nu.invoer.vorm === "ruis" ? "ruis" : `${nu.invoer.vorm} ${Math.round(nu.invoer.f)} Hz`}` : "", bedieningenTekst(nu.stimuli || [], van)].filter(Boolean).join(". ");
+  const opmerking = [luister ? `Luister: ${luister.replace(/^v\((.*)\)$/, "$1").toUpperCase()}` : "", nu.invoer?.knoop ? `Toon op ${nu.invoer.knoop}: ${nu.invoer.vorm === "ruis" ? "ruis" : nu.invoer.vorm === "fragment" ? `fragment ${useFragment.getState().naam}`.trim() : `${nu.invoer.vorm} ${Math.round(nu.invoer.f)} Hz`}` : "", bedieningenTekst(nu.stimuli || [], van)].filter(Boolean).join(". ");
   const wav = maakWav(monsters, motor.fs, { naam: titel, opmerking });
   const d = new Date();
   const twee = (/** @type {number} */ x) => String(x).padStart(2, "0");
@@ -645,6 +668,11 @@ function liveVerder(punten) {
   const lengte = punten * liveMotor.perPunt;
   /** @type {Record<string, Float64Array>|undefined} */
   let extern = paginaRuis > 0 ? { VINVOER: Float64Array.from({ length: lengte }, () => (Math.random() * 2 - 1) * paginaRuis) } : undefined;
+  if (!extern && paginaKlank.aan) {
+    const buf = new Float64Array(lengte);
+    paginaKlank.vul(buf, lengte, liveMotor.fs);
+    extern = { VINVOER: buf };
+  }
   const stuur = paginaStuur?.blok(lengte);
   if (stuur) for (const naam in stuur) (extern ||= {})[naam] = Float64Array.from(stuur[naam]);
   hangAan(liveMotor.verder(punten, extern ? { extern } : undefined), liveMotor.teller().nietGeconvergeerd);
@@ -698,9 +726,13 @@ export function pasInvoerToe() {
   if (!staat?.diagrams?.[s.diagramId || ""]) return;
   const { titel, onderdelen } = spiceBereik(staat, s.diagramId);
   const n = netlijstVan(staat.elements, { titel, onderdelen, duur: s.duur, stap: liveMotor.stap, stand: s.stand });
+  // Een snaar of fragment staat niet in de netlijst: een andere toonhoogte of sterkte is dan alleen een
+  // bericht aan de motor, geen nieuwe kern.
+  if (n.tekst === invoerTekst) return zetRuis();
   try {
     // Glijdend, net als een potmeter: een andere toonhoogte (of een midi-toets) geeft geen tik.
     liveMotor.wissel(n.tekst, { glijden: GLIJDEN });
+    invoerTekst = n.tekst;
     zetRuis();
     // Ook de opname in: wie de run narekent of bewaart, heeft de netlijst met de nieuwe toon nodig.
     const t0 = s.uitkomst ? s.uitkomst.tijd[s.uitkomst.tijd.length - 1] : 0;
@@ -1189,7 +1221,7 @@ function useKnoopNaam() {
   }, [elements, knoopVan]);
 }
 
-const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"], ["ruis", "ruis"]];
+const VORMEN = [["zaagtand", "zaagtand"], ["blok", "blok"], ["sinus", "sinus"], ["ruis", "ruis"], ["snaar", "snaar"], ["fragment", "fragment"]];
 
 /**
  * Het mod wheel, de digitale LFO en de DAC per poort (plan Live simulatie §8.24). Het mod wheel
@@ -1334,12 +1366,19 @@ function GeluidBlok() {
           </select>
           {run.invoer.vorm === "ruis" ? (
             <span style={{ ...zacht, flex: 1 }}>{run.motor === "live" ? "witte ruis" : "witte ruis (ngspice: TRNOISE)"}</span>
+          ) : run.invoer.vorm === "fragment" ? (
+            <FragmentKeuze />
           ) : (
             <>
               <input data-testid="simulatie-invoer-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(run.invoer.f)} onChange={(e) => zetInvoer({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
               <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{run.noot != null ? nootNaam(run.noot) : `${Math.round(run.invoer.f)} Hz`}</span>
             </>
           )}
+        </div>
+      )}
+      {run.invoer && KLANKVORMEN.includes(run.invoer.vorm) && run.motor !== "live" && (
+        <div data-testid="simulatie-invoer-alleen-live" style={{ ...zacht, fontSize: 11, margin: "0 0 4px" }}>
+          Een snaar of fragment speelt alleen op de live motor; ngspice rekent met stilte op de invoer.
         </div>
       )}
       {run.invoer && (
@@ -1886,7 +1925,7 @@ function Schaal({ live, nuT, nuV }) {
  */
 function Golfvorm({ maat }) {
   const s = useSchakelingRun(useShallow((x) => ({ volgen: x.volgen, tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
-  const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
+  const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.invoer.vorm !== "fragment" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
   // Waar de fase en de meting vandaan komen: de toon zelf als daar een meter op zit, anders wat je hoort.
   const bron = bekend ? `v(${s.invoer.knoop.toLowerCase()})` : s.luister;
   const x = bron ? s.scoop?.[bron] : null;

@@ -10,11 +10,13 @@
  * van de scoop (dezelfde scoop als bij een schakeling; de pagina zegt met `zetScoop` hoeveel monsters).
  */
 import { MmbModule, MmbBron, MmbSpeler, laadModule, beschrijf } from "./mmbModule.js";
+import { Testklank } from "../../diagramprofielen/schakeling/simulatie/testklank.js";
 
 // De processor, als tekst: een worklet-module laadt geen modules van de bundel.
 export const PROCESSOR = `
 const MmbModule = ${MmbModule.toString()};
 const MmbBron = ${MmbBron.toString()};
+const Testklank = ${Testklank.toString()};
 const MmbSpeler = ${MmbSpeler.toString()};
 class OmniumWasmModule extends AudioWorkletProcessor {
   constructor(opties) {
@@ -26,7 +28,8 @@ class OmniumWasmModule extends AudioWorkletProcessor {
     try {
       const module = new MmbModule(new WebAssembly.Instance(new WebAssembly.Module(p.bytes), {}).exports);
       for (const [i, v] of p.controls || []) module.zetControl(i, v);
-      this.bron = new MmbBron(p.bron);
+      this.bron = new MmbBron(p.bron, new Testklank());
+      if (p.fragment) this.bron.klank.zetFragment(p.fragment.monsters, p.fragment.rate);
       this.speler = new MmbSpeler(module, this.bron, { ingang: p.ingang, uitgang: p.uitgang, rate: sampleRate });
       this.speler.zetScoop(p.scoop || 0);
       this.port.postMessage({ soort: "klaar" });
@@ -39,6 +42,7 @@ class OmniumWasmModule extends AudioWorkletProcessor {
       if (!this.speler) return;
       if (b.soort === "control") this.speler.m.zetControl(b.i, b.v);
       else if (b.soort === "bron") this.bron.zet(b.bron);
+      else if (b.soort === "fragment") this.bron.klank.zetFragment(b.monsters, b.rate);
       else if (b.soort === "ingang") this.speler.kiesIngang(b.i);
       else if (b.soort === "uitgang") this.speler.uitgang = b.i;
       else if (b.soort === "vast") this.speler.zetVast(b.i, b.v);
@@ -79,12 +83,13 @@ registerProcessor("omnium-wasm-module", OmniumWasmModule);
  * Start een module met geluid.
  * @param {ArrayBuffer} bytes het `.wasm`-bestand
  * @param {{bron: {soort: string, f?: number, ampl?: number}, ingang: number, uitgang: number, volume?: number,
- *   controls?: [number, number][], scoop?: number,
+ *   controls?: [number, number][], scoop?: number, fragment?: {monsters: Float32Array, rate: number}|null,
  *   opBeeld?: (beeld: {in: Float32Array, uit: Float32Array} | null, piek: number) => void, opFout?: (fout: string) => void}} opties
  *   `controls`: standen die afwijken van het begin (index, waarde); `scoop`: monsters per beeld
  *   (0: geen beeld, alleen de piek). De monsters staan op de klok van de module (`beschrijving.rate`).
+ *   `fragment`: het geluid voor de bron "fragment" (mono, top 1, met zijn klok).
  */
-export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, controls = [], scoop = 0, opBeeld, opFout }) {
+export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, controls = [], scoop = 0, fragment = null, opBeeld, opFout }) {
   const beschrijving = beschrijf(laadModule(bytes)); // gooit een leesbare fout als het bestand niet deugt
   const Ctx = globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
   if (!Ctx) throw new Error("Deze browser heeft geen geluid (AudioContext).");
@@ -98,7 +103,7 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
   const knoop = new AudioWorkletNode(ctx, "omnium-wasm-module", {
     numberOfInputs: 0,
     outputChannelCount: [2],
-    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, controls, scoop },
+    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, controls, scoop, fragment },
   });
   const klaar = new Promise((goed, fout) => {
     knoop.port.onmessage = (e) => {
@@ -123,6 +128,8 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
     rate: ctx.sampleRate,
     zetControl: (/** @type {number} */ i, /** @type {number} */ v) => stuur({ soort: "control", i, v }),
     zetBron: (/** @type {any} */ nieuw) => stuur({ soort: "bron", bron: nieuw }),
+    /** Het fragment voor de bron "fragment" (een kopie gaat naar de worklet); null haalt het weg. */
+    zetFragment: (/** @type {{monsters: Float32Array, rate: number}|null} */ f) => stuur({ soort: "fragment", monsters: f ? f.monsters.slice() : null, rate: f ? f.rate : 48000 }),
     kiesIngang: (/** @type {number} */ i) => stuur({ soort: "ingang", i }),
     kiesUitgang: (/** @type {number} */ i) => stuur({ soort: "uitgang", i }),
     zetVast: (/** @type {number} */ i, /** @type {number|null} */ v) => stuur({ soort: "vast", i, v }),

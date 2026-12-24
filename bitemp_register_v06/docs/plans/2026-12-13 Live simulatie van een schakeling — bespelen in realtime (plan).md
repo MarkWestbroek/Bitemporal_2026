@@ -702,6 +702,20 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   met ampl/√3. Gemeten: ruis door het MS-20-filter met resonantie, P1 gezwaaid — de piek loopt
   zichtbaar mee in het spectrogram (rond 4500 monsters zonder oplossing in 10 s: de diodes van de
   resonantie, onhoorbaar).
+- **Snaar en fragment** (24-12-2026, wens Mark: een constante zaagtand zegt weinig over hoe een
+  versterker klinkt): twee vormen die net als ruis per monster van buiten op `VINVOER` komen
+  (`simulatie/testklank.js`, de klasse `Testklank`; de netlijst houdt `Vinvoer <knoop> 0 DC 0`).
+  De **snaar** is een getokkelde snaar (Karplus-Strong): een ruisstoot in een vertragingslijn van
+  één periode, die bij elke rondgang doffer en zachter wordt (de grondtoon zakt in 1,2 s tot 1/e).
+  Hij slaat om de twee seconden opnieuw aan, en meteen bij een andere toonhoogte of een toets; de
+  ruisstoot is elke keer dezelfde, dus de klank is te herhalen. Het **fragment** is een
+  geluidsbestand dat je zelf kiest (wav, mp3, wat de browser leest): mono, 48 kHz, hooguit de
+  eerste halve minuut, zonder gelijkspanning en met de top op 1, in een lus. De sterkte van de
+  invoer bepaalt hoeveel volt de top is. Het bestand staat niet in het project en gaat niet naar
+  de server; de browser onthoudt het (`activities/simulatieFragment.js`, IndexedDB, dezelfde
+  winkel als het `.wasm`-bestand). Een andere toonhoogte of sterkte is alleen een bericht aan de
+  motor: de netlijst blijft gelijk, er komt geen nieuwe kern. **Grens:** ngspice krijgt deze twee
+  vormen niet; het rekent (ook bij narekenen) met stilte op de invoer, en het scherm zegt dat.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met

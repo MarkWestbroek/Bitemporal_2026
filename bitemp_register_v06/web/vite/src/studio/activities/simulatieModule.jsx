@@ -14,6 +14,8 @@ import { maakWasmGeluid } from "../simulatie-wasm/wasmGeluid.js";
 import { onthoud, onthouden, vergeet } from "../simulatie-wasm/bestandOnthouden.js";
 import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
 import { maakStapel } from "./simulatieKlavier.js";
+import { useFragment, fragmentMonsters } from "./simulatieFragment.js";
+import { FragmentKeuze } from "./simulatieFragmentKeuze.jsx";
 import { midiNaarHz, nootNaam } from "./simulatieMidi.js";
 import { ZweefVenster } from "../simulatie-weergaven/ZweefVenster.jsx";
 import { ScoopSchaal, ScoopVolgen, ScoopGreep, GolfBeeld, useGrafiekMaat } from "../simulatie-weergaven/Scoop.jsx";
@@ -62,6 +64,7 @@ export async function start() {
   try {
     geluid = await maakWasmGeluid(s.bytes, {
       bron: s.bron,
+      fragment: fragmentMonsters(),
       ingang: s.ingang,
       uitgang: s.uitgang,
       volume: s.volume,
@@ -95,6 +98,10 @@ export async function stop() {
 
 /** De invoervormen met een toonhoogte. */
 const TONEN = ["zaagtand", "blok", "sinus"];
+/** Vormen met een toonhoogte: de tonen en de getokkelde snaar (die bij elke toets opnieuw aanslaat). */
+const MET_HOOGTE = [...TONEN, "snaar"];
+// Een ander fragment gekozen terwijl de module speelt: meteen naar de worklet.
+useFragment.subscribe((nu, was) => { if (nu.nr !== was.nr) geluid?.zetFragment(fragmentMonsters()); });
 
 /** Wat er ingedrukt is; één stem, de laatste toets klinkt (zoals bij een schakeling). */
 const stapel = maakStapel();
@@ -102,7 +109,7 @@ const stapel = maakStapel();
 /** Heeft de module ingangen voor het klavier (toonhoogte of gate)? */
 const heeftPoort = (d) => { const k = klavierIngangen(d); return k.voct >= 0 || k.gate >= 0; };
 /** Bepaalt het klavier de toon van de invoer? Dan zwijgt de toon zonder toets. */
-const klavierOpToon = (s) => !!s.beschrijving && !heeftPoort(s.beschrijving) && s.klavier && s.ingang >= 0 && s.bron.soort !== "ruis" && s.bron.soort !== "geen";
+const klavierOpToon = (s) => !!s.beschrijving && !heeftPoort(s.beschrijving) && s.klavier && s.ingang >= 0 && MET_HOOGTE.includes(s.bron.soort);
 const klavierAan = (s) => !!s.beschrijving && (heeftPoort(s.beschrijving) || klavierOpToon(s));
 
 /**
@@ -203,10 +210,13 @@ export function Sidebar() {
                 <option value="zaagtand">zaagtand</option>
                 <option value="blok">blok</option>
                 <option value="sinus">sinus</option>
+                <option value="snaar">snaar</option>
+                <option value="fragment">fragment</option>
                 <option value="geen">geen</option>
               </select>
               {/* Dezelfde schuif als bij de toon op een schakeling. */}
-              {TONEN.includes(s.bron.soort) && (
+              {s.bron.soort === "fragment" && <FragmentKeuze />}
+              {MET_HOOGTE.includes(s.bron.soort) && (
                 <>
                   <input data-testid="module-bron-f" type="range" min="1.3" max="3.7" step="0.01" value={Math.log10(s.bron.f)} onChange={(e) => zetBron({ f: Math.round(10 ** Number(e.target.value)) })} style={{ flex: 1, minWidth: 40 }} title="Toonhoogte (20 Hz tot 5 kHz)" />
                   <span style={{ ...zacht, minWidth: 48, textAlign: "right" }}>{s.noot != null && klavierOpToon(s) ? nootNaam(s.noot) : `${Math.round(s.bron.f)} Hz`}</span>
@@ -223,7 +233,7 @@ export function Sidebar() {
           )}
           {heeftPoort(d) ? (
             <p style={{ ...zacht, margin: "4px 0 0" }}>Het klavier speelt op {[klavierIngangen(d).voct >= 0 && "de toonhoogte", klavierIngangen(d).gate >= 0 && "de gate"].filter(Boolean).join(" en ")} van de module.</p>
-          ) : audioIn.length > 0 && TONEN.includes(s.bron.soort) ? (
+          ) : audioIn.length > 0 && MET_HOOGTE.includes(s.bron.soort) ? (
             <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, margin: "4px 0 0", cursor: "pointer" }} title="De toon klinkt dan alleen als je een toets indrukt, op de hoogte van die toets">
               <input type="checkbox" data-testid="module-klavier-aan" checked={s.klavier} onChange={(e) => zetKlavier(e.target.checked)} /> klavier bepaalt de toon
             </label>
@@ -259,7 +269,7 @@ function Scoop() {
   const beeld = useScoopBeeld((x) => x.beeld);
   const invoerAan = s.ingang >= 0 && s.bron.soort !== "geen";
   // De toon van de invoer is bekend zolang hij klinkt.
-  const bekend = invoerAan && TONEN.includes(s.bron.soort) && s.bron.ampl > 0 && !(s.opToon && s.noot == null) ? s.bron.f : null;
+  const bekend = invoerAan && MET_HOOGTE.includes(s.bron.soort) && s.bron.ampl > 0 && !(s.opToon && s.noot == null) ? s.bron.f : null;
   const x = beeld ? (bekend ? beeld.in : beeld.uit) : null;
   const vasteBreedte = s.tijdDiv ? s.tijdDiv * VAKKEN_T * s.fs : 0;
   const verwacht = s.voct >= 0 && s.noot != null ? midiNaarHz(s.noot) : null;
