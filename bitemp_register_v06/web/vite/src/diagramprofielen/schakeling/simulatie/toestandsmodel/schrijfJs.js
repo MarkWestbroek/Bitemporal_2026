@@ -621,7 +621,30 @@ export function schrijfKern(model, opties = {}) {
     sluit();
   }
   toestanden.forEach((_, c) => stap.push(`const vc${c} = ${lijn2("CL", c, "CI", "CB", "CK")};`));
-  toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`}; vcl[${c}] = vc${c};`));
+  // Nadreunen dempen. Zet een begrensde bron (min, max) de stroom door een spoel of de spanning over een
+  // condensator ineens vast, dan blijft bij het trapezium de stroom door die toestand om en om springen:
+  // i(n+1) = −i(n), voor altijd (een relais op de stroomgrens van een ULN2803A: de uitgang wisselt per
+  // monster tussen 1 en 8,5 V rond de juiste 4,7 V). Herkend aan de stroom zelf: haar verandering keert
+  // twee monsters achter elkaar precies om. Dan geldt voor het geheugen van alle toestanden het gemiddelde van de laatste
+  // twee stromen (dat is de stroom volgens achterwaarts Euler), en is het trillen weg. Een gewoon signaal
+  // doet dit niet: daarvoor moet het op de halve bemonsteringsfrequentie liggen. Alleen in een kern met
+  // een min of max; de rest rekent zoals het was. Zie README, Nadreunen.
+  const dempen = !opties.binnen && !opties.zonderDempen && toestanden.some((t) => t.hb === -1)
+    && stromen.some((b) => { let knik = false; loopAf(b.f, (x) => { if (x.t === "min" || x.t === "max") knik = true; }); return knik; });
+  if (dempen) extra.push(`const dTr = new Float64Array(${NC}), zTr = new Uint8Array(${NC});   // nadreunen: de vorige verandering van de stroom, en of die omkeerde`);
+  if (dempen) {
+    // Eerst kijken of er een toestand nadreunt, dan alle toestanden van het trapezium samen bijwerken:
+    // gekoppelde spoelen (een transformator) horen bij elkaar, en los van elkaar dempen haalt ze uiteen.
+    const tr = toestanden.map((t, c) => (t.hb === -1 ? c : -1)).filter((c) => c >= 0);
+    stap.push(`let dreunt = false;`);
+    for (const c of tr) stap.push(`const iO${c} = h[${c}] - ${lit(toestanden[c].ha / 2)} * vcl[${c}], iN${c} = ${lit(toestanden[c].ha / 2)} * vc${c} - h[${c}], dN${c} = iN${c} - iO${c}; { const dO = dTr[${c}], z = dN${c} * dO < 0 && Math.abs(dN${c} + dO) < 0.1 * Math.abs(dN${c}); if (z && zTr[${c}]) dreunt = true; zTr[${c}] = z ? 1 : 0; }`);
+    stap.push(`if (dreunt) {`, `  ++teller.gedempt;`);
+    for (const c of tr) stap.push(`  { const iz = 0.5 * (iN${c} + iO${c}); h[${c}] = ${lit(toestanden[c].ha / 2)} * vc${c} + iz; dTr[${c}] = iz - iO${c}; zTr[${c}] = 0; }`);
+    stap.push(`} else {`);
+    for (const c of tr) stap.push(`  h[${c}] = ${lit(toestanden[c].ha)} * vc${c} - h[${c}]; dTr[${c}] = dN${c};`);
+    stap.push(`}`);
+    toestanden.forEach((t, c) => stap.push(t.hb === -1 ? `vcl[${c}] = vc${c};` : `h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : ` + ${lit(t.hb)} * h[${c}]`}; vcl[${c}] = vc${c};`));
+  } else toestanden.forEach((t, c) => stap.push(`h[${c}] = ${lit(t.ha)} * vc${c}${t.hb === 0 ? "" : t.hb === -1 ? ` - h[${c}]` : ` + ${lit(t.hb)} * h[${c}]`}; vcl[${c}] = vc${c};`));
   stap.push(`return y[0];`);
 
   // ── bronnen ──
@@ -686,7 +709,7 @@ export function schrijfKern(model, opties = {}) {
     `const ga = new Float64Array(${Math.max(1, gaNr.size)});           // het argument van elke tanh, zoals laatst uitgerekend`,
     `const ingangen = ${JSON.stringify(ingangen.map((x) => x.naam))}, uitgangen = ${JSON.stringify(uitgangen.map((x) => x.naam))};`,
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
-    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0, omklappen: 0 };`,
+    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0, omklappen: 0, gedempt: 0 };`,
     `let n = 0;`,
     ...(OS > 1 ? [
       `const OS = ${OS}, TAPS = ${TAPS}, kraan = new Float64Array(TAPS), lijn = new Float64Array(${NY} * TAPS), gefilterd = new Uint8Array(${NY}).fill(1), eerst = new Float64Array(${NY});`,
@@ -798,13 +821,14 @@ export function schrijfKern(model, opties = {}) {
     `function opnieuw() {`,
     `  for (const r of [u, y, h, i, i1, wv, wb, ib, vcl, ga, vastgezet, pwlJ, exVorig]) r.fill(0);`,
     `  n = 0; wisTeller();`,
+    ...(dempen ? [`  dTr.fill(0); zTr.fill(0);`] : []),
     ...(OS > 1 ? [`  lijn.fill(0); lijnP = 0; gefilterd.fill(1);`] : []),
     ...(linPad ? [`  Gv.fill(NaN); cfgC = -1;`] : []),
     ...(DIG.length ? [`  digOpnieuw();`] : []),
     ...(K > 1 ? [`  heeftUV = false; fijn.opnieuw();`] : []),
     ...(metRust ? [`  rust.opnieuw();`] : []),
     `}`,
-    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = 0; }`,
+    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = teller.gedempt = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
     `function externLijst(extern) { if (!extern) return null; const l = []; for (const naam in extern) { const k = ingangen.findIndex((x) => x.toUpperCase() === naam.toUpperCase()); if (k < 0) throw new Error("onbekende externe ingang: " + naam); l.push([k, extern[naam]]); } return l.length ? l : null; }`,
