@@ -8,6 +8,24 @@
 
 ---
 
+## studio 0.71.0 / render 0.6.19 (2026-12-24) — api blijft 0.46.0
+
+Kleine release op vraag van Mark (24-12, via SIMSCH: "Eventueel ook tijd voor een kleine release? Fundament
+hoeft dan niet mee, denk ik"). Alleen de Studio en de render-service; de backend is ongewijzigd.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Geen nieuwe env-variabelen.
+
+- **Schakeling 1.42.0** (M2-ELECTRONICA): de buizenversterker heeft Drive tussen twee trioden, een
+  toonregeling (Bas, Midden, Hoog), Volume en de luidspreker op het blokschema. De voorbeelden verwijzen
+  met het juiste profiel naar hun definitie.
+- **Simulatie in het scherm** (SIMSCH): *In beeld* (in een blok van het blokschema kijken en meten, ook met
+  dubbelklik), VU-meter, schuif voor de sterkte van de toon, narekenen met ngspice met stopknop en teller
+  en bronnen die gelijk lopen met de live run; de melding over B+ uit de eigen voeding klopt.
+- render 0.6.19: de code van studio 0.71.0 (Schakeling 1.42.0 in de voorbeelden).
+- Fundament: **niet** uitgerold (keuze Mark); het blijft op frontend 0.70.0 / render 0.6.18. De nieuwe
+  images kunnen er later direct overheen, zonder nieuwe devloop.
+
 ## studio 0.70.0 / render 0.6.18 (2026-12-23) — api blijft 0.46.0
 
 Mark 23-12: "ja, breng 0.70.0 zo, na het bericht van SIMSCH uit en rol uit op app en Fundament". Alleen de
