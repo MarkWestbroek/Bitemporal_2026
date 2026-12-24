@@ -103,3 +103,5 @@ export function enkel(paren) {
 /** `SN74HC595N`, `74HCT14`, `74LVC1G125`: de familie staat in groep 1. Geen LS: andere ingangsstromen. */
 export const type74 = (/** @type {string} */ nummers) => new RegExp(`^(?:[A-Z]{2})?74(HCT|HC|AHCT|AHC|VHCT|VHC|ACT|AC|LVC|LV)(?:${nummers})(?![0-9G])`, "i");
 export const reeks74 = (id, nummers, maak) => ({ id, herken: type74(nummers), soort: /** @type {const} */ ("subckt"), maak: (/** @type {RegExpExecArray} */ m) => maak(isTtl(m[1])) });
+/** Een type uit de 4000-serie: `CD4011BE`, `HEF4093BP`, `4001`. Niet 1N4001: het type staat vooraan. */
+export const type4000 = (type) => new RegExp(`^(?:CD|HEF|HCF|MC1|TC|NTE)?${type}(?!\\d)`, "i");

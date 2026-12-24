@@ -121,8 +121,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   | 74x1G125, 74x541, 74x245 | Buffers die los kunnen (1 GΩ); de 245 in twee richtingen |
   | 74x138, 74x238, 74x154 | Decoders, met hun vrijgave-ingangen |
   | 74x595, 74x165 | Schuifregisters; de logica zit in een eigen subcircuit, dat live als gebeurtenis rekent |
-  | ULN2803A | Darlingtons: 0,9 V bij 100 mA, open vanaf 2,4 V in; met diodes naar COM; geen stroomgrens |
-  | 6N138/6N139, H11L1 | Led met open collector; H11L1 aan boven 1,2 mA, uit onder 0,9 mA; de VB van de 6N138 doet niet mee |
+  | ULN2803A | Darlingtons: 0,9 V bij 100 mA, hooguit 500 × de ingangsstroom (200 mA bij 2,4 V in, sinds 1.47.0); met diodes naar COM |
+  | 6N138/6N139, H11L1 | Led met open collector; 6N138 hooguit 16 × de ledstroom (1.47.0); H11L1 aan boven 1,2 mA, uit onder 0,9 mA; de VB van de 6N138 doet niet mee |
   | ADG408, ADG409 | 40 Ω, EN hoog = aan, ingangen op TTL-niveau |
 
   `74x` is HC, HCT, AHC, AHCT, VHC, VHCT, AC, ACT, LVC of LV, met of zonder voorvoegsel (SN, CD, MC). De
@@ -155,6 +155,20 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   naar 17 %, de ADG408 en de 4051 van 32 naar 16 %, de ADG409 van 21 naar 16 %. Wat helpt: de drempel in de stroombron
   zelf zetten als in- en uitgang van elkaar afhangen (geen knoop ertussen), en een dicht kanaal echt nul maken
   (`V(d,s)*V(c)/40`, zonder `+1e-9`), want nullen slaat de oplosser over. Het lek van 1 GΩ per pootje blijft.
+
+  Sinds 1.47.0 (24-12) ook **flipflops, registers en tellers** (`digitaleTellers.js`), nauwkeurig en live:
+
+  | Onderdeel | Model op hoofdlijnen |
+  |---|---|
+  | 74x74 | Twee D-flipflops; CLR en PRE laag werken meteen, samen laag geeft Q en Q̄ hoog |
+  | 74x273, 74x374, 74x574 | Acht D-flipflops; de 273 met reset, de andere met uitgangen die los kunnen |
+  | 74x161, 74x163 | Teller van 4 bits die kan laden; reset meteen (161) of op de klok (163) |
+  | 74x393 | Twee tellers van 4 bits, op de neergaande flank |
+  | 4020, 4024, 4040, ook als 74HC | Tellers van 14, 7 en 12 bits, op de neergaande flank |
+
+  Live rekenen ze als gebeurtenis: vier CD4040's kosten 1 % van de echte tijd. Een teller klapt met al zijn uitgangen
+  tegelijk om (in het echt loopt de klok bij de 393 en de 40xx van trap naar trap) en begint op nul. Klok tot een paar
+  kilohertz. Een reset of CLR die nergens aan hangt, leest laag: bij de 74, 273, 161 en 163 staat de chip dan stil.
 
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,

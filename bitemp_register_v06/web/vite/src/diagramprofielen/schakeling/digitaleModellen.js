@@ -154,11 +154,13 @@ function schuif165(ttl) {
 // ── Eromheen: driver, optocouplers, analoge multiplexers ─────────────────────────────────────
 
 /**
- * ULN2803A: acht darlingtons met open collector en een diode naar COM. De datasheet (TI) in twee rechte
- * lijnen: ingangsstroom (V − 1,35)/2,7k (0,93 mA bij 3,85 V); uitgang 0,72 V + 1,7 Ω (0,9 V bij 100 mA,
- * 1,3 V bij 350 mA), helemaal open vanaf 2,4 V aan de ingang. De uitgang is een geleiding, geen begrensde
- * stroombron: daar vindt de live motor geen oplossing voor. Dus geen grens aan de stroom, en ook geen
- * schakeltijd of opwarming.
+ * ULN2803A: acht darlingtons met open collector en een diode naar COM. De datasheet (TI) in rechte lijnen:
+ * ingangsstroom (V − 1,35)/2,7k (0,93 mA bij 3,85 V); uitgang 0,72 V + 1,7 Ω (0,9 V bij 100 mA, 1,3 V bij
+ * 350 mA), met als grens 500 × de ingangsstroom (200 mA bij 2,4 V, 300 mA bij 3 V). De grens kon er in 1.47.0
+ * in: de live motor vindt sinds de knikgrens (README van het toestandsmodel) ook hier een oplossing. Geen
+ * schakeltijd, geen opwarming en geen maximum van 500 mA: dat laatste gaat in het echt stuk.
+ * De substraatdiode (VSS naar uitgang) en de 50 pF van de diodes heeft de echte chip ook. Ze moeten blijven:
+ * zonder die capaciteit breekt ngspice af zodra een relaisspoel schakelt (timestep too small).
  */
 function uln2803() {
   const n8 = reeks(8, 1);
@@ -167,10 +169,10 @@ function uln2803() {
     tekst: model("ULN2803", "ULN2803A: acht darlingtons met open collector, gedrag", [...n8.map((n) => `i${n}`), ...n8.map((n) => `o${n}`), "com", "vss"], [
       n8.flatMap((n) => [
         `B_i${n} i${n} vss I = max(0, V(i${n},vss)-1.35)/2700`,
-        `B_o${n} o${n} vss I = min(1, max(0, V(i${n},vss)-1.35)/1.05)*max(0, V(o${n},vss)-0.72)/1.7`,
-        `D${n} o${n} com DULN`,
+        `B_o${n} o${n} vss I = min(max(0, V(i${n},vss)-1.35)/5.4, max(0, V(o${n},vss)-0.72)/1.7)`,
+        `D${n} o${n} com DULN`, `Ds${n} vss o${n} DULN`,
       ]),
-      lek([...n8.map((n) => `i${n}`), ...n8.map((n) => `o${n}`), "com"]), ".model DULN D(is=1e-12 n=1.5 rs=1)",
+      lek([...n8.map((n) => `i${n}`), ...n8.map((n) => `o${n}`), "com"]), ".model DULN D(is=1e-12 n=1.5 rs=1 cjo=50p)",
     ]),
     pinnen: opNummer({ ...Object.fromEntries(n8.map((n) => [`i${n}`, n])), ...Object.fromEntries(n8.map((n) => [`o${n}`, 19 - n])), com: 10, vss: 9 }),
     uitleg: "acht darlingtons met open collector (gedrag)",
@@ -181,8 +183,8 @@ function uln2803() {
 const OPTOLED = ["D_f a f DOPTO", "V_f f k 0", "R_f a k 10Meg", ".model DOPTO D(is=7e-15 n=2 rs=5 bv=5)"];
 
 /**
- * 6N138/6N139: led en darlington met open collector, als schakelaar: bij 0,4 V levert de uitgang 16 × de
- * ledstroom (typisch; de datasheet belooft 3 ×), met minstens 20 Ω. Aangaan duurt een paar µs, uitgaan
+ * 6N138/6N139: led en darlington met open collector: 20 Ω, met als grens 16 × de ledstroom (typisch; de
+ * datasheet belooft 3 ×). Aangaan duurt een paar µs, uitgaan
  * 20 tot 30 µs. VB doet niet mee: een weerstand van VB naar GND maakt de echte chip sneller, het model niet.
  */
 function opto6n138() {
@@ -190,7 +192,7 @@ function opto6n138() {
     naam: "OPTO6N138",
     tekst: model("OPTO6N138", "6N138: optocoupler met darlington, open collector, gedrag", ["a", "k", "vo", "vdd", "vss"], [
       OPTOLED, "C_p p 0 1n", "B_p 0 p I = 200u*(1000*I(V_f)-V(p))", // V(p): de ledstroom in mA, vertraagd
-      `B_o vo vss I = ${drempel("V(vdd,vss)-1.5", 10)}*V(vo,vss)*min(0.05, 0.04*max(0,V(p)))`, lek(["vdd", "vo"]),
+      `B_o vo vss I = ${drempel("V(vdd,vss)-1.5", 10)}*min(0.016*max(0,V(p)), max(0,V(vo,vss))/20)`, lek(["vdd", "vo"]),
     ]),
     pinnen: [...opNummer({ a: 2, k: 3, vo: 6, vdd: 8, vss: 5 })].map((p) => ({ ...p, nodig: true })),
     uitleg: "optocoupler met darlington (gedrag)",

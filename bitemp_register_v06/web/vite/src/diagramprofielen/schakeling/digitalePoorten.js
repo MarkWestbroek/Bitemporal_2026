@@ -15,7 +15,7 @@
  * de halve voeding, zodat een omkeerder met tegenkoppeling als versterker of vervormer werkt. Die 20 is een
  * ronde waarde, geen datasheetwaarde.
  */
-import { drempel, halve, reeks, opNummer, lek, ingang, uitLos, model, enkel, reeks74 } from "./digitaleBouwstenen.js";
+import { drempel, halve, reeks, opNummer, lek, ingang, uitLos, model, enkel, reeks74, type4000 } from "./digitaleBouwstenen.js";
 
 // ── Poorten met schmitt-trigger, en de 1G125 ─────────────────────────────────────────────────
 
@@ -185,9 +185,6 @@ function buffers125(ttl, hoog) {
     uitleg: "vier buffers die los kunnen (gedrag)",
   };
 }
-
-/** Een type uit de 4000-serie: `CD4011BE`, `HEF4093BP`, `4001`. Niet 1N4001: het type staat vooraan. */
-const type4000 = (type) => new RegExp(`^(?:CD|HEF|HCF|MC1|TC|NTE)?${type}(?!\\d)`, "i");
 
 /** @type {{id: string, herken: RegExp, soort: "subckt", maak: (m: RegExpExecArray) => any}[]} */
 export const POORTEN_CATALOGUS = [

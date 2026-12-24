@@ -85,10 +85,82 @@ const SR165 = {
 }`,
 };
 
+// Flipflops en tellers (1.47.0), de logica van digitaleTellers.js. Overal is s[lengte − 1] de vorige klok.
+
+/** Een helft van de 74x74. CLR en PRE laag werken meteen; allebei laag: Q en Q̄ hoog. @type {Chip} */
+const FF74 = {
+  soort: "74x74",
+  lees: ["clk", "d", "clr", "pre"],
+  schmitt: ["clk"],
+  uit: ["q", "qn"],
+  lengte: 2,
+  js: `{
+  begin(s, inp, uit) { s[1] = inp[0]; this.zet(s, inp, uit); },
+  stap(s, inp, uit) { if (inp[0] && !s[1]) s[0] = inp[1]; s[1] = inp[0]; this.zet(s, inp, uit); },
+  zet(s, inp, uit) { if (!inp[3]) s[0] = 1; else if (!inp[2]) s[0] = 0; uit[0] = s[0]; uit[1] = s[0] && inp[2] ? 0 : 1; },
+}`,
+};
+
+/** Acht D-flipflops met een klok (74x273, 374, 574); CLR laag wist meteen. @type {Chip} */
+const REG8 = {
+  soort: "74x273",
+  lees: ["clk", "clr", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"],
+  schmitt: ["clk"],
+  uit: ["q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7"],
+  lengte: 9,
+  js: `{
+  begin(s, inp, uit) { s[8] = inp[0]; this.zet(s, uit); },
+  stap(s, inp, uit) {
+    if (!inp[1]) for (let i = 0; i < 8; ++i) s[i] = 0;
+    else if (inp[0] && !s[8]) for (let i = 0; i < 8; ++i) s[i] = inp[2 + i];
+    s[8] = inp[0]; this.zet(s, uit);
+  },
+  zet(s, uit) { for (let i = 0; i < 8; ++i) uit[i] = s[i]; },
+}`,
+};
+
+/** Binaire teller op de neergaande flank, RST hoog = nul (4020, 4024, 4040, 74x393). @returns {Chip} */
+const binaireTeller = (/** @type {number} */ bits) => ({
+  soort: `teller${bits}`,
+  lees: ["clk", "rst"],
+  schmitt: ["clk"],
+  uit: Array.from({ length: bits }, (_, i) => `q${i}`),
+  lengte: 2,
+  js: `{
+  begin(s, inp, uit) { s[1] = inp[0]; this.zet(s, uit); },
+  stap(s, inp, uit) { if (inp[1]) s[0] = 0; else if (!inp[0] && s[1]) s[0] = (s[0] + 1) & ${2 ** bits - 1}; s[1] = inp[0]; this.zet(s, uit); },
+  zet(s, uit) { for (let i = 0; i < ${bits}; ++i) uit[i] = (s[0] >> i) & 1; },
+}`,
+});
+const CNTB4 = binaireTeller(4), CNTB7 = binaireTeller(7), CNTB12 = binaireTeller(12), CNTB14 = binaireTeller(14);
+
+/** Teller van 4 bits die kan laden; MR laag wist meteen (161) of op de klok (163). @returns {Chip} */
+const laadTeller = (/** @type {string} */ soort, /** @type {boolean} */ opKlok) => ({
+  soort,
+  lees: ["clk", "mr", "pe", "cep", "cet", "d0", "d1", "d2", "d3"],
+  schmitt: ["clk"],
+  uit: ["q0", "q1", "q2", "q3", "tc"],
+  lengte: 2,
+  js: `{
+  begin(s, inp, uit) { s[1] = inp[0]; this.zet(s, inp, uit); },
+  stap(s, inp, uit) {
+    const flank = inp[0] && !s[1];
+    if (!inp[1]) { if (${opKlok ? "flank" : "true"}) s[0] = 0; }
+    else if (flank) { if (!inp[2]) s[0] = inp[5] + 2 * inp[6] + 4 * inp[7] + 8 * inp[8]; else if (inp[3] && inp[4]) s[0] = (s[0] + 1) & 15; }
+    s[1] = inp[0]; this.zet(s, inp, uit);
+  },
+  zet(s, inp, uit) { for (let i = 0; i < 4; ++i) uit[i] = (s[0] >> i) & 1; uit[4] = s[0] === 15 && inp[4] ? 1 : 0; },
+}`,
+});
+const CNT161 = laadTeller("74x161", false), CNT163 = laadTeller("74x163", true);
+
 /** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
 export const CHIPS = {
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
   SR595, SR595T: SR595, SR165, SR165T: SR165,
+  // Flipflops en tellers (digitaleTellers.js).
+  FF74, FF74T: FF74, REG8, REG8T: REG8, CNT161, CNT161T: CNT161, CNT163, CNT163T: CNT163,
+  CNTB4, CNTB4T: CNTB4, CNTB7, CNTB7T: CNTB7, CNTB12, CNTB12T: CNTB12, CNTB14, CNTB14T: CNTB14,
   // Decadeteller: telt op een opgaande flank van (CLK en niet CKEN); RESET hoog houdt hem op 0.
   // s[0]: de stand (0..9), s[1]: (CLK en niet CKEN) van het vorige monster.
   CNT4017: {

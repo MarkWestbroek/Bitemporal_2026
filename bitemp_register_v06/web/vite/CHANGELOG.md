@@ -9,10 +9,14 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Gewijzigd
+- **Schakeling 1.47.0: de ULN2803A en 6N138 hebben een stroomgrens** (24-12). Met te weinig sturing halen ze een zware
+  last niet meer helemaal omlaag, zoals in het echt.
 - **Schakeling 1.46.0: 74x245, ADG408, ADG409 en 4051 rekenen live sneller** (24-12, vraag Mark). Een schema met vier
   74x245's past nu in de echte tijd; vier multiplexers kosten de helft.
 
 ### Toegevoegd
+- **Schakeling 1.47.0: flipflops, registers en tellers rekenen** (24-12, vraag Mark), nauwkeurig en live: 74HC74, 273,
+  374, 574, 161, 163, 393 en de 4020, 4024 en 4040. Voor klokken tot een paar kilohertz.
 - **Schakeling 1.45.0: gewone poorten rekenen** (24-12, vraag Mark), nauwkeurig en live: AND, OR, NAND, NOR, XOR,
   omkeerders en buffers uit de 74-serie (00 t/m 132, en los als 1Gxx) en de 4000-serie (4001 t/m 4093). Ook een latch,
   een oscillator met R en C en een 4069 als versterker. Meer dan één 74HC14 rekent live veel sneller.
