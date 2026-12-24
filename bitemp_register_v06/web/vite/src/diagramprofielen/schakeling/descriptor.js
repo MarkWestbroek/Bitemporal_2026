@@ -645,6 +645,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.44.0 (24-12, vraag Mark): digitale chips rekenen (digitaleModellen.js): 74-serie 14, 1G17, 1G125,
+  // 541, 245, 138, 238, 154, 595 en 165, CD40106, ULN2803A, optocouplers 6N138 en H11L1, ADG408/409. De live
+  // motor rekent de 595 en 165 als gebeurtenis. Een deel zonder waarde neemt die van zijn behuizing.
   // 1.43.0 (24-12, vraag Mark): meer onderdelen uit de bibliotheek rekenen (chipmodellen.js): 555,
   // SSI2164, 78xx/79xx/1117/MCP1700, 2N7002, BAT54S, losse MOSFET, diode en TVS. LM311, 74HC4051 en
   // TL074 met de pootjesnamen van KiCad. Een FET, reeks of diodebrug zonder model wordt overgeslagen
@@ -732,7 +735,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.43.0",
+  versie: "1.44.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

@@ -37,8 +37,58 @@
  * @property {string} js  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
  */
 
+/**
+ * De 595 (1.44.0): s[0..7] het schuifregister (QA eerst), s[8..15] de opslag, s[16] en s[17] de vorige
+ * stand van SRCLK en RCLK. Vallen beide flanken samen, dan neemt de opslag de stand van vóór het
+ * schuiven over, zoals de chip. SRCLR laag wist alleen het schuifregister.
+ * @type {Chip}
+ */
+const SR595 = {
+  soort: "74x595",
+  lees: ["ser", "srclk", "rclk", "srclr"],
+  schmitt: ["srclk", "rclk"],
+  uit: ["qa", "qb", "qc", "qd", "qe", "qf", "qg", "qh", "qhs"],
+  lengte: 18,
+  js: `{
+  begin(s, inp, uit) { s[16] = inp[1]; s[17] = inp[2]; this.zet(s, uit); },
+  stap(s, inp, uit) {
+    if (inp[2] && !s[17]) for (let i = 0; i < 8; ++i) s[8 + i] = s[i];
+    if (!inp[3]) for (let i = 0; i < 8; ++i) s[i] = 0;
+    else if (inp[1] && !s[16]) { for (let i = 7; i > 0; --i) s[i] = s[i - 1]; s[0] = inp[0]; }
+    s[16] = inp[1]; s[17] = inp[2]; this.zet(s, uit);
+  },
+  zet(s, uit) { for (let i = 0; i < 8; ++i) uit[i] = s[8 + i]; uit[8] = s[7]; },
+}`,
+};
+
+/**
+ * De 165 (1.44.0): s[0..7] het register (D0 eerst, Q7 is s[7]), s[8] de vorige stand van (CP of CE).
+ * PL laag laadt meteen, ook zonder klok.
+ * @type {Chip}
+ */
+const SR165 = {
+  soort: "74x165",
+  lees: ["pl", "cp", "ce", "ds", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"],
+  schmitt: ["cp"],
+  uit: ["q7", "q7n"],
+  lengte: 9,
+  js: `{
+  begin(s, inp, uit) { s[8] = inp[1] || inp[2] ? 1 : 0; if (!inp[0]) this.laad(s, inp); this.zet(s, uit); },
+  stap(s, inp, uit) {
+    const k = inp[1] || inp[2] ? 1 : 0;
+    if (!inp[0]) this.laad(s, inp);
+    else if (k && !s[8]) { for (let i = 7; i > 0; --i) s[i] = s[i - 1]; s[0] = inp[3]; }
+    s[8] = k; this.zet(s, uit);
+  },
+  laad(s, inp) { for (let i = 0; i < 8; ++i) s[i] = inp[4 + i]; },
+  zet(s, uit) { uit[0] = s[7]; uit[1] = s[7] ? 0 : 1; },
+}`,
+};
+
 /** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
 export const CHIPS = {
+  // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
+  SR595, SR595T: SR595, SR165, SR165T: SR165,
   // Decadeteller: telt op een opgaande flank van (CLK en niet CKEN); RESET hoog houdt hem op 0.
   // s[0]: de stand (0..9), s[1]: (CLK en niet CKEN) van het vorige monster.
   CNT4017: {

@@ -112,6 +112,24 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   | 2N7002, NMOS/PMOS zonder type | MOSFET level 1 met ingebouwde diode |
   | BAT54S, `DIODE`, `TVS` | Twee schottky's in serie; gewone diode; TVS alleen als lek (klemt niet) |
 
+  Sinds 1.44.0 (24-12) ook de **digitale chips** uit de bibliotheken (`digitaleModellen.js`, op
+  `digitaleBouwstenen.js`), nauwkeurig en live:
+
+  | Onderdeel | Model op hoofdlijnen |
+  |---|---|
+  | 74x14, CD40106, 74x1G17 | Schmitt-trigger op 0,4 en 0,6 × VDD (HCT: ongeveer 0,9 en 1,5 V), reactietijd 5 µs; RC-oscillator op 1/(0,8·R·C) |
+  | 74x1G125, 74x541, 74x245 | Buffers die los kunnen (1 GΩ); de 245 in twee richtingen |
+  | 74x138, 74x238, 74x154 | Decoders, met hun vrijgave-ingangen |
+  | 74x595, 74x165 | Schuifregisters; de logica zit in een eigen subcircuit, dat live als gebeurtenis rekent |
+  | ULN2803A | Darlingtons: 0,9 V bij 100 mA, open vanaf 2,4 V in; met diodes naar COM; geen stroomgrens |
+  | 6N138/6N139, H11L1 | Led met open collector; H11L1 aan boven 1,2 mA, uit onder 0,9 mA; de VB van de 6N138 doet niet mee |
+  | ADG408, ADG409 | 40 Ω, EN hoog = aan, ingangen op TTL-niveau |
+
+  `74x` is HC, HCT, AHC, AHCT, VHC, VHCT, AC, ACT, LVC of LV, met of zonder voorvoegsel (SN, CD, MC). De
+  T-families schakelen op 1,4 V, de andere op de halve voeding. LS en de gewone poorten (00, 02, 04 …) hebben
+  nog geen model. Uitgangen: 50 Ω. **Klok tot een paar kilohertz**: een geheugenknoop volgt met 20 µs, dus een
+  595 die een microcontroller op megahertzen vult, rekent niet. Een ingang die nergens aan hangt, leest laag.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt
