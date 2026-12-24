@@ -287,12 +287,31 @@ onderdelen, niets overgeslagen, vanaf het lichtnet.
 
 Er is een vaste browsertest die het blokschema live start en B+ controleert.
 
-**Beluisteren (23-12).** De luidspreker zit in het blok Eindtrap. In het simulatiescherm kies je
-bij "In beeld" de binnenkant van een blok en prik je daar een meter; de hele versterker blijft
-rekenen. Een meter kan als VU-meter staan: de effectieve waarde van het wisselende deel over
+**Met knoppen en een uitgang (Schakeling 1.42.0, 23-12; op main, nog niet uitgebracht).** De
+versterker heeft nu vier blokken: *Voorversterker* (V1a, Drive, V1b: samen één ECC83),
+*Toonregeling* (Bas, Midden, Hoog en Volume; het passieve netwerk van gitaarversterkers),
+*Eindtrap* en *Voeding*, samen 38 onderdelen. De luidspreker staat op het blokschema zelf. R6 en
+C6 filteren de voeding van de voorversterker, anders versterkt V1b de rimpel van B+ mee. De
+potmeters zijn lineair (echte volumeknoppen meestal logaritmisch) en draaien tijdens het rekenen.
+
+- Knoppen halverwege, 50 mV top bij 1 kHz (M2-ELECTRONICA): 2,92 V effectief over 8 Ω (1,1 W), in
+  ngspice en live gelijk. Drive en Volume open geven bij 10 mV al 4 V. Zonder signaal 17 mV brom.
+- In het scherm (SIMSCH, live, knoppen halverwege): B+ 304 V; 4,5 V effectief bij 1 V top
+  (overstuurd), 0,84 V bij 10 mV top; Volume dicht geeft minder dan 0,2 V.
+
+**Beluisteren (23-12).** In de versie van Studio 0.70.0 zit de luidspreker in het blok Eindtrap;
+sinds 1.42.0 staat hij op het blokschema. In het simulatiescherm kies je bij "In beeld" de
+binnenkant van een blok (of dubbelklik je op het blok) en prik je daar een meter; de hele
+versterker blijft rekenen. Een meter kan als VU-meter staan: de effectieve waarde van het wisselende deel over
 300 ms, zonder de gelijkspanning. De toon op de ingang heeft een instelbare sterkte (10 mV tot
-10 V top). Gemeten live over de 8 Ω: 7,7 V effectief bij 1 V top op de ingang (overstuurd) en
-4,0 V bij 100 mV top.
+10 V top). Gemeten live over de 8 Ω met de versie zonder knoppen (1.41.0): 7,7 V effectief bij
+1 V top op de ingang (overstuurd) en 4,0 V bij 100 mV top.
+
+**De live run narekenen met ngspice (24-12).** De knop *Vergelijk met ngspice* rekent de live run
+na en legt de twee naast elkaar. Bij deze versterker is dat alleen betrouwbaar tot de eerste
+bediening: daarna begint ngspice een nieuw stuk met de knoopspanningen maar zonder de stromen in
+de transformatoren, en wijkt het af (ongeveer 5 V gemiddeld over de luidspreker, soms ontspoort
+het). Dat zegt iets over de vergelijking, niet over het model. De stromen meegeven staat open.
 
 ## 8. Vragen aan wie buizen kent
 
@@ -323,7 +342,8 @@ rekenen. Een meter kan als VU-meter staan: de effectieve waarde van het wisselen
 | EL34, GZ34, transformatoren, luidspreker en lichtnet in de voorbeelden | in Schakeling 1.41.0, uitgebracht in Studio 0.70.0 (23-12) | M2-ELECTRONICA |
 | Scoop en meters op honderden volts | nog te controleren | SIMSCH |
 | De hele versterker live en in het scherm | werkt, browsertest erbij (23-12); te beluisteren via "In beeld" | SIMSCH |
-| Volume, drive en toonregeling in de versterker | voorstel van M2-ELECTRONICA, nog niet gebouwd | M2-ELECTRONICA |
+| Volume, drive en toonregeling in de versterker | gebouwd in Schakeling 1.42.0 (23-12), browsertest erbij; op main, nog niet uitgebracht | M2-ELECTRONICA, SIMSCH |
+| Narekenen met ngspice na een bediening (stromen in spoelen en transformatoren meegeven) | open; tot de eerste bediening klopt de vergelijking | SIMSCH |
 | Verzadiging van de transformatorkern; opwarmen van de kathode | open | — |
 
 **De live kern naast ngspice** (gemeten door CC-SPICE op dezelfde trap, zwaai van de uitgang):
