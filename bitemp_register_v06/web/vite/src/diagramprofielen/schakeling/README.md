@@ -174,8 +174,23 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   kanalen of vier paren, met de seriële volgorde uit de datasheet (startbit, SGL, D2, D1, D0, nulbit, B11 … B0, daarna
   B1 … B11 en nullen). DOUT is los tot de nulbit en als CS hoog is. De code is `floor(4096 × VIN / VREF)`, begrensd op
   0 en 4095; de ingang telt zoals hij is op de neergaande flank van klok 6. Vier stuks kosten live 1,6 % van de echte
-  tijd. Niet zoals de echte chip: klok tot 6 kHz (ongeveer 250 metingen per seconde), een kanaal belast zijn bron niet,
+  tijd. Niet zoals de echte chip: klok tot 8 kHz (ongeveer 350 metingen per seconde; 6 kHz vóór 1.49.0), een kanaal belast zijn bron niet,
   geen ruis of lineariteitsfout, en CS mag bij het aanzetten al laag zijn.
+
+  Sinds 1.49.0 (24-12) ook de **AD7606** (16 bits, acht kanalen tegelijk, ±5 of ±10 V met RANGE), in de seriële stand:
+
+  | Pootje | Gedrag |
+  |---|---|
+  | CONVST A, B | De opgaande flank houdt V1 t/m V4 (A) en V5 t/m V8 (B) vast |
+  | BUSY | Hoog na beide flanken, 0,1 ms lang (echt: 4 µs); zakt hij, dan staan de nieuwe uitkomsten klaar |
+  | CS, SCLK | CS laag geeft de hoogste bit, elke opgaande flank van SCLK de volgende: lees op de neergaande (SPI MODE2) |
+  | DOUTA, DOUTB | V1 t/m V8, en V5 t/m V8 gevolgd door V1 t/m V4; daarna nullen. Los als CS hoog is |
+  | FRSTDATA | Hoog bij V1, tot de zestiende neergaande flank |
+  | RESET, STBY | RESET hoog of STBY laag wist de uitkomsten |
+
+  VDRIVE voedt de logica (1,8 tot 5 V), de ingangen zijn 1 MΩ. Twee stuks kosten live 1,1 % van de echte tijd. Niet
+  gemodelleerd: de parallelle bus, oversampling, een externe referentie, het ingangsfilter en de VxGND-pootjes (de
+  chip meet tegen AGND). De klok gaat tot 8 kHz. De AD7606B, AD7606C, AD7606-4 en AD7606-6 worden niet herkend.
 
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,

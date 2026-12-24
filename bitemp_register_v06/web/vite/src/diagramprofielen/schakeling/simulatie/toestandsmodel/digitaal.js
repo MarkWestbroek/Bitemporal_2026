@@ -193,6 +193,48 @@ const ADC3208 = {
 }`,
 };
 
+/**
+ * De AD7606 in de seriële stand (digitaleOmzetters.js, 1.49.0). s[0..2] de vorige SCLK, CONVST A en B, s[3] en s[4] of
+ * V1..V4 en V5..V8 vastgehouden zijn, s[5] de plaats in de uitlezing (0..128), s[6..13] de vastgehouden ingangen en
+ * s[14..21] de uitleesregisters (deel van het bereik, −1..1). `w` is BUSY achter een RC: hoog = klaar.
+ * @type {Chip}
+ */
+const ADC7606 = {
+  soort: "AD7606",
+  lees: ["cs", "sclk", "cva", "cvb", "rst", "stby", "par", "range", "w", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"],
+  analoog: ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"],
+  schmitt: ["sclk", "w"],
+  uit: ["da", "db", "aan", "busy", "frst"],
+  lengte: 22,
+  js: `{
+  begin(s, inp, uit) { s[0] = inp[1]; s[1] = inp[2]; s[2] = inp[3]; this.zet(s, inp, uit); },
+  stap(s, inp, uit) {
+    if (inp[4] || !inp[5]) { s[3] = s[4] = s[5] = 0; for (let i = 14; i < 22; ++i) s[i] = 0; }
+    else {
+      if (inp[8]) {
+        if (s[3] && s[4]) { for (let i = 0; i < 8; ++i) s[14 + i] = s[6 + i]; s[5] = 0; }
+        s[3] = s[4] = 0;
+      } else {
+        if (inp[2] && !s[1] && !s[3]) { s[3] = 1; this.houd(s, inp, 0); }
+        if (inp[3] && !s[2] && !s[4]) { s[4] = 1; this.houd(s, inp, 4); }
+      }
+      if (inp[0]) s[5] -= s[5] % 16; else if (inp[1] && !s[0] && s[5] < 128) s[5] += 1;
+    }
+    s[0] = inp[1]; s[1] = inp[2]; s[2] = inp[3]; this.zet(s, inp, uit);
+  },
+  houd(s, inp, van) { for (let i = van; i < van + 4; ++i) s[6 + i] = inp[9 + i] / (inp[7] ? 10 : 5); },
+  bit(s, extra) {
+    if (s[5] > 127) return 0;
+    const code = Math.min(32767, Math.max(-32768, Math.floor(32768 * s[14 + (((s[5] >> 4) + extra) & 7)] + 0.5)));
+    return (code >> (15 - (s[5] & 15))) & 1;
+  },
+  zet(s, inp, uit) {
+    uit[0] = this.bit(s, 0); uit[1] = this.bit(s, 4); uit[2] = !inp[0] && inp[6] ? 1 : 0; uit[3] = s[3] && s[4] ? 1 : 0;
+    uit[4] = s[5] < 15 || (s[5] === 15 && inp[1]) ? 1 : 0;
+  },
+}`,
+};
+
 /** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
 export const CHIPS = {
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
@@ -200,8 +242,8 @@ export const CHIPS = {
   // Flipflops en tellers (digitaleTellers.js).
   FF74, FF74T: FF74, REG8, REG8T: REG8, CNT161, CNT161T: CNT161, CNT163, CNT163T: CNT163,
   CNTB4, CNTB4T: CNTB4, CNTB7, CNTB7T: CNTB7, CNTB12, CNTB12T: CNTB12, CNTB14, CNTB14T: CNTB14,
-  // A/D-converter (digitaleOmzetters.js).
-  ADC3208,
+  // A/D-converters (digitaleOmzetters.js).
+  ADC3208, ADC7606,
   // Decadeteller: telt op een opgaande flank van (CLK en niet CKEN); RESET hoog houdt hem op 0.
   // s[0]: de stand (0..9), s[1]: (CLK en niet CKEN) van het vorige monster.
   CNT4017: {

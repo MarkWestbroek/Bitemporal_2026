@@ -313,7 +313,7 @@ per chip `s`, `inp` en `uit` achter elkaar.
 
 De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
 logica van de 74x595 en 74x165 (`SR595`, `SR165`; met een T erachter voor HCT), en (1.47.0) de flipflops en tellers
-van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`), en (1.48.0) de MCP3208 (`ADC3208`, `digitaleOmzetters.js`). Een uitgang die los kan
+van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`), en (1.48.0) de MCP3208 en (1.49.0) de AD7606 (`ADC3208`, `ADC7606`, `digitaleOmzetters.js`). Een uitgang die los kan
 (OE) past niet in deze vorm; die zit in het subcircuit eromheen (`digitaleModellen.js`). Een andere chip gaat mee als
 `leidAf(tekst, { chips: { <SUBCKT>: chip } })` en gaat vóór een ingebouwde met dezelfde naam. Zo komt
 ook een chip binnen die uit een toestandsdiagram vertaald is (`simulatie/toestandsmachine.js`), en
