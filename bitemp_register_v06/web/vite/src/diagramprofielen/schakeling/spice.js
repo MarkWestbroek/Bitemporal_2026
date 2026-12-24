@@ -336,6 +336,11 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     };
     // ── Diode ──
     const diode = () => {
+      // Een brug of dubbele diode is geen losse diode (1.43.0): liever overslaan dan stil iets anders
+      // rekenen. Een extra pootje op hetzelfde net (een koelvlak) mag.
+      if (!pins && new Set([...opNummer.values()].filter(Boolean)).size > 2) {
+        return overgeslagen.push({ naam, reden: `geen simulatiemodel voor een diode met ${opNummer.size} pootjes (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
+      }
       const k = opModelpin(["A", "K"], [["1", "K"], ["2", "A"]]);
       if (!k) return nietAan();
       // Een led zonder eigen model krijgt het standaardmodel van zijn kleur: een gewone diode
@@ -352,6 +357,12 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     };
     // ── Transistor ──
     const transistor = (pnp) => {
+      // Een FET of een reeks (ULN2803) heeft ook de soort transistor. Zonder model is dat geen NPN
+      // op pootje 1, 2 en 3 (1.43.0): overslaan, met de reden.
+      const isFet = u.pootjes.some((p) => /^(G|GATE)$/.test(kaleNaam(p.naam)));
+      if (!pins && !device && (isFet || opNummer.size > 4)) {
+        return overgeslagen.push({ naam, reden: `geen simulatiemodel voor ${isFet ? "deze FET" : `een transistor met ${opNummer.size} pootjes`} (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
+      }
       const k = opModelpin(["C", "B", "E"], [["1", "C"], ["2", "B"], ["3", "E"]]);
       if (!k) return nietAan();
       const std = pnp ? "QPNP" : "QNPN";
@@ -412,18 +423,20 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const opamp = () => {
       voegModel("OPAMP_IDEAAL", [".subckt OPAMP_IDEAAL inp inn out", "E1 int 0 inp inn 2e5", "R1 int out 50", ".ends OPAMP_IDEAAL"].join("\n"));
       let n = 0;
+      const naamloos = (p) => p.data?.nummer != null && String(p.naam || "") === String(p.data.nummer);
       for (const d of u.delen) {
         // Eén symbool met meer opamps (IN1+ IN1- OUT1 … OUT4): per cijfer een opamp.
         const signaal = d.pootjes.filter((p) => !/^V[+-]|^V(CC|EE|DD|SS)/i.test(String(p.naam || "")));
         const groepen = new Map();
         for (const p of signaal) {
-          const g = /(\d+)/.exec(String(p.naam || ""))?.[1] ?? "";
+          // Een pootje zonder naam (de uitgang bij KiCad) heet naar zijn nummer: dat is geen opamp-cijfer.
+          const g = naamloos(p) ? "" : /(\d+)/.exec(String(p.naam || ""))?.[1] ?? "";
           if (!groepen.has(g)) groepen.set(g, []);
           groepen.get(g).push(p);
         }
         for (const [g, ps] of groepen) {
           const vind = (re) => ps.find((p) => re.test(String(p.naam || "")));
-          const plus = vind(/\+/), min = vind(/-|−/), uit = vind(/OUT|UIT|^~$/i) || ps.find((p) => p.data?.soort === "uitgang");
+          const plus = vind(/\+/), min = vind(/-|−/), uit = vind(/OUT|UIT|^~$/i) || ps.find((p) => p.data?.soort === "uitgang") || ps.find(naamloos);
           if (!plus || !min || !uit) continue;
           const k = [plus, min, uit].map((p) => knopen.get(p.id));
           if (!k.every(Boolean)) continue;

@@ -306,3 +306,138 @@ test("flipflop 4013 in ngspice en in de live motor: D op de flank, set en reset 
   }
   assert.equal(live.teller().nietGeconvergeerd, 0);
 });
+
+// ── 1.43.0: onderdelen uit de bibliotheek (pootjes hier zelf geschreven) ─────────────────────
+
+const chip = (waarde, elementType = "ic") => chipmodelVoor({ elementType, data: { waarde } });
+/** Een onderdeel met elk pootje op een eigen net (K<nummer>), of op het net dat `op` noemt. */
+const los = (soort, waarde, pootjes, op = {}) => {
+  const aan = Object.fromEntries(Object.entries(pootjes).map(([nr, naam]) => [nr, [naam, op[nr] || `K${nr}`]]));
+  return naarSpice(model([["U1", soort, waarde, {}, aan]], [...new Set(Object.values(aan).map(([, n]) => n))]));
+};
+const xRegel = (uit) => uit.tekst.split("\n").find((r) => r.startsWith("XU1"));
+
+test("de catalogus kent de onderdelen van 1.43.0, en geen naam die er alleen op lijkt", () => {
+  const naam = (w) => chip(w)?.naam;
+  assert.equal(naam("NE555P"), "TIMER555");
+  assert.equal(naam("TLC555"), "TIMER555C");
+  assert.equal(naam("L7805CV"), "REG_P5_2");
+  assert.equal(naam("L78L05_TO92"), "REG_P5_1V7");
+  assert.equal(naam("LM7912"), "REG_M12_2");
+  assert.equal(naam("AMS1117-3.3"), "REG_P3V3_1V1");
+  assert.equal(naam("AMS1117-33"), "REG_P3V3_1V1");
+  assert.equal(naam("MCP1700-3302E_SOT23"), "REG_P3V3_0V2");
+  assert.equal(naam("SSM2164"), "VCA2164");
+  assert.equal(naam("Q_PMOS_GSD"), "PMOSSTD");
+  for (const w of ["AD7805", "ADS7806", "AD7912", "AMS1117-ADJ", "5550", "DIODEBRUG", "78051"]) assert.equal(chip(w), null, w);
+});
+
+test("4051: KiCad noemt het gemeenschappelijke pootje A, de CD4051 noemt zo een keuzelijn", () => {
+  const namen = (gemeen, keuze, y) => ({ 13: `${y}0`, 14: `${y}1`, 15: `${y}2`, 12: `${y}3`, 1: `${y}4`, 5: `${y}5`, 2: `${y}6`, 4: `${y}7`, 3: gemeen, 6: "~{E}", 7: "VEE", 8: "VSS", 9: keuze[2], 10: keuze[1], 11: keuze[0], 16: "VDD" });
+  const goed = "XU1 K13 K14 K15 K12 K1 K5 K2 K4 K3 K11 K10 K9 K6 K7 K8 K16 MUX4051";
+  assert.equal(xRegel(los("ic", "74HC4051", namen("A", ["S0", "S1", "S2"], "A"))), goed);
+  assert.equal(xRegel(los("ic", "CD4051B", namen("X", ["A", "B", "C"], "X"))), goed);
+  assert.equal(xRegel(los("ic", "CD4051B", namen("COM OUT/IN", ["A", "B", "C"], "CH"))), goed);
+  // Een onbekende naam voor het gemeenschappelijke pootje: melden, niet de keuzelijn nemen.
+  const uit = los("ic", "CD4051B", namen("GEMEEN", ["A", "B", "C"], "CH"));
+  assert.equal(xRegel(uit), undefined);
+  assert.match(uit.overgeslagen[0].reden, /pootje z niet gevonden/);
+});
+
+test("LM311 en een viervoudige opamp waarvan de uitgang naar zijn nummer heet", () => {
+  assert.equal(xRegel(los("ic", "LM311", { 1: "GND", 2: "+", 3: "-", 4: "V-", 5: "BAL", 6: "STRB", 7: "7", 8: "V+" })), "XU1 K2 K3 K7 K1 K8 K4 CMP311");
+  // Twee delen van één behuizing: 1 en 7 zijn uitgangen, geen opamp-nummers.
+  const E = model([
+    ["U1A", "opamp", "TL074", { behuizing: "U1", eenheid: 1 }, { 1: ["1", "UA"], 2: ["-", "UA"], 3: ["+", "IN"] }],
+    ["U1B", "opamp", "TL074", { behuizing: "U1", eenheid: 2 }, { 5: ["+", "UA"], 6: ["-", "UB"], 7: ["7", "UB"] }],
+  ], ["UA", "UB", "IN"]);
+  E.U1 = { id: "U1", naam: "U1", elementType: "opamp", data: { waarde: "TL074" } };
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.deepEqual(overgeslagen, []);
+  assert.match(tekst, /^XU1A IN UA UA OPAMP_IDEAAL$/m);
+  assert.match(tekst, /^XU1B UA UB UB OPAMP_IDEAAL$/m);
+});
+
+test("zonder model geen stille NPN of losse diode: overslaan met de reden", () => {
+  const reden = (...a) => { const u = los(...a); assert.equal(u.kaart.length, 0, a[1]); return u.overgeslagen[0].reden; };
+  assert.match(reden("transistor", "BSS84", { 1: "G", 2: "S", 3: "D" }), /deze FET/);
+  assert.match(reden("transistor", "ULN2803A", Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, `P${i + 1}`]))), /18 pootjes/);
+  assert.match(reden("diode", "DF10", { 1: "+", 2: "-", 3: "~", 4: "~" }), /4 pootjes/);
+  assert.match(reden("diode", "BAV70", { 1: "A", 2: "A", 3: "K" }), /3 pootjes/);
+  // Een extra pootje op hetzelfde net (koelvlak) blijft een gewone diode.
+  assert.equal(los("diode", "B340", { 1: "K", 2: "A", 3: "K" }, { 3: "K1" }).overgeslagen.length, 0);
+  // Een gewone transistor blijft wat hij was.
+  assert.match(los("transistor", "2N3904", { 1: "E", 2: "B", 3: "C" }).tekst, /^QU1 K3 K2 K1 QNPN$/m);
+});
+
+test("elke modeltekst van 1.43.0 is ASCII (de ngspice-worker loopt anders vast)", () => {
+  for (const w of ["NE555", "TLC555", "7805", "7905", "AMS1117-3.3", "MCP1700-3302E", "SSI2164", "2N7002", "NMOS", "PFET", "BAT54S", "DIODE", "TVS"]) assert.match(chip(w).tekst, /^[\x20-\x7e\n]*$/, w);
+});
+
+/** Dezelfde netlijst in ngspice en in de live motor: per motor de tijd en de knopen. */
+async function beideMotoren(regels, knopen, duur) {
+  const { Simulation } = await import("eecircuit-engine");
+  const { maakLive } = await import("./simulatie/live.js");
+  const net = ["proef", ...regels, `.tran 2e-6 ${duur} 0 2e-6`, ".end", ""].join("\n");
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(net);
+  const r = await sim.runSim();
+  const ng = { t: r.data.find((d) => d.name === "time").values };
+  for (const k of knopen) ng[k] = r.data.find((d) => d.name.toLowerCase() === `v(${k})`).values;
+  const kern = maakLive(net, { knopen, stap: 1 / 48000 });
+  const n = Math.round(duur * 48000), u = kern.verder(n);
+  const live = { t: Array.from({ length: n }, (_, i) => (i + 1) / 48000) };
+  for (const k of knopen) live[k] = u[`v(${k})`];
+  assert.equal(kern.teller().nietGeconvergeerd, 0);
+  return [["ngspice", ng], ["live", live]];
+}
+const op = (u, k, t) => u[k][u.t.findIndex((x) => x >= t)];
+const omslagen = (u, k, drempel, omhoog) => u.t.filter((_, i) => i && (omhoog ? u[k][i - 1] < drempel && u[k][i] >= drempel : u[k][i - 1] >= drempel && u[k][i] < drempel));
+const bijna = (a, b, marge, wat) => assert.ok(Math.abs(a - b) <= marge, `${wat}: ${a}, verwacht ${b} ± ${marge}`);
+
+test("555 in beide motoren: de toon van de formule, en een eenmalige puls van 1,1·R·C", async () => {
+  const f0 = 1.44 / ((10e3 + 2 * 68e3) * 10e-9); // 986 Hz
+  for (const [m, u] of await beideMotoren([chip("NE555").tekst, "V1 v 0 DC 9", "Ra v d 10k", "Rb d c 68k", "C1 c 0 10n", "C2 cv 0 10n", "X1 0 c o v cv c d v TIMER555", "Rl o 0 1k"], ["o"], 0.015)) {
+    const t = omslagen(u, "o", 4, true).filter((x) => x > 0.002);
+    bijna((t.length - 1) / (t.at(-1) - t[0]), f0, 0.01 * f0, `${m} toon`);
+  }
+  for (const [m, u] of await beideMotoren([chip("NE555").tekst, "V1 v 0 DC 9", "R1 v c 100k", "C1 c 0 10n", "Vt tr 0 PWL(0 9 1m 9 1.001m 0 1.1m 0 1.101m 9)", "X1 0 tr o v cv c c v TIMER555", "Rl o 0 10k"], ["o"], 0.004)) {
+    const op1 = omslagen(u, "o", 4, true), neer = omslagen(u, "o", 4, false);
+    assert.equal(op1.length, 1, `${m}: één puls`);
+    bijna((neer[0] - op1[0]) * 1e3, 1.1, 0.03, `${m} puls (ms)`);
+  }
+});
+
+test("SSI2164 in beide motoren: -33 mV/dB, hooguit +20 dB, en met een opamp in tegenfase", async () => {
+  // Kanaal 1 met 0 V, kanaal 2 met +0,66 V (-20 dB), kanaal 3 met -2 V (begrensd op +20 dB).
+  const uit = (n) => [`E${n} o${n} 0 0 s${n} 2e5`, `R${n} s${n} o${n} 20k`, `Ri${n} a i${n} 20k`];
+  for (const [m, u] of await beideMotoren([chip("SSI2164").tekst, "Vi a 0 DC 0.5", "Vb c2 0 DC 0.66", "Vc c3 0 DC -2", ...[1, 2, 3].flatMap(uit), "X1 i1 0 s1 i2 c2 s2 i3 c3 s3 0 0 0 0 p m VCA2164", "Vp p 0 DC 12", "Vm m 0 DC -12"], ["o1", "o2", "o3"], 0.001)) {
+    bijna(op(u, "o1", 0.0009), -0.5, 0.002, `${m} 0 dB`);
+    bijna(op(u, "o2", 0.0009), -0.05, 0.0005, `${m} -20 dB`);
+    bijna(op(u, "o3", 0.0009), -5, 0.02, `${m} +20 dB`);
+  }
+});
+
+test("regelaar, MOSFET en BAT54S in beide motoren", async () => {
+  const regels = [
+    chip("7805").tekst, chip("L7906").tekst, chip("2N7002").tekst, chip("PFET").tekst, chip("BAT54S").tekst,
+    "Va a 0 DC 12", "X1 a 0 r1 REG_P5_2", "Rl1 r1 0 100",
+    "Vb b 0 DC 6", "X2 b 0 r2 REG_P5_2", "Rl2 r2 0 100", // te weinig verschil: 6 - 2 = 4 V
+    "Vc c 0 DC -12", "X3 c 0 r3 REG_M6_2", "Rl3 r3 0 100",
+    "Vv v 0 DC 5", "Vg g 0 PWL(0 0 1m 0 1.1m 5)", "Rn v n 1k", "X4 n g 0 FET2N7002", "Rp p 0 1k", "X5 p g v PMOSSTD",
+    "Vi i 0 PWL(0 -10 1m -10 1.1m 10)", "Ri i m 10k", "V3 k 0 DC 3.3", "X6 0 k m BAT54S",
+  ];
+  for (const [m, u] of await beideMotoren(regels, ["r1", "r2", "r3", "n", "p", "m"], 0.002)) {
+    const voor = (k) => op(u, k, 0.0009), na = (k) => op(u, k, 0.0019);
+    bijna(na("r1"), 5, 0.01, `${m} 7805`);
+    bijna(na("r2"), 4, 0.01, `${m} 7805 op 6 V`);
+    bijna(na("r3"), -6, 0.01, `${m} 7906`);
+    bijna(voor("n"), 5, 0.01, `${m} NMOS dicht`);
+    bijna(na("n"), 0, 0.05, `${m} NMOS open`);
+    bijna(voor("p"), 5, 0.05, `${m} PMOS open`);
+    bijna(na("p"), 0, 0.01, `${m} PMOS dicht`);
+    bijna(voor("m"), -0.32, 0.03, `${m} BAT54S onder`);
+    bijna(na("m"), 3.3 + 0.31, 0.03, `${m} BAT54S boven`);
+  }
+});

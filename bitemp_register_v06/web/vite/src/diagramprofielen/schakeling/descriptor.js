@@ -645,6 +645,10 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.43.0 (24-12, vraag Mark): meer onderdelen uit de bibliotheek rekenen (chipmodellen.js): 555,
+  // SSI2164, 78xx/79xx/1117/MCP1700, 2N7002, BAT54S, losse MOSFET, diode en TVS. LM311, 74HC4051 en
+  // TL074 met de pootjesnamen van KiCad. Een FET, reeks of diodebrug zonder model wordt overgeslagen
+  // met de reden, in plaats van stil als NPN of losse diode te rekenen.
   // 1.42.0 (23-12, vraag Mark): het voorbeeld Buizenversterker met Drive (tweede triode), toonregeling,
   // Volume en een uitgang met de luidspreker op het blokschema. Alleen het voorbeeld; de taal is gelijk.
   // 1.41.0 (23-12, vraag Mark via SIMSCH): de buizenversterker rekent als geheel, vanaf het lichtnet:
@@ -728,7 +732,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.42.0",
+  versie: "1.43.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

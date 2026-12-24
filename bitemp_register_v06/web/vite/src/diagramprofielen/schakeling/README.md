@@ -102,6 +102,20 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   subcircuit `DFF4013H` binnen `CD4013`. SET en RESET werken meteen; allebei hoog geeft Q én Q̄ hoog.
   De pootjes gaan hier **op nummer** (DIP/SOIC), omdat beide helften in KiCad dezelfde pinnamen
   hebben (D, C, R, S, Q, ~{Q}). Ngspice en de live motor geven bit voor bit hetzelfde.
+  Sinds 1.43.0 (24-12, voor de bibliotheekprojecten) ook:
+
+  | Onderdeel | Model op hoofdlijnen |
+  |---|---|
+  | 555 (NE555, TLC555 …) | Drempels op 1/3 en 2/3 VCC, TRIG wint van THR, RESET wint van beide; toon binnen 0,5 % bij 1 kHz, ~4 % te laag bij 10 kHz |
+  | SSI2164 / SSM2164 | Vier VCA's, stroom in en uit, −33 mV/dB, hooguit +20 dB, 1 mA top; met een opamp erachter in tegenfase |
+  | 78xx, 79xx, 1117, MCP1700 | Vaste spanning, zakt mee bij te weinig verschil; de ingang levert de stroom; geen stroombegrenzing |
+  | 2N7002, NMOS/PMOS zonder type | MOSFET level 1 met ingebouwde diode |
+  | BAT54S, `DIODE`, `TVS` | Twee schottky's in serie; gewone diode; TVS alleen als lek (klemt niet) |
+
+  Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
+  "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
+  een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt
+  overgeslagen met de reden; tot 1.42.0 rekende die stil als NPN of als één diode.
 - **De buizenversterker heeft knoppen en een uitgang** (1.42.0, vraag Mark 23-12). Vier blokken:
   *Voorversterker* (V1a, Drive, V1b: samen één ECC83), *Toonregeling* (Bas, Midden, Hoog en Volume; het
   passieve netwerk van gitaarversterkers), *Eindtrap* met poort UIT, en *Voeding*. De luidspreker LS1
