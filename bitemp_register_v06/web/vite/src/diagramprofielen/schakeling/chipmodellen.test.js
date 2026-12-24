@@ -59,7 +59,7 @@ test("multiplexer 4051: de pootjes gaan op naam naar het model, in de volgorde v
   assert.match(tekst, /^XU11 K0 K1 K2 K3 K4 K5 K6 K7 Z S0 S1 S2 E 0 0 P5 MUX4051$/m);
   assert.match(tekst, /^\.subckt MUX4051 y0 y1 y2 y3 y4 y5 y6 y7 z s0 s1 s2 e vee vss vdd$/m);
   // Een gestuurde geleiding, geen SW-schakelaar: die staat in een AC-analyse niet betrouwbaar aan.
-  assert.match(tekst, /^Bs0 z y0 I = V\(z,y0\)\*\(V\(c0\)\/70\+1e-9\)$/m);
+  assert.match(tekst, /^Bs0 z y0 I = V\(z,y0\)\*V\(c0\)\/70$/m);
   assert.doesNotMatch(tekst, /^S\d|\.model SW/m);
   assert.match(tekst, /^\.options rshunt=1e12$/m);
   assert.match(kaart[0], /multiplexer/);

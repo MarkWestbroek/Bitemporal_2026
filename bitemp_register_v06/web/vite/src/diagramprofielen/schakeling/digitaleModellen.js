@@ -19,7 +19,7 @@
  * De pootjes gaan waar het kan op **nummer**: de 74-serie heeft per type één aansluiting voor DIP, SOIC en
  * TSSOP, terwijl de namen per bibliotheek verschillen (A0..A7 of A1..A8) of ontbreken (KiCad).
  */
-import { drempel, logisch, klokFasen, uitgang, trap, reeks, opNummer, lek, ingang, uit74, uitLos, model, reeks74 } from "./digitaleBouwstenen.js";
+import { drempel, logisch, klokFasen, uitgang, trap, reeks, opNummer, lek, niveau, ingang, uit74, uitLos, model, reeks74 } from "./digitaleBouwstenen.js";
 
 // ── Buffers ──────────────────────────────────────────────────────────────────────────────────
 
@@ -48,7 +48,9 @@ function bus245(ttl) {
     tekst: model(naam, "Acht buffers in twee richtingen, gedrag", [...n8.map((n) => `a${n}`), ...n8.map((n) => `b${n}`), "dir", "oe", "vdd", "vss"], [
       ingang("ld", "dir", ttl), ingang("lo", "oe", ttl),
       "B_nb nb 0 V = (1-V(lo))*V(ld)", "B_na na 0 V = (1-V(lo))*(1-V(ld))",
-      n8.flatMap((n) => [ingang(`la${n}`, `a${n}`, ttl), ingang(`lb${n}`, `b${n}`, ttl), uitLos(`b${n}`, `V(la${n})`, "V(nb)"), uitLos(`a${n}`, `V(lb${n})`, "V(na)")]),
+      // De drempel staat in de bron van de overkant, zonder eigen knoop: A en B hangen van elkaar af, en elke
+      // knoop daartussen kost live veel (vier 245's: 281 % van de echte tijd met knopen, zo 15 %).
+      n8.flatMap((n) => [uitLos(`b${n}`, niveau(`a${n}`, ttl), "V(nb)"), uitLos(`a${n}`, niveau(`b${n}`, ttl), "V(na)")]),
       lek(["dir", "oe"]),
     ]),
     pinnen: opNummer({ ...Object.fromEntries(n8.map((n) => [`a${n}`, n + 2])), ...Object.fromEntries(n8.map((n) => [`b${n}`, 18 - n])), dir: 1, oe: 19, vdd: 20, vss: 10 }),
@@ -221,7 +223,7 @@ function adg40x(dubbel) {
     tekst: model(naam, `${dubbel ? "ADG409: twee keer 4" : "ADG408: 8"}-op-1 analoge multiplexer, gedrag`, [...adres, "en", ...kanalen.map(([s]) => s), ...gemeen, "vp", "vm", "vss"], [
       [...adres, "en"].map((p) => ingang(`l${p}`, p, true)),
       standen.map((n) => `B_c${n} c${n} 0 V = ${["V(len)", ...adres.map((a, i) => ((n >> i) & 1 ? `V(l${a})` : `(1-V(l${a}))`))].join("*")}`),
-      kanalen.map(([s, d, n]) => `B_${s} ${d} ${s} I = V(${d},${s})*(V(c${n})/40+1e-9)`),
+      kanalen.map(([s, d, n]) => `B_${s} ${d} ${s} I = V(${d},${s})*V(c${n})/40`), // dicht is echt nul: dat slaat de live motor over
       lek([...adres, "en", "vp", "vm", ...gemeen, ...kanalen.map(([s]) => String(s))]),
     ]),
     pinnen: opNummer(dubbel

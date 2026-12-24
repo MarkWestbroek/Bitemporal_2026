@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Gewijzigd
+- **Schakeling 1.46.0: 74x245, ADG408, ADG409 en 4051 rekenen live sneller** (24-12, vraag Mark). Een schema met vier
+  74x245's past nu in de echte tijd; vier multiplexers kosten de helft.
+
 ### Toegevoegd
 - **Schakeling 1.45.0: gewone poorten rekenen** (24-12, vraag Mark), nauwkeurig en live: AND, OR, NAND, NOR, XOR,
   omkeerders en buffers uit de 74-serie (00 t/m 132, en los als 1Gxx) en de 4000-serie (4001 t/m 4093). Ook een latch,
