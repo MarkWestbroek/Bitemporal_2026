@@ -12,7 +12,8 @@
  *   { begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }
  *
  *     s    de toestand van deze ene chip: een Float64Array van `lengte` getallen, zelf in te delen
- *     inp  de logische ingangen (0 of 1), in de volgorde van `lees`; alleen lezen
+ *     inp  de logische ingangen (0 of 1), in de volgorde van `lees`; alleen lezen. Van een analoge
+ *          ingang (`analoog`) de spanning ten opzichte van VSS, in volt
  *     uit  de logische uitgangen (0 of 1), in de volgorde van `uit`; beide functies vullen ze allemaal
  *
  *  - `begin` zet de beginstand. De kern roept hem aan bij het maken (alle ingangen 0) en nog eens op
@@ -32,6 +33,7 @@
  * @property {string} [soort]  hoe de chip heet (in de tussenvorm); standaard de naam van het subcircuit
  * @property {string[]} lees  de pinnen die de chip leest, zoals ze in het subcircuit heten
  * @property {string[]} [schmitt]  welke daarvan een schmitt-trigger hebben (0,4 en 0,6 × VDD; anders 0,5 × VDD)
+ * @property {string[]} [analoog]  welke daarvan een spanning zijn (een A/D-converter): `inp` krijgt volt in plaats van 0 of 1
  * @property {string[]} uit  de uitgangen, zoals ze in het subcircuit heten
  * @property {number} lengte  hoeveel getallen de toestand telt
  * @property {string} js  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
@@ -154,6 +156,43 @@ const laadTeller = (/** @type {string} */ soort, /** @type {boolean} */ opKlok) 
 });
 const CNT161 = laadTeller("74x161", false), CNT163 = laadTeller("74x163", true);
 
+/**
+ * De MCP3208 (digitaleOmzetters.js, 1.48.0). s[0] de klok sinds de startbit (1 = startbit, blijft staan op 31),
+ * s[1] de vorige CLK, s[2] SGL en D2..D0 als getal, s[3] VIN/VREF, s[4] de bit op DOUT, s[5] of DOUT aan staat.
+ * @type {Chip}
+ */
+const ADC3208 = {
+  soort: "MCP3208",
+  lees: ["cs", "clk", "din", "ch0", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "vref", "agnd"],
+  analoog: ["ch0", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "vref", "agnd"],
+  schmitt: ["clk"],
+  uit: ["dq", "aan"],
+  lengte: 6,
+  js: `{
+  begin(s, inp, uit) { s[1] = inp[1]; this.zet(s, uit); },
+  stap(s, inp, uit) {
+    const k = inp[1], neer = !k && s[1];
+    if (inp[0]) { s[0] = 0; s[2] = 0; s[4] = 0; s[5] = 0; }
+    else if (k && !s[1]) {
+      if (s[0] > 0 && s[0] < 5) s[2] = 2 * s[2] + inp[2];
+      if (s[0] > 0 ? s[0] < 31 : inp[2]) s[0] += 1;
+    }
+    // Bemonsteren van de opgaande flank van klok 5 tot de neergaande van klok 6.
+    if (s[0] === 5 || (s[0] === 6 && k)) {
+      const kanaal = s[2] & 7, min = s[2] & 8 ? inp[12] : inp[3 + (kanaal ^ 1)];
+      s[3] = Math.min(1, Math.max(0, (inp[3 + kanaal] - min) / Math.max(inp[11] - inp[12], 0.01)));
+    }
+    if (neer && !inp[0]) {
+      const n = s[0], code = Math.min(4095, Math.floor(4096 * s[3] + 0.01));
+      s[5] = n >= 6 ? 1 : 0;
+      s[4] = n >= 7 && n <= 29 ? (code >> Math.abs(n - 18)) & 1 : 0;
+    }
+    s[1] = k; this.zet(s, uit);
+  },
+  zet(s, uit) { uit[0] = s[4]; uit[1] = s[5]; },
+}`,
+};
+
 /** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
 export const CHIPS = {
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
@@ -161,6 +200,8 @@ export const CHIPS = {
   // Flipflops en tellers (digitaleTellers.js).
   FF74, FF74T: FF74, REG8, REG8T: REG8, CNT161, CNT161T: CNT161, CNT163, CNT163T: CNT163,
   CNTB4, CNTB4T: CNTB4, CNTB7, CNTB7T: CNTB7, CNTB12, CNTB12T: CNTB12, CNTB14, CNTB14T: CNTB14,
+  // A/D-converter (digitaleOmzetters.js).
+  ADC3208,
   // Decadeteller: telt op een opgaande flank van (CLK en niet CKEN); RESET hoog houdt hem op 0.
   // s[0]: de stand (0..9), s[1]: (CLK en niet CKEN) van het vorige monster.
   CNT4017: {
@@ -195,6 +236,10 @@ export function keurChip(subckt, chip) {
   const pinnen = [...chip.lees, ...chip.uit];
   if (new Set(pinnen).size !== pinnen.length) fout("een pin staat er twee keer in");
   for (const p of chip.schmitt || []) if (!chip.lees.includes(p)) fout(`schmitt-trigger op ${p}, maar die pin leest de chip niet`);
+  for (const p of chip.analoog || []) {
+    if (!chip.lees.includes(p)) fout(`analoge ingang ${p}, maar die pin leest de chip niet`);
+    if (chip.schmitt?.includes(p)) fout(`${p} is analoog en heeft een schmitt-trigger`);
+  }
   if (!Number.isInteger(chip.lengte) || chip.lengte < 0) fout("lengte (van de toestand) is geen geheel getal");
   for (const f of ["begin", "stap"]) if (!new RegExp(`\\b${f}\\s*\\(s, inp, uit\\)`).test(chip.js)) fout(`${f}(s, inp, uit) ontbreekt in js`);
   return chip;
@@ -219,23 +264,24 @@ export function schrijfChips(DIG) {
   return [
     `// Digitale chips (digitaal.js): per chip de toestand digS, de logische ingangen digI en de uitgangen digU.`,
     ...uniek.map((chip, f) => `const chip${f} = ${chip.js};`),
-    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new Uint8Array(${d.chip.lees.length}), digU${c} = new Uint8Array(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
+    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new ${d.chip.analoog?.length ? "Float64Array" : "Uint8Array"}(${d.chip.lees.length}), digU${c} = new Uint8Array(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
     `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))}, digRijen = [${DIG.map((_, c) => `[digS${c}, digI${c}, digU${c}]`).join(", ")}];`,
     `// Het eerste monster van een chip: hij neemt zijn ingangen over zonder dat iets een flank is.`,
     `const digStart = new Uint8Array(${DIG.length}).fill(1);`,
     `/** Na een monster: de chips lezen hun pootjes en rekenen hun logica. */`,
     `function digitaalLees() {`,
     ...DIG.flatMap((d, c) => {
-      const { lees, schmitt = [] } = d.chip;
+      const { lees, schmitt = [], analoog = [] } = d.chip;
       const boven = (/** @type {string} */ p, /** @type {number} */ deel) => `${yv(d.lees[p])} - vs > ${deel} * vd`;
+      const spanning = (/** @type {string} */ p, /** @type {number} */ k) => `digI${c}[${k}] = ${yv(d.lees[p])} - vs;`;
       return [
         `  { const vs = ${yv(d.lees.vss)}, vd = ${yv(d.lees.vdd)} - vs;`,
         `    if (digStart[${c}]) {`,
-        `      digStart[${c}] = 0; ${lees.map((p, k) => `digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`).join(" ")}`,
+        `      digStart[${c}] = 0; ${lees.map((p, k) => (analoog.includes(p) ? spanning(p, k) : `digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`)).join(" ")}`,
         `      digS${c}.fill(0); digU${c}.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`,
         `    } else {`,
         // Schmitt-trigger: hoog boven 0,6·VDD, laag onder 0,4·VDD, daartussen zoals hij stond.
-        ...lees.map((p, k) => (schmitt.includes(p)
+        ...lees.map((p, k) => (analoog.includes(p) ? `      ${spanning(p, k)}` : schmitt.includes(p)
           ? `      if (digI${c}[${k}]) { if (${yv(d.lees[p])} - vs < 0.4 * vd) digI${c}[${k}] = 0; } else if (${boven(p, 0.6)}) digI${c}[${k}] = 1;`
           : `      digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`)),
         `      chip${nrVan[c]}.stap(digS${c}, digI${c}, digU${c});`,
