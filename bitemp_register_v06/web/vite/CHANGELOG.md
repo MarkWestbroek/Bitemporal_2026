@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.72.0] — 2026-12-24
+
+Samen met render 0.6.20; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.
+
 ### Gewijzigd
 - **Schakeling 1.47.0: de ULN2803A en 6N138 hebben een stroomgrens** (24-12). Met te weinig sturing halen ze een zware
   last niet meer helemaal omlaag, zoals in het echt.
