@@ -38,7 +38,7 @@ function mux4051() {
       ...kanalen.map((n) => `Bc${n} c${n} 0 V = V(en)*${[0, 1, 2].map((i) => ((n >> i) & 1 ? `V(b${i})` : `(1-V(b${i}))`)).join("*")}`),
       // Een geleiding die met het stuursignaal meeloopt, geen SW-schakelaar: die heeft een
       // toestand met hysterese en staat in een AC-analyse niet betrouwbaar aan.
-      ...kanalen.map((n) => `Bs${n} z y${n} I = V(z,y${n})*(V(c${n})/70+1e-9)`),
+      ...kanalen.map((n) => `Bs${n} z y${n} I = V(z,y${n})*V(c${n})/70`), // dicht is echt nul: dat slaat de live motor over
       // Lek naar de voeding: een los pootje geeft dan geen zwevende knoop.
       ...["s0", "s1", "s2", "e", "z", "vee", "vdd", ...kanalen.map((n) => `y${n}`)].map((p) => `Rl_${p} ${p} vss 1G`),
       ".ends MUX4051",

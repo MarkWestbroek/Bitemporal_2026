@@ -80,8 +80,10 @@ export const lek = (/** @type {string[]} */ pinnen) => pinnen.map((p) => `R_l${p
 /** De drempel van een ingang van de 74-serie: TTL-niveau (HCT, AHCT, ACT) of de halve voeding. */
 export const halve = (ttl) => (ttl ? "1.4" : "V(vdd,vss)/2");
 export const isTtl = (familie) => /CT$/i.test(familie);
+/** Het niveau van een ingang (0..1), als uitdrukking. */
+export const niveau = (pin, ttl) => drempel(`V(${pin},vss)-${halve(ttl)}`, 20);
 /** Een ingang als logische knoop (0..1). */
-export const ingang = (knoop, pin, ttl) => `B_${knoop} ${knoop} 0 V = ${drempel(`V(${pin},vss)-${halve(ttl)}`, 20)}`;
+export const ingang = (knoop, pin, ttl) => `B_${knoop} ${knoop} 0 V = ${niveau(pin, ttl)}`;
 /** Een gewone uitgang van de 74-serie: 50 Ω naar VDD of VSS. */
 export const uit74 = (pin, logica) => [`B_u${pin} u${pin} vss V = V(vdd,vss)*(${logica})`, `R_u${pin} u${pin} ${pin} 50`];
 /** Een uitgang die los kan (`aan` 0..1): 50 Ω naar VDD of VSS, of alleen het lek van 1 GΩ. */

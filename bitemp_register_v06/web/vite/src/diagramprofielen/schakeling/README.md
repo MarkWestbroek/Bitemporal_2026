@@ -149,7 +149,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   **Poorten rekenen live niet als gebeurtenis** (gemeten 24-12): dan valt elke flank op een monster, en slaat een
   oscillator uit twee poorten op hol (24 kHz in plaats van 444 Hz). In plaats daarvan heeft een poort één
   niet-lineaire bron. Live kost dat, als deel van de echte tijd: vier 74HC00's 4 %, vier CD4093's 21 %, vier
-  74HC14's 23 % (was 202 %). Duur bij meer dan één: twee 74x245's 64 %, vier ADG408's 35 %.
+  74HC14's 23 % (was 202 %).
+
+  **Zuinig voor de live motor** (1.46.0, gemeten 24-12 met vier stuks, elk kanaal via 1 kΩ): de 74x245 ging van 277
+  naar 17 %, de ADG408 en de 4051 van 32 naar 16 %, de ADG409 van 21 naar 16 %. Wat helpt: de drempel in de stroombron
+  zelf zetten als in- en uitgang van elkaar afhangen (geen knoop ertussen), en een dicht kanaal echt nul maken
+  (`V(d,s)*V(c)/40`, zonder `+1e-9`), want nullen slaat de oplosser over. Het lek van 1 GΩ per pootje blijft.
 
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
