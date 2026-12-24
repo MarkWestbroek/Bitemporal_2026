@@ -53,7 +53,7 @@ test("de catalogus herkent de typen en families, en geen naam die er op lijkt", 
   assert.equal(naam("SN74LVC1G125DBVR"), "HC1G125");
   assert.equal(naam("74LVC245"), "HC245");
   assert.equal(naam("6N138"), "OPTO6N138");
-  for (const w of ["74HC1454", "74HC5950", "74LS14", "74HC141", "74HC4016", "ULN2003A", "H11L10", "ADG4080", "74LVC1G14"]) assert.equal(naam(w), null, w);
+  for (const w of ["74HC1454", "74HC5950", "74LS14", "74HC141", "74HC4016", "ULN2003A", "H11L10", "ADG4080", "74LVC1G140"]) assert.equal(naam(w), null, w);
 });
 
 test("elk model: ASCII, en de pinnen in de volgorde van zijn poorten", () => {

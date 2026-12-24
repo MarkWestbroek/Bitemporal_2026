@@ -9,6 +9,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Schakeling 1.45.0: gewone poorten rekenen** (24-12, vraag Mark), nauwkeurig en live: AND, OR, NAND, NOR, XOR,
+  omkeerders en buffers uit de 74-serie (00 t/m 132, en los als 1Gxx) en de 4000-serie (4001 t/m 4093). Ook een latch,
+  een oscillator met R en C en een 4069 als versterker. Meer dan één 74HC14 rekent live veel sneller.
 - **Schakeling 1.44.0: digitale chips rekenen** (24-12, vraag Mark), nauwkeurig en live: schuifregisters 74HC595 en
   74HC165, decoders 138, 238 en 154, buffers 541, 245 en 1G125, schmitt-triggers 74HC14, CD40106 en 1G17, de driver
   ULN2803A, de optocouplers 6N138 en H11L1 en de multiplexers ADG408 en ADG409. Voor klokken tot een paar kilohertz.

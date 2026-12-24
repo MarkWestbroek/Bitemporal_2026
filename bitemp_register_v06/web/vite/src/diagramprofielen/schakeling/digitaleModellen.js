@@ -3,6 +3,7 @@
  * digitaleModellen — gedragsmodellen voor digitale chips en hun omgeving (Schakeling 1.44.0, 24-12):
  * de 74-serie uit de bibliotheken, de ULN2803, de optocouplers 6N138 en H11L1 en de analoge
  * multiplexers ADG408/409. Eigen modellen, geschreven uit het gedrag in de datasheet.
+ * Poorten, omkeerders en losse buffers staan sinds 1.45.0 in digitalePoorten.js.
  *
  * **Twee lagen bij een schuifregister.** De logica (`SR595`, `SR165`) is een eigen subcircuit: ngspice
  * rekent haar uit geheugenknopen, de live motor als gebeurtenis (CHIPS in simulatie/toestandsmodel/
@@ -18,88 +19,9 @@
  * De pootjes gaan waar het kan op **nummer**: de 74-serie heeft per type één aansluiting voor DIP, SOIC en
  * TSSOP, terwijl de namen per bibliotheek verschillen (A0..A7 of A1..A8) of ontbreken (KiCad).
  */
-import { drempel, logisch, klokFasen, uitgang, trap } from "./digitaleBouwstenen.js";
+import { drempel, logisch, klokFasen, uitgang, trap, reeks, opNummer, lek, ingang, uit74, uitLos, model, reeks74 } from "./digitaleBouwstenen.js";
 
-const reeks = (/** @type {number} */ n, van = 0) => Array.from({ length: n }, (_, i) => i + van);
-/** Pinnen op nummer: `opNummer({clk: 11, …})`. VDD en VSS zijn altijd nodig. */
-const opNummer = (/** @type {Record<string, number>} */ kaart) =>
-  Object.entries(kaart).map(([pin, nr]) => ({ pin, nummer: String(nr), ...(/^(vdd|vss)$/.test(pin) ? { nodig: true } : {}) }));
-const lek = (/** @type {string[]} */ pinnen) => pinnen.map((p) => `R_l${p} ${p} vss 1G`);
-
-/** De drempel van een ingang van de 74-serie: TTL-niveau (HCT, AHCT, ACT) of de halve voeding. */
-const halve = (ttl) => (ttl ? "1.4" : "V(vdd,vss)/2");
-const isTtl = (familie) => /CT$/i.test(familie);
-/** Een ingang als logische knoop (0..1). */
-const ingang = (knoop, pin, ttl) => `B_${knoop} ${knoop} 0 V = ${drempel(`V(${pin},vss)-${halve(ttl)}`, 20)}`;
-/** Een gewone uitgang van de 74-serie: 50 Ω naar VDD of VSS. */
-const uit74 = (pin, logica) => [`B_u${pin} u${pin} vss V = V(vdd,vss)*(${logica})`, `R_u${pin} u${pin} ${pin} 50`];
-/** Een uitgang die los kan (`aan` 0..1): 50 Ω naar VDD of VSS, of alleen het lek van 1 GΩ. */
-const uitLos = (pin, logica, aan) => [`B_u${pin} ${pin} vss I = (V(${pin},vss)-V(vdd,vss)*(${logica}))*(${aan})/50`, `R_u${pin} ${pin} vss 1G`];
-
-const model = (naam, kop, poorten, regels, voor = []) => [...voor, `* ${kop} (Omnium).`, `.subckt ${naam} ${poorten.join(" ")}`, ...regels.flat(Infinity), `.ends ${naam}`].join("\n");
-
-// ── Poorten en buffers ───────────────────────────────────────────────────────────────────────
-
-/**
- * Eén poort met schmitt-trigger. Hoog boven 0,6 × VDD, laag onder 0,4 × VDD (HCT: 1,5 en 0,9 V); de
- * stand zit in een geheugenknoop met een reactietijd van 5 µs (zoals de LM311), zodat een oscillator
- * met één weerstand en één condensator in beide motoren loopt: f ≈ 1/(0,8·R·C).
- */
-function schmittpoort(naam, { ttl, keert }) {
-  const omslag = ttl ? "(1.5-0.6*V(c))" : "(0.6-0.2*V(c))*V(vdd,vss)";
-  return model(naam, `Poort met schmitt-trigger${keert ? ", omkerend" : ""}, gedrag`, ["a", "y", "vdd", "vss"], [
-    `B_d d 0 V = ${drempel(`V(a,vss)-${omslag}`, 100)}`,
-    "C_c c 0 1n",
-    "B_c 0 c I = 200u*(V(d)-V(c))",
-    uit74("y", keert ? `1-${drempel("V(c)-0.5")}` : drempel("V(c)-0.5")),
-    "R_la a vss 1G",
-  ]);
-}
-
-/** 74HC14 en CD40106: zes omkeerders met schmitt-trigger. */
-function schmitt14(ttl) {
-  const naam = ttl ? "HCT14" : "HC14";
-  const n6 = reeks(6, 1);
-  return {
-    naam,
-    tekst: model(naam, "Zes omkeerders met schmitt-trigger", [...n6.flatMap((n) => [`a${n}`, `y${n}`]), "vdd", "vss"],
-      n6.map((n) => `X${n} a${n} y${n} vdd vss ${naam}P`), [schmittpoort(`${naam}P`, { ttl, keert: true })]),
-    pinnen: opNummer({ a1: 1, y1: 2, a2: 3, y2: 4, a3: 5, y3: 6, a4: 9, y4: 8, a5: 11, y5: 10, a6: 13, y6: 12, vdd: 14, vss: 7 }),
-    uitleg: "zes omkeerders met schmitt-trigger (gedrag)",
-  };
-}
-
-/** 74x1G17: één buffer met schmitt-trigger. Pootjes op naam, en bij KiCad (naamloos) op nummer. */
-function schmitt1G17(ttl) {
-  const naam = ttl ? "HCT1G17" : "HC1G17";
-  return {
-    naam,
-    tekst: schmittpoort(naam, { ttl, keert: false }),
-    pinnen: enkel([["a", "A|IN", 2], ["y", "Y|OUT", 4]]),
-    uitleg: "buffer met schmitt-trigger (gedrag)",
-  };
-}
-
-/** 74x1G125: één buffer die los kan; OE laag = aan. */
-function buffer1G125(ttl) {
-  const naam = ttl ? "HCT1G125" : "HC1G125";
-  return {
-    naam,
-    tekst: model(naam, "Buffer die los kan (OE laag = aan), gedrag", ["a", "y", "oe", "vdd", "vss"],
-      [ingang("la", "a", ttl), ingang("lo", "oe", ttl), uitLos("y", "V(la)", "1-V(lo)"), lek(["a", "oe"])]),
-    pinnen: enkel([["a", "A|IN", 2], ["y", "Y|OUT", 4], ["oe", "OE|G|EN", 1]]),
-    uitleg: "buffer die los kan (gedrag)",
-  };
-}
-
-/** De pinnen van een losse poort (SOT-23-5): naam, of het nummer als dat de naam is. */
-function enkel(paren) {
-  return [
-    ...paren.map(([pin, namen, nr]) => ({ pin, re: new RegExp(`^(${namen}|${nr})$`), nodig: pin !== "oe" })),
-    { pin: "vdd", re: /^(VCC|VDD|5)$/, nodig: true },
-    { pin: "vss", re: /^(GND|VSS|3)$/, nodig: true },
-  ];
-}
+// ── Buffers ──────────────────────────────────────────────────────────────────────────────────
 
 /** 74x541: acht buffers; de uitgangen zijn los als een van beide OE's hoog is. */
 function buffer541(ttl) {
@@ -309,16 +231,8 @@ function adg40x(dubbel) {
   };
 }
 
-/** `SN74HC595N`, `74HCT14`, `74LVC1G125`: de familie staat in groep 1. Geen LS: andere ingangsstromen. */
-const type74 = (/** @type {string} */ nummers) => new RegExp(`^(?:[A-Z]{2})?74(HCT|HC|AHCT|AHC|VHCT|VHC|ACT|AC|LVC|LV)(?:${nummers})(?![0-9G])`, "i");
-const reeks74 = (id, nummers, maak) => ({ id, herken: type74(nummers), soort: /** @type {const} */ ("subckt"), maak: (/** @type {RegExpExecArray} */ m) => maak(isTtl(m[1])) });
-
 /** Wat chipmodellen.js aan zijn catalogus toevoegt. @type {{id: string, herken: RegExp, soort: "subckt", maak: (m: RegExpExecArray) => any}[]} */
 export const DIGITALE_CATALOGUS = [
-  reeks74("schmitt-14", "14", schmitt14),
-  { id: "schmitt-40106", herken: /^(CD|HEF|MC1)?40106(?!\d)/i, soort: "subckt", maak: () => schmitt14(false) },
-  reeks74("schmitt-1g17", "1G17", schmitt1G17),
-  reeks74("buffer-1g125", "1G125", buffer1G125),
   reeks74("buffer-541", "541", buffer541),
   reeks74("bus-245", "245", bus245),
   reeks74("decoder-138", "138", (ttl) => decoder238(ttl, true)),
