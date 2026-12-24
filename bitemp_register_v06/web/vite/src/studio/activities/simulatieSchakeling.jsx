@@ -191,6 +191,8 @@ export const useSchakelingRun = create(() => ({
   /** Loopt het narekenen, dan welk deel (0..1) er klaar is; anders null. */
   /** @type {number|null} */
   narekenen: null,
+  /** Tijdens het narekenen: met welk stuk ngspice bezig is en sinds wanneer (ms, performance.now) het narekenen loopt. */
+  narekenenStuk: null,
   duur: 3,
   status: "leeg",
   fout: "",
@@ -662,16 +664,27 @@ export async function vergelijkMetSpice() {
   const tot = live.tijd[live.tijd.length - 1];
   const volgnr = laatsteRun;
   const begin = performance.now();
-  zet({ speelt: false, narekenen: 0, fout: "" });
+  zet({ speelt: false, narekenen: 0, narekenenStuk: { nr: 1, begin }, fout: "" });
   try {
     const { draaiSpice } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
-    const uitkomst = await rekenNa({ netlijst: opname.netlijst, vervolgen: opname.vervolgen || [], tot, stap: stapVan(live), draai: draaiSpice, voortgang: (deel) => volgnr === laatsteRun && zet({ narekenen: deel }) });
+    // Elke bediening tijdens de run is een eigen stuk; ngspice meldt pas iets als een stuk af is.
+    let nr = 0;
+    const draai = (netlijst) => { nr += 1; if (volgnr === laatsteRun) zet({ narekenenStuk: { nr, begin } }); return draaiSpice(netlijst); };
+    const uitkomst = await rekenNa({ netlijst: opname.netlijst, vervolgen: opname.vervolgen || [], tot, stap: stapVan(live), draai, voortgang: (deel) => volgnr === laatsteRun && zet({ narekenen: deel }) });
     if (volgnr !== laatsteRun) return;                 // intussen is er een nieuwe run begonnen
-    zet({ narekenen: null, referentie: { uitkomst, tot, rekentijd: (performance.now() - begin) / 1000, verschillen: verschil(live, uitkomst) } });
+    zet({ narekenen: null, narekenenStuk: null, referentie: { uitkomst, tot, rekentijd: (performance.now() - begin) / 1000, verschillen: verschil(live, uitkomst) } });
   } catch (e) {
     if (volgnr !== laatsteRun) return;
-    zet({ narekenen: null, fout: `Narekenen met ngspice lukte niet: ${String(/** @type {any} */ (e)?.message || e)}` });
+    // Zelf gestopt is geen fout: de live run blijft staan zoals hij was.
+    zet({ narekenen: null, narekenenStuk: null, fout: /** @type {any} */ (e)?.afgebroken ? "" : `Narekenen met ngspice lukte niet: ${String(/** @type {any} */ (e)?.message || e)}` });
   }
+}
+
+/** Het narekenen stoppen. ngspice is niet te onderbreken, dus de motor wordt weggegooid; de volgende keer laadt hij opnieuw. */
+export async function stopNarekenen() {
+  if (useSchakelingRun.getState().narekenen == null) return;
+  const { breekSpiceAf } = await import("../../diagramprofielen/schakeling/simulatie/spiceMotor.js");
+  breekSpiceAf();
 }
 
 /**
@@ -1013,8 +1026,18 @@ function metEenheid(x, eenheid) {
  * ngspice staat gestippeld in de grafiek.
  */
 function VergelijkBlok() {
-  const run = useSchakelingRun(useShallow((s) => ({ live: !!s.live, status: s.status, narekenen: s.narekenen, referentie: s.referentie, meters: s.meters, fout: s.fout })));
+  const run = useSchakelingRun(useShallow((s) => ({ live: !!s.live, status: s.status, narekenen: s.narekenen, stuk: s.narekenenStuk, referentie: s.referentie, meters: s.meters, fout: s.fout })));
   const knoopNaam = useKnoopNaam();
+  // Tijdens het narekenen loopt een teller mee: ngspice meldt alleen een stuk dat af is, dus zonder
+  // teller is een lang stuk niet van een vastloper te onderscheiden.
+  const [, tik] = useState(0);
+  const bezig = run.narekenen != null;
+  useEffect(() => {
+    if (!bezig) return undefined;
+    const klok = setInterval(() => tik((n) => n + 1), 1000);
+    return () => clearInterval(klok);
+  }, [bezig]);
+  const seconden = run.stuk ? Math.max(0, Math.round((performance.now() - run.stuk.begin) / 1000)) : 0;
   if (!run.live || run.status !== "klaar") return null;
   const ref = run.referentie;
   const spanningen = ref ? ref.verschillen.filter((v) => v.naam.startsWith("v(")) : [];
@@ -1026,6 +1049,12 @@ function VergelijkBlok() {
       <button type="button" data-testid="simulatie-schakeling-vergelijk-knop" style={{ ...knop, width: "100%" }} disabled={run.narekenen != null} title="Rekent de live run tot nu toe na met ngspice (dezelfde netlijsten en bedieningen) en legt de twee naast elkaar. De tijd staat zolang stil." onClick={() => vergelijkMetSpice()}>
         {run.narekenen != null ? `ngspice rekent na… ${Math.round(run.narekenen * 100)}%` : "Vergelijk met ngspice"}
       </button>
+      {bezig && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, margin: "4px 0 0" }}>
+          <span style={{ ...zacht, margin: 0, flex: 1 }} data-testid="simulatie-schakeling-vergelijk-bezig">Bezig met stuk {run.stuk?.nr ?? 1}, {seconden} s. Het percentage verspringt pas als een stuk af is.</span>
+          <button type="button" data-testid="simulatie-schakeling-vergelijk-stop" style={knop} title="Stopt het narekenen. De live run blijft staan." onClick={() => stopNarekenen()}>Stop</button>
+        </div>
+      )}
       {ref && (
         <div style={{ ...zacht, margin: "4px 0 0" }} data-testid="simulatie-schakeling-vergelijk-uitkomst">
           <p style={{ margin: 0 }}>Nagerekend tot {ref.tot.toFixed(2).replace(".", ",")} s in {ref.rekentijd.toFixed(1).replace(".", ",")} s. Grootste verschil met ngspice:</p>
@@ -1585,6 +1614,26 @@ function SchemaMetLicht({ diagramId }) {
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
   const svg = useMemo(() => (diagramId ? tekenDiagram(PROFIEL, diagramId) : ""), [diagramId, elements, diagrams]);
+  // Dubbelklik op een blok opent zijn binnenkant, zoals op het canvas (daar: het diagram; hier: het blad in beeld).
+  useEffect(() => {
+    const el = /** @type {HTMLElement|null} */ (doos.current);
+    if (!el) return undefined;
+    const open = (/** @type {MouseEvent} */ e) => {
+      // Alles onder de muis telt: boven het blok kan een meter, een prikpunt of de laag met weergaven liggen.
+      let binnen = null;
+      for (const onder of document.elementsFromPoint(e.clientX, e.clientY)) {
+        const g = onder.closest("g.dc-voorkomen[data-element-id]");
+        const blok = g && el.contains(g) ? elements[g.getAttribute("data-element-id") || ""] : null;
+        if (blok?.elementType === "subschakeling" && typeof blok.data?.gedragDiagramId === "string" && diagrams[blok.data.gedragDiagramId]) { binnen = blok.data.gedragDiagramId; break; }
+      }
+      if (!binnen) return;
+      e.preventDefault();
+      zet({ blad: binnen });
+    };
+    el.addEventListener("dblclick", open);
+    return () => el.removeEventListener("dblclick", open);
+    // Ook bij een ander blad: het zoomvak zet dan een nieuwe tekening neer.
+  }, [elements, diagrams, diagramId, svg]);
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   const knoopVan = useSchakelingRun((s) => s.knoopVan);
   const meters = useSchakelingRun((s) => s.meters);
