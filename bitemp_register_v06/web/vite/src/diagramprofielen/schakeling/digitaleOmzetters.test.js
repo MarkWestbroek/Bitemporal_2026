@@ -1,4 +1,4 @@
-// digitaleOmzetters.test.js — A/D-converters (Schakeling 1.48.0).
+// digitaleOmzetters.test.js — A/D-converters (Schakeling 1.48.0 en 1.49.0).
 // Elke gedragstest rekent dezelfde netlijst in ngspice (geheugenknopen) en in de live motor (gebeurtenis).
 //   node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/digitaleOmzetters.test.js
 import test from "node:test";
@@ -16,10 +16,11 @@ const trapje = (naam, punten) => `V${naam} ${naam} 0 PWL(${punten.flatMap(([t, v
 /** DIN: bit k ligt klaar vanaf de neergaande flank ervoor. */
 const din = (naam, bits) => trapje(naam, [[0, bits[0] ? 5 : 0], ...bits.slice(1).map((b, i) => [OP(i + 1) + T / 2, b ? 5 : 0])]);
 
-async function beide(regels, knopen, duur) {
+const MCP = [chip("MCP3208").tekst, "Vv v 0 DC 5", `Vclk clk 0 PULSE(0 5 0.1m 1u 1u ${T / 2 - 0.001}m ${T}m)`];
+async function beide(regels, knopen, duur, basis = MCP) {
   const { Simulation } = await import("eecircuit-engine");
   const { maakLive } = await import("./simulatie/live.js");
-  const net = ["proef", chip("MCP3208").tekst, "Vv v 0 DC 5", `Vclk clk 0 PULSE(0 5 0.1m 1u 1u ${T / 2 - 0.001}m ${T}m)`, ...regels, `.tran 2e-6 ${duur} 0 2e-6`, ".end", ""].join("\n");
+  const net = ["proef", ...basis, ...regels, `.tran 2e-6 ${duur} 0 2e-6`, ".end", ""].join("\n");
   const sim = new Simulation();
   await sim.start();
   sim.setNetList(net);
@@ -103,4 +104,92 @@ test("hij houdt vast wat er was op de neergaande flank van klok 6", async () => 
   const regels = [din("din", [1, 1, 0, 0, 0, 0]), trapje("cs", [[0, 5], [0.05, 0]]), trapje("a", [[0, 0.5 * lsb], [OP(5) + 0.06, 1234.5 * lsb], [OP(6) + T / 2 + 0.06, 4000 * lsb]]),
     x("1", { cs: "cs", clk: "clk", din: "din", ch0: "a", vref: "v", agnd: "0", dout: "d", vdd: "v", vss: "0" }), "Rd d 0 100k"];
   for (const [m, u] of await beide(regels, ["d"], (OP(19) + 0.1) / 1e3)) assert.equal(parseInt(lees(u, "d", 8, 19), 2), 1234, m);
+});
+
+test("MCP3208 op 8 kHz: ook dan elke bit goed", async () => {
+  const P = 0.125, neer = 0.1 + 1.5 * P, code = 2741; // DIN laag na klok 2: kanaal 0
+  const basis = [chip("MCP3208").tekst, "Vv v 0 DC 5", `Vclk clk 0 PULSE(0 5 0.1m 1u 1u ${P / 2 - 0.001}m ${P}m)`];
+  const regels = [trapje("din", [[0, 5], [neer, 0]]), trapje("cs", [[0, 5], [0.05, 0]]), `Va a 0 DC ${((code + 0.5) * 5) / 4096}`,
+    x("1", { cs: "cs", clk: "clk", din: "din", ch0: "a", vref: "v", agnd: "0", dout: "d", vdd: "v", vss: "0" }), "Rd d 0 100k"];
+  for (const [m, u] of await beide(regels, ["d"], (0.1 + 19 * P) / 1e3, basis)) {
+    assert.equal(Array.from({ length: 12 }, (_, i) => (op(u, "d", 0.1 + (7 + i) * P - 0.003) > 2.5 ? 1 : 0)).join(""), b12(code), m);
+  }
+});
+
+// ── AD7606 ───────────────────────────────────────────────────────────────────────────────────
+const AD = [chip("AD7606BSTZ").tekst, "Vv v 0 DC 5", "Vd vd 0 DC 3.3"];
+const S = 0.2; // periode van SCLK in ms; rust hoog (SPI MODE2): neer = de lezer leest, op = de volgende bit
+/** Een logische bron van 3,3 V: begint op `b` en klapt om op elk moment (ms). */
+const klap = (naam, b, momenten) => `V${naam} ${naam} 0 PWL(${[`0 ${b ? 3.3 : 0}`, ...momenten.flatMap((t, i) => { const v = (i % 2 === 0) === !!b ? [3.3, 0] : [0, 3.3]; return [`${t.toFixed(4)}m ${v[0]}`, `${(t + 0.001).toFixed(4)}m ${v[1]}`]; })].join(" ")})`;
+/** n klokken vanaf t: neer op t + k·S, op een halve later. */
+const klokken = (t, n) => Array.from({ length: n }, (_, k) => [t + k * S, t + (k + 0.5) * S]).flat();
+/** Wat de lezer binnenkrijgt: kanaal na kanaal, met teken. */
+const woorden = (u, knoop, t, n) => Array.from({ length: n }, (_, w) => {
+  let c = 0;
+  for (let b = 0; b < 16; b++) c = 2 * c + (op(u, knoop, t + (16 * w + b) * S - 0.004) > 1.65 ? 1 : 0);
+  return c > 32767 ? c - 65536 : c;
+});
+const ad = (naam, aan) => `X${naam} ${chip("AD7606BSTZ").pinnen.map((p) => ({ avcc: "v", vdd: "vd", vss: "0", stby: "vd", par: "vd" , ...aan })[p.pin] ?? `nc_${naam}_${p.pin}`).join(" ")} AD7606`;
+
+test("AD7606: herkenning, pootjes en de live chip met dezelfde pinnen als zijn kern", () => {
+  for (const w of ["AD7606", "AD7606BSTZ", "AD7606BSTZ-RL"]) assert.equal(chip(w)?.naam, "AD7606", w);
+  for (const w of ["AD7606B", "AD7606BBSTZ", "AD7606C-16", "AD7606-4", "AD7606-6BSTZ", "AD7607", "AD76061"]) assert.equal(chip(w), null, w);
+  const c = chip("AD7606");
+  assert.match(c.tekst, /^[\x20-\x7e\n]*$/);
+  const poorten = (n) => new RegExp(`^\\.subckt ${n} (.*)$`, "m").exec(c.tekst)[1].split(" ");
+  assert.deepEqual(poorten("AD7606"), c.pinnen.map((p) => p.pin));
+  assert.equal(new Set(c.pinnen.map((p) => p.nummer)).size, c.pinnen.length);
+  assert.deepEqual(c.pinnen.filter((p) => p.nodig).map((p) => p.pin).sort(), ["avcc", "vdd", "vss"]);
+  assert.deepEqual([...CHIPS.ADC7606.lees, ...CHIPS.ADC7606.uit, "vdd", "vss"], poorten("ADC7606"));
+});
+
+test("AD7606: acht kanalen tegelijk, met teken, DOUTA en DOUTB, BUSY en FRSTDATA", async () => {
+  // Bereik 10 V: 1 LSB = 10/32768 V; een heel getal ligt midden in zijn code. V7 en V8 vallen buiten het bereik.
+  const codes = [1, -1, 0, 21845, -21846, 12345, 32767, -32768], volt = [1, -1, 0, 21845, -21846, 12345, 36000, -36000].map((c) => (c * 10) / 32768);
+  const t0 = 0.6;
+  const regels = [...volt.map((x, i) => `Vi${i} i${i} 0 PWL(0 ${x} 0.21m ${x} 0.212m 3.3)`), // na de flank verandert alles
+    klap("cv", 0, [0.2, 0.22]), klap("cs", 1, [t0 - 0.1]), klap("sck", 1, klokken(t0, 130)),
+    ad("1", { cs: "cs", sclk: "sck", cva: "cv", cvb: "cv", rst: "0", range: "vd", ...Object.fromEntries(volt.map((_, i) => [`v${i + 1}`, `i${i}`])), douta: "a", doutb: "b", busy: "bz", frst: "fr" }),
+    "Rl vd m 10k", "Rm m 0 10k", "Ra a m 100k", "Rb b m 100k", "Rf fr m 100k"];
+  for (const [m, u] of await beide(regels, ["a", "b", "bz", "fr"], (t0 + 130 * S) / 1e3, AD)) {
+    assert.ok(op(u, "bz", 0.19) < 0.1 && op(u, "bz", 0.25) > 3.2 && op(u, "bz", 0.4) < 0.1, `${m} BUSY`);
+    for (const k of ["a", "b", "fr"]) assert.ok(Math.abs(op(u, k, 0.45) - 1.65) < 0.02, `${m} ${k} los`);
+    assert.deepEqual(woorden(u, "a", t0, 8), codes, `${m} DOUTA`);
+    assert.deepEqual(woorden(u, "b", t0, 8), [...codes.slice(4), ...codes.slice(0, 4)], `${m} DOUTB`);
+    assert.ok(op(u, "a", t0 + 129 * S - 0.004) < 0.1, `${m} daarna nullen`);
+    assert.deepEqual([0, 14, 15].map((k) => op(u, "fr", t0 + k * S - 0.004) > 1.65), [true, true, true], `${m} FRSTDATA hoog bij V1`);
+    assert.ok(op(u, "fr", t0 + 15.45 * S) < 0.1 && op(u, "fr", t0 + 40 * S) < 0.1, `${m} FRSTDATA laag vanaf de zestiende neergaande flank`);
+  }
+});
+
+test("AD7606: CS per kanaal, een afgebroken kanaal, lezen tijdens BUSY, A en B los, bereik 5 V en RESET", async () => {
+  const lsb = 5 / 32768, F = 16 * S + 0.3; // een blok van 16 klokken met CS ervoor en erna
+  // CONVST rust hoog. Meting 1: A op 0,3, B op 0,5 (V5 is dan al veranderd). Meting 2 op t2, met V1 anders.
+  const lezen = (t, n = 16) => ({ cs: [t - 0.1, t + n * S + 0.1], sck: klokken(t, n), t });
+  const b = [lezen(1), lezen(1 + F), lezen(1 + 2 * F, 5)], na = 1 + 2 * F + 5 * S + 0.3;
+  b.push(lezen(na), lezen(na + F), lezen(na + 2 * F));
+  const t2 = na + 3 * F, tijdens = lezen(t2 + 0.15, 0), t3 = t2 + 0.6;
+  b.push(tijdens, lezen(t3)); const t4 = t3 + F, reset = [t4, t4 + 0.1];
+  b.push(lezen(t4 + 0.4));
+  const regels = [`V1 i1 0 PWL(0 ${1000 * lsb} ${t2 - 0.3}m ${1000 * lsb} ${t2 - 0.29}m ${-7 * lsb})`, `V2 i2 0 DC ${-2000 * lsb}`, `V3 i3 0 DC ${3000 * lsb}`, `V4 i4 0 DC ${-4000 * lsb}`, `V5 i5 0 PWL(0 0 0.35m 0 0.351m ${5000 * lsb})`,
+    klap("cv", 1, [0.2, 0.3, t2 - 0.1, t2]), klap("cvb", 1, [0.2, 0.5, t2 - 0.1, t2]), klap("rst", 0, reset), klap("cs", 1, b.flatMap((x) => x.cs)), klap("sck", 1, b.flatMap((x) => x.sck)),
+    ad("1", { cs: "cs", sclk: "sck", cva: "cv", cvb: "cvb", rst: "rst", range: "0", v1: "i1", v2: "i2", v3: "i3", v4: "i4", v5: "i5", v6: "0", v7: "0", v8: "0", douta: "a", busy: "bz" }), "Ra a 0 100k"];
+  for (const [m, u] of await beide(regels, ["a", "bz"], (t4 + 0.4 + 16 * S + 0.2) / 1e3, AD)) {
+    const w = (i) => woorden(u, "a", b[i].t, 1)[0];
+    assert.ok(op(u, "bz", 0.45) < 0.1 && op(u, "bz", 0.56) > 3.2, `${m} BUSY pas na de tweede flank`);
+    assert.deepEqual([w(0), w(1)], [1000, -2000], `${m} CS per kanaal`);
+    assert.deepEqual([w(3), w(4), w(5)], [3000, -4000, 5000], `${m} V3 opnieuw na afbreken, B later vastgehouden`);
+    assert.equal(w(7), -7, `${m} nieuwe meting begint weer bij V1`);
+    assert.equal(w(8), 0, `${m} RESET wist de registers`);
+  }
+});
+
+test("AD7606: tijdens BUSY leest hij de vorige meting", async () => {
+  // BUSY duurt hier 0,1 ms: net genoeg om de hoogste bit te zien. V1 gaat van negatief (1) naar positief (0).
+  const regels = ["V1 i1 0 PWL(0 -1 1m -1 1.001m 1)", klap("cv", 0, [0.2, 0.3, 1.5, 1.6]), klap("cs", 1, [1.45]),
+    ad("1", { cs: "cs", sclk: "vd", cva: "cv", cvb: "cv", rst: "0", range: "vd", v1: "i1", douta: "a", busy: "bz" }), "Ra a 0 100k"];
+  for (const [m, u] of await beide(regels, ["a", "bz"], 0.002, AD)) {
+    assert.ok(op(u, "bz", 1.56) > 3.2 && op(u, "a", 1.56) > 3.2, `${m} tijdens BUSY nog de vorige`);
+    assert.ok(op(u, "bz", 1.9) < 0.1 && op(u, "a", 1.9) < 0.1, `${m} daarna de nieuwe`);
+  }
 });
