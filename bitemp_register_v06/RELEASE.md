@@ -8,6 +8,31 @@
 
 ---
 
+## studio 0.72.0 / render 0.6.20 (2026-12-24) — api blijft 0.46.0
+
+Op vraag van Mark (24-12, via SIMSCH: "vraag OMNIUM-UI om een release met Schakeling 1.47.0"); wat daarna
+nog op main kwam (Schakeling 1.48.0 en 1.49.0, snaar en fragment) is meegenomen. Alleen de
+Studio en de render-service; de backend is ongewijzigd.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Geen nieuwe env-variabelen.
+
+- **Schakeling 1.43.0 → 1.49.0** (ONDERDEELBIEB, M2-ELECTRONICA): onderdelen uit de bibliotheek rekenen
+  nauwkeurig en live. 1.43.0: 555, SSI2164, vaste spanningsregelaars, FET's en diodes. 1.44.0: digitale
+  chips (schuifregisters, decoders, buffers, schmitt-triggers, ULN2803A, optocouplers, multiplexers).
+  1.45.0: gewone poorten uit de 74- en 4000-serie. 1.46.0: 74x245 en multiplexers rekenen live sneller.
+  1.47.0: flipflops, registers en tellers; ULN2803A en 6N138 hebben een stroomgrens. 1.48.0 en 1.49.0: de
+  A/D-converters MCP3208 en AD7606.
+- **Gedrag veranderd**: een FET, transistorreeks (ULN2803) of diodebrug zonder simulatiemodel rekende stil
+  als gewone NPN of losse diode; zo'n onderdeel wordt nu overgeslagen, met de reden erbij. In een bestaand
+  schema kan dus een onderdeel wegvallen dat eerst (fout) meedeed.
+- **Live kern** (CC-SPICE): een begrensde bron die omklapt rekent goed (knikgrens); nadreunen van een
+  stroom die ineens vastligt wordt gedempt.
+- **Simulatie in het scherm** (SIMSCH): een getokkelde snaar en een eigen geluidsfragment als testsignaal
+  op de invoer; het fragment blijft in de browser (IndexedDB).
+- render 0.6.20: de code van studio 0.72.0 (Schakeling 1.49.0).
+- Fundament: frontend 0.72.0 en render 0.6.20 kunnen er direct overheen, zonder nieuwe devloop.
+
 ## studio 0.71.0 / render 0.6.19 (2026-12-24) — api blijft 0.46.0
 
 Kleine release op vraag van Mark (24-12, via SIMSCH: "Eventueel ook tijd voor een kleine release? Fundament

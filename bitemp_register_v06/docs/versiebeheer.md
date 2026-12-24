@@ -61,7 +61,8 @@ dat, en forceert `git branch -D` het (met opzet).
 ## 6. Huidige stand
 
 - Generatie **v06**; Studio-release = `web/vite/package.json` (bron van waarheid),
-  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.71.0`**
+  getagd met prefix `studio/` (§7). Laatst getagd: **`studio/v0.72.0`**
+  (2026-12-24: Schakeling 1.43.0 → 1.49.0: onderdelen uit de bibliotheek rekenen nauwkeurig en live — 555, SSI2164, regelaars, digitale chips, poorten, flipflops, tellers en A/D-converters; simulatie: een snaar en een geluidsfragment als testsignaal; een onderdeel zonder model wordt overgeslagen in plaats van fout meegerekend; met render 0.6.20, api blijft 0.46.0), daarvoor **`studio/v0.71.0`**
   (2026-12-24: Schakeling 1.42.0: buizenversterker met Drive, toonregeling, Volume en een luidspreker op het blokschema; simulatie: in een blok kijken, VU-meter, sterkte van de toon, narekenen met ngspice te stoppen; met render 0.6.19, api blijft 0.46.0), daarvoor **`studio/v0.70.0`**
   (2026-12-23: BPMN-timer met duur, tijdstip of herhaling en een boundary event in de uitvoer voor een engine (BPMN 1.4.0); Schakeling 1.41.0: triodetrap met de ECC83, de buizenversterker rekent als geheel, bij een onderdeel staat of en waaruit het rekent; de live kern rekent triode, spoelen en atan; een digitale chip telt live met +; met render 0.6.18, api blijft 0.46.0), daarvoor **`studio/v0.69.0`**
   (2026-12-19: rekenen, datums en het plusteken in expressies, herkomst van beslisgegevens, bewaartermijn, één antwoordvorm voor de MCP-tools en een veld weghalen; taal Paneel 1.0.0, paneel en klavier in een los venster, proef met een WASM-module; profielen alleen-lezen voor een modelleur, licht thema als begin; met api 0.46.0 en render 0.6.17), daarvoor **`studio/v0.68.0`**

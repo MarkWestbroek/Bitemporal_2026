@@ -8,6 +8,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.72.0] — 2026-12-24
+
+Samen met render 0.6.20; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.
+
 ### Gewijzigd
 - **Schakeling 1.47.0: de ULN2803A en 6N138 hebben een stroomgrens** (24-12). Met te weinig sturing halen ze een zware
   last niet meer helemaal omlaag, zoals in het echt.
@@ -15,6 +19,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   74x245's past nu in de echte tijd; vier multiplexers kosten de helft.
 
 ### Toegevoegd
+- **Simulatie: een snaar en een geluidsfragment als testsignaal op de invoer** (24-12, wens Mark, SIMSCH). In het
+  simulatiescherm van een schakeling en in het modulescherm: *snaar* (een getokkelde snaar die om de twee seconden
+  opnieuw aanslaat) en *fragment* (een eigen geluidsbestand, wav of mp3, hooguit een halve minuut, in een lus). Het
+  fragment blijft in de browser en gaat niet naar de server. ngspice rekent ze niet mee; het scherm zegt dat.
 - **Schakeling 1.49.0: de A/D-converter AD7606 rekent** (24-12, vraag Mark), nauwkeurig en live: acht kanalen tegelijk,
   16 bits, ±5 of ±10 V, in de seriële stand. Voor een klok tot 8 kHz.
 - **Schakeling 1.48.0: de A/D-converter MCP3208 rekent** (24-12, vraag Mark), nauwkeurig en live: acht kanalen of
