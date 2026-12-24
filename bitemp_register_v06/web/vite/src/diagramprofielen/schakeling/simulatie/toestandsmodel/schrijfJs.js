@@ -22,7 +22,7 @@
  */
 import { volgorde } from "./afleiden.js";
 import { schrijfChips } from "./digitaal.js";
-import { loopAf, stuurVan } from "./uitdrukking.js";
+import { isNul, leidAfNaar, loopAf, stuurVan } from "./uitdrukking.js";
 
 const lit = (x) => {
   if (!Number.isFinite(x)) throw new Error(`geen eindig getal in het model: ${x}`);
@@ -283,6 +283,52 @@ export function schrijfKern(model, opties = {}) {
     // binnen een blok de volgorde van R (kleinste graad eerst) houden
     return componenten(R.length, (v) => naar[v]).map((c) => c.map((j) => R[j]));
   }
+  /**
+   * Knikgrens: Newton stopt op de knik van een min of max in plaats van eroverheen te springen.
+   *
+   * Een begrensde bron (`min(grens, max(0, V − drempel)/R)`: een open collector met stroomgrens) is
+   * stuksgewijs recht, met vlakke stukken waar de afgeleide nul is. Newton rekent op het stuk waar
+   * hij staat, springt naar een ander vlak stuk en weer terug, en ziet het schuine stuk ertussen
+   * nooit (gemeld door ONDERDEELBIEB, 24-12: elk monster niet geconvergeerd). De remedie is die van
+   * Katzenelson voor stuksgewijs lineaire netwerken: loop de stap van Newton af tot de eerste knik,
+   * stap daar net overheen en reken verder op het stuk erachter.
+   *
+   * Per knik is h = a − b het verschil van de twee takken. Met de afgeleide van h langs de stap volgt
+   * waar h van teken wisselt; de kleinste fractie over alle knikken geldt voor de hele stap. Zijn de
+   * takken zelf krom, dan is die plek een schatting, en dan werkt het als demping. De grens geldt pas
+   * vanaf ronde KNIK_VANAF: wat eerder convergeert rekent precies zoals voorheen. Een ronde die begrensd
+   * is mag niet als klaar gelden (de stap is dan klein omdat de knik dichtbij is, niet de oplossing),
+   * tenzij het de tweede achter elkaar is: dan ligt de oplossing op de knik zelf.
+   * @param {number[]} bronnen de bronnen van het blok
+   * @param {(q: number) => boolean} onbekend zoekt Newton deze stuurgrootheid?
+   * @param {(q: number) => string} dw code voor de verandering van stuurgrootheid q onder de stap d ("" als die er niet is)
+   * @param {number} n het aantal onbekenden van het blok (de lengte van d)
+   * @returns {string[]} regels voor in de lus, na het oplossen van d; leeg als het blok geen knik heeft
+   */
+  const KNIK_VANAF = 3;
+  function knikgrens(bronnen, onbekend, dw, n) {
+    const gezien = new Set(), regels = [];
+    for (const r of bronnen) loopAf(stromen[r].f, (x) => {
+      if (x.t !== "min" && x.t !== "max") return;
+      const h = { t: "-", a: x.a, b: x.b }, sleutel = JSON.stringify(h);
+      if (gezien.has(sleutel)) return;
+      gezien.add(sleutel);
+      const termen = [...new Set(stuurVan(h))].filter(onbekend)
+        .map((q) => [dw(q), leidAfNaar(h, q)]).filter(([code, dq]) => code && !isNul(dq))
+        .map(([code, dq]) => `${gen(dq)} * (${code})`);
+      if (termen.length) regels.push(`    { const h = ${gen(h)}, dh = ${termen.join(" + ")}; if (h * (h + dh) < 0) { const l = -h / dh; if (l < lam) lam = l; } }`);
+    });
+    if (!regels.length) return [];
+    return [
+      `  if (it >= ${KNIK_VANAF}) {`,
+      `    let lam = 1;`,
+      ...regels,
+      // Net over de knik heen, zodat de volgende ronde op het stuk erachter rekent.
+      `    lam = lam * 1.000001 + 1e-12;`,
+      `    if (lam < 1) { for (let j = 0; j < ${n}; ++j) d[j] *= lam; ++knik; } else knik = 0;`,
+      `  }`,
+    ];
+  }
   /** Newton in de junctiespanningen van één blok, met pnjlim; Ub: de stuurgrootheden van het blok. */
   function blokSpanning(Ub) {
     const Rb = R.filter((k) => Ub.some((q) => koppelt(q, k)));
@@ -308,12 +354,13 @@ export function schrijfKern(model, opties = {}) {
       if (nieuw === null) upd.push(`{ const a = Math.abs(d[${ai}]); if (a > grootste) grootste = a; w_${q} += d[${ai}]; }`);
       else upd.push(`{ const wn = ${nieuw}; const a = Math.abs(wn - w_${q}); if (a > grootste) grootste = a; if (Math.abs(wn - (w_${q} + d[${ai}])) > 1e-12) begrensd = true; w_${q} = wn; }`);
     });
-    const regels = [`let nbest = 1e300, it = 0, vorige = Infinity;`, `for (; it < ${MAXIT}; ++it) {`];
+    const kg = knikgrens(Rb, (q) => Ub.includes(q), (q) => `d[${Ub.indexOf(q)}]`, Nb);
+    const regels = [`let nbest = 1e300, it = 0, vorige = Infinity${kg.length ? ", knik = 0" : ""};`, `for (; it < ${MAXIT}; ++it) {`];
     regels.push(...[...body, ...fC, ...aC].map((r) => "  " + r));
     regels.push(`  { let nrm = 0; for (let r = 0; r < ${Nb}; ++r) { const x = A[r * ${S} + ${Nb}]; nrm += x * x; }`);
     regels.push(`    if (nrm < nbest) { nbest = nrm; ${Ub.map((q) => `wb[${q}] = w_${q};`).join(" ")} ${Rb.map((k) => `ib[${k}] = f${k};`).join(" ")} } }`);
-    regels.push(...gauss(Nb).map((r) => "  " + r));
-    regels.push(`  let grootste = 0, begrensd = false;`);
+    regels.push(...gauss(Nb).map((r) => "  " + r), ...kg);
+    regels.push(`  let grootste = 0, begrensd = ${kg.length ? "knik === 1" : "false"};`);
     regels.push(...[...iC, ...upd].map((r) => "  " + r));
     regels.push(`  if (!begrensd && (grootste < ${lit(TOLV)} || (grootste < ${lit(RUIS_V)} && grootste > 0.5 * vorige))) { ++it; break; }`, `  vorige = grootste;`, `}`);
     // Niet geconvergeerd (een omklap): de beste tussenstand geldt.
@@ -340,11 +387,12 @@ export function schrijfKern(model, opties = {}) {
       for (let ci = 0; ci < Nb; ci++) aC.push(`A[${ri * S + ci}] = ${ri === ci ? 1 : 0}${(termen.get(ci) || []).map((t) => ` - ${t}`).join("")};`);
       aC.push(`A[${ri * S + Nb}] = f${r} - i[${r}];`);
     });
-    const regels = [`let it = 0, vorige = Infinity;`, `for (; it < ${MAXIT}; ++it) {`];
-    regels.push(...[...wC, ...body, ...fC, ...aC, ...gauss(Nb)].map((r) => "  " + r));
+    const kg = knikgrens(Rb, (q) => nodig.includes(q), (q) => Rb.map((c, ci) => (koppelt(q, c) ? `${coef("WI", q, c)} * d[${ci}]` : "")).filter(Boolean).join(" + "), Nb);
+    const regels = [`let it = 0, vorige = Infinity${kg.length ? ", knik = 0" : ""};`, `for (; it < ${MAXIT}; ++it) {`];
+    regels.push(...[...wC, ...body, ...fC, ...aC, ...gauss(Nb)].map((r) => "  " + r), ...kg);
     regels.push(`  let grootste = 0, schaal = 0;`);
     Rb.forEach((k, j) => regels.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
-    regels.push(`  if (${KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
+    regels.push(`  if (${kg.length ? `knik !== 1 && (${KLAAR_I})` : KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
     regels.push(`if (it >= ${MAXIT}) mis = true;`, `if (it > ronde) ronde = it;`);
     // Stuurgrootheden waarvan nu alle bronnen opgelost zijn: hun eindwaarde, voor de blokken hierna.
     const af = new Set([...klaarBronnen, ...Rb]);
@@ -470,14 +518,15 @@ export function schrijfKern(model, opties = {}) {
     });
     stap.push(...pre);
     for (const k of Nn) stap.push(`{ const v = 2 * i[${k}] - i1[${k}]; i1[${k}] = i[${k}]; i[${k}] = v; }`);
-    stap.push(`let it = 0, vorige = Infinity;`);
+    const kg = nN ? knikgrens(Nn, (q) => UN.includes(q), (q) => Nn.map((_, c) => `We[${UN.indexOf(q) * nN + c}] * d[${c}]`).join(" + "), nN) : [];
+    stap.push(`let it = 0, vorige = Infinity${kg.length ? ", knik = 0" : ""};`);
     if (nN) {
       stap.push(`for (; it < ${MAXIT}; ++it) {`);
       UN.forEach((q, u) => stap.push(`  const w_${q} = w0_${q} + w0e[${u}]${Nn.map((k, c) => ` + We[${u * nN + c}] * i[${k}]`).join("")};`));
-      stap.push(...[...body, ...fC, ...aC, ...gauss(nN)].map((r) => "  " + r));
+      stap.push(...[...body, ...fC, ...aC, ...gauss(nN)].map((r) => "  " + r), ...kg);
       stap.push(`  let grootste = 0, schaal = 0;`);
       Nn.forEach((k, j) => stap.push(`  { i[${k}] += d[${j}]; const a = Math.abs(d[${j}]), b = Math.abs(i[${k}]); if (a > grootste) grootste = a; if (b > schaal) schaal = b; }`));
-      stap.push(`  if (${KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
+      stap.push(`  if (${kg.length ? `knik !== 1 && (${KLAAR_I})` : KLAAR_I}) { ++it; break; }`, `  vorige = grootste;`, `}`);
       stap.push(`if (it >= ${MAXIT}) ++teller.nietGeconvergeerd;`);
     }
   } else if (R.length > 0) {

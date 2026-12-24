@@ -631,6 +631,34 @@ Newton komt er in hooguit 14 rondes uit, geen monster niet geconvergeerd; de tra
 luidsprekerkant is dat niet terug te zien. De parameters van de proef (mu 11, x 1,35, kG1 650,
 kG2 4200, kP 60, kVB 24) zijn niet nagezocht: het gaat hier om de vorm.
 
+## Knikgrens: een begrensde bron die omklapt (24-12)
+
+Een bron als `min(grens, max(0, V(uit) − 0.72)/1.7)` (een open collector met stroomgrens, zoals de
+ULN2803A en de 6N138) is stuksgewijs recht, met vlakke stukken waar de afgeleide nul is. Newton
+rekent op het stuk waar hij staat: vanaf 12 V springt hij naar −43 V, daar is de stroom nul en
+springt hij terug. Het schuine stuk ertussen (0,72 tot 1,57 V) ziet hij nooit, en elk monster gold
+als niet geconvergeerd (gemeld door ONDERDEELBIEB).
+
+De schrijver zet daarom in elke Newton-lus met een `min` of `max` een **knikgrens** (`knikgrens()`
+in schrijfJs.js), naar het algoritme van Katzenelson voor stuksgewijs lineaire netwerken: de stap
+van Newton loopt tot de eerste knik, gaat er net overheen, en de volgende ronde rekent op het stuk
+erachter. Per knik is `h = a − b` het verschil van de twee takken; de afgeleide van `h` langs de
+stap zegt waar `h` van teken wisselt. De grens geldt pas vanaf de vierde ronde, zodat alles wat
+eerder convergeert precies rekent zoals voorheen (de hele suite geeft dezelfde uitkomsten, en de
+EL34-eindtrap kost evenveel rondes en tijd).
+
+Gemeten (48 kHz, sturing met een flank van 10 µs), tegen ngspice:
+
+| belasting | oplosser | live kern | ngspice |
+|---|---|---|---|
+| 110 Ω naar 12 V | stroom | 12,000 → 0,892 V, hooguit 6 rondes | 12,000 → 0,892 V |
+| led met 470 Ω | spanning | 10,686 → 0,754 V, hooguit 17 rondes | 10,686 → 0,754 V |
+| relaisspoel 100 mH met vrijloopdiode | spanning | 0,89 V aan, 12,7 V bij loslaten, hooguit 8 rondes | breekt af (timestep too small) |
+
+Zijn de takken zelf krom (een `exp` binnen een `min`), dan is de plek van de knik een schatting en
+werkt de grens als demping. Een oplossing precies op een knik wordt herkend aan twee begrensde
+rondes achter elkaar.
+
 ## Spoelen en transformatoren
 
 Een spoel `L a b <henry>` wordt bij het lezen een gyrator met een condensator: twee gestuurde

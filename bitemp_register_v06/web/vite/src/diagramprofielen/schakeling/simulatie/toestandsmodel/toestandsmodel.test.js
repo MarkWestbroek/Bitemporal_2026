@@ -251,6 +251,28 @@ test("pentode (Koren, EL34) met uitgangstransformator: de eindtrap rekent zoals 
   assert.equal(a.kern.teller.nietGeconvergeerd, 0);
 });
 
+test("begrensde bron (open collector met stroomgrens): Newton stopt op de knik en klapt om, zoals ngspice", () => {
+  // De vorm die ONDERDEELBIEB meldde (24-12): min(grens, max(0, V − 0,72)/1,7). Zonder knikgrens sprong
+  // Newton tussen 12 V en −43 V heen en weer en gold elk monster als niet geconvergeerd.
+  const ULN = ".subckt ULN in uit vss\nB_i in vss I = max(0, V(in,vss)-1.35)/2700\nB_o uit vss I = min(0.5*max(0, V(in,vss)-1.35)/1.05, max(0, V(uit,vss)-0.72)/1.7)\nR_l uit vss 100Meg\n.ends ULN\n";
+  const kop = "t\nVCC vcc 0 DC 12\nVC ctl 0 PULSE(0 5 1m 10u 10u 5m 10m)\nRI ctl in 1k\nX1 in uit 0 ULN\n";
+  const op = (y, ms) => y[Math.round(ms * 1e-3 * FS)];
+  // Een weerstand van 110 ohm naar 12 V (oplosser stroom): uit = 0,72 + 1,7·11,28/111,7 = 0,892 V; ngspice idem.
+  const r = reken(kop + "RL vcc uit 110\n" + ULN, { uitgangen: ["uit"] }, 960);
+  assert.ok(Math.abs(op(r.y, 0.5) - 12) < 1e-3 && Math.abs(op(r.y, 4) - 0.892) < 1e-3 && Math.abs(op(r.y, 8) - 12) < 1e-3, `weerstand: ${op(r.y, 0.5)} ${op(r.y, 4)} ${op(r.y, 8)}`);
+  assert.equal(r.kern.teller.nietGeconvergeerd, 0);
+  assert.ok(r.kern.teller.meesteRondes <= 10, `rondes ${r.kern.teller.meesteRondes}`);
+  // Een led met 470 ohm (oplosser spanning, de diode doet mee): ngspice geeft 10,686 V uit en 0,754 V aan.
+  const l = reken(kop + "RL vcc n1 470\nD1 n1 uit LED\n.model LED D(IS=1e-18 N=2)\n" + ULN, { uitgangen: ["uit"] }, 960);
+  assert.ok(Math.abs(op(l.y, 0.5) - 10.686) < 2e-3 && Math.abs(op(l.y, 4) - 0.754) < 2e-3, `led: ${op(l.y, 0.5)} ${op(l.y, 4)}`);
+  assert.equal(l.kern.teller.nietGeconvergeerd, 0);
+  // Een relaisspoel met vrijloopdiode: de uitgang klemt bij het loslaten op een diode boven de voeding.
+  const s = reken(kop + "RL vcc n1 110\nL1 n1 uit 100m\nD1 uit vcc DF\n.model DF D(IS=1e-14)\n" + ULN, { uitgangen: ["uit"] }, 960);
+  assert.ok(op(s.y, 5.9) > 0.8 && op(s.y, 5.9) < 0.9, `relais aan: ${op(s.y, 5.9)}`);
+  assert.ok(hoogste(s.y) > 12.5 && hoogste(s.y) < 13, `relais los: ${hoogste(s.y)}`);
+  assert.equal(s.kern.teller.nietGeconvergeerd, 0);
+});
+
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
   const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
   const a = 1 / FS / (2 * 1e3 * 100e-9);
