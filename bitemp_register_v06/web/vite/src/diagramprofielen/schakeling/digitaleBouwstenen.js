@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * digitaleBouwstenen — logica en geheugen als gewone SPICE-regels, voor de gedragsmodellen in
- * chipmodellen.js en digitaleModellen.js (afgesplitst in 1.44.0, 24-12). Puur.
+ * chipmodellen.js, digitaleModellen.js en digitalePoorten.js (afgesplitst in 1.44.0, 24-12). Puur.
  */
 
 /** Een zachte drempel (0..1) in plaats van een harde sprong: dat rekent de simulator rustiger. */
@@ -68,3 +68,36 @@ export function trap(naam, d, { mo, so, dwang, doel = "0" }) {
     `B_${q} 0 ${q} I = 50u*(V(${so})*(1-${dwang})*(V(${m})-V(${q})) + ${dwang}*((${doel})-V(${q}))) + ${vergrendel(q)}`,
   ];
 }
+
+// ── De 74-serie (hierheen in 1.45.0, uit digitaleModellen.js) ────────────────────────────────
+
+export const reeks = (/** @type {number} */ n, van = 0) => Array.from({ length: n }, (_, i) => i + van);
+/** Pinnen op nummer: `opNummer({clk: 11, …})`. VDD en VSS zijn altijd nodig. */
+export const opNummer = (/** @type {Record<string, number>} */ kaart) =>
+  Object.entries(kaart).map(([pin, nr]) => ({ pin, nummer: String(nr), ...(/^(vdd|vss)$/.test(pin) ? { nodig: true } : {}) }));
+export const lek = (/** @type {string[]} */ pinnen) => pinnen.map((p) => `R_l${p} ${p} vss 1G`);
+
+/** De drempel van een ingang van de 74-serie: TTL-niveau (HCT, AHCT, ACT) of de halve voeding. */
+export const halve = (ttl) => (ttl ? "1.4" : "V(vdd,vss)/2");
+export const isTtl = (familie) => /CT$/i.test(familie);
+/** Een ingang als logische knoop (0..1). */
+export const ingang = (knoop, pin, ttl) => `B_${knoop} ${knoop} 0 V = ${drempel(`V(${pin},vss)-${halve(ttl)}`, 20)}`;
+/** Een gewone uitgang van de 74-serie: 50 Ω naar VDD of VSS. */
+export const uit74 = (pin, logica) => [`B_u${pin} u${pin} vss V = V(vdd,vss)*(${logica})`, `R_u${pin} u${pin} ${pin} 50`];
+/** Een uitgang die los kan (`aan` 0..1): 50 Ω naar VDD of VSS, of alleen het lek van 1 GΩ. */
+export const uitLos = (pin, logica, aan) => [`B_u${pin} ${pin} vss I = (V(${pin},vss)-V(vdd,vss)*(${logica}))*(${aan})/50`, `R_u${pin} ${pin} vss 1G`];
+
+export const model = (naam, kop, poorten, regels, voor = []) => [...voor, `* ${kop} (Omnium).`, `.subckt ${naam} ${poorten.join(" ")}`, ...regels.flat(Infinity), `.ends ${naam}`].join("\n");
+
+/** De pinnen van een losse poort (SOT-23-5): naam, of het nummer als dat de naam is. */
+export function enkel(paren) {
+  return [
+    ...paren.map(([pin, namen, nr]) => ({ pin, re: new RegExp(`^(${namen}|${nr})$`), nodig: pin !== "oe" })),
+    { pin: "vdd", re: /^(VCC|VDD|5)$/, nodig: true },
+    { pin: "vss", re: /^(GND|VSS|3)$/, nodig: true },
+  ];
+}
+
+/** `SN74HC595N`, `74HCT14`, `74LVC1G125`: de familie staat in groep 1. Geen LS: andere ingangsstromen. */
+export const type74 = (/** @type {string} */ nummers) => new RegExp(`^(?:[A-Z]{2})?74(HCT|HC|AHCT|AHC|VHCT|VHC|ACT|AC|LVC|LV)(?:${nummers})(?![0-9G])`, "i");
+export const reeks74 = (id, nummers, maak) => ({ id, herken: type74(nummers), soort: /** @type {const} */ ("subckt"), maak: (/** @type {RegExpExecArray} */ m) => maak(isTtl(m[1])) });

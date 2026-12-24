@@ -645,6 +645,9 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.45.0 (24-12, vraag Mark): gewone poorten rekenen (digitalePoorten.js): 74-serie 00, 02, 04, 08, 10, 11,
+  // 20, 21, 27, 32, 86, 125, 126 en 132, losse poorten 1Gxx, en 4001, 4011, 4030, 4049, 4050, 4069, 4070,
+  // 4071, 4077, 4081 en 4093. De 74HC14 rekent live ongeveer negen keer zo snel als er vier in het schema staan.
   // 1.44.0 (24-12, vraag Mark): digitale chips rekenen (digitaleModellen.js): 74-serie 14, 1G17, 1G125,
   // 541, 245, 138, 238, 154, 595 en 165, CD40106, ULN2803A, optocouplers 6N138 en H11L1, ADG408/409. De live
   // motor rekent de 595 en 165 als gebeurtenis. Een deel zonder waarde neemt die van zijn behuizing.
@@ -735,7 +738,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.44.0",
+  versie: "1.45.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

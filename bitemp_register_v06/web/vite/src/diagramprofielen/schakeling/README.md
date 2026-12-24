@@ -126,9 +126,30 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   | ADG408, ADG409 | 40 Ω, EN hoog = aan, ingangen op TTL-niveau |
 
   `74x` is HC, HCT, AHC, AHCT, VHC, VHCT, AC, ACT, LVC of LV, met of zonder voorvoegsel (SN, CD, MC). De
-  T-families schakelen op 1,4 V, de andere op de halve voeding. LS en de gewone poorten (00, 02, 04 …) hebben
-  nog geen model. Uitgangen: 50 Ω. **Klok tot een paar kilohertz**: een geheugenknoop volgt met 20 µs, dus een
+  T-families schakelen op 1,4 V, de andere op de halve voeding. LS heeft geen model. Uitgangen: 50 Ω. **Klok tot een paar kilohertz**: een geheugenknoop volgt met 20 µs, dus een
   595 die een microcontroller op megahertzen vult, rekent niet. Een ingang die nergens aan hangt, leest laag.
+
+  Sinds 1.45.0 (24-12) ook de **gewone poorten** (`digitalePoorten.js`), nauwkeurig en live:
+
+  | Groep | Typen |
+  |---|---|
+  | 74-serie, 2 ingangen | 00, 02, 08, 32, 86; 132 met schmitt-trigger |
+  | 74-serie, 3 en 4 ingangen | 10, 11, 27; 20, 21 |
+  | 74-serie, omkeerders en buffers | 04, U04, 4049, 4050; 125 en 126 (kunnen los) |
+  | Losse poorten (SOT-23-5) | 1G00, 1G02, 1G04, 1GU04, 1G08, 1G14, 1G32, 1G34, 1G86 |
+  | 4000-serie, 2 ingangen | 4001, 4011, 4030, 4070, 4071, 4077, 4081; 4093 met schmitt-trigger |
+  | 4000-serie, omkeerders en buffers | 4049, 4050, 4069 |
+
+  Elke poort reageert in ongeveer 5 µs (niet: 125 en 126), zodat een latch uit twee poorten en een oscillator met
+  R en C rekenen; een puls van een paar µs verdwijnt. De 4069, de CD4049 en de U04 zijn **ongebufferd**: ze versterken
+  ongeveer 20 keer rond de halve voeding (een ronde waarde, geen datasheetwaarde) en doen het dus ook als
+  versterker of vervormer. Zo'n versterker begint live zonder werkpunt: een grote koppelcondensator moet eerst laden.
+  Uitgang van de 4000-serie: 500 Ω, van de 4049 en 4050 100 Ω.
+
+  **Poorten rekenen live niet als gebeurtenis** (gemeten 24-12): dan valt elke flank op een monster, en slaat een
+  oscillator uit twee poorten op hol (24 kHz in plaats van 444 Hz). In plaats daarvan heeft een poort één
+  niet-lineaire bron. Live kost dat, als deel van de echte tijd: vier 74HC00's 4 %, vier CD4093's 21 %, vier
+  74HC14's 23 % (was 202 %). Duur bij meer dan één: twee 74x245's 64 %, vier ADG408's 35 %.
 
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
