@@ -9,11 +9,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Schakeling 1.43.0: meer onderdelen uit de bibliotheek rekenen** (24-12, vraag Mark), nauwkeurig en live: de timer
+  555, de SSI2164, vaste spanningsregelaars (78xx, 79xx, 1117, MCP1700), 2N7002, BAT54S en een losse MOSFET, diode of
+  TVS. De LM311, 74HC4051 en TL074 uit de KiCad-bibliotheek worden nu ook herkend.
 - **Schakeling 1.42.0: de buizenversterker krijgt knoppen en een uitgang** (23-12, vraag Mark). Drive tussen twee
   trioden, een toonregeling met Bas, Midden en Hoog, en Volume. De luidspreker staat op het blokschema, zodat
   je daar meet en luistert. Met de knoppen halverwege geeft 50 mV op de ingang ruim 1 W.
 
 ### Opgelost
+- **Schakeling: een FET, transistorreeks (ULN2803) of diodebrug zonder simulatiemodel rekende stil als gewone NPN of
+  losse diode.** Zo'n onderdeel wordt nu overgeslagen, met de reden erbij. In een bestaand schema kan dus een
+  onderdeel wegvallen dat eerst (fout) meedeed; een Sim-veld of een modeltekst in de definitie lost dat op.
 - **Schakeling: de voorbeelden verwijzen naar hun definitie met het juiste profiel** (23-12). De inspector toonde
   bij *definitie* "(niet gevonden)"; het rekenen klopte al.
 
