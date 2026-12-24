@@ -12,14 +12,35 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.43.0: meer onderdelen uit de bibliotheek rekenen** (24-12, vraag Mark), nauwkeurig en live: de timer
   555, de SSI2164, vaste spanningsregelaars (78xx, 79xx, 1117, MCP1700), 2N7002, BAT54S en een losse MOSFET, diode of
   TVS. De LM311, 74HC4051 en TL074 uit de KiCad-bibliotheek worden nu ook herkend.
-- **Schakeling 1.42.0: de buizenversterker krijgt knoppen en een uitgang** (23-12, vraag Mark). Drive tussen twee
-  trioden, een toonregeling met Bas, Midden en Hoog, en Volume. De luidspreker staat op het blokschema, zodat
-  je daar meet en luistert. Met de knoppen halverwege geeft 50 mV op de ingang ruim 1 W.
 
 ### Opgelost
 - **Schakeling: een FET, transistorreeks (ULN2803) of diodebrug zonder simulatiemodel rekende stil als gewone NPN of
   losse diode.** Zo'n onderdeel wordt nu overgeslagen, met de reden erbij. In een bestaand schema kan dus een
   onderdeel wegvallen dat eerst (fout) meedeed; een Sim-veld of een modeltekst in de definitie lost dat op.
+
+## [studio/v0.71.0] — 2026-12-24
+
+Samen met render 0.6.19; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.
+
+### Toegevoegd
+- **Simulatie: in een blok van het blokschema kijken** (23-12, SIMSCH). Boven het schema staat *In beeld* met
+  het blokschema en de binnenkant van elk blok; dubbelklik op een blok opent het ook. Kiezen verandert niets
+  aan wat er rekent, en meters blijven staan als je van blad wisselt. Zo prik je een meter op de luidspreker
+  in de eindtrap.
+- **Simulatie: VU-meter en instelbare sterkte van de toon** (23-12, SIMSCH). Een meter kan als VU-meter staan:
+  de effectieve waarde van het wisselende deel over de laatste 300 ms, zonder de gelijkspanning. Bij de toon
+  staat een schuif *Sterkte*, van 10 mV tot 10 V top.
+- **Simulatie: narekenen met ngspice is te stoppen** (24-12, SIMSCH). Onder *Vergelijk met ngspice* loopt een
+  teller mee en *Stop* breekt het narekenen af; de live run blijft staan.
+- **Schakeling 1.42.0: de buizenversterker krijgt knoppen en een uitgang** (23-12, vraag Mark). Drive tussen twee
+  trioden, een toonregeling met Bas, Midden en Hoog, en Volume. De luidspreker staat op het blokschema, zodat
+  je daar meet en luistert. Met de knoppen halverwege geeft 50 mV op de ingang ruim 1 W.
+
+### Opgelost
+- **Simulatie: narekenen met ngspice loopt gelijk met de toon** (24-12, SIMSCH). Elk nagerekend stuk kreeg de
+  bron vanaf het begin; een sinus krijgt nu de fase, een puls of zaagtand de vertraging van het moment in de live run.
+- **Simulatie: B+ uit de eigen voeding heet niet langer "staat niet aan"** (23-12, SIMSCH). De regel onder
+  *Voeding* toont wat de run op het net vond ("komt uit de schakeling: 305 V").
 - **Schakeling: de voorbeelden verwijzen naar hun definitie met het juiste profiel** (23-12). De inspector toonde
   bij *definitie* "(niet gevonden)"; het rekenen klopte al.
 
