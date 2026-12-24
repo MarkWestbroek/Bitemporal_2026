@@ -200,3 +200,21 @@ test("live rekent de schuifregisters als gebeurtenis, met dezelfde pinnen als hu
     assert.deepEqual([...CHIPS[kern].lees, ...CHIPS[kern].uit, "vdd", "vss"], poorten, w);
   }
 });
+
+test("stroomgrens: een ULN2803A en een 6N138 met weinig sturing halen een zware last niet omlaag (1.47.0)", async () => {
+  const regels = [chip("ULN2803A").tekst, chip("6N138").tekst, V5, "Vp p 0 DC 12", trapje("s", [[0, 0], [1, 2.05]]), trapje("g", [[0, 0], [1, 5]]),
+    // 2,05 V aan de ingang: grens 0,7/5,4 = 130 mA. Eén last wil 200 mA (blijft hangen), de ander 50 mA (gaat door).
+    "Ra p zwaar 56", "Rb p licht 220", xRegel("1", "ULN2803A", { i1: "s", i2: "s", i3: "g", o1: "zwaar", o2: "licht", o3: "spoel", com: "p", vss: "0" }),
+    "L1 p spoel2 50m", "R1 spoel2 spoel 240",
+    // Een tweede spoel met een eigen vrijloopdiode, op een chip waarvan COM los is.
+    "L2 p sp3 50m", "R2 sp3 los 240", "Dx los p DX", ".model DX D(is=1e-14)", xRegel("3", "ULN2803A", { i1: "g", o1: "los", vss: "0" }),
+    // 0,5 mA door de led: grens 8 mA; 330 ohm naar 5 V wil er 15.
+    "I1 0 led PWL(0 0 1m 0 1.001m 0.5m)", "Rc v ox 330", xRegel("2", "6N138", { a: "led", k: "0", vo: "ox", vdd: "v", vss: "0" })];
+  for (const [m, u] of await beide(regels, ["zwaar", "licht", "spoel", "los", "ox"], 0.004)) {
+    bijna(op(u, "zwaar", 0.0009), 12, 0.01, `${m} uit`);
+    bijna(op(u, "zwaar", 0.0038), 12 - 56 * (0.7 / 5.4), 0.05, `${m} zware last op de grens`);
+    bijna(op(u, "licht", 0.0038), 0.72 + 1.7 * 0.051, 0.03, `${m} lichte last helemaal aan`);
+    for (const k of ["spoel", "los"]) bijna(op(u, k, 0.0038), 0.8, 0.05, `${m} ${k}`);
+    bijna(op(u, "ox", 0.0038), 5 - 330 * 0.008, 0.05, `${m} 6N138 op de grens`);
+  }
+});
