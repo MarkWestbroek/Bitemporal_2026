@@ -170,6 +170,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   tegelijk om (in het echt loopt de klok bij de 393 en de 40xx van trap naar trap) en begint op nul. Klok tot een paar
   kilohertz. Een reset of CLR die nergens aan hangt, leest laag: bij de 74, 273, 161 en 163 staat de chip dan stil.
 
+  Sinds 1.48.0 (24-12) ook de **A/D-converter MCP3208** (`digitaleOmzetters.js`), nauwkeurig en live: 12 bits, acht
+  kanalen of vier paren, met de seriële volgorde uit de datasheet (startbit, SGL, D2, D1, D0, nulbit, B11 … B0, daarna
+  B1 … B11 en nullen). DOUT is los tot de nulbit en als CS hoog is. De code is `floor(4096 × VIN / VREF)`, begrensd op
+  0 en 4095; de ingang telt zoals hij is op de neergaande flank van klok 6. Vier stuks kosten live 1,6 % van de echte
+  tijd. Niet zoals de echte chip: klok tot 6 kHz (ongeveer 250 metingen per seconde), een kanaal belast zijn bron niet,
+  geen ruis of lineariteitsfout, en CS mag bij het aanzetten al laag zijn.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt

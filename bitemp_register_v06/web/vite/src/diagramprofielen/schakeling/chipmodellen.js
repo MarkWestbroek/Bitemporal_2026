@@ -22,6 +22,7 @@ import { drempel, vergrendel, logisch, dFlipflop, klokFasen, uitgang } from "./d
 import { DIGITALE_CATALOGUS } from "./digitaleModellen.js";
 import { POORTEN_CATALOGUS } from "./digitalePoorten.js";
 import { TELLERS_CATALOGUS } from "./digitaleTellers.js";
+import { OMZETTERS_CATALOGUS } from "./digitaleOmzetters.js";
 
 /** Een pootjesnaam zonder streepjes erboven (`S̅Y̅N̅C̅`, `~{SYNC}`), spaties en schuine strepen. */
 export const kaleNaam = (naam) => String(naam ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[~{}\s/]/g, "").toUpperCase();
@@ -474,6 +475,8 @@ const CATALOGUS = [
   ...POORTEN_CATALOGUS,
   // Flipflops, registers en tellers (1.47.0).
   ...TELLERS_CATALOGUS,
+  // A/D-converters (1.48.0): digitaleOmzetters.js.
+  ...OMZETTERS_CATALOGUS,
   // DAC's met een seriële ingang: AD5724/34/54 (vier kanalen), DAC088/108/128S085 (acht kanalen).
   { id: "dac-ad57x4", herken: /AD57[235]4/i, soort: "bronnen", uitgang: /^VOUT_?([A-D])$/, uitleg: "DAC, vier uitgangen als bron" },
   { id: "dac-s085", herken: /DAC(08|10|12)8S085/i, soort: "bronnen", uitgang: /^VOUT_?([A-H])$/, uitleg: "DAC, acht uitgangen als bron" },

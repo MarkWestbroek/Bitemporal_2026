@@ -301,18 +301,19 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
 |---|---|
 | `lees`, `uit` | de pinnen, met de namen uit het subcircuit; hun volgorde is die van `inp` en `uit` |
 | `schmitt` | welke gelezen pinnen een schmitt-trigger hebben (0,4 en 0,6 × VDD); de andere schakelen op 0,5 × VDD |
+| `analoog` | welke gelezen pinnen een spanning zijn (1.48.0, voor een A/D-converter): `inp` krijgt daar volt ten opzichte van VSS |
 | `lengte` | hoeveel getallen de toestand `s` van één chip telt |
 | `js` | de tekst van `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }` |
 
 De kern doet de elektrische kant (spanning naar 0 of 1 en terug), de chip alleen de logica: `inp` en
-`uit` zijn nullen en enen. Een flank herkent de chip zelf, met de vorige waarde in `s`. `begin` loopt
+`uit` zijn nullen en enen (behalve een `analoog` pootje in `inp`). Een flank herkent de chip zelf, met de vorige waarde in `s`. `begin` loopt
 bij het maken van de kern (alle ingangen 0, want het werkpunt heeft al uitgangen nodig) en nog eens op
 het eerste monster, met de echte ingangen; na `neemOver` en `zetToestand` niet. `toestand()` bewaart
 per chip `s`, `inp` en `uit` achter elkaar.
 
 De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
 logica van de 74x595 en 74x165 (`SR595`, `SR165`; met een T erachter voor HCT), en (1.47.0) de flipflops en tellers
-van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`). Een uitgang die los kan
+van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`), en (1.48.0) de MCP3208 (`ADC3208`, `digitaleOmzetters.js`). Een uitgang die los kan
 (OE) past niet in deze vorm; die zit in het subcircuit eromheen (`digitaleModellen.js`). Een andere chip gaat mee als
 `leidAf(tekst, { chips: { <SUBCKT>: chip } })` en gaat vóór een ingebouwde met dezelfde naam. Zo komt
 ook een chip binnen die uit een toestandsdiagram vertaald is (`simulatie/toestandsmachine.js`), en
