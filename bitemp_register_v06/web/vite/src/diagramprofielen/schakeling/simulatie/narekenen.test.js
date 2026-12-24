@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alsStuk, rekenNa, verschil } from "./narekenen.js";
+import { alsStuk, rekenNa, verschil, verschuifBronnen } from "./narekenen.js";
 import { maakLive } from "./live.js";
 import { leidAf, maakKern } from "./toestandsmodel/index.js";
 
@@ -36,6 +36,21 @@ test("alsStuk: de analyse en de begintoestand van één stuk", () => {
   assert.match(t, /^\.tran 0\.005 0\.25 0 0\.005\n\.end\n$/m);
   assert.equal(t.match(/^\.tran/gm).length, 1);
   assert.match(t, /^\.save all$/m);
+});
+
+test("verschuifBronnen: een bron staat in een later stuk op het punt van zijn golf waar de run is", () => {
+  // Sinus van 100 Hz, een kwart periode verder: 90 graden fase.
+  assert.equal(verschuifBronnen("V1 IN 0 SIN(0 1 100)", 0.0025), "V1 IN 0 SIN(0 1 100 0 0 90)");
+  // Hele perioden verder: dezelfde plek.
+  assert.equal(verschuifBronnen("V1 IN 0 DC 0 SIN(0 2 50)", 1), "V1 IN 0 DC 0 SIN(0 2 50 0 0 0)");
+  // Zaagtand van 10 ms, 13 ms verder: 3 ms in zijn periode, als negatieve vertraging.
+  assert.equal(verschuifBronnen("Vinvoer N1 0 PULSE(-1 1 0 9.999m 1u 0 10m)", 0.013), "Vinvoer N1 0 PULSE(-1 1 -0.003 0.009999 0.000001 0 0.01)");
+  // Een vertraging die nog niet voorbij is, wordt korter.
+  assert.equal(verschuifBronnen("V2 A 0 PULSE(0 5 1 1n 1n 1m 2m)", 0.25), "V2 A 0 PULSE(0 5 0.75 1e-9 1e-9 0.001 0.002)");
+  // Het begin van de run, een eenmalige puls, een gelijkspanning en commentaar blijven zoals ze zijn.
+  for (const regel of ["V1 IN 0 SIN(0 1 100)"]) assert.equal(verschuifBronnen(regel, 0), regel);
+  for (const regel of ["V3 B 0 PULSE(0 5 1m 1n 1n 1m)", "V4 C 0 DC 9", "* SIN(0 1 100)", "R1 A B 1k"]) assert.equal(verschuifBronnen(regel, 0.5), regel);
+  assert.match(alsStuk("* t\nV1 IN 0 SIN(0 1 100)\nR1 IN 0 1k\n.end\n", { duur: 0.1, stap: 0.001, vanaf: 0.0025 }), /^V1 IN 0 SIN\(0 1 100 0 0 90\)$/m);
 });
 
 test("narekenen: een live run met een schakelaar die twee keer omgaat, punt voor punt naast de nauwkeurige motor", async () => {

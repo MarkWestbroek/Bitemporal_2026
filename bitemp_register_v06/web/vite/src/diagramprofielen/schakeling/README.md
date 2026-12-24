@@ -207,6 +207,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
     knoopspanningen van het vorige; `verschil` geeft per vector het grootste en het gemiddelde
     verschil. In het scherm: de knop *Vergelijk met ngspice* bij Live; ngspice staat dan gestippeld
     in de metergrafiek.
+    Elk stuk begint voor ngspice op t = 0; `verschuifBronnen` zet de bronnen die in de tijd lopen (de toon,
+    het lichtnet) op het punt van hun golf waar de live run is. Tijdens het narekenen loopt een teller mee
+    (het percentage verspringt per stuk) en *Stop* breekt het af (`breekSpiceAf` gooit de worker weg).
+    **Grenzen (24-12-2026):** een stuk begint met alleen de knoopspanningen (`.ic`), dus zonder de stromen
+    in spoelen en transformatoren: na een bediening wijkt ngspice bij een schakeling met een trafo eerst
+    af en kan het traag worden. En het tijdstip van een bediening is dat van het scherm; de kern past haar
+    enkele tientallen ms later toe. Het verschil vóór de eerste bediening is dus het betrouwbaarst.
   - Overbemonsteren (keuze *Fijner* bij Live): de kern rekent intern op vier keer 48 kHz en filtert
     terug; nodig voor een filter dat hoog zingt. `liveOpzet` geeft de factor door aan de kern, in de
     pagina en in de worklet (die alleen de knoop filtert waar je naar luistert).

@@ -1525,5 +1525,24 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   await expect.poll(() => page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(3);
   await page.getByTestId("simulatie-blad-Buizenversterker (blokschema)").click();
   await expect(schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]')).toHaveCount(1);
+  // Dubbelklik op een blok opent zijn binnenkant, zoals op het canvas.
+  await schema.locator("g.dc-voorkomen", { hasText: "Toonregeling" }).first().dblclick({ force: true });
+  await expect(page.getByTestId("simulatie-blad-Toonregeling (binnenkant)")).toHaveAttribute("aria-pressed", "true");
+  await expect(schema.locator('[data-prik="vb:buizenversterker:IN.1:d"]')).toHaveCount(0);
+  await page.getByTestId("simulatie-blad-Buizenversterker (blokschema)").click();
   expect(await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.getState().meters.length, SCHERM)).toBe(3);
+  // Narekenen met ngspice duurt bij deze schakeling lang en meldt pas iets als een stuk af is:
+  // er loopt een teller mee, en Stop breekt het af zonder foutmelding; de live run blijft staan.
+  const vergelijk = page.getByTestId("simulatie-schakeling-vergelijk-knop");
+  await vergelijk.click();
+  await expect(vergelijk).toContainText("ngspice rekent na");
+  await expect(page.getByTestId("simulatie-schakeling-vergelijk-bezig")).toContainText(/Bezig met stuk \d+, [1-9]\d* s/, { timeout: 15_000 });
+  await page.getByTestId("simulatie-schakeling-vergelijk-stop").click();
+  await expect(vergelijk).toHaveText("Vergelijk met ngspice");
+  await expect(vergelijk).toBeEnabled();
+  await expect(page.getByTestId("simulatie-schakeling-vergelijk-stop")).toHaveCount(0);
+  const na = await page.evaluate((pad) => { const s = window.__e2eModules[pad].useSchakelingRun.getState(); return { fout: s.fout, referentie: s.referentie, punten: s.uitkomst.tijd.length }; }, SCHERM);
+  expect(na.fout).toBe("");
+  expect(na.referentie).toBeNull();
+  expect(na.punten).toBeGreaterThan(1000);
 });
