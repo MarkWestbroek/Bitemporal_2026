@@ -148,7 +148,7 @@ rondes.
 | `filterAlleen(lijst)` | Bij overbemonsteren: welke uitgangen door het filter gaan (`null` is alle) |
 | `toestand()`, `zetToestand(s)` | De hele toestand, als gewoon object, om vanaf daar verder te rekenen |
 | `neemOver(s)` | De toestand van een kern uit een **andere afleiding** overnemen, op naam |
-| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²), `deelstappen`, `omklappen` |
+| `teller` | `stappen`, `rondes`, `nietGeconvergeerd`, `meesteRondes`, `slechtste` (restfout²), `deelstappen`, `omklappen`, `gedempt` (zie Nadreunen) |
 
 De toestand is de **eigen** vector van het model (de geschiedenis van elke condensator, de spanning
 erover, de laatste stromen en junctiespanningen), geen lijst knoopspanningen: een stand van ngspice
@@ -659,6 +659,47 @@ Gemeten (48 kHz, sturing met een flank van 10 µs), tegen ngspice:
 Zijn de takken zelf krom (een `exp` binnen een `min`), dan is de plek van de knik een schatting en
 werkt de grens als demping. Een oplossing precies op een knik wordt herkend aan twee begrensde
 rondes achter elkaar.
+
+## Nadreunen: een stroom die ineens vastligt (24-12)
+
+Bereikt de stroom door een relaisspoel de stroomgrens van zijn bron (een ULN2803A met weinig
+sturing), dan ligt die stroom vanaf dat moment vast. De trapeziumregel onthoudt per toestand de
+stroom van het vorige monster en rekent `i(n+1) = g·Δv − i(n)`. Verandert de toestand niet meer
+(`Δv = 0`), dan blijft er `i(n+1) = −i(n)` over: de spanning over de spoel springt elk monster om,
+en dat dooft nooit uit. De uitgang wisselde zo per monster tussen 0,97 en 8,51 V rond de juiste
+4,74 V. De stroom zelf klopte wel (129,6 mA). ngspice doet hetzelfde, onregelmatiger door zijn
+wisselende stap (ongeveer 2 tot 7 V).
+
+De kern herkent dit aan de stroom van een toestand: haar verandering keert twee monsters achter
+elkaar om met dezelfde grootte (`|d(n) + d(n−1)| < 0,1·|d(n)|`). Dan neemt hij dat monster voor
+het geheugen van **alle** toestanden van het trapezium het gemiddelde van de laatste twee stromen;
+dat is de stroom volgens achterwaarts Euler (`C·Δv/T`). Het trillen is daarmee na drie monsters
+weg. `teller.gedempt` telt de monsters waarop dat gebeurde.
+
+Alle toestanden samen, niet alleen de toestand die trilt: de wikkelingen van een transformator
+zijn gekoppeld en horen bij elkaar. Een eerste versie dempte per toestand, en daarmee liep de
+buizenversterker (uitgangstransformator met een onbelaste wikkeling) binnen 20 ms weg naar
+kilovolts.
+
+- **Alleen een kern met een `min` of `max`** krijgt deze code; elke andere kern rekent zoals het
+  was. Binnen deelstappen doet de demping niet mee. Uit te zetten met de optie `zonderDempen`.
+- **Een gewoon signaal raakt het niet:** de voorwaarde vraagt een stroom op de halve
+  bemonsteringsfrequentie. Een enkele omkering (de top van een driehoek) telt niet.
+- **Wat blijft:** de eerste drie monsters na het bereiken van de grens springen nog.
+
+Gemeten (ULN2803A uit de bibliotheek, 100 mH, 16 ms, 48 kHz): het aantal monsters waarop de
+uitgang om en om springt.
+
+| proef | zonder demping | met demping |
+|---|---|---|
+| 56 Ω op de grens (sturing 2,05 V) | 204 | 10 |
+| 110 Ω, vol aan (sturing 5 V) | 106 | 6 |
+| grens die meebeweegt (sturing 2,05 V + 0,3 V sinus van 200 Hz) | 383 | 12 |
+
+De buizenversterker (EL34 met `max`, dus met demping; de onbelaste wikkeling laat haar op ongeveer
+5 % van de monsters ingrijpen) verandert weinig: effectieve waarde op de luidspreker bij 10 mV en
+500 Hz 0,6091 → 0,6090 V, bij 0,1 V 2,7218 → 2,7220 V, bij 10 mV en 5 kHz 1,0786 → 1,0805 V; zonder
+signaal 17,6 mV in beide.
 
 ## Spoelen en transformatoren
 

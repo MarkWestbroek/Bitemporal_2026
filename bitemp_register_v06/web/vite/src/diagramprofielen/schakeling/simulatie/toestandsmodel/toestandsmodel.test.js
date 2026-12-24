@@ -273,6 +273,29 @@ test("begrensde bron (open collector met stroomgrens): Newton stopt op de knik e
   assert.equal(s.kern.teller.nietGeconvergeerd, 0);
 });
 
+test("nadreunen: een relais op de stroomgrens blijft niet om en om springen", () => {
+  // Bereikt de spoelstroom de grens van de bron (130 mA), dan ligt de stroom vast en bleef de uitgang bij het
+  // trapezium per monster wisselen tussen 0,97 en 8,51 V. Goed is 12 − 56·0,1296 = 4,741 V (24-12).
+  const net = "t\nVCC vcc 0 DC 12\nVC in 0 PULSE(0 2.05 1m 10u 10u 5m 10m)\nRL vcc n1 56\nL1 n1 uit 100m\nD1 uit vcc DF\n.model DF D(IS=1e-14)\n"
+    + "B_o uit 0 I = min(max(0, V(in)-1.35)/5.4, max(0, V(uit)-0.72)/1.7)\nR_l uit 0 100Meg\n";
+  const venster = (y) => Array.from(y.slice(Math.round(3.3e-3 * FS), Math.round(5.9e-3 * FS)));
+  const r = reken(net, { uitgangen: ["uit"] }, 960);
+  const v = venster(r.y);
+  assert.ok(v.every((x) => Math.abs(x - 4.741) < 5e-3), `op de grens: ${Math.min(...v)} tot ${Math.max(...v)}`);
+  assert.ok(r.kern.teller.gedempt >= 1 && r.kern.teller.gedempt <= 20, `gedempt ${r.kern.teller.gedempt}`);
+  assert.equal(r.kern.teller.nietGeconvergeerd, 0);
+  assert.ok(hoogste(r.y) > 12.5 && hoogste(r.y) < 13.2, `loslaten: ${hoogste(r.y)}`);
+  // Zonder de demping staat het trillen er nog: de proef meet dus wat hij moet meten.
+  const kaal = maakKern(leidAf(net, { fs: FS, uitgangen: ["uit"] }), { zonderDempen: true });
+  kaal.inslingeren();
+  const y = new Float64Array(960);
+  kaal.blok(960, y);
+  const w = venster(y);
+  assert.ok(Math.max(...w) - Math.min(...w) > 5, `zonder demping: ${Math.min(...w)} tot ${Math.max(...w)}`);
+  // Een kern zonder min of max krijgt de demping niet: die rekent zoals het was.
+  assert.equal(reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit"] }, 48).kern.teller.gedempt, 0);
+});
+
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
   const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
   const a = 1 / FS / (2 * 1e3 * 100e-9);
