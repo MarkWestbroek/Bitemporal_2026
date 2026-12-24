@@ -279,7 +279,9 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     };
     if (sim.library) voegModel(`lib:${sim.library}`, `.include "${sim.library}"`);
     if (model) voegModel(`def:${model}`, model.trim());
-    const waarde = e.data?.waarde || "";
+    // Een deel (U1A) zonder eigen waarde of bibliotheek heeft die van zijn behuizing (1.44.0).
+    const typeBron = e.data?.waarde || e.data?.bibliotheek ? e : elements[e.data?.behuizing] || e;
+    const waarde = typeBron.data?.waarde || "";
     const device = (sim.device || "").toUpperCase();
     const nietAan = () => overgeslagen.push({ naam, reden: "niet alle pootjes aangesloten" });
 
@@ -450,7 +452,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
 
     // ── Ingebouwd gedragsmodel voor een gangbare chip (chipmodellen.js) ──
     const chip = () => {
-      const c = chipmodelVoor(e);
+      const c = chipmodelVoor(typeBron);
       if (!c) return false;
       if (c.soort === "bronnen") {
         // Een DAC: elke uitgang een bron; de waarde komt van buiten (de grens met de software).

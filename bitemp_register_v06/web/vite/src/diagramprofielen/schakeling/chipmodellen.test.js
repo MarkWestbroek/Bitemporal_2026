@@ -361,7 +361,7 @@ test("LM311 en een viervoudige opamp waarvan de uitgang naar zijn nummer heet", 
 test("zonder model geen stille NPN of losse diode: overslaan met de reden", () => {
   const reden = (...a) => { const u = los(...a); assert.equal(u.kaart.length, 0, a[1]); return u.overgeslagen[0].reden; };
   assert.match(reden("transistor", "BSS84", { 1: "G", 2: "S", 3: "D" }), /deze FET/);
-  assert.match(reden("transistor", "ULN2803A", Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, `P${i + 1}`]))), /18 pootjes/);
+  assert.match(reden("transistor", "ULN2003A", Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, `P${i + 1}`]))), /18 pootjes/);
   assert.match(reden("diode", "DF10", { 1: "+", 2: "-", 3: "~", 4: "~" }), /4 pootjes/);
   assert.match(reden("diode", "BAV70", { 1: "A", 2: "A", 3: "K" }), /3 pootjes/);
   // Een extra pootje op hetzelfde net (koelvlak) blijft een gewone diode.
@@ -440,4 +440,13 @@ test("regelaar, MOSFET en BAT54S in beide motoren", async () => {
     bijna(voor("m"), -0.32, 0.03, `${m} BAT54S onder`);
     bijna(na("m"), 3.3 + 0.31, 0.03, `${m} BAT54S boven`);
   }
+});
+
+test("74HC14 zoals KiCad hem tekent: zes poorten en de voeding als losse delen van één behuizing (1.44.0)", () => {
+  const deel = (n, a, y) => [`U1${"ABCDEF"[n - 1]}`, "ic", "", { behuizing: "U1", eenheid: n }, { [a]: [String(a), `N${a}`], [y]: [String(y), `N${y}`] }];
+  const E = model([deel(1, 1, 2), deel(3, 5, 6), ["U1G", "ic", "", { behuizing: "U1", eenheid: 7 }, { 7: ["GND", "GND"], 14: ["VCC", "P5"] }]], ["N1", "N2", "N5", "N6", "GND", "P5"]);
+  E.U1 = { id: "U1", naam: "U1", elementType: "ic", data: { waarde: "74HC14" } };
+  const { tekst, overgeslagen } = naarSpice(E);
+  assert.deepEqual(overgeslagen, []);
+  assert.match(tekst, /^XU1A N1 N2 NC_U1A_a2 NC_U1A_y2 N5 N6 NC_U1A_a4 .* P5 0 HC14$/m);
 });

@@ -9,6 +9,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 ## [Unreleased]
 
 ### Toegevoegd
+- **Schakeling 1.44.0: digitale chips rekenen** (24-12, vraag Mark), nauwkeurig en live: schuifregisters 74HC595 en
+  74HC165, decoders 138, 238 en 154, buffers 541, 245 en 1G125, schmitt-triggers 74HC14, CD40106 en 1G17, de driver
+  ULN2803A, de optocouplers 6N138 en H11L1 en de multiplexers ADG408 en ADG409. Voor klokken tot een paar kilohertz.
 - **Schakeling 1.43.0: meer onderdelen uit de bibliotheek rekenen** (24-12, vraag Mark), nauwkeurig en live: de timer
   555, de SSI2164, vaste spanningsregelaars (78xx, 79xx, 1117, MCP1700), 2N7002, BAT54S en een losse MOSFET, diode of
   TVS. De LM311, 74HC4051 en TL074 uit de KiCad-bibliotheek worden nu ook herkend.

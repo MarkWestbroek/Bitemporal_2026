@@ -1,0 +1,202 @@
+// digitaleModellen.test.js — 74-serie, ULN2803, optocouplers en ADG408/409 (Schakeling 1.44.0).
+// Elke gedragstest rekent dezelfde netlijst in ngspice en in de live motor.
+//   node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/digitaleModellen.test.js
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { chipmodelVoor, pootjesBijPinnen } from "./chipmodellen.js";
+import { DIGITALE_CATALOGUS } from "./digitaleModellen.js";
+import { CHIPS } from "./simulatie/toestandsmodel/digitaal.js";
+
+const chip = (waarde, elementType = "ic") => chipmodelVoor({ elementType, data: { waarde } });
+const VOORBEELDEN = ["74HC14", "74HCT14", "CD40106", "74LVC1G17", "74AHC1G125", "74HCT541", "74LVC245", "74HC138", "74HC238", "74HC154", "74HC595", "74HCT595", "74HC165", "74HCT165", "ULN2803A", "6N138", "H11L1", "ADG408", "ADG409"];
+
+/** De X-regel van een chip: `aan` noemt de knoop per pin; de rest krijgt een eigen losse knoop. */
+const xRegel = (naam, waarde, aan) => {
+  const c = chip(waarde);
+  for (const p of Object.keys(aan)) assert.ok(c.pinnen.some((x) => x.pin === p), `${waarde} kent geen pin ${p}`);
+  // De poorten van het model staan in dezelfde volgorde als `pinnen`.
+  return `X${naam} ${c.pinnen.map((x) => aan[x.pin] ?? `nc_${naam}_${x.pin}`).join(" ")} ${c.naam}`.toLowerCase().replace(c.naam.toLowerCase(), c.naam);
+};
+const RUST = 0.0002;
+
+async function beide(regels, knopen, duur) {
+  const { Simulation } = await import("eecircuit-engine");
+  const { maakLive } = await import("./simulatie/live.js");
+  const net = ["proef", ...regels, `.tran 2e-6 ${duur} 0 2e-6`, ".end", ""].join("\n");
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(net);
+  const r = await sim.runSim();
+  const ng = { t: r.data.find((d) => d.name === "time").values };
+  for (const k of knopen) ng[k] = r.data.find((d) => d.name.toLowerCase() === `v(${k})`).values;
+  const kern = maakLive(net, { knopen, stap: 1 / 48000 });
+  const n = Math.round(duur * 48000), u = kern.verder(n);
+  const live = { t: Array.from({ length: n }, (_, i) => (i + 1) / 48000) };
+  for (const k of knopen) live[k] = u[`v(${k})`];
+  assert.equal(kern.teller().nietGeconvergeerd, 0, "live: elk monster een oplossing");
+  return [["ngspice", ng], ["live", live]];
+}
+const op = (u, k, t) => u[k][u.t.findIndex((x) => x >= t)];
+const bijna = (a, b, marge, wat) => assert.ok(Math.abs(a - b) <= marge, `${wat}: ${a}, verwacht ${b} ± ${marge}`);
+const bits = (u, ks, t) => ks.map((k) => (op(u, k, t) > 2.5 ? 1 : 0)).join("");
+/** Een bron die op de tijden `t` (ms) naar de waarde gaat, met flanken van 1 µs. */
+const trapje = (naam, punten) => `V${naam} ${naam} 0 PWL(${punten.flatMap(([t, v], i) => (i ? [`${t}m ${punten[i - 1][1]}`, `${t + 0.001}m ${v}`] : [`0 ${v}`])).join(" ")})`;
+const V5 = "Vv v 0 DC 5";
+
+test("de catalogus herkent de typen en families, en geen naam die er op lijkt", () => {
+  const naam = (w) => chip(w)?.naam ?? null;
+  assert.equal(naam("SN74HC595N"), "HC595");
+  assert.equal(naam("74AHCT595"), "HCT595");
+  assert.equal(naam("74HC14"), "HC14");
+  assert.equal(naam("CD40106BE"), "HC14");
+  assert.equal(naam("SN74LVC1G125DBVR"), "HC1G125");
+  assert.equal(naam("74LVC245"), "HC245");
+  assert.equal(naam("6N138"), "OPTO6N138");
+  for (const w of ["74HC1454", "74HC5950", "74LS14", "74HC141", "74HC4016", "ULN2003A", "H11L10", "ADG4080", "74LVC1G14"]) assert.equal(naam(w), null, w);
+});
+
+test("elk model: ASCII, en de pinnen in de volgorde van zijn poorten", () => {
+  for (const w of VOORBEELDEN) {
+    const c = chip(w);
+    assert.match(c.tekst, /^[\x20-\x7e\n]*$/, w);
+    const kop = new RegExp(`^\\.subckt ${c.naam} (.*)$`, "m").exec(c.tekst);
+    assert.deepEqual(kop[1].split(" "), c.pinnen.map((p) => p.pin), w);
+  }
+  // De id's zijn uniek: twee ingangen met dezelfde id zouden elkaar in de kaart verbergen.
+  assert.equal(new Set(DIGITALE_CATALOGUS.map((c) => c.id)).size, DIGITALE_CATALOGUS.length);
+});
+
+test("een losse poort: pootjes op naam, en zonder naam op nummer", () => {
+  const kies = (namen) => {
+    const pootjes = Object.entries(namen).map(([nummer, naam]) => ({ naam, data: { nummer } }));
+    return Object.fromEntries([...pootjesBijPinnen(chip("74AHC1G125").pinnen, pootjes)].map(([pin, p]) => [pin, p.data.nummer]));
+  };
+  const goed = { a: "2", y: "4", oe: "1", vdd: "5", vss: "3" };
+  assert.deepEqual(kies({ 1: "1", 2: "2", 3: "GND", 4: "4", 5: "VCC" }), goed);
+  assert.deepEqual(kies({ 1: "~{OE}", 2: "A", 3: "GND", 4: "Y", 5: "VCC" }), goed);
+});
+
+test("74HC14: een oscillator met R en C loopt op ongeveer 1/(0,8·R·C)", async () => {
+  const f0 = 1 / (0.811 * 10e3 * 100e-9); // drempels op 0,4 en 0,6 × VDD
+  for (const [m, u] of await beide([chip("74HC14").tekst, V5, "R1 y a 10k", "C1 a 0 100n", xRegel("1", "74HC14", { a1: "a", y1: "y", a2: "y", y2: "z", vdd: "v", vss: "0" })], ["y", "z"], 0.02)) {
+    const t = u.t.filter((x, i) => i && x > 0.003 && u.y[i - 1] < 2.5 && u.y[i] >= 2.5);
+    bijna((t.length - 1) / (t.at(-1) - t[0]), f0, 0.03 * f0, `${m} toon`);
+    for (const x of [0.0101, 0.0133, 0.0177]) assert.notEqual(op(u, "y", x) > 2.5, op(u, "z", x) > 2.5, `${m}: de tweede poort keert om`);
+  }
+});
+
+test("74HC595: schuiven, overnemen op RCLK, OE maakt los, SRCLR wist het schuiven maar niet de uitgang", async () => {
+  // Acht bits 1011 0010, eerste bit eindigt in QH. Klok 1 kHz vanaf 1 ms.
+  const data = [1, 0, 1, 1, 0, 0, 1, 0];
+  const Q = ["qa", "qb", "qc", "qd", "qe", "qf", "qg", "qh"];
+  const regels = [
+    chip("74HC595").tekst, V5,
+    trapje("ser", [[0, 0], ...data.map((b, i) => [0.5 + i, b * 5]), [8.5, 0]]),
+    trapje("clk", [[0, 0], ...data.flatMap((_, i) => [[1 + i, 5], [1.5 + i, 0]])]),
+    trapje("rclk", [[0, 0], [9.5, 5], [10, 0], [13, 5]]), trapje("clr", [[0, 5], [11, 0], [11.5, 5]]), trapje("oe", [[0, 0], [12, 5], [12.5, 0]]),
+    xRegel("1", "74HC595", { ser: "ser", srclk: "clk", rclk: "rclk", srclr: "clr", oe: "oe", ...Object.fromEntries(Q.map((q) => [q, q])), qhs: "door", vdd: "v", vss: "0" }),
+    // Naar 2 V getrokken: een losse uitgang is te zien.
+    ...Q.map((q) => `R${q} ${q} w 10k`), "Vw w 0 DC 2",
+  ];
+  const goed = [...data].reverse().join("");
+  for (const [m, u] of await beide(regels, [...Q, "door"], 0.0145)) {
+    assert.equal(bits(u, Q, 0.009), "00000000", `${m}: nog niet overgenomen`);
+    assert.equal(bits(u, ["door"], 0.0088), "1", `${m}: de eerste bit staat bij de doorgifte`);
+    assert.equal(bits(u, Q, 0.0099), goed, `${m}: overgenomen`);
+    assert.equal(bits(u, Q, 0.0119), goed, `${m}: SRCLR raakt de uitgang niet`);
+    for (const q of Q) bijna(op(u, q, 0.0124), 2, 0.01, `${m} ${q} los`);
+    assert.equal(bits(u, Q, 0.0129), goed, `${m}: weer aan`);
+    assert.equal(bits(u, Q, 0.014), "00000000", `${m}: gewist en overgenomen`);
+  }
+});
+
+test("twee 74HCT595 achter elkaar op 3,3 V-signalen, met SRCLK en RCLK samen: de uitgang loopt één klok achter", async () => {
+  const Q = ["qa", "qb", "qc", "qd", "qe", "qf", "qg", "qh"];
+  const aan = (ser, p, door) => ({ ser, srclk: "clk", rclk: "clk", srclr: "v", oe: "0", ...Object.fromEntries(Q.map((q) => [q, p + q])), qhs: door, vdd: "v", vss: "0" });
+  // Eén puls, tien klokken: hij staat in trap 10 van het schuiven, en in trap 9 aan de uitgang.
+  const regels = [chip("74HCT595").tekst, V5, trapje("ser", [[0, 3.3], [1.5, 0]]), "Vclk clk 0 PULSE(0 3.3 1m 1u 1u 0.5m 1m)", xRegel("1", "74HCT595", aan("ser", "a", "d1")), xRegel("2", "74HCT595", aan("d1", "b", "d2"))];
+  const alle = [...Q.map((q) => `a${q}`), ...Q.map((q) => `b${q}`)];
+  for (const [m, u] of await beide(regels, alle, 0.011)) assert.equal(bits(u, alle, 0.0107), "0000000010000000", m);
+});
+
+test("74HC165: PL laadt meteen, daarna komt D7 het eerst; CE houdt de klok tegen", async () => {
+  const D = [1, 0, 0, 1, 1, 0, 1, 0];
+  const regels = [chip("74HC165").tekst, V5, trapje("pl", [[0, 0], [0.5, 5]]), trapje("ce", [[0, 0], [4.2, 5], [6.2, 0]]), "Vclk clk 0 PULSE(0 5 1m 1u 1u 0.5m 1m)",
+    xRegel("1", "74HC165", { pl: "pl", cp: "clk", ce: "ce", ds: "v", ...Object.fromEntries(D.map((b, i) => [`d${i}`, b ? "v" : "0"])), q7: "q", q7n: "qn", vdd: "v", vss: "0" })];
+  for (const [m, u] of await beide(regels, ["q", "qn"], 0.0125)) {
+    // CE gaat om terwijl de klok hoog is: CE en klok lopen samen door een OF, dus anders telt CE als flank.
+    // Vóór klok 1: D7. Klok 1 t/m 4, dan twee klokken stil, dan verder; daarna DS (hoog).
+    const op1 = [0.8, 1.8, 2.8, 3.8, 4.6, 5.8, 6.6, 7.8, 8.8, 9.8, 10.8, 11.8].map((t) => bits(u, ["q"], t / 1e3)).join("");
+    const omgekeerd = [...D].reverse();
+    assert.equal(op1, [omgekeerd[0], omgekeerd[1], omgekeerd[2], omgekeerd[3], omgekeerd[4], omgekeerd[4], omgekeerd[4], omgekeerd[5], omgekeerd[6], omgekeerd[7], 1, 1].join(""), m);
+    assert.notEqual(bits(u, ["q"], 0.0038), bits(u, ["qn"], 0.0038), `${m} Q en Q niet`);
+  }
+});
+
+test("decoders en buffers: 238, 154, 541, 245 en 1G125", async () => {
+  const y8 = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => `y${n}`), y16 = Array.from({ length: 16 }, (_, n) => `z${n}`);
+  const regels = [
+    ...["74HC238", "74HC154", "74HCT541", "74LVC245", "74LVC1G125"].map((w) => chip(w).tekst), V5, "V3 h 0 DC 3.3", trapje("s", [[0, 0], [1, 5]]),
+    xRegel("1", "74HC238", { a0: "v", a1: "0", a2: "v", e1: "0", e2: "s", e3: "v", ...Object.fromEntries(y8.map((y) => [y, y])), vdd: "v", vss: "0" }),
+    xRegel("2", "74HC154", { a0: "v", a1: "s", a2: "0", a3: "v", e0: "0", e1: "0", ...Object.fromEntries(y16.map((z, n) => [`y${n}`, z])), vdd: "v", vss: "0" }),
+    // HCT op 5 V met een signaal van 1,8 V: hoog, want de drempel ligt op 1,4 V.
+    "V18 k 0 DC 1.8", xRegel("3", "74HCT541", { a0: "k", a1: "0", y0: "ba", y1: "bb", oe1: "0", oe2: "s", vdd: "v", vss: "0" }), "Rb ba 0 100k",
+    // De 245 op 3,3 V: eerst van B naar A, dan van A naar B.
+    "Rp pa h 10k", "Rq pb 0 10k", trapje("oe", [[0, 5], [0.5, 0]]), xRegel("4", "74LVC245", { a0: "pa", b0: "pb", dir: "s", oe: "oe", vdd: "h", vss: "0" }),
+    xRegel("5", "74LVC1G125", { a: "v", oe: "s", y: "tr", vdd: "h", vss: "0" }), "Rt tr 0 10k",
+  ];
+  for (const [m, u] of await beide(regels, [...y8, ...y16, "ba", "bb", "pa", "pb", "tr"], 0.002)) {
+    const voor = 0.0009, na = 0.0019, zestien = (n) => y16.map((_, i) => (i === n ? 0 : 1)).join("");
+    assert.equal(bits(u, y8, voor), "00000100", `${m} 238 stand 5`);
+    assert.equal(bits(u, y8, na), "00000000", `${m} 238 uit`);
+    assert.equal(bits(u, y16, voor), zestien(9), `${m} 154 stand 9`);
+    assert.equal(bits(u, y16, na), zestien(11), `${m} 154 stand 11`);
+    bijna(op(u, "ba", voor), 5, 0.01, `${m} 541 niveau`);
+    bijna(op(u, "bb", voor), 0, 0.01, `${m} 541 laag`);
+    bijna(op(u, "ba", na), 0, 0.01, `${m} 541 los`);
+    bijna(op(u, "pa", RUST), 3.3, 0.01, `${m} 245 los`);
+    bijna(op(u, "pa", voor), 0, 0.03, `${m} 245 B naar A`);
+    bijna(op(u, "pb", na), 3.3, 0.03, `${m} 245 A naar B`);
+    bijna(op(u, "tr", voor), 3.3, 0.03, `${m} 1G125 aan`);
+    bijna(op(u, "tr", na), 0, 0.01, `${m} 1G125 los`);
+  }
+});
+
+test("ULN2803A, optocouplers en ADG408/409", async () => {
+  const regels = [
+    ...["ULN2803A", "6N138", "H11L1", "ADG408", "ADG409"].map((w) => chip(w).tekst), V5, "Vp p 0 DC 12", "Vm m 0 DC -12", trapje("s", [[0, 0], [1, 5]]),
+    "Ru p uo 110", xRegel("1", "ULN2803A", { i1: "s", o1: "uo", com: "p", vss: "0" }),
+    "Ra s la 680", "Rx v ox 1k", xRegel("2", "6N138", { a: "la", k: "0", vo: "ox", vdd: "v", vss: "0" }),
+    "Rc s lb 1.2k", "Ry v oy 1k", xRegel("3", "H11L1", { a: "lb", k: "0", vo: "oy", vdd: "v", vss: "0" }),
+    // Een langzaam oplopende ledstroom: de H11L1 klapt om tussen 1,2 mA (op) en 0,9 mA (neer).
+    "I1 0 lc PWL(0 0 1m 2m 2m 0)", "Rz v oz 1k", xRegel("6", "H11L1", { a: "lc", k: "0", vo: "oz", vdd: "v", vss: "0" }),
+    "Va sa 0 DC -3", "Vb sb 0 DC 4",
+    xRegel("4", "ADG408", { a0: "s", a1: "0", a2: "v", en: "v", s5: "sa", s6: "sb", d: "md", vp: "p", vm: "m", vss: "0" }), "Rmd md 0 10k",
+    xRegel("5", "ADG409", { a0: "v", a1: "0", en: "s", s2a: "sa", s2b: "sb", da: "da", db: "db", vp: "p", vm: "m", vss: "0" }), "Rda da 0 10k", "Rdb db 0 10k",
+  ];
+  for (const [m, u] of await beide(regels, ["uo", "ox", "oy", "oz", "md", "da", "db"], 0.002)) {
+    const voor = (k) => op(u, k, 0.0009), na = (k) => op(u, k, 0.0019);
+    bijna(voor("uo"), 12, 0.01, `${m} ULN uit`);
+    bijna(na("uo"), 0.9, 0.05, `${m} ULN bij 100 mA`);
+    bijna(voor("ox"), 5, 0.01, `${m} 6N138 uit`);
+    bijna(na("ox"), 0.1, 0.05, `${m} 6N138 aan`);
+    bijna(voor("oy"), 5, 0.01, `${m} H11L1 uit`);
+    bijna(na("oy"), 0.06, 0.03, `${m} H11L1 aan`);
+    const laag = u.t.filter((_, i) => u.oz[i] < 2.5);
+    bijna(laag[0] * 1e3, 0.6, 0.04, `${m} H11L1 klapt om bij 1,2 mA`);
+    bijna(laag.at(-1) * 1e3, 1.55, 0.04, `${m} H11L1 klapt terug bij 0,9 mA`);
+    bijna(voor("md"), -3, 0.02, `${m} ADG408 kanaal 5`);
+    bijna(na("md"), 4, 0.03, `${m} ADG408 kanaal 6`);
+    bijna(voor("da"), 0, 0.01, `${m} ADG409 uit`);
+    bijna(na("da"), -3, 0.02, `${m} ADG409 A`);
+    bijna(na("db"), 4, 0.03, `${m} ADG409 B`);
+  }
+});
+
+test("live rekent de schuifregisters als gebeurtenis, met dezelfde pinnen als hun subcircuit", () => {
+  for (const [w, kern] of [["74HC595", "SR595"], ["74HCT595", "SR595T"], ["74HC165", "SR165"], ["74HCT165", "SR165T"]]) {
+    const poorten = new RegExp(`^\\.subckt ${kern} (.*)$`, "m").exec(chip(w).tekst)[1].split(" ");
+    assert.deepEqual([...CHIPS[kern].lees, ...CHIPS[kern].uit, "vdd", "vss"], poorten, w);
+  }
+});

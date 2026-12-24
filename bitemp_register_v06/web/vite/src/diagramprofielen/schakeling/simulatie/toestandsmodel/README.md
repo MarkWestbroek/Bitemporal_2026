@@ -64,7 +64,7 @@ niet in deze map:
 | Waar | Wat daar staat | Voorbeeld |
 |---|---|---|
 | De definitie of de bibliotheek van het onderdeel (M1, in het project) | De modeltekst: een `.subckt` met het gedrag | het gedragsmodel van de SSI2140 |
-| `chipmodellen.js` (profiel Schakeling) | Ingebouwde gedragsmodellen voor gangbare chips | 4051, LM311, spanningsreferentie |
+| `chipmodellen.js` (profiel Schakeling) | Ingebouwde gedragsmodellen voor gangbare chips | 4051, LM311, spanningsreferentie, 555, 74-serie |
 | `spice.js`, `naarSpice` | Zet het schema om in kaarten en voegt de modelteksten in | de ideale opamp, de led per kleur |
 | Deze map | Leest de kaarten, schrijft elk subcircuit uit en rekent | — |
 
@@ -310,7 +310,9 @@ bij het maken van de kern (alle ingangen 0, want het werkpunt heeft al uitgangen
 het eerste monster, met de echte ingangen; na `neemOver` en `zetToestand` niet. `toestand()` bewaart
 per chip `s`, `inp` en `uit` achter elkaar.
 
-De ingebouwde chips staan in `CHIPS` (nu de 4017, met de hand geschreven). Een andere chip gaat mee als
+De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
+logica van de 74x595 en 74x165 (`SR595`, `SR165`; met een T erachter voor HCT). Een uitgang die los kan
+(OE) past niet in deze vorm; die zit in het subcircuit eromheen (`digitaleModellen.js`). Een andere chip gaat mee als
 `leidAf(tekst, { chips: { <SUBCKT>: chip } })` en gaat vóór een ingebouwde met dezelfde naam. Zo komt
 ook een chip binnen die uit een toestandsdiagram vertaald is (`simulatie/toestandsmachine.js`), en
 later een softwareonderdeel (plan §6). `js` wordt code in de kern: geef alleen tekst die een vertaler
