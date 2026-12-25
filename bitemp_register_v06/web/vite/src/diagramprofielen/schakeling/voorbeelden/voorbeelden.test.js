@@ -347,7 +347,9 @@ test("live: Drive, Volume en de toonregeling doen wat erop staat, en zonder sign
     return Math.sqrt(x.reduce((s, y) => s + (y - g) ** 2, 0) / x.length);
   };
   const midden = luid(0.01, 500);
-  assert.ok(luid(0, 500) < 0.05, "brom");
+  // Met de luidspreker van 1.59.0 is de brom 0,075 V (met de weerstand van 8 Ω 0,017 V): bij 100 Hz ligt hij
+  // dicht bij de resonantie van de conus, waar de impedantie hoog is. In vermogen blijft het verwaarloosbaar.
+  assert.ok(luid(0, 500) < 0.1, "brom");
   for (const functie of ["drive", "volume"]) {
     assert.ok(luid(0.01, 500, { [functie]: 1 }) > 1.3 * midden, `${functie} open`);
     assert.ok(luid(0.01, 500, { [functie]: 0 }) < 0.1 * midden + 0.05, `${functie} dicht`);
