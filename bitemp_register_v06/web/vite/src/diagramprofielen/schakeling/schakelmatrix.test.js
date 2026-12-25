@@ -1,4 +1,4 @@
-// schakelmatrix.test.js — de MT8816 (Schakeling 1.50.0).
+// schakelmatrix.test.js — de MT8816 (Schakeling 1.50.0) en de kiezer (1.65.0).
 // Elke gedragstest rekent dezelfde netlijst in ngspice (geheugenknopen) en in de live motor (gebeurtenis).
 //   node --import ./test/register-aliases.mjs --test src/diagramprofielen/schakeling/schakelmatrix.test.js
 import test from "node:test";
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import { chipmodelVoor } from "./chipmodellen.js";
 import { CHIPS } from "./simulatie/toestandsmodel/digitaal.js";
-import { X_BIJ_ADRES, GRENDELS } from "./schakelmatrix.js";
+import { X_BIJ_ADRES, GRENDELS, dubbeleBronnen } from "./schakelmatrix.js";
 
 const chip = (waarde) => chipmodelVoor({ elementType: "ic", data: { waarde } });
 const MT = chip("MT8816");
@@ -94,4 +94,84 @@ test("twee kruispunten op een kolom mengen; logica van 3,3 V op een voeding van 
     bijna(op(u, "b", 2.5), 10000 / 11045, `${m} alleen X0`);
     bijna(op(u, "b", 4.2), samen, `${m} X0 en X1 samen`);
   }
+});
+
+// ── De kiezer (1.65.0) ──────────────────────────────────────────────────────────────────────
+const aansluiten = (M, naam, aan) => `${naam} ${M.pinnen.map((p) => aan[p.pin] ?? `nc_${naam}_${p.pin}`).join(" ")} ${M.naam}`;
+
+test("de kiezer: herkenning, richting en dezelfde pinnen als zijn chip", () => {
+  for (const w of ["MT8816 kiezer", "mt8816AE Kiezer", "MT8816 (kiezer)", "MT8816 kiezer Y>X"]) assert.equal(chip(w)?.naam, "MT8816KYX", w);
+  for (const w of ["MT8816 kiezer X>Y", "MT8816 kiezer x naar y"]) assert.equal(chip(w)?.naam, "MT8816KXY", w);
+  assert.equal(chip("MT8816AE")?.naam, "MT8816");
+  for (const [w, kies] of [["MT8816 kiezer", "KIES8816YX"], ["MT8816 kiezer X>Y", "KIES8816XY"]]) {
+    const M = chip(w), poorten = (n) => new RegExp(`^\\.subckt ${n} (.*)$`, "m").exec(M.tekst)[1].split(" ");
+    assert.match(M.tekst, /^[\x20-\x7e\n]*$/);
+    assert.deepEqual(poorten(M.naam), M.pinnen.map((p) => p.pin));
+    assert.deepEqual([...CHIPS[kies].lees, ...CHIPS[kies].uit, "vdd", "vss"], poorten(kies));
+    assert.deepEqual(M.pinnen, MT.pinnen);
+  }
+});
+
+/**
+ * Beide kanten op dezelfde proef: bron 0 (1 V) en bron 1 (2 V) achter 220 ohm; bestemming 3 en 12 op 10k.
+ * Stappen: 0 naar 3 en 12 (één bron, twee bestemmingen), dan 1 erbij op 3, dan 0 van 3 af, dan RESET.
+ */
+for (const [waarde, bron, doel] of [["MT8816 kiezer", "y", "x"], ["MT8816 kiezer X>Y", "x", "y"]]) {
+  test(`${waarde}: volgt zijn ene bron, weigert een tweede, en ngspice rekent exact`, async () => {
+    const { Simulation } = await import("eecircuit-engine");
+    const { maakLive } = await import("./simulatie/live.js");
+    const M = chip(waarde), [d1, d2] = [3, bron === "y" ? 12 : 6];
+    // [bron, bestemming, data] per puls van STROBE; de puls loopt van k + 0,2 tot k + 0,6 ms.
+    const slagen = [[0, d1, 1], [0, d2, 1], [1, d1, 1], [0, d1, 0]];
+    const adres = slagen.map(([b, d, data]) => { const [x, y] = bron === "y" ? [d, b] : [b, d]; return { a: X_BIJ_ADRES.indexOf(x), y, data }; });
+    const lijn = (naam, f) => trapje(naam, adres.map((s, k) => [k, f(s) ? 5 : 0]));
+    const netlijst = ["proef", M.tekst, "Vp p 0 DC 6", "Vm m 0 DC -6", "Vv v 0 DC 5", "Vs s 0 DC 1", "Vt t 0 DC 2",
+      ...[0, 1, 2, 3].map((b) => lijn(`ax${b}`, (s) => (s.a >> b) & 1)), ...[0, 1, 2].map((b) => lijn(`ay${b}`, (s) => (s.y >> b) & 1)), lijn("da", (s) => s.data),
+      pulsen("st", slagen.map((_, k) => [k + 0.2, k + 0.6])), pulsen("rs", [[4.2, 4.6]]),
+      "Rs s a 220", "Rt t b 220", "R1 c 0 10k", "R2 d 0 10k",
+      aansluiten(M, "X1", { [`${bron}0`]: "a", [`${bron}1`]: "b", [`${doel}${d1}`]: "c", [`${doel}${d2}`]: "d", ax0: "ax0", ax1: "ax1", ax2: "ax2", ax3: "ax3", ay0: "ay0", ay1: "ay1", ay2: "ay2", data: "da", strobe: "st", cs: "v", reset: "rs", vdd: "p", vss: "0", vee: "m" }),
+      ".tran 2e-6 5e-3 0 2e-6", ".end", ""].join("\n");
+    // Live, met de hand: de bron onbelast, 45 ohm in de chip tegen 10k.
+    const kern = maakLive(netlijst, { knopen: ["c", "d"], stap: 1 / 48000 }), deel = 10000 / 10045;
+    const stand = () => { const u = kern.verder(8); return [u["v(c)"].at(-1), u["v(d)"].at(-1)]; };
+    const verwacht = [[1, 0], [1, 1], [0, 1], [2, 1], [0, 0]];
+    const gemeten = verwacht.map((w, k) => {
+      kern.verder(k ? 40 : 32);
+      const [c, d] = stand();
+      bijna(c, w[0] * deel, `live na slag ${k + 1}, eerste bestemming`);
+      bijna(d, w[1] * deel, `live na slag ${k + 1}, tweede bestemming`);
+      const dubbel = dubbeleBronnen(kern.toestand(), netlijst);
+      assert.deepEqual(dubbel, k === 2 ? [{ naam: "X1", uitgang: `${doel}${d1}`.toUpperCase(), bronnen: [`${bron}0`, `${bron}1`].map((p) => p.toUpperCase()) }] : [], `dubbele bronnen na slag ${k + 1}`);
+      return [c, d];
+    });
+    assert.equal(gemeten.length, 5);
+    assert.equal(kern.teller().nietGeconvergeerd, 0);
+    // ngspice: het exacte model, dus met belasting van de bron, en bij twee bronnen een mengsel.
+    const sim = new Simulation();
+    await sim.start();
+    sim.setNetList(netlijst);
+    const r = await sim.runSim(), rij = (n) => r.data.find((x) => x.name.toLowerCase() === n).values, tijd = rij("time");
+    const ng = (n, ms) => rij(`v(${n})`)[tijd.findIndex((t) => t >= ms / 1e3)];
+    bijna(ng("c", 0.8), 10000 / 10265, "ngspice: een bestemming belast de bron");
+    // Twee bestemmingen van elk 45 + 10000 ohm parallel achter 220 ohm.
+    bijna(ng("c", 1.8), (5022.5 / 5242.5) * deel, "ngspice: twee bestemmingen belasten hem dubbel");
+    assert.ok(ng("c", 2.8) > 1.2 && ng("c", 2.8) < 1.7, `ngspice mengt twee bronnen: ${ng("c", 2.8)}`);
+    bijna(ng("c", 4.8), 0, "ngspice: RESET");
+  });
+}
+
+test("acht kiezers samen: start en rekent vlot, en elke chip houdt zijn eigen stand", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  const M = chip("MT8816 kiezer"), r = ["proef", M.tekst, "Vp p 0 DC 5", "Vv v 0 DC 5"];
+  for (let c = 0; c < 8; c++) {
+    r.push(`Vs${c} s${c} 0 DC ${c + 1}`, `Rs${c} s${c} a${c} 220`, `Rl${c} b${c} 0 10k`, pulsen(`st${c}`, c % 2 ? [[1, 1.5]] : []));
+    r.push(aansluiten(M, `X${c}`, { y0: `a${c}`, x0: `b${c}`, ax0: "0", ax1: "0", ax2: "0", ax3: "0", ay0: "0", ay1: "0", ay2: "0", data: "v", cs: "v", strobe: `st${c}`, reset: "0", vdd: "p", vss: "0", vee: "0" }));
+  }
+  r.push(".end", "");
+  const t0 = performance.now(), knopen = Array.from({ length: 8 }, (_, c) => `b${c}`);
+  const kern = maakLive(r.join("\n"), { knopen, stap: 1 / 48000 }), start = performance.now() - t0;
+  const u = kern.verder(120);
+  knopen.forEach((k, c) => bijna(u[`v(${k})`].at(-1), c % 2 ? ((c + 1) * 10000) / 10045 : 0, k));
+  // Gemeten: 0,1 s. Met schakelaars in de vergelijkingen duurt dit minuten; de grens vangt alleen een terugval.
+  assert.ok(start < 5000, `start duurde ${start.toFixed(0)} ms`);
 });

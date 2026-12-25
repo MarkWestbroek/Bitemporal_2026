@@ -62,6 +62,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.64.0: een jumper is te bedienen** (25-12, vraag Mark), nauwkeurig en live. Een soldeerjumper of een
   pinheader met de referentie JP staat bij *Bediening* als schakelaar en begint open; met drie pootjes zijn het twee
   bruggen, 1-2 en 2-3. Tot nu toe hing het net achter een jumper altijd los.
+- **Schakeling 1.65.0: de MT8816 als kiezer** (26-12, besluit Mark). Met `MT8816 kiezer` als waarde volgt live elke
+  uitgang de ene bron die erop geschakeld staat. Een kaart met acht chips start daarmee in minder dan een seconde.
+  Twee bronnen op één bestemming mengen niet: die uitgang wordt 0 V. Nauwkeurig rekent hij het exacte model.
 
 ### Gewijzigd
 
