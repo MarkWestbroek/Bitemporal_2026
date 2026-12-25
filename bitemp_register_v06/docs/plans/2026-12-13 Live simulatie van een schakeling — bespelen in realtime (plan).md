@@ -743,6 +743,17 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   scoop en de opname veranderen niet. Een luidspreker als onderdeel, met de impedantie waar de
   eindtrap op reageert, is iets anders en hoort in het schema (wens doorgegeven aan ONDERDEELBIEB en
   M2-ELECTRONICA).
+- **Het eerste schema en de rekenstap van ngspice** (25-12-2026, twee waarnemingen van M2-ELECTRONICA):
+  - Het scherm opent nu het diagram dat in de editor open staat; anders het eerste van de lijst, waarin
+    de binnenkant van een blok achteraan staat (`schemaKeuzes`). Het koos bij de Tube Screamer de
+    binnenkant van een blok, die los van zijn blokschema zonder voeding rekent.
+  - ngspice rekent fijner als er een toon in de netlijst staat (`bronStap` in `simulatie/transient.js`):
+    minstens vijftig stappen per periode van de snelste toon, tussen 5 en 50 µs. Gemeten door
+    M2-ELECTRONICA op de Big Muff (1 kHz, 100 mV top), effectieve waarde op de uitgang: 0,1043 V bij
+    50 µs, 0,0975 V bij 20 µs, 0,0981 V bij 5 µs; live 0,0974 V. Dat geldt voor Nauwkeurig met een
+    toon op de invoer en voor het narekenen; het narekenen rekende tot nu toe zelfs op het raster van
+    het scherm (5 ms bij drie seconden) en nu nooit grover dan 50 µs. Het kost rekentijd; hoeveel is
+    niet gemeten.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met

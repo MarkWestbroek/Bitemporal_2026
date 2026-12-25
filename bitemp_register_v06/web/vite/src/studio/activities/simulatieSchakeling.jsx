@@ -43,7 +43,7 @@ import { scoopLengte, vensterVan } from "../../diagramprofielen/schakeling/simul
 import { Stuur, DAC_STANDAARD, LFO_VORMEN } from "../../diagramprofielen/schakeling/simulatie/stuurspanning.js";
 import { maakWav, bedieningenTekst } from "../../diagramprofielen/schakeling/simulatie/opnameWav.js";
 import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/narekenen.js";
-import { simulatieNetlijst, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
+import { simulatieNetlijst, metBronStap, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { weergaveVoor, standaardMeter, meterSchaal, effectieveWaarde, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
@@ -306,7 +306,9 @@ function netlijstVan(elements, opties) {
   const n = simulatieNetlijst(elements, opties);
   const { invoer, motor } = useSchakelingRun.getState();
   const live = motor === "live";
+  // Met een toon erin rekent ngspice fijner (zie `bronStap`); de live motor rekent per monster.
   let tekst = invoer ? metInvoer(n.tekst, invoer, { live }) : n.tekst;
+  if (invoer && !live) tekst = metBronStap(tekst);
   const poorten = poortenVan(elements, n.knoopVan);
   if (live) {
     const regels = Object.values(POORTEN).filter(([sl]) => poorten[sl]).map(([sl, bron]) => `${bron} ${poorten[sl]} 0 DC 0`).join("\n");
@@ -498,7 +500,8 @@ function useSchakeling() {
   const useStore = getProfieltype(PROFIEL)?.useStore;
   const elements = useStore ? useStore((s) => s.elements) : {};
   const diagrams = useStore ? useStore((s) => s.diagrams) : {};
-  return { elements, diagrams };
+  const actief = useStore ? useStore((s) => s.actiefDiagramId) : null;
+  return { elements, diagrams, actief };
 }
 
 /** Reken de gekozen schakeling door. */
@@ -1531,19 +1534,16 @@ function VoedingUitSchakeling({ voeding }) {
 }
 
 export function Sidebar() {
-  const { elements, diagrams } = useSchakeling();
+  const { elements, diagrams, actief } = useSchakeling();
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
   const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, chips: s.chips, bedienbaar: s.bedienbaar })));
-  // De schema's: diagrammen van het profiel; die met een led eerst (daar is iets te zien).
-  const keuzes = useMemo(() => {
-    const metLed = (d) => (d.nodes || []).some((n) => elements[n.elementId]?.elementType === "led");
-    return Object.values(diagrams || {})
-      .map((d) => ({ id: d.id, naam: d.naam || d.id, led: metLed(d) }))
-      .sort((a, b) => Number(b.led) - Number(a.led) || a.naam.localeCompare(b.naam, "nl"));
-  }, [diagrams, elements]);
+  const keuzes = useMemo(() => schemaKeuzes(elements, diagrams), [diagrams, elements]);
+  // Het eerste schema: het diagram dat in de editor open staat, anders het eerste van de lijst
+  // (M2-ELECTRONICA 25-12: bij de Tube Screamer koos het scherm de binnenkant van een blok, die los
+  // van zijn blokschema niet klopt).
   useEffect(() => {
-    if ((!run.diagramId || !diagrams?.[run.diagramId]) && keuzes.length) zet({ diagramId: keuzes[0].id });
-  }, [keuzes, run.diagramId, diagrams]);
+    if ((!run.diagramId || !diagrams?.[run.diagramId]) && keuzes.length) zet({ diagramId: actief && diagrams?.[actief] ? actief : keuzes[0].id });
+  }, [keuzes, run.diagramId, diagrams, actief]);
   // Wat er te bedienen valt staat er al vóór de eerste run (de netlijst maken kost niets).
   useEffect(() => {
     const st = useSchakelingRun.getState();
@@ -1905,6 +1905,19 @@ function KastKeuze() {
       )}
     </>
   );
+}
+
+/**
+ * De schema's waaruit je kiest: die met een led eerst (daar is iets te zien), de binnenkant van een blok
+ * achteraan (die hoort bij zijn blokschema en rekent los daarvan zonder zijn voeding), verder op naam.
+ * @returns {{id: string, naam: string, led: boolean, binnen: boolean}[]}
+ */
+export function schemaKeuzes(elements, diagrams) {
+  const binnen = new Set(Object.values(elements || {}).filter((e) => e?.elementType === "subschakeling" && typeof e.data?.gedragDiagramId === "string").map((e) => e.data.gedragDiagramId));
+  const metLed = (d) => (d.nodes || []).some((n) => elements?.[n.elementId]?.elementType === "led");
+  return Object.values(diagrams || {})
+    .map((d) => ({ id: d.id, naam: d.naam || d.id, led: metLed(d), binnen: binnen.has(d.id) }))
+    .sort((a, b) => Number(a.binnen) - Number(b.binnen) || Number(b.led) - Number(a.led) || a.naam.localeCompare(b.naam, "nl"));
 }
 
 /** Een deel als procent: "4%", en onder de 1% met een cijfer achter de komma ("0,3%"). */

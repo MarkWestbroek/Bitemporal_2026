@@ -1529,6 +1529,13 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  // Het scherm opent het diagram dat in de editor open staat (het blokschema), en de binnenkant van een
+  // blok staat achteraan in de lijst: los van zijn blokschema rekent die zonder zijn voeding.
+  const schemaKeuze = page.getByTestId("simulatie-schakeling-diagram");
+  const blokschema = await page.evaluate((VOORBEELDEN) => window.__e2eModules[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "buizenversterker").diagram.id, VOORBEELDEN);
+  await expect(schemaKeuze).toHaveValue(blokschema);
+  expect(await schemaKeuze.locator("option").first().getAttribute("value")).toBe(blokschema);
+  await expect(schemaKeuze.locator("option")).toHaveCount(5);
   const klok = page.getByTestId("simulatie-schakeling-klok");
   const nu = async () => Number((await klok.textContent()).split("/")[0]);
   await page.getByTestId("simulatie-schakeling-motor").selectOption("live");

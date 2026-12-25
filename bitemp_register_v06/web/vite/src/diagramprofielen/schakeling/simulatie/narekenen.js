@@ -21,7 +21,7 @@
  *
  * Puur: de motor komt als functie binnen (in de Studio `draaiSpice`), dus dit draait ook in Node.
  */
-import { leesUitkomst, opVasteStap, plakVast } from "./transient.js";
+import { bronStap, leesUitkomst, opVasteStap, plakVast } from "./transient.js";
 import { getal } from "./toestandsmodel/netlijst.js";
 
 const kort = (/** @type {number} */ x) => String(Number(x.toPrecision(12)));
@@ -152,7 +152,9 @@ export function alsStuk(tekst, { duur, stap, begin, vanaf = 0, stromen }) {
   // Een knoop binnen een subcircuit (`XTR1.PA`) telt alleen mee bij de hele toestand, en als zijn exemplaar er nog is.
   const paren = Object.entries(begin || {}).filter(([k, v]) => k !== "0" && Number.isFinite(v) && (k.includes(".") ? heel && aanwezig.has(k.split(".")[0].toUpperCase()) : aanwezig.has(k.toUpperCase())));
   for (let i = 0; i < paren.length; i += 8) regels.push(`.ic ${paren.slice(i, i + 8).map(([k, v]) => `v(${k})=${+v.toPrecision(6)}`).join(" ")}`);
-  regels.push(`.tran ${stap} ${duur} 0 ${stap}${heel ? " uic" : ""}`, ".end", "");
+  // De rekenstap: niet grover dan het raster, en fijn genoeg voor de snelste toon (zie `bronStap`).
+  const reken = Math.min(stap, bronStap(regels.join("\n")));
+  regels.push(`.tran ${stap} ${duur} 0 ${reken < stap ? Number(reken.toPrecision(6)) : stap}${heel ? " uic" : ""}`, ".end", "");
   return regels.join("\n");
 }
 
