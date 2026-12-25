@@ -26,14 +26,18 @@ import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
 import { jackBussen } from "./jack.js";
 import { jumperBruggen } from "./jumper.js";
+import { encoderPootjes, encoderContacten } from "./draaiknop.js";
+import { isPoortuitbreider, poortRegels } from "./poortuitbreider.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
 
 /**
  * Wat de gebruiker in de simulatie kan bedienen. Een jack (1.63.0) heeft `plug`, `pen` (de naam van de tip) en
  * `knoop` (waar de tip aan hangt); bij een dubbele jack is `id` `<element-id>#TOP` en staat het element in `element`.
  * Een jumper met drie pootjes (1.64.0) is twee schakelaars: `<element-id>#12` en `#23`, ook met `element`.
+ * Een draaiknop (1.66.0) heeft `stap` (kwartstappen, zonder grens) en `perKlik`; zijn drukknop is een eigen regel
+ * `<element-id>#SW`, een schakelaar met `vasthouden` en `element`.
  * @typedef {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean, plug?: boolean, pen?: string,
- *   knoop?: string|null, element?: string}} Bedienbaar
+ *   knoop?: string|null, element?: string, stap?: number, perKlik?: number, vasthouden?: boolean}} Bedienbaar
  */
 
 /** Bekende PNP-typenummers (BC556–BC560, BC327/328, BC856–BC860, 2N3906, 2N2907). */
@@ -198,12 +202,12 @@ export function ledModel(tekst) {
  * De schakeling als SPICE-netlijst.
  * @param {Record<string, any>} elements
  * @param {{titel?: string, onderdelen?: Iterable<string>, stuur?: Record<string, number|string>,
- *   stand?: Record<string, {pos?: number, dicht?: boolean, plug?: boolean}>}} [opties]
+ *   stand?: Record<string, {pos?: number, dicht?: boolean, plug?: boolean, stap?: number}>}} [opties]
  *   `onderdelen`: alleen deze (ids; bv. die op één diagram); anders alle. `stuur`: de waarde van
  *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
  *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
  *   `stand`: hoe een bedienbaar onderdeel staat, op element-id: `pos` (0..1) van de loper van een
- *   potmeter, `dicht` van een schakelaar of jumper, `plug` van een jack met schakelcontact. Zonder stand: de loper in
+ *   potmeter, `dicht` van een schakelaar of jumper, `plug` van een jack met schakelcontact, `stap` van een draaiknop. Zonder stand: de loper in
  *   het midden, de schakelaar open, geen plug in de jack.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
@@ -387,6 +391,43 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       }
       return bruggen.length > 0;
     };
+    // ── Draaiknop (1.66.0): A en B naar C in kwartstappen, en de drukknop als eigen schakelaar ──
+    const draaiknop = () => {
+      const d = encoderPootjes(e, u.pootjes.map((p) => ({ naam: kaleNaam(p.naam || p.data?.nummer), pootje: p })), definitieVan(e, elements));
+      if (!d) return false;
+      const contact = (sleutel, van, naar, dicht) => {
+        const k = [knopen.get(van.id), knopen.get(naar.id)];
+        if (!k[0] || !k[1] || k[0] === k[1]) return false; // een los einde, of al verbonden
+        regels.push(`R${ref}_${sleutel} ${k[0]} ${k[1]} ${dicht ? "0.01" : "1G"}`);
+        return true;
+      };
+      const stap = Math.round(Number(stand[e.id]?.stap) || 0), aan = encoderContacten(stap);
+      if ([contact("A", d.a, d.c, aan.a), contact("B", d.b, d.c, aan.b)].some(Boolean)) {
+        const perKlik = Math.round(Number(params.perklik));
+        bedienbaar.push({ id: e.id, naam, soort: "encoder", stap, perKlik: perKlik > 0 ? perKlik : 4 });
+        kaart.push(`${naam}: draaiknop, A ${aan.a ? "dicht" : "open"} en B ${aan.b ? "dicht" : "open"}`);
+      }
+      const id = `${e.id}#SW`, dicht = Boolean(stand[id]?.dicht);
+      if (d.druk && contact("SW", d.druk[0], d.druk[1], dicht)) {
+        bedienbaar.push({ id, naam: `${naam} druk`, soort: "schakelaar", dicht, vasthouden: true, element: e.id });
+        kaart.push(`${naam} druk: schakelaar ${dicht ? "dicht" : "open"}`);
+      }
+      return true;
+    };
+    // ── Poortuitbreider MCP23017 (1.66.0): per pootje een vaste instelling uit Sim.Params, geen I2C ──
+    const poorten = () => {
+      const bieb = String(typeBron.data?.bibliotheek || "");
+      if (!isPoortuitbreider([waarde, bieb.slice(bieb.indexOf(":") + 1)])) return false;
+      const aan = u.pootjes.map((p) => ({ naam: kaleNaam(p.naam), knoop: knopen.get(p.id) || "" })).filter((p) => p.knoop);
+      const { regels: rs, telling, fout, mist } = poortRegels(aan, params);
+      if (mist) overgeslagen.push({ naam, reden: `poortuitbreider: pootje ${mist} niet gevonden of niet aangesloten` });
+      else {
+        for (const r of rs) regels.push(`R${ref}_${r.naam} ${r.van} ${r.naar} ${r.ohm}`);
+        if (fout) overgeslagen.push({ naam, reden: `${fout}; dat pootje rekent als ingang met pull-up` });
+        kaart.push(`${naam}: poortuitbreider zonder firmware (${Object.entries(telling).map(([s, n]) => `${n}× ${s}`).join(", ") || "geen pootje aangesloten"}; te zetten in Sim.Params)`);
+      }
+      return true;
+    };
     // ── Zekering met twee pootjes (1.50.0): 0,1 ohm. Hij smelt niet; zonder dit was de rail erachter onderbroken ──
     const zekering = () => {
       if (u.pootjes.length !== 2) return false;
@@ -563,6 +604,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (device) overgeslagen.push({ naam, reden: `Sim.Device ${device} nog niet` });
     else if (model) subckt();
     else if (chip()) { /* ingebouwd gedragsmodel */ }
+    else if (poorten()) { /* pull-ups en vaste uitgangen */ }
+    else if (draaiknop()) { /* kwartstappen en de drukknop */ }
     else if (jack()) { /* schakelcontacten: dicht zonder plug */ }
     else if (jumper()) { /* open of dicht, per brug */ }
     else if (soort === "weerstand") tweePool("R", "r");
@@ -575,6 +618,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "opamp") opamp();
     else if (soort === "schakelaar" && schakelaar()) { /* twee pootjes: open of dicht */ }
     else if (soort === "zekering" && zekering()) { /* twee pootjes: een doorverbinding */ }
+    // Een schakelaar met meer dan twee pootjes viel tot 1.66.0 stil weg.
+    else if (soort === "schakelaar") overgeslagen.push({ naam, reden: `geen simulatiemodel voor een schakelaar met ${opNummer.size} pootjes (${waarde || "zonder waarde"})` });
     else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
 
     // ── Grenswaarden (1.33.0): wat dit onderdeel hooguit verdraagt, in knopen en vectoren ──
