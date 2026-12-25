@@ -102,6 +102,8 @@ test("uitdrukking: ln, sqrt, pow, delen door een spanning en ln(1+exp(x))", () =
     ["ln(V(a,k))*sqrt(V(g,k)) + log(2+V(g,k))/V(a,k) + pow(V(a,k), 3/2) + pow(V(g,k), 2)", [[3, 2], [0.5, 7]]],
     // atan: de knie van een pentode (Koren), hier met een macht ervoor.
     ["atan(V(a,k)/24)*pow(V(g,k), 1.35) + atan(V(g,k))", [[3, 2], [250, 7], [-10, 0.5]]],
+    // abs: als max(x, −x), aan beide kanten van nul.
+    ["abs(V(a,k))*V(g,k) + abs(V(g,k) - 3)", [[3, 2], [-4, 7], [-10, 0.5]]],
   ]) {
     stuur.length = 0;
     const boom = leesUitdrukking(tekst, nr);
@@ -294,6 +296,20 @@ test("nadreunen: een relais op de stroomgrens blijft niet om en om springen", ()
   assert.ok(Math.max(...w) - Math.min(...w) > 5, `zonder demping: ${Math.min(...w)} tot ${Math.max(...w)}`);
   // Een kern zonder min of max krijgt de demping niet: die rekent zoals het was.
   assert.equal(reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit"] }, 48).kern.teller.gedempt, 0);
+});
+
+test("abs in een uitdrukking: een dubbelzijdige gelijkrichter, als stroom en als spanning", () => {
+  const bron = (n) => Math.sin(2 * Math.PI * 1000 * n / FS);
+  // V=: de uitgang is |in|; I=: 1 mA per volt door 1 kΩ geeft hetzelfde met een min-teken (de stroom gaat van uit naar aarde).
+  const v = reken("abs\nV1 in 0 SIN(0 1 1k)\nB1 uit 0 V = abs(V(in))\nR1 uit 0 1k\n", { uitgangen: ["uit"], inslingeren: 0 }, 480);
+  const i = reken("abs\nV1 in 0 SIN(0 1 1k)\nB1 uit 0 I = 1m*abs(V(in))\nR1 uit 0 1k\n", { uitgangen: ["uit"], inslingeren: 0 }, 480);
+  let fout = 0;
+  for (let n = 0; n < 480; ++n) fout = Math.max(fout, Math.abs(v.y[n] - Math.abs(bron(n))), Math.abs(i.y[n] + Math.abs(bron(n))));
+  assert.ok(fout < 1e-9, `verschil ${fout}`);
+  // In een lus (de bron hangt af van haar eigen knoop): uit = 2 − |uit| heeft als oplossing 1.
+  const lus = reken("abs\nV1 in 0 DC 2\nR1 in uit 1k\nB1 uit 0 I = 1m*abs(V(uit))\n", { uitgangen: ["uit"] }, 48);
+  assert.ok(Math.abs(lus.y[47] - 1) < 1e-6, `lus: ${lus.y[47]}`);
+  assert.equal(lus.kern.teller.nietGeconvergeerd, 0);
 });
 
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {

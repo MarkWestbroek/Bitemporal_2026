@@ -550,6 +550,19 @@ test("live: aan een potmeter draaien verandert de getallen van de kern, niet zij
   }
 });
 
+test("live: ook met een serieweerstand in de diodes houdt de stem bij het draaien één vorm (25-12)", () => {
+  // Met rs=1 kwamen er bij P1, P2 en P4 twee termen bij die de voorbereiding met alle potmeters tegelijk niet
+  // vond; elke potmeter apart naar zijn uiteinden vindt ze wel (liveOpzet, eenPotmeter).
+  for (const naam of ["P1", "P2", "P4"]) {
+    const { knopen, tekst } = metPot("stem", naam);
+    const metRs = (/** @type {number} */ pos) => tekst(pos).replace(/^(\.model\s+\S+\s+D\s*\()(?![^)]*\brs\s*=)/gim, "$1rs=1 ");
+    assert.ok(metRs(0.5).includes("D(rs=1 "), "de proef zet de serieweerstand erin");
+    const opzet = liveOpzet(metRs(0.5), { knopen, stap: 0.001 });
+    const vormen = new Set([0.5, 0, 0.01, 0.03, 0.08, 0.2, 0.33, 0.37, 0.7, 0.75, 0.9, 1].map((pos) => opzet.kern(metRs(pos)).vorm));
+    assert.equal(vormen.size, 1, `stem ${naam} met rs=1: ${vormen.size} vormen`);
+  }
+});
+
 test("live: een gebruikte kern met andere getallen rekent precies als een nieuwe", () => {
   for (const [id, naam, os] of /** @type {[string, string, number][]} */ ([["fuzz", "P1", 1], ["fuzz", "P2", 4], ["sequencer", "P1", 1], ["phaser-jfet", "P2", 1], ["stem", "P3", 1]])) {
     const { knopen, tekst } = metPot(id, naam);

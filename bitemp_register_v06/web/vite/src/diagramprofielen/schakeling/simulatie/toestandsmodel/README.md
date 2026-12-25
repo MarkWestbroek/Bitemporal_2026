@@ -43,7 +43,7 @@ try {
 | `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
 | `T … Z0= TD=` | Verliesvrije lijn met een vaste vertraging; zie Vertraging (25-12) |
-| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `atan`, `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
+| `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `atan`, `abs` (25-12, als `max(x, −x)`), `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
 | `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
 | `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
 | `S` met een `SW`-model | Schakelaar; hooguit zes, per stand een stel matrices |
@@ -540,6 +540,16 @@ de modellen staan gewoon in de vorm. `schrijfJs` is dezelfde tekst met de getall
   die er één keer was, blijft er nu in en telt met 0 mee. `liveOpzet().kern` leidt bij het starten een paar keer
   af met de potmeters op andere plekken, en vindt die termen vooraf (stem: ruim 0,1 s).
   Alleen de potmeters, niet alle weerstanden: dat gaf drie keer zoveel termen en een stem die 40 % trager was.
+- **Elke potmeter ook apart** (25-12). Na de standen met alle potmeters tegelijk leidt `liveOpzet().kern` nog
+  twee keer per potmeter af, met alleen die ene op een uiteinde van zijn baan: zo draait een gebruiker ook.
+  Aanleiding (ONDERDEELBIEB): de stem met een diode met `rs=1` kreeg bij P1 voorbij 0,08 twee termen erbij, een
+  afrondingsrest van 1,8e-30 in het werkpunt die met alle potmeters tegelijk verdraaid nooit voorkwam. Gemeten
+  op twaalf standen per potmeter: de stem met `rs=1` van 2 vormen (P1, P2, P4) naar 1; de buizenversterker van
+  8, 4, 6, 6 en 6 vormen (P1 tot P5) naar 4, 1, 2, 3 en 3. De rekentijd van de kern blijft gelijk (stem 0,24 s
+  per seconde geluid); het starten kost meer: de stem 117 → 413 ms, de versterker 84 → 139 ms, de fuzz 8 → 13 ms.
+- **Geen drempel voor resten.** Een rest als nul laten gelden onder 1e-15 van rij en kolom is geprobeerd en
+  teruggedraaid: tussen resten en echte kleine waarden zit geen gat (de versterker heeft ze van 1e-9 tot 1e-56
+  doorlopend), en een andere potmeter (stem P8) ging daardoor van 1 naar 3 vormen.
 
 Een schakelaar kan wel een andere vorm geven; dan is de eerste kern koud, zoals voorheen.
 
