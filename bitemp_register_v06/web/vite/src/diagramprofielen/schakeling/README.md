@@ -219,6 +219,23 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   bistabiel relais. Een vrijloopdiode werkt zoals het hoort: achter een ULN2803A klemt de spoel op 12,9 V. Acht
   relais met hun ULN2803A kosten live 9,5 % van de echte tijd.
 
+  Sinds 1.53.0 (25-12) **de luidspreker** (`luidspreker.js`): een onderdeel dat *Luidspreker*, *Speaker* of
+  *Loudspeaker* heet (in de waarde of de bibliotheeknaam). Het is een vervangingsschema van alleen weerstanden,
+  spoelen en condensatoren: de spreekspoel (Re, met Le en zijn verliezen Rle) en daarachter de resonantie van de
+  conus als parallelkring. De getallen zijn die van een 12-inch gitaarluidspreker in een open kast: resonantie 75 Hz
+  (daar is de impedantie Re + Res = 92 Ω bij een luidspreker van 8 Ω), het laagst rond 400 Hz (6,5 Ω), en oplopend
+  naar hoge tonen. De nominale impedantie komt uit de naam (`8 Ω`, `16R`); eigen getallen ook:
+  `Luidspreker 8 Ω fs=40 Qms=3 Qes=0.4 Re=6 Le=1m`. Niet gemodelleerd: de kast, vervorming en de grens aan de
+  uitslag. Het onderdeel maakt geen geluid; dat doet de luidsprekerkast in het simulatiescherm. Een definitie met
+  eigen `Sim.*`-velden (zoals de luidspreker van 8 Ω in het voorbeeld van de eindtrap) gaat voor.
+
+  Ook sinds 1.53.0 **de transconductantieversterker** (`ota.js`): LM13700, LM13600 en NE5517 (twee stuks met
+  buffer) en CA3080. De uitgang is een stroom: de stuurstroom maal tanh((V+ − V−) / 51,7 mV); het stuurpootje ligt
+  twee diodespanningen boven V−. De lineariserende diodes van de LM13700 zijn echte diodes van *diode bias* naar de
+  ingangen: met stroom erdoor is de ingang lineair voor grotere signalen. De buffer volgt zijn ingang 1,2 V lager.
+  Niet gemodelleerd: de grens van de uitgang bij de voeding, ingangsstroom, offset en ruis; de buffer kan ook
+  stroom opnemen. Een LM13700 met beide helften in gebruik kost live ongeveer 3 % van de echte tijd.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt

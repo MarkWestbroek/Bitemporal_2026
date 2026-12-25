@@ -26,6 +26,8 @@ import { OMZETTERS_CATALOGUS } from "./digitaleOmzetters.js";
 import { MATRIX_CATALOGUS } from "./schakelmatrix.js";
 import { VOEDING_CATALOGUS } from "./voedingsdelen.js";
 import { RELAIS_CATALOGUS, relaisModel } from "./relais.js";
+import { LUIDSPREKER_CATALOGUS } from "./luidspreker.js";
+import { OTA_CATALOGUS } from "./ota.js";
 
 /** Een pootjesnaam zonder streepjes erboven (`S̅Y̅N̅C̅`, `~{SYNC}`), spaties en schuine strepen. */
 export const kaleNaam = (naam) => String(naam ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[~{}\s/]/g, "").toUpperCase();
@@ -486,6 +488,9 @@ const CATALOGUS = [
   ...VOEDING_CATALOGUS,
   // Relais (1.51.0): relais.js.
   ...RELAIS_CATALOGUS,
+  // Luidspreker en transconductantieversterker (1.53.0): luidspreker.js, ota.js.
+  ...LUIDSPREKER_CATALOGUS,
+  ...OTA_CATALOGUS,
   // DAC's met een seriële ingang: AD5724/34/54 (vier kanalen), DAC088/108/128S085 (acht kanalen).
   { id: "dac-ad57x4", herken: /AD57[235]4/i, soort: "bronnen", uitgang: /^VOUT_?([A-D])$/, uitleg: "DAC, vier uitgangen als bron" },
   { id: "dac-s085", herken: /DAC(08|10|12)8S085/i, soort: "bronnen", uitgang: /^VOUT_?([A-H])$/, uitleg: "DAC, acht uitgangen als bron" },

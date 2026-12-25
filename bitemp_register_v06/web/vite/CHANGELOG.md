@@ -18,6 +18,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.51.0: een relais rekent** (25-12, vraag Mark), nauwkeurig en live: de spoel met zelfinductie, en één
   of twee wisselcontacten die omgaan als het anker aantrekt (boven 65 % van de nominale stroom) of afvalt (onder
   25 %). Tot nu toe deed een relais niet mee. Acht relais achter een ULN2803A kosten live 9,5 % van de echte tijd.
+- **Schakeling 1.53.0: een luidspreker en de transconductantieversterker rekenen** (25-12, vraag Mark), nauwkeurig
+  en live. Een onderdeel dat *Luidspreker* of *Speaker* heet is geen weerstand meer maar een spreekspoel met de
+  resonantie van de conus: de impedantie piekt bij 75 Hz en loopt op naar hoge tonen. De LM13700 (en LM13600,
+  NE5517) en de CA3080 geven een stroom uit die de stuurstroom maal tanh van het ingangsverschil is; de
+  lineariserende diodes en de buffer van de LM13700 doen mee. Voor phasers, filters en VCA's.
 
 ## [studio/v0.72.0] — 2026-12-24
 
