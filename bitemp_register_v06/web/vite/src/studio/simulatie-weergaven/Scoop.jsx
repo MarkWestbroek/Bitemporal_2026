@@ -8,7 +8,7 @@
  * altijd maar één scoop in beeld.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { gemiddelde, TIJD_DIV, tijdTekst, VAKKEN_T, VAKKEN_V, VOLT_DIV, voltTekst, volgendeDiv } from "../activities/simulatieScoop.js";
+import { bereikTekst, eigenBereik, gemiddelde, TIJD_DIV, tijdTekst, VAKKEN_T, VAKKEN_V, VOLT_DIV, voltTekst, volgendeDiv } from "../activities/simulatieScoop.js";
 
 const knop = { padding: "3px 10px", fontSize: 12, borderRadius: 4, border: "1px solid var(--s-border, #cbd5e1)", background: "var(--s-panel-head, #eceef2)", color: "var(--s-fg, #1f2937)", cursor: "pointer" };
 const veld = { fontSize: 12, padding: "2px 4px", border: "1px solid var(--s-border, #cbd5e1)", borderRadius: 3, background: "var(--s-bg, #fff)", color: "var(--s-fg, #1f2937)" };
@@ -36,7 +36,8 @@ export function Stappen({ naam, testid, titel, lijst, waarde, nu, tekst, zetWaar
 const kaalTekst = (/** @type {number} */ v) => String(v).replace(".", ",");
 
 /**
- * De schaal van de scoop instellen. `stand`: `{tijdDiv, voltDiv, ac}` (0 is automatisch); `zet` bewaart
+ * De schaal van de scoop instellen. `stand`: `{tijdDiv, voltDiv, ac, eigen}` (0 is automatisch; `eigen`:
+ * elk signaal zijn eigen schaal, de hoogte per vakje geldt dan niet); `zet` bewaart
  * een deel ervan. `tijden`: de keuzes voor de tijd per vakje. `nuT` en `nuV`: wat er nu per vakje in
  * beeld staat. `eenheid`: "V" bij een schakeling, leeg bij audio van −1 tot 1.
  */
@@ -50,7 +51,28 @@ export function ScoopSchaal({ stand, zet, tijden = TIJD_DIV, nuT, nuV, eenheid =
         <input type="checkbox" data-testid="simulatie-scoop-ac" checked={stand.ac} onChange={(e) => zet({ ac: e.target.checked })} />
         AC
       </label>
+      <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="Elk signaal zijn eigen schaal: zo zie je een kleine ingang naast een grote uitgang. Een signaal dat door nul gaat staat rond nul; het bereik van elk signaal staat onder de grafiek.">
+        <input type="checkbox" data-testid="simulatie-scoop-eigen" checked={!!stand.eigen} onChange={(e) => zet({ eigen: e.target.checked })} />
+        Eigen schaal
+      </label>
     </>
+  );
+}
+
+/**
+ * Het bereik van elk signaal, in zijn kleur, onder de grafiek: bij een eigen schaal per signaal zegt de
+ * as niets meer. `reeksen`: `{sleutel, kleur, naam?, min, max}`.
+ */
+export function EigenSchalen({ reeksen, eenheid = "V" }) {
+  return (
+    <p data-testid="simulatie-scoop-schalen" style={{ ...zacht, margin: 0, display: "flex", gap: 12, flexWrap: "wrap" }}>
+      {reeksen.map((r) => (
+        <span key={r.sleutel} data-schaal-van={r.sleutel} data-min={r.min} data-max={r.max}>
+          <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: r.kleur, marginRight: 4 }} />
+          {r.naam || r.sleutel}: {bereikTekst(r.min, r.max, eenheid)}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -147,7 +169,7 @@ export function Vakjes({ tijd, volt, maat: { R, O } }) {
  *   toon: {f: number, gemeten: boolean} | null,
  *   venster: {begin: number, lengte: number, perioden: number} | null,
  *   vasteBreedte: number, in monsters; 0: het venster of de laatste 20 ms
- *   stand: {voltDiv: number, ac: boolean, volgen: boolean},
+ *   stand: {voltDiv: number, ac: boolean, volgen: boolean, eigen?: boolean},
  *   eenheid?: string,
  *   leeg?: string,
  * }} p
@@ -156,6 +178,9 @@ export function GolfBeeld({ maat, reeksen: alle, lengte, fs, toon, venster, vast
   const { B, H, R, O } = maat;
   // De schaal groeit meteen mee en krimpt langzaam, zodat een uitstervende toon ook klein oogt.
   const schaal = useRef({ min: 0, max: 0 });
+  // Bij een eigen schaal per signaal: het bereik van elk signaal, dat net zo meegroeit en krimpt.
+  const eigenSchaal = useRef(/** @type {Record<string, {min: number, max: number}>} */ ({}));
+  const eigen = !!stand.eigen;
   const knipId = useId();
   const breed = venster ? venster.lengte : Math.min(vasteBreedte || 0.02 * fs, (lengte || 1) - 1);
   const begin = venster ? venster.begin : (lengte || 1) - 1 - breed;
@@ -166,8 +191,11 @@ export function GolfBeeld({ maat, reeksen: alle, lengte, fs, toon, venster, vast
     if (!y || y.length < 2 || y.length !== lengte) continue;
     const i0 = Math.max(0, Math.floor(begin)), i1 = Math.min(y.length - 1, Math.ceil(begin + breed));
     const nul = stand.ac ? gemiddelde(y, i0, i1) : 0;
-    for (let i = i0; i <= i1; i++) { const w = y[i] - nul; if (w < min) min = w; if (w > max) max = w; }
-    reeksen.push({ ...m, y, i0, i1, nul });
+    let lo = Infinity, hi = -Infinity;
+    for (let i = i0; i <= i1; i++) { const w = y[i] - nul; if (w < lo) lo = w; if (w > hi) hi = w; }
+    if (lo < min) min = lo;
+    if (hi > max) max = hi;
+    reeksen.push({ ...m, y, i0, i1, nul, min: lo, max: hi });
   }
   if (!reeksen.length) return <p data-testid="simulatie-golfvorm-leeg" style={{ ...zacht, margin: 0 }}>{leeg}</p>;
   const oud = schaal.current;
@@ -177,9 +205,18 @@ export function GolfBeeld({ maat, reeksen: alle, lengte, fs, toon, venster, vast
   }
   if (max - min < 0.01) { const midden = (min + max) / 2; min = midden - 0.005; max = midden + 0.005; }
   schaal.current = { min, max };
-  if (stand.voltDiv) { max = (stand.voltDiv * VAKKEN_V) / 2; min = -max; }
+  if (stand.voltDiv && !eigen) { max = (stand.voltDiv * VAKKEN_V) / 2; min = -max; }
+  if (eigen) {
+    for (const r of reeksen) {
+      const was = eigenSchaal.current[r.sleutel], zwaai = was ? was.max - was.min : 0;
+      const b = was ? eigenBereik(Math.min(r.min, was.min + 0.04 * zwaai), Math.max(r.max, was.max - 0.04 * zwaai)) : eigenBereik(r.min, r.max);
+      eigenSchaal.current[r.sleutel] = b;
+      r.min = b.min;
+      r.max = b.max;
+    }
+  } else eigenSchaal.current = {};
   const X = (i) => 44 + ((i - begin) / breed) * (R - 44);
-  const Y = (v) => 8 + (1 - (v - min) / (max - min)) * (O - 8);
+  const Y = (v, r) => { const a = eigen ? r.min : min, b = eigen ? r.max : max; return 8 + (1 - (v - a) / (b - a)) * (O - 8); };
   const decimalen = max - min < 1 ? 3 : max - min < 4 ? 2 : 1;
   const ms = (breed / fs) * 1000;
   const achter = eenheid ? ` ${eenheid}` : "";
@@ -188,24 +225,25 @@ export function GolfBeeld({ maat, reeksen: alle, lengte, fs, toon, venster, vast
       <svg data-testid="simulatie-golfvorm" data-begin={begin.toFixed(2)} data-perioden={venster?.perioden ?? 0} viewBox={`0 0 ${B} ${H}`} style={{ width: "100%", height: maat.hoogte, display: "block" }} role="img" aria-label="De golfvorm op de meters">
         <line x1="44" y1="8" x2="44" y2={O} stroke="var(--s-border, #cbd5e1)" />
         <line x1="44" y1={O} x2={R} y2={O} stroke="var(--s-border, #cbd5e1)" />
-        <Vakjes maat={maat} tijd={!!vasteBreedte} volt={!!stand.voltDiv} />
+        <Vakjes maat={maat} tijd={!!vasteBreedte} volt={!!stand.voltDiv && !eigen} />
         <defs><clipPath id={knipId}><rect x="44" y="7" width={R - 44} height={O - 6} /></clipPath></defs>
         {venster && !vasteBreedte && Array.from({ length: venster.perioden }, (_, k) => {
           const px = 44 + ((k + 1) / venster.perioden) * (R - 44);
           return <line key={k} x1={px} x2={px} y1="8" y2={O} stroke="var(--s-border, #cbd5e1)" strokeDasharray="2 3" />;
         })}
-        <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{max.toFixed(decimalen)}{achter}</text>
-        <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)}{achter}</text>
+        {!eigen && <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{max.toFixed(decimalen)}{achter}</text>}
+        {!eigen && <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{min.toFixed(decimalen)}{achter}</text>}
         {reeksen.map((r) => {
           // Hooguit ongeveer 1200 punten per lijn; meer ziet niemand.
           const stap = Math.max(1, Math.floor((r.i1 - r.i0) / 1200));
           let punten = "";
-          for (let i = r.i0; i <= r.i1; i += stap) punten += `${X(i).toFixed(1)},${Y(r.y[i] - r.nul).toFixed(1)} `;
+          for (let i = r.i0; i <= r.i1; i += stap) punten += `${X(i).toFixed(1)},${Y(r.y[i] - r.nul, r).toFixed(1)} `;
           return <polyline key={r.sleutel} data-golf-van={r.sleutel} points={punten} fill="none" stroke={r.kleur} strokeWidth="1.5" clipPath={`url(#${knipId})`}>{r.naam ? <title>{r.naam}</title> : null}</polyline>;
         })}
         <text x="44" y={H - 1} fontSize="8" fill="var(--s-fg-muted, #64748b)">0 ms</text>
         <text x={R} y={H - 1} fontSize="8" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{ms.toFixed(ms < 10 ? 2 : 1)} ms</text>
       </svg>
+      {eigen && <EigenSchalen reeksen={reeksen} eenheid={eenheid} />}
       <p data-testid="simulatie-golfvorm-toon" style={{ ...zacht, margin: 0 }}>
         {venster && toon ? `${toon.f.toFixed(1).replace(".", ",")} Hz${toon.gemeten ? " (gemeten)" : ""}${vasteBreedte ? "" : `, ${venster.perioden} ${venster.perioden === 1 ? "periode" : "perioden"}`}` : `${stand.volgen ? "Geen toon te volgen" : "Vrijlopend"}: de laatste ${ms < 10 ? ms.toFixed(1).replace(".", ",") : Math.round(ms)} ms.`}
       </p>

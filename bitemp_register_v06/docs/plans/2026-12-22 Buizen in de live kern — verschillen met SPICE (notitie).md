@@ -102,10 +102,14 @@ Dit geldt voor beide rekenkernen, omdat ze hetzelfde model gebruiken.
 - **Geen gloeidraad**: geen opwarmen, geen brom, geen invloed van de gloeispanning.
 - **Geen ruis en geen microfonie.**
 - **Geen grenswaarden**: het model rekent door boven de maximale dissipatie of anodespanning.
-- **Triode en pentode.** De pentode (Koren, met `atan` als knie) rekent sinds 23-12 en is met een EL34-eindtrap tegen ngspice gelegd; de parameters daarvan zijn nog niet nagezocht. Gelijkrichtbuizen zijn er nog niet.
+- **Triode en pentode.** De pentode (Koren, met `atan` als knie) rekent sinds 23-12 en is met een
+  EL34-eindtrap tegen ngspice gelegd. De getallen van de EL34 zijn op 25-12 nagezocht (§7.1).
+- **Gelijkrichtbuis.** Een GZ34 kan als formule uit de kromme van de datasheet; beide kernen
+  rekenen die gelijk (§7.2). Hij zit nog niet in de bibliotheek of in een voorbeeld.
 - **Transformatoren zijn ideaal.** Beide kernen rekenen spoelen en gekoppelde spoelen (de live
   kern sinds 22-12, met dezelfde uitkomst als SPICE op een uitgangstransformator 5 kΩ : 8 Ω).
-  Verzadiging en verliezen van de kern zitten er niet in.
+  Verzadiging en verliezen van de kern zitten er niet in. Verzadiging kan wel (§7.3), maar we
+  hebben er geen getallen voor.
 
 ## 6. Welke gegevens we zoeken
 
@@ -134,6 +138,88 @@ Vragen:
 6. Welke eigenschappen die hier ontbreken hoor je het eerst, en zouden dus het eerst in het
    model moeten?
 
-**Bronnen.** N. Koren, *Improved vacuum tube models for SPICE simulations* (Glass Audio, 1996).
+## 7. Nagekeken tegen datasheets (25-12)
+
+### 7.1 EL34
+
+De getallen in ons model (µ 11, x 1,35, kG1 650, kG2 4200, kP 60, kVB 24) zijn precies die uit de
+tabel van Koren. Hij haalde ze uit krommen van Audiomatica, niet uit een datasheet van een
+fabrikant. Het model kent dus één EL34, zonder merk.
+
+De werkpunten uit de datasheets, en wat het model daar geeft:
+
+| | U<sub>a</sub> | U<sub>g2</sub> | U<sub>g1</sub> | I<sub>a</sub> | I<sub>g2</sub> | S | R<sub>i</sub> |
+|---|---|---|---|---|---|---|---|
+| Philips 1958, JJ EL34 II | 250 V | 265 V | −13,5 V | 100 mA | 14,9 mA | 11 mA/V | 15 kΩ |
+| Model op dat punt | | | | 115 mA | 8,2 mA | 13,0 mA/V | 34 kΩ |
+| Philips 1958, met 2 kΩ voor g2 | 250 V | 245 V | −14,5 V | 70 mA | 10 mA | 9,0 mA/V | 18 kΩ |
+| Model op dat punt | | | | 80 mA | 5,2 mA | 11,2 mA/V | 49 kΩ |
+| Mullard 1964 | 250 V | 250 V | −12,2 V | 100 mA | 15 mA | 11 mA/V | 15 kΩ |
+| Model op dat punt | | | | 113 mA | 8,1 mA | 13,1 mA/V | 34 kΩ |
+
+Bij Philips is 265 V de voedingsspanning; zonder weerstand staat die op het schermrooster. De
+245 V in de tweede rij is uitgerekend: 265 V min 10 mA door 2 kΩ.
+
+- **Het model trekt ongeveer 14 % te veel anodestroom** op alle drie de punten, en is ongeveer
+  20 % te steil.
+- **De schermroosterstroom is in het model ruim de helft te laag** (8 tegen 15 mA).
+- **De inwendige weerstand is in het model twee tot drie keer te hoog**: boven de knie loopt de
+  anodestroom in het model bijna vlak, in het echt loopt hij nog op. Dat is een beperking van de
+  vorm van Koren, niet van de getallen.
+- **JJ noemt in de datasheet van de EL34 II dezelfde getallen als Philips.** Een oudere datasheet
+  van JJ geeft voor 100 mA een roosterspanning "van −10 tot −13,5 V" (EL34) en "van −13,5 tot
+  −16,5 V" (E34L). Dat is de spreiding tussen exemplaren; uit de datasheets volgt geen eigen stel
+  getallen voor een JJ.
+- **Het handboek van Philips uit 1969** noemt een steilheid van 12,5 mA/V in plaats van 11.
+
+Vragen: welke getallen passen bij een JJ, en hoe belangrijk zijn schermroosterstroom en inwendige
+weerstand voor hoe een eindtrap klinkt en doorzakt?
+
+### 7.2 GZ34
+
+Uit de datasheet van Philips (1958): gloeidraad 5 V, 1,9 A; hoogste sperspanning 1500 V; hoogste
+piekstroom per anode 750 mA; eerste condensator hooguit 60 µF. De kromme van anodestroom tegen
+anodespanning, per anode, afgelezen:
+
+| U<sub>a</sub> | 10 V | 17 V | 20 V | 30 V | 40 V | 50 V |
+|---|---|---|---|---|---|---|
+| I<sub>a</sub> (Philips) | 55 mA | 120 mA | 150 mA | 305 mA | 500 mA | 715 mA |
+| I = 1,4 mA · U<sup>1,6</sup> | 56 | 130 | 169 | 323 | 512 | 732 |
+
+Met die formule per anode rekenen ngspice en de live kern hetzelfde (verschil hooguit 0,1 V). De
+gelijkspanning komt wel lager uit dan de tabel van Philips (condensatoringang, 60 µF, 50 Hz):
+
+| Transformator | Stroom | R<sub>t</sub> per anode | Philips | Model |
+|---|---|---|---|---|
+| 2 × 300 V | 250 mA | 75 Ω | 330 V | 311 V |
+| 2 × 350 V | 250 mA | 100 Ω | 380 V | 362 V |
+| 2 × 400 V | 250 mA | 125 Ω | 430 V | 413 V |
+| 2 × 450 V | 250 mA | 150 Ω | 480 V | 464 V |
+| 2 × 500 V | 200 mA | 175 Ω | 560 V | 540 V |
+| 2 × 550 V | 160 mA | 200 Ω | 640 V | 618 V |
+
+Het verschil is steeds 16 tot 22 V. Ik weet niet waar het vandaan komt. De berekening neemt de
+transformatorspanning als de spanning onder belasting en R<sub>t</sub> als de hele weerstand vóór
+de buis; mogelijk bedoelt Philips een van beide anders.
+
+Vraag: hoe leest Philips V<sub>tr</sub> en R<sub>t</sub> in deze tabel?
+
+### 7.3 Verzadiging van de uitgangstransformator
+
+Een spoel waarvan de kern verzadigt is te schrijven als formule: de magnetische flux is de
+integraal van de spanning, en de magnetiseerstroom loopt boven een knie steil op. Met een proef
+(20 H, knie bij 1 Vs, 300 V top bij 20 tot 50 Hz) rekenen ngspice en de live kern hetzelfde. Zo'n
+tak kan naast de primaire wikkeling van de bestaande transformator.
+
+Wat ontbreekt zijn getallen: de zelfinductie van de primaire, bij welke flux (of bij welke
+spanning en frequentie) de kern verzadigt, en hoe scherp de knie is. Hysterese (de kern onthoudt
+waar hij was) zit hier niet in.
+
+Vragen: bij welk vermogen en welke laagste frequentie verzadigt een gangbare uitgangstransformator
+(bijvoorbeeld 5 kΩ : 8 Ω, 25 W), en is de knie belangrijker voor de klank dan de hysterese?
+
+**Bronnen.** Philips EL34 (datasheets 1958 en 1969) en GZ34 (1958), uit de verzameling van Frank
+Philipse; Mullard EL34 (1964); JJ Electronic EL34 II en EL34/E34L; tabel van Koren met de
+EL34 (errata bij het artikel hieronder). N. Koren, *Improved vacuum tube models for SPICE simulations* (Glass Audio, 1996).
 De techniek van de live kern staat in
 `web/vite/src/diagramprofielen/schakeling/simulatie/toestandsmodel/README.md`.

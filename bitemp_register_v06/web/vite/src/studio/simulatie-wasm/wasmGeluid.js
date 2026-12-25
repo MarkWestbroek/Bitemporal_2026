@@ -5,12 +5,13 @@
  * kabels ertussen en meerstemmigheid doet de speler van MusicBrain; dat is hier niet nodig (Mark 18-12).
  *
  * De pagina controleert het bestand (`laadModule`); de worklet krijgt de bytes en bouwt de module
- * opnieuw, op de audiodraad. Keten: module → volume → begrenzer → uitgang. Twintig keer per seconde
+ * opnieuw, op de audiodraad. Keten: module → (compressie, als die aan staat) → volume → begrenzer → uitgang. Twintig keer per seconde
  * gaan de laatste monsters van de invoer en de uitgang terug naar de pagina, met de piek: het beeld
  * van de scoop (dezelfde scoop als bij een schakeling; de pagina zegt met `zetScoop` hoeveel monsters).
  */
 import { MmbModule, MmbBron, MmbSpeler, laadModule, beschrijf } from "./mmbModule.js";
 import { Testklank } from "../../diagramprofielen/schakeling/simulatie/testklank.js";
+import { Gelijkmaker } from "../../diagramprofielen/schakeling/simulatie/gelijkmaker.js";
 
 // De processor, als tekst: een worklet-module laadt geen modules van de bundel.
 export const PROCESSOR = `
@@ -18,11 +19,13 @@ const MmbModule = ${MmbModule.toString()};
 const MmbBron = ${MmbBron.toString()};
 const Testklank = ${Testklank.toString()};
 const MmbSpeler = ${MmbSpeler.toString()};
+const Gelijkmaker = ${Gelijkmaker.toString()};
 class OmniumWasmModule extends AudioWorkletProcessor {
   constructor(opties) {
     super();
     const p = opties.processorOptions;
     this.volume = p.volume;
+    this.gelijk = new Gelijkmaker(); this.gelijk.zet(!!p.compressie);
     this.piek = 0;
     this.wacht = 0;
     try {
@@ -47,6 +50,7 @@ class OmniumWasmModule extends AudioWorkletProcessor {
       else if (b.soort === "uitgang") this.speler.uitgang = b.i;
       else if (b.soort === "vast") this.speler.zetVast(b.i, b.v);
       else if (b.soort === "volume") this.volume = b.v;
+      else if (b.soort === "compressie") this.gelijk.zet(b.aan);
       else if (b.soort === "scoop") this.speler.zetScoop(b.n);
     };
   }
@@ -58,8 +62,11 @@ class OmniumWasmModule extends AudioWorkletProcessor {
         const y = this.speler.monster();
         const a = y < 0 ? -y : y;
         if (a > this.piek) this.piek = a;
-        kanaal[k] = Math.tanh(y * this.volume);
+        kanaal[k] = y;
       }
+      // Compressie alleen voor het oor: de scoop en het niveau lezen de module zelf.
+      this.gelijk.doe(kanaal, kanaal.length, sampleRate);
+      for (let k = 0; k < kanaal.length; k++) kanaal[k] = Math.tanh(kanaal[k] * this.volume);
     } catch (fout) {
       this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) });
       this.speler = null;
@@ -89,7 +96,7 @@ registerProcessor("omnium-wasm-module", OmniumWasmModule);
  *   (0: geen beeld, alleen de piek). De monsters staan op de klok van de module (`beschrijving.rate`).
  *   `fragment`: het geluid voor de bron "fragment" (mono, top 1, met zijn klok).
  */
-export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, controls = [], scoop = 0, fragment = null, opBeeld, opFout }) {
+export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.3, compressie = false, controls = [], scoop = 0, fragment = null, opBeeld, opFout }) {
   const beschrijving = beschrijf(laadModule(bytes)); // gooit een leesbare fout als het bestand niet deugt
   const Ctx = globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
   if (!Ctx) throw new Error("Deze browser heeft geen geluid (AudioContext).");
@@ -103,7 +110,7 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
   const knoop = new AudioWorkletNode(ctx, "omnium-wasm-module", {
     numberOfInputs: 0,
     outputChannelCount: [2],
-    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, controls, scoop, fragment },
+    processorOptions: { bytes: bytes.slice(0), bron, ingang, uitgang, volume, compressie, controls, scoop, fragment },
   });
   const klaar = new Promise((goed, fout) => {
     knoop.port.onmessage = (e) => {
@@ -134,6 +141,8 @@ export async function maakWasmGeluid(bytes, { bron, ingang, uitgang, volume = 0.
     kiesUitgang: (/** @type {number} */ i) => stuur({ soort: "uitgang", i }),
     zetVast: (/** @type {number} */ i, /** @type {number|null} */ v) => stuur({ soort: "vast", i, v }),
     zetVolume: (/** @type {number} */ v) => stuur({ soort: "volume", v }),
+    /** Compressie bij het beluisteren aan of uit: het geluid komt op een vast niveau uit de luidspreker. */
+    zetCompressie: (/** @type {boolean} */ aan) => stuur({ soort: "compressie", aan: !!aan }),
     /** Hoeveel monsters een beeld van de scoop heeft (0: uit). */
     zetScoop: (/** @type {number} */ n) => stuur({ soort: "scoop", n }),
     /** Onderbrekingen in het geluid sinds het begin, als de browser ze telt. */

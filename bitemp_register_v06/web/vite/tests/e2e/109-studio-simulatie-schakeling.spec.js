@@ -475,6 +475,14 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect(page.getByTestId("simulatie-invoer-vorm")).toHaveValue("zaagtand");
   await page.getByTestId("simulatie-luister-knoop").selectOption({ index: 1 });
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  // Een meter aan de rand van de tekening wordt niet afgesneden.
+  expect(await schema.locator("svg").first().evaluate((el) => getComputedStyle(el).overflow)).toBe("visible");
+  // Compressie: hetzelfde signaal komt veel harder uit de luidspreker; uit is het weer als eerst.
+  const zonder = await niveau();
+  await page.getByTestId("simulatie-compressie").check();
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(zonder * 2);
+  await page.getByTestId("simulatie-compressie").uncheck();
+  await expect.poll(niveau, { timeout: 15_000 }).toBeLessThan(zonder * 1.5);
   // Opnemen: een seconde, dan stoppen en bewaren als wav (met de bedieningen in het bestand).
   const neemOp = page.getByTestId("simulatie-neem-op");
   await neemOp.click();
@@ -1404,6 +1412,23 @@ test("scoop: tijd en volt per vakje, met AC, stilstaand of vrijlopend", async ({
   expect(Math.max(...(await y("N4")))).toBeLessThan(50);
   await page.getByTestId("simulatie-scoop-ac").check();
   await expect.poll(async () => Math.max(...(await y("N4")))).toBeGreaterThan(50);
+
+  // Eigen schaal: elk signaal vult het scherm met zijn eigen zwaai, ook de collector rond 4 V zonder AC;
+  // het bereik van elk signaal staat eronder en de volt per vakje geldt niet meer.
+  await page.getByTestId("simulatie-scoop-ac").uncheck();
+  await page.getByTestId("simulatie-scoop-eigen").check();
+  const zwaai = async (knoop) => { const p = await y(knoop); return Math.max(...p) - Math.min(...p); };
+  await expect.poll(() => zwaai("N10")).toBeGreaterThan(70);
+  await expect.poll(() => zwaai("N4")).toBeGreaterThan(70);
+  const schalen = page.getByTestId("simulatie-scoop-schalen");
+  await expect(schalen.locator("[data-schaal-van]")).toHaveCount(2);
+  await expect(schalen.locator('[data-schaal-van="N10"]')).toContainText("±1");
+  await expect(schalen.locator('[data-schaal-van="N4"]')).toContainText("…");
+  await expect(golf).not.toContainText("2.0 V");
+  await page.getByTestId("simulatie-scoop-eigen").uncheck();
+  await expect(schalen).toHaveCount(0);
+  await expect(golf).toContainText("2.0 V");
+  await page.getByTestId("simulatie-scoop-ac").check();
 
   // Groter: sleep de greep omhoog. De golf krijgt de ruimte, en de hoogte blijft bewaard; dubbelklik zet hem terug.
   const greep = page.getByTestId("simulatie-grafiek-greep");
