@@ -46,6 +46,7 @@ import { rekenNa, verschil } from "../../diagramprofielen/schakeling/simulatie/n
 import { simulatieNetlijst, metBronStap, leesUitkomst, opVasteStap, sterkteVan, indexOpTijd, spanningVan, toestandOp, plakVast } from "../../diagramprofielen/schakeling/simulatie/transient.js";
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
+import { gevoedeKnopen, jacksDoorBron, standMetBron, plugErin, penVan } from "./simulatieJack.js";
 import { weergaveVoor, standaardMeter, meterSchaal, effectieveWaarde, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
 import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
@@ -303,9 +304,16 @@ export function poortenVan(elements, knoopVan) {
 
 /** De netlijst van de simulatie, met de toon erin als er een invoer gekozen is (en bij live de bronnen op GATE en CV). */
 function netlijstVan(elements, opties) {
-  const n = simulatieNetlijst(elements, opties);
+  let n = simulatieNetlijst(elements, opties);
   const { invoer, motor } = useSchakelingRun.getState();
   const live = motor === "live";
+  // Een jack met een bron op zijn tip heeft een plug erin (simulatieJack.js): de vertaler krijgt die
+  // afgeleide stand, de lijst houdt wat de gebruiker koos.
+  const doorBron = jacksDoorBron(n.bedienbaar, gevoedeKnopen({ invoer, live, poorten: poortenVan(elements, n.knoopVan) }));
+  if (doorBron.length) {
+    n = simulatieNetlijst(elements, { ...opties, stand: standMetBron(opties.stand, doorBron) });
+    n = { ...n, bedienbaar: n.bedienbaar.map((b) => (doorBron.includes(b.id) ? { ...b, plug: !!opties.stand?.[b.id]?.plug } : b)) };
+  }
   // Met een toon erin rekent ngspice fijner (zie `bronStap`); de live motor rekent per monster.
   let tekst = invoer ? metInvoer(n.tekst, invoer, { live }) : n.tekst;
   if (invoer && !live) tekst = metBronStap(tekst);
@@ -802,13 +810,13 @@ function bedienLive(wijzigingen) {
 }
 
 /**
- * Zet een potmeter of schakelaar in een andere stand (kort uitgesteld, zodat het slepen van een
+ * Zet een potmeter, schakelaar of jack (plug erin of eruit) in een andere stand (kort uitgesteld, zodat het slepen van een
  * schuif niet bij elke beweging een run start). Is er al een uitkomst, dan rekent hij verder
  * vanaf het tijdstip waarop je bediende, met de toestand van dat moment: wat ervoor lag blijft
  * staan, het vervolg verandert (bedienen terwijl de tijd loopt, overdracht §6 punt 3). Zonder
  * uitkomst (de eerste run loopt nog) rekent hij de hele duur opnieuw.
  * @param {string} id
- * @param {{pos?: number, dicht?: boolean}} stand
+ * @param {{pos?: number, dicht?: boolean, plug?: boolean}} stand
  */
 export function bedien(id, stand) {
   bedienMeer([[id, stand]]);
@@ -817,7 +825,7 @@ export function bedien(id, stand) {
 /**
  * Een paar onderdelen in één keer anders zetten, zoals een patch doet: één nieuwe netlijst, dus één
  * overgang, en niet één per knop.
- * @param {[string, {pos?: number, dicht?: boolean}][]} lijst
+ * @param {[string, {pos?: number, dicht?: boolean, plug?: boolean}][]} lijst
  */
 export function bedienMeer(lijst) {
   if (!lijst.length) return;
@@ -1064,7 +1072,16 @@ function useAfspelen() {
 }
 
 /** Een bedienbaar onderdeel zoals een lezer het kent: wat het doet, met zijn nummer ("attack (P1)"). */
-const bedienNaam = (elements, b) => (elements[b.id]?.data?.functie ? `${elements[b.id].data.functie} (${b.naam})` : b.naam);
+const bedienNaam = (elements, b) => (elements[b.element ?? b.id]?.data?.functie ? `${elements[b.element ?? b.id].data.functie} (${b.naam})` : b.naam);
+
+/** De jacks waar de plug in zit door een bron op hun tip (een toon, of bij live een poort). */
+function useDoorBron(elements) {
+  const s = useSchakelingRun(useShallow((x) => ({ bedienbaar: x.bedienbaar, invoer: x.invoer, motor: x.motor, knoopVan: x.knoopVan })));
+  return useMemo(
+    () => jacksDoorBron(s.bedienbaar, gevoedeKnopen({ invoer: s.invoer, live: s.motor === "live", poorten: poortenVan(elements, s.knoopVan) })),
+    [s.bedienbaar, s.invoer, s.motor, s.knoopVan, elements]
+  );
+}
 
 /** Een spanning of stroom als tekst: 1,2 V, 35 mV, 4 µA. */
 function metEenheid(x, eenheid) {
@@ -1535,6 +1552,7 @@ function VoedingUitSchakeling({ voeding }) {
 
 export function Sidebar() {
   const { elements, diagrams, actief } = useSchakeling();
+  const doorBron = useDoorBron(elements);
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
   const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, chips: s.chips, bedienbaar: s.bedienbaar })));
   const keuzes = useMemo(() => schemaKeuzes(elements, diagrams), [diagrams, elements]);
@@ -1590,7 +1608,12 @@ export function Sidebar() {
         <div data-testid="simulatie-schakeling-bediening">
           <p style={kop}>Bediening</p>
           {run.bedienbaar.map((b) =>
-            b.soort === "schakelaar" ? (
+            b.soort === "jack" ? (
+              <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: doorBron.includes(b.id) ? "default" : "pointer" }} title={doorBron.includes(b.id) ? "Er staat een bron op de tip van deze jack: dan zit er een kabel in." : "Zonder plug verbindt het schakelcontact de tip door."}>
+                <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={plugErin(b, doorBron)} disabled={doorBron.includes(b.id)} onChange={(e) => bedien(b.id, { plug: e.target.checked })} />
+                {bedienNaam(elements, b)}: {plugErin(b, doorBron) ? (doorBron.includes(b.id) ? "plug erin (door de bron)" : "plug erin") : "geen plug"}
+              </label>
+            ) : b.soort === "schakelaar" ? (
               <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }}>
                 <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={!!b.dicht} onChange={(e) => bedien(b.id, { dicht: e.target.checked })} />
                 {bedienNaam(elements, b)}: {b.dicht ? "dicht" : "open"}
@@ -1603,7 +1626,7 @@ export function Sidebar() {
               </label>
             )
           )}
-          <p style={{ ...zacht, margin: 0 }}>Bedien ook in het schema: klik op een schakelaar, draai aan een knop. Na een run rekent hij verder vanaf het moment waarop je bedient; met Simuleer begin je opnieuw bij 0.</p>
+          <p style={{ ...zacht, margin: 0 }}>Bedien ook in het schema: klik op een schakelaar of een jack, draai aan een knop. Na een run rekent hij verder vanaf het moment waarop je bedient; met Simuleer begin je opnieuw bij 0.</p>
         </div>
       )}
       {run.status !== "leeg" && (
@@ -1766,6 +1789,16 @@ function SchemaMetLicht({ diagramId }) {
     // Waar elke weergave staat: midden op het onderdeel, of naast het punt waarop een meter prikt.
     const lijst = [];
     for (const b of bedienbaar) {
+      if (b.soort === "jack") {
+        // Het plugje staat bij de pen van de tip; een dubbele jack heeft er zo twee naast elkaar.
+        const pen = penVan(elements, b);
+        const gj = (pen && groepVan(wortel, pen)) || groepVan(wortel, b.element ?? b.id);
+        if (!gj) continue;
+        const oj = omvangVan(gj);
+        const [xj, yj] = naarWortel(wortel, gj, oj.x + oj.width / 2, oj.y + oj.height / 2);
+        lijst.push({ sleutel: b.id, wat: "jack", id: b.id, x: xj, y: yj });
+        continue;
+      }
       const g = groepVan(wortel, b.id);
       const weergave = elements[b.id] ? weergaveVoor({ ...elements[b.id], id: b.id }, opstelling) : null;
       if (!g || !weergave) continue;
@@ -1820,6 +1853,7 @@ function SchemaMetLicht({ diagramId }) {
  */
 function SchemaWeergaven({ plekken }) {
   const { elements } = useSchakeling();
+  const doorBron = useDoorBron(elements);
   const bedienbaar = useSchakelingRun((s) => s.bedienbaar);
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
@@ -1838,6 +1872,18 @@ function SchemaWeergaven({ plekken }) {
   }, [plekken, uitkomst]);
   const K = WEERGAVE_SCHAAL;
   return plekken.map((p) => {
+    if (p.wat === "jack") {
+      const b = bedienbaar.find((x) => x.id === p.id);
+      if (!b) return null;
+      const vast = doorBron.includes(b.id), erin = plugErin(b, doorBron);
+      return (
+        <g key={p.sleutel} data-bedien={p.id} data-plug={erin ? "ja" : "nee"} transform={`translate(${p.x} ${p.y}) scale(${K})`} style={{ cursor: vast ? "default" : "pointer" }} onClick={(e) => { e.stopPropagation(); if (!vast) bedien(b.id, { plug: !erin }); }}>
+          <title>{`${bedienNaam(elements, b)}: ${erin ? (vast ? "plug erin (door de bron op de tip)" : "plug erin (klik om hem eruit te halen)") : "geen plug (klik om er een in te steken)"}`}</title>
+          <circle r="2.6" fill="var(--s-bg, #fff)" stroke="var(--s-fg, #1f2937)" strokeWidth="0.5" />
+          {erin ? <circle r="1.5" fill={vast ? "#f97316" : "#22d3ee"} stroke="var(--s-fg, #1f2937)" strokeWidth="0.3" /> : <circle r="0.9" fill="var(--s-fg, #1f2937)" opacity="0.35" />}
+        </g>
+      );
+    }
     if (p.wat === "bedien") {
       const b = bedienbaar.find((x) => x.id === p.id);
       if (!b) return null;
@@ -2416,8 +2462,8 @@ export function Main() {
   );
 }
 
-/** Een stand in woorden: "dicht", "open" of "op 70%". */
-const stimulusTekst = (stand) => (stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
+/** Een stand in woorden: "dicht", "open", "plug erin" of "op 70%". */
+const stimulusTekst = (stand) => (stand.plug != null ? (stand.plug ? "plug erin" : "plug eruit") : stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
 
 /** Per bedienbaar onderdeel met meer dan één mogelijke weergave: welke het op het schema krijgt. */
 function WeergaveKeuze() {
