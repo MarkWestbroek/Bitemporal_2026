@@ -33,7 +33,7 @@ bibliotheken, uitvoer een C++-kern):
 
 1. **Alleen ngspice.** Eén waarheid, geen eigen rekenmotor; één stem haalt realtime net, bespelen
    en meerdere stemmen niet.
-2. **Een toestandsmodel uit dezelfde netlijst, voor onze soorten onderdelen** (voorgesteld).
+2. **Een toestandsmodel uit dezelfde netlijst, voor onze soorten onderdelen** (gekozen).
 3. **Een algemene realtime-motor** (elke netlijst, zoals Circuit Studio of LiveSPICE). Afgewezen in
    ADR-0018: de maanden zitten in "elke netlijst", en die eis hebben wij niet.
 4. **Per module een handgeschreven emulatie**, zoals `mmb-dsp`. Het goedkoopst in rekentijd, maar
@@ -41,7 +41,7 @@ bibliotheken, uitvoer een C++-kern):
 
 ## Besluit
 
-Voorgesteld, nog niet besloten:
+Optie 2, aanvaard door Mark op 17-12-2026:
 
 - **Dezelfde netlijst, een tweede uitvoering.** Het toestandsmodel wordt afgeleid uit de
   SPICE-netlijst van ADR-0018: knooppuntanalyse, trapeziumregel op een vaste stap, de matrix één
@@ -59,7 +59,9 @@ Voorgesteld, nog niet besloten:
   - *diode en transistor* (13-12): exponentiële bronnen (Shockley; Ebers-Moll), opgelost in de
     junctiespanningen met de stapbegrenzing van SPICE. Zonder Early-effect en capaciteiten.
 
-  Nog te maken: omzetter, drempel.
+  Dit is de woordenschat zoals het besluit haar op 13-12 beschreef. Ze is sindsdien gegroeid
+  (gedragsbronnen met `min`/`max` en drempels, digitale chips, spoelen en transformatoren, buizen);
+  de actuele lijst staat in de README van het toestandsmodel (§Woordenschat), niet hier.
 - **Uitvoer in de vorm van `mmb-dsp`** (`Init`, `Prepare`, `Tick`; C++ of WASM), zodat de digitale
   tweeling van een hardwaremodule uit het schema kan komen.
 
@@ -98,8 +100,24 @@ Voorgesteld, nog niet besloten:
   basdrum en de multivibrator: 1 µV tot 0,07 mV verschil). Een schakeling in een labiel evenwicht
   (de multivibrator) komt daarna niet op hetzelfde moment in beweging als in ngspice.
 
+## Sinds het besluit (stand 25-12-2026)
+
+Het besluit zelf is niet veranderd. Wat erbij kwam, staat met metingen in de README van het
+toestandsmodel (`web/vite/src/diagramprofielen/schakeling/simulatie/toestandsmodel/README.md`):
+
+- deelstappen en het omklapmoment van een comparator (14-12);
+- digitale chips als gebeurtenissen naast de kern (14-12 en later);
+- spoelen en gekoppelde spoelen, en het Koren-model van triode en pentode (triode 22-12, pentode 23-12);
+- de knikgrens voor een begrensde bron en de demping van nadreunen (24-12);
+- de multivibrator: per flank krijgen nu één of twee monsters geen oplossing (gemeten 25-12: 19 van
+  144.000 monsters in 3 s), niet meer 1,3 ms zoals hierboven staat. De flank valt nog op een heel
+  monster.
+
+De gevolgen hierboven zijn die van 13-12; waar de README iets anders meet, geldt de README.
+
 ## Bronnen
 
+- README van het toestandsmodel (zie hierboven): de actuele woordenschat, grenzen en metingen
 - `docs/plans/2026-12-12 Circuit Studio of SPICE — voors en tegens (notitie).md` (§4–5)
 - ADR-0018 (de netlijst als contract, ngspice als referentie)
 - Scripts buiten de repo: `Omnium-musicbrain/simulatie/toestandsmodel/` (`afleiden.py`,
