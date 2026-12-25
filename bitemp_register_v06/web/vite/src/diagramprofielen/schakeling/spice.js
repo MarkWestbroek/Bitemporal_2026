@@ -21,6 +21,7 @@
  * Analyses (`.tran`, `.ac`) voegt de gebruiker of de simulatieketen toe.
  */
 import { definitieVan } from "./bibliotheek/definitie.js";
+import { diodeModel } from "./diodes.js";
 import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
@@ -362,13 +363,17 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       // (0,7 V) geeft te veel stroom en een te lage spanning over de led.
       const led = soort === "led" || /\bLED/i.test(`${e.data?.bibliotheek || ""}`);
       const kleur = led && !sim.name && !sim.library ? ledModel(`${waarde} ${e.data?.bibliotheek || ""}`) : null;
-      const m = sim.name || (sim.library ? "" : kleur ? kleur.naam : "DSTANDAARD");
+      // Een diode op haar typenaam (1.55.0): zener, Schottky, germanium, signaaldiode of gelijkrichter (diodes.js).
+      const bieb = String(typeBron.data?.bibliotheek || "");
+      const type = !kleur && !sim.name && !sim.library ? diodeModel([waarde, bieb.slice(bieb.indexOf(":") + 1)]) : null;
+      const m = sim.name || (sim.library ? "" : kleur ? kleur.naam : type ? type.naam : "DSTANDAARD");
       if (!m) return overgeslagen.push({ naam, reden: "bibliotheek zonder modelnaam (Sim.Name)" });
       if (kleur) voegModel(kleur.naam, kleur.model);
+      else if (type) voegModel(type.naam, type.model);
       else if (m === "DSTANDAARD") voegModel("DSTANDAARD", ".model DSTANDAARD D");
       regels.push(`D${ref} ${k[0]} ${k[1]} ${m}`);
       apparaten.push({ id: e.id, naam, soort, spice: `D${ref}` });
-      kaart.push(`${naam}: ${kleur ? `led ${kleur.kleur}, ${kleur.vf} V bij 10 mA (standaardmodel)` : `diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`}`);
+      kaart.push(`${naam}: ${kleur ? `led ${kleur.kleur}, ${kleur.vf} V bij 10 mA (standaardmodel)` : type ? `${type.uitleg} (model op typenaam)` : `diode ${m === "DSTANDAARD" ? "(standaardmodel)" : m}`}`);
     };
     // ── Transistor ──
     const transistor = (pnp) => {

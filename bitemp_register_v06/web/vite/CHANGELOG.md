@@ -27,6 +27,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   2N5457 t/m 2N5459, 2N5484 t/m 2N5486, 2N5951 t/m 2N5953, MPF102, 2N3819, BF245A/B/C, 2SK30 en de P-kanalen J175,
   J176 en 2N5460 t/m 2N5462. De getallen zijn het midden van de datasheet; een eigen exemplaar krijgt ze in de naam
   (`2N5952 Vp=-2.1 Idss=5m`). Tot nu toe had een JFET eigen Sim-velden nodig.
+- **Schakeling 1.55.0: een diode rekent op haar typenaam** (25-12, vraag Mark). Een zener slaat door op haar
+  spanning (1N47xx, 1N52xx, BZX55C5V1, "Zener 9V1"); een germaniumdiode (1N34A, OA90) en een Schottky (BAT41,
+  1N5817) hebben hun lagere spanningsval; de 1N4148 en de 1N4001 hun gangbare model. Tot nu toe rekende elke diode
+  zonder eigen model als dezelfde ideale siliciumdiode. **Gedrag veranderd:** een bestaande schakeling met zulke
+  diodes geeft een iets andere uitkomst; een zener die eerst niets deed, begrenst nu.
 
 ## [studio/v0.72.0] — 2026-12-24
 

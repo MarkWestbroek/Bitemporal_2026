@@ -243,6 +243,23 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   −1,5 V), en een phaser of een voorversterker is vaak op uitgezochte exemplaren afgeregeld: zet dan de gemeten
   waarden in de naam, `2N5952 Vp=-2.1 Idss=5m`. Niet gemodelleerd: capaciteiten, ruis en temperatuur.
 
+  Sinds 1.55.0 (25-12) **een diode op haar typenaam** (`diodes.js`, gebruikt door `spice.js`). Tot dan rekende
+  elke diode zonder eigen model als dezelfde ideale siliciumdiode (`DSTANDAARD`); dat blijft zo voor een onbekende
+  naam. Eigen `Sim.*`-velden of een definitie met een model gaan voor.
+
+  | Familie | Herkend aan | Spanning bij 1 mA |
+  |---|---|---|
+  | Signaaldiode | 1N4148, 1N914, 1N4448, BAV…, BAS16 | 0,58 V |
+  | Gelijkrichter | 1N4001 … 1N4007, 1N5400 … 1N5408, UF400x | 0,57 V |
+  | Schottky | BAT41 … BAT48, BAT85, 1N5711, SD101, of de naam Schottky | 0,25 V |
+  | Schottky (vermogen) | 1N5817 … 1N5822, SS12 … SS36 | 0,13 V |
+  | Germanium | 1N34A, 1N60, 1N270, OA…, AA1xx | 0,29 V |
+  | Zener | 1N4728 … 1N4752, 1N5221 … 1N5250, MMSZ52xx; of de spanning in de naam: BZX55C5V1, BZX79-C12, ZPD6.2, "Zener 9V1" | slaat door op haar spanning (bij 5 mA) |
+
+  Niet gemodelleerd: serieweerstand, capaciteit, hersteltijd en temperatuur; binnen een familie is elke diode
+  gelijk. De serieweerstand ontbreekt met opzet: hij geeft de live kern een extra knoop, waardoor de kern bij het
+  draaien aan een potmeter van vorm kon wisselen (een gat in het geluid).
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt
