@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { alsStuk, rekenNa, toestandVoorStuk, verschil, verschuifBronnen, zetSpoelstromen } from "./narekenen.js";
 import { maakLive } from "./live.js";
+import { bronStap, metBronStap, MAX_STAP } from "./transient.js";
 import { leidAf, maakKern } from "./toestandsmodel/index.js";
 
 const STAP = 0.005;
@@ -33,7 +34,7 @@ async function nepSpice(tekst) {
 test("alsStuk: de analyse en de begintoestand van één stuk", () => {
   const t = alsStuk(net("1G"), { duur: 0.25, stap: STAP, begin: { UIT: 0.75, WEG: 3, IN: 1 } });
   assert.match(t, /^\.ic v\(UIT\)=0\.75 v\(IN\)=1$/m);       // WEG staat niet in deze netlijst
-  assert.match(t, /^\.tran 0\.005 0\.25 0 0\.005\n\.end\n$/m);
+  assert.match(t, /^\.tran 0\.005 0\.25 0 0\.00005\n\.end\n$/m);
   assert.equal(t.match(/^\.tran/gm).length, 1);
   assert.match(t, /^\.save all$/m);
 });
@@ -124,7 +125,7 @@ test("zetSpoelstromen: een spoel krijgt ic=, een exemplaar van een subcircuit zi
 test("alsStuk: met een spoel begint een vervolgstuk met de hele toestand (uic), zonder spoel met een werkpunt", () => {
   const begin = { BP: 250, A: 240, "XTR1.PA": 249, "XWEG.PA": 1 };
   const met = alsStuk(TRAFO, { duur: 0.1, stap: 0.001, begin, stromen: { "XTR1:LP": 0.04 } });
-  assert.match(met, /^\.tran 0\.001 0\.1 0 0\.001 uic$/m);
+  assert.match(met, /^\.tran 0\.001 0\.1 0 0\.00005 uic$/m);
   assert.match(met, /^\.ic v\(BP\)=250 v\(A\)=240 v\(XTR1\.PA\)=249$/m);
   assert.match(met, /^LP PA P2 20 ic=0\.04$/m);
   // Het eerste stuk (zonder begin) en een netlijst zonder spoel blijven zoals ze waren.
@@ -170,4 +171,26 @@ R1 UIT 0 8
   const kaal = await rekenNa({ netlijst: kring, vervolgen: [{ vanaf: 0.0213, netlijst: kring }], tot, stap, draai: (n) => draai(n.replace(/ uic$/m, "").replace(/ ic=\S+/g, "").replace(/ v\(X[^)]*\)=\S+/g, "")) });
   const w = verschil(kaal, heel).find((x) => x.naam === "v(uit)");
   assert.ok(w.grootste > 5 * v.grootste, `zonder stromen ${w.grootste}, met ${v.grootste}`);
+});
+
+test("bronStap: vijftig stappen per periode van de snelste toon, tussen 5 en 50 µs; zonder toon 50 µs", () => {
+  assert.equal(bronStap("V1 A 0 DC 9\nR1 A 0 1k\n"), MAX_STAP);
+  assert.ok(Math.abs(bronStap("Vinvoer IN 0 SIN(0 0.1 1k)\n") - 20e-6) < 1e-12);
+  // Het lichtnet (50 Hz) vraagt niets extra's; de snelste bron telt, ook een herhalende puls.
+  assert.equal(bronStap("VNET A B DC 0 SIN(0 325 50)\n"), MAX_STAP);
+  assert.ok(Math.abs(bronStap("VNET A B SIN(0 325 50)\nVin IN 0 PULSE(-1 1 0 1u 1u 249u 500u)\n") - 10e-6) < 1e-12);
+  assert.equal(bronStap("Vin IN 0 SIN(0 1 20k)\n"), 5e-6);
+  // Een eenmalige puls en een regel met commentaar tellen niet.
+  assert.equal(bronStap("Vin IN 0 PULSE(0 5 1m 1u 1u 1m)\n* Vx A 0 SIN(0 1 10k)\n"), MAX_STAP);
+});
+
+test("metBronStap: de .tran-regel krijgt de fijnere stap, en wordt nooit grover", () => {
+  assert.match(metBronStap("Vin IN 0 SIN(0 0.1 1k)\n.tran 0.005 3 0 0.00005\n.end\n"), /^\.tran 0\.005 3 0 0\.00002$/m);
+  assert.match(metBronStap("Vin IN 0 SIN(0 0.1 1k)\n.tran 0.005 3 0 1u\n.end\n"), /^\.tran 0\.005 3 0 1u$/m);
+  assert.match(metBronStap("V1 A 0 DC 9\n.tran 0.005 3 0 0.00005\n.end\n"), /^\.tran 0\.005 3 0 0\.00005$/m);
+});
+
+test("alsStuk: het narekenen rekent fijn genoeg voor de toon, en nooit grover dan 50 µs of het raster", () => {
+  assert.match(alsStuk("Vin IN 0 SIN(0 0.1 1k)\nR1 IN 0 1k\n", { duur: 0.1, stap: 0.005 }), /^\.tran 0\.005 0\.1 0 0\.00002$/m);
+  assert.match(alsStuk(net("1k"), { duur: 0.1, stap: 0.00001 }), /^\.tran 0\.00001 0\.1 0 0\.00001$/m);
 });
