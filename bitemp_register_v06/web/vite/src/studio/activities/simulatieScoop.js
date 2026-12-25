@@ -9,8 +9,8 @@
 export const VAKKEN_T = 10, VAKKEN_V = 8;
 /** Tijd per vakje in seconden. */
 export const TIJD_DIV = [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
-/** Volt per vakje. */
-export const VOLT_DIV = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+/** Volt per vakje. Tot 100 V: een buizenschakeling zwaait honderden volts (acht vakjes van 100 V is ±400 V). */
+export const VOLT_DIV = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 /**
  * Tot en met deze tijd per vakje tekent de scoop elk monster (`scoop.js` houdt er 0,3 s van vast);
  * daarboven volstaat de gewone grafiek, met een punt per rasterstap.
