@@ -764,7 +764,9 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   vinkje zit dan vast ("plug erin (door de bron)"). Een meter of *Luister* telt niet als plug. Een
   dubbele jack is twee regels (`<element-id>#TOP` en `#BOT`, met `element` en `pen`), dus twee plugjes.
   Een jack is een poort en geen control: hij komt niet in het paneel. De vertaler die de regels levert
-  (spice.js, ONDERDEELBIEB, branch `feat/bieb-jacks`) staat nog niet op main; tot dan doet dit niets.
+  (`jack.js` en spice.js, ONDERDEELBIEB) staat sinds Schakeling 1.63.0 op main. Heeft een KiCad-symbool
+  lege pennamen, dan is `pen` het nummer van de pen en zoekt het plugje daarop. Een browsertest
+  (109, "jack met schakelcontact") bewaakt dit met een enkele en een dubbele jack.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met

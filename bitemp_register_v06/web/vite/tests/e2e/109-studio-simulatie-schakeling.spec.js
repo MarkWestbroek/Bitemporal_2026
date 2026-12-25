@@ -1707,3 +1707,125 @@ test("gitaar: de bedrading begint met de knoppen open, de piek van spoel en kabe
   await expect.poll(niveau, { timeout: 20_000 }).toBeGreaterThan(0.02);
   expect(await staat((s) => s.fout || "")).toBe("");
 });
+
+// Jacks met een schakelcontact (Schakeling 1.63.0, 25-12): zonder plug verbindt het contact de tip
+// door, met plug is het open. De plug zit erin als je hem erin doet, of als er een toon op de tip
+// staat (afgeleid: geen bediening). Een dubbele jack heeft twee plugjes, elk bij zijn eigen pen.
+test("jack met schakelcontact: zonder plug door, met plug open, een toon op de tip steekt de plug erin", async ({ page }) => {
+  test.setTimeout(240_000);
+  const BOUW = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/bouw.js";
+  const SYMBOLEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/symbolen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [BOUW, SYMBOLEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ BOUW, SYMBOLEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const { bouwSchakeling, net, aarde } = m[BOUW];
+      const jack = m[SYMBOLEN].icSymbool("stekker", { links: [["TN", "3"], ["S", "1"]], rechts: [["T", "2"]] });
+      const dubbel = m[SYMBOLEN].icSymbool("stekker", { links: [["TN_TOP", "3"], ["TN_BOT", "6"], ["S", "1"]], rechts: [["T_TOP", "2"], ["T_BOT", "5"]] });
+      const NEER = { rot: 90 };
+      // IN ligt op het vaste contact van J1 (NORM), UIT op de tip: zonder plug loopt IN door naar UIT.
+      const v = bouwSchakeling({
+        id: "jackproef", naam: "Jack met schakelcontact (test)", rubriek: "TEST", beschrijving: "",
+        onderdelen: [
+          ["IN", "aansluiting", "in", 3, 9],
+          ["R2", "weerstand", "10k", 8, 14, NEER],
+          ["J1", jack, "", 18, 10],
+          ["R1", "weerstand", "10k", 30, 14, NEER],
+          ["UIT", "aansluiting", "uit", 38, 9, { rot: 180 }],
+          ["J2", dubbel, "", 18, 26],
+          ["R3", "weerstand", "10k", 8, 30, NEER],
+          ["R4", "weerstand", "10k", 30, 30, NEER],
+          ["R5", "weerstand", "10k", 36, 30, NEER],
+        ],
+        netten: [
+          net("NORM", [8, 9], "IN.1", "R2.1", "J1.TN"),
+          net("TIP", [30, 9], "J1.T", "R1.1", "UIT.1"),
+          net("NORM2", [8, 25], "J2.TN_TOP", "J2.TN_BOT", "R3.1"),
+          net("BOVEN", [30, 25], "J2.T_TOP", "R4.1"),
+          net("ONDER", [36, 27], "J2.T_BOT", "R5.1"),
+          aarde("R2.2", "R1.2", "J1.S", "J2.S", "R3.2", "R4.2", "R5.2"),
+        ],
+      });
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { BOUW, SYMBOLEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  // Drie regels: J1, en de twee bussen van J2. Een jack is een vinkje, geen schuif.
+  await expect.poll(() => staat((s) => s.bedienbaar.map((b) => `${b.naam}:${b.soort}`).join(",")), { timeout: 15_000 }).toBe("J1:jack,J2 boven:jack,J2 onder:jack");
+  const j1 = page.getByTestId("simulatie-bedien-J1");
+  await expect(j1).toHaveAttribute("type", "checkbox");
+  await expect(j1).not.toBeChecked();
+  await expect(page.getByTestId("simulatie-schakeling-bediening")).toContainText("J1: geen plug");
+
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  // Drie plugjes op het schema, allemaal eruit; de twee van J2 staan elk bij hun eigen pen.
+  await expect(schema.locator("[data-plug]")).toHaveCount(3);
+  await expect(schema.locator('[data-plug="ja"]')).toHaveCount(0);
+  const plek = (id) => schema.locator(`[data-bedien="${id}"]`).getAttribute("transform");
+  expect(await plek("vb:jackproef:J2#TOP")).not.toBe(await plek("vb:jackproef:J2#BOT"));
+
+  // Een meter op het vaste contact (NORM) en een op de tip (TIP).
+  const prikken = await schema.locator("[data-prik]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-prik")))]);
+  const knoopVan = await staat((s) => s.knoopVan);
+  const prikOp = (knoop) => prikken.find((p) => Object.entries(knoopVan).some(([pid, k]) => k === knoop && p.startsWith(pid)));
+  for (const k of ["NORM", "TIP"]) {
+    expect(prikOp(k), `een plek om te meten op ${k}`).toBeTruthy();
+    await schema.locator(`[data-prik="${prikOp(k)}"]`).first().click({ force: true });
+  }
+  await expect.poll(() => staat((s) => s.meters.map((m) => m.knoop).sort().join(","))).toBe("NORM,TIP");
+  const top = async () => {
+    await page.waitForTimeout(1500);
+    return staat((s) => Object.fromEntries(s.meters.map((m) => [m.knoop, Math.max(0, ...(s.uitkomst.vectoren[`v(${m.knoop.toLowerCase()})`] || []).slice(-100).map(Math.abs))])));
+  };
+  const invoer = page.getByTestId("simulatie-invoer-knoop");
+  const kies = async (naam) => invoer.selectOption(await invoer.locator("option").evaluateAll((os, naam) => os.find((o) => o.textContent.includes(naam))?.value, naam));
+
+  // Toon op het vaste contact, geen plug: de tip volgt (een lege ingang ligt aan zijn vaste contact).
+  await kies("NORM");
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+  const door = await top();
+  expect(door.NORM).toBeGreaterThan(0.05);
+  expect(door.TIP / door.NORM).toBeGreaterThan(0.9);
+  await expect(j1).not.toBeChecked(); // de toon staat niet op de tip: geen plug
+  // Plug erin: het contact is open, de tip is stil. Dat is een bediening.
+  await j1.check();
+  const open = await top();
+  expect(open.TIP / open.NORM).toBeLessThan(0.05);
+  await expect(schema.locator('[data-bedien="vb:jackproef:J1"]')).toHaveAttribute("data-plug", "ja");
+  expect(await staat((s) => s.stimuli.map((x) => `${x.naam} ${JSON.stringify(x.stand)}`))).toEqual(['J1 {"plug":true}']);
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("J1 plug erin");
+  await j1.uncheck();
+  expect((await top()).TIP / open.NORM).toBeGreaterThan(0.9);
+
+  // Toon op de tip: dan zit er een kabel in. Het vinkje staat aan en vast, het vaste contact is stil,
+  // en er komt geen bediening bij.
+  const bediend = await staat((s) => s.stimuli.length);
+  await kies("TIP");
+  await expect(j1).toBeChecked();
+  await expect(j1).toBeDisabled();
+  await expect(page.getByTestId("simulatie-schakeling-bediening")).toContainText("J1: plug erin (door de bron)");
+  const tip = await top();
+  expect(tip.TIP).toBeGreaterThan(0.05);
+  expect(tip.NORM / tip.TIP).toBeLessThan(0.05);
+  expect(await staat((s) => s.stimuli.length)).toBe(bediend);
+  expect(await staat((s) => s.stand["vb:jackproef:J1"]?.plug)).toBe(false);
+  // Toon weg: weer wat je zelf koos (geen plug).
+  await invoer.selectOption("");
+  await expect(j1).not.toBeChecked();
+  await expect(j1).toBeEnabled();
+
+  // Een klik op een plugje van de dubbele jack: alleen die bus krijgt een plug.
+  await schema.locator('[data-bedien="vb:jackproef:J2#TOP"]').click({ force: true });
+  await expect(schema.locator('[data-bedien="vb:jackproef:J2#TOP"]')).toHaveAttribute("data-plug", "ja");
+  await expect(schema.locator('[data-bedien="vb:jackproef:J2#BOT"]')).toHaveAttribute("data-plug", "nee");
+  await expect(page.getByTestId("simulatie-bedien-J2 boven")).toBeChecked();
+});
