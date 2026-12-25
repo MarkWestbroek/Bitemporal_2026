@@ -762,8 +762,10 @@ uitstierf, en bij een zwevende poort een verkeerd werkpunt (0,53 in plaats van 0
 klok; dat past niet in een T-kaart. Een chip (zie Digitale chips) kan nu naast analoge ingangen
 ook analoge uitgangen hebben (`analoogUit`): hij zet volt ten opzichte van VSS in `uit`, en de
 kern zet dat als bron achter `uitWeerstand`. Zoals elke uitgang van een chip geldt de waarde
-vanaf het volgende monster. De emmers zijn gewoon de toestand `s`. De BBD zelf is nog niet
-gemaakt.
+vanaf het volgende monster. De emmers zijn gewoon de toestand `s`. De BBD is er sinds Schakeling 1.57.0
+(`BBD128` … `BBD4096` en de frequentiemeter `KLOKTELLER`, `../../bbd.js`): de klok komt als spanning binnen
+(1 V = 100 kHz), en de chip zoekt in een ring van 65536 monsters terug wanneer de klok trappen/2 perioden
+minder had geteld.
 
 Niet gedaan: het flankmoment van een klok binnen het monster (voor een BBD met een snelle klok),
 dispersie (voor het tsjirpen van een veer) en een lijn met verliezen.

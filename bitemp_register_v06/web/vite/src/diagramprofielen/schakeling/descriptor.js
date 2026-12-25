@@ -647,6 +647,8 @@ export const schakelingDiagramType = {
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
   // 1.58.0 (25-12, vraag Mark): de bedrading van een elektrische gitaar als voorbeeld (voorbeelden/gitaar.js), met het
   // gitaarelement als onderdeel. De rubriek heet nu "Gitaar en effecten". 1.57.0 is van ONDERDEELBIEB (BBD).
+  // 1.57.0 (25-12, vraag Mark): de emmertjeslijn (BBD) en haar klokchip (bbd.js). De klok is een spanning die de
+  // frequentie voorstelt (1 V = 100 kHz); alleen de live motor vertraagt mee, ngspice rekent een vaste vertraging.
   // 1.56.0 (25-12, vraag Mark): een veergalm als voorbeeld (voorbeelden/galm.js). De veertank is een onderdeel met
   // twee vertragingslijnen (de T-kaart, sinds 25-12 ook in de live kern). 1.53.0 tot en met 1.55.0 zijn van ONDERDEELBIEB (luidspreker, OTA, JFET en diodes op typenaam).
   // 1.55.0 (25-12, vraag Mark): een diode op haar typenaam (diodes.js): zener, Schottky, germanium, signaaldiode
