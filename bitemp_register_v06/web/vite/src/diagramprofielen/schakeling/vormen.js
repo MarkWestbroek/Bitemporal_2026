@@ -212,13 +212,16 @@ export function dradenOpVoorkomen(ctx) {
   const opDiagram = new Map(diagram.nodes.map((n) => [idVan(n), n]));
   const eerste = new Map();
   for (const n of diagram.nodes) if (!eerste.has(n.elementId)) eerste.set(n.elementId, n);
-  const midden = (n, half) => {
-    // Een pootje staat relatief aan zijn onderdeel.
+  const midden = (n, maat) => {
+    // Een pootje staat relatief aan zijn onderdeel. Een poort (het pootje van een blok, los op de
+    // binnenkant) heeft geen onderdeel op dit diagram en is groter: met de maat van een pootje lag zijn
+    // draad een paar pixels scheef, en vielen de stippen van dat net weg (1.52.0).
     const gastheer = eerste.get(elementen[n.elementId]?.data?.randVan);
+    const half = (n !== ik && !gastheer && n.size?.width ? n.size.width : maat) / 2;
     const basis = gastheer?.position || { x: 0, y: 0 };
     return { x: (n.position?.x || 0) + basis.x + half, y: (n.position?.y || 0) + basis.y + half };
   };
-  const hier = midden(ik, ctx.maat.w / 2);
+  const hier = midden(ik, ctx.maat.w);
   const uit = [];
   for (const d of dradenNaar(elementen, element.id)) {
     const paar = diagram.connectorVoorkomens?.[d.id];
@@ -229,11 +232,11 @@ export function dradenOpVoorkomen(ctx) {
     const bron = (vast?.elementId === d.source ? vast : null) || eerste.get(d.source);
     if (!bron) continue; // het pootje staat niet op dit diagram
     const knikken = diagram.lijnen?.[d.id]?.knikken;
-    const doel = Array.isArray(knikken) && knikken.length ? knikken[knikken.length - 1] : midden(bron, POOTJE_MAAT / 2);
+    const doel = Array.isArray(knikken) && knikken.length ? knikken[knikken.length - 1] : midden(bron, POOTJE_MAAT);
     const dx = doel.x - hier.x;
     const dy = doel.y - hier.y;
     const kant = Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 ? null : Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "links" : "rechts") : dy < 0 ? "boven" : "onder";
-    uit.push({ draad: d, kant, punten: [midden(bron, POOTJE_MAAT / 2), ...(Array.isArray(knikken) ? knikken : []), { x: (ik.position?.x || 0) + ctx.maat.w / 2, y: (ik.position?.y || 0) + ctx.maat.h / 2 }] });
+    uit.push({ draad: d, kant, punten: [midden(bron, POOTJE_MAAT), ...(Array.isArray(knikken) ? knikken : []), { x: (ik.position?.x || 0) + ctx.maat.w / 2, y: (ik.position?.y || 0) + ctx.maat.h / 2 }] });
   }
   return uit;
 }

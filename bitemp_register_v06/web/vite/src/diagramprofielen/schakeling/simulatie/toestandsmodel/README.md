@@ -42,6 +42,7 @@ try {
 | `V` | Een ingang: `DC`, `SIN`, `PULSE`, `PWL`. Elke V is live te bedienen met `kern.zet` |
 | `I` | Stroombron (DC, SIN, PULSE, PWL), een ingang zoals `V`; de stroom gaat van de eerste knoop door de bron naar de tweede (14-12) |
 | `E`, `G` | Spanningsgestuurde spannings- en stroombron (lineair) |
+| `T … Z0= TD=` | Verliesvrije lijn met een vaste vertraging; zie Vertraging (25-12) |
 | `B … I=<uitdrukking>` | Niet-lineaire stroom: `+ - * /` (ook delen door een uitdrukking met `V()`), `exp`, `tanh`, `ln` (ook als `log`), `sqrt`, `atan`, `pow(x, getal)`, `min`, `max`, `V(a)`, `V(a,b)`, `I(Vx)` (de stroom door een spanningsbron) |
 | `B … V=<uitdrukking>` | Niet-lineaire spanningsbron, met dezelfde uitdrukkingen |
 | `.param` | Namen met een waarde, per subcircuit of voor de hele netlijst |
@@ -281,7 +282,8 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
 
 - **Lezen** (`netlijst.js`, `digitaalDeel`): van de aanroep `XU1 … CNT4017` blijven naar de analoge
   kant alleen de pootjes. Een ingang is een lek van 1 GΩ naar VSS; een uitgang is een spanningsbron
-  `VSS + (VDD − VSS) × logisch` achter 500 Ω, zoals in het gedragsmodel. De logische waarde komt uit
+  `VSS + (VDD − VSS) × logisch` achter 500 Ω, zoals in het gedragsmodel (een analoge uitgang:
+  `VSS + volt`, zie Vertraging). De logische waarde komt uit
   een bron `VXU1_q0` (enz.) die de kern zet.
 - **Afleiden** (`afleiden.js`): wat de chip leest (CLK, CKEN, RESET, VDD, VSS) wordt een extra
   uitgang achter de gevraagde. De tussenvorm krijgt `digitaal`: per chip het nummer van de uitgang
@@ -302,6 +304,8 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
 | `lees`, `uit` | de pinnen, met de namen uit het subcircuit; hun volgorde is die van `inp` en `uit` |
 | `schmitt` | welke gelezen pinnen een schmitt-trigger hebben (0,4 en 0,6 × VDD); de andere schakelen op 0,5 × VDD |
 | `analoog` | welke gelezen pinnen een spanning zijn (1.48.0, voor een A/D-converter): `inp` krijgt daar volt ten opzichte van VSS |
+| `analoogUit` | welke uitgangen een spanning zijn (25-12, voor een D/A-converter of een emmertjeslijn): de chip zet daar volt ten opzichte van VSS in `uit` |
+| `uitWeerstand` | de weerstand achter een analoge uitgang, in ohm (standaard 500) |
 | `lengte` | hoeveel getallen de toestand `s` van één chip telt |
 | `js` | de tekst van `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }` |
 
@@ -701,6 +705,58 @@ De buizenversterker (EL34 met `max`, dus met demping; de onbelaste wikkeling laa
 5 % van de monsters ingrijpen) verandert weinig: effectieve waarde op de luidspreker bij 10 mV en
 500 Hz 0,6091 → 0,6090 V, bij 0,1 V 2,7218 → 2,7220 V, bij 10 mV en 5 kHz 1,0786 → 1,0805 V; zonder
 signaal 17,6 mV in beide.
+
+## Vertraging: de T-kaart en een chip met een analoge uitgang (25-12)
+
+Voor een veergalm, een vaste echo en een emmertjeslijn (BBD) heeft de kern een vertraging nodig.
+Met weerstanden, condensatoren en bronnen kost tientallen milliseconden honderden toestanden. Er
+zijn nu twee wegen, allebei zonder werk voor Newton: de vertraagde waarde is per monster een
+bekend getal.
+
+**Vaste vertraging: de T-kaart** (`T1 a+ a- b+ b- Z0=600 TD=33m`, `tlijn.js`). ngspice rekent
+dezelfde kaart, dus de netlijst blijft het contract.
+
+- **Naar de schakeling** is elke kant een weerstand Z0 met daarachter een spanningsbron (Branin):
+  de golf die TD eerder aan de andere kant vertrok. Na elk monster bewaart de kern per kant de golf
+  die vertrekt, `w = 2·v − e`, in een ring.
+- **Een gebroken aantal monsters** wordt lineair geïnterpoleerd. Dat dempt hoge tonen licht; op
+  een heel aantal monsters is de lijn exact.
+- **TD is minstens één monster** (van de kern, dus bij 4× overbemonsteren 5 µs); korter geeft
+  `NietAfleidbaar`. Alleen `Z0=` en `TD=`: geen `F`/`NL`, geen lijn met verliezen (`O`).
+- **In het werkpunt** geeft de lijn spanning en stroom ongewijzigd door, en blijven haar min-knopen
+  los van elkaar, zoals in ngspice. De kern vult de lijn daarna met de golven die daarbij horen,
+  zodat er bij gelijkspanning op de lijn geen inschakelverschijnsel is. Zonder werkpunt
+  (`inslingeren`) begint de lijn leeg.
+- **De inhoud** zit in `toestand()` (`tlijnen`, per lijn de twee richtingen, oudste eerst) en gaat
+  op naam mee bij `zetToestand` en `neemOver`. Is TD veranderd (een knop), dan blijft het jongste
+  deel staan.
+- **Deelstappen:** de bron van de lijn loopt binnen een monster lineair mee, zoals elke ingang; de
+  ring wordt pas na het monster bijgewerkt.
+
+Gemeten tegen ngspice (48 kHz, 80 ms, stap van ngspice 5 µs), het grootste verschil op beide
+poorten:
+
+| proef | grootste verschil |
+|---|---|
+| puls met flanken van 100 µs, 33 ms, aangepast afgesloten | 6 mV op 0,5 V, op de flank |
+| idem, 10 ms, open eind (weerkaatsing) | 12 mV op 1 V, op de flank |
+| sinus 1 kHz, 5,3 ms (254,4 monsters), 2,2 kΩ en 10 nF | 6 mV op 0,59 V |
+| 4,29 V gelijkspanning met stroom door de lijn | 0,0 mV |
+| zwevende poort (min-knopen op 1,85 V en 0 V) | 6 mV op 1,46 V, op de flank |
+
+De eerste versie verbond in het werkpunt de poorten gewoon door en vulde de lijn met alleen de
+spanning. Dat gaf bij gelijkstroom door de lijn een stap van 23 mV die pas na een paar keer TD
+uitstierf, en bij een zwevende poort een verkeerd werkpunt (0,53 in plaats van 0,92 V).
+
+**Vertraging die meeloopt: een chip met een analoge uitgang.** Een emmertjeslijn schuift op haar
+klok; dat past niet in een T-kaart. Een chip (zie Digitale chips) kan nu naast analoge ingangen
+ook analoge uitgangen hebben (`analoogUit`): hij zet volt ten opzichte van VSS in `uit`, en de
+kern zet dat als bron achter `uitWeerstand`. Zoals elke uitgang van een chip geldt de waarde
+vanaf het volgende monster. De emmers zijn gewoon de toestand `s`. De BBD zelf is nog niet
+gemaakt.
+
+Niet gedaan: het flankmoment van een klok binnen het monster (voor een BBD met een snelle klok),
+dispersie (voor het tsjirpen van een veer) en een lijn met verliezen.
 
 ## Spoelen en transformatoren
 
