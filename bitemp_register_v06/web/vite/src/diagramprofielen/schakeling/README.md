@@ -542,7 +542,7 @@ de pootjes die eraan hangen.
 
 ## Voorbeelden (`voorbeelden/`)
 
-Vijftien schakelingen, zelf uitgetekend als model en diagram, in zeven rubrieken: spanningsdeler,
+Vijfendertig schakelingen, zelf uitgetekend als model en diagram, in negen rubrieken, waaronder: spanningsdeler,
 RC-filter, led; transistorversterker, astabiele multivibrator; inverterende en niet-inverterende
 opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84), eindtrap
 (EL34) en een buizenversterker als blokschema met vier subschakelingen; NE555; ATtiny85.
@@ -551,6 +551,15 @@ opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84
   pentode en gelijkrichtbuis; `icSymbool` en `blokSymbool` maken een IC of een blok uit lijstjes.
 - `bouw.js` — een schakeling uit een korte beschrijving: onderdelen met plek, draaiing en
   spiegeling, en netten met wat eraan hangt. De pootjes en draden volgen daaruit.
+- `pedalen.js` — de gitaarpedalen (1.52.0, 25-12), met de waarden van gangbare uitvoeringen:
+  - **Tube Screamer**: een opamp met diodes in de terugkoppeling (Drive), een actieve toonregeling (Tone) en Level,
+    tussen twee emittervolgers. Blokschema met vier binnenkanten.
+  - **Big Muff**: een ingangstrap met Sustain, twee knippende trappen, de toonregeling met haar dal rond 1 kHz en een
+    uitgangstrap met Volume. Blokschema met vier binnenkanten.
+  - **Wah**: een trilkring met een spoel; het pedaal (P1) schuift de piek van ongeveer 450 Hz naar 2,2 kHz.
+
+  De opamps zijn ideaal (ze lopen niet vast tegen de 9 V), de transistors hebben het standaardmodel, en de potmeters
+  lopen lineair waar de echte vaak logaritmisch zijn. De voetschakelaar ontbreekt.
 - `schakelingen.js` — de schakelingen; `voorbeeldModel()` geeft ze als één kernmodel met de
   rubrieken als mappen.
 

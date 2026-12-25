@@ -7,14 +7,15 @@
  *
  * Maat: rastereenheden (1 = 10 px); zie bouw.js voor de schrijfwijze.
  */
-import { bouwSchakeling, net, aarde, aardeBij, voeding, voedingBij, naarDefinitie } from "./bouw.js";
+import { bouwSchakeling, alsBinnenkant, net, aarde, aardeBij, voeding, voedingBij, naarDefinitie } from "./bouw.js";
 import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
 import { ECC83 } from "./ecc83.js";
+import { bouwTubeScreamer, bouwBigMuff, bouwWah } from "./pedalen.js";
 import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LUIDSPREKER, LICHTNET } from "./eindtrap.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
-export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer"];
+export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer", "Gitaarpedalen"];
 
 /** @type {Parameters<typeof bouwSchakeling>[0][]} */
 const SPECS = [
@@ -402,40 +403,6 @@ const SPECS = [
     ],
   },
 ];
-
-/**
- * Een bestaande schakeling als binnenkant van een subschakeling: de genoemde aansluitpunten
- * (IN, UIT) vervallen en worden de poorten van het blok; de onderdelen krijgen een eigen
- * nummerreeks, want in één toestel is er maar één R1.
- * @param {any} spec - de schakeling
- * @param {{id: string, naam: string, plus: number, poorten: Record<string, string>, voeding?: string[], hernoem?: Record<string, string>, deelNetten: Record<string, string>}} p
- *   `poorten`: aansluitpunt → pootje-id van het blok; `voeding`: netten die een voedingsnet worden;
- *   `hernoem`: netnaam → naam in het toestel (de "+250V" van de losse trap is hier B+)
- */
-function alsBinnenkant(spec, { id, naam, plus, poorten, voeding: voedingsNetten = [], hernoem = {}, deelNetten }) {
-  const nieuw = (ref) => (ref in poorten ? ref : ref.replace(/^([A-Za-z]+)(\d+)(.*)$/, (_, l, n, rest) => `${l}${Number(n) + plus}${rest}`));
-  const pin = (a) => {
-    const [ref, ...rest] = a.split(".");
-    return ref in poorten ? `@${ref}` : `${nieuw(ref)}.${rest.join(".")}`;
-  };
-  /** @type {Record<string, any[]>} */
-  const plekken = {};
-  const onderdelen = [];
-  for (const o of spec.onderdelen) {
-    const [ref, , , x, y, opties = {}] = o;
-    // Het pootje van een aansluitpunt ligt twee eenheden naast zijn rondje.
-    if (ref in poorten) plekken[ref] = [poorten[ref], x + (opties.rot === 180 ? -2 : 2), y];
-    else onderdelen.push([nieuw(ref), ...o.slice(1)]);
-  }
-  const netten = spec.netten.map((n) => ({
-    ...n,
-    ...(n.naam in hernoem ? { naam: hernoem[n.naam] } : {}),
-    ...(voedingsNetten.includes(n.naam) ? { soort: "voeding" } : {}),
-    voorkomens: n.voorkomens.map((vk) => ({ ...vk, aan: vk.aan.map((a) => (Array.isArray(a) ? [pin(a[0]), ...a.slice(1)] : pin(a))) })),
-  }));
-  const definities = spec.definities ? Object.fromEntries(Object.entries(spec.definities).map(([ref, d]) => [nieuw(ref), d])) : undefined;
-  return { ...spec, id, naam, prefix: `vb:${id}`, onderdelen, netten, poorten: plekken, deelNetten, ...(definities ? { definities } : {}) };
-}
 
 const spec = (id) => /** @type {any} */ (SPECS.find((s) => s.id === id));
 
@@ -1964,7 +1931,8 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwPhaser(),
   bouwPhaserJfet(),
   bouwSequencer(), bouwDeler4013(), bouwEnvelop(), bouwStem(),
-  bouwBuizenversterker()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
+  bouwBuizenversterker(),
+  bouwTubeScreamer(), bouwBigMuff(), bouwWah()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
 export function voorbeeldModel() {

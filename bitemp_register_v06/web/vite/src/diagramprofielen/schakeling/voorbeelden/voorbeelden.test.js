@@ -13,6 +13,7 @@ import { controleerNet, controleerPootje, netlijstVan } from "../controle.js";
 import { VOORBEELDEN, RUBRIEKEN, voorbeeldModel } from "./schakelingen.js";
 import { bouwSchakeling, net, aarde, voeding } from "./bouw.js";
 import { SYMBOLEN, icSymbool } from "./symbolen.js";
+import { dradenOpVoorkomen, splitsingen } from "../vormen.js";
 
 const dt = kopieVoorNormalisatie(schakelingDiagramType);
 assert.deepEqual(normaliseerErfenis(dt), []);
@@ -32,8 +33,8 @@ test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een ei
   }
 });
 
-test("eenendertig voorbeelden in zeven rubrieken; elk een geldig model zonder waarschuwingen", () => {
-  assert.equal(VOORBEELDEN.length, 32);
+test("vijfendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 35);
   assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
   for (const v of VOORBEELDEN) {
     const ctx = { elements: v.elements };
@@ -149,9 +150,9 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 36);
+  assert.equal(Object.keys(m.diagrams).length, 47);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 36);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 47);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
@@ -160,10 +161,10 @@ test("elk voorbeeld gaat naar KiCad: stand en symboolvariant staan op het onderd
   const { exporteerKicad } = await import("../kicad/naarKicad.js");
   for (const v of VOORBEELDEN) {
     const uit = exporteerKicad({ elements: v.elements, diagrams: { [v.diagram.id]: v.diagram } }, v.diagram.id);
-    // De buizenversterker bestaat uit blokken met een binnenkant op een ander diagram: zonder die
+    // De buizenversterker en twee pedalen bestaan uit blokken met een binnenkant op een ander diagram: zonder die
     // diagrammen erbij gaan de blokken niet mee (met: zie de test hieronder). Al het andere zonder
     // één melding, dus ook met dezelfde netlijst als het model.
-    if (v.id === "buizenversterker") assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), /Voorversterker, Toonregeling, Eindtrap, Voeding/);
+    if (v.binnen) assert.match(uit.diagnostiek.map((d) => d.tekst).join(" "), new RegExp(Object.values(v.elements).filter((e) => e.elementType === "subschakeling").map((e) => e.naam).join(", ")));
     else assert.deepEqual(uit.diagnostiek, [], `${v.id}: ${JSON.stringify(uit.diagnostiek)}`);
   }
   // De variant bepaalt het symbool: een elco is geen gewone condensator, een IC heeft zijn eigen pootjes.
@@ -284,12 +285,12 @@ test("live: de triodetrap geeft dezelfde 170 V en 58 keer als ngspice (1.39.0)",
 });
 
 /** Een voorbeeld doorgerekend in ngspice: de laatste 20 ms, met een sinus van 1 kHz op `op`. */
-async function reken(id, { duur, op = null, top = 0 }) {
+async function reken(id, { duur, op = null, top = 0, stap = "50u" }) {
   const { simulatieNetlijst } = await import("../simulatie/transient.js");
   const { Simulation } = await import("eecircuit-engine");
   const n = simulatieNetlijst(vb(id).elements, { duur });
   assert.deepEqual(n.overgeslagen, []);
-  const net = n.tekst.replace(/^\.tran.*$/m, `.tran 50u ${duur} ${duur - 0.02} 50u`).replace(/\.end\n$/, `${op ? `VINP ${n.knoopVan[op]} 0 SIN(0 ${top} 1k)\n` : ""}.end\n`);
+  const net = n.tekst.replace(/^\.tran.*$/m, `.tran ${stap} ${duur} ${duur - 0.02} ${stap}`).replace(/\.end\n$/, `${op ? `VINP ${n.knoopVan[op]} 0 SIN(0 ${top} 1k)\n` : ""}.end\n`);
   const sim = new Simulation();
   await sim.start();
   sim.setNetList(net);
@@ -367,4 +368,72 @@ test("elke verwijzing naar een definitie noemt het profiel schakeling05 en een b
     assert.equal(v.elements[d.elementId]?.elementType, "onderdeeldefinitie", e.id);
   }
   assert.ok(n > 30, `${n} verwijzingen`);
+});
+
+// ── Gitaarpedalen (1.52.0) ───────────────────────────────────────────────
+
+/** Een pedaal live doorgerekend: de effectieve waarde (zonder gelijkspanning) op UIT. */
+async function pedaalLive(id, top, f, standen = {}) {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb(id);
+  const knop = (functie) => Object.values(v.elements).find((e) => e.data?.functie === functie).id;
+  const n = simulatieNetlijst(v.elements, { duur: 1, stand: Object.fromEntries(Object.entries(standen).map(([k, pos]) => [knop(k), { pos }])) });
+  assert.deepEqual(n.overgeslagen, []);
+  const k = n.knoopVan[`vb:${id}:UIT.1`];
+  const live = maakLive(n.tekst.replace(/\.end\n$/, `VINP ${n.knoopVan[`vb:${id}:IN.1`]} 0 SIN(0 ${top} ${f})\n.end\n`), { knopen: [k], stap: 1 / 48000 });
+  live.verder(38400);
+  const x = Array.from(live.verder(9600)[`v(${k.toLowerCase()})`]);
+  const g = x.reduce((s, y) => s + y, 0) / x.length;
+  return Math.sqrt(x.reduce((s, y) => s + (y - g) ** 2, 0) / x.length);
+}
+
+test("ngspice en live geven voor elk pedaal hetzelfde signaal op UIT (1.52.0)", async () => {
+  for (const id of ["tube-screamer", "big-muff", "wah"]) {
+    const e = await reken(id, { duur: 0.8, op: `vb:${id}:IN.1`, top: 0.1, stap: "10u" }); // 50 µs is te grof voor de knippende flanken (7 % ernaast)
+    const x = e.golf(`vb:${id}:UIT.1`), g = e.gem(x);
+    const ng = Math.sqrt(e.gem(x.map((y) => (y - g) ** 2))), live = await pedaalLive(id, 0.1, 1000);
+    assert.ok(ng > 0.01 && Math.abs(live / ng - 1) < 0.03, `${id}: ngspice ${ng.toFixed(4)}, live ${live.toFixed(4)}`);
+  }
+});
+
+test("de Tube Screamer knipt zacht: Drive versterkt een zwak signaal, een sterk signaal nauwelijks (1.52.0)", async () => {
+  const id = "tube-screamer";
+  const zwak = (await pedaalLive(id, 0.002, 1000, { drive: 1 })) / (await pedaalLive(id, 0.002, 1000, { drive: 0 }));
+  const sterk = (await pedaalLive(id, 0.2, 1000, { drive: 1 })) / (await pedaalLive(id, 0.2, 1000, { drive: 0 }));
+  assert.ok(zwak > 5 && sterk < 1.5, `zwak ${zwak.toFixed(1)}×, sterk ${sterk.toFixed(2)}×`);
+  assert.ok((await pedaalLive(id, 0.1, 3000, { tone: 1 })) > 3 * (await pedaalLive(id, 0.1, 3000, { tone: 0 })), "Tone");
+  assert.ok((await pedaalLive(id, 0.1, 1000, { level: 0 })) < 0.002, "Level dicht");
+});
+
+test("de Big Muff houdt een toon vast: vijftig keer zachter in is hooguit drie keer zachter uit (1.52.0)", async () => {
+  const id = "big-muff";
+  const [hard, zacht] = [await pedaalLive(id, 0.1, 440, { sustain: 1 }), await pedaalLive(id, 0.002, 440, { sustain: 1 })];
+  assert.ok(hard / zacht < 3, `${hard.toFixed(3)} tegen ${zacht.toFixed(3)} V`);
+  // Tone: laag aan de ene kant, hoog aan de andere.
+  assert.ok((await pedaalLive(id, 0.1, 100, { tone: 0 })) > 2 * (await pedaalLive(id, 0.1, 100, { tone: 1 })), "laag");
+  assert.ok((await pedaalLive(id, 0.1, 4000, { tone: 1 })) > 2 * (await pedaalLive(id, 0.1, 4000, { tone: 0 })), "hoog");
+  assert.ok((await pedaalLive(id, 0.1, 440, { volume: 0 })) < 0.002, "Volume dicht");
+});
+
+test("de wah schuift zijn piek van ongeveer 450 Hz (hiel) naar ongeveer 2,2 kHz (teen) (1.52.0)", async () => {
+  const piek = async (pos) => {
+    let beste = [0, 0];
+    for (const f of [300, 450, 650, 1000, 1500, 2200, 3200]) {
+      const u = await pedaalLive("wah", 0.01, f, { pedaal: pos });
+      if (u > beste[1]) beste = [f, u];
+    }
+    return beste[0];
+  };
+  assert.equal(await piek(0), 450);
+  assert.equal(await piek(1), 2200);
+});
+
+test("in een net met een poort staan de stippen op de aftakkingen (1.52.0)", () => {
+  const v = vb("tube-screamer"), d = v.binnen[1];
+  const element = Object.values(v.elements).find((e) => e.id === v.elements["vb:tube-screamer:Overdrive.UIT:in"].target);
+  const node = d.nodes.find((n) => n.elementId === element.id);
+  const draden = dradenOpVoorkomen({ element, diagram: d, elementen: v.elements, node, maat: { w: node.size.width, h: node.size.height } });
+  // D1, D2, P1 en zijn loper takken af van de verticale draad; op het punt zelf komt de opamp erbij.
+  assert.deepEqual([splitsingen(draden)?.stippen.length, splitsingen(draden)?.opPunt], [4, true]);
 });
