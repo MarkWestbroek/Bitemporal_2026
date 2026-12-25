@@ -227,6 +227,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   ook `element`) en leest de stand uit `stand[id].plug`. Een jack zonder aangesloten schakelcontact doet nog steeds
   niets.
 
+  Sinds 1.64.0 (25-12) rekent **een jumper** (`jumper.js`) en is hij te bedienen als schakelaar: dicht 0,01 Ω, open
+  1 GΩ. Herkend aan *Jumper* in de naam van het bibliotheeksymbool, of aan de referentie JP of SJ met een nummer (een
+  pinheader met een jumper erop). Met twee pootjes is het één brug, met drie zijn het er twee, 1-2 en 2-3, elk met een
+  eigen regel in `bedienbaar` (`<id>#12` en `<id>#23`, met `element`). Hij begint open, behalve als het symbool
+  *Bridged* heet. Beide bruggen tegelijk dicht mag: op een soldeerjumper kan dat, en op een keuze tussen voeding en
+  aarde is het dan ook echt kortsluiting. Een brug met een los einde heeft geen regel.
+
   Sinds 1.53.0 (25-12) **de luidspreker** (`luidspreker.js`): een onderdeel dat *Luidspreker*, *Speaker* of
   *Loudspeaker* heet (in de waarde of de bibliotheeknaam). Het is een vervangingsschema van alleen weerstanden,
   spoelen en condensatoren: de spreekspoel (Re, met Le en zijn verliezen Rle) en daarachter de resonantie van de

@@ -59,6 +59,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   contact dicht, met plug open; een dubbele jack heeft twee plugs. Een lege effectloop geeft het signaal nu door en een
   lege ingang ligt aan aarde, als het schema dat zo bedraadt. Tot nu toe deed het contact niets, dus een schema dat er
   een gebruikt kan een andere uitkomst geven.
+- **Schakeling 1.64.0: een jumper is te bedienen** (25-12, vraag Mark), nauwkeurig en live. Een soldeerjumper of een
+  pinheader met de referentie JP staat bij *Bediening* als schakelaar en begint open; met drie pootjes zijn het twee
+  bruggen, 1-2 en 2-3. Tot nu toe hing het net achter een jumper altijd los.
 
 ### Gewijzigd
 
