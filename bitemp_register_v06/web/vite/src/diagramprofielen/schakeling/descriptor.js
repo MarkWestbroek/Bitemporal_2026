@@ -772,7 +772,9 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.64.0",
+  // 1.65.0 (26-12): de MT8816 als kiezer (waarde `MT8816 kiezer`, schakelmatrix.js): een bron per uitgang, zonder
+  // schakelaars in de vergelijkingen, zodat een kaart met acht chips live start. Alleen het simulatiemodel.
+  versie: "1.65.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

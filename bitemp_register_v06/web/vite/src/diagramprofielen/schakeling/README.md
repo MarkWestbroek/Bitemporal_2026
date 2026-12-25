@@ -200,6 +200,19 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   chip 13 % van de echte tijd, twee 46 % (het groeit kwadratisch met het aantal kruispunten, ook als ze uit staan);
   een kaart met acht stuks rekent dus alleen nauwkeurig vlot. Dat ligt bij de live kern (gemeld aan CC-SPICE, 25-12).
 
+  Sinds 1.65.0 (26-12, besluit Mark) kan dezelfde chip als **kiezer** rekenen: zet `MT8816 kiezer` als waarde. Dat is
+  voor een matrix die alleen routeert: één bron naar meer bestemmingen mag, twee bronnen naar één bestemming niet.
+  Live volgt elke uitgang de ene ingang die erop geschakeld staat, achter 45 Ω. Standaard is Y in en X uit (zoals op
+  de matrixkaart van MusicBrain); `MT8816 kiezer X>Y` draait het om. Gemeten: acht chips starten in 0,1 s en kosten
+  2,5 % van de echte tijd. De hele matrixkaart start in 0,4 s en kost 64 %, bijna alles in de 74HCT595's samen met de
+  74HC238 (zonder die besturing 7 %). Wat de kiezer live niet weergeeft:
+  - de belasting van de bron (in het echt ongeveer 2,6 % niveauverlies per bestemming van 10 kΩ);
+  - de looptijd is nul in het echt en hier één monster per doorgang, wat een terugkoppeling door de matrix verschuift;
+  - twee bronnen op één bestemming: die uitgang wordt 0 V, en `dubbeleBronnen()` noemt hem met zijn bronnen. Het
+    scherm toont dat nog niet;
+  - een uitgang zonder bron is 0 V achter 45 Ω in plaats van zwevend, dus uitgangen van twee chips op één net kan niet.
+  ngspice rekent bij de kiezer het exacte model, met belasting, menging en verkeer in twee richtingen.
+
   Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
   rail erachter onderbroken was.
 

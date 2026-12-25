@@ -264,6 +264,45 @@ const SW8816 = {
 };
 
 /**
+ * De MT8816 als kiezer (schakelmatrix.js, 1.65.0): elke uitgang volgt de ene ingang die erop geschakeld staat. Er
+ * zitten geen schakelaars in de vergelijkingen, dus de kern groeit niet met het aantal kruispunten. Alle pootjes
+ * komen als spanning binnen: de drempel van de besturing (0,9 V + een tiende van de voeding) rekent de chip zelf.
+ * Een uitgang met twee of meer bronnen wordt 0 V en staat in `s` als -2: het model kan niet mengen en kiest niet.
+ * s: per uitgang [de bronnen als bits], daarna per uitgang de bron die telt (-1 geen, -2 meer dan een).
+ * @param {boolean} yNaarX  Y in en X uit (de matrixkaart), anders X in en Y uit
+ * @returns {Chip}
+ */
+const kiezer8816 = (yNaarX) => {
+  const [van, naar, ni, nu] = yNaarX ? ["y", "x", 8, 16] : ["x", "y", 16, 8];
+  const lees = ["ax0", "ax1", "ax2", "ax3", "ay0", "ay1", "ay2", "data", "strobe", "cs", "reset", "vp", "vn", ...Array.from({ length: ni }, (_, i) => `${van}${i}`)];
+  return {
+    soort: "MT8816 kiezer",
+    lees,
+    analoog: lees,
+    uit: Array.from({ length: nu }, (_, i) => `${naar}${i}`),
+    analoogUit: Array.from({ length: nu }, (_, i) => `${naar}${i}`),
+    uitWeerstand: 45,
+    lengte: 2 * nu,
+    js: `{
+  begin(s, inp, uit) { this.wis(s); this.zet(s, inp, uit); },
+  wis(s) { for (let k = 0; k < ${nu}; ++k) { s[k] = 0; s[${nu} + k] = -1; } },
+  zet(s, inp, uit) { for (let k = 0; k < ${nu}; ++k) { const b = s[${nu} + k]; uit[k] = b < 0 ? 0 : inp[13 + b]; } },
+  stap(s, inp, uit) {
+    const d = inp[12] + 0.9 + 0.1 * (inp[11] - inp[12]);
+    if (inp[10] > d) this.wis(s);
+    else if (inp[8] > d && inp[9] > d) {
+      const a = (inp[0] > d ? 1 : 0) + (inp[1] > d ? 2 : 0) + (inp[2] > d ? 4 : 0) + (inp[3] > d ? 8 : 0);
+      const x = a < 6 ? a : a < 8 ? a + 6 : a < 14 ? a - 2 : a, y = (inp[4] > d ? 1 : 0) + (inp[5] > d ? 2 : 0) + (inp[6] > d ? 4 : 0);
+      const u = ${yNaarX ? "x" : "y"}, b = 1 << ${yNaarX ? "y" : "x"}, m = inp[7] > d ? s[u] | b : s[u] & ~b;
+      if (m !== s[u]) { s[u] = m; s[${nu} + u] = m === 0 ? -1 : m & (m - 1) ? -2 : 31 - Math.clz32(m); }
+    }
+    this.zet(s, inp, uit);
+  },
+}`,
+  };
+};
+
+/**
  * Het anker van een relais (relais.js, 1.51.0). `sp` is de spoelstroom als deel van de nominale (analoog, met
  * teken): aan boven 0,65, af onder 0,25, daartussen zoals het stond. De richting maakt niet uit.
  * @type {Chip}
@@ -375,6 +414,8 @@ export const CHIPS = {
   RELAIS,
   // De 128 grendels van de schakelmatrix MT8816 (schakelmatrix.js).
   SW8816,
+  // Dezelfde chip als kiezer: een bron per uitgang, zonder schakelaars.
+  KIES8816YX: kiezer8816(true), KIES8816XY: kiezer8816(false),
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
   SR595, SR595T: SR595, SR165, SR165T: SR165,
   // Flipflops en tellers (digitaleTellers.js).
