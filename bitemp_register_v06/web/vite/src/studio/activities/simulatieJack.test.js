@@ -47,4 +47,8 @@ test("penVan: de pen van de tip, bij een dubbele jack op het echte element", () 
   assert.equal(penVan(elements, JACKS[1]), "a");
   assert.equal(penVan(elements, JACKS[2]), "b");
   assert.equal(penVan(elements, JACKS[0]), null);
+  // Lege pennamen (KiCad): de pen is dan zijn nummer; een naam gaat voor.
+  const kaal = { j1: { naam: "J1" }, x: { naam: "", data: { randVan: "j1", nummer: "3" } }, y: { naam: "3", data: { randVan: "j1", nummer: "9" } } };
+  assert.equal(penVan({ j1: kaal.j1, x: kaal.x }, { id: "j1", pen: "3" }), "x");
+  assert.equal(penVan(kaal, { id: "j1", pen: "3" }), "y");
 });

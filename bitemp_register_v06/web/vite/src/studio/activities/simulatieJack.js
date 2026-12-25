@@ -55,11 +55,13 @@ export const plugErin = (b, doorBron) => !!b.plug || doorBron.includes(b.id);
  * De pen van de tip in het model, om het plugje bij te tekenen (een dubbele jack heeft er twee).
  * @param {Record<string, any>} elements
  * @param {{id: string, element?: string, pen?: string}} b
- * @returns {string|null} het id van de pen, of null als hij er niet is
+ * @returns {string|null} het id van de pen (op naam, anders op nummer), of null als hij er niet is
  */
 export function penVan(elements, b) {
   const ouder = b.element ?? b.id;
   const pen = String(b.pen || "").toUpperCase();
   if (!pen) return null;
-  return Object.keys(elements).find((id) => elements[id]?.data?.randVan === ouder && String(elements[id].naam || "").toUpperCase() === pen) ?? null;
+  const vanOuder = Object.keys(elements).filter((id) => elements[id]?.data?.randVan === ouder);
+  // Een KiCad-symbool met lege pennamen: dan is `pen` het nummer van de pen.
+  return vanOuder.find((id) => String(elements[id].naam || "").toUpperCase() === pen) ?? vanOuder.find((id) => String(elements[id].data?.nummer ?? "").toUpperCase() === pen) ?? null;
 }
