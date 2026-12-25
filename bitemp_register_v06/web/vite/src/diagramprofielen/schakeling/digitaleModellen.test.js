@@ -218,3 +218,47 @@ test("stroomgrens: een ULN2803A en een 6N138 met weinig sturing halen een zware 
     bijna(op(u, "ox", 0.0038), 5 - 330 * 0.008, 0.05, `${m} 6N138 op de grens`);
   }
 });
+
+// ── Decoders als chip (1.67.0) ──────────────────────────────────────────────────────────────
+const DECODERS = [["138", 3, true], ["238", 3, false], ["154", 4, true]];
+
+test("decoders als chip: elke stand en elke blokkade, live gelijk aan het subcircuit, ook met HCT op 3,3 V", async () => {
+  const { maakKern } = await import("./simulatie/toestandsmodel/schrijfJs.js");
+  const { leidAf } = await import("./simulatie/toestandsmodel/afleiden.js");
+  for (const [nr, n, laag] of DECODERS) for (const familie of ["HC", "HCT"]) {
+    const D = chip(`74${familie}${nr}`), kern = `DEC${nr}${familie === "HCT" ? "T" : ""}`, hoog = familie === "HCT" ? 3.3 : 5;
+    const poorten = new RegExp(`^\\.subckt ${kern} (.*)$`, "m").exec(D.tekst)[1].split(" ");
+    assert.deepEqual([...CHIPS[kern].lees, ...CHIPS[kern].uit, "vdd", "vss"], poorten, kern);
+    const ys = CHIPS[kern].uit, toe = CHIPS[kern].lees.slice(n, -2), rust = Object.fromEntries(toe.map((e) => [e, e === "e3" ? 1 : 0]));
+    // Alle adressen met de decoder aan, en daarna elke blokkade apart op adres 1.
+    const standen = [...Array.from({ length: 2 ** n }, (_, a) => ({ a, e: rust })), ...toe.map((x) => ({ a: 1, e: { ...rust, [x]: 1 - rust[x] } }))];
+    for (const { a, e } of standen) {
+      const vrij = toe.every((x) => e[x] === rust[x]), wil = ys.map((_, k) => (vrij && k === a ? !laag : laag) ? 5 : 0);
+      const aan = { ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`a${i}`, (a >> i) & 1 ? "h" : "0"])), ...Object.fromEntries(toe.map((x) => [x, e[x] ? "h" : "0"])), ...Object.fromEntries(ys.map((q) => [q, q])), vdd: "v", vss: "0" };
+      const net = ["proef", D.tekst, "Vv v 0 DC 5", `Vh h 0 DC ${hoog}`, `X1 ${D.pinnen.map((q) => aan[q.pin]).join(" ")} ${D.naam}`, ...ys.map((q) => `R_${q} ${q} 0 1Meg`), ".end", ""].join("\n");
+      for (const digitaal of [true, false]) {
+        const k = maakKern(leidAf(net, { fs: 48000, uitgangen: ys, digitaal }));
+        assert.ok(k.werkpunt());
+        const rij = ys.map(() => new Float64Array(2));
+        k.blok(2, rij);
+        rij.forEach((r, i) => r.forEach((v, m) => assert.ok(Math.abs(v - wil[i]) < 0.01, `${kern} ${digitaal ? "chip" : "subcircuit"} adres ${a} ${JSON.stringify(e)} ${ys[i]} monster ${m}: ${v}`)));
+      }
+    }
+  }
+});
+
+test("een teller achter een decoder tikt niet bij het aanzetten, en telt daarna wel", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  const T = chip("CD4017");
+  for (const [w, e1] of [["74HC138", "v"], ["74HC238", "0"]]) {
+    // Y0 staat bij het aanzetten hoog; na 1 ms gaat hij laag en na 2 ms weer hoog: dat is de eerste flank.
+    const D = chip(w), klok = `Ve e 0 PWL(0 ${e1 === "v" ? 5 : 0} 1m ${e1 === "v" ? 5 : 0} 1.01m ${e1 === "v" ? 0 : 5} 2m ${e1 === "v" ? 0 : 5} 2.01m ${e1 === "v" ? 5 : 0})`;
+    const l = maakLive(["proef", D.tekst, T.tekst, "Vv v 0 DC 5", klok,
+      `X1 ${D.pinnen.map((p) => ({ a0: "0", a1: "0", a2: "0", e1: "e", e2: "0", e3: "v", vdd: "v", vss: "0" })[p.pin] ?? p.pin).join(" ")} ${D.naam}`,
+      `X2 ${T.pinnen.map((p) => ({ clk: "y0", cken: "0", rst: "0", vdd: "v", vss: "0" })[p.pin] ?? `t_${p.pin}`).join(" ")} ${T.naam}`, ".end", ""].join("\n"), { knopen: ["y0", "t_q0", "t_q1"], stap: 1 / 48000 });
+    const voor = l.verder(40), na = l.verder(80);
+    assert.ok(voor["v(y0)"].every((v) => v > 4.9), `${w}: Y0 is vanaf het eerste monster hoog`);
+    assert.ok(voor["v(t_q0)"].at(-1) > 4.9 && voor["v(t_q1)"].at(-1) < 0.1, `${w}: nog niet geteld`);
+    assert.ok(na["v(t_q1)"].at(-1) > 4.9, `${w}: een keer geteld`);
+  }
+});
