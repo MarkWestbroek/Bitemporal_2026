@@ -86,6 +86,12 @@ const KEUZES = {
   schakelaar: [{ soort: "toggle", naam: "tuimelschakelaar" }, { soort: "button", naam: "drukknop", vasthouden: true, maat: "medium" }],
 };
 
+/** De drukknop die je vasthoudt, als weergave (zonder de naam van de keuze). */
+const drukknop = () => {
+  const { naam: _naam, ...weergave } = KEUZES.schakelaar[1];
+  return weergave;
+};
+
 const SNELHEDEN = [0.25, 0.5, 1, 2];
 /** De kleuren van de meters, in de volgorde waarin je ze prikt. */
 const METERKLEUR = ["#f97316", "#06b6d4", "#a855f7", "#84cc16", "#ec4899", "#eab308"];
@@ -803,7 +809,10 @@ function bedienLive(wijzigingen) {
   // Meer onderdelen tegelijk is een patch: ook dat is een eigen bediening.
   const eersteWat = wijzigingen[0];
   const kort = wijzigingen.length === 1 && eersteWat.stand.pos != null ? (x) => x > t0 - 0.2 : () => false;
-  const stimuli = [...s.stimuli.filter((x) => !(x.id === eersteWat.id && kort(x.t))), ...wijzigingen.map((w) => ({ t: t0, id: w.id, naam: w.naam, stand: w.stand }))];
+  // Een draaiknop gaat in kwartstappen (zie draaiEncoder): in het logboek is doordraaien één regel met
+  // de eindstand. De netlijst van elke kwartstap blijft wel in de opname, anders mist het narekenen de pulsen.
+  const draait = wijzigingen.length === 1 && eersteWat.stand.stap != null ? (x) => x.stand?.stap != null && x.t > t0 - 0.2 : () => false;
+  const stimuli = [...s.stimuli.filter((x) => !(x.id === eersteWat.id && (kort(x.t) || draait(x)))), ...wijzigingen.map((w) => ({ t: t0, id: w.id, naam: w.naam, stand: w.stand }))];
   const opname = /** @type {any} */ (s).opname;
   const metVervolg = opname ? { opname: { ...opname, vervolgen: [...(opname.vervolgen || []).filter((v) => !kort(v.vanaf)), { vanaf: t0, netlijst: n.tekst }], stimuli } } : {};
   zet({ stimuli, ...(s.t < t0 ? { t: t0 } : {}), ...metVervolg });
@@ -825,7 +834,7 @@ export function bedien(id, stand) {
 /**
  * Een paar onderdelen in één keer anders zetten, zoals een patch doet: één nieuwe netlijst, dus één
  * overgang, en niet één per knop.
- * @param {[string, {pos?: number, dicht?: boolean, plug?: boolean}][]} lijst
+ * @param {[string, {pos?: number, dicht?: boolean, plug?: boolean, stap?: number}][]} lijst
  */
 export function bedienMeer(lijst) {
   if (!lijst.length) return;
@@ -858,6 +867,58 @@ export function bedienMeer(lijst) {
 }
 /** @type {any} */
 let bedienKlok = null;
+
+/**
+ * Hoe lang een kwartstap van een draaiknop duurt, in de tijd van de simulatie (s): lang genoeg dat
+ * de schakeling elke stand ziet. De motor rekent in blokken; twee stappen binnen één blok zouden
+ * samenvallen, dus de volgende stap wacht tot de motor zo ver is.
+ */
+const ENCODER_STAP = 0.004;
+/** Het tijdstip (simulatie) van de laatste kwartstap. */
+let encoderLaatst = -1;
+/** Per draaiknop de stand waar hij naartoe draait (kwartstappen). */
+const encoderDoel = /** @type {Map<string, number>} */ (new Map());
+/** @type {any} */
+let encoderKlok = null;
+
+/** Kan er aan een draaiknop gedraaid worden? Tijdens een run alleen op de live motor. */
+export const encoderKan = (/** @type {{status: string, motor: string}} */ s) => s.status === "leeg" || s.motor === "live";
+
+/**
+ * Draai een draaiknop (encoder) een aantal klikken, vooruit of terug. Een klik is `perKlik`
+ * kwartstappen; die gaan een voor een (A en B sluiten om beurten), want in één sprong ziet de
+ * schakeling niets. Dat kan alleen op de live motor: met ngspice is elke bediening één sprong. Loopt
+ * er nog niets, dan gaat de stand er direct in.
+ * @param {string} id
+ * @param {number} klikken
+ */
+export function draaiEncoder(id, klikken) {
+  const s = useSchakelingRun.getState();
+  const b = s.bedienbaar.find((x) => x.id === id);
+  if (!b || b.soort !== "encoder" || !klikken || !encoderKan(s)) return;
+  const doel = (encoderDoel.get(id) ?? b.stap ?? 0) + Math.round(klikken) * (b.perKlik || 4);
+  if (s.status === "leeg") return bedienMeer([[id, { stap: doel }]]);
+  encoderDoel.set(id, doel);
+  if (!encoderKlok) encoderTik();
+}
+
+function encoderTik() {
+  encoderKlok = null;
+  const s = useSchakelingRun.getState();
+  const t = s.uitkomst?.tijd?.[s.uitkomst.tijd.length - 1] ?? 0;
+  if (t < encoderLaatst) encoderLaatst = -1; // een nieuwe run
+  if (t >= encoderLaatst + ENCODER_STAP || !s.uitkomst) {
+    for (const [id, doel] of [...encoderDoel]) {
+      const nu = s.bedienbaar.find((x) => x.id === id)?.stap ?? 0;
+      if (nu === doel || !encoderKan(s) || !s.bedienbaar.some((x) => x.id === id)) encoderDoel.delete(id);
+      else {
+        bedienMeer([[id, { stap: nu + Math.sign(doel - nu) }]]);
+        encoderLaatst = t;
+      }
+    }
+  }
+  if (encoderDoel.size) encoderKlok = setTimeout(encoderTik, 2);
+}
 /** @type {number|null} */
 let bedienVanaf = null;
 /** @type {Map<string, {naam: string, stand: {pos?: number, dicht?: boolean}}>} */
@@ -1072,6 +1133,8 @@ function useAfspelen() {
 }
 
 /** Een bedienbaar onderdeel zoals een lezer het kent: wat het doet, met zijn nummer ("attack (P1)"). */
+/** De stand van een draaiknop in klikken: "3", of "2,5" als hij tussen twee klikken staat. */
+const klikTekst = (b) => String(Math.round(((b.stap ?? 0) / (b.perKlik || 4)) * 100) / 100).replace(".", ",");
 const bedienNaam = (elements, b) => (elements[b.element ?? b.id]?.data?.functie ? `${elements[b.element ?? b.id].data.functie} (${b.naam})` : b.naam);
 
 /** De jacks waar de plug in zit door een bron op hun tip (een toon, of bij live een poort). */
@@ -1613,6 +1676,12 @@ export function Sidebar() {
                 <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={plugErin(b, doorBron)} disabled={doorBron.includes(b.id)} onChange={(e) => bedien(b.id, { plug: e.target.checked })} />
                 {bedienNaam(elements, b)}: {plugErin(b, doorBron) ? (doorBron.includes(b.id) ? "plug erin (door de bron)" : "plug erin") : "geen plug"}
               </label>
+            ) : b.soort === "encoder" ? (
+              <div key={b.id} data-testid={`simulatie-bedien-${b.naam}`} data-stap={b.stap ?? 0} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title={encoderKan(run) ? `Een draaiknop zonder eindstops. Een klik is ${b.perKlik || 4} kwartstappen; ze gaan een voor een.` : "Draaien kan alleen met Rekenen op Live: met ngspice is elke bediening één sprong, en daar ziet de schakeling niets van."}>
+                <span style={{ flex: 1 }}>{bedienNaam(elements, b)}: klik {klikTekst(b)}</span>
+                <button type="button" data-testid={`simulatie-bedien-${b.naam}-terug`} style={{ ...veld, padding: "0 6px", cursor: "pointer" }} disabled={!encoderKan(run)} onClick={() => draaiEncoder(b.id, -1)} title="Een klik terug">◀</button>
+                <button type="button" data-testid={`simulatie-bedien-${b.naam}-verder`} style={{ ...veld, padding: "0 6px", cursor: "pointer" }} disabled={!encoderKan(run)} onClick={() => draaiEncoder(b.id, 1)} title="Een klik verder">▶</button>
+              </div>
             ) : b.soort === "schakelaar" ? (
               <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }}>
                 <input type="checkbox" data-testid={`simulatie-bedien-${b.naam}`} checked={!!b.dicht} onChange={(e) => bedien(b.id, { dicht: e.target.checked })} />
@@ -1804,12 +1873,14 @@ function SchemaMetLicht({ diagramId }) {
       // een jumper is in een geïmporteerd schema een stekker, maar je bedient hem als schakelaar.
       const eid = b.element ?? b.id;
       const g = groepVan(wortel, eid);
-      const weergave = elements[eid] ? weergaveVoor({ ...elements[eid], id: b.id }, opstelling) ?? weergaveVoor({ ...elements[eid], id: b.id, elementType: b.soort }, opstelling) : null;
+      // Een draaiknop tekent het scherm zelf (EncoderKnop); zijn drukas (`vasthouden`) is standaard een drukknop.
+      const eigen = opstelling?.koppelingen?.some((k) => k.onderdeel === b.id);
+      const weergave = b.soort === "encoder" ? /** @type {any} */ ({ soort: "encoder" }) : b.vasthouden && !eigen ? /** @type {any} */ ({ ...drukknop(), label: "" }) : elements[eid] ? weergaveVoor({ ...elements[eid], id: b.id }, opstelling) ?? weergaveVoor({ ...elements[eid], id: b.id, elementType: b.soort }, opstelling) : null;
       if (!g || !weergave) continue;
       const o = omvangVan(g);
       const [x, y0] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
       // Twee regels op één element staan onder elkaar, zodat ze niet over elkaar vallen.
-      const samen = b.element ? bedienbaar.filter((r) => r.element === b.element && r.soort !== "jack") : [b];
+      const samen = bedienbaar.filter((r) => (r.element ?? r.id) === eid && r.soort !== "jack");
       const y = y0 + (samen.indexOf(b) - (samen.length - 1) / 2) * 7.5 * WEERGAVE_SCHAAL;
       lijst.push({ sleutel: b.id, wat: "bedien", id: b.id, x, y, weergave: { ...weergave, label: "", maat: weergave.maat ?? "small" } });
     }
@@ -1894,6 +1965,7 @@ function SchemaWeergaven({ plekken }) {
     if (p.wat === "bedien") {
       const b = bedienbaar.find((x) => x.id === p.id);
       if (!b) return null;
+      if (b.soort === "encoder") return <EncoderKnop key={p.sleutel} b={b} naam={bedienNaam(elements, b)} x={p.x} y={p.y} schaal={K} />;
       const potmeter = b.soort === "potmeter";
       const titel = potmeter ? `${bedienNaam(elements, b)}: ${Math.round((b.pos ?? 0.5) * 100)}% (slepen of het wieltje)` : `${bedienNaam(elements, b)}: ${b.dicht ? "dicht" : "open"} (klik om om te zetten)`;
       return (
@@ -2310,7 +2382,7 @@ function Paneel({ gevonden, panelen, diagramId, alleen, los = false }) {
   // Een knop aan een schakelaar (of andersom) kan niet: dan is hij niet te bedienen.
   const gekoppeld = Object.fromEntries(Object.entries(controls).filter(([id, onderdeel]) => {
     const b = bedienbaar.find((x) => x.id === onderdeel), c = paneel.controls[id];
-    return TONEND.has(c.soort) || (!!b && (b.soort === "potmeter") === isRegelaar(c));
+    return TONEND.has(c.soort) || (!!b && b.soort !== "encoder" && (b.soort === "potmeter") === isRegelaar(c));
   }));
   const alsOnderdeel = (id, stand) => /** @type {[string, {pos?: number, dicht?: boolean}]} */ ([controls[id], isRegelaar(paneel.controls[id]) ? { pos: paneelStand(paneel.controls[id], Number(stand)) } : { dicht: !!stand }]);
   const zetStand = (id, stand) => bedien(...alsOnderdeel(id, stand));
@@ -2469,8 +2541,46 @@ export function Main() {
   );
 }
 
+/**
+ * Een draaiknop (encoder) op het schema: een knop zonder eindstops met een pijltje aan weerszijden.
+ * Het wieltje of een pijltje geeft één klik; de streep op de knop draait mee (20 klikken per rondje).
+ * @param {{b: any, naam: string, x: number, y: number, schaal: number}} props
+ */
+function EncoderKnop({ b, naam, x, y, schaal }) {
+  const kan = useSchakelingRun((s) => encoderKan(s));
+  const ref = useRef(/** @type {SVGGElement|null} */ (null));
+  // Het wieltje zelf aanhaken: React hangt `wheel` passief op, en dan zoomt het schema mee.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const opWiel = (/** @type {WheelEvent} */ e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      draaiEncoder(b.id, e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", opWiel, { passive: false });
+    return () => el.removeEventListener("wheel", opWiel);
+  }, [b.id]);
+  const hoek = ((b.stap ?? 0) / (b.perKlik || 4)) * 18;
+  const pijl = (/** @type {number} */ r, /** @type {string} */ wat) => (
+    <g data-encoder-pijl={wat} style={{ cursor: kan ? "pointer" : "not-allowed" }} onClick={(e) => { e.stopPropagation(); draaiEncoder(b.id, r); }}>
+      <rect x={r * 5.6 - 1.6} y={-2} width={3.2} height={4} fill="transparent" />
+      <path d={`M ${r * 6.6} 0 L ${r * 4.6} -1.3 L ${r * 4.6} 1.3 Z`} fill={kan ? "var(--s-fg, #1f2937)" : "var(--s-fg-muted, #94a3b8)"} />
+    </g>
+  );
+  return (
+    <g ref={ref} data-bedien={b.id} data-encoder data-stap={b.stap ?? 0} transform={`translate(${x} ${y}) scale(${schaal})`} opacity={kan ? 1 : 0.55}>
+      <title>{kan ? `${naam}: klik ${klikTekst(b)} (het wieltje of een pijltje; een klik is ${b.perKlik || 4} kwartstappen)` : `${naam}: draaien kan alleen met Rekenen op Live`}</title>
+      <circle cx={0} cy={0} r={3.2} fill="#2a2a2a" stroke="#000" strokeWidth={0.15} />
+      <line x1={0} y1={-0.8} x2={0} y2={-2.9} stroke="#e5e7eb" strokeWidth={0.5} strokeLinecap="round" transform={`rotate(${hoek})`} />
+      {pijl(-1, "terug")}
+      {pijl(1, "verder")}
+    </g>
+  );
+}
+
 /** Een stand in woorden: "dicht", "open", "plug erin" of "op 70%". */
-const stimulusTekst = (stand) => (stand.plug != null ? (stand.plug ? "plug erin" : "plug eruit") : stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
+const stimulusTekst = (stand) => (stand.stap != null ? `op stap ${stand.stap}` : stand.plug != null ? (stand.plug ? "plug erin" : "plug eruit") : stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
 
 /** Per bedienbaar onderdeel met meer dan één mogelijke weergave: welke het op het schema krijgt. */
 function WeergaveKeuze() {
@@ -2484,7 +2594,9 @@ function WeergaveKeuze() {
       <p style={kop}>Weergave</p>
       {metKeuze.map((b) => {
         const keuzes = KEUZES[b.soort];
-        const gekozen = opstelling.koppelingen.find((k) => k.onderdeel === b.id)?.weergave?.soort ?? keuzes[0].soort;
+        // De drukas van een draaiknop (`vasthouden`) is standaard een drukknop, de rest de eerste keuze.
+        const standaard = b.vasthouden ? keuzes[1] : keuzes[0];
+        const gekozen = opstelling.koppelingen.find((k) => k.onderdeel === b.id)?.weergave?.soort ?? standaard.soort;
         return (
           <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
             <span style={{ flex: 1 }}>{bedienNaam(elements, b)}</span>
@@ -2494,7 +2606,7 @@ function WeergaveKeuze() {
               value={gekozen}
               onChange={(e) => {
                 const k = keuzes.find((x) => x.soort === e.target.value);
-                if (!k || k === keuzes[0]) return zetWeergave(b.id, null);
+                if (!k || k === standaard) return zetWeergave(b.id, null);
                 const { naam: _naam, ...weergave } = k;
                 zetWeergave(b.id, weergave);
               }}

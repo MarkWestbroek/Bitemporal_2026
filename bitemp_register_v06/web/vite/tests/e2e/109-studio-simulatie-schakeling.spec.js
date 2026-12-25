@@ -1933,3 +1933,113 @@ test("jumper: te bedienen op het schema, met drie pootjes twee schakelaars", asy
   await expect(knop(`${J}JP2#12`).locator('[data-weergave="toggle"]')).toHaveCount(1);
   expect(await staat((s) => s.fout || "")).toBe("");
 });
+
+// Draaiknop met drukas (encoder, Schakeling 1.66.0, 26-12): een klik is vier kwartstappen, die een
+// voor een gaan (A sluit eerst, dan B), want in één sprong ziet de schakeling niets. Dat kan alleen
+// live. De drukas is een drukknop die je vasthoudt. In het logboek is doordraaien één regel.
+test("draaiknop (encoder): een klik gaat in kwartstappen, de drukas is een drukknop, alleen live", async ({ page }) => {
+  test.setTimeout(240_000);
+  const BOUW = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/bouw.js";
+  const SYMBOLEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/symbolen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [BOUW, SYMBOLEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ BOUW, SYMBOLEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const { bouwSchakeling, net, aarde, voeding } = m[BOUW];
+      const knop = m[SYMBOLEN].icSymbool("stekker", { links: [["A", "1"], ["C", "2"], ["B", "3"]], rechts: [["S1", "4"], ["S2", "5"]] });
+      const NEER = { rot: 90 };
+      // A, B en de drukas hangen elk met 10k aan +5V; C en S2 liggen aan aarde. Dicht = 0 V.
+      const v = bouwSchakeling({
+        id: "encoderproef", naam: "Draaiknop (test)", rubriek: "TEST", beschrijving: "",
+        onderdelen: [
+          ["R1", "weerstand", "10k", 8, 6, NEER],
+          ["R2", "weerstand", "10k", 12, 6, NEER],
+          ["R3", "weerstand", "10k", 34, 6, NEER],
+          ["SW1", knop, "EC11E", 22, 16],
+        ],
+        netten: [
+          voeding("+5V", "R1.1", "R2.1", "R3.1"),
+          net("A", [8, 14], "R1.2", "SW1.A"),
+          net("B", [12, 20], "R2.2", "SW1.B"),
+          net("DRUK", [34, 14], "R3.2", "SW1.S1"),
+          aarde("SW1.C", "SW1.S2"),
+        ],
+      });
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { BOUW, SYMBOLEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  await expect.poll(() => staat((s) => s.bedienbaar.map((b) => `${b.naam}:${b.soort}`).join(",")), { timeout: 15_000 }).toBe("SW1:encoder,SW1 druk:schakelaar");
+  const E = "vb:encoderproef:SW1";
+  const rij = page.getByTestId("simulatie-bedien-SW1");
+  await expect(rij).toContainText("SW1: klik 0");
+
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  // Op het schema: de draaiknop en eronder de drukas als drukknop (niet over elkaar).
+  const knop = schema.locator(`[data-bedien="${E}"]`), druk = schema.locator(`[data-bedien="${E}#SW"]`);
+  await expect(knop).toHaveAttribute("data-encoder", /.*/);
+  await expect(druk.locator('[data-weergave="button"]')).toHaveCount(1);
+  expect(await knop.getAttribute("transform")).not.toBe(await druk.getAttribute("transform"));
+
+  // In rust zijn A, B en DRUK hoog. Wat de lijnen sinds een tijdstip deden: laagste waarde en de
+  // tijd waarop ze voor het eerst onder 2,5 V kwamen.
+  const sinds = (t0) => staat(new Function("s", `const t0=${t0}; const uit={}; for (const k of ["a","b","druk"]) { const v=s.uitkomst.vectoren["v("+k+")"]||[]; let laag=9, eerst=null; for (let i=0;i<v.length;i++) { if (s.uitkomst.tijd[i]<t0) continue; if (v[i]<laag) laag=v[i]; if (eerst==null && v[i]<2.5) eerst=s.uitkomst.tijd[i]; } uit[k]={laag, eerst, nu:v[v.length-1]}; } return uit;`));
+  const nu = () => staat((s) => s.uitkomst.tijd[s.uitkomst.tijd.length - 1]);
+  await page.waitForTimeout(500);
+  const rust = await sinds(0);
+  for (const k of ["a", "b", "druk"]) expect(rust[k].laag, `${k} is in rust hoog`).toBeGreaterThan(4.5);
+
+  // Een klik verder in de zijbalk: vier kwartstappen. A gaat eerst laag, dan B; aan het eind zijn
+  // beide weer hoog. In het logboek één regel met de eindstand.
+  const t1 = await nu();
+  await page.getByTestId("simulatie-bedien-SW1-verder").click();
+  await expect(rij).toHaveAttribute("data-stap", "4");
+  await expect(rij).toContainText("klik 1");
+  await page.waitForTimeout(500);
+  const klik = await sinds(t1);
+  expect(klik.a.laag).toBeLessThan(0.5);
+  expect(klik.b.laag).toBeLessThan(0.5);
+  expect(klik.a.eerst).toBeLessThan(klik.b.eerst);
+  expect(klik.a.nu).toBeGreaterThan(4.5);
+  expect(klik.b.nu).toBeGreaterThan(4.5);
+  expect(klik.druk.laag).toBeGreaterThan(4.5);
+  expect(await staat((s) => s.stimuli.map((x) => `${x.naam} ${JSON.stringify(x.stand)}`))).toEqual(['SW1 {"stap":4}']);
+  await expect(page.getByTestId("simulatie-schakeling-stimuli")).toContainText("SW1 op stap 4");
+
+  // Terug met het pijltje op het schema: nu gaat B eerst laag.
+  const t2 = await nu();
+  await knop.locator('[data-encoder-pijl="terug"]').click({ force: true });
+  await expect(knop).toHaveAttribute("data-stap", "0");
+  await page.waitForTimeout(500);
+  const terug = await sinds(t2);
+  expect(terug.b.eerst).toBeLessThan(terug.a.eerst);
+  expect(await staat((s) => s.stimuli.length)).toBe(2);
+  // Het wieltje op de knop: een tik omhoog is een klik verder.
+  await knop.locator("circle").first().hover({ force: true });
+  await page.mouse.wheel(0, -100);
+  await expect(knop).toHaveAttribute("data-stap", "4");
+
+  // De drukas: ingedrukt is DRUK laag, losgelaten weer hoog.
+  const t3 = await nu();
+  await druk.locator('[data-weergave="button"]').dispatchEvent("pointerdown", { pointerId: 1 });
+  await expect.poll(() => staat((s) => s.uitkomst.vectoren["v(druk)"].at(-1)), { timeout: 5_000 }).toBeLessThan(0.5);
+  await druk.locator('[data-weergave="button"]').dispatchEvent("pointerup", { pointerId: 1 });
+  await expect.poll(() => staat((s) => s.uitkomst.vectoren["v(druk)"].at(-1)), { timeout: 5_000 }).toBeGreaterThan(4.5);
+  expect((await sinds(t3)).a.laag).toBeGreaterThan(4.5);
+
+  // Met ngspice is elke bediening één sprong: draaien kan dan niet, de knop staat uit.
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("nauwkeurig");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-bedien-SW1-verder")).toBeDisabled({ timeout: 60_000 });
+  await expect(rij).toHaveAttribute("title", /alleen met Rekenen op Live/);
+  expect(await staat((s) => s.fout || "")).toBe("");
+});

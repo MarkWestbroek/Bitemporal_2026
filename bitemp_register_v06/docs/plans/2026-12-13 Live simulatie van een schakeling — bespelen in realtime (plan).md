@@ -773,6 +773,17 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   Een jumper met drie pootjes is twee regels (`<element-id>#12` en `#23`): twee schakelaars onder
   elkaar op het onderdeel. De keuzelijst *Weergave* (tuimelschakelaar of drukknop) werkt per brug.
   Browsertest: 109, "jumper".
+- **Draaiknop met drukas** (encoder, Schakeling 1.66.0, 26-12). De regel heeft de soort `encoder` met
+  `stap` (kwartstappen, zonder grens) en `perKlik`. Op het schema een knop zonder eindstops met een
+  pijltje aan weerszijden; het wieltje of een pijltje geeft één klik, de lijst *Bediening* heeft dezelfde
+  twee pijltjes. Een klik gaat in losse kwartstappen (`draaiEncoder`): A en B sluiten om beurten, want
+  in één sprong ziet de schakeling niets. De stappen lopen op de tijd van de simulatie (4 ms per stap,
+  en nooit twee in één rekenblok van de motor); op musicbrain-enc5front duurt een klik zo ongeveer
+  0,1 s. Dat kan alleen live: met ngspice is elke bediening één sprong, dus daar staat de knop uit, met
+  de reden erbij. In het logboek is doordraaien één regel met de eindstand; de netlijst van elke
+  kwartstap blijft in de opname. De drukas is een eigen regel (`<element-id>#SW`, `vasthouden`) en
+  standaard een drukknop die je vasthoudt. Een draaiknop koppelt niet aan een control in het paneel.
+  Browsertest: 109, "draaiknop (encoder)".
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
