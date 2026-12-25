@@ -731,6 +731,18 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
     een toon af, dus voor het beoordelen van dynamiek zet je het uit.
   - Een meter op een knoop aan de rand van de tekening werd afgesneden; de tekening laat nu zien wat
     buiten haar rand steekt.
+- **Luidsprekerkast bij het beluisteren** (25-12-2026, wens Mark; `simulatie-kast`, `simulatie/luisterKast.js`):
+  tussen de schakeling en je oren een kast, want de spanning op de luidsprekerklemmen klinkt zonder
+  kast schel en dun. Drie keuzes: *geen*, *gitaarkast (1 × 12 inch)* en *eigen impulsrespons*. De
+  gitaarkast is een vaste benadering met zes filters (`KAST_FILTERS`): niets onder de 70 Hz, +4 dB bij
+  de conusresonantie op 110 Hz, een dal van 3 dB rond 450 Hz, +5 dB rond 2,6 kHz en daarboven 24 dB
+  per octaaf omlaag. Het is een benadering uit algemene kennis van gitaarluidsprekers, niet gemeten
+  aan een kast. De eigen impulsrespons is een geluidsbestand dat je zelf kiest (een opname van een
+  kast; de eerste seconde telt); de browser onthoudt het, het staat niet in het project. Keten: kern →
+  compressie → 20 Hz hoogdoorlaat → kast → volume → begrenzer. Alleen voor het oor: de meters, de
+  scoop en de opname veranderen niet. Een luidspreker als onderdeel, met de impedantie waar de
+  eindtrap op reageert, is iets anders en hoort in het schema (wens doorgegeven aan ONDERDEELBIEB en
+  M2-ELECTRONICA).
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
