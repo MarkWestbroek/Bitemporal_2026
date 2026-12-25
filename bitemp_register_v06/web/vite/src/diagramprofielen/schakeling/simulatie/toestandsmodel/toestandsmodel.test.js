@@ -1195,6 +1195,42 @@ test("chip met een analoge uitgang (analoogUit): volt ten opzichte van VSS, acht
   assert.throws(() => leidAf(net(0), { fs: FS, uitgangen: ["uit"], chips: { VERTRAAG: { ...VERTRAAG, uitWeerstand: 0 } } }), /uitWeerstand/);
 });
 
+// Een chip zonder geheugen (een omkeerder) en een teller van opgaande flanken erachter.
+const OMKEER = { lees: ["in"], uit: ["uit"], lengte: 0, js: `{ begin(s, inp, uit) { uit[0] = inp[0] ? 0 : 1; }, stap(s, inp, uit) { uit[0] = inp[0] ? 0 : 1; } }` };
+const FLANKEN = {
+  lees: ["clk"], uit: ["q"], lengte: 2,
+  js: `{ begin(s, inp, uit) { s[0] = 0; s[1] = inp[0]; uit[0] = 0; }, stap(s, inp, uit) { if (inp[0] && !s[1]) ++s[0]; s[1] = inp[0]; uit[0] = s[0] & 1; } }`,
+};
+
+test("werkpunt: een chip zonder geheugen heeft zijn uitgang al bij het begin, dus wat erachter hangt ziet geen flank (26-12)", () => {
+  const sub = [".subckt OMKEER in uit vdd vss", "Rx in vss 1G", ".ends", ".subckt FLANKEN clk q vdd vss", "Rx clk vss 1G", ".ends"];
+  const net = (vin, keten) => ["begin", ...sub, "Vdd vdd 0 DC 5", `Vin a 0 DC ${vin}`,
+    ...keten.map((_, k) => `XO${k} ${k ? "n" + k : "a"} n${k + 1} vdd 0 OMKEER`), `XT n${keten.length} q vdd 0 FLANKEN`, "RL q 0 10k", ".end", ""].join("\n");
+  const chips = { OMKEER, FLANKEN };
+  // Eén omkeerder met een lage ingang: zijn uitgang is hoog. Zonder de chips in het werkpunt begon hij
+  // laag en zag de teller op het tweede monster een flank.
+  for (const [vin, lang, hoog] of [[0, 1, 1], [5, 1, 0], [0, 2, 0], [5, 2, 1], [0, 5, 1], [5, 6, 1]]) {
+    const kern = maakKern(leidAf(net(vin, Array(lang).fill(0)), { fs: FS, uitgangen: ["q", "n" + lang], chips }));
+    assert.ok(kern.werkpunt(), `vin ${vin}, ${lang} omkeerders: werkpunt`);
+    const y = [new Float64Array(48), new Float64Array(48)];
+    kern.blok(48, y);
+    assert.ok(Math.abs(y[1][0] - 5 * hoog) < 1e-4, `vin ${vin}, ${lang} omkeerders: het eerste monster is ${y[1][0]}, verwacht ${5 * hoog}`);
+    assert.equal(kern.toestand().digitaal.XT[0], 0, `vin ${vin}, ${lang} omkeerders: de teller telde een flank die er niet was`);
+  }
+  // Een ring van één omkeerder komt niet tot rust: het werkpunt houdt op en de kern rekent door.
+  const ring = ["ring", ...sub, "Vdd vdd 0 DC 5", "XO1 n n vdd 0 OMKEER", "RL n 0 10k", ".end", ""].join("\n");
+  const kern = maakKern(leidAf(ring, { fs: FS, uitgangen: ["n"], chips }));
+  assert.ok(kern.werkpunt());
+  const y = new Float64Array(8);
+  kern.blok(8, y);
+  assert.ok(y.every((v) => Math.abs(v) < 1e-4 || (v > 4 && v < 5)), `de ring: ${Array.from(y)}`);
+  // Zonder werkpunt blijft het zoals het was: de chip begint met alle ingangen 0 (uitgang hoog) en leest na het eerste monster.
+  const los = maakKern(leidAf(net(5, [0]), { fs: FS, uitgangen: ["n1"], chips }));
+  const z = new Float64Array(4);
+  los.blok(4, z);
+  assert.ok(Math.abs(z[0] - 5) < 1e-4 && Math.abs(z[1]) < 1e-4, `zonder werkpunt: ${Array.from(z)}`);
+});
+
 test("T-kaart: een puls komt TD later aan, half zo groot bij aanpassing, en zonder weerkaatsing", () => {
   // 10 ms is op 48 kHz precies 480 monsters: dan is de lijn exact (geen interpolatie).
   const net = "lijn\nV1 in 0 PULSE(0 1 1m 100u 100u 2m 100m)\nR1 in a 600\nT1 a 0 b 0 Z0=600 TD=10m\nR2 b 0 600\n.end\n";

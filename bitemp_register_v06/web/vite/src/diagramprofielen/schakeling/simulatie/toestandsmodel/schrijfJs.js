@@ -31,6 +31,8 @@ const lit = (x) => {
 };
 /** Zoveel tekens aan uitgangen gaan er hooguit in één functie (ruim onder de 60 KB bytecode van V8). */
 const UIT_STUK = 12000;
+/** Hoeveel ronden de chips in het werkpunt hooguit meedoen (zie werkpunt): genoeg voor een keten, eindig voor een ring. */
+const CHIP_RONDEN = 16;
 const OP = { "+": "+", "-": "-", "*": "*", "/": "/" };
 const KEUZE = new Set(["min", "max", "kies"]);
 const FN = { exp: "lexp", tanh: "Math.tanh", ln: "Math.log", sqrt: "Math.sqrt", atan: "Math.atan", splus: "splus", sigm: "sigm" };
@@ -695,7 +697,9 @@ export function schrijfKern(model, opties = {}) {
     inslingeren: 0,
     toestanden: [],
     // Achter de toestanden de spanning op elke lijn met vertraging en de stroom erdoor (afleiden.js zet die rijen in CL van rust).
-    uitgangen: [...toestanden.map((t) => ({ naam: t.naam, klem: null })), ...(model.tlijnen || []).flatMap((l) => [{ naam: l.naam + "_v", klem: null }, { naam: l.naam + "_i", klem: null }])],
+    uitgangen: [...toestanden.map((t) => ({ naam: t.naam, klem: null })), ...(model.tlijnen || []).flatMap((l) => [{ naam: l.naam + "_v", klem: null }, { naam: l.naam + "_i", klem: null }]),
+      // en met chips de spanning van elke uitgang (chipRijen in afleiden.js), voor de chips in het werkpunt
+      ...((model.digitaal || []).length ? model.uitgangen.map((u) => ({ naam: u.naam + "_rust", klem: null })) : [])],
     standen: standen.map((st) => ({ WL: st.rust.WL, WI: st.rust.WI, CL: [], CI: [], YL: st.rust.CL, YI: st.rust.CI })),
   // In rust blijft Newton bij een verzadigde transistor rond de oplossing springen met stappen van enkele
   // nV (afronding); 0,1 µV in een junctiespanning is voor een beginpunt ruim genoeg.
@@ -891,6 +895,24 @@ export function schrijfKern(model, opties = {}) {
       `      for (let k = 1; k <= stappen; ++k) goed = zoek(k / stappen, 20);`,
       `    }`,
       `    if (!goed) return false;`,
+      // De chips doen mee: een chip zonder geheugen (een decoder, een poort) moet in het werkpunt al de
+      // uitgang hebben die bij zijn ingangen hoort, anders ziet wat erachter hangt op het tweede monster
+      // een flank die er niet is. Elke ronde lezen de chips hun ingangen uit de oplossing (begin, met de
+      // echte ingangen) en wordt het werkpunt opnieuw gezocht, tot geen uitgang meer verandert. Een ring
+      // van chips komt niet tot rust: na ${CHIP_RONDEN} ronden blijft de laatste stand staan.
+      // De spanningen staan in rust.y achter de condensatoren en de lijnen (chipRijen in afleiden.js).
+      ...(DIG.length ? [
+        `    { const yB = Float64Array.from(y);`,
+        `      for (let ronde = 0; ronde < ${CHIP_RONDEN}; ++ronde) {`,
+        `        const oud = digRijen.map((r) => Array.from(r[2]));`,
+        `        y.set(rust.y.subarray(${NC + 2 * (model.tlijnen || []).length}, ${NC + 2 * (model.tlijnen || []).length} + y.length)); digStart.fill(1); digitaalLees();`,
+        `        let anders = false; for (let c = 0; c < oud.length && !anders; ++c) for (let k = 0; k < oud[c].length; ++k) if (digRijen[c][2][k] !== oud[c][k]) { anders = true; break; }`,
+        `        if (!anders) break;`,
+        `        const terug = rust.toestand(); digitaalZet();`,
+        `        if (!zoek(1, 20)) { rust.zetToestand(terug); digRijen.forEach((r, c) => r[2].set(oud[c])); digitaalZet(); break; }`,
+        `      }`,
+        `      y.set(yB); digStart.fill(1); }`,
+      ] : []),
       `    const s = rust.toestand();`,
       `    ${rustH} i.set(s.i); i1.set(s.i); wv.set(s.wv); wisTeller();`,
       ...(TL.length ? [`    tlVul(rust.y); tlZet();`] : []),
