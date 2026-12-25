@@ -480,6 +480,9 @@ export function schrijfKern(model, opties = {}) {
       `const rl = ${F(nL)}, w0e = ${F(nU)}, YB = ${F(NY * nL)}, YK = ${F(NY * nN)}, CB = ${F(NC * nL)}, CK = ${F(NC * nN)};`,
       `const altijd = new Uint8Array(${JSON.stringify(altijd)}), aktief = new Uint8Array(${nL}), act = new Int32Array(${nL}), plek = new Int32Array(${nL}), rc = ${F(nL)};   // welke lineaire bronnen meedoen`,
       `let cfgC = -1, nA = 0;`,
+      // Dun (26-12): van de gevouwen rijen van de uitgangen en de toestanden alleen wat niet nul is. sv is per
+      // monster het rechterlid van de actieve lineaire bronnen (rc) met daarachter de stromen van Newton.
+      `const sv = ${F(nL + nN)}, YP = new Int32Array(${NY + 1}), YX = new Int32Array(${NY * (nL + nN)}), YV = ${F(NY * (nL + nN))}, CP = new Int32Array(${NC + 1}), CX = new Int32Array(${NC * (nL + nN)}), CV = ${F(NC * (nL + nN))};`,
       ...(meer ? [] : ["WI", "YI", "CI"].map((mat) => `const ${mat}p = ${reeks(standen[0][mat].flat())};`)),
     );
     if (meer) stap.push(`const WIp = WI, YIp = YI, CIp = CI;`);
@@ -518,6 +521,7 @@ export function schrijfKern(model, opties = {}) {
       `    for (let r = 0; r < ${nU}; ++r) { vouw(WIp, UNq[r] * ${M}, Tc, We, r); for (let c = 0; c < ${nN}; ++c) We[r * ${nN} + c] += WIp[UNq[r] * ${M} + Nk[c]]; }`,
       `    for (let r = 0; r < ${NY}; ++r) vouw(YIp, r * ${M}, YB, YK, r);`,
       `    for (let r = 0; r < ${NC}; ++r) vouw(CIp, r * ${M}, CB, CK, r);`,
+      `    dun(YB, YK, ${NY}, YP, YX, YV); dun(CB, CK, ${NC}, CP, CX, CV);`,
       `  }`,
       `}`,
     );
@@ -526,7 +530,7 @@ export function schrijfKern(model, opties = {}) {
       const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
       stap.push(`rl[${l}] = ${[...van.map((g) => `gn[${g.e}] * w0_${g.q}`), kaal(nul(stromen[k].f))].join(" + ")};`);
     });
-    stap.push(`for (let a = 0; a < nA; ++a) rc[a] = rl[act[a]];`);
+    stap.push(`for (let a = 0; a < nA; ++a) sv[a] = rc[a] = rl[act[a]];`);
     if (nU) stap.push(`for (let r = 0; r < ${nU}; ++r) { let x = 0; for (let m = 0; m < nA; ++m) x += Tc[r * ${nL} + m] * rc[m]; w0e[r] = x; }`);
     const fC = Nn.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
     const aC = [];
@@ -611,6 +615,7 @@ export function schrijfKern(model, opties = {}) {
     stap.push(...pre, ...(deel.length ? [deel.join(" ")] : []), ...st);
   }
   if (R.length > 0) stap.push(`teller.rondes += it; if (it > teller.meesteRondes) teller.meesteRondes = it;`);
+  if (linPad && linPad.nN) stap.push(linPad.Nn.map((k, c) => `sv[${linPad.nL + c}] = i[${k}];`).join(" "));
   stap.push(`++teller.stappen;`);
   // Uitgangen en de nieuwe toestanden: eerst alles uitrekenen op de oude toestand, dan pas bijwerken.
   // Met lineaire bronnen buiten Newton: hun bijdrage komt uit de gevouwen matrices (rij·Bi·r + rij·K·x_N).
@@ -619,10 +624,16 @@ export function schrijfKern(model, opties = {}) {
     const t = [];
     for (let k = 0; k < NIN; k++) if (nietNul(matL, r, k)) t.push(`${coef(matL, r, k)} * ${inNaam(k)}`);
     for (let k = 0; k < M; k++) if (!linPad.Ln.includes(k) && nietNul(matI, r, k)) t.push(`${coef(matI, r, k)} * i[${k}]`);
-    linPad.Nn.forEach((k, c) => t.push(`${DK}[${r * linPad.nN + c}] * i[${k}]`));
-    return `${som(t)} + vouwRl(${DB}, ${r * linPad.nL})`;
+    return `${som(t)} + vouwRl(${DB === "YB" ? "YP, YX, YV" : "CP, CX, CV"}, ${r})`;
   };
-  if (linPad) extra.push(`function vouwRl(DB, van) { let x = 0; for (let m = 0; m < nA; ++m) x += DB[van + m] * rc[m]; return x; }`);
+  // Een condensator op de voeding heeft niets te maken met een bron op een logische lijn: haar rij is daar nul.
+  // Op de matrixkaart van MusicBrain (18 lineaire bronnen, 13 in Newton, 125 rijen) rekende de kern per monster
+  // 3900 producten waarvan de meeste met nul.
+  if (linPad) extra.push(
+    `/** Van elke rij van DB (tegen de actieve lineaire bronnen) en DK (tegen Newton) alleen wat niet nul is: P het begin per rij, X de plek in sv, V de waarde. */`,
+    `function dun(DB, DK, rijen, P, X, V) { let p = 0; for (let r = 0; r < rijen; ++r) { P[r] = p; for (let c = 0; c < nA; ++c) { const v = DB[r * ${linPad.nL} + c]; if (v !== 0) { X[p] = c; V[p++] = v; } } for (let c = 0; c < ${linPad.nN}; ++c) { const v = DK[r * ${linPad.nN} + c]; if (v !== 0) { X[p] = ${linPad.nL} + c; V[p++] = v; } } } P[rijen] = p; }`,
+    `function vouwRl(P, X, V, r) { let x = 0; for (let p = P[r], e = P[r + 1]; p < e; ++p) x += V[p] * sv[X[p]]; return x; }`,
+  );
   const uitRegels = uitgangen.map((uit, j) => {
     const v = lijn2("YL", j, "YI", "YB", "YK");
     return uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`;

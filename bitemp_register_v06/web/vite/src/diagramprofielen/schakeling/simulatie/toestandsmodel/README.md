@@ -432,6 +432,31 @@ De last groeit nu evenredig met het aantal chips in plaats van kwadratisch. Wat 
 (5 %) zijn de 128 grendels zelf: elk een bron en een stuurspanning per monster. Het maken van de kern
 is niet sneller geworden en groeit met de derde macht: één chip 0,8 s, twee 3,6 s, vier 35 s. Acht
 chips (de matrixkaart) zijn daarmee nog niet bruikbaar; dat vraagt een ijle oplosser in de afleiding.
+(Voor een matrix die alleen routeert is er sinds 26-12 het kiezermodel van ONDERDEELBIEB, zonder
+schakelaars in de vergelijkingen.)
+
+**Nullen overslaan (26-12).** Wat de lineaire bronnen en de bronnen van Newton betekenen voor elke
+uitgang en elke toestand stond in volle rijen (`YB`, `YK`, `CB`, `CK`), en de kern vermenigvuldigde
+per monster elke rij met alle actieve lineaire bronnen en alle bronnen van Newton. Een condensator op
+de voeding heeft niets te maken met een bron op een logische lijn: het meeste daarvan was nul. Bij een
+andere stand maakt de kern nu van elke rij een lijst van wat niet nul is (`dun`: het begin per rij, de
+plek in `sv`, de waarde), en per monster loopt `vouwRl` alleen die lijst af. `sv` is het rechterlid van
+de actieve lineaire bronnen met daarachter de stromen van Newton. De uitkomst is dezelfde, op de
+volgorde van optellen na (toets tegen `zonderLineair`, verschil onder 1e-9).
+
+Aanleiding: de matrixkaart van MusicBrain (acht MT8816 als kiezer, twee 74HCT595, een 74HC238, drie
+regelaars, 24 condensatoren). De 18 tri-state-uitgangen van de schuifregisters zijn lineaire bronnen,
+13 bronnen van de decoder staan in Newton, en er zijn 101 uitgangen en 24 toestanden: 3900 producten
+per monster. Gemeten in Node over 5 s geluid, 48 kHz:
+
+| | eerst | nu |
+|---|---|---|
+| de matrixkaart | 33 % van realtime | 17 % |
+| de 38 voorbeelden samen | 107 % | 109 % (binnen de ruis van de meting) |
+
+Wat overblijft is vooral Newton over de decoder (één stelsel van 13 per monster) en de 64 sinusbronnen
+van de meetopstelling. Meet de last over seconden, niet over tienden: de eerste 0,3 s is vooral het
+opwarmen van V8 en gaf voor deze kaart 64 % in plaats van 33 %.
 
 ### FET tegen ngspice (14-12-2026)
 
