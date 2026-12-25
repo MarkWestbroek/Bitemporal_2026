@@ -94,8 +94,10 @@ export function leidAf(tekst, opties) {
   const gevraagd = opties.uitgangen ?? (richtlijnen.uitgang ? [richtlijnen.uitgang] : []);
   if (!gevraagd.length) throw new Error("leidAf: geen uitgang opgegeven (optie uitgangen of richtlijn @uitgang)");
   // Wat een digitale chip leest, levert de kern als extra uitgang achter de gevraagde.
-  const { digitaal } = gelezen;
-  const uitgangen = [...gevraagd, ...new Set(digitaal.flatMap((d) => Object.values(d.lees)).filter((k) => k !== "0" && !gevraagd.includes(k)))];
+  // Hetzelfde voor de poorten van een lijn met vertraging (T-kaart, tlijn.js).
+  const { digitaal, tlijnen } = gelezen;
+  const uitgangen = [...gevraagd, ...new Set([...digitaal.flatMap((d) => Object.values(d.lees)), ...tlijnen.flatMap((l) => l.poorten.flat())].filter((k) => k !== "0" && !gevraagd.includes(k)))];
+  for (const l of tlijnen) if (!(l.td * fs >= 1)) throw new NietAfleidbaar(l.naam, `de vertraging (${l.td} s) is korter dan één monster op ${fs} Hz`);
   const klem = opties.klem !== undefined ? opties.klem : richtlijnen.klem !== undefined ? Number(richtlijnen.klem) : null;
   const inslingeren = opties.inslingeren ?? (richtlijnen.inslingeren !== undefined ? Number(richtlijnen.inslingeren) : 0.2);
   const T = 1 / fs;
@@ -156,6 +158,7 @@ export function leidAf(tekst, opties) {
 
   // rust: het werkpunt (gelijkstroom). Een condensator is dan open (1e15 Ω, zodat geen knoop zweeft)
   // en de toestanden doen niet mee: alleen de ingangen en de niet-lineaire stromen.
+  const GT = 1e3;   // de doorverbinding van een lijn in het werkpunt, in siemens
   const bouw = (bits, rust = false) => {
     const A = Array.from({ length: n }, () => new Float64Array(n));
     const g = (a, b, w) => {                       // geleiding w tussen a en b
@@ -163,7 +166,14 @@ export function leidAf(tekst, opties) {
       if (b >= 0) A[b][b] += w;
       if (a >= 0 && b >= 0) { A[a][b] -= w; A[b][a] -= w; }
     };
-    for (const e of R) g(kn(e.a), kn(e.b), 1 / e.w);
+    // Een lijn met vertraging geeft in het werkpunt de spanning van de ene poort door aan de andere, en de
+    // stroom die er aan de ene kant in gaat komt er aan de andere uit; haar min-knopen blijven los van elkaar
+    // (zoals ngspice). Haar Z0 is dan open, en tussen de poorten staat een geleiding GT op het verschil v1 − v2.
+    for (const e of R) g(kn(e.a), kn(e.b), rust && e.lijn ? 1e-15 : 1 / e.w);
+    if (rust) for (const l of tlijnen) {
+      const q = [[kn(l.poorten[0][0]), 1], [kn(l.poorten[0][1]), -1], [kn(l.poorten[1][0]), -1], [kn(l.poorten[1][1]), 1]];
+      for (const [a, sa] of q) for (const [b, sb] of q) if (a >= 0 && b >= 0) A[a][b] += GT * sa * sb;
+    }
     SW.forEach((e, k) => g(kn(e.a), kn(e.b), 1 / (bits[k] ? e.ron : e.roff)));
     for (const e of C) g(kn(e.a), kn(e.b), rust ? 1e-15 : ((e.stijf ? 1 : 2) * e.w) / T);
     for (const e of E) {
@@ -209,7 +219,13 @@ export function leidAf(tekst, opties) {
     const rij = (a, b) => S.map((kol) => (a >= 0 ? kol[a] : 0) - (b >= 0 ? kol[b] : 0));
     const nl = rust ? nu : nin;
     const deel = (rijen) => [rijen.map((r) => r.slice(0, nl)), rijen.map((r) => r.slice(nl))];
-    const [CL, CI] = deel(C.map((e) => rij(kn(e.a), kn(e.b))));
+    // In het werkpunt achter de condensatoren ook de spanning op elke lijn en de stroom erdoor (poort 1 in,
+    // poort 2 uit): daarmee vult de kern haar (tlVul).
+    const lijnRijen = !rust ? [] : tlijnen.flatMap((l) => {
+      const [v1, v2] = l.poorten.map(([plus, min]) => rij(kn(plus), kn(min)));
+      return [v1, v1.map((x, k) => GT * (x - v2[k]))];
+    });
+    const [CL, CI] = deel([...C.map((e) => rij(kn(e.a), kn(e.b))), ...lijnRijen]);
     const [WL, WI] = deel(stuur.map(([a, b]) => {
       const bron = stroomVan(a);
       if (bron === null) return rij(kn(a), kn(b));
@@ -259,6 +275,14 @@ export function leidAf(tekst, opties) {
     }),
     standen,
     oplosser: "stroom",
+    // Lijnen met vertraging: de vertraging in monsters, per poort de uitgangen van + en − (-1: aarde), per poort de bron.
+    tlijnen: tlijnen.map((l) => ({
+      naam: l.naam,
+      z0: l.z0,
+      monsters: l.td * fs,
+      lees: l.poorten.map((p) => p.map((k) => (k === "0" ? -1 : uitgangen.indexOf(k)))),
+      zet: l.zet.map((bron) => V.findIndex((v) => v.naam === bron)),
+    })),
     // Digitale chips (gebeurtenissen): per gelezen pin het nummer van de uitgang (-1: aarde), per uitgang het nummer van de bron.
     digitaal: digitaal.map((d) => ({
       naam: d.naam,

@@ -103,6 +103,16 @@ function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
     const [d, u] = [`${naam}.d_${p}`, `${naam}.u_${p}`];
     const bron = `V${naam}_${p}`;
     o.V.push({ naam: bron, a: d, b: "0", bron: { soort: "DC", waarde: 0 } });
+    if (dig.analoogUit?.includes(p)) {
+      // Een analoge uitgang: de chip geeft volt ten opzichte van VSS, achter zijn uitgangsweerstand.
+      if (vss === "0") o.R.push({ naam: `R${naam}_${p}`, a: d, b: pin[p], w: dig.uitWeerstand ?? 500 });
+      else {
+        o.E.push({ naam: `E${naam}_${p}`, a: u, b: vss, c: d, d: "0", w: 1, stroom: false });
+        o.R.push({ naam: `R${naam}_${p}`, a: u, b: pin[p], w: dig.uitWeerstand ?? 500 });
+      }
+      zet[p] = bron;
+      continue;
+    }
     const voeding = vss === "0" ? `V(${vdd})` : `V(${vdd},${vss})`;
     o.B.push({ naam: `B${naam}_${p}`, a: u, b: "0", u: `${vss === "0" ? "" : `V(${vss})+`}${voeding}*V(${d})`, spanning: true, params: {} });
     o.R.push({ naam: `R${naam}_${p}`, a: u, b: pin[p], w: 500 });
@@ -113,7 +123,7 @@ function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
 
 /**
  * @typedef {object} Onderdelen
- * @property {{naam: string, a: string, b: string, w: number}[]} R
+ * @property {{naam: string, a: string, b: string, w: number, lijn?: boolean}[]} R  lijn: de Z0 van een T-kaart (in het werkpunt open)
  * @property {{naam: string, a: string, b: string, w: number, stijf: boolean}[]} C  stijf: de pool van een opamp (achterwaarts Euler)
  * @property {{naam: string, a: string, b: string, bron: any}[]} V
  * @property {{naam: string, a: string, b: string, bron: any}[]} I  stroombron: de stroom van a door de bron naar b
@@ -125,6 +135,8 @@ function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
  * @property {Map<string, any>} apparaten  per onderdeel (naam in kleine letters) hoe zijn stroom te vinden is
  * @property {{naam: string, soort: string, chip: import("./digitaal.js").Chip, lees: Record<string, string>, zet: Record<string, string>}[]} digitaal
  *   digitale chips die de kern als gebeurtenis rekent: welke knopen hij leest, welke bron per uitgang
+ * @property {{naam: string, z0: number, td: number, poorten: [string, string][], zet: string[]}[]} tlijnen
+ *   T-kaarten (tlijn.js): de vertraging in seconden, per poort de knopen + en −, en de bron achter Z0
  */
 
 /**
@@ -135,7 +147,7 @@ function digitaalDeel(o, naam, subckt, dig, subPinnen, knopen) {
  */
 export function leesNetlijst(tekst, opties = {}) {
   /** @type {Onderdelen} */
-  const o = { R: [], C: [], V: [], I: [], E: [], B: [], SW: [], digitaal: [], richtlijnen: {}, apparaten: new Map() };
+  const o = { R: [], C: [], V: [], I: [], E: [], B: [], SW: [], digitaal: [], tlijnen: [], richtlijnen: {}, apparaten: new Map() };
   /** @type {{naam: string, a: string, b: string, w: number, x: string, m: number}[]} */
   const spoelen = [];
   /** @type {{naam: string, l1: string, l2: string, k: number}[]} */
@@ -217,6 +229,27 @@ export function leesNetlijst(tekst, opties = {}) {
       const kf = getal(d[2]);
       if (!(Math.abs(kf) <= 1)) throw new NietAfleidbaar(naam, `de koppelfactor ligt tussen −1 en 1: ${r}`);
       koppelingen.push({ naam, l1: (d[0] + achter).toLowerCase(), l2: (d[1] + achter).toLowerCase(), k: kf });
+    }
+    else if (k === "T") {
+      // Verliesvrije lijn met een vaste vertraging: T1 a+ a- b+ b- Z0=600 TD=33m (zie tlijn.js).
+      const p = Object.fromEntries(d.slice(4).map((x) => { const [sleutel, w] = x.split("="); return [sleutel.toLowerCase(), w]; }));
+      if (d.length !== 6 || p.z0 === undefined || p.td === undefined) throw new NietAfleidbaar(naam, `een lijn vraagt vier knopen, Z0= en TD=: ${r}`);
+      const [z0, td] = [getal(p.z0), getal(p.td)];
+      if (!(z0 > 0) || !(td > 0)) throw new NietAfleidbaar(naam, `Z0 en TD van een lijn zijn groter dan nul: ${r}`);
+      /** @type {[string, string][]} */
+      const poorten = [[kn(d[0]), kn(d[1])], [kn(d[2]), kn(d[3])]];
+      const zet = poorten.map(([plus, min], j) => {
+        const [e, x] = [`${naam}.e${j + 1}`, `${naam}.x${j + 1}`];
+        const bron = `V${naam}_e${j + 1}`;
+        o.V.push({ naam: bron, a: e, b: "0", bron: { soort: "DC", waarde: 0 } });
+        if (min === "0") o.R.push({ naam: `R${naam}_z${j + 1}`, a: plus, b: e, w: z0, lijn: true });
+        else {
+          o.E.push({ naam: `E${naam}_e${j + 1}`, a: x, b: min, c: e, d: "0", w: 1, stroom: false });
+          o.R.push({ naam: `R${naam}_z${j + 1}`, a: plus, b: x, w: z0, lijn: true });
+        }
+        return bron;
+      });
+      o.tlijnen.push({ naam, z0, td, poorten, zet });
     }
     else if (k === "V" || k === "I") o[k].push({ naam, a: kn(d[0]), b: kn(d[1]), bron: leesBron(naam, d.slice(2).join(" ")) });
     else if (k === "E" || k === "G") { eis(5); o.E.push({ naam, a: kn(d[0]), b: kn(d[1]), c: kn(d[2]), d: kn(d[3]), w: getal(d[4]), stroom: k === "G" }); }

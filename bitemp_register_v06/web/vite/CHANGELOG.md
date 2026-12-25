@@ -33,6 +33,15 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   zonder eigen model als dezelfde ideale siliciumdiode. **Gedrag veranderd:** een bestaande schakeling met zulke
   diodes geeft een iets andere uitkomst; een zener die eerst niets deed, begrenst nu.
 
+- **Schakeling 1.52.0: drie gitaarpedalen als voorbeeld** (25-12, vraag Mark), in de nieuwe rubriek *Gitaarpedalen*:
+  een Tube Screamer (Drive, Tone, Level) en een Big Muff (Sustain, Tone, Volume), elk als blokschema met binnenkanten,
+  en een wah met het pedaal als knop. Alle drie rekenen nauwkeurig en live.
+
+### Opgelost
+
+- **Stippen op de binnenkant van een blok** (Schakeling 1.52.0): in een net met een poort ontbraken de stippen op de
+  aftakkingen.
+
 ## [studio/v0.72.0] — 2026-12-24
 
 Samen met render 0.6.20; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.

@@ -650,6 +650,8 @@ export const schakelingDiagramType = {
   // 1.54.0 (25-12, vraag Mark): gangbare JFET's op typenaam (jfet.js), met het midden van de datasheet.
   // 1.53.0 (25-12, vraag Mark): de luidspreker als spreekspoel met resonantie (luidspreker.js) en de
   // transconductantieversterker LM13700 / CA3080 (ota.js). 1.52.0 is van M2-ELECTRONICA (geluidsschakelingen).
+  // 1.52.0 (25-12, vraag Mark): drie gitaarpedalen als voorbeeld (voorbeelden/pedalen.js): Tube Screamer, Big Muff
+  // en wah. Op de binnenkant van een blok staan de stippen nu ook in een net met een poort (vormen.js).
   // 1.51.0 (25-12, vraag Mark): een relais rekent (relais.js): spoel, anker met hysterese, wisselcontacten.
   // 1.50.0 (25-12, vraag Mark): de schakelmatrix MT8816 rekent (schakelmatrix.js), en in de voedingslijn de
   // schakelende regelmodule (R-78), de buck-regelaar (TPS563201), de zekering en de ferrietkraal (voedingsdelen.js).
