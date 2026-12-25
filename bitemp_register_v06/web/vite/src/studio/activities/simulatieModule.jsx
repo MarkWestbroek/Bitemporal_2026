@@ -35,7 +35,7 @@ const LEEG = { naam: "", gewijzigd: null, bytes: null, beschrijving: null, snelh
  * `klavier`: bepaalt het klavier de toon van de invoer (bij een module zonder ingang voor toonhoogte of gate)?
  * `tijdDiv`, `voltDiv`, `ac`, `volgen`, `perioden`: de stand van de scoop, zoals bij een schakeling.
  */
-export const useModuleRun = create(() => ({ ...LEEG, bron: { soort: "ruis", f: 110, ampl: 0.5 }, volume: 0.3, klavier: false, klavierLos: false, tijdDiv: 0, voltDiv: 0, ac: false, volgen: true, perioden: 3 }));
+export const useModuleRun = create(() => ({ ...LEEG, bron: { soort: "ruis", f: 110, ampl: 0.5 }, volume: 0.3, compressie: false, klavier: false, klavierLos: false, tijdDiv: 0, voltDiv: 0, ac: false, eigen: false, volgen: true, perioden: 3 }));
 const zet = (deel) => useModuleRun.setState(deel);
 
 /** Het geluid dat nu loopt. */
@@ -68,6 +68,7 @@ export async function start() {
       ingang: s.ingang,
       uitgang: s.uitgang,
       volume: s.volume,
+      compressie: s.compressie,
       controls: Object.entries(s.standen).map(([i, v]) => [Number(i), v]),
       scoop: SCOOP_MAX,
       opBeeld: (beeld, piek) => {
@@ -242,6 +243,7 @@ export function Sidebar() {
           <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 0" }}>
             <button type="button" style={s.speelt ? knop : hoofdknop} data-testid="module-start" onClick={() => (s.speelt ? stop() : start())}>{s.speelt ? "Stop" : "Laat horen"}</button>
             <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4 }}>volume <input type="range" min={0} max={100} value={Math.round(s.volume * 100)} onChange={(e) => { const volume = Number(e.target.value) / 100; zet({ volume }); geluid?.zetVolume(volume); }} /></label>
+            <label style={{ ...zacht, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }} title="Compressie: elk signaal komt even hard uit de luidspreker, zwak of sterk. Zo beoordeel je de aard van het geluid en niet het volume. Alleen voor het oor: de meters, de scoop en de opname veranderen niet."><input type="checkbox" data-testid="module-compressie" checked={s.compressie} onChange={(e) => { zet({ compressie: e.target.checked }); geluid?.zetCompressie(e.target.checked); }} />compressie</label>
           </div>
 
           <p style={kop}>Controls</p>
@@ -265,7 +267,7 @@ const TIJDEN = TIJD_DIV.filter((x) => x <= GOLF_TOT);
  */
 function Scoop() {
   const { maat, vak, greep } = useGrafiekMaat();
-  const s = useModuleRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, volgen: x.volgen, perioden: x.perioden, bron: x.bron, noot: x.noot, ingang: x.ingang, uitgang: x.uitgang, speelt: x.speelt, fs: x.beschrijving?.rate || 44100, voct: x.beschrijving ? klavierIngangen(x.beschrijving).voct : -1, opToon: klavierOpToon(x), uitNaam: x.beschrijving?.uitgangen[x.uitgang]?.id || "uit" })));
+  const s = useModuleRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, eigen: x.eigen, volgen: x.volgen, perioden: x.perioden, bron: x.bron, noot: x.noot, ingang: x.ingang, uitgang: x.uitgang, speelt: x.speelt, fs: x.beschrijving?.rate || 44100, voct: x.beschrijving ? klavierIngangen(x.beschrijving).voct : -1, opToon: klavierOpToon(x), uitNaam: x.beschrijving?.uitgangen[x.uitgang]?.id || "uit" })));
   const beeld = useScoopBeeld((x) => x.beeld);
   const invoerAan = s.ingang >= 0 && s.bron.soort !== "geen";
   // De toon van de invoer is bekend zolang hij klinkt.

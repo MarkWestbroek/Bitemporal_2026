@@ -50,3 +50,29 @@ export function gemiddelde(y, i0, i1) {
   for (let i = Math.max(0, i0); i <= Math.min(y.length - 1, i1); i++) if (Number.isFinite(y[i])) { s += y[i]; n++; }
   return n ? s / n : 0;
 }
+
+/**
+ * Het bereik van één signaal als elk signaal zijn eigen schaal heeft (Mark 25-12): de ingang en de
+ * uitgang verschillen vaak zo veel dat er op één schaal maar één te zien is. Een signaal dat door nul
+ * gaat krijgt een schaal rond nul, zodat de nullijnen van alle signalen op elkaar liggen; een signaal
+ * dat aan één kant blijft (een voedingsspanning met rimpel) vult het scherm met zijn eigen zwaai.
+ * Kleiner dan 1 mV (of 0,001 zonder eenheid) wordt het niet: anders vult ruis het scherm.
+ * @param {number} min
+ * @param {number} max
+ */
+export function eigenBereik(min, max) {
+  if (!(max >= min)) return { min: -0.5, max: 0.5 };
+  if (min < 0 && max > 0) { const a = Math.max(-min, max); min = -a; max = a; }
+  if (max - min < 1e-3) { const midden = (min + max) / 2; min = midden - 5e-4; max = midden + 5e-4; }
+  return { min, max };
+}
+
+/** Een bereik als "±100 mV" of "249 … 251 V"; zonder eenheid "±0,5". */
+export function bereikTekst(min, max, eenheid = "V") {
+  const een = (/** @type {number} */ v) => {
+    const a = Math.abs(v);
+    if (!eenheid) return `${v < 0 ? "−" : ""}${getal(a)}`;
+    return `${v < 0 ? "−" : ""}${a < 1 ? `${getal(a * 1e3)} m${eenheid}` : `${getal(a)} ${eenheid}`}`;
+  };
+  return Math.abs(min + max) < 1e-9 * Math.max(1, Math.abs(max)) ? `±${een(max)}` : `${een(min)} … ${een(max)}`;
+}

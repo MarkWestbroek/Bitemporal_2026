@@ -12,7 +12,8 @@
  * over (`Menger`, toestandsmodel/menger.js). De vorm is dan meestal dezelfde: de pagina stuurt hem maar
  * één keer, en de worklet houdt er een paar warme kernen van klaar (`Voorraad`, zelfde bestand).
  *
- * Keten: kern → 20 Hz hoogdoorlaat (de gelijkspanning eraf) → volume → begrenzer → uitgang.
+ * Keten: kern → (compressie, als die aan staat; zie gelijkmaker.js) → 20 Hz hoogdoorlaat (de
+ * gelijkspanning eraf) → volume → begrenzer → uitgang.
  * Opnemen (`neemOp`): de worklet stuurt de monsters van de kern (vóór volume en begrenzer) mee met
  * de rasterpunten; `opnameWav.js` maakt er een wav van.
  */
@@ -21,6 +22,7 @@ import { Menger, Voorraad } from "./toestandsmodel/menger.js";
 import { Stuur } from "./stuurspanning.js";
 import { Scoop, SCOOP_MAX } from "./scoop.js";
 import { Testklank, KLANKVORMEN } from "./testklank.js";
+import { Gelijkmaker } from "./gelijkmaker.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
@@ -36,6 +38,7 @@ const Voorraad = ${Voorraad.toString()};
 const Stuur = ${Stuur.toString()};
 const Scoop = ${Scoop.toString()};
 const Testklank = ${Testklank.toString()};
+const Gelijkmaker = ${Gelijkmaker.toString()};
 class OmniumLiveKern extends AudioWorkletProcessor {
   constructor(opties) {
     super();
@@ -45,6 +48,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     this.menger = null; this.loopt = false; this.rijen = []; this.inPunt = 0; this.partij = []; this.blokken = 0;
     this.neem = false; this.opname = [];
     this.ruis = 0; this.extern = new Float64Array(128); this.klank = new Testklank();
+    this.gelijk = new Gelijkmaker(); this.gelijk.zet(!!p.compressie);
     this.stuur = new Stuur(p.fs || 48000);
     this.scoop = new Scoop(${SCOOP_MAX}); this.scoopBlokken = 0;
     this.port.onmessage = (e) => {
@@ -66,6 +70,7 @@ class OmniumLiveKern extends AudioWorkletProcessor {
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
       else if (d.soort === "ruis") this.ruis = d.ampl || 0;
       else if (d.soort === "klank") this.klank.zet(d.klank);
+      else if (d.soort === "compressie") this.gelijk.zet(d.aan);
       else if (d.soort === "fragment") this.klank.zetFragment(d.monsters, d.rate);
       else if (d.soort === "vast") this.stuur.vast = d.waarden || {};
       else if (d.soort === "dac") this.stuur.dac = d.dac || {};
@@ -102,6 +107,8 @@ class OmniumLiveKern extends AudioWorkletProcessor {
     const r = this.rijen[this.luister];
     if (r) for (let i = 0; i < n; i++) { const w = r[i] * this.schaal; kanaal[i] = w === w ? w : 0; }
     if (this.neem) this.opname.push(Float32Array.from(kanaal));
+    // Compressie alleen voor het oor: na de opname, en de meters en de scoop lezen de kern zelf.
+    if (this.gelijk.aan) this.gelijk.doe(kanaal, n, sampleRate);
     // De golfvorm voor de scoop: elk monster van de gekozen uitgangen, ongeveer 23 beelden per seconde.
     if (this.scoop.index.length) {
       this.scoop.blok(this.rijen, n);
@@ -140,7 +147,7 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, opPunten, opScoop, opFout }) {
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, compressie = false, opPunten, opScoop, opFout }) {
   const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
   /** @type {Map<string, number>} de vormen die de worklet al heeft */
   const vormen = new Map();
@@ -168,7 +175,7 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   const knoop = new AudioWorkletNode(ctx, "omnium-live-kern", {
     numberOfInputs: 0,
     outputChannelCount: [1],
-    processorOptions: { perPunt: opzet.perPunt, luister: index(luister), schaal: 1 / GELUID_VOL_VOLT, fs: opzet.fs },
+    processorOptions: { perPunt: opzet.perPunt, luister: index(luister), schaal: 1 / GELUID_VOL_VOLT, fs: opzet.fs, compressie },
   });
   const hoog = new BiquadFilterNode(ctx, { type: "highpass", frequency: 20 });
   const sterkte = new GainNode(ctx, { gain: volume });
@@ -275,6 +282,8 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
       });
     },
     volume: (/** @type {number} */ v) => sterkte.gain.setTargetAtTime(v, ctx.currentTime, 0.02),
+    /** Compressie bij het beluisteren aan of uit: elk signaal even hard uit de luidspreker. */
+    compressie: (/** @type {boolean} */ aan) => knoop.port.postMessage({ soort: "compressie", aan: !!aan }),
     /** De piek van wat er nu naar de uitgang gaat (0–1). */
     niveau() {
       meter.getFloatTimeDomainData(venster);
