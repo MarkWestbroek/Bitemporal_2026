@@ -44,6 +44,7 @@ test("een ander onderdeel verandert het subject; een onderdeel buiten het bereik
 
 test("de standen op naam, en de uitkomst als CSV", () => {
   assert.equal(standenSubject([]), null);
+  assert.deepEqual(standenSubject([{ naam: "J3 onder", soort: "jack", plug: true }]), { "J3 onder": { soort: "jack", plug: true } });
   assert.deepEqual(standenSubject([{ naam: "S1", soort: "schakelaar", dicht: true }, { naam: "P1", soort: "potmeter", pos: 0.25 }]), {
     P1: { soort: "potmeter", pos: 0.25 },
     S1: { soort: "schakelaar", dicht: true },

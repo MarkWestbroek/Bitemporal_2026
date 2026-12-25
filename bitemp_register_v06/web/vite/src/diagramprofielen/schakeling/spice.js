@@ -24,7 +24,15 @@ import { definitieVan } from "./bibliotheek/definitie.js";
 import { diodeModel } from "./diodes.js";
 import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
+import { jackBussen } from "./jack.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
+
+/**
+ * Wat de gebruiker in de simulatie kan bedienen. Een jack (1.63.0) heeft `plug`, `pen` (de naam van de tip) en
+ * `knoop` (waar de tip aan hangt); bij een dubbele jack is `id` `<element-id>#TOP` en staat het element in `element`.
+ * @typedef {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean, plug?: boolean, pen?: string,
+ *   knoop?: string|null, element?: string}} Bedienbaar
+ */
 
 /** Bekende PNP-typenummers (BC556–BC560, BC327/328, BC856–BC860, 2N3906, 2N2907). */
 const PNP_TYPEN = /^(BC5[56]\d|BC32[78]|BC8[56]\d|2N3906|2N2907)/i;
@@ -101,11 +109,14 @@ export function leesParams(tekst) {
 
 /**
  * Een waarde zoals op een schema (`4k7`, `10R`, `1M`, `100nF`, `2µ2`) als SPICE-getal. Let op: in
- * SPICE is `M` milli; een weerstand van 1M is `1Meg`.
+ * SPICE is `M` milli; een weerstand van 1M is `1Meg`. Wat er achter de waarde staat (`10uF/25V`, `10k 1/4W`)
+ * hoort er niet bij: ngspice loopt op de schuine streep vast.
  * @param {string} w
  */
 export function spiceWaarde(w) {
-  let s = String(w || "").trim().replace(/\s+/g, "").replace(/[Ωω]|ohms?$/i, "").replace(/µ|μ/g, "u");
+  const heel = String(w || "").trim();
+  const kop = /^[\d.]+\s*(?:(?:Meg|[pPnNuUµμmMkKgGrR])\d*)?\s*(?:F|H|[ΩΩω]|ohms?)?(?=$|[\s/,])/.exec(heel)?.[0];
+  let s = (kop ?? heel).replace(/\s+/g, "").replace(/[Ωω]|ohms?$/i, "").replace(/µ|μ/g, "u");
   s = s.replace(/^([\d.]+)([kKmMuUnNpPgGrR])(\d+)$/, (_, a, e, b) => `${a}.${b}${/[rR]/.test(e) ? "" : e}`);
   s = s.replace(/[FH]$/, "").replace(/[rR]$/, "");
   s = s.replace(/^([\d.]+)M$/, "$1Meg").replace(/^([\d.]+)K$/, "$1k");
@@ -185,16 +196,17 @@ export function ledModel(tekst) {
  * De schakeling als SPICE-netlijst.
  * @param {Record<string, any>} elements
  * @param {{titel?: string, onderdelen?: Iterable<string>, stuur?: Record<string, number|string>,
- *   stand?: Record<string, {pos?: number, dicht?: boolean}>}} [opties]
+ *   stand?: Record<string, {pos?: number, dicht?: boolean, plug?: boolean}>}} [opties]
  *   `onderdelen`: alleen deze (ids; bv. die op één diagram); anders alle. `stuur`: de waarde van
  *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
  *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
  *   `stand`: hoe een bedienbaar onderdeel staat, op element-id: `pos` (0..1) van de loper van een
- *   potmeter, `dicht` van een schakelaar. Zonder stand: de loper in het midden, de schakelaar open.
+ *   potmeter, `dicht` van een schakelaar, `plug` van een jack met schakelcontact. Zonder stand: de loper in
+ *   het midden, de schakelaar open, geen plug in de jack.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
  *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
- *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
+ *   bedienbaar: Bedienbaar[],
  *   voedingen: {naam: string, knoop: string}[], knoopVan: Record<string, string>,
  *   grenzen: import("./grenswaarden.js").GrensInNetlijst[]}}
  *   `grenzen`: wat elk onderdeel hooguit verdraagt (grenswaarden.js), met de knopen en de
@@ -224,7 +236,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
   const stuurbaar = [];
   /** @type {{id: string, naam: string, soort: string, spice: string}[]} */
   const apparaten = [];
-  /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
+  /** @type {Bedienbaar[]} */
   const bedienbaar = [];
   /** @type {import("./grenswaarden.js").GrensInNetlijst[]} */
   const grenzen = [];
@@ -340,6 +352,23 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       regels.push(`R${ref} ${k[0]} ${k[1]} ${dicht ? "0.01" : "1G"}`);
       kaart.push(`${naam}: schakelaar ${dicht ? "dicht" : "open"}`);
       return true;
+    };
+    // ── Jack met schakelcontact (1.63.0): zonder plug dicht, met plug open; een dubbele jack heeft twee plugs ──
+    const jack = () => {
+      const bussen = jackBussen(e, u.pootjes);
+      for (const { bus, label, tip, paren } of bussen) {
+        // Een contact dat nergens aan hangt doet niets; hangt er geen enkel aan, dan valt er niets te bedienen.
+        const aan = paren.map((p) => ({ pen: p.pen, k: [knopen.get(p.contact.id), knopen.get(p.schakel.id)] })).filter(({ k }) => k[0] && k[1] && k[0] !== k[1]);
+        if (!aan.length) continue;
+        const dubbel = bussen.length > 1;
+        const id = dubbel ? `${e.id}#${bus}` : e.id;
+        const plug = Boolean(stand[id]?.plug);
+        const eigenNaam = dubbel ? `${naam} ${label}` : naam;
+        bedienbaar.push({ id, naam: eigenNaam, soort: "jack", plug, pen: tip.pen, knoop: knopen.get(tip.pootje.id) || null, ...(dubbel ? { element: e.id } : {}) });
+        for (const { pen, k } of aan) regels.push(`R${ref}_${pen} ${k[0]} ${k[1]} ${plug ? "1G" : "0.01"}`);
+        kaart.push(`${eigenNaam}: jack ${plug ? "met plug, schakelcontact open" : "zonder plug, schakelcontact dicht"}`);
+      }
+      return bussen.length > 0;
     };
     // ── Zekering met twee pootjes (1.50.0): 0,1 ohm. Hij smelt niet; zonder dit was de rail erachter onderbroken ──
     const zekering = () => {
@@ -517,6 +546,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (device) overgeslagen.push({ naam, reden: `Sim.Device ${device} nog niet` });
     else if (model) subckt();
     else if (chip()) { /* ingebouwd gedragsmodel */ }
+    else if (jack()) { /* schakelcontacten: dicht zonder plug */ }
     else if (soort === "weerstand") tweePool("R", "r");
     else if (soort === "condensator") tweePool("C", "c");
     else if (soort === "spoel") tweePool("L", "l");

@@ -219,6 +219,14 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   bistabiel relais. Een vrijloopdiode werkt zoals het hoort: achter een ULN2803A klemt de spoel op 12,9 V. Acht
   relais met hun ULN2803A kosten live 9,5 % van de echte tijd.
 
+  Sinds 1.63.0 (25-12) rekent **een jack met schakelcontact** (`jack.js`). Zonder plug ligt TN tegen T, RN tegen R en
+  SN tegen S (0,01 Ω); met plug zijn ze los (1 GΩ). Standaard zit er geen plug in: een lege effectloop geeft het
+  signaal door en een lege ingang ligt aan aarde, als het schema dat zo bedraadt. De paren volgen uit de namen van de
+  pootjes, of uit de nummers als de namen leeg zijn (KiCad). Een dubbele jack (T_TOP/T_BOT, T1/T2) heeft twee plugs.
+  `naarSpice` geeft per bus een regel in `bedienbaar` (`soort: "jack"`, `plug`, `pen`, `knoop`; bij een dubbele jack
+  ook `element`) en leest de stand uit `stand[id].plug`. Een jack zonder aangesloten schakelcontact doet nog steeds
+  niets.
+
   Sinds 1.53.0 (25-12) **de luidspreker** (`luidspreker.js`): een onderdeel dat *Luidspreker*, *Speaker* of
   *Loudspeaker* heet (in de waarde of de bibliotheeknaam). Het is een vervangingsschema van alleen weerstanden,
   spoelen en condensatoren: de spreekspoel (Re, met Le en zijn verliezen Rle) en daarachter de resonantie van de

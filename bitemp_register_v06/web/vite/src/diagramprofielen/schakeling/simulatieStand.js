@@ -54,7 +54,8 @@ function bereken(element, elements) {
   if (bron.data?.nietSimuleren) return { waarde: "doet niet mee", uitleg: "het onderdeel is uitgesloten van de simulatie", rekent: false, live: null };
   const uit = naarSpice(los, { titel: "los onderdeel" });
   if (uit.overgeslagen.length) return { waarde: "doet niet mee", uitleg: uit.overgeslagen.map((o) => o.reden).join("; "), rekent: false, live: null };
-  if (element.elementType === "stekker") return null; // een aansluitpunt: geen regel
+  const jack = uit.bedienbaar.some((b) => b.soort === "jack");
+  if (element.elementType === "stekker" && !jack) return null; // een aansluitpunt: geen regel
   if (!uit.kaart.length && !uit.apparaten.length && !uit.bedienbaar.length) return { waarde: "telt niet mee", uitleg: "dit soort onderdeel heeft geen gedrag in de simulatie", rekent: false, live: null };
 
   const sim = { ...(definitie?.data?.sim || {}), ...(bron.data?.sim || {}) };
@@ -65,7 +66,9 @@ function bereken(element, elements) {
       ? (definitie?.data?.sim ? `Sim-velden van definitie ${definitie.naam || definitie.id}` : "eigen Sim-velden")
       : chip
         ? `ingebouwd model${"naam" in chip && chip.naam ? ` ${chip.naam}` : ""}`
-        : "standaardmodel";
+        : jack
+          ? "schakelcontact: dicht zonder plug"
+          : "standaardmodel";
   const diagram = !!definitie?.data?.toestandsdiagram;
   const reden = liveReden(uit);
   return {
