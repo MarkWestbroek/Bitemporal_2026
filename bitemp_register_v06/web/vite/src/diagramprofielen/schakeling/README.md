@@ -219,6 +219,47 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   bistabiel relais. Een vrijloopdiode werkt zoals het hoort: achter een ULN2803A klemt de spoel op 12,9 V. Acht
   relais met hun ULN2803A kosten live 9,5 % van de echte tijd.
 
+  Sinds 1.53.0 (25-12) **de luidspreker** (`luidspreker.js`): een onderdeel dat *Luidspreker*, *Speaker* of
+  *Loudspeaker* heet (in de waarde of de bibliotheeknaam). Het is een vervangingsschema van alleen weerstanden,
+  spoelen en condensatoren: de spreekspoel (Re, met Le en zijn verliezen Rle) en daarachter de resonantie van de
+  conus als parallelkring. De getallen zijn die van een 12-inch gitaarluidspreker in een open kast: resonantie 75 Hz
+  (daar is de impedantie Re + Res = 92 Ω bij een luidspreker van 8 Ω), het laagst rond 400 Hz (6,5 Ω), en oplopend
+  naar hoge tonen. De nominale impedantie komt uit de naam (`8 Ω`, `16R`); eigen getallen ook:
+  `Luidspreker 8 Ω fs=40 Qms=3 Qes=0.4 Re=6 Le=1m`. Niet gemodelleerd: de kast, vervorming en de grens aan de
+  uitslag. Het onderdeel maakt geen geluid; dat doet de luidsprekerkast in het simulatiescherm. Een definitie met
+  eigen `Sim.*`-velden (zoals de luidspreker van 8 Ω in het voorbeeld van de eindtrap) gaat voor.
+
+  Ook sinds 1.53.0 **de transconductantieversterker** (`ota.js`): LM13700, LM13600 en NE5517 (twee stuks met
+  buffer) en CA3080. De uitgang is een stroom: de stuurstroom maal tanh((V+ − V−) / 51,7 mV); het stuurpootje ligt
+  twee diodespanningen boven V−. De lineariserende diodes van de LM13700 zijn echte diodes van *diode bias* naar de
+  ingangen: met stroom erdoor is de ingang lineair voor grotere signalen. De buffer volgt zijn ingang 1,2 V lager.
+  Niet gemodelleerd: de grens van de uitgang bij de voeding, ingangsstroom, offset en ruis; de buffer kan ook
+  stroom opnemen. Een LM13700 met beide helften in gebruik kost live ongeveer 3 % van de echte tijd.
+
+  Sinds 1.54.0 (25-12) **JFET's op typenaam** (`jfet.js`): J201, J202, J111, J112, J113, 2N5457/58/59,
+  2N5484/85/86, 2N5951/52/53, MPF102, 2N3819, BF245A/B/C, 2SK30, en P-kanaal J175, J176 en 2N5460/61/62 (ook met
+  MMBF, PN of SST ervoor). Het is de JFET van SPICE: I = BETA·(Vgs − VTO)², met BETA = Idss / VTO². De getallen
+  zijn het **midden van het bereik in de datasheet**. JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en
+  −1,5 V), en een phaser of een voorversterker is vaak op uitgezochte exemplaren afgeregeld: zet dan de gemeten
+  waarden in de naam, `2N5952 Vp=-2.1 Idss=5m`. Niet gemodelleerd: capaciteiten, ruis en temperatuur.
+
+  Sinds 1.55.0 (25-12) **een diode op haar typenaam** (`diodes.js`, gebruikt door `spice.js`). Tot dan rekende
+  elke diode zonder eigen model als dezelfde ideale siliciumdiode (`DSTANDAARD`); dat blijft zo voor een onbekende
+  naam. Eigen `Sim.*`-velden of een definitie met een model gaan voor.
+
+  | Familie | Herkend aan | Spanning bij 1 mA |
+  |---|---|---|
+  | Signaaldiode | 1N4148, 1N914, 1N4448, BAV…, BAS16 | 0,58 V |
+  | Gelijkrichter | 1N4001 … 1N4007, 1N5400 … 1N5408, UF400x | 0,57 V |
+  | Schottky | BAT41 … BAT48, BAT85, 1N5711, SD101, of de naam Schottky | 0,25 V |
+  | Schottky (vermogen) | 1N5817 … 1N5822, SS12 … SS36 | 0,13 V |
+  | Germanium | 1N34A, 1N60, 1N270, OA…, AA1xx | 0,29 V |
+  | Zener | 1N4728 … 1N4752, 1N5221 … 1N5250, MMSZ52xx; of de spanning in de naam: BZX55C5V1, BZX79-C12, ZPD6.2, "Zener 9V1" | slaat door op haar spanning (bij 5 mA) |
+
+  Niet gemodelleerd: serieweerstand, capaciteit, hersteltijd en temperatuur; binnen een familie is elke diode
+  gelijk. De serieweerstand ontbreekt met opzet: hij geeft de live kern een extra knoop, waardoor de kern bij het
+  draaien aan een potmeter van vorm kon wisselen (een gat in het geluid).
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt

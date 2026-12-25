@@ -647,6 +647,11 @@ export const schakelingDiagramType = {
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
   // 1.56.0 (25-12, vraag Mark): een veergalm als voorbeeld (voorbeelden/galm.js). De veertank is een onderdeel met
   // twee vertragingslijnen (de T-kaart, sinds 25-12 ook in de live kern). 1.53.0 tot en met 1.55.0 zijn van ONDERDEELBIEB (luidspreker, OTA, JFET en diodes op typenaam).
+  // 1.55.0 (25-12, vraag Mark): een diode op haar typenaam (diodes.js): zener, Schottky, germanium, signaaldiode
+  // en gelijkrichter; tot nu toe rekende elke diode zonder eigen model als dezelfde ideale siliciumdiode.
+  // 1.54.0 (25-12, vraag Mark): gangbare JFET's op typenaam (jfet.js), met het midden van de datasheet.
+  // 1.53.0 (25-12, vraag Mark): de luidspreker als spreekspoel met resonantie (luidspreker.js) en de
+  // transconductantieversterker LM13700 / CA3080 (ota.js). 1.52.0 is van M2-ELECTRONICA (geluidsschakelingen).
   // 1.52.0 (25-12, vraag Mark): drie gitaarpedalen als voorbeeld (voorbeelden/pedalen.js): Tube Screamer, Big Muff
   // en wah. Op de binnenkant van een blok staan de stippen nu ook in een net met een poort (vormen.js).
   // 1.51.0 (25-12, vraag Mark): een relais rekent (relais.js): spoel, anker met hysterese, wisselcontacten.

@@ -51,8 +51,9 @@ test("ingebouwde modellen: RC-laagdoorlaat met diode, aarde is 0", () => {
   const { tekst, overgeslagen } = naarSpice(E, { titel: "RC" });
   assert.match(tekst, /^RR1 IN UIT 10k$/m);
   assert.match(tekst, /^CC1 UIT 0 100n$/m);
-  assert.match(tekst, /^DD1 0 UIT DSTANDAARD$/m); // anode, kathode
-  assert.match(tekst, /^\.model DSTANDAARD D$/m);
+  assert.match(tekst, /^DD1 0 UIT DSIGNAAL$/m); // anode, kathode
+  // Een 1N4148 krijgt sinds 1.55.0 het model van een signaaldiode (diodes.js).
+  assert.match(tekst, /^\.model DSIGNAAL D\(is=2\.52n n=1\.752 bv=100 ibv=5u\)$/m);
   assert.match(tekst, /\.end\n$/);
   assert.deepEqual(overgeslagen, []); // de stekker zwijgt
 });

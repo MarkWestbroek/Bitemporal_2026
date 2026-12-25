@@ -145,7 +145,7 @@ test("ingebouwde modellen volgen de naam van het pootje (B C E, A K), niet allee
   assert.match(tekst, /^QT1 COL BASIS 0 QNPN$/m);
   assert.match(tekst, /^DD1 PLUS COL LED_ROOD$/m); // een led zonder kleur rekent als rood
   assert.match(tekst, /^QT2 COL BASIS 0 QNPN$/m);
-  assert.match(tekst, /^DD2 PLUS COL DSTANDAARD$/m);
+  assert.match(tekst, /^DD2 PLUS COL DSIGNAAL$/m);
 });
 
 test("decadeteller 4017: herkend op typenaam, de pootjes van KiCad (CLK, CKEN, Reset, Cout) op naam (1.36.0)", () => {
