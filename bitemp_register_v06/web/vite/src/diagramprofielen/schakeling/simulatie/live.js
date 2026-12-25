@@ -76,6 +76,16 @@ export function liveOpzet(netlijst, { knopen, stromen = [], stap, overbemonster 
           try { schrijfKern(model(anders), { ...kernOpties, termen }); } catch { /* dan zonder voorbereiding */ }
           stil = keer > 2 && termen.size === eerder ? stil + 1 : 0;
         }
+        // Daarna elke potmeter apart naar zijn twee uiteinden, met de rest zoals hij staat (25-12): zo draait een
+        // gebruiker ook. De stem met een diode met rs=1 kreeg bij P1 voorbij 0,08 twee termen erbij (een
+        // afrondingsrest van 1,8e-30 in het werkpunt) die bij alle potmeters tegelijk verdraaid nooit voorkwamen.
+        for (let nr = 0; ; nr++) {
+          const laag = eenPotmeter(tekst, nr, 0.001);
+          if (laag === tekst) break;
+          for (const anders of [laag, eenPotmeter(tekst, nr, 0.999)]) {
+            try { schrijfKern(model(anders), { ...kernOpties, termen }); } catch { /* dan zonder voorbereiding */ }
+          }
+        }
       }
       return schrijfKern(m, { ...kernOpties, termen });
     },
@@ -95,6 +105,22 @@ function anderePotmeters(tekst, keer) {
   return tekst.replace(/^(R\S+_a \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)\s*\n(R\S+_b \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)(?=\s|$)/gim, (_, a, x, b, y) => {
     z = (z * 16807) % 2147483647;
     const som = Number(x) + Number(y), deel = keer === 0 ? 0.001 : keer === 1 ? 0.999 : 0.01 + (0.98 * z) / 2147483647;
+    return `${a}${som * deel}\n${b}${som * (1 - deel)}`;
+  });
+}
+
+/**
+ * Dezelfde netlijst met alleen potmeter nummer `nr` (in de volgorde van de netlijst) op `deel` van zijn baan.
+ * Geeft de tekst ongewijzigd terug als er geen potmeter met dat nummer is. Er wordt niet mee gerekend.
+ * @param {string} tekst
+ * @param {number} nr
+ * @param {number} deel
+ */
+function eenPotmeter(tekst, nr, deel) {
+  let k = -1;
+  return tekst.replace(/^(R\S+_a \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)\s*\n(R\S+_b \S+ \S+ )([\d.]+(?:e[+-]?\d+)?)(?=\s|$)/gim, (alles, a, x, b, y) => {
+    if (++k !== nr) return alles;
+    const som = Number(x) + Number(y);
     return `${a}${som * deel}\n${b}${som * (1 - deel)}`;
   });
 }

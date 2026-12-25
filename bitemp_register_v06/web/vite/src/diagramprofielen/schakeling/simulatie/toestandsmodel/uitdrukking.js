@@ -109,6 +109,12 @@ export function leesUitdrukking(tekst, stuur, params = {}) {
       if (b === undefined) throw fout("de exponent van pow moet een getal zijn");
       return { t: "pow", a, b: { t: "c", v: b } };
     }
+    if (naam.toLowerCase() === "abs") {
+      // abs(x) is max(x, −x): zo krijgt het vanzelf zijn afgeleide en de knikgrens van een max.
+      const a = som();
+      eis(")");
+      return { t: "max", a, b: { t: "neg", a } };
+    }
     if (!FUNCTIES.has(naam.toLowerCase())) throw fout(`functie ${naam} wordt niet ondersteund`);
     const a = som();
     eis(")");
