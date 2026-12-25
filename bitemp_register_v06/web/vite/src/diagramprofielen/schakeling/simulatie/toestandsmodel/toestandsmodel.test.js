@@ -521,7 +521,10 @@ test("wat niet past, zegt welk onderdeel het tegenhoudt", () => {
   let e = fout("lijn\nV1 a 0 DC 1\nT1 a 0 b 0 Z0=50 TD=1n\n");
   assert.ok(e instanceof NietAfleidbaar);
   assert.equal(e.onderdeel, "T1");
-  assert.match(e.reden, /soort T/);
+  assert.match(e.reden, /korter dan één monster/);
+  e = fout("lijn\nV1 a 0 DC 1\nO1 a 0 b 0 LIJN\n");
+  assert.equal(e.onderdeel, "O1");
+  assert.match(e.reden, /soort O/);
   e = fout("koppeling\nV1 a 0 DC 1\nL1 a 0 10m\nK1 L1 L2 0.9\n");
   assert.equal(e.onderdeel, "K1");
   assert.match(e.reden, /l2/);
@@ -1118,6 +1121,108 @@ test("een andere digitale chip via de optie chips: twee D-flipflops delen de klo
   const tekst = schrijfModule(leidAf(deler(), opties));
   assert.equal(tekst.split("const chip0 =").length - 1, 1);
   assert.ok(!tekst.includes("const chip1 ="));
+});
+
+/** Een chip met een analoge uitgang: wat hij op `in` leest, zet hij drie stappen later op `uit` (in volt ten opzichte van VSS). */
+const VERTRAAG = {
+  lees: ["in"], analoog: ["in"], uit: ["uit"], analoogUit: ["uit"], lengte: 3,
+  js: `{
+  begin(s, inp, uit) { uit[0] = 0; },
+  stap(s, inp, uit) { uit[0] = s[2]; s[2] = s[1]; s[1] = s[0]; s[0] = inp[0]; },
+}`,
+};
+
+test("chip met een analoge uitgang (analoogUit): volt ten opzichte van VSS, achter de uitgangsweerstand, vanaf het volgende monster", () => {
+  const net = (vss) => ["vertraag", ".subckt VERTRAAG in uit vdd vss", "Rx in vss 1G", ".ends", "Vdd vdd 0 DC 9", `Vss vss 0 DC ${vss}`,
+    "Vin in 0 SIN(3 1 500)", "XU1 in uit vdd vss VERTRAAG", "RL uit vss 500", ".end", ""].join("\n");
+  const N = 480, bron = (n) => 3 + Math.sin(2 * Math.PI * 500 * n / FS);
+  for (const [vss, chip, deel] of [[0, VERTRAAG, 1 / 2], [2, VERTRAAG, 1 / 2], [2, { ...VERTRAAG, uitWeerstand: 1000 }, 1 / 3]]) {
+    const kern = maakKern(leidAf(net(vss), { fs: FS, uitgangen: ["uit"], chips: { VERTRAAG: chip } }));
+    const y = new Float64Array(N);
+    kern.blok(N, y);
+    // De chip leest na monster n, schuift drie plaatsen en zijn uitgang geldt een monster later: vier monsters.
+    let fout = 0;
+    for (let n = 8; n < N; ++n) fout = Math.max(fout, Math.abs(y[n] - (vss + deel * (bron(n - 4) - vss))));
+    assert.ok(fout < 1e-9, `vss ${vss}, deel ${deel}: verschil ${fout}`);
+    assert.equal(kern.toestand().digitaal.XU1.length, 3 + 1 + 1);
+  }
+  assert.throws(() => leidAf(net(0), { fs: FS, uitgangen: ["uit"], chips: { VERTRAAG: { ...VERTRAAG, analoogUit: ["in"] } } }), /analoge uitgang in/);
+  assert.throws(() => leidAf(net(0), { fs: FS, uitgangen: ["uit"], chips: { VERTRAAG: { ...VERTRAAG, uitWeerstand: 0 } } }), /uitWeerstand/);
+});
+
+test("T-kaart: een puls komt TD later aan, half zo groot bij aanpassing, en zonder weerkaatsing", () => {
+  // 10 ms is op 48 kHz precies 480 monsters: dan is de lijn exact (geen interpolatie).
+  const net = "lijn\nV1 in 0 PULSE(0 1 1m 100u 100u 2m 100m)\nR1 in a 600\nT1 a 0 b 0 Z0=600 TD=10m\nR2 b 0 600\n.end\n";
+  const model = leidAf(net, { fs: FS, uitgangen: ["b", "a", "in"] });
+  assert.equal(model.tlijnen.length, 1);
+  assert.equal(model.tlijnen[0].monsters, 480);
+  assert.equal(model.toestanden.length, 0);
+  assert.equal(model.stromen.length, 0, "een lijn vraagt geen werk van Newton");
+  const kern = maakKern(model);
+  assert.ok(kern.werkpunt());
+  const N = 1920, y = [0, 1, 2].map(() => new Float64Array(N));
+  kern.blok(N, y);
+  let fout = 0;
+  for (let n = 0; n < N; ++n) fout = Math.max(fout, Math.abs(y[1][n] - 0.5 * y[2][n]), Math.abs(y[0][n] - (n < 480 ? 0 : 0.5 * y[2][n - 480])));
+  assert.ok(fout < 1e-12, `verschil ${fout}`);
+  assert.ok(hoogste(y[0]) > 0.4999);
+  // Een open eind kaatst terug: de puls staat er aan het eind dubbel (1 V) en komt 2·TD later terug aan het begin.
+  const open = maakKern(leidAf(net.replace("R2 b 0 600", "R2 b 0 1G"), { fs: FS, uitgangen: ["b", "a"] }));
+  open.werkpunt();
+  const z = [0, 1].map(() => new Float64Array(N));
+  open.blok(N, z);
+  const op = (rij, ms) => rij[Math.round(ms * 1e-3 * FS)];
+  assert.ok(Math.abs(op(z[0], 12) - 1) < 1e-6 && Math.abs(op(z[1], 2) - 0.5) < 1e-9 && Math.abs(op(z[1], 22) - 0.5) < 1e-6, `${op(z[0], 12)} ${op(z[1], 2)} ${op(z[1], 22)}`);
+});
+
+test("T-kaart: een gebroken aantal monsters, gelijkspanning en stroom in het werkpunt, en een zwevende poort", () => {
+  // 5,3 ms is 254,4 monsters: lineair tussen twee monsters. Bij 100 Hz is de fout daarvan verwaarloosbaar.
+  const sinus = maakKern(leidAf("lijn\nV1 in 0 SIN(0 1 100)\nR1 in a 600\nT1 a 0 b 0 Z0=600 TD=5.3m\nR2 b 0 600\n.end\n", { fs: FS, uitgangen: ["b"] }));
+  sinus.werkpunt();
+  const y = new Float64Array(2400);
+  sinus.blok(2400, y);
+  let fout = 0;
+  for (let n = 300; n < 2400; ++n) fout = Math.max(fout, Math.abs(y[n] - 0.5 * Math.sin(2 * Math.PI * 100 * (n - 254.4) / FS)));
+  assert.ok(fout < 1e-4, `verschil ${fout}`);
+  // Gelijkspanning: de lijn geeft spanning en stroom door (9 V over 10k, 10k en 100k parallel: 4,2857 V), vanaf het eerste monster.
+  const dc = maakKern(leidAf("lijn\nV1 in 0 DC 9\nR1 in a 10k\nR3 a 0 10k\nT1 a 0 b 0 Z0=600 TD=20m\nR2 b 0 100k\n.end\n", { fs: FS, uitgangen: ["a", "b"] }));
+  assert.ok(dc.werkpunt());
+  const d = [0, 1].map(() => new Float64Array(2400));
+  dc.blok(2400, d);
+  for (const rij of d) assert.ok(rij.every((v) => Math.abs(v - 9 / 2.1) < 1e-6), `${laagste(rij)} tot ${hoogste(rij)}`);
+  // Een zwevende poort: de lijn geeft alleen het verschil door, de min-knopen blijven los van elkaar (zoals ngspice).
+  const zw = maakKern(leidAf("lijn\nV1 in 0 DC 0\nR1 in a 600\nVm m 0 DC 2\nRm m am 100\nT1 a am b bm Z0=600 TD=7m\nR2 b bm 600\nRb bm 0 1k\n.end\n", { fs: FS, uitgangen: ["a", "am", "b", "bm"] }));
+  assert.ok(zw.werkpunt());
+  const w = [0, 1, 2, 3].map(() => new Float64Array(960));
+  zw.blok(960, w);
+  // ngspice: a 0,9231, am 1,8462, b −0,9231, bm 0.
+  [0.9231, 1.8462, -0.9231, 0].forEach((v, j) => assert.ok(w[j].every((x) => Math.abs(x - v) < 1e-4), `knoop ${j}: ${laagste(w[j])} tot ${hoogste(w[j])}, verwacht ${v}`));
+});
+
+test("T-kaart: de inhoud van de lijn gaat mee in toestand, zetToestand en neemOver; een te korte lijn zegt de kern bij het afleiden", () => {
+  const net = (td) => `lijn\nV1 in 0 SIN(0 1 300)\nR1 in a 600\nT1 a 0 b 0 Z0=600 TD=${td}\nR2 b 0 2.2k\nC2 b 0 10n\n.end\n`;
+  const model = leidAf(net("4m"), { fs: FS, uitgangen: ["b"] });
+  const a = maakKern(model), b = maakKern(model);
+  const weg = new Float64Array(1000), ya = new Float64Array(1000), yb = new Float64Array(1000);
+  a.blok(1000, weg);
+  const bewaard = JSON.parse(JSON.stringify(a.toestand()));
+  assert.equal(bewaard.tlijnen.T1.a.length, 192 + 2);
+  a.blok(1000, ya);
+  b.zetToestand(bewaard);
+  b.blok(1000, yb);
+  assert.ok(grootsteVerschil(ya, yb) < 1e-12, `verschil ${grootsteVerschil(ya, yb)}`);
+  // Een andere vertraging (een knop): de nieuwe kern neemt het jongste deel van de lijn over en rekent door.
+  const c = maakKern(leidAf(net("6m"), { fs: FS, uitgangen: ["b"] }));
+  assert.deepEqual(c.neemOver(bewaard), []);
+  const yc = new Float64Array(1000);
+  c.blok(1000, yc);
+  assert.ok(hoogste(yc) < 1.5 && laagste(yc) > -1.5 && hoogste(yc) > 0.3, `${laagste(yc)} tot ${hoogste(yc)}`);
+  a.opnieuw();
+  assert.ok(a.toestand().tlijnen.T1.a.every((v) => v === 0));
+  assert.throws(() => leidAf(net("10u"), { fs: FS, uitgangen: ["b"] }), /korter dan één monster/);
+  assert.throws(() => leidAf(net("4m").replace("Z0=600 ", ""), { fs: FS, uitgangen: ["b"] }), NietAfleidbaar);
+  // Een kern zonder lijn krijgt er geen code voor.
+  assert.ok(schrijfModule(leidAf("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { fs: FS, uitgangen: ["uit"] })).includes("function tlLees() {}"));
 });
 
 test("digitale chip: wat er niet klopt aan een chip, zegt de kern bij het afleiden", () => {

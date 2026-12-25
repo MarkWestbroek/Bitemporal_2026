@@ -13,7 +13,8 @@
  * één keer, en de worklet houdt er een paar warme kernen van klaar (`Voorraad`, zelfde bestand).
  *
  * Keten: kern → (compressie, als die aan staat; zie gelijkmaker.js) → 20 Hz hoogdoorlaat (de
- * gelijkspanning eraf) → volume → begrenzer → uitgang.
+ * gelijkspanning eraf) → (luidsprekerkast, als die gekozen is; zie luisterKast.js) → volume →
+ * begrenzer → uitgang.
  * Opnemen (`neemOp`): de worklet stuurt de monsters van de kern (vóór volume en begrenzer) mee met
  * de rasterpunten; `opnameWav.js` maakt er een wav van.
  */
@@ -23,6 +24,7 @@ import { Stuur } from "./stuurspanning.js";
 import { Scoop, SCOOP_MAX } from "./scoop.js";
 import { Testklank, KLANKVORMEN } from "./testklank.js";
 import { Gelijkmaker } from "./gelijkmaker.js";
+import { maakKast } from "./luisterKast.js";
 
 /** Volt die bij volume 1 vol uitsturen geeft (vóór de begrenzer). */
 export const GELUID_VOL_VOLT = 5;
@@ -147,7 +149,7 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, compressie = false, opPunten, opScoop, opFout }) {
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, compressie = false, kast = "geen", opPunten, opScoop, opFout }) {
   const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
   /** @type {Map<string, number>} de vormen die de worklet al heeft */
   const vormen = new Map();
@@ -181,7 +183,10 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   const sterkte = new GainNode(ctx, { gain: volume });
   const begrenzer = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 6, ratio: 20, attack: 0.002, release: 0.1 });
   const meter = new AnalyserNode(ctx, { fftSize: 1024 });
-  knoop.connect(hoog).connect(sterkte).connect(begrenzer).connect(meter).connect(ctx.destination);
+  const kastje = maakKast(ctx);
+  kastje.zet(kast);
+  knoop.connect(hoog).connect(kastje.ingang);
+  kastje.uitgang.connect(sterkte).connect(begrenzer).connect(meter).connect(ctx.destination);
   const venster = new Float32Array(meter.fftSize);
   let warm = (/** @type {string|null} */ _fout) => {};
   /** @type {Promise<string|null>} de eerste kern rekent (null), of de worklet kon hem niet maken (de fout) */
@@ -282,6 +287,10 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
       });
     },
     volume: (/** @type {number} */ v) => sterkte.gain.setTargetAtTime(v, ctx.currentTime, 0.02),
+    /** De luidsprekerkast bij het beluisteren: "geen", "kast" (een gitaarkast) of "eigen" (je eigen impulsrespons). */
+    kast: (/** @type {string} */ soort) => kastje.zet(soort),
+    /** De impulsrespons van de eigen kast (de bytes van een geluidsbestand; null haalt hem weg). Gooit als de browser hem niet leest. */
+    kastRespons: (/** @type {ArrayBuffer|null} */ bytes) => kastje.zetRespons(bytes),
     /** Compressie bij het beluisteren aan of uit: elk signaal even hard uit de luidspreker. */
     compressie: (/** @type {boolean} */ aan) => knoop.port.postMessage({ soort: "compressie", aan: !!aan }),
     /** De piek van wat er nu naar de uitgang gaat (0–1). */
