@@ -258,7 +258,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   | Zener | 1N4728 … 1N4752, 1N5221 … 1N5250, MMSZ52xx; of de spanning in de naam: BZX55C5V1, BZX79-C12, ZPD6.2, "Zener 9V1" | slaat door op haar spanning (bij 5 mA) |
 
   Niet gemodelleerd: capaciteit, hersteltijd en temperatuur; binnen een familie is elke diode gelijk. Sinds
-  1.60.0 met serieweerstand (0,6 Ω bij de signaaldiode, 5 Ω bij de Schottky, 7 Ω bij germanium, 2 Ω bij een
+  1.62.0 met serieweerstand (0,6 Ω bij de signaaldiode, 5 Ω bij de Schottky, 7 Ω bij germanium, 2 Ω bij een
   zener): bij grotere stromen loopt de spanning verder op, zoals bij een echte diode. In 1.55.0 ontbrak hij,
   omdat de live kern er bij het draaien aan een potmeter door van vorm wisselde; dat is in de kern opgelost.
 
