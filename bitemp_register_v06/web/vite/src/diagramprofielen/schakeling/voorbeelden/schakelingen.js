@@ -14,6 +14,7 @@ import { ECC83 } from "./ecc83.js";
 import { bouwTubeScreamer, bouwBigMuff, bouwWah } from "./pedalen.js";
 import { bouwVeergalm } from "./galm.js";
 import { bouwGitaar } from "./gitaar.js";
+import { bouwChorus } from "./chorus.js";
 import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LICHTNET } from "./eindtrap.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
@@ -1933,7 +1934,7 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwPhaserJfet(),
   bouwSequencer(), bouwDeler4013(), bouwEnvelop(), bouwStem(),
   bouwBuizenversterker(),
-  bouwTubeScreamer(), bouwBigMuff(), bouwWah(), bouwVeergalm(), bouwGitaar()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
+  bouwTubeScreamer(), bouwBigMuff(), bouwWah(), bouwVeergalm(), bouwGitaar(), bouwChorus()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
 export function voorbeeldModel() {

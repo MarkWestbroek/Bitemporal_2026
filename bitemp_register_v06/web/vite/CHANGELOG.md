@@ -36,6 +36,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.52.0: drie gitaarpedalen als voorbeeld** (25-12, vraag Mark), in een nieuwe rubriek:
   een Tube Screamer (Drive, Tone, Level) en een Big Muff (Sustain, Tone, Volume), elk als blokschema met binnenkanten,
   en een wah met het pedaal als knop. Alle drie rekenen nauwkeurig en live.
+- **Schakeling 1.61.0: een chorus met een emmertjeslijn als voorbeeld** (25-12, vraag Mark), bij *Gitaar en effecten*.
+  Een MN3007 vertraagt het signaal ruim 7 ms, en een langzame oscillator laat de klok, en dus de vertraging, zwaaien.
+  Knoppen: snelheid en diepte. Alleen de live motor laat de vertraging meezwaaien; nauwkeurig rekent een vaste
+  vertraging van 12,8 ms.
 - **Schakeling 1.58.0: de bedrading van een elektrische gitaar als voorbeeld** (25-12, vraag Mark): twee elementen
   met elk een schakelaar, volume, toon en de kabel naar de versterker. Het gitaarelement is een nieuw onderdeel. Spoel
   en kabel geven een piek rond 4 à 5 kHz; toon en volume verschuiven die. De rubriek heet nu *Gitaar en effecten*.
