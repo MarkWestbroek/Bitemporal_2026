@@ -197,7 +197,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   STROBE blijft de stand staan, en RESET hoog zet alles uit. De X-adressen lopen zoals in de datasheet niet op
   volgorde (6 en 7 zijn X12 en X13). Een kruispunt is 45 Ω. Niet gemodelleerd: de aan-weerstand die met de voeding
   meeloopt (tot 120 Ω bij 5 V), de begrenzing tussen VEE en VDD, overspraak en capaciteit. **Rekentijd live:** één
-  chip 13 % van de echte tijd, twee 46 % (het groeit kwadratisch met het aantal kruispunten, ook als ze uit staan);
+  chip 4 % van de echte tijd, twee 18 % (gemeten over 5 s, 26-12; twee chips starten in 4,5 s; het groeit kwadratisch met het aantal kruispunten, ook als ze uit staan);
   een kaart met acht stuks rekent dus alleen nauwkeurig vlot. Dat ligt bij de live kern (gemeld aan CC-SPICE, 25-12).
 
   Sinds 1.65.0 (26-12, besluit Mark) kan dezelfde chip als **kiezer** rekenen: zet `MT8816 kiezer` als waarde. Dat is
@@ -251,6 +251,17 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   eigen regel in `bedienbaar` (`<id>#12` en `<id>#23`, met `element`). Hij begint open, behalve als het symbool
   *Bridged* heet. Beide bruggen tegelijk dicht mag: op een soldeerjumper kan dat, en op een keuze tussen voeding en
   aarde is het dan ook echt kortsluiting. Een brug met een los einde heeft geen regel.
+
+  Sinds 1.66.0 (26-12) rekent **een draaiknop** (encoder, `draaiknop.js`): EC11, PEC11/PEC12 en KiCads
+  `RotaryEncoder(_Switch)`, op naam en op de pootjes A, B en C. De stand is een geheel getal in kwartstappen
+  (`stand[id].stap`, zonder grens): 0 beide open, 1 A dicht, 2 beide dicht, 3 B dicht. In `bedienbaar` staat hij als
+  `soort: "encoder"` met `stap` en `perKlik` (4, of `perklik=2` in Sim.Params). De drukknop (S1, S2) is een eigen
+  schakelaar `<id>#SW` met `vasthouden: true`. De contacten stuiteren niet.
+
+  Ook sinds 1.66.0: **de poortuitbreider MCP23017** (`poortuitbreider.js`; ook MCP23S17, MCP23008, MCP23S08, niet de
+  MCP23018). Zonder firmware en zonder I2C: elk GP-pootje heeft een vaste instelling in Sim.Params, per pootje (`GPA0`),
+  poort (`GPA`) of alles (`GP`): `pullup` (100 kΩ naar VDD, de standaard), `in`, `hoog` (230 Ω) of `laag` (75 Ω). De
+  echte chip begint zonder pull-ups; hier staan ze aan, omdat elke firmware met knoppen ze aanzet. INTA en INTB doen niets.
 
   Sinds 1.53.0 (25-12) **de luidspreker** (`luidspreker.js`): een onderdeel dat *Luidspreker*, *Speaker* of
   *Loudspeaker* heet (in de waarde of de bibliotheeknaam). Het is een vervangingsschema van alleen weerstanden,

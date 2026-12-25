@@ -774,7 +774,9 @@ export const schakelingDiagramType = {
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
   // 1.65.0 (26-12): de MT8816 als kiezer (waarde `MT8816 kiezer`, schakelmatrix.js): een bron per uitgang, zonder
   // schakelaars in de vergelijkingen, zodat een kaart met acht chips live start. Alleen het simulatiemodel.
-  // 1.67.0 (26-12): de decoders 74x138, 74x238 en 74x154 rekenen live als chip (CHIPS). 1.66.0 is de draaiknop.
+  // 1.66.0 (26-12): draaiknop (encoder, draaiknop.js) met drukknop, en de MCP23017 als elektrisch model
+  // (poortuitbreider.js): pull-ups en vaste uitgangen, zonder I2C.
+  // 1.67.0 (26-12): de decoders 74x138, 74x238 en 74x154 rekenen live als chip (CHIPS).
   versie: "1.67.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.

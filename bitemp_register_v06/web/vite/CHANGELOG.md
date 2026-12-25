@@ -65,6 +65,11 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.65.0: de MT8816 als kiezer** (26-12, besluit Mark). Met `MT8816 kiezer` als waarde volgt live elke
   uitgang de ene bron die erop geschakeld staat. Een kaart met acht chips start daarmee in minder dan een seconde.
   Twee bronnen op één bestemming mengen niet: die uitgang wordt 0 V. Nauwkeurig rekent hij het exacte model.
+- **Schakeling 1.66.0: een draaiknop en de MCP23017 rekenen** (26-12, vraag Mark), nauwkeurig en live. Een encoder
+  (EC11, PEC12, KiCads RotaryEncoder) draait in kwartstappen en zijn drukknop is een eigen schakelaar; tot nu toe viel
+  hij stil weg. De MCP23017 (ook 23S17, 23008 en 23S08) heeft geen I2C, maar wel zijn pull-ups: elk pootje is een
+  ingang met 100 kΩ naar de voeding, tenzij Sim.Params iets anders zegt (`GPA=in GPB0=hoog GPB1=laag`).
+  Een schakelaar met meer dan twee pootjes zonder model staat nu bij de overgeslagen onderdelen.
 
 ### Gewijzigd
 
