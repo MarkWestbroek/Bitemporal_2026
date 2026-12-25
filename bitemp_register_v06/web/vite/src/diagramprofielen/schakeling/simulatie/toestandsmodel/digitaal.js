@@ -280,7 +280,97 @@ const RELAIS = {
 }`,
 };
 
+/**
+ * Hoeveel keer trager de oscillator van een klokchip voor een emmertjeslijn loopt dan de echte (bbd.js, 1.57.0):
+ * de echte klok (tot 200 kHz) is op de bemonstering van de kern niet te volgen. De teller rekent terug.
+ */
+export const KLOK_TRAGER = 1024;
+/** Volt per hertz op het kloknet tussen klokchip en emmertjeslijn: 1 V is 100 kHz. */
+export const KLOK_VOLT_PER_HZ = 1e-5;
+/** Hoeveel monsters een emmertjeslijn onthoudt: 1,4 s op 48 kHz, 0,34 s bij vier keer overbemonsteren. */
+export const BBD_RING = 65536;
+
+/**
+ * De frequentiemeter van een klokchip (bbd.js). `q` is de stand van de vertraagde oscillator (0..1), `t` de tijd
+ * in seconden. Hij meet de tijd tussen twee omslagen (op een deel van een monster, door te interpoleren) en zet
+ * de klokfrequentie als spanning op `f`: de oscillator loopt KLOK_TRAGER keer te traag en de klok is de helft van
+ * de oscillator. Tot de eerste twee omslagen: 40 kHz.
+ * Over een hele periode (twee omslagen terug): de twee helften zijn niet precies even lang.
+ * s: [vorige q, vorige t, moment van de laatste omslag (of -1), de spanning, begonnen, de omslag daarvoor (of -1)].
+ * @type {Chip}
+ */
+const KLOKTELLER = {
+  soort: "klokteller",
+  lees: ["q", "t"],
+  analoog: ["q", "t"],
+  uit: ["f"],
+  analoogUit: ["f"],
+  lengte: 6,
+  js: `{
+  begin(s, inp, uit) { uit[0] = 0.4; },
+  stap(s, inp, uit) {
+    const q = inp[0], t = inp[1];
+    if (!s[4] || t < s[1]) { s[0] = q; s[1] = t; s[2] = -1; s[5] = -1; if (!s[4]) s[3] = 0.4; s[4] = 1; uit[0] = s[3]; return; }
+    if ((s[0] - 0.5) * (q - 0.5) < 0) {
+      const om = s[1] + (0.5 - s[0]) / (q - s[0]) * (t - s[1]);
+      if (s[5] >= 0 && om > s[5]) s[3] = Math.min(20, Math.max(0.005, ${KLOK_TRAGER * KLOK_VOLT_PER_HZ} / (2 * (om - s[5]))));
+      s[5] = s[2]; s[2] = om;
+    }
+    s[0] = q; s[1] = t; uit[0] = s[3];
+  },
+}`,
+};
+
+/**
+ * Een emmertjeslijn (BBD) van `trappen` trappen (bbd.js, 1.57.0). De klok is geen reeks pulsen maar een spanning
+ * die de klokfrequentie voorstelt (`cp`, KLOK_VOLT_PER_HZ). Het signaal dat nu naar buiten komt, ging naar binnen
+ * toen de klok trappen/2 perioden minder had geteld: de chip telt de klokperioden op (de fase) en zoekt in een
+ * ring het moment met die fase terug, met interpolatie. Zo klopt de toonhoogte ook als de klok beweegt.
+ * `vd` is de voeding (het teken zegt P- of N-kanaal), `t` de tijd in seconden. Het signaal wordt begrensd op het
+ * rechte deel van de chip: tussen 0,4 en 0,8 keer de voeding, gerekend vanaf GND.
+ * s: [schrijfplek, fase, vorige t, klokfrequentie (afgevlakt), leesplek, begonnen, dan de ring met het signaal en
+ * de ring met de fase].
+ * @returns {Chip}
+ */
+const emmertjes = (/** @type {number} */ trappen) => ({
+  soort: `bbd${trappen}`,
+  lees: ["in", "cp", "vd", "t"],
+  analoog: ["in", "cp", "vd", "t"],
+  uit: ["o1", "o2"],
+  analoogUit: ["o1", "o2"],
+  uitWeerstand: 1000,
+  lengte: 6 + 2 * BBD_RING,
+  js: `{
+  begin(s, inp, uit) { uit[0] = 0; uit[1] = 0; },
+  klem(v, vd) { const a = vd < 0 ? -v : v, m = Math.abs(vd), b = a < 0.4 * m ? 0.4 * m : a > 0.8 * m ? 0.8 * m : a; return vd < 0 ? -b : b; },
+  stap(s, inp, uit) {
+    const L = ${BBD_RING}, X = 6, P = 6 + L;
+    const x = this.klem(inp[0], inp[2]), t = inp[3], dt = t - s[2];
+    const f = Math.min(2e6, Math.max(500, Math.abs(inp[1]) * ${1 / KLOK_VOLT_PER_HZ}));
+    s[2] = t;
+    if (!s[5] || !(dt > 0) || dt > 0.01) {
+      s[0] = 0; s[1] = 0; s[3] = f; s[4] = 0; s[5] = 1; s[X] = x; s[P] = 0; uit[0] = x; uit[1] = x; return;
+    }
+    s[3] += (f - s[3]) * Math.min(1, dt / 0.003);
+    s[1] += s[3] * dt;
+    let w = s[0] + 1; if (w === L) w = 0;
+    let r = s[4];
+    if (w === r) { ++r; if (r === L) r = 0; }
+    s[X + w] = x; s[P + w] = s[1]; s[0] = w;
+    const doel = s[1] - ${trappen / 2};
+    for (;;) { if (r === w) break; let n = r + 1; if (n === L) n = 0; if (s[P + n] > doel) break; r = n; }
+    s[4] = r;
+    let y = s[X + r];
+    if (r !== w && s[P + r] <= doel) { let n = r + 1; if (n === L) n = 0; const d = s[P + n] - s[P + r]; if (d > 0) y += (s[X + n] - y) * (doel - s[P + r]) / d; }
+    uit[0] = y; uit[1] = y;
+  },
+}`,
+});
+const BBD128 = emmertjes(128), BBD256 = emmertjes(256), BBD512 = emmertjes(512), BBD1024 = emmertjes(1024), BBD2048 = emmertjes(2048), BBD4096 = emmertjes(4096);
+
 export const CHIPS = {
+  // Emmertjeslijnen en de frequentiemeter van hun klokchip (bbd.js).
+  BBD128, BBD256, BBD512, BBD1024, BBD2048, BBD4096, KLOKTELLER,
   // Het anker van een relais (relais.js).
   RELAIS,
   // De 128 grendels van de schakelmatrix MT8816 (schakelmatrix.js).

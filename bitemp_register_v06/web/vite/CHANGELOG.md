@@ -39,6 +39,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.56.0: een veergalm als voorbeeld** (25-12, vraag Mark), bij de gitaarpedalen. De veertank is een nieuw
   onderdeel: het geluid kaatst in twee veren heen en weer en sterft in ongeveer twee seconden uit. Knoppen: Dwell,
   Toon en Galm. Hij rekent nauwkeurig en live. Het tsjirpen van een echte veer zit er niet in.
+- **Schakeling 1.57.0: de emmertjeslijn (BBD) en haar klokchip rekenen** (25-12, vraag Mark), live: MN3004 tot en
+  met MN3009, MN3204 tot en met MN3209 en de klokchips MN3101 en MN3102. De klok is geen reeks pulsen maar een
+  spanning die de frequentie voorstelt: **1 V op CP1 is 100 kHz**. De klokchip haalt die frequentie uit de weerstand
+  en de condensator op het schema; de emmertjeslijn vertraagt ermee (1024 trappen op 40 kHz: 12,8 ms) en de
+  toonhoogte schuift mee als de klok beweegt. Voor chorus, flanger en echo. ngspice kent geen vertraging die
+  meeloopt en rekent een vaste vertraging op 40 kHz.
 
 ### Opgelost
 

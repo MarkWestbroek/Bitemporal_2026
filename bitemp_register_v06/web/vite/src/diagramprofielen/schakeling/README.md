@@ -260,6 +260,29 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   gelijk. De serieweerstand ontbreekt met opzet: hij geeft de live kern een extra knoop, waardoor de kern bij het
   draaien aan een potmeter van vorm kon wisselen (een gat in het geluid).
 
+  Sinds 1.57.0 (25-12) **de emmertjeslijn (BBD) en haar klokchip** (`bbd.js`): MN3004 … MN3009 (P-kanaal, −15 V),
+  MN3204 … MN3209 (N-kanaal, 4 tot 10 V), ook als V3207 of BL3208, en de klokchips MN3101 en MN3102. De pootjes
+  gaan op naam (GND, CP1, CP2, IN, VGG, VDD, OUT1, OUT2; OX1, OX2, OX3), want de MN3005 is anders genummerd.
+
+  **De klok is een spanning, geen reeks pulsen** (keus Mark, 25-12). Een emmertjeslijn loopt op 10 tot 200 kHz en
+  dat volgt de simulatie op 48 kHz niet. Op het kloknet staat daarom een gelijkspanning die de klokfrequentie
+  voorstelt: **1 V = 100 kHz**, ten opzichte van GND. De klokchip zet haar op CP1 en CP2, de emmertjeslijn leest
+  haar van CP1. Een bron of een opamp op CP1 werkt ook.
+
+  | Onderdeel | Model op hoofdlijnen |
+  |---|---|
+  | Emmertjeslijn | Vertraagt trappen / (2 × klok): 1024 trappen op 40 kHz is 12,8 ms. Beweegt de klok, dan schuift de toonhoogte mee. Het signaal wordt afgekapt buiten 0,4 tot 0,8 keer de voeding (vanaf GND): zet het op de voorspanning van de chip. OUT1 en OUT2 zijn gelijk |
+  | Klokchip | Een echte oscillator met de R (van OX2) en de C (van OX3) op het schema naar het knooppunt aan OX1, 1024 keer te traag gerekend. Een meter zet de echte frequentie, gedeeld door twee, als spanning op CP1 en CP2. Een potmeter als R of een stroom in het knooppunt verzet de klok. VGG is 14/15 van VDD |
+
+  **Alleen live.** ngspice kent geen vertraging die meeloopt: daar is de emmertjeslijn een vaste vertraging op
+  40 kHz en geeft de klokchip altijd 0,4 V. De live uitkomst is getoetst tegen een eigen berekening
+  (`bbd.test.js`), niet tegen ngspice. De klokfrequentie tegen de datasheets: MN3102 op 5 V met 100 kΩ en 100 pF
+  30 kHz (grafiek: 32), met 20 kΩ 130 kHz (grafiek: 160); MN3101 op −15 V met 100 kΩ en 100 pF 33 kHz (tabel: 26).
+  Niet gemodelleerd: de trapjes en spiegelfrequenties van het bemonsteren op de klok, ruis, een eigen oscillator op
+  OX1. Op OX3 staat een spanning zonder betekenis (duizenden volts): zo lijkt de condensator 1024 keer groter. De
+  klok volgt een draai aan de knop na een halve periode van de vertraagde oscillator (13 ms bij 40 kHz). Een
+  klokchip met een emmertjeslijn kost live 2,3 % van de echte tijd.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt
