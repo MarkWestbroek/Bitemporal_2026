@@ -35,6 +35,7 @@ import { maakStapel } from "./simulatieKlavier.js";
 import { Testklank, KLANKVORMEN } from "../../diagramprofielen/schakeling/simulatie/testklank.js";
 import { useFragment, fragmentMonsters } from "./simulatieFragment.js";
 import { FragmentKeuze } from "./simulatieFragmentKeuze.jsx";
+import { useKast, kastBytes, kiesKast, kastFout, haalKastTerug } from "./simulatieKast.js";
 import { eigenBereik, gemiddelde, GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
 import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
 import { ijk, ijkTabel, cvVoorNoot, afwijking, toonVan, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
@@ -122,6 +123,8 @@ export const useSchakelingRun = create(() => ({
   volume: 0.2,
   /** Compressie bij het beluisteren: elk signaal even hard uit de luidspreker (alleen voor het oor). */
   compressie: false,
+  /** De luidsprekerkast bij het beluisteren: geen, kast (een gitaarkast) of eigen (je eigen impulsrespons). */
+  kast: "geen",
   /** Welke poorten heeft het schema (GATE, CV, CUTOFF, MOD)? Zie `poortenVan`. */
   poorten: { gate: false, cv: false, cutoff: false, mod: false },
   /** Het mod wheel (0–1): CC 1 van de midi of de schuif. Zet MOD (0–5 V) en de diepte van de digitale LFO. */
@@ -480,6 +483,14 @@ function zetFragment() {
 }
 useFragment.subscribe((nu, was) => { if (nu.nr !== was.nr) zetFragment(); });
 
+/** De eigen impulsrespons van de luidsprekerkast naar de geluidsmotor (die leest het bestand). */
+function zetKastRespons() {
+  const bytes = kastBytes();
+  if (!liveMotor?.kastRespons || !bytes) return;
+  liveMotor.kastRespons(bytes).catch(() => kastFout("De browser kan dit bestand niet als geluid lezen (probeer wav of mp3)."));
+}
+useKast.subscribe((nu, was) => { if (nu.nr !== was.nr) zetKastRespons(); });
+
 /** De netlijst die de live motor nu rekent, voor zover de invoer hem zette (zie `pasInvoerToe`). */
 let invoerTekst = "";
 
@@ -567,6 +578,7 @@ async function startLive(n, begin, volgnr, chips) {
         luister: luisterNaam(wens),
         volume: wens.volume,
         compressie: wens.compressie,
+        kast: wens.kast,
         opPunten: (nieuw, niet) => volgnr === laatsteRun && hangAan(nieuw, niet),
         opScoop: (scoop) => volgnr === laatsteRun && golfAan(useSchakelingRun.getState()) && zet({ scoop }),
         opFout: (fout) => volgnr === laatsteRun && zet({ status: "fout", speelt: false, fout: `De live motor stopte: ${fout}` }),
@@ -577,6 +589,7 @@ async function startLive(n, begin, volgnr, chips) {
     paginaStuur = motor.loop ? null : new Stuur(motor.fs);
     invoerTekst = n.tekst;
     zetFragment();
+    zetKastRespons();
     zetRuis();
     stapel.leeg();
     zet({ noot: null });
@@ -1473,6 +1486,7 @@ function GeluidBlok() {
                 />
               </label>
               <CompressieKeuze />
+              <KastKeuze />
               <div style={{ height: 4, background: "var(--s-border, #e2e8f0)", borderRadius: 2, overflow: "hidden" }} title="Het niveau naar de geluidsuitgang">
                 <div ref={balk} data-testid="simulatie-niveau" data-niveau="0" style={{ height: "100%", width: "0%", background: "#22d3ee" }} />
               </div>
@@ -1860,6 +1874,37 @@ function SchemaWeergaven({ plekken }) {
       </g>
     );
   });
+}
+
+/**
+ * De luidsprekerkast bij het beluisteren (Mark 25-12): geen, een gitaarkast, of je eigen impulsrespons.
+ * Alleen voor het oor; zie luisterKast.js.
+ */
+function KastKeuze() {
+  const soort = useSchakelingRun((s) => s.kast);
+  const k = useKast();
+  const kies = useRef(/** @type {HTMLInputElement|null} */ (null));
+  useEffect(() => haalKastTerug(), []);
+  const tekst = k.fout || k.naam || "nog geen bestand gekozen";
+  return (
+    <>
+      <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title="Een luidsprekerkast tussen de schakeling en je oren: zonder kast klinkt de spanning op de luidsprekerklemmen schel en dun. Alleen voor het oor: de meters, de scoop en de opname veranderen niet.">
+        <span style={{ minWidth: 52 }}>Kast</span>
+        <select data-testid="simulatie-kast" style={{ ...veld, flex: 1 }} value={soort} onChange={(e) => { zet({ kast: e.target.value }); liveMotor?.kast?.(e.target.value); e.target.blur(); }}>
+          <option value="geen">geen</option>
+          <option value="kast">gitaarkast (1 × 12 inch)</option>
+          <option value="eigen">eigen impulsrespons</option>
+        </select>
+      </label>
+      {soort === "eigen" && (
+        <div style={{ fontSize: 11, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+          <input ref={kies} type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" style={{ display: "none" }} data-testid="simulatie-kast-bestand" onChange={async (e) => { const b = e.target.files?.[0]; e.target.value = ""; if (b) kiesKast(b.name, await b.arrayBuffer()); }} />
+          <button type="button" data-testid="simulatie-kast-kies" onClick={() => kies.current?.click()} style={{ fontSize: 11, padding: "1px 6px", borderRadius: 4, border: "1px solid var(--border)", background: "transparent", color: "inherit", cursor: "pointer" }}>Kies bestand…</button>
+          <span data-testid="simulatie-kast-naam" style={{ opacity: k.fout ? 1 : 0.7, color: k.fout ? "var(--danger, #dc2626)" : "inherit", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={tekst}>{tekst}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
 /** Een deel als procent: "4%", en onder de 1% met een cijfer achter de komma ("0,3%"). */

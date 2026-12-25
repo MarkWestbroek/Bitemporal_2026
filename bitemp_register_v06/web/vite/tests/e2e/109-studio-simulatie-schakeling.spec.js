@@ -483,6 +483,23 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(zonder * 2);
   await page.getByTestId("simulatie-compressie").uncheck();
   await expect.poll(niveau, { timeout: 15_000 }).toBeLessThan(zonder * 1.5);
+  // Een luidsprekerkast bij het beluisteren: de gitaarkast laat geluid door; een eigen impulsrespons
+  // zonder bestand verandert niets, met een bestand klinkt het, en een bestand dat geen geluid is krijgt een zin.
+  const kast = page.getByTestId("simulatie-kast");
+  await expect(kast).toHaveValue("geen");
+  await expect(page.getByTestId("simulatie-kast-kies")).toHaveCount(0);
+  await kast.selectOption("kast");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.005);
+  await kast.selectOption("eigen");
+  await expect(page.getByTestId("simulatie-kast-naam")).toHaveText("nog geen bestand gekozen");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  await page.getByTestId("simulatie-kast-bestand").setInputFiles({ name: "kast.wav", mimeType: "audio/wav", buffer: toonWav(440, 0.05) });
+  await expect(page.getByTestId("simulatie-kast-naam")).toHaveText("kast.wav");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.005);
+  await page.getByTestId("simulatie-kast-bestand").setInputFiles({ name: "niets.wav", mimeType: "audio/wav", buffer: Buffer.from("dit is geen geluid") });
+  await expect(page.getByTestId("simulatie-kast-naam")).toContainText("kan dit bestand niet als geluid lezen");
+  await kast.selectOption("geen");
+  await expect.poll(niveau, { timeout: 15_000 }).toBeGreaterThan(0.01);
   // Opnemen: een seconde, dan stoppen en bewaren als wav (met de bedieningen in het bestand).
   const neemOp = page.getByTestId("simulatie-neem-op");
   await neemOp.click();
