@@ -312,6 +312,35 @@ test("abs in een uitdrukking: een dubbelzijdige gelijkrichter, als stroom en als
   assert.equal(lus.kern.teller.nietGeconvergeerd, 0);
 });
 
+test("lineaire bronnen: alleen de schakelaars die dicht staan rekenen mee, met dezelfde uitkomst", () => {
+  // Zes schakelaars als B-bron (stroom = spanning × geleiding uit een stuurspanning), zoals een multiplexer of een
+  // schakelmatrix. Eerst staat alleen S1 dicht, dan S1 en S4, dan niets, dan alles. B7 heeft naast haar geleiding
+  // een vast deel en doet dus altijd mee. De kern zonder het lineaire pad (Newton over alles) is de referentie.
+  const stuur = (n, punten) => `Vk${n} k${n} 0 PWL(${punten.map(([t, v]) => `${t}m ${v}`).join(" ")})`;
+  const net = ["matrix", "V1 in 0 SIN(0 1 1k)", "V2 in2 0 SIN(0 0.5 3k)", "R1 in a 1k", "R2 in2 b 2.2k", "Ru uit 0 10k", "Rv uit2 0 4.7k", "C1 uit 0 10n",
+    stuur(1, [[0, 1]]), stuur(2, [[0, 0], [6, 0], [6.01, 1]]), stuur(3, [[0, 0], [6, 0], [6.01, 1]]),
+    stuur(4, [[0, 0], [2, 0], [2.01, 1], [4, 1], [4.01, 0], [6, 0], [6.01, 1]]), stuur(5, [[0, 0], [6, 0], [6.01, 1]]), stuur(6, [[0, 0], [6, 0], [6.01, 1]]),
+    "Vk0 k0 0 PWL(0 1 4m 1 4.01m 0 6m 0 6.01m 1)",
+    "B1 a uit I = V(a,uit)*V(k1)*V(k0)/45", "B2 a uit2 I = V(a,uit2)*V(k2)/45", "B3 b uit I = V(b,uit)*V(k3)/45",
+    "B4 b uit2 I = V(b,uit2)*V(k4)/45", "B5 a b I = V(a,b)*V(k5)/45", "B6 uit uit2 I = V(uit,uit2)*V(k6)/45",
+    "B7 uit2 0 I = V(uit2)*V(k4)/1k + 20u*V(k1)", ".end", ""].join("\n");
+  const N = 384, opties = { fs: FS, uitgangen: ["uit", "uit2", "a", "b"], inslingeren: 0 };
+  const snel = maakKern(leidAf(net, opties)), gewoon = maakKern(leidAf(net, opties), { zonderLineair: true });
+  const ys = [0, 1, 2, 3].map(() => new Float64Array(N)), yg = [0, 1, 2, 3].map(() => new Float64Array(N));
+  snel.blok(N, ys); gewoon.blok(N, yg);
+  for (let j = 0; j < 4; ++j) assert.ok(grootsteVerschil(ys[j], yg[j]) < 1e-9, `uitgang ${j}: verschil ${grootsteVerschil(ys[j], yg[j])}`);
+  assert.equal(snel.teller.nietGeconvergeerd, 0);
+  // De proef meet wat hij moet meten: er loopt signaal, en het wisselt met de standen.
+  const top = (rij, van, tot) => hoogste(rij.subarray(Math.round(van * 1e-3 * FS), Math.round(tot * 1e-3 * FS)).map(Math.abs));
+  assert.ok(top(ys[0], 0.5, 2) > 0.5 && top(ys[0], 4.5, 6) < 1e-3 && top(ys[1], 2.5, 4) > 0.05, `${top(ys[0], 0.5, 2)} ${top(ys[0], 4.5, 6)} ${top(ys[1], 2.5, 4)}`);
+  // De code loopt over de actieve bronnen, niet over alle zeven.
+  const tekst = schrijfModule(leidAf(net, opties));
+  assert.ok(tekst.includes("for (let m = 0; m < nA; ++m) x += DB[van + m] * rc[m]"));
+  const altijd = JSON.parse(/const altijd = new Uint8Array\((\[[01,]*\])\)/.exec(tekst)[1]);
+  assert.equal(altijd.length, 7);
+  assert.equal(altijd.filter(Boolean).length, 1, "alleen B7 doet altijd mee");
+});
+
 test("RC-filter: gelijk aan de trapeziumregel met de hand", () => {
   const { y, kern } = reken("rc\nV1 in 0 SIN(0 1 1k)\nR1 in uit 1k\nC1 uit 0 100n\n", { uitgangen: ["uit", "in"] }, 4800);
   const a = 1 / FS / (2 * 1e3 * 100e-9);

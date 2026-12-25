@@ -462,12 +462,22 @@ export function schrijfKern(model, opties = {}) {
     const nG = G.length;
     const nul = (n) => (n.t === "w" && !vast[n.q] ? { t: "c", v: 0 } : { ...n, ...(n.a ? { a: nul(n.a) } : {}), ...(n.b ? { b: nul(n.b) } : {}) });
     linPad = { Ln, Nn, nL, nN };
+    // Alleen de bronnen die meedoen (25-12). Een schakelaar die open staat (een kruispunt van een schakelmatrix:
+    // stroom = spanning × geleiding, met geleiding 0) heeft een rij van enkel nullen in G en een rechterlid nul:
+    // haar stroom is nul en ze verandert niets aan de rest. De kern houdt daarom bij welke bronnen een geleiding
+    // hebben (act), en rekent bij een andere stand en per monster alleen over die. Een MT8816 met 128 kruispunten
+    // kost dan wat er dicht staat. Een bron met een vast deel naast haar geleiding (geen zuivere schakelaar)
+    // doet altijd mee.
+    const nulVast = (n) => (n.t === "c" ? n.v === 0 : n.t === "neg" ? nulVast(n.a) : n.t === "*" ? nulVast(n.a) || nulVast(n.b)
+      : n.t === "/" ? nulVast(n.a) : n.t === "+" || n.t === "-" ? nulVast(n.a) && nulVast(n.b) : false);
+    const altijd = Ln.map((k) => (nulVast(nul(stromen[k].f)) ? 0 : 1));
     const F = (n) => `new Float64Array(${n})`, I = (lijst) => `new Int32Array(${JSON.stringify(lijst)})`;
     extra.push(
       `const Gl = ${I(G.map((g) => g.l))}, Gq = ${I(G.map((g) => g.q))}, Lk = ${I(Ln)}, Nk = ${I(Nn)}, UNq = ${I(UN)};`,
       `const Gv = ${F(nG)}.fill(NaN), gn = ${F(nG)}, Bi = ${F(nL * nL)}, Kc = ${F(nL * nN)}, We = ${F(nU * nN)}, Tc = ${F(nU * nL)}, Mm = ${F(nL * B2)}, GWN = ${F(nL * nN)};`,
       `const rl = ${F(nL)}, w0e = ${F(nU)}, YB = ${F(NY * nL)}, YK = ${F(NY * nN)}, CB = ${F(NC * nL)}, CK = ${F(NC * nN)};`,
-      `let cfgC = -1;`,
+      `const altijd = new Uint8Array(${JSON.stringify(altijd)}), aktief = new Uint8Array(${nL}), act = new Int32Array(${nL}), plek = new Int32Array(${nL}), rc = ${F(nL)};   // welke lineaire bronnen meedoen`,
+      `let cfgC = -1, nA = 0;`,
       ...(meer ? [] : ["WI", "YI", "CI"].map((mat) => `const ${mat}p = ${reeks(standen[0][mat].flat())};`)),
     );
     if (meer) stap.push(`const WIp = WI, YIp = YI, CIp = CI;`);
@@ -475,28 +485,33 @@ export function schrijfKern(model, opties = {}) {
     stap.push(
       `{ let anders = ${meer ? "cfg !== cfgC" : "false"}; for (let e = 0; e < ${nG} && !anders; ++e) anders = gn[e] !== Gv[e];`,
       `  if (anders) {`,
-      `    Gv.set(gn);${meer ? " cfgC = cfg;" : ""} Mm.fill(0); GWN.fill(0);`,
-      `    for (let l = 0; l < ${nL}; ++l) { Mm[l * ${B2} + l] = 1; Mm[l * ${B2} + ${nL} + l] = 1; }`,
+      `    Gv.set(gn);${meer ? " cfgC = cfg;" : ""}`,
+      // Wie doet mee: een bron met een geleiding, of een die altijd meedoet. plek: haar nummer onder de actieven (−1: niet).
+      `    aktief.set(altijd); for (let e = 0; e < ${nG}; ++e) if (gn[e] !== 0) aktief[Gl[e]] = 1;`,
+      `    nA = 0; for (let l = 0; l < ${nL}; ++l) { if (aktief[l]) { plek[l] = nA; act[nA++] = l; } else plek[l] = -1; }`,
+      // Mm, Bi, Kc en GWN tellen alleen de actieve bronnen, in de volgorde van act; de rijen blijven nL of B2 breed.
+      `    for (let a = 0; a < nA; ++a) { for (let c = 0; c < nA; ++c) { Mm[a * ${B2} + c] = a === c ? 1 : 0; Mm[a * ${B2} + ${nL} + c] = a === c ? 1 : 0; } for (let c = 0; c < ${nN}; ++c) GWN[a * ${nN} + c] = 0; }`,
       `    for (let e = 0; e < ${nG}; ++e) {`,
-      `      const l = Gl[e], g = gn[e], rij = Gq[e] * ${M};`,
-      `      for (let m = 0; m < ${nL}; ++m) Mm[l * ${B2} + m] -= g * WIp[rij + Lk[m]];`,
-      `      for (let c = 0; c < ${nN}; ++c) GWN[l * ${nN} + c] += g * WIp[rij + Nk[c]];`,
+      `      const a = plek[Gl[e]], g = gn[e], rij = Gq[e] * ${M};`,
+      `      if (a < 0) continue;`,
+      `      for (let m = 0; m < nA; ++m) Mm[a * ${B2} + m] -= g * WIp[rij + Lk[act[m]]];`,
+      `      for (let c = 0; c < ${nN}; ++c) GWN[a * ${nN} + c] += g * WIp[rij + Nk[c]];`,
       `    }`,
-      // Gauss-Jordan met rijverwisseling: Bi = (I − G·W_LL)⁻¹
-      `    for (let k = 0; k < ${nL}; ++k) {`,
+      // Gauss-Jordan met rijverwisseling: Bi = (I − G·W_LL)⁻¹, over de actieve bronnen
+      `    for (let k = 0; k < nA; ++k) {`,
       `      let p = k, pw = Math.abs(Mm[k * ${B2} + k]);`,
-      `      for (let r = k + 1; r < ${nL}; ++r) { const x = Math.abs(Mm[r * ${B2} + k]); if (x > pw) { pw = x; p = r; } }`,
-      `      if (p !== k) for (let c = 0; c < ${B2}; ++c) { const x = Mm[k * ${B2} + c]; Mm[k * ${B2} + c] = Mm[p * ${B2} + c]; Mm[p * ${B2} + c] = x; }`,
+      `      for (let r = k + 1; r < nA; ++r) { const x = Math.abs(Mm[r * ${B2} + k]); if (x > pw) { pw = x; p = r; } }`,
+      `      if (p !== k) for (let c = 0; c < nA; ++c) { let x = Mm[k * ${B2} + c]; Mm[k * ${B2} + c] = Mm[p * ${B2} + c]; Mm[p * ${B2} + c] = x; x = Mm[k * ${B2} + ${nL} + c]; Mm[k * ${B2} + ${nL} + c] = Mm[p * ${B2} + ${nL} + c]; Mm[p * ${B2} + ${nL} + c] = x; }`,
       `      const piv = 1 / Mm[k * ${B2} + k];`,
-      `      for (let c = 0; c < ${B2}; ++c) Mm[k * ${B2} + c] *= piv;`,
-      `      for (let r = 0; r < ${nL}; ++r) { if (r === k) continue; const g = Mm[r * ${B2} + k]; if (g !== 0) for (let c = 0; c < ${B2}; ++c) Mm[r * ${B2} + c] -= g * Mm[k * ${B2} + c]; }`,
+      `      for (let c = 0; c < nA; ++c) { Mm[k * ${B2} + c] *= piv; Mm[k * ${B2} + ${nL} + c] *= piv; }`,
+      `      for (let r = 0; r < nA; ++r) { if (r === k) continue; const g = Mm[r * ${B2} + k]; if (g !== 0) for (let c = 0; c < nA; ++c) { Mm[r * ${B2} + c] -= g * Mm[k * ${B2} + c]; Mm[r * ${B2} + ${nL} + c] -= g * Mm[k * ${B2} + ${nL} + c]; } }`,
       `    }`,
-      `    for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nL}; ++c) Bi[r * ${nL} + c] = Mm[r * ${B2} + ${nL} + c];`,
-      `    for (let r = 0; r < ${nL}; ++r) for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) x += Bi[r * ${nL} + j] * GWN[j * ${nN} + c]; Kc[r * ${nN} + c] = x; }`,
-      // Wat het lineaire deel betekent voor een rij van W, Y of C: rij·Bi en rij·K.
+      `    for (let r = 0; r < nA; ++r) for (let c = 0; c < nA; ++c) Bi[r * ${nL} + c] = Mm[r * ${B2} + ${nL} + c];`,
+      `    for (let r = 0; r < nA; ++r) for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < nA; ++j) x += Bi[r * ${nL} + j] * GWN[j * ${nN} + c]; Kc[r * ${nN} + c] = x; }`,
+      // Wat het lineaire deel betekent voor een rij van W, Y of C: rij·Bi en rij·K (kolommen van Bi: de actieven).
       `    const vouw = (P, rij, DB, DK, r) => {`,
-      `      for (let c = 0; c < ${nL}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) { const w = P[rij + Lk[j]]; if (w !== 0) x += w * Bi[j * ${nL} + c]; } DB[r * ${nL} + c] = x; }`,
-      `      for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < ${nL}; ++j) { const w = P[rij + Lk[j]]; if (w !== 0) x += w * Kc[j * ${nN} + c]; } DK[r * ${nN} + c] = x; }`,
+      `      for (let c = 0; c < nA; ++c) { let x = 0; for (let j = 0; j < nA; ++j) { const w = P[rij + Lk[act[j]]]; if (w !== 0) x += w * Bi[j * ${nL} + c]; } DB[r * ${nL} + c] = x; }`,
+      `      for (let c = 0; c < ${nN}; ++c) { let x = 0; for (let j = 0; j < nA; ++j) { const w = P[rij + Lk[act[j]]]; if (w !== 0) x += w * Kc[j * ${nN} + c]; } DK[r * ${nN} + c] = x; }`,
       `    };`,
       `    for (let r = 0; r < ${nU}; ++r) { vouw(WIp, UNq[r] * ${M}, Tc, We, r); for (let c = 0; c < ${nN}; ++c) We[r * ${nN} + c] += WIp[UNq[r] * ${M} + Nk[c]]; }`,
       `    for (let r = 0; r < ${NY}; ++r) vouw(YIp, r * ${M}, YB, YK, r);`,
@@ -509,7 +524,8 @@ export function schrijfKern(model, opties = {}) {
       const van = G.map((g, e) => ({ ...g, e })).filter((g) => g.l === l);
       stap.push(`rl[${l}] = ${[...van.map((g) => `gn[${g.e}] * w0_${g.q}`), kaal(nul(stromen[k].f))].join(" + ")};`);
     });
-    if (nU) stap.push(`for (let r = 0; r < ${nU}; ++r) { let x = 0; for (let m = 0; m < ${nL}; ++m) x += Tc[r * ${nL} + m] * rl[m]; w0e[r] = x; }`);
+    stap.push(`for (let a = 0; a < nA; ++a) rc[a] = rl[act[a]];`);
+    if (nU) stap.push(`for (let r = 0; r < ${nU}; ++r) { let x = 0; for (let m = 0; m < nA; ++m) x += Tc[r * ${nL} + m] * rc[m]; w0e[r] = x; }`);
     const fC = Nn.map((r) => `const f${r} = ${gen(stromen[r].f)};`);
     const aC = [];
     Nn.forEach((r, ri) => {
@@ -604,7 +620,7 @@ export function schrijfKern(model, opties = {}) {
     linPad.Nn.forEach((k, c) => t.push(`${DK}[${r * linPad.nN + c}] * i[${k}]`));
     return `${som(t)} + vouwRl(${DB}, ${r * linPad.nL})`;
   };
-  if (linPad) extra.push(`function vouwRl(DB, van) { let x = 0; for (let m = 0; m < ${linPad.nL}; ++m) x += DB[van + m] * rl[m]; return x; }`);
+  if (linPad) extra.push(`function vouwRl(DB, van) { let x = 0; for (let m = 0; m < nA; ++m) x += DB[van + m] * rc[m]; return x; }`);
   const uitRegels = uitgangen.map((uit, j) => {
     const v = lijn2("YL", j, "YI", "YB", "YK");
     return uit.klem === null || uit.klem === undefined ? `y[${j}] = ${v};` : `{ const v = ${v}; y[${j}] = v > ${lit(uit.klem)} ? ${lit(uit.klem)} : v < ${lit(-uit.klem)} ? ${lit(-uit.klem)} : v; }`;

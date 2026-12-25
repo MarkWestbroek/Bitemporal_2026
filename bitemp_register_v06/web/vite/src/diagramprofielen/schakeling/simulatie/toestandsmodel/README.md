@@ -402,6 +402,25 @@ Het omzetten kost een keer het opnieuw oplossen van het lineaire stelsel; bij 12
 dat langer dan een audioblok (2,7 ms) en zou je het horen als een tik. Niet getoetst: een
 schakelmatrix tegenover ngspice, en het echte model van de matrixchip uit de Matrix.
 
+**Alleen wat dicht staat (25-12).** Een schakelaar die open staat heeft geleiding nul: haar stroom is
+nul en ze verandert niets aan de rest. De kern houdt sindsdien bij welke lineaire bronnen een geleiding
+hebben, en rekent zowel bij het omzetten als per monster alleen over die. Een bron met een vast deel
+naast haar geleiding doet altijd mee. De uitkomst is dezelfde (toets tegen `zonderLineair`).
+Aanleiding: het gedragsmodel van de MT8816 van ONDERDEELBIEB, 128 kruispunten per chip. Gemeten in
+Node, 48 kHz, één tot twee kruispunten dicht:
+
+| | eerst | nu |
+|---|---|---|
+| één chip, last | 11,7 % van realtime | 5,0 % |
+| twee chips | 31,6 % | 9,9 % |
+| vier chips | niet gemeten | 21,2 % |
+| een kruispunt omzetten (99e percentiel van een monster) | 0,21 ms | 0,03 ms |
+
+De last groeit nu evenredig met het aantal chips in plaats van kwadratisch. Wat per chip overblijft
+(5 %) zijn de 128 grendels zelf: elk een bron en een stuurspanning per monster. Het maken van de kern
+is niet sneller geworden en groeit met de derde macht: één chip 0,8 s, twee 3,6 s, vier 35 s. Acht
+chips (de matrixkaart) zijn daarmee nog niet bruikbaar; dat vraagt een ijle oplosser in de afleiding.
+
 ### FET tegen ngspice (14-12-2026)
 
 Het kanaal is één B-bron: `I(d→s) = k·(max(Vgs − Vto, 0)² − max(Vgd − Vto, 0)²)·(1 + λ·|Vds|)`. Dat
@@ -598,8 +617,8 @@ nog een factor vier ruimte.
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
 - Een flank van een transistor die sneller omklapt dan een 32e stap (de multivibrator); Early-effect
   en junctiecapaciteiten.
-- Een kruispunt van een grote schakelmatrix omzetten zonder tik (het stelsel bijwerken in plaats van
-  opnieuw oplossen).
+- De afleiding van een grote schakeling (meer dan twee MT8816-chips): de oplosser is vol, niet ijl, en
+  kost de derde macht van het aantal knopen. Het omzetten van een kruispunt zelf is sinds 25-12 kort.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.
 
 ## Buizen: het Koren-model van triode en pentode
