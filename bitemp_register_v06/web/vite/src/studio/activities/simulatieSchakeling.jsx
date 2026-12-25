@@ -1094,10 +1094,11 @@ function VergelijkBlok() {
       )}
       {ref && (
         <div style={{ ...zacht, margin: "4px 0 0" }} data-testid="simulatie-schakeling-vergelijk-uitkomst">
-          <p style={{ margin: 0 }}>Nagerekend tot {ref.tot.toFixed(2).replace(".", ",")} s in {ref.rekentijd.toFixed(1).replace(".", ",")} s. Grootste verschil met ngspice:</p>
+          <p style={{ margin: 0 }}>Nagerekend tot {ref.tot.toFixed(2).replace(".", ",")} s in {ref.rekentijd.toFixed(1).replace(".", ",")} s. Verschil met ngspice:</p>
           {toon.map((v) => (
             <p key={v.naam} style={{ margin: 0 }} data-verschil-van={v.naam}>
-              {naamVan(v)}: {metEenheid(v.grootste, "V")} op {v.op.toFixed(2).replace(".", ",")} s (gemiddeld {metEenheid(v.gemiddeld, "V")}, op een zwaai van {metEenheid(v.bereik, "V")})
+              {/* Het gemiddelde eerst: dat zegt hoe goed de twee overeenkomen; het grootste verschil is vaak één flank. */}
+              {naamVan(v)}: gemiddeld {metEenheid(v.gemiddeld, "V")}{v.bereik > 0 ? ` (${procent(v.gemiddeld / v.bereik)} van de zwaai van ${metEenheid(v.bereik, "V")})` : ""}; het grootste is {metEenheid(v.grootste, "V")} op {v.op.toFixed(2).replace(".", ",")} s
             </p>
           ))}
           {toon.some((v) => v.grootste > 0.5 * v.bereik && v.bereik > 0.1) && (
@@ -1860,6 +1861,9 @@ function SchemaWeergaven({ plekken }) {
     );
   });
 }
+
+/** Een deel als procent: "4%", en onder de 1% met een cijfer achter de komma ("0,3%"). */
+export const procent = (/** @type {number} */ deel) => { const p = deel * 100; return `${p >= 1 ? Math.round(p) : p >= 0.05 ? p.toFixed(1).replace(".", ",") : "minder dan 0,1"}%`; };
 
 /** Compressie bij het beluisteren aan of uit (Mark 25-12); zie gelijkmaker.js. */
 function CompressieKeuze() {

@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alsStuk, rekenNa, verschil, verschuifBronnen } from "./narekenen.js";
+import { alsStuk, rekenNa, toestandVoorStuk, verschil, verschuifBronnen, zetSpoelstromen } from "./narekenen.js";
 import { maakLive } from "./live.js";
 import { leidAf, maakKern } from "./toestandsmodel/index.js";
 
@@ -87,4 +87,87 @@ test("verschil: alleen vectoren die in beide staan, met het tijdstip van het gro
   const a = { tijd: [0, 1, 2], vectoren: { x: [0, 1, 2], alleenLive: [1, 1, 1] } };
   const b = { tijd: [0, 1, 2], vectoren: { x: [0, 1.5, 2], alleenRef: [0, 0, 0] } };
   assert.deepEqual(verschil(a, b), [{ naam: "x", grootste: 0.5, op: 1, gemiddeld: Math.sqrt(0.25 / 3), bereik: 2 }]);
+});
+
+const TRAFO = `* trafo
+.subckt OT P1 P2 S1 S2
+RP P1 PA 100
+LP PA P2 20
+LS S1 S2 0.032
+KPS LP LS 0.998
+.ends OT
+XTR1 BP A LS 0 OT
+XTR2 BP B LS2 0 OT
+L1 A C 10m
+R1 C 0 1k
+`;
+
+test("toestandVoorStuk: knoopspanningen (ook binnen een subcircuit) en de stroom door elke spoel", () => {
+  const uitkomst = { tijd: [0, 0.1, 0.2], vectoren: { "v(bp)": [1, 2, 3], "v(xtr1.pa)": [4, 5, 6], "i(l1)": [7, 8, 9], "i(l.xtr1.lp)": [0.1, 0.2, 0.3], "i(vnet)": [9, 9, 9], "v(0)": [0, 0, 0] } };
+  assert.deepEqual(toestandVoorStuk(uitkomst, 0.1), { knopen: { BP: 2, "XTR1.PA": 5 }, stromen: { ":L1": 8, "XTR1:LP": 0.2 } });
+  // Een tijdstip dat door afronding net onder het rasterpunt ligt, hoort bij dat punt.
+  assert.equal(toestandVoorStuk(uitkomst, 0.2 - 1e-15).knopen.BP, 3);
+});
+
+test("zetSpoelstromen: een spoel krijgt ic=, een exemplaar van een subcircuit zijn eigen kopie", () => {
+  const uit = zetSpoelstromen(TRAFO.trim().split("\n"), { ":L1": 0.5, "XTR1:LP": 0.04, "XTR1:LS": -0.02 });
+  assert.ok(uit.includes("L1 A C 10m ic=0.5"));
+  // XTR1 wijst naar zijn eigen kopie; XTR2 (zonder stromen) en het oorspronkelijke subcircuit blijven.
+  assert.ok(uit.includes("XTR1 BP A LS 0 OT__XTR1") && uit.includes("XTR2 BP B LS2 0 OT"));
+  assert.ok(uit.includes("LP PA P2 20") && uit.includes(".ends OT"));
+  const kopie = uit.slice(uit.indexOf(".subckt OT__XTR1 P1 P2 S1 S2"));
+  assert.deepEqual(kopie, [".subckt OT__XTR1 P1 P2 S1 S2", "RP P1 PA 100", "LP PA P2 20 ic=0.04", "LS S1 S2 0.032 ic=-0.02", "KPS LP LS 0.998", ".ends OT__XTR1"]);
+  // Een stroom die er al stond, wordt vervangen.
+  assert.deepEqual(zetSpoelstromen(["L1 A 0 1m ic=3"], { ":L1": 1 }), ["L1 A 0 1m ic=1"]);
+});
+
+test("alsStuk: met een spoel begint een vervolgstuk met de hele toestand (uic), zonder spoel met een werkpunt", () => {
+  const begin = { BP: 250, A: 240, "XTR1.PA": 249, "XWEG.PA": 1 };
+  const met = alsStuk(TRAFO, { duur: 0.1, stap: 0.001, begin, stromen: { "XTR1:LP": 0.04 } });
+  assert.match(met, /^\.tran 0\.001 0\.1 0 0\.001 uic$/m);
+  assert.match(met, /^\.ic v\(BP\)=250 v\(A\)=240 v\(XTR1\.PA\)=249$/m);
+  assert.match(met, /^LP PA P2 20 ic=0\.04$/m);
+  // Het eerste stuk (zonder begin) en een netlijst zonder spoel blijven zoals ze waren.
+  assert.doesNotMatch(alsStuk(TRAFO, { duur: 0.1, stap: 0.001 }), /uic|ic=/);
+  const rc = alsStuk(net("1k"), { duur: 0.1, stap: 0.005, begin: { UIT: 0.5, "X1.N": 2 }, stromen: {} });
+  assert.doesNotMatch(rc, /uic|X1\.N/);
+  assert.match(rc, /^\.ic v\(UIT\)=0\.5$/m);
+});
+
+test("ngspice: een run met een transformator in twee stukken komt uit op dezelfde run in één keer (spoelstromen mee, 25-12)", async () => {
+  const { Simulation } = await import("eecircuit-engine");
+  const sim = new Simulation();
+  await sim.start();
+  const draai = async (n) => { sim.setNetList(n); return sim.runSim(); };
+  // Een toon door een transformator op een last met een condensator, en een losse spoel erachter.
+  const kring = `* trafo en spoel
+.subckt TR P1 P2 S1 S2
+RP P1 PA 50
+LP PA P2 2
+LS S1 S2 0.02
+KPS LP LS 0.995
+.ends TR
+V1 IN 0 SIN(0 10 200)
+XT1 IN 0 SEC 0 TR
+L1 SEC UIT 5m
+C1 UIT 0 2u
+R1 UIT 0 8
+.end
+`;
+  const stap = 1 / 48000, tot = 0.06;
+  const heel = await rekenNa({ netlijst: kring, tot, stap, draai });
+  const netlijsten = [];
+  const stuk = await rekenNa({ netlijst: kring, vervolgen: [{ vanaf: 0.0213, netlijst: kring }, { vanaf: 0.04, netlijst: kring }], tot, stap, draai: (n) => { netlijsten.push(n); return draai(n); } });
+  assert.equal(netlijsten.length, 3);
+  assert.doesNotMatch(netlijsten[0], /uic/);
+  assert.match(netlijsten[1], /uic/);
+  assert.match(netlijsten[1], /^XT1 IN 0 SEC 0 TR__XT1$/m);
+  assert.match(netlijsten[1], /^L1 SEC UIT 5m ic=/m);
+  const v = verschil(stuk, heel).find((x) => x.naam === "v(uit)");
+  assert.ok(v.bereik > 0.1, `de uitgang zwaait ${v.bereik}`);
+  assert.ok(v.grootste < 0.03 * v.bereik, `grootste verschil ${v.grootste} op een zwaai van ${v.bereik}`);
+  // Zonder de stromen (zoals het was) loopt dezelfde run ver uiteen: dat is wat deze test bewaakt.
+  const kaal = await rekenNa({ netlijst: kring, vervolgen: [{ vanaf: 0.0213, netlijst: kring }], tot, stap, draai: (n) => draai(n.replace(/ uic$/m, "").replace(/ ic=\S+/g, "").replace(/ v\(X[^)]*\)=\S+/g, "")) });
+  const w = verschil(kaal, heel).find((x) => x.naam === "v(uit)");
+  assert.ok(w.grootste > 5 * v.grootste, `zonder stromen ${w.grootste}, met ${v.grootste}`);
 });

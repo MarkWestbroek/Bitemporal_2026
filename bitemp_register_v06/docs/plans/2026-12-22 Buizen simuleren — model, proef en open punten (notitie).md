@@ -287,7 +287,7 @@ onderdelen, niets overgeslagen, vanaf het lichtnet.
 
 Er is een vaste browsertest die het blokschema live start en B+ controleert.
 
-**Met knoppen en een uitgang (Schakeling 1.42.0, 23-12; op main, nog niet uitgebracht).** De
+**Met knoppen en een uitgang (Schakeling 1.42.0, 23-12; uitgebracht in studio 0.71.0, 24-12).** De
 versterker heeft nu vier blokken: *Voorversterker* (V1a, Drive, V1b: samen één ECC83),
 *Toonregeling* (Bas, Midden, Hoog en Volume; het passieve netwerk van gitaarversterkers),
 *Eindtrap* en *Voeding*, samen 38 onderdelen. De luidspreker staat op het blokschema zelf. R6 en
@@ -308,10 +308,31 @@ versterker blijft rekenen. Een meter kan als VU-meter staan: de effectieve waard
 1 V top op de ingang (overstuurd) en 4,0 V bij 100 mV top.
 
 **De live run narekenen met ngspice (24-12).** De knop *Vergelijk met ngspice* rekent de live run
-na en legt de twee naast elkaar. Bij deze versterker is dat alleen betrouwbaar tot de eerste
-bediening: daarna begint ngspice een nieuw stuk met de knoopspanningen maar zonder de stromen in
-de transformatoren, en wijkt het af (ongeveer 5 V gemiddeld over de luidspreker, soms ontspoort
-het). Dat zegt iets over de vergelijking, niet over het model. De stromen meegeven staat open.
+na en legt de twee naast elkaar. Bij elke bediening begint ngspice een nieuw stuk. Tot 25-12 kreeg
+dat stuk alleen de knoopspanningen mee en niet de stromen in de transformatoren, waardoor het na
+de eerste bediening afweek (ongeveer 5 V gemiddeld over de luidspreker, soms ontspoorde het). Dat
+zei iets over de vergelijking, niet over het model.
+
+Sinds 25-12 krijgt een vervolgstuk de hele toestand mee als er een spoel in de netlijst staat: alle
+knoopspanningen, ook die binnen de transformatoren, en per spoel haar stroom (`ic=` met `uic`; een
+transformator krijgt per exemplaar zijn eigen kopie van het subcircuit; `simulatie/narekenen.js`).
+Gemeten op deze versterker met ngspice zelf (0,3 s, 50 mV / 440 Hz op de ingang, de run in één keer
+tegenover dezelfde run in twee stukken met de overdracht op 0,15 s):
+
+| Knoop | Zwaai | Grootste verschil, oud | Grootste verschil, nu | Gemiddeld, nu |
+|---|---|---|---|---|
+| luidspreker | 2,2 V | 1,9 V | 0,064 V | 0,010 V |
+| anode EL34 | 303 V | 62 V | 1,8 V | 0,28 V |
+| B+ | 292 V | 0,41 V | 0,003 V | 0,001 V |
+| anode GZ34 | 789 V | 417 V | 49 V | 8,2 V |
+
+Wat overblijft zit bij de gelijkrichter: vlak na de overdracht valt het moment waarop de GZ34 gaat
+geleiden net anders. De uitkomst van de vergelijking noemt nu eerst het gemiddelde verschil (met het
+deel van de zwaai) en daarna het grootste: dat laatste is vaak één flank.
+
+Niet gebouwd: de snaar en het fragment aan ngspice geven. Als puntenlijst van 48 000 punten per
+seconde rekent ngspice ongeveer twintig keer trager dan echt (gemeten: 62 s voor 3 s op een
+RC-filter); ngspice rekent daar dus met stilte op de invoer, en het scherm zegt dat.
 
 ## 8. Vragen aan wie buizen kent
 
@@ -342,8 +363,8 @@ het). Dat zegt iets over de vergelijking, niet over het model. De stromen meegev
 | EL34, GZ34, transformatoren, luidspreker en lichtnet in de voorbeelden | in Schakeling 1.41.0, uitgebracht in Studio 0.70.0 (23-12) | M2-ELECTRONICA |
 | Scoop en meters op honderden volts | nog te controleren | SIMSCH |
 | De hele versterker live en in het scherm | werkt, browsertest erbij (23-12); te beluisteren via "In beeld" | SIMSCH |
-| Volume, drive en toonregeling in de versterker | gebouwd in Schakeling 1.42.0 (23-12), browsertest erbij; op main, nog niet uitgebracht | M2-ELECTRONICA, SIMSCH |
-| Narekenen met ngspice na een bediening (stromen in spoelen en transformatoren meegeven) | open; tot de eerste bediening klopt de vergelijking | SIMSCH |
+| Volume, drive en toonregeling in de versterker | gebouwd in Schakeling 1.42.0 (23-12), browsertest erbij; uitgebracht in studio 0.71.0 (24-12) | M2-ELECTRONICA, SIMSCH |
+| Narekenen met ngspice na een bediening (stromen in spoelen en transformatoren meegeven) | gebouwd 25-12; in ngspice gemeten op de hele versterker, niet in de browser na een echte bediening | SIMSCH |
 | Verzadiging van de transformatorkern; opwarmen van de kathode | open | — |
 
 **De live kern naast ngspice** (gemeten door CC-SPICE op dezelfde trap, zwaai van de uitgang):
