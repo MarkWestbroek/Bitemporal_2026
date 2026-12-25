@@ -1829,3 +1829,107 @@ test("jack met schakelcontact: zonder plug door, met plug open, een toon op de t
   await expect(schema.locator('[data-bedien="vb:jackproef:J2#BOT"]')).toHaveAttribute("data-plug", "nee");
   await expect(page.getByTestId("simulatie-bedien-J2 boven")).toBeChecked();
 });
+
+// Jumpers (Schakeling 1.64.0, 25-12): een jumper is een regel van de soort schakelaar, maar het
+// element is in een geïmporteerd schema een stekker. Het schema toont hem toch als schakelaar; een
+// jumper met drie pootjes heeft twee regels op één element en dus twee schakelaars onder elkaar.
+test("jumper: te bedienen op het schema, met drie pootjes twee schakelaars", async ({ page }) => {
+  test.setTimeout(240_000);
+  const BOUW = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/bouw.js";
+  const SYMBOLEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/symbolen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [BOUW, SYMBOLEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ BOUW, SYMBOLEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const { bouwSchakeling, net, aarde } = m[BOUW];
+      const twee = m[SYMBOLEN].icSymbool("stekker", { links: [["1", "1"]], rechts: [["2", "2"]] });
+      const drie = m[SYMBOLEN].icSymbool("stekker", { links: [["1", "1"], ["3", "3"]], rechts: [["2", "2"]] });
+      const NEER = { rot: 90 };
+      // IN staat op A. JP1 verbindt A met UIT; JP2 kiest voor MID tussen A (1-2) en C (2-3).
+      const v = bouwSchakeling({
+        id: "jumperproef", naam: "Jumper (test)", rubriek: "TEST", beschrijving: "",
+        onderdelen: [
+          ["IN", "aansluiting", "in", 3, 9],
+          ["R0", "weerstand", "10k", 8, 14, NEER],
+          ["JP1", twee, "", 18, 10],
+          ["R1", "weerstand", "10k", 30, 14, NEER],
+          ["UIT", "aansluiting", "uit", 38, 9, { rot: 180 }],
+          ["JP2", drie, "", 18, 26],
+          ["R2", "weerstand", "10k", 30, 30, NEER],
+          ["R3", "weerstand", "10k", 8, 34, NEER],
+        ],
+        netten: [
+          net("A", [8, 9], "IN.1", "R0.1", "JP1.1", "JP2.1"),
+          net("UIT", [30, 9], "JP1.2", "R1.1", "UIT.1"),
+          net("MID", [30, 25], "JP2.2", "R2.1"),
+          net("C", [8, 29], "JP2.3", "R3.1"),
+          aarde("R0.2", "R1.2", "R2.2", "R3.2"),
+        ],
+      });
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { BOUW, SYMBOLEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  // Drie regels, alle drie een schakelaar; de twee van JP2 wijzen naar hun element.
+  await expect.poll(() => staat((s) => s.bedienbaar.map((b) => `${b.naam}:${b.soort}`).join(",")), { timeout: 15_000 }).toBe("JP1:schakelaar,JP2 1-2:schakelaar,JP2 2-3:schakelaar");
+  const J = "vb:jumperproef:";
+  expect(await staat((s) => s.bedienbaar.map((b) => `${b.id}>${b.element ?? ""}`))).toEqual([`${J}JP1>`, `${J}JP2#12>${J}JP2`, `${J}JP2#23>${J}JP2`]);
+  await expect(page.getByTestId("simulatie-schakeling-bediening")).toContainText("JP1: open");
+  await expect(page.getByTestId("simulatie-schakeling-bediening")).toContainText("JP2 1-2: open");
+
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  // Drie tuimelschakelaars op het schema; die van JP2 staan op dezelfde x, onder elkaar.
+  const knop = (id) => schema.locator(`[data-bedien="${id}"]`);
+  await expect(schema.locator('[data-bedien] [data-weergave="toggle"]')).toHaveCount(3);
+  const plek = async (id) => (await knop(id).getAttribute("transform")).match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+  const [x12, y12] = await plek(`${J}JP2#12`), [x23, y23] = await plek(`${J}JP2#23`);
+  expect(x12).toBe(x23);
+  expect(y23 - y12).toBeGreaterThan(15);
+
+  const prikken = await schema.locator("[data-prik]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-prik")))]);
+  const knoopVan = await staat((s) => s.knoopVan);
+  const prikOp = (knoop) => prikken.find((p) => Object.entries(knoopVan).some(([pid, k]) => k === knoop && p.startsWith(pid)));
+  for (const k of ["A", "UIT", "MID"]) await schema.locator(`[data-prik="${prikOp(k)}"]`).first().click({ force: true });
+  await expect.poll(() => staat((s) => s.meters.map((m) => m.knoop).sort().join(","))).toBe("A,MID,UIT");
+  const top = async () => {
+    await page.waitForTimeout(1500);
+    return staat((s) => Object.fromEntries(s.meters.map((m) => [m.knoop, Math.max(0, ...(s.uitkomst.vectoren[`v(${m.knoop.toLowerCase()})`] || []).slice(-100).map(Math.abs))])));
+  };
+  const invoer = page.getByTestId("simulatie-invoer-knoop");
+  await invoer.selectOption(await invoer.locator("option").evaluateAll((os) => os.find((o) => /\bA\b/.test(o.textContent))?.value));
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+
+  // Alles open: UIT en MID zijn stil.
+  const open = await top();
+  expect(open.A).toBeGreaterThan(0.05);
+  expect(open.UIT / open.A).toBeLessThan(0.05);
+  expect(open.MID / open.A).toBeLessThan(0.05);
+  // Een klik op JP1 in het schema sluit hem: UIT volgt A. Dat is een bediening.
+  await knop(`${J}JP1`).locator('[data-weergave="toggle"]').click({ force: true });
+  await expect(knop(`${J}JP1`).locator('[data-weergave="toggle"]')).toHaveAttribute("data-waarde", "aan");
+  await expect(page.getByTestId("simulatie-bedien-JP1")).toBeChecked();
+  const dicht = await top();
+  expect(dicht.UIT / dicht.A).toBeGreaterThan(0.9);
+  expect(dicht.MID / dicht.A).toBeLessThan(0.05);
+  expect(await staat((s) => s.stimuli.map((x) => `${x.naam} ${JSON.stringify(x.stand)}`))).toEqual(['JP1 {"dicht":true}']);
+  // Brug 1-2 van JP2: alleen die schakelaar gaat om, en MID volgt A.
+  await knop(`${J}JP2#12`).locator('[data-weergave="toggle"]').click({ force: true });
+  await expect(knop(`${J}JP2#12`).locator('[data-weergave="toggle"]')).toHaveAttribute("data-waarde", "aan");
+  await expect(knop(`${J}JP2#23`).locator('[data-weergave="toggle"]')).toHaveAttribute("data-waarde", "uit");
+  expect((await top()).MID / dicht.A).toBeGreaterThan(0.9);
+
+  // De keuzelijst Weergave werkt per brug: 2-3 als drukknop, 1-2 blijft een tuimelschakelaar.
+  await page.getByTestId("simulatie-weergave-JP2 2-3").selectOption("button");
+  await expect(knop(`${J}JP2#23`).locator('[data-weergave="button"]')).toHaveCount(1);
+  await expect(knop(`${J}JP2#12`).locator('[data-weergave="toggle"]')).toHaveCount(1);
+  expect(await staat((s) => s.fout || "")).toBe("");
+});
