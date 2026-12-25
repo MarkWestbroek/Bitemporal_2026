@@ -12,6 +12,7 @@ import { blokSymbool } from "./symbolen.js";
 import { SSI2140_MODEL } from "./ssi2140.js";
 import { ECC83 } from "./ecc83.js";
 import { bouwTubeScreamer, bouwBigMuff, bouwWah } from "./pedalen.js";
+import { bouwVeergalm } from "./galm.js";
 import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LUIDSPREKER, LICHTNET } from "./eindtrap.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
@@ -1932,7 +1933,7 @@ export const VOORBEELDEN = [...SPECS.map((s) => bouwSchakeling(s)), bouwVcfStem(
   bouwPhaserJfet(),
   bouwSequencer(), bouwDeler4013(), bouwEnvelop(), bouwStem(),
   bouwBuizenversterker(),
-  bouwTubeScreamer(), bouwBigMuff(), bouwWah()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
+  bouwTubeScreamer(), bouwBigMuff(), bouwWah(), bouwVeergalm()].sort((a, b) => RUBRIEKEN.indexOf(a.rubriek) - RUBRIEKEN.indexOf(b.rubriek));
 
 /** Alle voorbeelden als één kernmodel (voor een import of een voorbeeldproject). */
 export function voorbeeldModel() {

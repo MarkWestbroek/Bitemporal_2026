@@ -645,6 +645,8 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.56.0 (25-12, vraag Mark): een veergalm als voorbeeld (voorbeelden/galm.js). De veertank is een onderdeel met
+  // twee vertragingslijnen (de T-kaart, sinds 25-12 ook in de live kern). 1.53.0 tot en met 1.55.0 zijn van ONDERDEELBIEB (luidspreker, OTA, JFET en diodes op typenaam).
   // 1.55.0 (25-12, vraag Mark): een diode op haar typenaam (diodes.js): zener, Schottky, germanium, signaaldiode
   // en gelijkrichter; tot nu toe rekende elke diode zonder eigen model als dezelfde ideale siliciumdiode.
   // 1.54.0 (25-12, vraag Mark): gangbare JFET's op typenaam (jfet.js), met het midden van de datasheet.
@@ -756,7 +758,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.55.0",
+  versie: "1.56.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

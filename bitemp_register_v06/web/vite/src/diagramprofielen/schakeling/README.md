@@ -583,7 +583,7 @@ de pootjes die eraan hangen.
 
 ## Voorbeelden (`voorbeelden/`)
 
-Vijfendertig schakelingen, zelf uitgetekend als model en diagram, in negen rubrieken, waaronder: spanningsdeler,
+Zesendertig schakelingen, zelf uitgetekend als model en diagram, in negen rubrieken, waaronder: spanningsdeler,
 RC-filter, led; transistorversterker, astabiele multivibrator; inverterende en niet-inverterende
 opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84), eindtrap
 (EL34) en een buizenversterker als blokschema met vier subschakelingen; NE555; ATtiny85.
@@ -598,6 +598,12 @@ opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84
   - **Big Muff**: een ingangstrap met Sustain, twee knippende trappen, de toonregeling met haar dal rond 1 kHz en een
     uitgangstrap met Volume. Blokschema met vier binnenkanten.
   - **Wah**: een trilkring met een spoel; het pedaal (P1) schuift de piek van ongeveer 450 Hz naar 2,2 kHz.
+
+- `galm.js` — de veergalm (1.56.0, 25-12): een opamp stuurt de veertank aan, een tweede versterkt de opneemspoel
+  honderd keer, een derde telt galm en droog signaal op (Dwell, Toon, Galm). De **veertank** is een onderdeel met een
+  eigen symbool en een definitie met simulatiemodel: twee vertragingslijnen (T-kaart, 33 en 41 ms) die aan beide
+  einden bijna open zijn, zodat de golf heen en weer kaatst (ongeveer 2 s tot −60 dB), met een RC die het hoog
+  opslokt. De waarden zijn aannamen; de dispersie van een echte veer (het tsjirpen) ontbreekt.
 
   De opamps zijn ideaal (ze lopen niet vast tegen de 9 V), de transistors hebben het standaardmodel, en de potmeters
   lopen lineair waar de echte vaak logaritmisch zijn. De voetschakelaar ontbreekt.

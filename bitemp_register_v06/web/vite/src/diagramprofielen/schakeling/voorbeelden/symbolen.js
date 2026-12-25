@@ -190,6 +190,12 @@ export const SYMBOLEN = {
     vormen: [doos(-0.6, -1, 0.2, 1), vlak("vlak", [0.2, -1], [1.6, -2.2], [1.6, 2.2], [0.2, 1])],
     pennen: [["+", "1", -2, -1, 1, 0, 1.4], ["-", "2", -2, 1, 1, 0, 1.4]],
   },
+  /** Veertank van een veergalm: de veer tussen de aandrijfspoel (IN) en de opneemspoel (UIT). */
+  veertank: {
+    type: "onderdeel",
+    vormen: [doos(-4, -2, 4, 2), lijn([-3.2, 0], [-2.6, -1], [-1.8, 1], [-1, -1], [-0.2, 1], [0.6, -1], [1.4, 1], [2.2, -1], [2.8, 1], [3.2, 0])],
+    pennen: [["IN", "1", -6, 0, 1, 0, 2], ["UIT", "2", 6, 0, -1, 0, 2], ["GND", "3", 0, 4, 0, -1, 2]],
+  },
   /** Transformator: primair links (P1, P2), secundair rechts (S1, S2). */
   trafo: {
     type: "trafo",
