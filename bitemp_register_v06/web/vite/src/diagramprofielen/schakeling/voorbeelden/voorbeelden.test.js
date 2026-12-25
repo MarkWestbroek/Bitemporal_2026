@@ -33,8 +33,8 @@ test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een ei
   }
 });
 
-test("vijfendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
-  assert.equal(VOORBEELDEN.length, 35);
+test("zesendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 36);
   assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
   for (const v of VOORBEELDEN) {
     const ctx = { elements: v.elements };
@@ -150,9 +150,9 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 47);
+  assert.equal(Object.keys(m.diagrams).length, 48);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 47);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 48);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
@@ -436,4 +436,59 @@ test("in een net met een poort staan de stippen op de aftakkingen (1.52.0)", () 
   const draden = dradenOpVoorkomen({ element, diagram: d, elementen: v.elements, node, maat: { w: node.size.width, h: node.size.height } });
   // D1, D2, P1 en zijn loper takken af van de verticale draad; op het punt zelf komt de opamp erbij.
   assert.deepEqual([splitsingen(draden)?.stippen.length, splitsingen(draden)?.opPunt], [4, true]);
+});
+
+// ── Veergalm (1.56.0) ────────────────────────────────────────────────────
+
+/** De veergalm live: de effectieve waarde op `meet` in vensters van milliseconden, met `bron` op IN. */
+async function galmLive(bron, standen, vensters, meet = "UIT.1") {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb("veergalm");
+  const knop = (functie) => Object.values(v.elements).find((e) => e.data?.functie === functie).id;
+  const n = simulatieNetlijst(v.elements, { duur: 1.2, stand: Object.fromEntries(Object.entries(standen).map(([k, pos]) => [knop(k), { pos }])) });
+  assert.deepEqual(n.overgeslagen, []);
+  const k = n.knoopVan[`vb:veergalm:${meet}`];
+  const live = maakLive(n.tekst.replace(/\.end\n$/, `VINP ${n.knoopVan["vb:veergalm:IN.1"]} 0 ${bron}\n.end\n`), { knopen: [k], stap: 1 / 48000 });
+  const x = Array.from(live.verder(48 * Math.max(...vensters.flat()))[`v(${k.toLowerCase()})`]);
+  return vensters.map(([a, b]) => Math.sqrt(x.slice(a * 48, b * 48).reduce((s, y) => s + y * y, 0) / ((b - a) * 48)));
+}
+const STOOT = "PULSE(0 0.1 1m 0.1m 0.1m 2m 10)";
+
+test("de veertank is een onderdeel met twee vertragingslijnen in zijn definitie (1.56.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const v = vb("veergalm");
+  assert.equal(v.elements[v.elements["vb:veergalm:TANK"].data.definitie.elementId].naam, "Veertank (2 veren)");
+  const n = simulatieNetlijst(v.elements, { duur: 1 });
+  assert.match(n.tekst, /^XTANK \S+ \S+ 0 VEERTANK$/m);
+  assert.match(n.tekst, /^T1 p1 GND q1 GND Z0=1k TD=33m$/m);
+  assert.deepEqual(n.bedienbaar.map((b) => b.naam), ["P1", "P2", "P3"]);
+});
+
+test("live: na een stoot galmt de veer na en sterft uit; zonder Galm of Dwell blijft het droog (1.56.0)", async () => {
+  // Eerst de stoot zelf (droog), na 33 ms de eerste weerkaatsing, daarna een staart die uitsterft.
+  const [droog, eerste, staart, later] = await galmLive(STOOT, {}, [[0, 30], [34, 60], [60, 200], [900, 1100]]);
+  assert.ok(droog > 0.02 && eerste > 0.01, `stoot ${droog.toFixed(4)}, eerste weerkaatsing ${eerste.toFixed(4)} V`);
+  // Ongeveer 2 s tot -60 dB: na een seconde is de staart 25 tot 35 dB gezakt.
+  const db = 20 * Math.log10(staart / later);
+  assert.ok(db > 15 && db < 30, `${db.toFixed(1)} dB in ruim 0,8 s`);
+  for (const uit of [{ galm: 0 }, { dwell: 0 }]) assert.ok((await galmLive(STOOT, uit, [[60, 200]]))[0] < 0.0005, JSON.stringify(uit));
+  // Toon dicht haalt het hoog uit de galm (gemeten voor de menging).
+  const [dof] = await galmLive("SIN(0 0.1 2000)", { toon: 0 }, [[400, 600]], "R7.2"), [helder] = await galmLive("SIN(0 0.1 2000)", { toon: 1 }, [[400, 600]], "R7.2");
+  assert.ok(helder > 2 * dof, `toon: ${dof.toFixed(4)} → ${helder.toFixed(4)} V`);
+});
+
+test("ngspice rekent dezelfde galm als live (1.56.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const v = vb("veergalm");
+  const n = simulatieNetlijst(v.elements, { duur: 0.3 });
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(n.tekst.replace(/^\.tran.*$/m, ".tran 20u 0.3 0 20u").replace(/\.end\n$/, `VINP ${n.knoopVan["vb:veergalm:IN.1"]} 0 ${STOOT}\n.end\n`));
+  const r = await sim.runSim();
+  const t = r.data.find((d) => d.name === "time").values, y = r.data.find((d) => d.name.toLowerCase() === `v(${n.knoopVan["vb:veergalm:UIT.1"].toLowerCase()})`).values;
+  const eff = (a, b) => { const x = y.filter((_, i) => t[i] >= a / 1000 && t[i] < b / 1000); return Math.sqrt(x.reduce((s, q) => s + q * q, 0) / x.length); };
+  const live = await galmLive(STOOT, {}, [[34, 60], [60, 200], [200, 300]]);
+  [[34, 60], [60, 200], [200, 300]].forEach(([a, b], i) => assert.ok(Math.abs(eff(a, b) / live[i] - 1) < 0.05, `${a}-${b} ms: ngspice ${eff(a, b).toFixed(5)}, live ${live[i].toFixed(5)} V`));
 });
