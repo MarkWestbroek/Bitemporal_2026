@@ -60,16 +60,23 @@ function bus245(ttl) {
 
 // ── Decoders ─────────────────────────────────────────────────────────────────────────────────
 
-/** Een decoder: één van 2^n uitgangen is actief. `vrij`: wanneer hij werkt, als uitdrukking (0..1). */
+/**
+ * Een decoder: één van 2^n uitgangen is actief. `vrij`: wanneer hij werkt, als uitdrukking (0..1).
+ * Live is de logica (`DEC238`, …) sinds 1.67.0 een chip in CHIPS: de uitgang volgt dan een monster later (in het
+ * werkpunt klopt hij meteen). ngspice
+ * rekent hem uit dit subcircuit, zonder vertraging. Daarin heten de voedingen vp en vn.
+ */
 function decoder(naam, kop, { ttl, adres, toe, vrij, laag, nummers, uitleg }) {
-  const ys = reeks(2 ** adres.length);
+  const ys = reeks(2 ** adres.length), kern = `DEC${naam.replace(/\D/g, "")}${ttl ? "T" : ""}`, inn = [...adres, ...toe];
   const keuze = (n) => ["V(en)", ...adres.map((_, i) => ((n >> i) & 1 ? `V(l${adres[i]})` : `(1-V(l${adres[i]}))`))].join("*");
   return {
     naam,
-    tekst: model(naam, kop, [...adres, ...toe, ...ys.map((n) => `y${n}`), "vdd", "vss"], [
-      [...adres, ...toe].map((p) => ingang(`l${p}`, p, ttl)), `B_en en 0 V = ${vrij}`,
-      ys.flatMap((n) => uit74(`y${n}`, laag ? `1-${keuze(n)}` : keuze(n))), lek([...adres, ...toe]),
-    ]),
+    tekst: model(naam, kop, [...inn, ...ys.map((n) => `y${n}`), "vdd", "vss"], [
+      "V_k kv vss DC 1", `Xk ${inn.join(" ")} vdd vss ${ys.map((n) => `y${n}`).join(" ")} kv vss ${kern}`,
+    ], [model(kern, "Logica en uitgangen van de decoder, gedrag", [...inn, "vp", "vn", ...ys.map((n) => `y${n}`), "vdd", "vss"], [
+      inn.map((p) => ingang(`l${p}`, p, ttl)), `B_en en 0 V = ${vrij}`,
+      ys.flatMap((n) => uit74(`y${n}`, laag ? `1-${keuze(n)}` : keuze(n))), lek(inn),
+    ].flat(Infinity).map((r) => r.replace(/\bvdd\b/g, "vp").replace(/\bvss\b/g, "vn")))]),
     pinnen: opNummer(nummers),
     uitleg,
   };

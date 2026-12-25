@@ -204,14 +204,19 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   voor een matrix die alleen routeert: één bron naar meer bestemmingen mag, twee bronnen naar één bestemming niet.
   Live volgt elke uitgang de ene ingang die erop geschakeld staat, achter 45 Ω. Standaard is Y in en X uit (zoals op
   de matrixkaart van MusicBrain); `MT8816 kiezer X>Y` draait het om. Gemeten: acht chips starten in 0,1 s en kosten
-  2,5 % van de echte tijd. De hele matrixkaart start in 0,4 s en kost ongeveer 30 % (gemeten over 5 s; de
-  eerste halve seconde is het door opwarmen het dubbele), vooral in de 74HCT595's samen met de 74HC238. Wat de kiezer live niet weergeeft:
+  2,5 % van de echte tijd. De hele matrixkaart start in 0,4 s en kost ongeveer 16 % (gemeten over 5 s; de eerste
+  halve seconde is het door opwarmen meer), vooral in de 74HCT595's. Wat de kiezer live niet weergeeft:
   - de belasting van de bron (in het echt ongeveer 2,6 % niveauverlies per bestemming van 10 kΩ);
   - de looptijd is nul in het echt en hier één monster per doorgang, wat een terugkoppeling door de matrix verschuift;
   - twee bronnen op één bestemming: die uitgang wordt 0 V, en `dubbeleBronnen()` noemt hem met zijn bronnen. Het
     scherm toont dat nog niet;
   - een uitgang zonder bron is 0 V achter 45 Ω in plaats van zwevend, dus uitgangen van twee chips op één net kan niet.
   ngspice rekent bij de kiezer het exacte model, met belasting, menging en verkeer in twee richtingen.
+
+  Sinds 1.67.0 (26-12) rekenen **de decoders 74x138, 74x238 en 74x154** live als chip in `CHIPS` (`DEC138`, `DEC238`,
+  `DEC154`, met een T voor HCT): ze lezen hun pootjes als spanning en vergelijken zelf met de drempel, dus er blijft geen
+  niet-lineaire vergelijking over. De uitgang volgt een monster later; in het werkpunt klopt hij meteen, zodat een
+  teller erachter niet tikt bij het aanzetten. ngspice rekent het subcircuit, zonder vertraging.
 
   Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
   rail erachter onderbroken was.

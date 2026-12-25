@@ -303,6 +303,38 @@ const kiezer8816 = (yNaarX) => {
 };
 
 /**
+ * Een decoder van de 74-serie (digitaleModellen.js, 1.67.0): een van de uitgangen is actief. Alle pootjes komen als
+ * spanning binnen en de uitgang is een spanning, dus er blijft geen niet-lineaire vergelijking over: op de matrixkaart
+ * van MusicBrain (twee 595's, een 238 en acht kiezers) ging de rekentijd live van 28 naar 16 procent.
+ * @param {{adres: string[], toe: string[], hoog: string[], laag: boolean, ttl: boolean}} vorm
+ *   hoog: welke pinnen van `toe` hoog moeten zijn om te werken (de andere laag); laag: de uitgang is actief laag
+ * @returns {Chip}
+ */
+const decoder = ({ adres, toe, hoog, laag, ttl }) => {
+  const lees = [...adres, ...toe, "vp", "vn"], na = adres.length, n = 2 ** na;
+  const P = `inp[${na + toe.length}]`, N = `inp[${na + toe.length + 1}]`;
+  return {
+    soort: `decoder ${na} naar ${n}`,
+    lees,
+    analoog: lees,
+    uit: Array.from({ length: n }, (_, k) => `y${k}`),
+    analoogUit: Array.from({ length: n }, (_, k) => `y${k}`),
+    uitWeerstand: 50,
+    lengte: 0,
+    js: `{
+  begin(s, inp, uit) { this.stap(s, inp, uit); },
+  stap(s, inp, uit) {
+    const d = ${ttl ? `${N} + 1.4` : `(${P} + ${N}) / 2`};
+    const n = ${toe.map((p, i) => (hoog.includes(p) ? `inp[${na + i}] > d` : `!(inp[${na + i}] > d)`)).join(" && ")} ? ${adres.map((_, i) => `(inp[${i}] > d ? ${1 << i} : 0)`).join(" + ")} : -1;
+    for (let k = 0; k < ${n}; ++k) uit[k] = ${laag ? `k === n ? ${N} : ${P}` : `k === n ? ${P} : ${N}`};
+  },
+}`,
+  };
+};
+const A3 = { adres: ["a0", "a1", "a2"], toe: ["e1", "e2", "e3"], hoog: ["e3"] };
+const A4 = { adres: ["a0", "a1", "a2", "a3"], toe: ["e0", "e1"], hoog: [] };
+
+/**
  * Het anker van een relais (relais.js, 1.51.0). `sp` is de spoelstroom als deel van de nominale (analoog, met
  * teken): aan boven 0,65, af onder 0,25, daartussen zoals het stond. De richting maakt niet uit.
  * @type {Chip}
@@ -418,6 +450,10 @@ export const CHIPS = {
   KIES8816YX: kiezer8816(true), KIES8816XY: kiezer8816(false),
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
   SR595, SR595T: SR595, SR165, SR165T: SR165,
+  // Decoders (digitaleModellen.js); de T-vorm hoort bij HCT.
+  DEC138: decoder({ ...A3, laag: true, ttl: false }), DEC138T: decoder({ ...A3, laag: true, ttl: true }),
+  DEC238: decoder({ ...A3, laag: false, ttl: false }), DEC238T: decoder({ ...A3, laag: false, ttl: true }),
+  DEC154: decoder({ ...A4, laag: true, ttl: false }), DEC154T: decoder({ ...A4, laag: true, ttl: true }),
   // Flipflops en tellers (digitaleTellers.js).
   FF74, FF74T: FF74, REG8, REG8T: REG8, CNT161, CNT161T: CNT161, CNT163, CNT163T: CNT163,
   CNTB4, CNTB4T: CNTB4, CNTB7, CNTB7T: CNTB7, CNTB12, CNTB12T: CNTB12, CNTB14, CNTB14T: CNTB14,

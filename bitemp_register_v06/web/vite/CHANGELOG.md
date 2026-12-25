@@ -73,6 +73,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ### Gewijzigd
 
+- **Schakeling 1.67.0: de decoders 74x138, 74x238 en 74x154 rekenen live lichter** (26-12, vraag Mark), als gebeurtenis
+  in plaats van als vergelijking. De matrixkaart van MusicBrain gaat van ongeveer 28 naar 16 % van de echte tijd. De
+  uitgang volgt live een monster (21 µs) later; ngspice rekent zonder vertraging.
 - **Schakeling 1.59.0: de buizenversterker heeft een echte luidspreker** (25-12, vraag Mark). De voorbeelden
   *Buizenversterker* en *Eindtrap met EL34* rekenen met het luidsprekermodel (spreekspoel en de resonantie van de conus
   bij 75 Hz) in plaats van een weerstand van 8 Ω. De spanning over de luidspreker loopt daardoor op in het laag en in
