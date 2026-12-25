@@ -754,6 +754,17 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
     toon op de invoer en voor het narekenen; het narekenen rekende tot nu toe zelfs op het raster van
     het scherm (5 ms bij drie seconden) en nu nooit grover dan 50 µs. Het kost rekentijd; hoeveel is
     niet gemeten.
+- **Jack met een schakelcontact** (25-12-2026, afgestemd met ONDERDEELBIEB; `activities/simulatieJack.js`):
+  het scherm kent `soort: "jack"` in `bedienbaar`, met de stand `plug` (erin of eruit). Zonder plug
+  verbindt het schakelcontact de tip door (een lege effectlus geeft het signaal door, een ongepatchte
+  ingang ligt aan zijn vaste contact); met plug is dat contact open. De plug zit erin als je hem erin
+  doet (vinkje in de zijbalk, of een klik op het plugje bij de pen van de tip) **of** als er een bron op
+  de knoop van de tip staat: een toon, en bij live GATE, CV, CUTOFF en MOD. Dat tweede is afgeleid
+  (`jacksDoorBron`): het verandert jouw stand niet, staat niet als bediening in het logboek, en het
+  vinkje zit dan vast ("plug erin (door de bron)"). Een meter of *Luister* telt niet als plug. Een
+  dubbele jack is twee regels (`<element-id>#TOP` en `#BOT`, met `element` en `pen`), dus twee plugjes.
+  Een jack is een poort en geen control: hij komt niet in het paneel. De vertaler die de regels levert
+  (spice.js, ONDERDEELBIEB, branch `feat/bieb-jacks`) staat nog niet op main; tot dan doet dit niets.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
