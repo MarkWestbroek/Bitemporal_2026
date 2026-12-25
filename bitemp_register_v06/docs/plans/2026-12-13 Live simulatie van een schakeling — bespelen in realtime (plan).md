@@ -767,6 +767,12 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   (`jack.js` en spice.js, ONDERDEELBIEB) staat sinds Schakeling 1.63.0 op main. Heeft een KiCad-symbool
   lege pennamen, dan is `pen` het nummer van de pen en zoekt het plugje daarop. Een browsertest
   (109, "jack met schakelcontact") bewaakt dit met een enkele en een dubbele jack.
+- **Jumper** (Schakeling 1.64.0, 25-12). Een jumper is een regel van de soort `schakelaar` (`dicht`),
+  maar het element is in een geïmporteerd schema een `stekker`. Het schema kiest de weergave daarom op
+  de soort van de regel als het elementtype er geen heeft, en zoekt het element via `element ?? id`.
+  Een jumper met drie pootjes is twee regels (`<element-id>#12` en `#23`): twee schakelaars onder
+  elkaar op het onderdeel. De keuzelijst *Weergave* (tuimelschakelaar of drukknop) werkt per brug.
+  Browsertest: 109, "jumper".
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met

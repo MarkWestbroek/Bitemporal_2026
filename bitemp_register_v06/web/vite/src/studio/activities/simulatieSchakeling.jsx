@@ -1620,7 +1620,7 @@ export function Sidebar() {
               </label>
             ) : (
               <label key={b.id} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
-                <span style={{ minWidth: elements[b.id]?.data?.functie ? 110 : 28 }}>{bedienNaam(elements, b)}</span>
+                <span style={{ minWidth: elements[b.element ?? b.id]?.data?.functie ? 110 : 28 }}>{bedienNaam(elements, b)}</span>
                 <input type="range" min="0" max="1" step="0.01" data-testid={`simulatie-bedien-${b.naam}`} value={b.pos ?? 0.5} onChange={(e) => bedien(b.id, { pos: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }} />
                 <span style={{ ...zacht, minWidth: 34, textAlign: "right" }}>{Math.round((b.pos ?? 0.5) * 100)}%</span>
               </label>
@@ -1799,11 +1799,18 @@ function SchemaMetLicht({ diagramId }) {
         lijst.push({ sleutel: b.id, wat: "jack", id: b.id, x: xj, y: yj });
         continue;
       }
-      const g = groepVan(wortel, b.id);
-      const weergave = elements[b.id] ? weergaveVoor({ ...elements[b.id], id: b.id }, opstelling) : null;
+      // Het element van de regel: bij een jumper met drie pootjes zijn er twee regels (`<id>#12` en
+      // `<id>#23`) op één element. De weergave volgt de soort van de regel en niet het elementtype:
+      // een jumper is in een geïmporteerd schema een stekker, maar je bedient hem als schakelaar.
+      const eid = b.element ?? b.id;
+      const g = groepVan(wortel, eid);
+      const weergave = elements[eid] ? weergaveVoor({ ...elements[eid], id: b.id }, opstelling) ?? weergaveVoor({ ...elements[eid], id: b.id, elementType: b.soort }, opstelling) : null;
       if (!g || !weergave) continue;
       const o = omvangVan(g);
-      const [x, y] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
+      const [x, y0] = naarWortel(wortel, g, o.x + o.width / 2, o.y + o.height / 2);
+      // Twee regels op één element staan onder elkaar, zodat ze niet over elkaar vallen.
+      const samen = b.element ? bedienbaar.filter((r) => r.element === b.element && r.soort !== "jack") : [b];
+      const y = y0 + (samen.indexOf(b) - (samen.length - 1) / 2) * 7.5 * WEERGAVE_SCHAAL;
       lijst.push({ sleutel: b.id, wat: "bedien", id: b.id, x, y, weergave: { ...weergave, label: "", maat: weergave.maat ?? "small" } });
     }
     for (const m of meters) {
