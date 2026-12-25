@@ -48,6 +48,9 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   en de condensator op het schema; de emmertjeslijn vertraagt ermee (1024 trappen op 40 kHz: 12,8 ms) en de
   toonhoogte schuift mee als de klok beweegt. Voor chorus, flanger en echo. ngspice kent geen vertraging die
   meeloopt en rekent een vaste vertraging op 40 kHz.
+- **Schakeling 1.59.0: diodes op typenaam hebben hun serieweerstand** (25-12, vraag Mark): bij grotere stromen
+  loopt de spanning over een diode verder op, zoals bij een echte. In 1.55.0 ontbrak hij nog, omdat de live kern
+  er niet tegen kon; dat is opgelost.
 
 ### Opgelost
 
