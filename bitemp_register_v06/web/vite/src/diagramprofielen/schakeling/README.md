@@ -257,9 +257,10 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   | Germanium | 1N34A, 1N60, 1N270, OA…, AA1xx | 0,29 V |
   | Zener | 1N4728 … 1N4752, 1N5221 … 1N5250, MMSZ52xx; of de spanning in de naam: BZX55C5V1, BZX79-C12, ZPD6.2, "Zener 9V1" | slaat door op haar spanning (bij 5 mA) |
 
-  Niet gemodelleerd: serieweerstand, capaciteit, hersteltijd en temperatuur; binnen een familie is elke diode
-  gelijk. De serieweerstand ontbreekt met opzet: hij geeft de live kern een extra knoop, waardoor de kern bij het
-  draaien aan een potmeter van vorm kon wisselen (een gat in het geluid).
+  Niet gemodelleerd: capaciteit, hersteltijd en temperatuur; binnen een familie is elke diode gelijk. Sinds
+  1.62.0 met serieweerstand (0,6 Ω bij de signaaldiode, 5 Ω bij de Schottky, 7 Ω bij germanium, 2 Ω bij een
+  zener): bij grotere stromen loopt de spanning verder op, zoals bij een echte diode. In 1.55.0 ontbrak hij,
+  omdat de live kern er bij het draaien aan een potmeter door van vorm wisselde; dat is in de kern opgelost.
 
   Sinds 1.57.0 (25-12) **de emmertjeslijn (BBD) en haar klokchip** (`bbd.js`): MN3004 … MN3009 (P-kanaal, −15 V),
   MN3204 … MN3209 (N-kanaal, 4 tot 10 V), ook als V3207 of BL3208, en de klokchips MN3101 en MN3102. De pootjes

@@ -50,7 +50,7 @@ test("de vertaler kiest het model op de typenaam; eigen Sim-velden gaan voor", (
   assert.match(uit.tekst, /^DD1 AD1 KD1 DGERMANIUM$/m);
   assert.match(uit.tekst, /^\.model DGERMANIUM D\(is=2e-7 /m);
   assert.match(uit.tekst, /^DD2 AD2 KD2 DZENER_5V1$/m);
-  assert.match(uit.tekst, /^\.model DZENER_5V1 D\(is=1e-14 n=1 bv=5\.1 ibv=5m\)$/m);
+  assert.match(uit.tekst, /^\.model DZENER_5V1 D\(is=1e-14 n=1 rs=2 bv=5\.1 ibv=5m\)$/m);
   assert.match(uit.tekst, /^DD3 AD3 KD3 DSTANDAARD$/m);
   assert.match(uit.tekst, /^DD4 AD4 KD4 EIGEN$/m);
   assert.ok(uit.kaart.some((r) => /D1: germaniumdiode/.test(r)) && uit.kaart.some((r) => /D2: zener 5,1 V/.test(r)));
@@ -79,8 +79,8 @@ test("germanium knipt eerder af dan silicium, een zener slaat door op haar spann
   for (const [m, v] of [["ngspice", ng], ["live", live]]) {
     const tussen = (k, a, b, wat) => assert.ok(v[k] > a && v[k] < b, `${m} ${wat}: ${v[k].toFixed(3)} V`);
     tussen("AD1", 0.62, 0.70, "1N4148 bij ruim 4 mA");
-    tussen("AD2", 0.31, 0.37, "1N34A bij ruim 4 mA");
-    tussen("AD3", 0.27, 0.32, "BAT41 bij ruim 4 mA");
+    tussen("AD2", 0.34, 0.40, "1N34A bij ruim 4 mA");
+    tussen("AD3", 0.29, 0.34, "BAT41 bij ruim 4 mA");
     tussen("KD4", 5.0, 5.2, "zener 5,1 V");
     tussen("KD5", 8.9, 9.2, "zener 9,1 V");
   }

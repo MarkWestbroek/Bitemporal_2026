@@ -4,9 +4,9 @@
  * dezelfde ideale siliciumdiode: een germaniumdiode knipte dan te laat af, een Schottky had te veel spanningsval en
  * een zener sloeg nooit door. Voor het geluid van een vervormer en voor elke stabilisatie maakt dat uit.
  *
- * Vijf families, elk met het gewone diodemodel van SPICE (IS, N en voor de doorslag BV en IBV). Zonder
- * serieweerstand (RS): die maakt in de live motor een extra knoop, waardoor de kern bij het draaien aan een
- * potmeter van vorm kan wisselen (een gat in het geluid; live.test.js, "aan een potmeter draaien").
+ * Vijf families, elk met het gewone diodemodel van SPICE (IS, N, RS en voor de doorslag BV en IBV). De
+ * serieweerstand (RS) zit er sinds 1.62.0 in: in 1.55.0 ontbrak hij, omdat de live kern er bij het draaien aan een
+ * potmeter door van vorm wisselde; dat is in de kern opgelost (CC-SPICE, 25-12).
  *
  * | Familie | Voorbeelden | Spanning bij 1 mA |
  * |---|---|---|
@@ -19,7 +19,7 @@
  * Een **zener** slaat door op haar spanning (bij 5 mA): 1N4728 … 1N4752 en 1N5221 … 1N5250 (ook MMSZ52xx) uit de
  * tabel, en elke naam met de spanning erin: BZX55C5V1, BZX84-C12, BZT52C3V3, ZPD6.2, "Zener 9V1".
  *
- * **Anders dan echte diodes:** geen serieweerstand, geen capaciteit en geen hersteltijd, geen temperatuur; binnen een familie is elke
+ * **Anders dan echte diodes:** geen capaciteit en geen hersteltijd, geen temperatuur; binnen een familie is elke
  * diode gelijk. De getallen van de 1N4148 en de 1N4001 zijn de gangbare SPICE-modellen; die van de andere families
  * zijn gekozen op de spanning bij 1 mA uit de datasheets.
  */
@@ -47,11 +47,11 @@ export function zenerspanning(/** @type {string} */ naam) {
 }
 
 const FAMILIES = /** @type {[RegExp, string, string, string][]} */ ([
-  [/^(1N4148|1N914|1N4448|1N4150|1N4151|LL4148|BAV\d|BAS16|BAS21|BAW\d)/i, "DSIGNAAL", "is=2.52n n=1.752 bv=100 ibv=5u", "signaaldiode (silicium)"],
-  [/^(1N400[1-7]|1N540[0-8]|UF400[1-7]|RL20[1-7]|M[1-7]$|S1[A-M]$)/i, "DGELIJKRICHTER", "is=14.11n n=1.984", "gelijkrichter (silicium)"],
-  [/^(1N581[7-9]|1N582[0-2]|SS[1-3][2-6]|SB[1-5][2-6]0|MBR\d)/i, "DSCHOTTKYGROOT", "is=1e-5 n=1.1 bv=40 ibv=1m", "Schottky (vermogen)"],
-  [/^(BAT4[1-8]|BAT8[5-6]|1N5711|1N6263|SD10[13]|BAR\d|BAS40|BAS70|D_SCHOTTKY|SCHOTTKY)/i, "DSCHOTTKY", "is=1e-7 n=1.05 bv=30 ibv=10u", "Schottky"],
-  [/^(1N34A?|1N60P?|1N270|1N695|OA\d{1,3}|AA1\d\d|D9[A-Z]|GERMANIUM)(?![0-9])/i, "DGERMANIUM", "is=2e-7 n=1.3 bv=60 ibv=50u", "germaniumdiode"],
+  [/^(1N4148|1N914|1N4448|1N4150|1N4151|LL4148|BAV\d|BAS16|BAS21|BAW\d)/i, "DSIGNAAL", "is=2.52n n=1.752 rs=0.568 bv=100 ibv=5u", "signaaldiode (silicium)"],
+  [/^(1N400[1-7]|1N540[0-8]|UF400[1-7]|RL20[1-7]|M[1-7]$|S1[A-M]$)/i, "DGELIJKRICHTER", "is=14.11n n=1.984 rs=0.034", "gelijkrichter (silicium)"],
+  [/^(1N581[7-9]|1N582[0-2]|SS[1-3][2-6]|SB[1-5][2-6]0|MBR\d)/i, "DSCHOTTKYGROOT", "is=1e-5 n=1.1 rs=0.05 bv=40 ibv=1m", "Schottky (vermogen)"],
+  [/^(BAT4[1-8]|BAT8[5-6]|1N5711|1N6263|SD10[13]|BAR\d|BAS40|BAS70|D_SCHOTTKY|SCHOTTKY)/i, "DSCHOTTKY", "is=1e-7 n=1.05 rs=5 bv=30 ibv=10u", "Schottky"],
+  [/^(1N34A?|1N60P?|1N270|1N695|OA\d{1,3}|AA1\d\d|D9[A-Z]|GERMANIUM)(?![0-9])/i, "DGERMANIUM", "is=2e-7 n=1.3 rs=7 bv=60 ibv=50u", "germaniumdiode"],
 ]);
 
 /**
@@ -64,7 +64,7 @@ export function diodeModel(namen) {
     const vz = zenerspanning(n);
     if (vz) {
       const naam = `DZENER_${String(vz).replace(".", "V")}`;
-      return { naam, model: `.model ${naam} D(is=1e-14 n=1 bv=${vz} ibv=5m)`, uitleg: `zener ${String(vz).replace(".", ",")} V` };
+      return { naam, model: `.model ${naam} D(is=1e-14 n=1 rs=2 bv=${vz} ibv=5m)`, uitleg: `zener ${String(vz).replace(".", ",")} V` };
     }
     for (const [re, naam, p, uitleg] of FAMILIES) if (re.test(n)) return { naam, model: `.model ${naam} D(${p})`, uitleg };
   }
