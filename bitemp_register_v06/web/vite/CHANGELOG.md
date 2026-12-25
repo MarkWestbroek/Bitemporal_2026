@@ -33,9 +33,12 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   zonder eigen model als dezelfde ideale siliciumdiode. **Gedrag veranderd:** een bestaande schakeling met zulke
   diodes geeft een iets andere uitkomst; een zener die eerst niets deed, begrenst nu.
 
-- **Schakeling 1.52.0: drie gitaarpedalen als voorbeeld** (25-12, vraag Mark), in de nieuwe rubriek *Gitaarpedalen*:
+- **Schakeling 1.52.0: drie gitaarpedalen als voorbeeld** (25-12, vraag Mark), in een nieuwe rubriek:
   een Tube Screamer (Drive, Tone, Level) en een Big Muff (Sustain, Tone, Volume), elk als blokschema met binnenkanten,
   en een wah met het pedaal als knop. Alle drie rekenen nauwkeurig en live.
+- **Schakeling 1.58.0: de bedrading van een elektrische gitaar als voorbeeld** (25-12, vraag Mark): twee elementen
+  met elk een schakelaar, volume, toon en de kabel naar de versterker. Het gitaarelement is een nieuw onderdeel. Spoel
+  en kabel geven een piek rond 4 à 5 kHz; toon en volume verschuiven die. De rubriek heet nu *Gitaar en effecten*.
 - **Schakeling 1.56.0: een veergalm als voorbeeld** (25-12, vraag Mark), bij de gitaarpedalen. De veertank is een nieuw
   onderdeel: het geluid kaatst in twee veren heen en weer en sterft in ongeveer twee seconden uit. Knoppen: Dwell,
   Toon en Galm. Hij rekent nauwkeurig en live. Het tsjirpen van een echte veer zit er niet in.
