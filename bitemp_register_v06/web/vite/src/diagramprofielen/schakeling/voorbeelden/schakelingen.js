@@ -14,7 +14,7 @@ import { ECC83 } from "./ecc83.js";
 import { bouwTubeScreamer, bouwBigMuff, bouwWah } from "./pedalen.js";
 import { bouwVeergalm } from "./galm.js";
 import { bouwGitaar } from "./gitaar.js";
-import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LUIDSPREKER, LICHTNET } from "./eindtrap.js";
+import { EL34, GZ34, UITGANGSTRAFO, NETTRAFO, LICHTNET } from "./eindtrap.js";
 
 /** De rubrieken, in volgorde (de mappen van het voorbeeldproject). */
 export const RUBRIEKEN = ["Basisschakelingen", "Transistorschakelingen", "Opampschakelingen", "Voedingen", "Buizen", "Digitale schakelingen", "Microcontrollers", "Synthesizer", "Gitaar en effecten"];
@@ -340,7 +340,7 @@ const SPECS = [
       ["C2", "elco", "47µ", 36, 36, { rot: 90 }],
       ["R3", "weerstand", "1k", 40, 24],
       ["TR1", "trafo", "5k : 8 Ω", 38, 12, { label: "boven" }],
-      ["LS1", "luidspreker", "8 Ω", 50, 12],
+      ["LS1", "luidspreker", "Luidspreker 8 Ω", 50, 12],
     ],
     netten: [
       net("", [10, 25], "IN.1", "C1.1"),
@@ -353,7 +353,7 @@ const SPECS = [
       voeding("+300V", "TR1.P1", "R3.2"),
       aardeBij([28, 43], "R1.2", "R2.2", "C2.-"),
     ],
-    definities: { V1: EL34, TR1: UITGANGSTRAFO, LS1: LUIDSPREKER },
+    definities: { V1: EL34, TR1: UITGANGSTRAFO },
   },
 
   // ── Digitale schakelingen ──────────────────────────────────────────────
@@ -489,7 +489,7 @@ const TOONREGELING = {
 /** De losse eindtrap, met een uitgang in plaats van de luidspreker; één kant van de wikkeling aan aarde. */
 function eindtrapMetUitgang() {
   const e = spec("eindtrap-el34");
-  const { LS1: _luidspreker, ...definities } = e.definities;
+  const { definities } = e;
   const secundair = (n) => n.voorkomens.some((vk) => vk.aan.some((a) => /^TR1\.S/.test(a)));
   return {
     ...e,
@@ -520,7 +520,7 @@ function bouwBuizenversterker() {
       ["Toonregeling", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "Bas, Midden, Hoog en Volume", 40, 12, { binnen: binnen("toonregeling") }],
       ["Eindtrap", blokSymbool({ links: ["IN"], rechts: ["UIT"] }), "EL34 met uitgangstrafo", 60, 12, { binnen: binnen("eindtrap") }],
       ["Voeding", blokSymbool({ boven: ["B+"] }), "trafo, GZ34 en afvlakking", 40, 26, { binnen: binnen("voeding") }],
-      ["LS1", "luidspreker", "8 Ω", 75, 13],
+      ["LS1", "luidspreker", "Luidspreker 8 Ω", 75, 13],
     ],
     netten: [
       net("", [10, 12], "IN.1", "Voorversterker.IN"),
@@ -531,7 +531,6 @@ function bouwBuizenversterker() {
       aardeBij([71, 18], "LS1.-"),
     ],
     notities: [[6, 2, 34, "Dubbelklik op een blok voor de binnenkant."]],
-    definities: { LS1: LUIDSPREKER },
   });
   const deelNetten = { "voeding|B+": `${pre}:net:B+`, "aarde|GND": `${pre}:net:GND` };
   const poorten = (blok, ...namen) => Object.fromEntries(namen.map((n) => [n, `${pre}:${blok}.${n}`]));

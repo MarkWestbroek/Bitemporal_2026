@@ -227,7 +227,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   naar hoge tonen. De nominale impedantie komt uit de naam (`8 Ω`, `16R`); eigen getallen ook:
   `Luidspreker 8 Ω fs=40 Qms=3 Qes=0.4 Re=6 Le=1m`. Niet gemodelleerd: de kast, vervorming en de grens aan de
   uitslag. Het onderdeel maakt geen geluid; dat doet de luidsprekerkast in het simulatiescherm. Een definitie met
-  eigen `Sim.*`-velden (zoals de luidspreker van 8 Ω in het voorbeeld van de eindtrap) gaat voor.
+  eigen `Sim.*`-velden gaat voor. De voorbeelden *Buizenversterker* en *Eindtrap met EL34*
+  gebruiken dit model sinds 1.59.0: hun luidspreker heeft de waarde `Luidspreker 8 Ω` en geen eigen definitie.
 
   Ook sinds 1.53.0 **de transconductantieversterker** (`ota.js`): LM13700, LM13600 en NE5517 (twee stuks met
   buffer) en CA3080. De uitgang is een stroom: de stuurstroom maal tanh((V+ − V−) / 51,7 mV); het stuurpootje ligt
@@ -304,7 +305,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   - *GZ34*: driehalvemachtswet, k = 1,21 mA/V^1,5. 2× 400 V bij 250 mA geeft 406 V (blad 400), met
     smoorspoel 325 V (blad 326). Geen opwarmtijd.
   - *Transformatoren*: gekoppelde spoelen met koperweerstand. De waarden zijn aannamen; geen verzadiging.
-  - *Luidspreker*: een weerstand van 8 Ω. *Lichtnet* (symbool `wisselbron`): 230 V, 50 Hz.
+  - *Luidspreker*: tot 1.59.0 een weerstand van 8 Ω, nu het ingebouwde model (zie hierboven). De getallen hieronder
+    zijn gemeten met de weerstand. *Lichtnet* (symbool `wisselbron`): 230 V, 50 Hz.
   In het voorbeeld van de voeding is R1 1 kΩ (was 4k7): anders zakt B+ onder de eindtrap te ver in. In ngspice:
   B+ 302 V, en 0,2 V top op IN geeft 6,5 V effectief op 8 Ω. De live motor
   (met `atan`, 23-12, CC-SPICE) geeft hetzelfde: 6,49 V en B+ 302 V. De modellen worden nog door een kenner beoordeeld.
