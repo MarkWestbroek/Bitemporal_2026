@@ -33,8 +33,8 @@ test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een ei
   }
 });
 
-test("zevenendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
-  assert.equal(VOORBEELDEN.length, 37);
+test("achtendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 38);
   assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
   for (const v of VOORBEELDEN) {
     const ctx = { elements: v.elements };
@@ -150,9 +150,9 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 49);
+  assert.equal(Object.keys(m.diagrams).length, 50);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 49);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 50);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
@@ -523,4 +523,49 @@ test("de gitaar: spoel en kabel geven een piek die toon, volume en de elementkeu
   assert.ok(keer(5000, { volume: 0.5 }) < keer(200, { volume: 0.5 }), "volume halverwege");
   // Geen element aan: stil.
   assert.ok(keer(1000, { hals: false, brug: false }) < 0.001, "geen element");
+});
+
+// ── Chorus (1.61.0) ──────────────────────────────────────────────────────
+
+test("live: in de chorus zet de klokchip de vertraging, en Diepte laat haar zwaaien (1.61.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb("chorus");
+  const id = (functie) => Object.values(v.elements).find((e) => e.data?.functie === functie).id;
+  const loop = (standen, bron, monsters) => {
+    const n = simulatieNetlijst(v.elements, { duur: 3, stand: Object.fromEntries(Object.entries(standen).map(([k, pos]) => [id(k), { pos }])) });
+    assert.deepEqual(n.overgeslagen, []);
+    assert.deepEqual(n.bedienbaar.map((b) => b.naam), ["P1", "P2"]);
+    assert.match(n.tekst, /^XU1 .* EMMERS1024$/m);
+    assert.match(n.tekst, /^XU2 .* BBDKLOK$/m);
+    const [cp, uit] = ["vb:chorus:U2.2", "vb:chorus:UIT.1"].map((x) => n.knoopVan[x]);
+    const live = maakLive(n.tekst.replace(/\.end\n$/, `VINP ${n.knoopVan["vb:chorus:IN.1"]} 0 ${bron}\n.end\n`), { knopen: [cp, uit], stap: 1 / 48000 });
+    const r = live.verder(monsters);
+    return { cp: Array.from(r[`v(${cp.toLowerCase()})`]), uit: Array.from(r[`v(${uit.toLowerCase()})`]) };
+  };
+  // Diepte dicht: de klok staat stil rond 68 kHz. Een stoot op 1 s komt droog meteen en vertraagd 512 / klok later.
+  const vast = loop({ diepte: 0 }, "PULSE(0 0.1 1 0.1m 0.1m 1m 10)", 50400);
+  const klok = vast.cp.slice(43200), kHz = 100 * klok[klok.length - 1];
+  assert.ok(Math.max(...klok) - Math.min(...klok) < 0.005 && kHz > 60 && kHz < 76, `klok ${kHz.toFixed(1)} kHz`);
+  const na = vast.uit.slice(48000 + 144).map(Math.abs); // vanaf 3 ms na de stoot
+  const ms = 3 + na.findIndex((x) => x > Math.max(...na) / 2) / 48 - 0.05; // van flank tot flank, op halve hoogte
+  assert.ok(Math.max(...na) > 0.05 && Math.abs(ms - 512 / kHz) < 0.4, `vertraagd na ${ms.toFixed(2)} ms, verwacht ${(512 / kHz).toFixed(2)} ms`);
+  // Diepte open, snel: de klok zwaait.
+  const zwaai = loop({ diepte: 1, snelheid: 1 }, "DC 0", 96000).cp.slice(48000);
+  assert.ok(Math.max(...zwaai) - Math.min(...zwaai) > 0.2, `zwaai ${(Math.max(...zwaai) - Math.min(...zwaai)).toFixed(3)} V`);
+});
+
+test("ngspice rekent de chorus met een vaste vertraging van 12,8 ms (1.61.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { Simulation } = await import("eecircuit-engine");
+  const v = vb("chorus");
+  const n = simulatieNetlijst(v.elements, { duur: 0.05 });
+  const sim = new Simulation();
+  await sim.start();
+  sim.setNetList(n.tekst.replace(/^\.tran.*$/m, ".tran 20u 0.05 0 20u").replace(/\.end\n$/, `VINP ${n.knoopVan["vb:chorus:IN.1"]} 0 PULSE(0 0.1 10m 0.1m 0.1m 1m 10)\n.end\n`));
+  const r = await sim.runSim();
+  const t = r.data.find((d) => d.name === "time").values, y = r.data.find((d) => d.name.toLowerCase() === `v(${n.knoopVan["vb:chorus:UIT.1"].toLowerCase()})`).values.map(Math.abs);
+  const top = (a, b) => { let m = 0, bij = 0; t.forEach((x, i) => { if (x >= a && x < b && y[i] > m) [m, bij] = [y[i], x]; }); return [m, bij]; };
+  const [droog] = top(0.0095, 0.013), [nat, wanneer] = top(0.015, 0.05);
+  assert.ok(droog > 0.08 && nat > 0.05 && Math.abs(wanneer - 0.0106 - 0.0128) < 0.0008, `droog ${droog.toFixed(3)} V, vertraagd ${nat.toFixed(3)} V op ${(1000 * wanneer).toFixed(2)} ms`);
 });

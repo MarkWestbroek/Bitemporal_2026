@@ -609,7 +609,7 @@ de pootjes die eraan hangen.
 
 ## Voorbeelden (`voorbeelden/`)
 
-Zevenendertig schakelingen, zelf uitgetekend als model en diagram, in negen rubrieken, waaronder: spanningsdeler,
+Achtendertig schakelingen, zelf uitgetekend als model en diagram, in negen rubrieken, waaronder: spanningsdeler,
 RC-filter, led; transistorversterker, astabiele multivibrator; inverterende en niet-inverterende
 opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84), eindtrap
 (EL34) en een buizenversterker als blokschema met vier subschakelingen; NE555; ATtiny85.
@@ -631,6 +631,12 @@ opamp; 7805-regelaar, buizenvoeding met GZ34; triodetrap (ECC83), cascode (ECC84
   serie met 2,5 H en 6 kΩ, met 100 pF ernaast; aangenomen waarden. Op SNAAR zet je een toon of een fragment, later het
   model van de snaar. Spoel en kabel vormen een trilkring: 5,3 kHz met beide elementen, 3,8 kHz met één; toon dicht
   trekt de piek naar 600 Hz, volume halverwege haalt hem weg. De knoppen beginnen open (`Sim.Params` `pos=1`).
+- `chorus.js` — een chorus met een emmertjeslijn (1.61.0, 25-12), naar het idee van de Boss CE-2: de MN3007 op −15 V
+  met het signaal op −9 V, de klokchip MN3101 met 47 kΩ en 100 pF (68 kHz, dus 7,5 ms), en een integrator met
+  comparator als langzame oscillator (0,5 tot 5 Hz). Diepte bepaalt hoeveel van de driehoek via 100 kΩ als stroom het
+  knooppunt van de klokoscillator in gaat: halverwege zwaait de klok van 63 tot 72 kHz, helemaal open van 41 tot
+  75 kHz (6,8 tot 12,4 ms). Een opamp telt het vertraagde en het droge signaal even sterk op. De chips rekenen met
+  `bbd.js`; alleen live zwaait de vertraging mee.
 - `galm.js` — de veergalm (1.56.0, 25-12): een opamp stuurt de veertank aan, een tweede versterkt de opneemspoel
   honderd keer, een derde telt galm en droog signaal op (Dwell, Toon, Galm). De **veertank** is een onderdeel met een
   eigen symbool en een definitie met simulatiemodel: twee vertragingslijnen (T-kaart, 33 en 41 ms) die aan beide

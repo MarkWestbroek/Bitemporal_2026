@@ -645,6 +645,8 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.61.0 (25-12, vraag Mark): een chorus met een emmertjeslijn als voorbeeld (voorbeelden/chorus.js): MN3007,
+  // MN3101 en een langzame oscillator die de klok laat zwaaien. 1.60.0 is van ONDERDEELBIEB (diodes).
   // 1.60.0 (25-12, vraag Mark): de diodefamilies van 1.55.0 hebben hun serieweerstand (diodes.js); de live kern
   // houdt daarbij nu één vorm (CC-SPICE, f2778d75).
   // 1.59.0 (25-12, vraag Mark): de buizenversterker en de losse eindtrap rekenen met de luidspreker van 1.53.0
@@ -766,7 +768,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.60.0",
+  versie: "1.61.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

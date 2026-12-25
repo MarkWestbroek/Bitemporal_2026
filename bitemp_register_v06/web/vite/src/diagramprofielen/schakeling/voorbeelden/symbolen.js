@@ -347,3 +347,20 @@ SYMBOLEN.attiny85 = icSymbool("ic", {
   onder: [["GND", "4"]],
   breedte: 10,
 });
+
+// De emmertjeslijn MN3007 (DIP-8) en haar klokchip MN3101: het profiel kent hun gedrag (bbd.js, Schakeling
+// 1.57.0), op de namen van de pootjes.
+SYMBOLEN.mn3007 = icSymbool("ic", {
+  links: [["IN", "3"], ["CP1", "2"], ["CP2", "6"]],
+  rechts: [["OUT1", "7"], ["OUT2", "8"], ["VGG", "4"]],
+  boven: [["GND", "1"]],
+  onder: [["VDD", "5"]],
+  breedte: 10,
+});
+SYMBOLEN.mn3101 = icSymbool("ic", {
+  links: [["OX1", "7"], ["OX2", "6"], ["OX3", "5"]],
+  rechts: [["CP1", "2"], ["CP2", "4"], ["VGG", "8"]],
+  boven: [["GND", "1"]],
+  onder: [["VDD", "3"]],
+  breedte: 10,
+});
