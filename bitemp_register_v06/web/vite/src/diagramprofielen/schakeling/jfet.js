@@ -4,10 +4,18 @@
  * Tot nu toe rekende een JFET alleen met eigen Sim-velden (Sim.Device NJFET en een modelnaam).
  *
  * Het model is de JFET van SPICE (kwadratisch): I = BETA·(Vgs − VTO)², met VTO de afknijpspanning en
- * BETA = Idss / VTO². Beide rekenmotoren kennen hem. De getallen zijn het **midden van het bereik in de datasheet**:
- * JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en −1,5 V), dus een echte schakeling is vaak op een
- * uitgezocht exemplaar afgeregeld. Een eigen exemplaar krijgt zijn getallen in de naam: `2N5952 Vp=-2.1 Idss=5m`.
- * Het bereik van J201, J202 en 2N5952 is nagezocht (25-12-2026); de andere komen uit de datasheets zoals ik ze ken.
+ * BETA = Idss / VTO². Beide rekenmotoren kennen hem. De getallen zijn een **gangbaar exemplaar binnen het bereik
+ * van de datasheet**, waar het kan het midden: JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en −1,5 V, een
+ * 2N5457 tussen −0,5 en −6 V), dus een echte schakeling is vaak op een uitgezocht exemplaar afgeregeld. Een eigen
+ * exemplaar krijgt zijn getallen in de naam: `2N5952 Vp=-2.1 Idss=5m`.
+ *
+ * Alle typen zijn op 25-12-2026 naast de datasheets gelegd (ON Semiconductor/onsemi, Fairchild, Vishay Siliconix,
+ * InterFET, Central, Philips, Toshiba): elk getal ligt binnen het opgegeven bereik. Waar het geen midden is:
+ * - J111, J112, J113: de datasheet geeft voor Idss alleen een minimum (20, 5 en 2 mA); de waarde hier is een keuze.
+ * - 2N5457/58/59: Idss is de typische waarde (3, 6, 9 mA); de afknijpspanning past daarbij en ligt onder het midden.
+ * - MPF102 en 2N3819: de datasheet geeft voor de afknijpspanning alleen een maximum (−8 V); 2N3819 typisch −3 V.
+ * - BF245A/B/C: de afknijpspanning is voor de hele reeks −0,25 tot −8 V; hier staat Vgs bij 200 µA per klasse.
+ * - 2SK30: de klasse Y (Idss 1,2 tot 3 mA); de andere klassen lopen van 0,3 tot 6,5 mA.
  *
  * **Anders dan een echte JFET:** geen capaciteiten (dus geen afval bij hoge tonen), geen ruis, geen temperatuur;
  * de gate-diode is ideaal. LAMBDA is 0,01 per volt.

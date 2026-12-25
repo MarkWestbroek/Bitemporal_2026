@@ -2,8 +2,8 @@
 /**
  * voedingsdelen — wat in de voedingslijn staat en tot 1.50.0 werd overgeslagen: de schakelende regelmodule
  * (RECOM R-78), de buck-regelaar als losse chip (TPS563201 en familie), de zekering en de ferrietkraal.
- * Zonder model was de rail erachter onderbroken. Eigen gedragsmodellen, uit de datasheets (RECOM R-78Exx-0.5,
- * rev. 5/2019; Texas Instruments SLVSD90).
+ * Zonder model was de rail erachter onderbroken. Eigen gedragsmodellen, uit de datasheets (RECOM R-78E-0.5,
+ * rev. 9/2025, en R-78E-1.0, rev. 9/2024; Texas Instruments SLVSD90B). De getallen zijn op 25-12-2026 nagelezen.
  *
  * Een schakelende regelaar wordt **gemiddeld** gerekend: geen schakelfrequentie (580 kHz ligt ver boven wat de
  * simulatie volgt), wel de juiste uitgangsspanning en de juiste stroom uit de ingang.
@@ -14,8 +14,11 @@ const komma = (/** @type {number} */ v) => String(v).replace(".", ",");
 
 /**
  * Een schakelende regelmodule met drie pootjes (R-78E5.0-0.5): de uitgang houdt `volt` en zakt mee als de ingang
- * minder dan 2 V hoger staat (de module vraagt 7 V voor 5 V). Anders dan een 7805 neemt hij vermogen op, geen stroom:
- * ingangsstroom = uitgangsstroom × Vuit / (0,9 × Vin), plus 1,5 mA in rust. Geen stroomgrens, rimpel of aanlooptijd.
+ * minder dan 2 V hoger staat (de module van 0,5 A vraagt 7 V voor 5 V; die van 1 A vraagt 8 V, dat verschil zit
+ * er niet in). Anders dan een 7805 neemt hij vermogen op, geen stroom:
+ * ingangsstroom = uitgangsstroom × Vuit / (0,9 × Vin), plus 1,5 mA in rust. Het rendement is in het echt 92 % bij
+ * de laagste en 82 % bij de hoogste ingangsspanning (1 A: 93 en 85 %), en lager bij weinig last; hier vast 90 %.
+ * Geen stroomgrens, rimpel of aanlooptijd.
  */
 function regelmodule(/** @type {number} */ volt) {
   const naam = `SREG_${String(volt).replace(".", "V")}`;
@@ -46,8 +49,10 @@ function regelmodule(/** @type {number} */ volt) {
  * (C_c, 1000 per seconde) stelt de aan-tijd bij tot VFB op 0,768 V staat; de ingang levert de spoelstroom maal de
  * aan-tijd. EN laag of een ingang onder 4 V zet hem uit. VBST doet niets.
  * Anders dan de echte chip: geen schakelrimpel, geen stroomgrens, geen pulsen overslaan bij weinig last; hij regelt
- * trager (kantelpunt rond 300 Hz), zodat de spoel en de condensator op het schema niet gaan slingeren. De drempel
- * van EN (1,2 V) is aangenomen.
+ * trager (kantelpunt rond 300 Hz), zodat de spoel en de condensator op het schema niet gaan slingeren.
+ * Uit de datasheet: VFB 0,768 V (0,749 tot 0,787); EN is hoog boven 1,6 V en laag onder 0,8 V, de drempel hier
+ * (1,2 V) ligt daar middenin; de chip start bij 3,8 V (hooguit 4,3 V) en stopt bij 3,4 V, hier één grens op 4 V
+ * zonder hysterese. EN heeft in het echt 1,5 MΩ naar aarde; hier niet.
  */
 function buck() {
   const tijd = "min(1, max(0, V(c)))";

@@ -205,7 +205,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
 
   | Onderdeel | Model op hoofdlijnen |
   |---|---|
-  | R-78 (R-78E5.0-0.5) | Schakelende regelmodule: vaste uitgang, heeft 2 V verschil nodig; neemt vermogen op (rendement 90 %), niet de uitgangsstroom |
+  | R-78 (R-78E5.0-0.5) | Schakelende regelmodule: vaste uitgang, heeft 2 V verschil nodig (de 1 A-versie in het echt 3 V); neemt vermogen op (rendement vast 90 %, in het echt 82 tot 93 %), niet de uitgangsstroom |
   | TPS561201 … TPS563208 | Buck-regelaar met spoel en deler op het schema, gemiddeld gerekend: geen schakelrimpel, VFB op 0,768 V, EN zet hem uit |
   | Zekering (soort *zekering*, of de naam FUSE) | 0,1 Ω; hij smelt niet |
   | Ferrietkraal (naam FERRIET of Ferrite…) | 0,1 Ω; hij dempt pas boven 1 MHz |
@@ -240,7 +240,8 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Sinds 1.54.0 (25-12) **JFET's op typenaam** (`jfet.js`): J201, J202, J111, J112, J113, 2N5457/58/59,
   2N5484/85/86, 2N5951/52/53, MPF102, 2N3819, BF245A/B/C, 2SK30, en P-kanaal J175, J176 en 2N5460/61/62 (ook met
   MMBF, PN of SST ervoor). Het is de JFET van SPICE: I = BETA·(Vgs − VTO)², met BETA = Idss / VTO². De getallen
-  zijn het **midden van het bereik in de datasheet**. JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en
+  zijn een **gangbaar exemplaar binnen het bereik van de datasheet**, waar het kan het midden (op 25-12 per type
+  naast de datasheets gelegd; de uitzonderingen staan bovenin `jfet.js`). JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en
   −1,5 V), en een phaser of een voorversterker is vaak op uitgezochte exemplaren afgeregeld: zet dan de gemeten
   waarden in de naam, `2N5952 Vp=-2.1 Idss=5m`. Niet gemodelleerd: capaciteiten, ruis en temperatuur.
 
