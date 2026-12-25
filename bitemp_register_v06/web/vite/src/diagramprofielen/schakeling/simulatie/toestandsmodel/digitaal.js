@@ -14,7 +14,8 @@
  *     s    de toestand van deze ene chip: een Float64Array van `lengte` getallen, zelf in te delen
  *     inp  de logische ingangen (0 of 1), in de volgorde van `lees`; alleen lezen. Van een analoge
  *          ingang (`analoog`) de spanning ten opzichte van VSS, in volt
- *     uit  de logische uitgangen (0 of 1), in de volgorde van `uit`; beide functies vullen ze allemaal
+ *     uit  de logische uitgangen (0 of 1), in de volgorde van `uit`; beide functies vullen ze allemaal.
+ *          Van een analoge uitgang (`analoogUit`) de spanning ten opzichte van VSS, in volt
  *
  *  - `begin` zet de beginstand. De kern roept hem aan bij het maken (alle ingangen 0) en nog eens op
  *    het eerste monster, met de echte ingangen: een klok die hoog begint is geen flank. Vooraf staan
@@ -35,6 +36,9 @@
  * @property {string[]} [schmitt]  welke daarvan een schmitt-trigger hebben (0,4 en 0,6 × VDD; anders 0,5 × VDD)
  * @property {string[]} [analoog]  welke daarvan een spanning zijn (een A/D-converter): `inp` krijgt volt in plaats van 0 of 1
  * @property {string[]} uit  de uitgangen, zoals ze in het subcircuit heten
+ * @property {string[]} [analoogUit]  welke daarvan een spanning zijn (een D/A-converter, een emmertjeslijn): de chip zet
+ *   in `uit` volt ten opzichte van VSS in plaats van 0 of 1. Geldt, zoals elke uitgang, vanaf het volgende monster
+ * @property {number} [uitWeerstand]  de weerstand achter een analoge uitgang, in ohm (standaard 500)
  * @property {number} lengte  hoeveel getallen de toestand telt
  * @property {string} js  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
  */
@@ -326,6 +330,8 @@ export function keurChip(subckt, chip) {
     if (!chip.lees.includes(p)) fout(`analoge ingang ${p}, maar die pin leest de chip niet`);
     if (chip.schmitt?.includes(p)) fout(`${p} is analoog en heeft een schmitt-trigger`);
   }
+  for (const p of chip.analoogUit || []) if (!chip.uit.includes(p)) fout(`analoge uitgang ${p}, maar die pin stuurt de chip niet`);
+  if (chip.uitWeerstand !== undefined && !(chip.uitWeerstand > 0)) fout("uitWeerstand is geen getal groter dan nul");
   if (!Number.isInteger(chip.lengte) || chip.lengte < 0) fout("lengte (van de toestand) is geen geheel getal");
   for (const f of ["begin", "stap"]) if (!new RegExp(`\\b${f}\\s*\\(s, inp, uit\\)`).test(chip.js)) fout(`${f}(s, inp, uit) ontbreekt in js`);
   return chip;
@@ -350,7 +356,7 @@ export function schrijfChips(DIG) {
   return [
     `// Digitale chips (digitaal.js): per chip de toestand digS, de logische ingangen digI en de uitgangen digU.`,
     ...uniek.map((chip, f) => `const chip${f} = ${chip.js};`),
-    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new ${d.chip.analoog?.length ? "Float64Array" : "Uint8Array"}(${d.chip.lees.length}), digU${c} = new Uint8Array(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
+    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new ${d.chip.analoog?.length ? "Float64Array" : "Uint8Array"}(${d.chip.lees.length}), digU${c} = new ${d.chip.analoogUit?.length ? "Float64Array" : "Uint8Array"}(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
     `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))}, digRijen = [${DIG.map((_, c) => `[digS${c}, digI${c}, digU${c}]`).join(", ")}];`,
     `// Het eerste monster van een chip: hij neemt zijn ingangen over zonder dat iets een flank is.`,
     `const digStart = new Uint8Array(${DIG.length}).fill(1);`,
