@@ -6,6 +6,7 @@
  * de led) op elk tijdstip laat zien. Het rekenen zelf gebeurt in een Web Worker (spiceMotor.js).
  */
 import { naarSpice } from "../spice.js";
+import { getal } from "./toestandsmodel/netlijst.js";
 
 /**
  * De spanning van een voedingsnet uit zijn naam: `+9V` → 9, `-12V` → -12, `+3V3` → 3.3,
@@ -40,6 +41,43 @@ export function voedingsSpanning(naam) {
  */
 /** De grootste rekenstap van ngspice (s), los van het raster van de uitkomst. */
 export const MAX_STAP = 50e-6;
+/** Fijner dan dit rekent ngspice niet om een toon te volgen: de rekentijd loopt anders te hard op. */
+export const MIN_STAP = 5e-6;
+
+/**
+ * De grootste rekenstap die past bij de bronnen in een netlijst: minstens vijftig stappen per periode
+ * van de snelste toon (SIN of een herhalende PULSE), tussen 5 en 50 µs. Een schakeling die hard knipt
+ * (een fuzz) rekent ngspice op 50 µs merkbaar fout: gemeten door M2-ELECTRONICA (25-12) op de Big Muff
+ * met 1 kHz, 7% te veel effectieve waarde op de uitgang bij 50 µs, goed bij 20 µs. Zonder toon: 50 µs.
+ * @param {string} tekst
+ */
+export function bronStap(tekst) {
+  let snelst = 0;
+  for (const regel of tekst.split("\n")) {
+    if (/^\s*[*.+]/.test(regel)) continue;
+    for (const m of regel.matchAll(/\b(SIN|PULSE)\s*\(([^)]*)\)/gi)) {
+      let p;
+      try { p = m[2].trim().split(/[\s,]+/).filter(Boolean).map(getal); } catch { continue; }
+      const f = m[1].toUpperCase() === "SIN" ? p[2] : p[6] > 0 ? 1 / p[6] : 0;
+      if (f > snelst && Number.isFinite(f)) snelst = f;
+    }
+  }
+  return snelst > 0 ? Math.max(MIN_STAP, Math.min(MAX_STAP, 1 / (50 * snelst))) : MAX_STAP;
+}
+
+/**
+ * De `.tran`-regel van een netlijst op de rekenstap van zijn bronnen zetten (zie `bronStap`): nodig als
+ * er na het maken van de netlijst nog een toon in gezet is. Grover dan hij was wordt de stap niet.
+ * @param {string} tekst
+ */
+export function metBronStap(tekst) {
+  const stap = bronStap(tekst);
+  return tekst.replace(/^(\.tran\s+\S+\s+\S+\s+\S+\s+)(\S+)(.*)$/im, (heel, voor, max, na) => {
+    let was;
+    try { was = getal(max); } catch { return heel; }
+    return was > stap ? `${voor}${Number(stap.toPrecision(6))}${na}` : heel;
+  });
+}
 
 export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, duur = 3, stap, stuur, voeding = {}, stand, begin } = {}) {
   const uit = binnenBereik(naarSpice(elements, { titel, onderdelen, stuur, stand }), elements, onderdelen);
