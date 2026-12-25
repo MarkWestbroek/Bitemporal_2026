@@ -49,6 +49,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   toonhoogte schuift mee als de klok beweegt. Voor chorus, flanger en echo. ngspice kent geen vertraging die
   meeloopt en rekent een vaste vertraging op 40 kHz.
 
+### Gewijzigd
+
+- **Schakeling 1.59.0: de buizenversterker heeft een echte luidspreker** (25-12, vraag Mark). De voorbeelden
+  *Buizenversterker* en *Eindtrap met EL34* rekenen met het luidsprekermodel (spreekspoel en de resonantie van de conus
+  bij 75 Hz) in plaats van een weerstand van 8 Ω. De spanning over de luidspreker loopt daardoor op in het laag en in
+  het hoog, zoals bij een buizenversterker zonder tegenkoppeling.
+
 ### Opgelost
 
 - **Stippen op de binnenkant van een blok** (Schakeling 1.52.0): in een net met een poort ontbraken de stippen op de
