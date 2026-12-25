@@ -32,6 +32,10 @@ Het scherm is `studio/activities/simulatieModule.jsx`: in de activiteit Simulati
   worklet als tekst meekrijgt; `MmbBron` krijgt er een mee. Het klavier kan ook de snaar bespelen: elke toets
   slaat hem opnieuw aan. Beide schermen delen één fragment (`activities/simulatieFragment.js`).
 
+- **Compressie** (`module-compressie`): het geluid komt op een vast niveau uit de luidspreker, om de aard van
+  het geluid te beoordelen en niet het volume. Alleen voor het oor; de scoop en het niveau lezen de module zelf.
+  Dezelfde `Gelijkmaker` als bij een schakeling (`diagramprofielen/schakeling/simulatie/gelijkmaker.js`).
+- **Eigen schaal** in de scoop: de invoer en de uitgang elk op hun eigen zwaai, met het bereik eronder.
 - **De scoop** is die van een schakeling (`simulatie-weergaven/Scoop.jsx`). De speler houdt de laatste monsters
   van de invoer en de uitgang vast, op de klok van de module (`zetScoop`, `scoopBeeld`); het scherm meet de toon
   en zet het beeld stil, met dezelfde hulpen als de schakeling (`toonVan`, `vensterVan`).

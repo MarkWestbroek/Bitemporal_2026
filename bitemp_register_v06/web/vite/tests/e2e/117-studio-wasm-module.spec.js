@@ -49,6 +49,11 @@ test("het MS-20-filter: de module beschrijft zichzelf, klinkt op ruis, en de afs
   await page.getByTestId("module-start").click();
   await expect(status).toHaveAttribute("data-speelt", "ja");
   await expect.poll(piek, { timeout: 15_000 }).toBeGreaterThan(0.05);
+  // Compressie is alleen voor het oor: de module speelt door en wat zij zelf afgeeft verandert niet.
+  await page.getByTestId("module-compressie").check();
+  await expect(status).toHaveAttribute("data-speelt", "ja");
+  await expect.poll(piek, { timeout: 15_000 }).toBeGreaterThan(0.05);
+  await page.getByTestId("module-compressie").uncheck();
   const open2k = await piek();
   // Dicht: bij 60 Hz blijft er van de ruis weinig over.
   await page.getByTestId("module-control-cutoff").locator('input[type="number"]').fill("60");

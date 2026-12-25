@@ -35,7 +35,7 @@ import { maakStapel } from "./simulatieKlavier.js";
 import { Testklank, KLANKVORMEN } from "../../diagramprofielen/schakeling/simulatie/testklank.js";
 import { useFragment, fragmentMonsters } from "./simulatieFragment.js";
 import { FragmentKeuze } from "./simulatieFragmentKeuze.jsx";
-import { gemiddelde, GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
+import { eigenBereik, gemiddelde, GOLF_TOT, TIJD_DIV, VAKKEN_T, VAKKEN_V } from "./simulatieScoop.js";
 import { KlavierBalk } from "./simulatieKlavierBalk.jsx";
 import { ijk, ijkTabel, cvVoorNoot, afwijking, toonVan, IJK_CV } from "../../diagramprofielen/schakeling/simulatie/ijken.js";
 import { scoopLengte, vensterVan } from "../../diagramprofielen/schakeling/simulatie/scoop.js";
@@ -50,7 +50,7 @@ import { paneelStand } from "../simulatie-weergaven/panelen.js";
 import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
 import { useModellerenStore } from "./modellerenActivity.jsx";
 import { ZweefVenster } from "../simulatie-weergaven/ZweefVenster.jsx";
-import { ScoopSchaal, ScoopVolgen, ScoopGreep, GolfBeeld, Vakjes, useGrafiekMaat } from "../simulatie-weergaven/Scoop.jsx";
+import { ScoopSchaal, ScoopVolgen, ScoopGreep, GolfBeeld, EigenSchalen, Vakjes, useGrafiekMaat } from "../simulatie-weergaven/Scoop.jsx";
 import { FrontPaneel } from "../simulatie-weergaven/FrontPaneel.jsx";
 import { PatchBalk } from "../simulatie-weergaven/PatchBalk.jsx";
 import { schemaSubject } from "../../diagramprofielen/schakeling/runModeldelen.js";
@@ -120,6 +120,8 @@ export const useSchakelingRun = create(() => ({
   /** @type {string|null} */
   luister: null,
   volume: 0.2,
+  /** Compressie bij het beluisteren: elk signaal even hard uit de luidspreker (alleen voor het oor). */
+  compressie: false,
   /** Welke poorten heeft het schema (GATE, CV, CUTOFF, MOD)? Zie `poortenVan`. */
   poorten: { gate: false, cv: false, cutoff: false, mod: false },
   /** Het mod wheel (0–1): CC 1 van de midi of de schuif. Zet MOD (0–5 V) en de diepte van de digitale LFO. */
@@ -141,6 +143,8 @@ export const useSchakelingRun = create(() => ({
   tijdDiv: 0,
   voltDiv: 0,
   ac: false,
+  /** Elk signaal zijn eigen schaal in de scoop (de volt per vakje geldt dan niet). */
+  eigen: false,
   /** De laatste monsters per vector, voor die golfvorm (zie scoop.js). */
   /** @type {null | Record<string, Float32Array>} */
   scoop: null,
@@ -562,6 +566,7 @@ async function startLive(n, begin, volgnr, chips) {
         toestand: pagina.toestand(),
         luister: luisterNaam(wens),
         volume: wens.volume,
+        compressie: wens.compressie,
         opPunten: (nieuw, niet) => volgnr === laatsteRun && hangAan(nieuw, niet),
         opScoop: (scoop) => volgnr === laatsteRun && golfAan(useSchakelingRun.getState()) && zet({ scoop }),
         opFout: (fout) => volgnr === laatsteRun && zet({ status: "fout", speelt: false, fout: `De live motor stopte: ${fout}` }),
@@ -1466,6 +1471,7 @@ function GeluidBlok() {
                   style={{ flex: 1 }}
                 />
               </label>
+              <CompressieKeuze />
               <div style={{ height: 4, background: "var(--s-border, #e2e8f0)", borderRadius: 2, overflow: "hidden" }} title="Het niveau naar de geluidsuitgang">
                 <div ref={balk} data-testid="simulatie-niveau" data-niveau="0" style={{ height: "100%", width: "0%", background: "#22d3ee" }} />
               </div>
@@ -1692,6 +1698,8 @@ function SchemaMetLicht({ diagramId }) {
       n.removeAttribute("data-sim-vul");
     }
     // De maat van de tekening regelt het ZoomVak (zoomen en verschuiven zoals het canvas).
+    // Een meter op een knoop aan de rand steekt buiten de tekening uit: die hoort niet afgesneden te worden.
+    /** @type {SVGElement} */ (wortel).style.overflow = "visible";
     // Een led is de weergave die op het symbool zelf werkt: het symbool kleurt mee.
     for (const z of zichtbaar) {
       const g = groepVan(wortel, z.id);
@@ -1853,6 +1861,17 @@ function SchemaWeergaven({ plekken }) {
   });
 }
 
+/** Compressie bij het beluisteren aan of uit (Mark 25-12); zie gelijkmaker.js. */
+function CompressieKeuze() {
+  const aan = useSchakelingRun((s) => s.compressie);
+  return (
+    <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px", cursor: "pointer" }} title="Compressie: elk signaal komt even hard uit de luidspreker, zwak of sterk. Zo beoordeel je de aard van het geluid en niet het volume. Alleen voor het oor: de meters, de scoop en de opname veranderen niet.">
+      <input type="checkbox" data-testid="simulatie-compressie" checked={aan} onChange={(e) => { zet({ compressie: e.target.checked }); liveMotor?.compressie?.(e.target.checked); }} />
+      Compressie
+    </label>
+  );
+}
+
 /** Afspelen, de schuif en de klok: het enige deel van het hoofdvlak dat met de tijd meeloopt. */
 function Bediening() {
   const metGeluid = useSchakelingRun((s) => !!s.live?.geluid);
@@ -1912,7 +1931,7 @@ function Status() {
 
 /** De schaal van de scoop, met de stand uit de run van de schakeling. `nuT` en `nuV`: wat er nu per vakje in beeld staat. */
 function Schaal({ live, nuT, nuV }) {
-  const s = useSchakelingRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac })));
+  const s = useSchakelingRun(useShallow((x) => ({ tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, eigen: x.eigen })));
   // Bij Nauwkeurig is er een punt per rasterstap: fijner dan 50 ms per vakje valt er niets te zien.
   return <ScoopSchaal stand={s} zet={zet} tijden={live ? TIJD_DIV : TIJD_DIV.filter((x) => x > GOLF_TOT)} nuT={nuT} nuV={nuV} />;
 }
@@ -1924,7 +1943,8 @@ function Schaal({ live, nuT, nuV }) {
  * vakje is het scherm zo breed; zonder *Toon volgen* loopt het beeld dan vrij.
  */
 function Golfvorm({ maat }) {
-  const s = useSchakelingRun(useShallow((x) => ({ volgen: x.volgen, tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
+  const knoopNaam = useKnoopNaam();
+  const s = useSchakelingRun(useShallow((x) => ({ volgen: x.volgen, tijdDiv: x.tijdDiv, voltDiv: x.voltDiv, ac: x.ac, eigen: x.eigen, scoop: x.scoop, meters: x.meters, perioden: x.perioden, invoer: x.invoer, noot: x.noot, luister: luisterNaam(x), fs: x.live?.fs || 48000, run: x.opname?.gestart, klaar: x.status === "klaar" })));
   const bekend = s.invoer && s.invoer.vorm !== "ruis" && s.invoer.vorm !== "fragment" && s.meters.some((m) => m.knoop === s.invoer.knoop) ? s.invoer.f : null;
   // Waar de fase en de meting vandaan komen: de toon zelf als daar een meter op zit, anders wat je hoort.
   const bron = bekend ? `v(${s.invoer.knoop.toLowerCase()})` : s.luister;
@@ -1944,7 +1964,7 @@ function Golfvorm({ maat }) {
     zet({ scoop: null });
   }, []);
   const venster = x?.length && toon ? vensterVan(x, s.fs, toon.f, s.perioden, vasteBreedte) : null;
-  const reeksen = s.meters.map((m) => ({ sleutel: m.knoop, kleur: m.kleur, y: s.scoop?.[`v(${m.knoop.toLowerCase()})`] }));
+  const reeksen = s.meters.map((m) => ({ sleutel: m.knoop, naam: knoopNaam(m.knoop), kleur: m.kleur, y: s.scoop?.[`v(${m.knoop.toLowerCase()})`] }));
   // Het tekenen zelf is gedeeld met de WASM-module (simulatie-weergaven/Scoop.jsx).
   return <GolfBeeld maat={maat} reeksen={reeksen} lengte={x?.length || 0} fs={s.fs} toon={toon} venster={venster} vasteBreedte={vasteBreedte} stand={s} />;
 }
@@ -1962,8 +1982,9 @@ function Metergrafiek() {
   const uitkomst = useSchakelingRun((s) => s.uitkomst);
   const t = useSchakelingRun((s) => s.t);
   const duur = useSchakelingRun((s) => s.duur);
-  const { tijdDiv, voltDiv, ac } = useSchakelingRun(useShallow((s) => ({ tijdDiv: s.tijdDiv, voltDiv: s.voltDiv, ac: s.ac })));
+  const { tijdDiv, voltDiv, ac, eigen } = useSchakelingRun(useShallow((s) => ({ tijdDiv: s.tijdDiv, voltDiv: s.voltDiv, ac: s.ac, eigen: s.eigen })));
   const venster = tijdDiv > GOLF_TOT ? tijdDiv * VAKKEN_T : duur;
+  const knoopNaam = useKnoopNaam();
   const [vooruitAan, setVooruit] = useState(false);
   // De live motor rekent niet vooruit: er is niets dat komt.
   const live = useSchakelingRun((s) => !!s.live);
@@ -1978,11 +1999,17 @@ function Metergrafiek() {
     const reeksen = meters.map((m) => ({ ...m, v: spanningVan(uitkomst, m.knoop) })).filter((m) => m.v);
     if (!reeksen.length) return null;
     let min = Infinity, max = -Infinity;
-    for (const r of reeksen) for (const x of r.v) { if (x < min) min = x; if (x > max) max = x; }
     // De nagerekende run (ngspice) telt mee in de schaal, zodat zijn lijn niet buiten beeld valt.
     for (const r of reeksen) {
       r.ref = referentie ? spanningVan(referentie, r.knoop) : null;
-      for (const x of r.ref || []) { if (x < min) min = x; if (x > max) max = x; }
+      // Per signaal, voor wie elk signaal zijn eigen schaal geeft.
+      let lo = Infinity, hi = -Infinity;
+      for (const x of r.v) { if (x < lo) lo = x; if (x > hi) hi = x; }
+      for (const x of r.ref || []) { if (x < lo) lo = x; if (x > hi) hi = x; }
+      r.lo = lo;
+      r.hi = hi;
+      if (lo < min) min = lo;
+      if (hi > max) max = hi;
     }
     if (max - min < 1e-6) { min -= 0.5; max += 0.5; }
     return { min, max, reeksen };
@@ -1995,12 +2022,11 @@ function Metergrafiek() {
     const stap = uitkomst.tijd[1] - uitkomst.tijd[0] || eind;
     const begin = Math.max(0, Math.min(t, eind) - (vooruit ? 0.75 : 0.95) * venster);
     const X = (x) => 44 + ((x - begin) / venster) * (R - 44);
-    const Y = (v) => 8 + (1 - (v - min) / (max - min)) * (O - 8);
     const i0 = Math.max(0, Math.floor(begin / stap)), i1 = Math.min(uitkomst.tijd.length - 1, Math.ceil((begin + venster) / stap));
     // AC: het gemiddelde van wat er in beeld staat gaat eraf (de voorspelling telt niet mee).
     const iNu = Math.min(i1, Math.floor(Math.min(t, eind) / stap));
     const nullen = schaal.reeksen.map((r) => (ac ? gemiddelde(r.v, i0, iNu) : 0));
-    if (voltDiv) { max = (voltDiv * VAKKEN_V) / 2; min = -max; }
+    if (voltDiv && !eigen) { max = (voltDiv * VAKKEN_V) / 2; min = -max; }
     else if (ac) {
       min = Infinity; max = -Infinity;
       schaal.reeksen.forEach((r, k) => { for (let i = i0; i <= iNu; i++) { const w = r.v[i] - nullen[k]; if (w < min) min = w; if (w > max) max = w; } });
@@ -2010,11 +2036,19 @@ function Metergrafiek() {
       min, max, eind, begin, X,
       reeksen: schaal.reeksen.map((r, k) => {
         const nul = nullen[k];
+        // Eigen schaal: de zwaai van dit signaal over de hele run, of met AC die van wat er in beeld staat.
+        let bereik = { min, max };
+        if (eigen) {
+          let lo = r.lo, hi = r.hi;
+          if (ac) { lo = Infinity; hi = -Infinity; for (let i = i0; i <= iNu; i++) { const w = r.v[i] - nul; if (w < lo) lo = w; if (w > hi) hi = w; } }
+          bereik = eigenBereik(lo, hi);
+        }
+        const Y = (v) => 8 + (1 - (v - bereik.min) / (bereik.max - bereik.min)) * (O - 8);
         let punten = "";
         for (let i = i0; i <= i1; i++) punten += `${X(uitkomst.tijd[i]).toFixed(1)},${Y(r.v[i] - nul).toFixed(1)} `;
         let refPunten = "";
         if (r.ref && referentie) for (let i = i0; i <= Math.min(i1, r.ref.length - 1); i++) refPunten += `${X(referentie.tijd[i]).toFixed(1)},${Y(r.ref[i] - nul).toFixed(1)} `;
-        return { ...r, punten, refPunten };
+        return { ...r, punten, refPunten, sleutel: r.knoop, naam: knoopNaam(r.knoop), min: bereik.min, max: bereik.max };
       }),
     };
   }
@@ -2045,16 +2079,17 @@ function Metergrafiek() {
       {golf ? (
         <Golfvorm maat={maat} />
       ) : lijnen ? (
+        <>
         <svg viewBox={`0 0 ${B} ${H}`} style={{ width: "100%", height: maat.hoogte, display: "block" }} role="img" aria-label="De gemeten spanningen in de tijd">
           <line x1="44" y1="8" x2="44" y2={O} stroke="var(--s-border, #cbd5e1)" />
           <line x1="44" y1={O} x2={R} y2={O} stroke="var(--s-border, #cbd5e1)" />
-          <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>
-          <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>
+          {!eigen && <text x="40" y="12" fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.max.toFixed(1)} V</text>}
+          {!eigen && <text x="40" y={O + 2} fontSize="9" textAnchor="end" fill="var(--s-fg-muted, #64748b)">{lijnen.min.toFixed(1)} V</text>}
           <defs>
             <clipPath id={`${knipId}-was`}><rect data-grafiek-tot={Math.min(t, lijnen.eind).toFixed(3)} x="44" y="7" width={Math.max(0, nu - 44)} height={O - 6} /></clipPath>
             <clipPath id={`${knipId}-komt`}><rect x={nu} y="7" width={Math.max(0, R - nu)} height={O - 6} /></clipPath>
           </defs>
-          <Vakjes maat={maat} tijd={tijdDiv > GOLF_TOT} volt={!!voltDiv} />
+          <Vakjes maat={maat} tijd={tijdDiv > GOLF_TOT} volt={!!voltDiv && !eigen} />
           {vooruit && lijnen.reeksen.map((r) => (
             <polyline key={r.knoop} data-voorspelling-van={r.knoop} points={r.punten} fill="none" stroke={r.kleur} strokeWidth="1" strokeDasharray="3 3" opacity="0.45" clipPath={`url(#${knipId}-komt)`} />
           ))}
@@ -2076,6 +2111,8 @@ function Metergrafiek() {
           ))}
           <line x1={nu} x2={nu} y1="8" y2={O} stroke="var(--s-fg, #1f2937)" strokeDasharray="2 2" />
         </svg>
+        {eigen && <EigenSchalen reeksen={lijnen.reeksen} />}
+        </>
       ) : (
         <p style={{ ...zacht, margin: 0 }}>De meters tonen hun lijn na het simuleren.</p>
       )}

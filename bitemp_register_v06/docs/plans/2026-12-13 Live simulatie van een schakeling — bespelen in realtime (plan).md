@@ -716,6 +716,21 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   winkel als het `.wasm`-bestand). Een andere toonhoogte of sterkte is alleen een bericht aan de
   motor: de netlijst blijft gelijk, er komt geen nieuwe kern. **Grens:** ngspice krijgt deze twee
   vormen niet; het rekent (ook bij narekenen) met stilte op de invoer, en het scherm zegt dat.
+- **Eigen schaal, compressie en de meter aan de rand** (25-12-2026, wensen Mark):
+  - *Eigen schaal* in de scoop (`simulatie-scoop-eigen`, `eigenBereik` in `simulatieScoop.js`): elk signaal
+    vult het scherm met zijn eigen zwaai, zodat een ingang van millivolts naast een uitgang van tientallen
+    volts te zien is. Een signaal dat door nul gaat staat rond nul (de nullijnen liggen op elkaar); een
+    signaal dat aan één kant blijft krijgt zijn eigen minimum en maximum. Het bereik per signaal staat in
+    zijn kleur onder de grafiek; de volt per vakje en de as gelden dan niet. Werkt in de golfvorm, in de
+    grafiek van het verloop en in het scherm van een WASM-module.
+  - *Compressie* bij het beluisteren (`simulatie-compressie`, `gelijkmaker.js`): het geluid komt op een vast
+    niveau uit de luidspreker, hoe zwak of sterk het signaal ook is (hooguit duizend keer versterkt, snel
+    omlaag in 2 ms, traag omhoog in 0,4 s). Bedoeld om de aard van het geluid te beoordelen en niet het
+    volume. Alleen voor het oor: de meters, de scoop en de opname krijgen het ongewijzigde signaal. Het
+    is een hulpmiddel van het scherm, geen onderdeel van de schakeling; het vlakt ook het uitsterven van
+    een toon af, dus voor het beoordelen van dynamiek zet je het uit.
+  - Een meter op een knoop aan de rand van de tekening werd afgesneden; de tekening laat nu zien wat
+    buiten haar rand steekt.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
