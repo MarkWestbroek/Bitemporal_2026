@@ -225,7 +225,9 @@ export function leidAf(tekst, opties) {
       const [v1, v2] = l.poorten.map(([plus, min]) => rij(kn(plus), kn(min)));
       return [v1, v1.map((x, k) => GT * (x - v2[k]))];
     });
-    const [CL, CI] = deel([...C.map((e) => rij(kn(e.a), kn(e.b))), ...lijnRijen]);
+    // En met chips ook elke uitgang die een spanning is: daaruit lezen de chips in het werkpunt hun pootjes.
+    const chipRijen = !rust || !digitaal.length ? [] : uit.map((u) => (u.grootheid === "spanning" ? rij(kn(u.knoop), -1) : S.map(() => 0)));
+    const [CL, CI] = deel([...C.map((e) => rij(kn(e.a), kn(e.b))), ...lijnRijen, ...chipRijen]);
     const [WL, WI] = deel(stuur.map(([a, b]) => {
       const bron = stroomVan(a);
       if (bron === null) return rij(kn(a), kn(b));

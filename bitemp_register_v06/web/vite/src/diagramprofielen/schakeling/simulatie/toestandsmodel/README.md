@@ -312,7 +312,19 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
 De kern doet de elektrische kant (spanning naar 0 of 1 en terug), de chip alleen de logica: `inp` en
 `uit` zijn nullen en enen (behalve een `analoog` pootje in `inp`). Een flank herkent de chip zelf, met de vorige waarde in `s`. `begin` loopt
 bij het maken van de kern (alle ingangen 0, want het werkpunt heeft al uitgangen nodig) en nog eens op
-het eerste monster, met de echte ingangen; na `neemOver` en `zetToestand` niet. `toestand()` bewaart
+het eerste monster, met de echte ingangen; na `neemOver` en `zetToestand` niet.
+
+**Chips in het werkpunt (26-12).** `werkpunt()` laat de chips meedoen: na de oplossing lezen ze hun
+pootjes uit het werkpunt (`begin` op een gewiste toestand, met de echte ingangen), zetten ze hun
+uitgangen en wordt het werkpunt opnieuw gezocht, tot geen uitgang meer verandert. Een chip zonder
+geheugen (een decoder, een poort) heeft zo op het eerste monster al de uitgang die bij zijn ingangen
+hoort. Daarvoor begon hij op de uitgang van alle ingangen 0 en klopte hij pas op het tweede monster:
+een teller erachter zag dan een flank die er niet is (gemeten door ONDERDEELBIEB: een 74HC138 als chip
+met een CD4017 op Y0 begon op 1). `begin` loopt dus meer dan eens en moet op een gewiste toestand
+herhaalbaar zijn. Een ring van chips komt niet tot rust: na 16 ronden (`CHIP_RONDEN`) blijft de laatste
+stand staan. Vindt Newton na een ronde geen werkpunt meer, dan geldt de ronde ervoor. Het rustmodel
+geeft daarvoor achter de condensatoren en de lijnen ook de spanning van elke uitgang (`chipRijen` in
+`afleiden.js`). Zonder `werkpunt()` (inslingeren) is er niets veranderd. `toestand()` bewaart
 per chip `s`, `inp` en `uit` achter elkaar.
 
 De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
