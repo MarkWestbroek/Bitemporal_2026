@@ -55,6 +55,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 - **Schakeling 1.62.0: diodes op typenaam hebben hun serieweerstand** (25-12, vraag Mark): bij grotere stromen
   loopt de spanning over een diode verder op, zoals bij een echte. In 1.55.0 ontbrak hij nog, omdat de live kern
   er niet tegen kon; dat is opgelost.
+- **Schakeling 1.63.0: een jack met schakelcontact rekent** (25-12, vraag Mark), nauwkeurig en live. Zonder plug is het
+  contact dicht, met plug open; een dubbele jack heeft twee plugs. Een lege effectloop geeft het signaal nu door en een
+  lege ingang ligt aan aarde, als het schema dat zo bedraadt. Tot nu toe deed het contact niets, dus een schema dat er
+  een gebruikt kan een andere uitkomst geven.
 
 ### Gewijzigd
 
@@ -65,6 +69,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ### Opgelost
 
+- **Een waarde met de spanning erachter** (Schakeling 1.63.0): op een condensator van `10uF/25V` liep de nauwkeurige
+  simulatie vast.
 - **Stippen op de binnenkant van een blok** (Schakeling 1.52.0): in een net met een poort ontbraken de stippen op de
   aftakkingen.
 

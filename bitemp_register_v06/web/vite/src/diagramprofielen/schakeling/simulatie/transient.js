@@ -27,7 +27,7 @@ export function voedingsSpanning(naam) {
  * @param {Record<string, any>} elements
  * @param {{titel?: string, onderdelen?: Iterable<string>, duur?: number, stap?: number,
  *   stuur?: Record<string, number|string>, voeding?: Record<string, number>,
- *   stand?: Record<string, {pos?: number, dicht?: boolean}>, begin?: Record<string, number>}} [opties]
+ *   stand?: Record<string, {pos?: number, dicht?: boolean, plug?: boolean}>, begin?: Record<string, number>}} [opties]
  *   `duur` en `stap` in seconden; `voeding`: de spanning van een voedingsnet op naam, als die
  *   niet uit de naam volgt (of anders moet); `stand`: hoe een potmeter of schakelaar staat;
  *   `begin`: de spanning per knoop waarmee de analyse begint (`.ic`), om verder te rekenen vanaf
@@ -35,7 +35,7 @@ export function voedingsSpanning(naam) {
  * @returns {{tekst: string, duur: number, stap: number,
  *   zichtbaar: {id: string, naam: string, soort: string, bewaar: string, vector: string}[],
  *   voedingen: {naam: string, knoop: string, volt: number|null}[],
- *   bedienbaar: {id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[],
+ *   bedienbaar: import("../spice.js").Bedienbaar[],
  *   knoopVan: Record<string, string>,
  *   overgeslagen: {naam: string, reden: string}[], kaart: string[]}}
  */

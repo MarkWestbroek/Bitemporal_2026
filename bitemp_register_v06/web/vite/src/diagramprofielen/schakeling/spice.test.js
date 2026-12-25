@@ -33,6 +33,9 @@ test("waarden zoals op een schema worden SPICE-getallen (1M is Meg, niet milli)"
   assert.equal(spiceWaarde("100nF"), "100n");
   assert.equal(spiceWaarde("2µ2"), "2.2u");
   assert.equal(spiceWaarde("10 kΩ"), "10k");
+  // Wat achter de waarde staat telt niet mee (1.63.0).
+  for (const [w, s] of [["10uF/25V", "10u"], ["100u/25V", "100u"], ["10k RK097N", "10k"], ["10k 1/4W", "10k"], ["4k7/1%", "4.7k"], ["100 5 W", "100"], ["10 ohm", "10"], ["2.2 nF, C0G", "2.2n"]]) assert.equal(spiceWaarde(w), s, w);
+  for (const w of ["LM358", "TL072", "{R1}"]) assert.equal(spiceWaarde(w), w);
   assert.deepEqual(leesPins("1=K 2=A"), [["1", "K"], ["2", "A"]]);
   assert.deepEqual(leesParams('type="Q" model="x y" r=10k'), { type: "Q", model: "x y", r: "10k" });
   assert.deepEqual(simUitVelden({ "Sim.Device": { tekst: "D" }, "Sim.Pins": "1=K 2=A", Value: "1N4148" }), { device: "D", pins: "1=K 2=A" });

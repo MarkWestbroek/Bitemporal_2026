@@ -104,15 +104,15 @@ export function chipsBewaren(chips) {
 
 /**
  * De standen van de bedienbare onderdelen, op naam (R-nummer), voor het modeldeel `invoer`.
- * @param {{naam: string, soort: string, pos?: number, dicht?: boolean}[]} bedienbaar
- * @returns {Record<string, {soort: string, pos?: number, dicht?: boolean}>|null} null zonder bedienbare onderdelen
+ * @param {{naam: string, soort: string, pos?: number, dicht?: boolean, plug?: boolean}[]} bedienbaar
+ * @returns {Record<string, {soort: string, pos?: number, dicht?: boolean, plug?: boolean}>|null} null zonder bedienbare onderdelen
  */
 export function standenSubject(bedienbaar) {
   if (!bedienbaar?.length) return null;
   return Object.fromEntries(
     [...bedienbaar]
       .sort((a, b) => a.naam.localeCompare(b.naam, "nl", { numeric: true }))
-      .map((b) => [b.naam, b.soort === "schakelaar" ? { soort: b.soort, dicht: Boolean(b.dicht) } : { soort: b.soort, pos: Number(b.pos ?? 0.5) }])
+      .map((b) => [b.naam, b.soort === "jack" ? { soort: b.soort, plug: Boolean(b.plug) } : b.soort === "schakelaar" ? { soort: b.soort, dicht: Boolean(b.dicht) } : { soort: b.soort, pos: Number(b.pos ?? 0.5) }])
   );
 }
 
