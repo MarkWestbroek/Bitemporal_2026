@@ -57,7 +57,7 @@ export function bouwVeergalm() {
   return bouwSchakeling({
     id: "veergalm",
     naam: "Veergalm",
-    rubriek: "Gitaarpedalen",
+    rubriek: "Gitaar en effecten",
     beschrijving:
       "Een galm met een veertank: het geluid kaatst in twee veren heen en weer en sterft in ongeveer twee seconden uit. P1 (dwell) zet hoe hard de veer wordt aangestuurd, P2 de toon van de galm, P3 hoeveel galm erbij komt. Zet een snaar op IN (ongeveer 0,1 V) en luister naar UIT.",
     onderdelen: [

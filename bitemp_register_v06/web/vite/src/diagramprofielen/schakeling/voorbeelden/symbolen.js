@@ -196,6 +196,12 @@ export const SYMBOLEN = {
     vormen: [doos(-4, -2, 4, 2), lijn([-3.2, 0], [-2.6, -1], [-1.8, 1], [-1, -1], [-0.2, 1], [0.6, -1], [1.4, 1], [2.2, -1], [2.8, 1], [3.2, 0])],
     pennen: [["IN", "1", -6, 0, 1, 0, 2], ["UIT", "2", 6, 0, -1, 0, 2], ["GND", "3", 0, 4, 0, -1, 2]],
   },
+  /** Element van een elektrische gitaar: de spoel onder de snaren (SNAAR is waar de snaar haar spanning op zet). */
+  gitaarelement: {
+    type: "onderdeel",
+    vormen: [doos(-3, -2, 3, 2), ...[0, 1, 2, 3].map((i) => boog([-2 + i, 0.4], [-1.5 + i, -0.6], [-1 + i, 0.4]))],
+    pennen: [["SNAAR", "1", -5, 0, 1, 0, 2], ["UIT", "2", 5, 0, -1, 0, 2], ["GND", "3", 0, 4, 0, -1, 2]],
+  },
   /** Transformator: primair links (P1, P2), secundair rechts (S1, S2). */
   trafo: {
     type: "trafo",

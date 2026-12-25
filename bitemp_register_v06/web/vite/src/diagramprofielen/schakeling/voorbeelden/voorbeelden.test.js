@@ -33,8 +33,8 @@ test("elk symbool hoort bij een bestaand elementtype en heeft pootjes met een ei
   }
 });
 
-test("zesendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
-  assert.equal(VOORBEELDEN.length, 36);
+test("zevenendertig voorbeelden in negen rubrieken; elk een geldig model zonder waarschuwingen", () => {
+  assert.equal(VOORBEELDEN.length, 37);
   assert.deepEqual([...new Set(VOORBEELDEN.map((v) => v.rubriek))], RUBRIEKEN);
   for (const v of VOORBEELDEN) {
     const ctx = { elements: v.elements };
@@ -150,9 +150,9 @@ test("subschakeling: het blokschema opent de binnenkant; de poorten verbinden bu
 
 test("alle voorbeelden samen: één model met de rubrieken als mappen", () => {
   const m = voorbeeldModel();
-  assert.equal(Object.keys(m.diagrams).length, 48);
+  assert.equal(Object.keys(m.diagrams).length, 49);
   assert.deepEqual(m.mappen.map((x) => x.naam), RUBRIEKEN);
-  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 48);
+  assert.equal(m.mappen.reduce((n, x) => n + x.diagrammen.length, 0), 49);
   // Geen botsende id's tussen de voorbeelden.
   assert.equal(Object.keys(m.elements).length, VOORBEELDEN.reduce((n, v) => n + Object.keys(v.elements).length, 0));
 });
@@ -370,7 +370,7 @@ test("elke verwijzing naar een definitie noemt het profiel schakeling05 en een b
   assert.ok(n > 30, `${n} verwijzingen`);
 });
 
-// ── Gitaarpedalen (1.52.0) ───────────────────────────────────────────────
+// ── Gitaarpedalen (1.52.0; de rubriek heet sinds 1.58.0 Gitaar en effecten) ───────────────────────────────────────────────
 
 /** Een pedaal live doorgerekend: de effectieve waarde (zonder gelijkspanning) op UIT. */
 async function pedaalLive(id, top, f, standen = {}) {
@@ -491,4 +491,34 @@ test("ngspice rekent dezelfde galm als live (1.56.0)", async () => {
   const eff = (a, b) => { const x = y.filter((_, i) => t[i] >= a / 1000 && t[i] < b / 1000); return Math.sqrt(x.reduce((s, q) => s + q * q, 0) / x.length); };
   const live = await galmLive(STOOT, {}, [[34, 60], [60, 200], [200, 300]]);
   [[34, 60], [60, 200], [200, 300]].forEach(([a, b], i) => assert.ok(Math.abs(eff(a, b) / live[i] - 1) < 0.05, `${a}-${b} ms: ngspice ${eff(a, b).toFixed(5)}, live ${live[i].toFixed(5)} V`));
+});
+
+// ── Gitaar (1.58.0) ──────────────────────────────────────────────────────
+
+test("de gitaar: spoel en kabel geven een piek die toon, volume en de elementkeuze verschuiven (1.58.0)", async () => {
+  const { simulatieNetlijst } = await import("../simulatie/transient.js");
+  const { maakLive } = await import("../simulatie/live.js");
+  const v = vb("gitaar");
+  const id = (functie) => Object.values(v.elements).find((e) => e.data?.functie === functie).id;
+  /** Hoeveel keer de spanning van de snaar op UIT staat, bij `f` hertz (live). */
+  const keer = (f, standen = {}) => {
+    const stand = Object.fromEntries(Object.entries(standen).map(([k, w]) => [id(k), typeof w === "boolean" ? { dicht: w } : { pos: w }]));
+    const n = simulatieNetlijst(v.elements, { duur: 1, stand });
+    assert.deepEqual(n.overgeslagen, []);
+    assert.deepEqual(n.bedienbaar.map((b) => [b.naam, b.pos ?? b.dicht]), [["P1", stand[id("volume")]?.pos ?? 1], ["P2", stand[id("toon")]?.pos ?? 1], ["S1", stand[id("hals")]?.dicht ?? true], ["S2", stand[id("brug")]?.dicht ?? true]]);
+    const k = n.knoopVan["vb:gitaar:UIT.1"];
+    const live = maakLive(n.tekst.replace(/\.end\n$/, `VINP ${n.knoopVan["vb:gitaar:SNAAR.1"]} 0 SIN(0 1 ${f})\n.end\n`), { knopen: [k], stap: 1 / 48000 });
+    live.verder(9600);
+    return Math.max(...live.verder(4800)[`v(${k.toLowerCase()})`]);
+  };
+  // Alles open (zo begint het voorbeeld): vlak in het laag, een piek rond 5 kHz, daarboven valt het weg.
+  assert.ok(Math.abs(keer(200) - 0.97) < 0.03 && keer(5000) > 1.8 && keer(10000) < 0.6, `${keer(200).toFixed(2)} / ${keer(5000).toFixed(2)} / ${keer(10000).toFixed(2)}`);
+  // Eén element: de dubbele zelfinductie, dus een lagere piek (3,8 kHz).
+  assert.ok(keer(3800, { brug: false }) > 1.3 && keer(5500, { brug: false }) < keer(5500), "alleen het halselement");
+  // Toon dicht: C1 ligt aan de spoel, de piek zakt naar ongeveer 600 Hz en het hoog is weg.
+  assert.ok(keer(600, { toon: 0 }) > 1.4 && keer(4000, { toon: 0 }) < 0.05, `toon dicht: ${keer(600, { toon: 0 }).toFixed(2)} / ${keer(4000, { toon: 0 }).toFixed(3)}`);
+  // Volume halverwege: de weerstand voor de kabel haalt de piek weg.
+  assert.ok(keer(5000, { volume: 0.5 }) < keer(200, { volume: 0.5 }), "volume halverwege");
+  // Geen element aan: stil.
+  assert.ok(keer(1000, { hals: false, brug: false }) < 0.001, "geen element");
 });
