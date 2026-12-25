@@ -23,6 +23,7 @@
 import { volgorde } from "./afleiden.js";
 import { schrijfChips } from "./digitaal.js";
 import { isNul, leidAfNaar, loopAf, stuurVan } from "./uitdrukking.js";
+import { schrijfTlijnen } from "./tlijn.js";
 
 const lit = (x) => {
   if (!Number.isFinite(x)) throw new Error(`geen eindig getal in het model: ${x}`);
@@ -677,7 +678,8 @@ export function schrijfKern(model, opties = {}) {
     ...model,
     inslingeren: 0,
     toestanden: [],
-    uitgangen: toestanden.map((t) => ({ naam: t.naam, klem: null })),
+    // Achter de toestanden de spanning op elke lijn met vertraging en de stroom erdoor (afleiden.js zet die rijen in CL van rust).
+    uitgangen: [...toestanden.map((t) => ({ naam: t.naam, klem: null })), ...(model.tlijnen || []).flatMap((l) => [{ naam: l.naam + "_v", klem: null }, { naam: l.naam + "_i", klem: null }])],
     standen: standen.map((st) => ({ WL: st.rust.WL, WI: st.rust.WI, CL: [], CI: [], YL: st.rust.CL, YI: st.rust.CI })),
   // In rust blijft Newton bij een verzadigde transistor rond de oplossing springen met stappen van enkele
   // nV (afronding); 0,1 µV in een junctiespanning is voor een beginpunt ruim genoeg.
@@ -690,6 +692,8 @@ export function schrijfKern(model, opties = {}) {
   // (digitaal.js; de kern kent de chips zelf niet). Zijn uitgangen zet hij als bronnen, die het volgende monster gelden: één stap vertraging, zoals de
   // looptijd van een echte chip (tientallen µs voor een 4000-chip bij 5 V; een stap is 5 tot 21 µs).
   const DIG = opties.zonderDeelstappen || opties.binnen ? [] : model.digitaal || [];
+  // Lijnen met een vaste vertraging (T-kaart): ook zij lezen na een monster en zetten een bron voor het volgende.
+  const TL = opties.zonderDeelstappen || opties.binnen ? [] : model.tlijnen || [];
   const plat = (mat) => `[${standen.map((st) => reeks(st[mat].flat())).join(", ")}]`;
 
   // De matrices met een rij per stand van de schakelaars, als stukken van G.
@@ -737,8 +741,10 @@ export function schrijfKern(model, opties = {}) {
     `function bronnen(t) {`,
     ...bron.map((r) => "  " + r),
     `  digitaalZet();`,
+    `  tlZet();`,
     `}`,
     ...schrijfChips(DIG),
+    ...schrijfTlijnen(TL, NC),
     ...(blokFuncties.length ? [
       `// De blokken van Newton, elk als eigen functie (zie opdelen in schrijfJs).`,
       `const WS = new Float64Array(${NW}), W0 = new Float64Array(${NW}), P = new Float64Array(${volgnr});`,
@@ -825,6 +831,7 @@ export function schrijfKern(model, opties = {}) {
     ...(OS > 1 ? [`  lijn.fill(0); lijnP = 0; gefilterd.fill(1);`] : []),
     ...(linPad ? [`  Gv.fill(NaN); cfgC = -1;`] : []),
     ...(DIG.length ? [`  digOpnieuw();`] : []),
+    ...(TL.length ? [`  tlOpnieuw();`] : []),
     ...(K > 1 ? [`  heeftUV = false; fijn.opnieuw();`] : []),
     ...(metRust ? [`  rust.opnieuw();`] : []),
     `}`,
@@ -841,7 +848,7 @@ export function schrijfKern(model, opties = {}) {
     `  /** Zet een ingang vast op een waarde (bedienen); null geeft haar terug aan de bron uit de netlijst. */`,
     `  zet(naam, waarde) { const k = nr(naam); if (waarde === null || waarde === undefined) vastgezet[k] = 0; else { vastgezet[k] = 1; u[k] = waarde; } },`,
     `  /** Rekent op de beginwaarden van de bronnen tot de schakeling in rust is; de klok blijft op nul. */`,
-    `  inslingeren(seconden = ${lit(model.inslingeren)}) { bronnen(0); for (let k = Math.floor(seconden * FS); k > 0; --k) { stap(); digitaalLees(); digitaalZet(); } wisTeller(); },`,
+    `  inslingeren(seconden = ${lit(model.inslingeren)}) { bronnen(0); for (let k = Math.floor(seconden * FS); k > 0; --k) { stap(); digitaalLees(); tlLees(); digitaalZet(); tlZet(); } wisTeller(); },`,
     `  /**`,
     `   * Zet de kern in het werkpunt bij de beginwaarden van de bronnen (gelijkstroom, condensatoren open), zoals`,
     `   * ngspice een run begint. Geeft false als het werkpunt niet gevonden is; de toestand is dan onveranderd`,
@@ -850,7 +857,7 @@ export function schrijfKern(model, opties = {}) {
     ...(metRust ? [
       `  werkpunt() {`,
       `    bronnen(0);`,
-      `    const vorig = new Float64Array(${NC});`,
+      `    const vorig = new Float64Array(rust.y.length);`,
       `    const zoek = (deel, keren) => {`,
       `      for (let k = 0; k < ${NU}; ++k) rust.u[k] = deel * u[k];`,
       `      for (let r = 0; r < keren; ++r) {`,
@@ -870,6 +877,7 @@ export function schrijfKern(model, opties = {}) {
       `    if (!goed) return false;`,
       `    const s = rust.toestand();`,
       `    ${rustH} i.set(s.i); i1.set(s.i); wv.set(s.wv); wisTeller();`,
+      ...(TL.length ? [`    tlVul(rust.y); tlZet();`] : []),
       `    return true;`,
       `  },`,
     ] : [`  werkpunt() { return false; },`]),
@@ -883,7 +891,7 @@ export function schrijfKern(model, opties = {}) {
     `    const ex = externLijst(extern);`,
     ...(OS > 1 ? [
       `    for (let s = 0; s < aantal; ++s) {`,
-      `      for (let o = 0; o < OS; ++o) { bronnen(n / FS); if (ex) for (const [k, b] of ex) { u[k] = exVorig[k] + (b[s] - exVorig[k]) * o / OS; if (o === OS - 1) exVorig[k] = b[s]; } stap(); digitaalLees(); ++n; if (o === 0) eerst.set(y); for (let j = 0; j < ${NY}; ++j) lijn[j * TAPS + lijnP] = y[j]; if (++lijnP === TAPS) lijnP = 0; }`,
+      `      for (let o = 0; o < OS; ++o) { bronnen(n / FS); if (ex) for (const [k, b] of ex) { u[k] = exVorig[k] + (b[s] - exVorig[k]) * o / OS; if (o === OS - 1) exVorig[k] = b[s]; } stap(); digitaalLees(); tlLees(); ++n; if (o === 0) eerst.set(y); for (let j = 0; j < ${NY}; ++j) lijn[j * TAPS + lijnP] = y[j]; if (++lijnP === TAPS) lijnP = 0; }`,
       `      for (let j = 0; j < rijen.length; ++j) {`,
       `        if (!gefilterd[j]) { rijen[j][vanaf + s] = eerst[j]; continue; }`,
       `        let som = 0, p = lijnP; const basis = j * TAPS;`,
@@ -892,7 +900,7 @@ export function schrijfKern(model, opties = {}) {
       `      }`,
       `    }`,
     ] : [
-      `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); if (ex) for (const [k, b] of ex) u[k] = b[s]; stap(); digitaalLees(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
+      `    for (let s = 0; s < aantal; ++s) { bronnen(n / FS); if (ex) for (const [k, b] of ex) u[k] = b[s]; stap(); digitaalLees(); tlLees(); ++n; for (let j = 0; j < rijen.length; ++j) rijen[j][vanaf + s] = y[j]; }`,
     ]),
     `  },`,
     `  /**`,
@@ -904,8 +912,8 @@ export function schrijfKern(model, opties = {}) {
     `  get monster() { return n${OS > 1 ? " / OS" : ""}; },`,
     `  set monster(m) { n = m${OS > 1 ? " * OS" : ""}; },`,
     `  /** De hele toestand van de kern, om later vanaf hier verder te rekenen. */`,
-    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), vc: Array.from(vcl), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet)${DIG.length ? ", digitaal: digToestand()" : ""}${OS > 1 ? ", lijn: Array.from(lijn), lijnP" : ""} }; },`,
-    `  zetToestand(s) { n = s.monster; h.set(s.h); if (s.vc) vcl.set(s.vc); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet);${DIG.length ? " digZet(s.digitaal);" : ""}${OS > 1 ? " if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }" : ""} },`,
+    `  toestand() { return { fs: FS, namen, monster: n, h: Array.from(h), vc: Array.from(vcl), i: Array.from(i), i1: Array.from(i1), wv: Array.from(wv), pwlJ: Array.from(pwlJ), u: Array.from(u), vastgezet: Array.from(vastgezet)${DIG.length ? ", digitaal: digToestand()" : ""}${TL.length ? ", tlijnen: tlToestand()" : ""}${OS > 1 ? ", lijn: Array.from(lijn), lijnP" : ""} }; },`,
+    `  zetToestand(s) { n = s.monster; h.set(s.h); if (s.vc) vcl.set(s.vc); i.set(s.i); i1.set(s.i1); wv.set(s.wv); pwlJ.set(s.pwlJ); u.set(s.u); vastgezet.set(s.vastgezet);${DIG.length ? " digZet(s.digitaal);" : ""}${TL.length ? " tlTerug(s.tlijnen);" : ""}${OS > 1 ? " if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }" : ""} },`,
     `  /**`,
     `   * Neemt de toestand over van een kern uit een andere afleiding van (bijna) dezelfde schakeling: een`,
     `   * schakelaar die omging, een potmeter die verdraaid is. Alles gaat op naam: condensatoren, stromen,`,
@@ -919,6 +927,7 @@ export function schrijfKern(model, opties = {}) {
     `    namen.u.forEach((naam, k) => { const j = s.namen.u.indexOf(naam); if (j >= 0) { pwlJ[k] = s.pwlJ[j]; vastgezet[k] = s.vastgezet[j]; if (vastgezet[k]) u[k] = s.u[j]; } });`,
     `    n = s.monster;`,
     ...(DIG.length ? [`    digZet(s.digitaal);`] : []),
+    ...(TL.length ? [`    tlTerug(s.tlijnen);`] : []),
     ...(OS > 1 ? [`    if (s.lijn && s.lijn.length === lijn.length) { lijn.set(s.lijn); lijnP = s.lijnP; }`] : []),
     `    return [...new Set(nieuw)];`,
     `  },`,
