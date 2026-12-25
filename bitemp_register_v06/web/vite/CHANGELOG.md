@@ -23,6 +23,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
   resonantie van de conus: de impedantie piekt bij 75 Hz en loopt op naar hoge tonen. De LM13700 (en LM13600,
   NE5517) en de CA3080 geven een stroom uit die de stuurstroom maal tanh van het ingangsverschil is; de
   lineariserende diodes en de buffer van de LM13700 doen mee. Voor phasers, filters en VCA's.
+- **Schakeling 1.54.0: gangbare JFET's rekenen op hun typenaam** (25-12, vraag Mark): J201, J202, J111 t/m J113,
+  2N5457 t/m 2N5459, 2N5484 t/m 2N5486, 2N5951 t/m 2N5953, MPF102, 2N3819, BF245A/B/C, 2SK30 en de P-kanalen J175,
+  J176 en 2N5460 t/m 2N5462. De getallen zijn het midden van de datasheet; een eigen exemplaar krijgt ze in de naam
+  (`2N5952 Vp=-2.1 Idss=5m`). Tot nu toe had een JFET eigen Sim-velden nodig.
 
 ## [studio/v0.72.0] — 2026-12-24
 

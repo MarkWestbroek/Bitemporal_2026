@@ -236,6 +236,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Niet gemodelleerd: de grens van de uitgang bij de voeding, ingangsstroom, offset en ruis; de buffer kan ook
   stroom opnemen. Een LM13700 met beide helften in gebruik kost live ongeveer 3 % van de echte tijd.
 
+  Sinds 1.54.0 (25-12) **JFET's op typenaam** (`jfet.js`): J201, J202, J111, J112, J113, 2N5457/58/59,
+  2N5484/85/86, 2N5951/52/53, MPF102, 2N3819, BF245A/B/C, 2SK30, en P-kanaal J175, J176 en 2N5460/61/62 (ook met
+  MMBF, PN of SST ervoor). Het is de JFET van SPICE: I = BETA·(Vgs − VTO)², met BETA = Idss / VTO². De getallen
+  zijn het **midden van het bereik in de datasheet**. JFET's spreiden sterk (een J201 knijpt af tussen −0,3 en
+  −1,5 V), en een phaser of een voorversterker is vaak op uitgezochte exemplaren afgeregeld: zet dan de gemeten
+  waarden in de naam, `2N5952 Vp=-2.1 Idss=5m`. Niet gemodelleerd: capaciteiten, ruis en temperatuur.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt
