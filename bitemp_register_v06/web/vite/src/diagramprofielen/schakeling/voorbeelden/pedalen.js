@@ -11,7 +11,7 @@
 import { bouwSchakeling, alsBinnenkant, net, aarde, aardeBij, voeding, voedingBij } from "./bouw.js";
 import { blokSymbool } from "./symbolen.js";
 
-const RUBRIEK = "Gitaarpedalen";
+const RUBRIEK = "Gitaar en effecten";
 
 /** De siliciumdiode waarmee deze pedalen knippen; het gangbare model van de 1N4148. */
 export const D1N4148 = {
