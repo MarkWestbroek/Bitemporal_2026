@@ -8,6 +8,17 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+### Toegevoegd
+
+- **Schakeling 1.50.0: de schakelmatrix MT8816 en de voedingslijn rekenen** (25-12, vraag Mark), nauwkeurig en live.
+  De MT8816 heeft 128 kruispunten met geheugen, met de adrestabel van de echte chip. Eén chip kost live 13 % van de
+  echte tijd, twee 46 %: een kaart met acht stuks rekent nu alleen nauwkeurig vlot (gemeld aan de live kern).
+  Verder de schakelende regelmodule (R-78), de buck-regelaar TPS563201 en familie, de zekering en de ferrietkraal:
+  die werden overgeslagen, waardoor de rail erachter onderbroken was. Een zekering smelt niet.
+- **Schakeling 1.51.0: een relais rekent** (25-12, vraag Mark), nauwkeurig en live: de spoel met zelfinductie, en één
+  of twee wisselcontacten die omgaan als het anker aantrekt (boven 65 % van de nominale stroom) of afvalt (onder
+  25 %). Tot nu toe deed een relais niet mee. Acht relais achter een ULN2803A kosten live 9,5 % van de echte tijd.
+
 ## [studio/v0.72.0] — 2026-12-24
 
 Samen met render 0.6.20; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.

@@ -23,6 +23,9 @@ import { DIGITALE_CATALOGUS } from "./digitaleModellen.js";
 import { POORTEN_CATALOGUS } from "./digitalePoorten.js";
 import { TELLERS_CATALOGUS } from "./digitaleTellers.js";
 import { OMZETTERS_CATALOGUS } from "./digitaleOmzetters.js";
+import { MATRIX_CATALOGUS } from "./schakelmatrix.js";
+import { VOEDING_CATALOGUS } from "./voedingsdelen.js";
+import { RELAIS_CATALOGUS, relaisModel } from "./relais.js";
 
 /** Een pootjesnaam zonder streepjes erboven (`S̅Y̅N̅C̅`, `~{SYNC}`), spaties en schuine strepen. */
 export const kaleNaam = (naam) => String(naam ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[~{}\s/]/g, "").toUpperCase();
@@ -477,6 +480,12 @@ const CATALOGUS = [
   ...TELLERS_CATALOGUS,
   // A/D-converters (1.48.0): digitaleOmzetters.js.
   ...OMZETTERS_CATALOGUS,
+  // Schakelmatrix MT8816 (1.50.0): schakelmatrix.js.
+  ...MATRIX_CATALOGUS,
+  // Schakelende regelaars, zekering en ferrietkraal (1.50.0): voedingsdelen.js.
+  ...VOEDING_CATALOGUS,
+  // Relais (1.51.0): relais.js.
+  ...RELAIS_CATALOGUS,
   // DAC's met een seriële ingang: AD5724/34/54 (vier kanalen), DAC088/108/128S085 (acht kanalen).
   { id: "dac-ad57x4", herken: /AD57[235]4/i, soort: "bronnen", uitgang: /^VOUT_?([A-D])$/, uitleg: "DAC, vier uitgangen als bron" },
   { id: "dac-s085", herken: /DAC(08|10|12)8S085/i, soort: "bronnen", uitgang: /^VOUT_?([A-H])$/, uitleg: "DAC, acht uitgangen als bron" },
@@ -501,6 +510,8 @@ export function chipmodelVoor(onderdeel) {
       return { id: c.id, soort: "subckt", .../** @type {any} */ (c.maak)(m) };
     }
   }
+  // Het soort relais (1.51.0), welke naam het ook heeft; de spoelspanning uit de waarde als die erin staat.
+  if (onderdeel.elementType === "relais") return { id: "relais", soort: "subckt", ...relaisModel(namen[0] || "") };
   return null;
 }
 

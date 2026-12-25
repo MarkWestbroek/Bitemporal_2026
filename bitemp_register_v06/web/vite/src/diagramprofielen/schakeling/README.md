@@ -192,6 +192,33 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   gemodelleerd: de parallelle bus, oversampling, een externe referentie, het ingangsfilter en de VxGND-pootjes (de
   chip meet tegen AGND). De klok gaat tot 8 kHz. De AD7606B, AD7606C, AD7606-4 en AD7606-6 worden niet herkend.
 
+  Sinds 1.50.0 (25-12) de **schakelmatrix MT8816** (`schakelmatrix.js`): 8 × 16 kruispunten met een geheugen van
+  128 bits. Het adres kiest een kruispunt; zolang CS en STROBE hoog zijn volgt het DATA, op de neergaande flank van
+  STROBE blijft de stand staan, en RESET hoog zet alles uit. De X-adressen lopen zoals in de datasheet niet op
+  volgorde (6 en 7 zijn X12 en X13). Een kruispunt is 45 Ω. Niet gemodelleerd: de aan-weerstand die met de voeding
+  meeloopt (tot 120 Ω bij 5 V), de begrenzing tussen VEE en VDD, overspraak en capaciteit. **Rekentijd live:** één
+  chip 13 % van de echte tijd, twee 46 % (het groeit kwadratisch met het aantal kruispunten, ook als ze uit staan);
+  een kaart met acht stuks rekent dus alleen nauwkeurig vlot. Dat ligt bij de live kern (gemeld aan CC-SPICE, 25-12).
+
+  Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
+  rail erachter onderbroken was.
+
+  | Onderdeel | Model op hoofdlijnen |
+  |---|---|
+  | R-78 (R-78E5.0-0.5) | Schakelende regelmodule: vaste uitgang, heeft 2 V verschil nodig; neemt vermogen op (rendement 90 %), niet de uitgangsstroom |
+  | TPS561201 … TPS563208 | Buck-regelaar met spoel en deler op het schema, gemiddeld gerekend: geen schakelrimpel, VFB op 0,768 V, EN zet hem uit |
+  | Zekering (soort *zekering*, of de naam FUSE) | 0,1 Ω; hij smelt niet |
+  | Ferrietkraal (naam FERRIET of Ferrite…) | 0,1 Ω; hij dempt pas boven 1 MHz |
+
+  Sinds 1.51.0 (25-12) rekent **een relais** (`relais.js`): het soort *relais*, of een onderdeel dat RELAY, RELAIS,
+  EE2-, TQ2-, G5V- of G6K- heet. De spoel is een weerstand met zelfinductie (140 mW bij de nominale spanning: 1029 Ω
+  bij 12 V; de spanning komt uit de typenaam, anders 12 V). Het anker trekt aan boven 65 % van de nominale stroom,
+  valt af onder 25 % en loopt 2 ms achter; de richting van de stroom maakt niet uit. In rust ligt COM aan NC,
+  aangetrokken aan NO (0,1 Ω). De pootjes gaan op naam: COIL+ en COIL− (of A1 en A2), COM1, NC1, NO1, COM2, NC2,
+  NO2 (of COM, NC, NO bij één contact). Niet gemodelleerd: dender, de onderbreking tussen de contacten, en een
+  bistabiel relais. Een vrijloopdiode werkt zoals het hoort: achter een ULN2803A klemt de spoel op 12,9 V. Acht
+  relais met hun ULN2803A kosten live 9,5 % van de echte tijd.
+
   Een pin zoekt eerst op zijn naam en daarna op een tweede naam (`anders`, met `mits` als voorwaarde):
   "A" is bij KiCad het gemeenschappelijke pootje van de 4051 en bij de CD4051 een keuzelijn. Een FET,
   een transistor met meer dan vier pootjes of een diode op meer dan twee netten **zonder** model wordt

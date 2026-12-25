@@ -140,7 +140,11 @@ export function knopenVan(elements) {
   return new Map([...perPootje].map(([p, net]) => [p, /** @type {string} */ (vanNet.get(net))]));
 }
 
-/** Soorten zonder simulatiegedrag: die laten we stil weg. */
+/**
+ * Soorten zonder simulatiegedrag: die laten we stil weg. Een zekering met twee pootjes (1.50.0) en een relais
+ * (1.51.0, chipmodellen.js) rekenen wel: een zekering met een ander aantal pootjes blijft stil, een relais waarvan
+ * de spoel niet te vinden is wordt overgeslagen met de reden.
+ */
 const STIL = new Set(["stekker", "zekering", "schakelaar", "relais", "kristal"]);
 
 /** Sperspanning (V) waarbij de basis-emitterovergang van een standaardtransistor doorslaat. */
@@ -336,6 +340,15 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       kaart.push(`${naam}: schakelaar ${dicht ? "dicht" : "open"}`);
       return true;
     };
+    // ── Zekering met twee pootjes (1.50.0): 0,1 ohm. Hij smelt niet; zonder dit was de rail erachter onderbroken ──
+    const zekering = () => {
+      if (u.pootjes.length !== 2) return false;
+      const k = u.pootjes.map((p) => knopen.get(p.id));
+      if (!k.every(Boolean)) return true; // een los einde: er loopt niets
+      regels.push(`R${ref} ${k[0]} ${k[1]} 0.1`);
+      kaart.push(`${naam}: zekering (0,1 ohm; hij smelt niet)`);
+      return true;
+    };
     // ── Diode ──
     const diode = () => {
       // Een brug of dubbele diode is geen losse diode (1.43.0): liever overslaan dan stil iets anders
@@ -508,6 +521,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (soort === "transistor") transistor(isPnp(e, waarde));
     else if (soort === "opamp") opamp();
     else if (soort === "schakelaar" && schakelaar()) { /* twee pootjes: open of dicht */ }
+    else if (soort === "zekering" && zekering()) { /* twee pootjes: een doorverbinding */ }
     else if (!STIL.has(soort)) overgeslagen.push({ naam, reden: `geen simulatiemodel (${waarde || soort}); vul Sim.* of een modeltekst in de definitie` });
 
     // ── Grenswaarden (1.33.0): wat dit onderdeel hooguit verdraagt, in knopen en vectoren ──

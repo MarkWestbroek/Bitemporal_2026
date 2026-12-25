@@ -236,7 +236,51 @@ const ADC7606 = {
 };
 
 /** De ingebouwde chips, op de naam van hun subcircuit. @type {Record<string, Chip>} */
+/**
+ * De logica van de MT8816 (schakelmatrix.js, 1.50.0): 128 doorzichtige grendels. Zolang STROBE en CS hoog zijn volgt
+ * het gekozen kruispunt DATA; RESET hoog zet alles uit. s[0] telt hoeveel er aan staan, zodat een RESET die al
+ * niets meer te doen heeft niets kost. De uitgangen zelf zijn het geheugen: uit[16·y + x].
+ * @type {Chip}
+ */
+const SW8816 = {
+  soort: "MT8816",
+  lees: ["ax0", "ax1", "ax2", "ax3", "ay0", "ay1", "ay2", "data", "strobe", "cs", "reset"],
+  uit: Array.from({ length: 128 }, (_, n) => `l${n % 16}_${n >> 4}`),
+  lengte: 1,
+  js: `{
+  begin(s, inp, uit) { this.stap(s, inp, uit); },
+  stap(s, inp, uit) {
+    if (inp[10]) { if (s[0]) { uit.fill(0); s[0] = 0; } return; }
+    if (!inp[8] || !inp[9]) return;
+    const a = inp[0] + 2 * inp[1] + 4 * inp[2] + 8 * inp[3];
+    const n = 16 * (inp[4] + 2 * inp[5] + 4 * inp[6]) + (a < 6 ? a : a < 8 ? a + 6 : a < 14 ? a - 2 : a);
+    if (uit[n] !== inp[7]) { s[0] += inp[7] ? 1 : -1; uit[n] = inp[7]; }
+  },
+}`,
+};
+
+/**
+ * Het anker van een relais (relais.js, 1.51.0). `sp` is de spoelstroom als deel van de nominale (analoog, met
+ * teken): aan boven 0,65, af onder 0,25, daartussen zoals het stond. De richting maakt niet uit.
+ * @type {Chip}
+ */
+const RELAIS = {
+  soort: "relais",
+  lees: ["sp"],
+  analoog: ["sp"],
+  uit: ["aan"],
+  lengte: 0,
+  js: `{
+  begin(s, inp, uit) { uit[0] = Math.abs(inp[0]) > 0.65 ? 1 : 0; },
+  stap(s, inp, uit) { const a = Math.abs(inp[0]); if (a > 0.65) uit[0] = 1; else if (a < 0.25) uit[0] = 0; },
+}`,
+};
+
 export const CHIPS = {
+  // Het anker van een relais (relais.js).
+  RELAIS,
+  // De 128 grendels van de schakelmatrix MT8816 (schakelmatrix.js).
+  SW8816,
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
   SR595, SR595T: SR595, SR165, SR165T: SR165,
   // Flipflops en tellers (digitaleTellers.js).
