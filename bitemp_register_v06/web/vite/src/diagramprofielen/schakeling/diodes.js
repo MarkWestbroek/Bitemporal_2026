@@ -5,7 +5,7 @@
  * een zener sloeg nooit door. Voor het geluid van een vervormer en voor elke stabilisatie maakt dat uit.
  *
  * Vijf families, elk met het gewone diodemodel van SPICE (IS, N, RS en voor de doorslag BV en IBV). De
- * serieweerstand (RS) zit er sinds 1.59.0 in: in 1.55.0 ontbrak hij, omdat de live kern er bij het draaien aan een
+ * serieweerstand (RS) zit er sinds 1.60.0 in: in 1.55.0 ontbrak hij, omdat de live kern er bij het draaien aan een
  * potmeter door van vorm wisselde; dat is in de kern opgelost (CC-SPICE, 25-12).
  *
  * | Familie | Voorbeelden | Spanning bij 1 mA |

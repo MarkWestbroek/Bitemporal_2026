@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Simulatiemodellen voor een buizeneindtrap en haar voeding: EL34, GZ34, uitgangs- en
- * nettransformator, luidspreker en lichtnet. Voorstel en eerste proeven van SIMSCH (23-12-2026),
+ * nettransformator en lichtnet. Voorstel en eerste proeven van SIMSCH (23-12-2026),
  * daarna in ngspice geijkt op gegevensbladen. Bijstellen kan: een kenner beoordeelt ze nog.
  */
 
@@ -87,8 +87,8 @@ RI P2 0 10Meg
 .ends NT300`,
 };
 
-/** De luidspreker als weerstand: zonder resonantie en zonder oplopende impedantie. */
-export const LUIDSPREKER = { naam: "Luidspreker 8 Ω", beschrijving: "Luidspreker als weerstand van 8 Ω, zonder resonantie.", sim: { device: "R", params: "r=8" } };
+// De luidspreker heeft hier geen definitie meer (1.59.0): het profiel kent hem aan zijn waarde
+// ("Luidspreker 8 Ω") en geeft hem het ingebouwde model uit luidspreker.js, met spreekspoel en resonantie.
 
 /** Het lichtnet: 230 V effectief, 50 Hz. */
 export const LICHTNET = { naam: "Lichtnet 230 V", beschrijving: "Het lichtnet: 230 V effectief (325 V top), 50 Hz.", sim: { device: "V", type: "SIN", params: "dc=0 ampl=325 f=50" } };
