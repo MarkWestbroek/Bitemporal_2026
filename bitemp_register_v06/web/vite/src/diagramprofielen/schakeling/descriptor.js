@@ -645,6 +645,8 @@ export const schakelingDiagramType = {
   // 1.2.0 (09-12): tekenen. Een onderdeel komt met symbool en pootjes; een draad van pootje naar
   // pootje wordt een net met twee aansluitingen; loslaten op een draad sluit aan op dat net.
   // 1.1.0 (09-12): de relatie heet Aansluiting (was Draad); het id `draad` blijft.
+  // 1.64.0 (25-12, vraag Mark): een jumper rekent (jumper.js) en is te bedienen als schakelaar: een soldeerjumper of
+  // een pinheader met referentie JP; met drie pootjes zijn het twee bruggen.
   // 1.63.0 (25-12, vraag Mark): een jack met schakelcontact rekent (jack.js): zonder plug dicht, met plug open; een
   // dubbele jack heeft twee plugs. En een waarde met iets erachter (10uF/25V) wordt gelezen.
   // 1.62.0 (25-12, vraag Mark): de diodefamilies van 1.55.0 hebben hun serieweerstand (diodes.js); de live kern
@@ -770,7 +772,7 @@ export const schakelingDiagramType = {
   // modeltekst in de definitie (simModel), of een ingebouwd model; anders overgeslagen met reden.
   // 1.24.0 (12-12): de binnenkant van een definitie uit een gebruikt project gaat mee als
   // verwijzing met het project ({projectId, profielId, diagramId}); dubbelklik opent haar.
-  versie: "1.63.0",
+  versie: "1.64.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

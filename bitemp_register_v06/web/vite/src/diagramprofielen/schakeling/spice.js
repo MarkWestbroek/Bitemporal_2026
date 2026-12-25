@@ -25,11 +25,13 @@ import { diodeModel } from "./diodes.js";
 import { netVanPootje } from "./controle.js";
 import { chipmodelVoor, pootjesBijPinnen, kaleNaam } from "./chipmodellen.js";
 import { jackBussen } from "./jack.js";
+import { jumperBruggen } from "./jumper.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
 
 /**
  * Wat de gebruiker in de simulatie kan bedienen. Een jack (1.63.0) heeft `plug`, `pen` (de naam van de tip) en
  * `knoop` (waar de tip aan hangt); bij een dubbele jack is `id` `<element-id>#TOP` en staat het element in `element`.
+ * Een jumper met drie pootjes (1.64.0) is twee schakelaars: `<element-id>#12` en `#23`, ook met `element`.
  * @typedef {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean, plug?: boolean, pen?: string,
  *   knoop?: string|null, element?: string}} Bedienbaar
  */
@@ -201,7 +203,7 @@ export function ledModel(tekst) {
  *   een stuurbare bron, op sleutel `U31.VOUTA`: een getal (volt) of een SPICE-bronvorm
  *   (`PWL(0 0 1m 2.5)`). Zonder waarde geldt `Sim.Params` van het onderdeel (`VOUTA=2.5`), anders 0 V.
  *   `stand`: hoe een bedienbaar onderdeel staat, op element-id: `pos` (0..1) van de loper van een
- *   potmeter, `dicht` van een schakelaar, `plug` van een jack met schakelcontact. Zonder stand: de loper in
+ *   potmeter, `dicht` van een schakelaar of jumper, `plug` van een jack met schakelcontact. Zonder stand: de loper in
  *   het midden, de schakelaar open, geen plug in de jack.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
@@ -369,6 +371,21 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
         kaart.push(`${eigenNaam}: jack ${plug ? "met plug, schakelcontact open" : "zonder plug, schakelcontact dicht"}`);
       }
       return bussen.length > 0;
+    };
+    // ── Jumper (1.64.0): een schakelaar per brug; met drie pootjes zijn dat er twee, met het element in `element` ──
+    const jumper = () => {
+      const bruggen = jumperBruggen(e, u.pootjes, definitieVan(e, elements));
+      for (const { brug, label, van, naar, dicht: vanFabriek } of bruggen) {
+        const k = [knopen.get(van.id), knopen.get(naar.id)];
+        if (!k[0] || !k[1] || k[0] === k[1]) continue; // een los einde, of al verbonden: niets te bedienen
+        const id = brug ? `${e.id}#${brug}` : e.id;
+        const eigenNaam = brug ? `${naam} ${label}` : naam;
+        const dicht = Boolean(stand[id]?.dicht ?? (brug ? undefined : e.data?.dicht) ?? vanFabriek);
+        bedienbaar.push({ id, naam: eigenNaam, soort: "schakelaar", dicht, ...(brug ? { element: e.id } : {}) });
+        regels.push(`R${ref}${brug ? `_${brug}` : ""} ${k[0]} ${k[1]} ${dicht ? "0.01" : "1G"}`);
+        kaart.push(`${eigenNaam}: jumper ${dicht ? "dicht" : "open"}`);
+      }
+      return bruggen.length > 0;
     };
     // ── Zekering met twee pootjes (1.50.0): 0,1 ohm. Hij smelt niet; zonder dit was de rail erachter onderbroken ──
     const zekering = () => {
@@ -547,6 +564,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (model) subckt();
     else if (chip()) { /* ingebouwd gedragsmodel */ }
     else if (jack()) { /* schakelcontacten: dicht zonder plug */ }
+    else if (jumper()) { /* open of dicht, per brug */ }
     else if (soort === "weerstand") tweePool("R", "r");
     else if (soort === "condensator") tweePool("C", "c");
     else if (soort === "spoel") tweePool("L", "l");
