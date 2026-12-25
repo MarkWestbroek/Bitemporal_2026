@@ -146,24 +146,31 @@ De getallen in ons model (µ 11, x 1,35, kG1 650, kG2 4200, kP 60, kVB 24) zijn 
 tabel van Koren. Hij haalde ze uit krommen van Audiomatica, niet uit een datasheet van een
 fabrikant. Het model kent dus één EL34, zonder merk.
 
-Het werkpunt uit de datasheets, en wat het model daar geeft:
+De werkpunten uit de datasheets, en wat het model daar geeft:
 
 | | U<sub>a</sub> | U<sub>g2</sub> | U<sub>g1</sub> | I<sub>a</sub> | I<sub>g2</sub> | S | R<sub>i</sub> |
 |---|---|---|---|---|---|---|---|
-| Mullard (Philips) | 250 V | 250 V | −13,5 V | 100 mA | 14,9 mA | 11 mA/V | 15 kΩ |
-| Model op dat punt | 250 V | 250 V | −13,5 V | 97 mA | 6,7 mA | 12,2 mA/V | 40 kΩ |
-| JJ EL34 | 250 V | 265 V | −13,5 V | 100 mA | 14,9 mA | 11 mA/V | 15 kΩ |
-| Model op dat punt | 250 V | 265 V | −13,5 V | 115 mA | 8,2 mA | 13,0 mA/V | 34 kΩ |
+| Philips 1958, JJ EL34 II | 250 V | 265 V | −13,5 V | 100 mA | 14,9 mA | 11 mA/V | 15 kΩ |
+| Model op dat punt | | | | 115 mA | 8,2 mA | 13,0 mA/V | 34 kΩ |
+| Philips 1958, met 2 kΩ voor g2 | 250 V | 245 V | −14,5 V | 70 mA | 10 mA | 9,0 mA/V | 18 kΩ |
+| Model op dat punt | | | | 80 mA | 5,2 mA | 11,2 mA/V | 49 kΩ |
+| Mullard 1964 | 250 V | 250 V | −12,2 V | 100 mA | 15 mA | 11 mA/V | 15 kΩ |
+| Model op dat punt | | | | 113 mA | 8,1 mA | 13,1 mA/V | 34 kΩ |
 
-- **Anodestroom en steilheid** kloppen op het punt van Mullard binnen 3 % en 11 %.
-- **De schermroosterstroom is in het model ruim de helft te laag** (6,7 tegen 14,9 mA).
-- **De inwendige weerstand is in het model veel te hoog** (40 tegen 15 kΩ): boven de knie loopt
-  de anodestroom in het model bijna vlak, in het echt loopt hij nog op. Dat is een beperking van
-  de vorm van Koren, niet van de getallen.
-- **JJ noemt dezelfde stromen bij 265 V op het schermrooster** in plaats van 250 V. Een JJ trekt
-  dus bij gelijke spanningen minder stroom dan het model; met de getallen van Koren is hij niet te
-  onderscheiden van een Mullard. De datasheet van Philips zelf heb ik niet gevonden; Mullard was
-  van Philips en geeft dezelfde buis.
+Bij Philips is 265 V de voedingsspanning; zonder weerstand staat die op het schermrooster. De
+245 V in de tweede rij is uitgerekend: 265 V min 10 mA door 2 kΩ.
+
+- **Het model trekt ongeveer 14 % te veel anodestroom** op alle drie de punten, en is ongeveer
+  20 % te steil.
+- **De schermroosterstroom is in het model ruim de helft te laag** (8 tegen 15 mA).
+- **De inwendige weerstand is in het model twee tot drie keer te hoog**: boven de knie loopt de
+  anodestroom in het model bijna vlak, in het echt loopt hij nog op. Dat is een beperking van de
+  vorm van Koren, niet van de getallen.
+- **JJ noemt in de datasheet van de EL34 II dezelfde getallen als Philips.** Een oudere datasheet
+  van JJ geeft voor 100 mA een roosterspanning "van −10 tot −13,5 V" (EL34) en "van −13,5 tot
+  −16,5 V" (E34L). Dat is de spreiding tussen exemplaren; uit de datasheets volgt geen eigen stel
+  getallen voor een JJ.
+- **Het handboek van Philips uit 1969** noemt een steilheid van 12,5 mA/V in plaats van 11.
 
 Vragen: welke getallen passen bij een JJ, en hoe belangrijk zijn schermroosterstroom en inwendige
 weerstand voor hoe een eindtrap klinkt en doorzakt?
@@ -211,8 +218,8 @@ waar hij was) zit hier niet in.
 Vragen: bij welk vermogen en welke laagste frequentie verzadigt een gangbare uitgangstransformator
 (bijvoorbeeld 5 kΩ : 8 Ω, 25 W), en is de knie belangrijker voor de klank dan de hysterese?
 
-**Bronnen.** Mullard EL34 (datasheet, zoals herdrukt door JJ en anderen); JJ Electronic EL34
-(datasheet); Philips GZ34 (datasheet 1958, verzameling Frank Philipse); tabel van Koren met de
+**Bronnen.** Philips EL34 (datasheets 1958 en 1969) en GZ34 (1958), uit de verzameling van Frank
+Philipse; Mullard EL34 (1964); JJ Electronic EL34 II en EL34/E34L; tabel van Koren met de
 EL34 (errata bij het artikel hieronder). N. Koren, *Improved vacuum tube models for SPICE simulations* (Glass Audio, 1996).
 De techniek van de live kern staat in
 `web/vite/src/diagramprofielen/schakeling/simulatie/toestandsmodel/README.md`.
