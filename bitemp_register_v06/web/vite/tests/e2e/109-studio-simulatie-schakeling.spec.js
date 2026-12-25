@@ -1627,3 +1627,83 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   expect(na.referentie).toBeNull();
   expect(na.punten).toBeGreaterThan(1000);
 });
+
+test("gitaar: de bedrading begint met de knoppen open, de piek van spoel en kabel is te meten, toon en schakelaar veranderen hem, en de snaar is te horen", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ VOORBEELDEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === "gitaar");
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { VOORBEELDEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  // Vóór de eerste run: de knoppen open en beide elementen aan, zoals je een gitaar meestal bespeelt.
+  await expect.poll(() => staat((s) => s.bedienbaar.length), { timeout: 15_000 }).toBe(4);
+  const begin = await staat((s) => Object.fromEntries(s.bedienbaar.map((b) => [b.id.split(":").pop(), b.soort === "potmeter" ? b.pos : b.dicht])));
+  expect(begin).toEqual({ S1: true, S2: true, P2: 1, P1: 1 });
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-geluid-aan").check();
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz (toestandsmodel), met geluid", { timeout: 60_000 });
+  // Een meter op de snaar en een op de uitgang; een sinus van 100 mV op SNAAR.
+  await schema.locator('[data-prik="vb:gitaar:SNAAR.1:d"]').click({ force: true });
+  await schema.locator('[data-prik="vb:gitaar:UIT.1:d"]').click({ force: true });
+  await expect(schema.locator("[data-meter]")).toHaveCount(2);
+  const invoer = page.getByTestId("simulatie-invoer-knoop");
+  const snaar = await invoer.locator("option").evaluateAll((os) => os.find((o) => o.textContent.includes("SNAAR"))?.value);
+  expect(snaar, "SNAAR staat in de lijst van de invoer").toBeTruthy();
+  await invoer.selectOption(snaar);
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+  await page.getByTestId("simulatie-invoer-top").fill("-1");
+  // Hoeveel keer de uitgang groter is dan de snaar, over de laatste halve seconde.
+  const keer = () => staat((s) => {
+    const top = (m) => Math.max(0, ...(s.uitkomst.vectoren[`v(${m.knoop.toLowerCase()})`] || []).slice(-100).map(Math.abs));
+    const inM = s.meters.find((m) => m.knoop === s.invoer.knoop), uitM = s.meters.find((m) => m.knoop !== s.invoer.knoop);
+    return top(uitM) / (top(inM) || 1);
+  });
+  const stabiel = async () => { await page.waitForTimeout(1500); return keer(); };
+  // 500 Hz: ruim onder de piek, de uitgang volgt de snaar.
+  await page.getByTestId("simulatie-invoer-f").fill("2.7");
+  const laag = await stabiel();
+  expect(laag).toBeGreaterThan(0.8);
+  expect(laag).toBeLessThan(1.25);
+  // 5 kHz: bij de piek van spoel en kabel (beide elementen: 5,3 kHz, 2,2 keer).
+  await page.getByTestId("simulatie-invoer-f").fill("3.7");
+  const piek = await stabiel();
+  expect(piek).toBeGreaterThan(1.6);
+  expect(piek).toBeLessThan(2.6);
+  // Eén element (brug uit): de piek ligt lager (3,8 kHz), dus op 5 kHz blijft er minder over.
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:S2", { dicht: false }), SCHERM);
+  const een = await stabiel();
+  expect(een).toBeLessThan(piek * 0.8);
+  expect(een).toBeGreaterThan(0.3);
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:S2", { dicht: true }), SCHERM);
+  // Toon dicht: de condensator ligt aan de spoel en het hoog is weg.
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:P2", { pos: 0 }), SCHERM);
+  const dof = await stabiel();
+  expect(dof).toBeLessThan(0.3);
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:P2", { pos: 1 }), SCHERM);
+  // Volume dicht: stil.
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:P1", { pos: 0 }), SCHERM);
+  expect(await stabiel()).toBeLessThan(0.02);
+  await page.evaluate((SCHERM) => window.__e2eModules[SCHERM].bedien("vb:gitaar:P1", { pos: 1 }), SCHERM);
+  // De snaar op SNAAR (een lage A: op 5 kHz sterft een snaar binnen een paar milliseconden uit),
+  // luisteren op de uitgang met compressie: er komt geluid.
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("snaar");
+  await page.getByTestId("simulatie-invoer-f").fill("2.04");
+  const uit = await staat((s) => s.meters.find((m) => m.knoop !== s.invoer.knoop).knoop);
+  await page.getByTestId("simulatie-luister-knoop").selectOption(uit);
+  await page.getByTestId("simulatie-compressie").check();
+  const niveau = async () => Number(await page.getByTestId("simulatie-niveau").getAttribute("data-niveau"));
+  await expect.poll(niveau, { timeout: 20_000 }).toBeGreaterThan(0.02);
+  expect(await staat((s) => s.fout || "")).toBe("");
+});
