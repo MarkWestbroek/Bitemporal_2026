@@ -111,6 +111,7 @@ export function simulatieNetlijst(elements, { titel = "Schakeling", onderdelen, 
     bedienbaar: uit.bedienbaar,
     knoopVan: uit.knoopVan,
     overgeslagen: uit.overgeslagen,
+    aangepast: uit.aangepast,
     kaart: uit.kaart,
   };
 }

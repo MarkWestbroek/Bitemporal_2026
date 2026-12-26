@@ -2137,3 +2137,54 @@ test("openen: de toon staat op IN en het luisteren op UIT; wat je weghaalt blijf
   await expect.poll(() => staat((s) => s.meters.map((m) => m.plek).join(",")), { timeout: 15_000 }).toBe("vb:cr78-basdrum:UIT.1");
   expect(await staat((s) => s.invoer)).toBeNull();
 });
+
+test("laadpuls van een 74HC165: het paneel meldt dat C3 anders rekent dan op het schema (1.70.0)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const BOUW = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/bouw.js";
+  const SYMBOLEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/symbolen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [BOUW, SYMBOLEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ BOUW, SYMBOLEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const { bouwSchakeling, net, aarde, voeding } = m[BOUW];
+      const ic = m[SYMBOLEN].icSymbool("ic", {
+        links: [["PL", "1"], ["CP", "2"], ["CE", "15"], ["DS", "10"], ["D0", "11"], ["D1", "12"], ["D2", "13"], ["D3", "14"], ["D4", "3"], ["D5", "4"], ["D6", "5"], ["D7", "6"]],
+        rechts: [["Q7", "9"], ["Q7N", "7"], ["VCC", "16"], ["GND", "8"]],
+      });
+      const v = bouwSchakeling({
+        id: "laadproef", naam: "Laadpuls (test)", rubriek: "TEST", beschrijving: "",
+        onderdelen: [
+          ["CS", "aansluiting", "in", 3, 9],
+          ["C3", "condensator", "220p", 12, 9],
+          ["R9", "weerstand", "10k", 20, 4, { rot: 90 }],
+          ["U1", ic, "74HC165", 34, 20],
+          ["R2", "weerstand", "10k", 50, 20, { rot: 90 }],
+        ],
+        netten: [
+          net("CS", [8, 9], "CS.1", "C3.1"),
+          net("PL", [20, 9], "C3.2", "R9.2", "U1.1"),
+          net("Q", [50, 14], "U1.9", "R2.1"),
+          voeding("+3V3", "R9.1", "U1.16", "U1.6"),
+          aarde("U1.8", "U1.15", "U1.10", "U1.2", "U1.11", "U1.12", "U1.13", "U1.14", "U1.3", "U1.4", "U1.5", "R2.2"),
+        ],
+      });
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { BOUW, SYMBOLEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  const blok = page.getByTestId("simulatie-schakeling-aangepast");
+  await expect(blok).toContainText("Rekent anders dan op het schema");
+  await expect(blok).toContainText("C3: rekent met 6n in plaats van 220p: de laadpuls van U1 (2.2 us)");
+  // Het schema zelf blijft 220p.
+  const waarde = await page.evaluate((pad) => window.__e2eModules[pad].getProfieltype("schakeling05").useStore.getState().elements["vb:laadproef:C3"].data.waarde, REGISTER);
+  expect(waarde).toBe("220p");
+});

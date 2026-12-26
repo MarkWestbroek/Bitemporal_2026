@@ -779,7 +779,8 @@ export const schakelingDiagramType = {
   // 1.67.0 (26-12): de decoders 74x138, 74x238 en 74x154 rekenen live als chip (CHIPS).
   // 1.68.0 (26-12): een 74x595 met OE vast aan VSS rekent live helemaal als chip (SR595AAN); de vertaler kiest.
   // 1.69.0 (26-12): de 74x165 rekent live helemaal als chip (SR165).
-  versie: "1.69.0",
+  // 1.70.0 (26-12): een te korte laadpuls op een 74x165 (C van CS naar PL) rekent langer, met een melding (laadpuls.js).
+  versie: "1.70.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

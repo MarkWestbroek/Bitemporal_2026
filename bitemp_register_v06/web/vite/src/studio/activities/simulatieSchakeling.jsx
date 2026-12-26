@@ -224,6 +224,8 @@ export const useSchakelingRun = create(() => ({
   voedingen: [],
   /** @type {{naam: string, reden: string}[]} */
   overgeslagen: [],
+  /** Onderdelen die met een andere waarde rekenen dan op het schema (laadpuls.js). */
+  aangepast: [],
   /** Live: de digitale chips die uit hun toestandsdiagram rekenen (subcircuit → naam), en wat niet lukte. */
   /** `bronnen` (het gelezen diagram) en `vertaald` (wat de motor rekent) zijn voor Bewaar run. */
   /** @type {{uitDiagram: Record<string, string>, meldingen: {subckt: string, onderdeel: string, reden: string}[], bronnen?: Record<string, any>, vertaald?: Record<string, any>}} */
@@ -543,7 +545,7 @@ export async function simuleer() {
   // Een nieuwe run na het bedienen houdt het beeld vast: de vorige uitkomst blijft staan tot de
   // nieuwe er is, en het afspelen gaat door waar het was.
   const opnieuw = vorigeStatus === "klaar" || (vorigeStatus === "rekent" && !!useSchakelingRun.getState().uitkomst);
-  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, chips: { uitDiagram: {}, meldingen: [] }, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
+  zet({ status: "rekent", fout: "", referentie: null, narekenen: null, vanaf: null, wissel: null, stuk: null, gerekendTot: 0, stimuli: [], zichtbaar: n.zichtbaar, voedingen: n.voedingen, overgeslagen: n.overgeslagen, aangepast: n.aangepast || [], chips: { uitDiagram: {}, meldingen: [] }, bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod }, onderdelen: n.kaart.length, opname: { netlijst: n.tekst, gestart: new Date().toISOString(), titel, subject: schemaSubject(staat.elements, onderdelen), beginstand: n.bedienbaar }, ...(opnieuw ? {} : { speelt: false, t: 0, uitkomst: null, sterkte: {} }) });
   const volgnr = ++laatsteRun;
   const begin = performance.now();
   sluitLive();
@@ -1632,7 +1634,7 @@ export function Sidebar() {
   const { elements, diagrams, actief } = useSchakeling();
   const doorBron = useDoorBron(elements);
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
-  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, chips: s.chips, bedienbaar: s.bedienbaar })));
+  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, aangepast: s.aangepast, chips: s.chips, bedienbaar: s.bedienbaar })));
   const keuzes = useMemo(() => schemaKeuzes(elements, diagrams), [diagrams, elements]);
   // Het eerste schema: het diagram dat in de editor open staat, anders het eerste van de lijst
   // (M2-ELECTRONICA 25-12: bij de Tube Screamer koos het scherm de binnenkant van een blok, die los
@@ -1765,6 +1767,16 @@ export function Sidebar() {
             <p key={i} style={{ ...zacht, margin: 0, color: "#f59e0b" }}>
               {m.onderdeel}: {m.reden}
               {run.chips.uitDiagram[m.subckt] ? "" : ". Rekent uit het gedragsmodel."}
+            </p>
+          ))}
+        </div>
+      )}
+      {run.aangepast.length > 0 && (
+        <div data-testid="simulatie-schakeling-aangepast">
+          <p style={kop}>Rekent anders dan op het schema</p>
+          {run.aangepast.map((o, i) => (
+            <p key={i} style={{ ...zacht, margin: 0 }}>
+              {o.naam}: {o.uitleg}
             </p>
           ))}
         </div>
