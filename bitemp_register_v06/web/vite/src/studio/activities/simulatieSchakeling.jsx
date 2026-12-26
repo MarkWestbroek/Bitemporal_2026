@@ -47,6 +47,7 @@ import { simulatieNetlijst, metBronStap, leesUitkomst, opVasteStap, sterkteVan, 
 import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js";
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { gevoedeKnopen, jacksDoorBron, standMetBron, plugErin, penVan } from "./simulatieJack.js";
+import { inEnUit } from "./simulatieInUit.js";
 import { weergaveVoor, standaardMeter, meterSchaal, effectieveWaarde, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
 import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
@@ -1623,7 +1624,13 @@ export function Sidebar() {
   // (M2-ELECTRONICA 25-12: bij de Tube Screamer koos het scherm de binnenkant van een blok, die los
   // van zijn blokschema niet klopt).
   useEffect(() => {
-    if ((!run.diagramId || !diagrams?.[run.diagramId]) && keuzes.length) zet({ diagramId: actief && diagrams?.[actief] ? actief : keuzes[0].id });
+    // Bestaat het gekozen schema niet meer (een ander project of model geladen), dan gaan ook zijn
+    // meters, toon en standen weg: ze wijzen naar plekken die er niet meer zijn.
+    if ((!run.diagramId || !diagrams?.[run.diagramId]) && keuzes.length) {
+      const id = actief && diagrams?.[actief] ? actief : keuzes[0].id;
+      if (run.diagramId) kiesSchema(id);
+      else zet({ diagramId: id });
+    }
   }, [keuzes, run.diagramId, diagrams, actief]);
   // Wat er te bedienen valt staat er al vóór de eerste run (de netlijst maken kost niets).
   useEffect(() => {
@@ -1632,13 +1639,33 @@ export function Sidebar() {
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
     const n = netlijstVan(elements, { onderdelen, stand: st.stand });
     zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod } });
+    // Een schema dat je opent staat meteen klaar: de toon op IN, een meter en het luisteren op UIT
+    // (simulatieInUit.js). Eén keer per schema, en alleen als er nog niets gekozen is: wie de toon of
+    // een meter weghaalt, krijgt hem niet terug. Stuurt het toetsenbord een poort (GATE, CV), dan
+    // komt er geen toon.
+    if (inUitGezet === run.diagramId) return;
+    inUitGezet = run.diagramId;
+    const nu = useSchakelingRun.getState();
+    if (nu.meters.length || nu.invoer) return;
+    const gevonden = inEnUit(elements, n.knoopVan, {
+      eerst: new Set((diagrams[run.diagramId].nodes || []).map((/** @type {any} */ k) => k.elementId)),
+      nietIn: new Set((n.voedingen || []).map((/** @type {any} */ v) => String(v.knoop).toLowerCase())),
+    });
+    if (gevonden.uit) {
+      prik(gevonden.uit.plek);
+      zet({ luister: gevonden.uit.knoop });
+    }
+    if (gevonden.in && gevonden.in.knoop !== gevonden.uit?.knoop && !n.poorten.gate && !n.poorten.cv) {
+      prik(gevonden.in.plek);
+      zetInvoer({ knoop: gevonden.in.knoop });
+    }
   }, [run.diagramId, run.status, elements, diagrams]);
   return (
     <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 12 }} data-testid="simulatie-schakeling-zijbalk">
       <div>
         <p style={kop}>Schema</p>
         {keuzes.length ? (
-          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => zet({ diagramId: e.target.value, status: "leeg", uitkomst: null, chips: { uitDiagram: {}, meldingen: [] }, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", patch: null, speelt: false, t: 0 })}>
+          <select data-testid="simulatie-schakeling-diagram" style={{ ...veld, width: "100%" }} value={run.diagramId || ""} onChange={(e) => kiesSchema(e.target.value)}>
             {keuzes.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.naam}
@@ -2578,6 +2605,19 @@ function EncoderKnop({ b, naam, x, y, schaal }) {
     </g>
   );
 }
+
+/**
+ * Een ander schema kiezen: alles wat bij het vorige hoorde (de run, de meters, de toon, de standen)
+ * gaat weg.
+ * @param {string} diagramId
+ */
+function kiesSchema(diagramId) {
+  zet({ diagramId, status: "leeg", uitkomst: null, chips: { uitDiagram: {}, meldingen: [] }, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", patch: null, speelt: false, t: 0 });
+}
+
+/** Het schema waarvoor de toon op IN en het luisteren op UIT al zijn gezet (één keer per schema). */
+/** @type {string|null} */
+let inUitGezet = null;
 
 /** Een stand in woorden: "dicht", "open", "plug erin" of "op 70%". */
 const stimulusTekst = (stand) => (stand.stap != null ? `op stap ${stand.stap}` : stand.plug != null ? (stand.plug ? "plug erin" : "plug eruit") : stand.dicht != null ? (stand.dicht ? "dicht" : "open") : stand.pos != null ? `op ${Math.round(stand.pos * 100)}%` : "");
