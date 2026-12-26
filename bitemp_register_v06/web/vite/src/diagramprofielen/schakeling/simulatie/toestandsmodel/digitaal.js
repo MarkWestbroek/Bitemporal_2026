@@ -40,7 +40,12 @@
  *   in `uit` volt ten opzichte van VSS in plaats van 0 of 1. Geldt, zoals elke uitgang, vanaf het volgende monster
  * @property {number} [uitWeerstand]  de weerstand achter een analoge uitgang, in ohm (standaard 500)
  * @property {number} lengte  hoeveel getallen de toestand telt
- * @property {string} js  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
+ * @property {string} [js]  de tekst van het object: `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }`
+ * @property {string} [extern]  in plaats van `js`, voor een softwareonderdeel (26-12): de naam waaronder de gastheer
+ *   de code levert. De kern vraagt per chip `extern[naam](chipnaam)` en krijgt een object met `begin` en `stap`
+ *   (bijvoorbeeld om een WASM-module heen, zie software.js). De toestand van zulke code zit niet in `s`
+ * @property {number} [tik]  hoe vaak per seconde de chip rekent (de tikfrequentie van software); zonder: elk monster.
+ *   Tussen twee tikken leest hij niet en houdt hij zijn uitgangen vast
  */
 
 /**
@@ -534,7 +539,13 @@ export function keurChip(subckt, chip) {
   for (const p of chip.analoogUit || []) if (!chip.uit.includes(p)) fout(`analoge uitgang ${p}, maar die pin stuurt de chip niet`);
   if (chip.uitWeerstand !== undefined && !(chip.uitWeerstand > 0)) fout("uitWeerstand is geen getal groter dan nul");
   if (!Number.isInteger(chip.lengte) || chip.lengte < 0) fout("lengte (van de toestand) is geen geheel getal");
-  for (const f of ["begin", "stap"]) if (!new RegExp(`\\b${f}\\s*\\(s, inp, uit\\)`).test(chip.js)) fout(`${f}(s, inp, uit) ontbreekt in js`);
+  if (chip.tik !== undefined && !(chip.tik > 0)) fout("tik is geen getal groter dan nul");
+  if (chip.extern !== undefined) {
+    if (typeof chip.extern !== "string" || !chip.extern) fout("extern is geen naam");
+    if (chip.js !== undefined) fout("extern en js samen");
+    return chip;
+  }
+  for (const f of ["begin", "stap"]) if (!new RegExp(`\\b${f}\\s*\\(s, inp, uit\\)`).test(chip.js || "")) fout(`${f}(s, inp, uit) ontbreekt in js`);
   return chip;
 }
 
@@ -549,16 +560,25 @@ export function schrijfChips(DIG) {
   // Twee chips van dezelfde soort delen hun functies.
   /** @type {Map<string, number>} */
   const functies = new Map();
-  const nrVan = DIG.map(({ chip }) => {
-    if (!functies.has(chip.js)) functies.set(chip.js, functies.size);
-    return functies.get(chip.js);
+  // Een softwareonderdeel (extern) heeft per chip zijn eigen object: zijn toestand zit in dat object.
+  const nrVan = DIG.map(({ chip }, c) => {
+    const sleutel = chip.extern !== undefined ? `extern ${c}` : chip.js;
+    if (!functies.has(sleutel)) functies.set(sleutel, functies.size);
+    return functies.get(sleutel);
   });
-  const uniek = [...functies.values()].map((f) => DIG[nrVan.indexOf(f)].chip);
+  const uniek = [...functies.values()].map((f) => DIG[nrVan.indexOf(f)]);
+  const heeftExtern = DIG.some((d) => d.chip.extern !== undefined);
+  const tik = (/** @type {number} */ c) => DIG[c].chip.tik;
   return [
     `// Digitale chips (digitaal.js): per chip de toestand digS, de logische ingangen digI en de uitgangen digU.`,
-    ...uniek.map((chip, f) => `const chip${f} = ${chip.js};`),
-    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new ${d.chip.analoog?.length ? "Float64Array" : "Uint8Array"}(${d.chip.lees.length}), digU${c} = new ${d.chip.analoogUit?.length ? "Float64Array" : "Uint8Array"}(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`),
-    `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))}, digRijen = [${DIG.map((_, c) => `[digS${c}, digI${c}, digU${c}]`).join(", ")}];`,
+    ...(heeftExtern ? [
+      `/** De code van een softwareonderdeel: van wie de kern maakt (extern), of uit globalThis.omniumSoftware (een worklet). */`,
+      `function software(soort, naam) { const e = typeof extern !== "undefined" && extern ? extern : globalThis.omniumSoftware; const f = e && e[soort]; if (typeof f !== "function") throw new Error("softwareonderdeel " + naam + ": geen code voor " + soort); return f(naam); }`,
+    ] : []),
+    ...uniek.map((d, f) => (d.chip.extern !== undefined ? `const chip${f} = software(${JSON.stringify(d.chip.extern)}, ${JSON.stringify(d.naam)});` : `const chip${f} = ${d.chip.js};`)),
+    ...DIG.map((d, c) => `const digS${c} = new Float64Array(${d.chip.lengte}), digI${c} = new ${d.chip.analoog?.length ? "Float64Array" : "Uint8Array"}(${d.chip.lees.length}), digU${c} = new ${d.chip.analoogUit?.length ? "Float64Array" : "Uint8Array"}(${d.chip.uit.length}); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});${tik(c) ? ` const digT${c} = new Float64Array(1);` : ""}`),
+    // digT: het deel van een tik dat verstreken is (alleen bij een chip met een tikfrequentie); het gaat mee in de toestand.
+    `const digNamen = ${JSON.stringify(DIG.map((d) => d.naam))}, digRijen = [${DIG.map((_, c) => `[digS${c}, digI${c}, digU${c}${tik(c) ? `, digT${c}` : ""}]`).join(", ")}];`,
     `// Het eerste monster van een chip: hij neemt zijn ingangen over zonder dat iets een flank is.`,
     `const digStart = new Uint8Array(${DIG.length}).fill(1);`,
     `/** Na een monster: de chips lezen hun pootjes en rekenen hun logica. */`,
@@ -571,8 +591,9 @@ export function schrijfChips(DIG) {
         `  { const vs = ${yv(d.lees.vss)}, vd = ${yv(d.lees.vdd)} - vs;`,
         `    if (digStart[${c}]) {`,
         `      digStart[${c}] = 0; ${lees.map((p, k) => (analoog.includes(p) ? spanning(p, k) : `digI${c}[${k}] = ${boven(p, 0.5)} ? 1 : 0;`)).join(" ")}`,
-        `      digS${c}.fill(0); digU${c}.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`,
-        `    } else {`,
+        `      digS${c}.fill(0); digU${c}.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});${tik(c) ? ` digT${c}[0] = 0;` : ""}`,
+        // Software rekent op haar eigen tik: tussen twee tikken leest ze niet (FS is de rekenfrequentie van de kern).
+        tik(c) ? `    } else if ((digT${c}[0] += ${tik(c)} / FS) >= 1) { digT${c}[0] -= 1;` : `    } else {`,
         // Schmitt-trigger: hoog boven 0,6·VDD, laag onder 0,4·VDD, daartussen zoals hij stond.
         ...lees.map((p, k) => (analoog.includes(p) ? `      ${spanning(p, k)}` : schmitt.includes(p)
           ? `      if (digI${c}[${k}]) { if (${yv(d.lees[p])} - vs < 0.4 * vd) digI${c}[${k}] = 0; } else if (${boven(p, 0.6)}) digI${c}[${k}] = 1;`
@@ -588,6 +609,6 @@ export function schrijfChips(DIG) {
     `function digOpnieuw() { digStart.fill(1); ${DIG.map((_, c) => `for (const r of digRijen[${c}]) r.fill(0); chip${nrVan[c]}.begin(digS${c}, digI${c}, digU${c});`).join(" ")} }`,
     `/** De stand van de chips op naam (toestand, ingangen, uitgangen achter elkaar): over een wissel of een nieuwe kern heen telt een chip door. */`,
     `function digToestand() { const t = {}; digNamen.forEach((naam, c) => { t[naam] = digRijen[c].flatMap((r) => Array.from(r)); }); return t; }`,
-    `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam], r = digRijen[c]; if (!s || s.length !== r[0].length + r[1].length + r[2].length) return; let p = 0; for (const x of r) { for (let k = 0; k < x.length; ++k) x[k] = s[p++]; } digStart[c] = 0; }); }`,
+    `function digZet(t) { if (!t) return; digNamen.forEach((naam, c) => { const s = t[naam], r = digRijen[c]; if (!s || s.length !== r.reduce((n, x) => n + x.length, 0)) return; let p = 0; for (const x of r) { for (let k = 0; k < x.length; ++k) x[k] = s[p++]; } digStart[c] = 0; }); }`,
   ];
 }

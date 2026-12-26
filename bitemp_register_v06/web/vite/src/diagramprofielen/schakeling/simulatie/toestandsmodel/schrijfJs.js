@@ -996,10 +996,11 @@ export function schrijfKern(model, opties = {}) {
  * @param {Parameters<typeof schrijfJs>[1]} [opties]
  */
 export function maakKern(model, opties) {
-  return new Function(schrijfJs(model, opties))();
+  // extern: de code van softwareonderdelen (zie Chip.extern in digitaal.js), op naam.
+  return new Function("extern", schrijfJs(model, opties))(opties?.extern);
 }
 
 /** Dezelfde kern als de tekst van een ES-module met `export default function maakKern()`. */
 export function schrijfModule(model, opties) {
-  return `export default function maakKern() {\n${schrijfJs(model, opties)}\n}\n`;
+  return `export default function maakKern(extern) {\n${schrijfJs(model, opties)}\n}\n`;
 }
