@@ -85,8 +85,8 @@ test("de fuzz met een eigen paneel: een knop en een schuif spelen, wat niet geko
   await page.getByTestId("simulatie-subject-schakeling").click();
   const paneel = page.getByTestId("simulatie-paneel");
   await expect(paneel).toHaveAttribute("aria-label", "Paneel Fuzz, Voorkant");
-  // De uitgang krijgt vanzelf een meter; zonder gemeten waarden staan er procenten.
-  await expect.poll(() => page.evaluate((s) => window.__e2eModules[s].useSchakelingRun.getState().meters.map((m) => m.plek), SCHERM)).toEqual(["vb:fuzz:UIT.1"]);
+  // De uitgang en de ingang krijgen vanzelf een meter (en IN de toon); zonder gemeten waarden staan er procenten.
+  await expect.poll(() => page.evaluate((s) => window.__e2eModules[s].useSchakelingRun.getState().meters.map((m) => m.plek), SCHERM)).toEqual(["vb:fuzz:UIT.1", "vb:fuzz:IN.1"]);
   await expect(paneel.locator('[data-control="volume"] [data-waarde-tekst]')).toHaveText("50%");
   const b = await paneel.locator('[data-control="volume"] [data-weergave="slider"]').boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);

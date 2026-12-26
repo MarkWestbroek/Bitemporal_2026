@@ -13,6 +13,17 @@ const REGISTER = "/viz/react/src/studio/profieltypeRegistry.js";
 const SCHERM = "/viz/react/src/studio/activities/simulatieSchakeling.jsx";
 const naar = (page, activiteit) => page.locator(`.studio-activitybar [title^='${activiteit}']`).first().click();
 
+/**
+ * Begin met een leeg scherm: het scherm zet bij het openen van een schema zelf de toon op IN en een
+ * meter op UIT (simulatieInUit.js). Een test die zijn eigen meters prikt haalt dat eerst weg, anders
+ * haalt zijn klik de meter die er al staat juist weer weg.
+ */
+async function leegScherm(page) {
+  await laadModule(page, SCHERM);
+  await page.waitForFunction((pad) => Object.keys(window.__e2eModules?.[pad]?.useSchakelingRun.getState().knoopVan || {}).length > 0, SCHERM, { timeout: 30_000 });
+  await page.evaluate((pad) => window.__e2eModules[pad].useSchakelingRun.setState({ meters: [], invoer: null, luister: null }), SCHERM);
+}
+
 /** Een wav-bestand (mono, 16 bit, 48 kHz) met een sinus, als geluidsfragment voor de invoer. */
 function toonWav(/** @type {number} */ f, /** @type {number} */ seconden) {
   const n = Math.round(48000 * seconden), b = Buffer.alloc(44 + 2 * n);
@@ -451,6 +462,7 @@ test("live met geluid: een zaagtand op de ingang van het RC-filter is aan de uit
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const status = page.getByTestId("simulatie-schakeling-status");
   const klok = page.getByTestId("simulatie-schakeling-klok");
@@ -621,6 +633,7 @@ test("live met geluid, vier keer overbemonsterd: de kern rekent fijner, het sche
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const status = page.getByTestId("simulatie-schakeling-status");
   const klok = page.getByTestId("simulatie-schakeling-klok");
@@ -663,6 +676,7 @@ test("drukknop: de CR-78-basdrum slaat aan zolang je S1 indrukt, live", async ({
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
   await page.getByTestId("simulatie-schakeling-start").click();
@@ -1487,6 +1501,7 @@ test("buis: de triodetrap met de ECC83 rekent live in het scherm, op het rustpun
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const klok = page.getByTestId("simulatie-schakeling-klok");
   const nu = async () => Number((await klok.textContent()).split("/")[0]);
@@ -1529,6 +1544,7 @@ test("buis: de hele buizenversterker rekent live vanaf het blokschema, en B+ kom
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   // Het scherm opent het diagram dat in de editor open staat (het blokschema), en de binnenkant van een
   // blok staat achteraan in de lijst: los van zijn blokschema rekent die zonder zijn voeding.
   const schemaKeuze = page.getByTestId("simulatie-schakeling-diagram");
@@ -1644,6 +1660,7 @@ test("gitaar: de bedrading begint met de knoppen open, de piek van spoel en kabe
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
   // Vóór de eerste run: de knoppen open en beide elementen aan, zoals je een gitaar meestal bespeelt.
@@ -1755,6 +1772,7 @@ test("jack met schakelcontact: zonder plug door, met plug open, een toon op de t
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
   // Drie regels: J1, en de twee bussen van J2. Een jack is een vinkje, geen schuif.
@@ -1875,6 +1893,7 @@ test("jumper: te bedienen op het schema, met drie pootjes twee schakelaars", asy
   );
   await naar(page, "Simulatie");
   await page.getByTestId("simulatie-subject-schakeling").click();
+  await leegScherm(page);
   const schema = page.getByTestId("simulatie-schakeling-schema");
   const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
   // Drie regels, alle drie een schakelaar; de twee van JP2 wijzen naar hun element.
@@ -2042,4 +2061,55 @@ test("draaiknop (encoder): een klik gaat in kwartstappen, de drukas is een drukk
   await expect(page.getByTestId("simulatie-bedien-SW1-verder")).toBeDisabled({ timeout: 60_000 });
   await expect(rij).toHaveAttribute("title", /alleen met Rekenen op Live/);
   expect(await staat((s) => s.fout || "")).toBe("");
+});
+
+// Een schema dat je opent staat meteen klaar (vraag Mark 26-12): de toon op IN, een meter op IN en
+// UIT, en het luisteren op UIT. Wat je weghaalt, blijft weg. Een schema zonder IN krijgt geen toon.
+test("openen: de toon staat op IN en het luisteren op UIT; wat je weghaalt blijft weg", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  // Elk voorbeeld in een verse pagina: zo opent het scherm het schema zoals een gebruiker dat doet.
+  const open = async (id) => {
+    await openStudio(page);
+    for (const pad of [VOORBEELDEN, REGISTER, SCHERM]) await laadModule(page, pad);
+    await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+    await page.evaluate(
+      ({ VOORBEELDEN, REGISTER, id }) => {
+        const m = window.__e2eModules;
+        const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === id);
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+      },
+      { VOORBEELDEN, REGISTER, id }
+    );
+    await naar(page, "Simulatie");
+    await page.getByTestId("simulatie-subject-schakeling").click();
+  };
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  await open("rc-filter");
+  const schema = page.getByTestId("simulatie-schakeling-schema");
+  // Zonder één klik: twee meters, de toon op IN, luisteren op UIT.
+  await expect.poll(() => staat((s) => s.meters.map((m) => m.plek).join(","))).toBe("vb:rc-filter:UIT.1,vb:rc-filter:IN.1");
+  await expect(schema.locator("[data-meter]")).toHaveCount(2);
+  const klaar = await staat((s) => ({ toon: s.invoer?.knoop, luister: s.luister, uit: s.meters[0].knoop, inn: s.meters[1].knoop }));
+  expect(klaar.toon).toBe(klaar.inn);
+  expect(klaar.luister).toBe(klaar.uit);
+  await expect(page.getByTestId("simulatie-invoer-knoop")).toHaveValue(klaar.inn);
+  // Simuleer: de uitgang beweegt meteen.
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  const zwaai = await staat((s) => { const v = (s.uitkomst.vectoren[`v(${s.luister.toLowerCase()})`] || []).slice(-2000); return Math.max(...v) - Math.min(...v); });
+  expect(zwaai, "de uitgang beweegt").toBeGreaterThan(0.05);
+  // De toon weghalen en opnieuw simuleren: hij komt niet terug.
+  await page.getByTestId("simulatie-invoer-knoop").selectOption("");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  expect(await staat((s) => s.invoer)).toBeNull();
+  expect(await staat((s) => s.meters.length)).toBe(2);
+
+  // Een schema met alleen een uitgang (de basdrum): een meter op UIT, geen toon.
+  await open("cr78-basdrum");
+  await expect.poll(() => staat((s) => s.meters.map((m) => m.plek).join(",")), { timeout: 15_000 }).toBe("vb:cr78-basdrum:UIT.1");
+  expect(await staat((s) => s.invoer)).toBeNull();
 });

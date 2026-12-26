@@ -784,6 +784,18 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   kwartstap blijft in de opname. De drukas is een eigen regel (`<element-id>#SW`, `vasthouden`) en
   standaard een drukknop die je vasthoudt. Een draaiknop koppelt niet aan een control in het paneel.
   Browsertest: 109, "draaiknop (encoder)".
+- **Klaar bij het openen: de toon op IN, luisteren op UIT** (vraag Mark 26-12, `simulatieInUit.js`).
+  Opent het scherm een schema, dan staat de toon op de aansluiting die IN heet en staan er meters op
+  IN en UIT; je luistert naar UIT. Het gaat op de naam van de aansluiting (ook INPUT, INGANG, OUT,
+  OUTPUT, UITGANG), zoals bij GATE en CV, en de aansluiting op het geopende diagram gaat voor die in
+  de binnenkant van een blok. Eén keer per schema en alleen als er nog niets gekozen is: wat je
+  weghaalt, blijft weg. Geen toon als het toetsenbord een poort stuurt (GATE, CV) of als IN een
+  voedingsnet is; een schema met alleen UIT krijgt alleen de meter. Beperking: het kijkt naar de naam,
+  niet naar wat de aansluiting is. Bij de spanningsregelaar (7805) heet de voedingsingang ook IN en
+  komt de toon daar dus op. De volgende stap is dat het model de ingang en de uitgang zelf aanwijst:
+  richting en signaal op de aansluiting, zoals een poort in het paneel (M2-ELECTRONICA). Stereo is er
+  nog niet. Bijvangst: bestaat het gekozen schema niet meer (een ander project of model geladen), dan
+  gaan zijn meters, toon en standen weg; ze bleven eerst staan. Browsertest: 109, "openen".
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
