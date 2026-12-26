@@ -262,3 +262,70 @@ test("een teller achter een decoder tikt niet bij het aanzetten, en telt daarna 
     assert.ok(na["v(t_q1)"].at(-1) > 4.9, `${w}: een keer geteld`);
   }
 });
+
+// ── De 595 met OE vast aan VSS (1.68.0) ─────────────────────────────────────────────────────
+const Q595 = ["qa", "qb", "qc", "qd", "qe", "qf", "qg", "qh"];
+
+test("595 met OE aan VSS: schuiven, overnemen, wissen en doorgeven, live en in ngspice, HC en HCT op 3,3 V", async () => {
+  const data = [1, 0, 1, 1, 0, 0, 1, 0], goed = [...data].reverse().join("");
+  for (const [w, hoog] of [["74HC595", 5], ["74HCT595", 3.3]]) {
+    const c = chip(w), v = c.samen.maak(), kern = w === "74HC595" ? "SR595AAN" : "SR595AANT";
+    assert.deepEqual(v.pinnen, c.pinnen, "dezelfde pinnen in dezelfde volgorde");
+    const poorten = new RegExp(`^\\.subckt ${kern} (.*)$`, "m").exec(v.tekst)[1].split(" ");
+    assert.deepEqual([...CHIPS[kern].lees, ...CHIPS[kern].uit, "vdd", "vss"], poorten, kern);
+    const x = (nr, ser, p) => `X${nr} ${v.pinnen.map((q) => ({ ser, srclk: "clk", rclk: "rclk", srclr: "clr", oe: "0", vdd: "v", vss: "0" })[q.pin] ?? `${p}${q.pin}`).join(" ")} ${v.naam}`;
+    // Zestien klokken: het patroon staat eerst in de eerste 595 en acht klokken later in de tweede.
+    const regels = [v.tekst, V5,
+      trapje("ser", [[0, 0], ...data.map((b, i) => [0.5 + i, b * hoog]), [8.5, 0]]),
+      trapje("clk", [[0, 0], ...Array.from({ length: 16 }, (_, i) => [[1 + i, hoog], [1.5 + i, 0]]).flat()]),
+      trapje("rclk", [[0, 0], [8.7, hoog], [8.9, 0], [16.7, hoog], [16.9, 0], [18, hoog]]), trapje("clr", [[0, hoog], [17.2, 0], [17.6, hoog]]),
+      x(1, "ser", "a"), x(2, "aqhs", "b"), ...Q595.flatMap((q) => [`Ra${q} a${q} 0 1k`, `Rb${q} b${q} 0 10k`])];
+    const A = Q595.map((q) => `a${q}`), B = Q595.map((q) => `b${q}`);
+    for (const [m, u] of await beide(regels, [...A, ...B], 0.0185)) {
+      assert.equal(bits(u, A, 0.0086), "00000000", `${w} ${m}: nog niet overgenomen`);
+      assert.equal(bits(u, A, 0.0095), goed, `${w} ${m}: overgenomen`);
+      assert.equal(bits(u, [...A, ...B], 0.0171), `00000000${goed}`, `${w} ${m}: doorgeschoven naar de tweede`);
+      assert.equal(bits(u, B, 0.0178), goed, `${w} ${m}: SRCLR raakt de uitgang niet`);
+      assert.equal(bits(u, B, 0.0183), "00000000", `${w} ${m}: gewist en overgenomen`);
+      bijna(op(u, "aqb", 0.0095), 5 * 1000 / 1050, 0.01, `${w} ${m}: 50 ohm achter de uitgang`);
+    }
+  }
+});
+
+test("595 live: SRCLK en RCLK samen, en een klok die hoog begint is geen flank; gelijk aan het gewone model", async () => {
+  const { maakLive } = await import("./simulatie/live.js");
+  for (const w of ["74HC595", "74HCT595"]) {
+    const c = chip(w), reeks = [];
+    for (const v of [c, c.samen.maak()]) {
+      const x = (nr, ser, p) => `X${nr} ${c.pinnen.map((q) => ({ ser, srclk: "clk", rclk: "clk", srclr: "v", oe: "0", vdd: "v", vss: "0" })[q.pin] ?? `${p}${q.pin}`).join(" ")} ${v.naam}`;
+      const l = maakLive(["proef", v.tekst, V5, trapje("ser", [[0, 5], [1.7, 0]]), "Vclk clk 0 PULSE(5 0 0.4m 1u 1u 0.5m 1m)", x(1, "ser", "a"), x(2, "aqhs", "b"), ".end", ""].join("\n"), { knopen: [...Q595.map((q) => `a${q}`), ...Q595.map((q) => `b${q}`)], stap: 1 / 48000 });
+      const u = l.verder(600);
+      reeks.push(Object.values(u).filter((r) => r.length === 600).map((r) => Array.from(r, (s) => (s > 2.5 ? 1 : 0)).join("")));
+    }
+    assert.ok(reeks[0].length >= 16 && reeks[0].some((r) => /1/.test(r)), "er gebeurt iets");
+    assert.deepEqual(reeks[1], reeks[0], w);
+  }
+});
+
+test("de vertaler neemt het lichte model alleen als OE op dezelfde knoop zit als VSS", async () => {
+  const { naarSpice } = await import("./spice.js");
+  const vertaal = (oe, vss = "0") => {
+    const E = { 0: { id: "0", naam: "GND", elementType: "aarde", data: {} }, U1: { id: "U1", naam: "U1", elementType: "ic", data: { waarde: "74HCT595" } } };
+    for (const { pin, nummer } of chip("74HCT595").pinnen) {
+      const net = pin === "oe" ? oe : pin === "vss" ? vss : `N_${pin}`, p = `p${nummer}`;
+      E[p] = { id: p, naam: pin.toUpperCase(), elementType: "pootje", data: { randVan: "U1", nummer } };
+      if (!net) continue;
+      E[net] ??= { id: net, naam: net, elementType: "net", data: {} };
+      E[`${p}d`] = { id: `${p}d`, elementType: "draad", source: p, target: net };
+    }
+    const u = naarSpice(E);
+    assert.deepEqual(u.overgeslagen, []);
+    return /^XU1 .* (\S+)$/m.exec(u.tekst)[1];
+  };
+  assert.equal(vertaal("0"), "HCT595AAN");
+  assert.equal(vertaal("VEE", "VEE"), "HCT595AAN", "aarde hoeft het niet te zijn");
+  assert.equal(vertaal("STUUR"), "HCT595", "OE wordt bediend");
+  assert.equal(vertaal("N_vdd"), "HCT595", "OE aan de voeding: altijd los");
+  assert.equal(vertaal("0", "VEE"), "HCT595");
+  assert.equal(vertaal(null), "HCT595", "OE hangt open");
+});

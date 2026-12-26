@@ -506,7 +506,8 @@ const CATALOGUS = [
  * Het ingebouwde model voor een onderdeel, of null. Weerstand, condensator, spoel en potmeter
  * doen niet mee: daar is de waarde een getal, geen typenaam.
  * @param {any} onderdeel
- * @returns {null | {id: string, soort: "subckt", naam: string, tekst: string, pinnen: {pin: string, re?: RegExp, nummer?: string, anders?: RegExp, mits?: string, nodig?: boolean}[], uitleg: string}
+ * @returns {null | {id: string, soort: "subckt", naam: string, tekst: string, pinnen: {pin: string, re?: RegExp, nummer?: string, anders?: RegExp, mits?: string, nodig?: boolean}[], uitleg: string,
+ *     samen?: {pinnen: [string, string], maak: () => {naam: string, tekst: string, uitleg: string}}}
  *   | {id: string, soort: "bronnen", uitgang: RegExp, uitleg: string}}
  */
 export function chipmodelVoor(onderdeel) {
