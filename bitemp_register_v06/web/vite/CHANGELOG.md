@@ -8,7 +8,18 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ## [Unreleased]
 
+## [studio/v0.73.0] — 2026-12-26
+
+Samen met render 0.6.21; de api blijft 0.46.0. Geen schemawijziging, geen rebuild.
+
 ### Toegevoegd
+- **Simulatie in het scherm** (25/26-12, SIMSCH, wensen Mark): elk signaal op de scoop heeft een eigen schaal;
+  bij het beluisteren kun je compressie en een luidsprekerkast (gitaarkast of eigen impulsrespons) aanzetten;
+  een jack, jumper en draaiknop met drukas zijn op het schema te bedienen; bij het openen staat de toon op IN
+  en het luisteren op UIT; de bron blijft staan als je van schema wisselt; het softwareonderdeel verschijnt in
+  het scherm met zijn bestand en knoppen. Narekenen met ngspice geeft de spoelstromen mee.
+- **Live kern** (CC-SPICE): een vaste vertraging, chips in het werkpunt, het softwareonderdeel, en sneller
+  rekenen bij grote schema's (nullen overslaan, alleen de lineaire bronnen die meedoen).
 
 - **Schakeling 1.71.0: het softwareonderdeel in het model** (26-12, vraag Mark via CC-SPICE; plan *Digitale
   onderdelen*, stap 5). Een onderdeeldefinitie kan naar een WASM-module wijzen: waar het bestand staat, de repo
