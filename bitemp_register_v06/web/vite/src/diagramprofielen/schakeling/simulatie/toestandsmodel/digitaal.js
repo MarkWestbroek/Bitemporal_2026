@@ -68,6 +68,40 @@ const SR595 = {
 };
 
 /**
+ * De hele 595 met OE vast aan VSS (digitaleModellen.js, 1.68.0): alle pootjes komen als spanning binnen en de
+ * uitgangen zijn spanningen achter 50 Ω, dus er blijft geen niet-lineaire vergelijking over. De logica en `s` zijn
+ * die van SR595; s[16] en s[17] zijn ook het geheugen van de schmitt-triggers op de klokken (HC: 0,4 en 0,6 van de
+ * voeding; HCT: 1,3 en 1,5 V).
+ * @param {boolean} ttl
+ * @returns {Chip}
+ */
+const sr595Aan = (ttl) => {
+  const lees = [...SR595.lees, "vp", "vn"];
+  return {
+    soort: "74x595, OE aan VSS",
+    lees,
+    analoog: lees,
+    uit: SR595.uit,
+    analoogUit: SR595.uit,
+    uitWeerstand: 50,
+    lengte: 18,
+    js: `{
+  begin(s, inp, uit) { const d = this.drempel(inp); s[16] = inp[1] > d ? 1 : 0; s[17] = inp[2] > d ? 1 : 0; this.zet(s, inp, uit); },
+  stap(s, inp, uit) {
+    const d = this.drempel(inp), h = ${ttl ? "0.1" : "0.1 * (inp[4] - inp[5])"};
+    const k = inp[1] > (s[16] ? d - h : d + h) ? 1 : 0, r = inp[2] > (s[17] ? d - h : d + h) ? 1 : 0;
+    if (r && !s[17]) for (let i = 0; i < 8; ++i) s[8 + i] = s[i];
+    if (!(inp[3] > d)) for (let i = 0; i < 8; ++i) s[i] = 0;
+    else if (k && !s[16]) { for (let i = 7; i > 0; --i) s[i] = s[i - 1]; s[0] = inp[0] > d ? 1 : 0; }
+    s[16] = k; s[17] = r; this.zet(s, inp, uit);
+  },
+  drempel(inp) { return ${ttl ? "inp[5] + 1.4" : "(inp[4] + inp[5]) / 2"}; },
+  zet(s, inp, uit) { for (let i = 0; i < 8; ++i) uit[i] = s[8 + i] ? inp[4] : inp[5]; uit[8] = s[7] ? inp[4] : inp[5]; },
+}`,
+  };
+};
+
+/**
  * De 165 (1.44.0): s[0..7] het register (D0 eerst, Q7 is s[7]), s[8] de vorige stand van (CP of CE).
  * PL laag laadt meteen, ook zonder klok.
  * @type {Chip}
@@ -449,7 +483,7 @@ export const CHIPS = {
   // Dezelfde chip als kiezer: een bron per uitgang, zonder schakelaars.
   KIES8816YX: kiezer8816(true), KIES8816XY: kiezer8816(false),
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
-  SR595, SR595T: SR595, SR165, SR165T: SR165,
+  SR595, SR595T: SR595, SR595AAN: sr595Aan(false), SR595AANT: sr595Aan(true), SR165, SR165T: SR165,
   // Decoders (digitaleModellen.js); de T-vorm hoort bij HCT.
   DEC138: decoder({ ...A3, laag: true, ttl: false }), DEC138T: decoder({ ...A3, laag: true, ttl: true }),
   DEC238: decoder({ ...A3, laag: false, ttl: false }), DEC238T: decoder({ ...A3, laag: false, ttl: true }),

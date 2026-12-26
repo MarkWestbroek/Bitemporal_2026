@@ -335,7 +335,7 @@ test("lineaire bronnen: alleen de schakelaars die dicht staan rekenen mee, met d
   assert.ok(top(ys[0], 0.5, 2) > 0.5 && top(ys[0], 4.5, 6) < 1e-3 && top(ys[1], 2.5, 4) > 0.05, `${top(ys[0], 0.5, 2)} ${top(ys[0], 4.5, 6)} ${top(ys[1], 2.5, 4)}`);
   // De code loopt over de actieve bronnen, niet over alle zeven.
   const tekst = schrijfModule(leidAf(net, opties));
-  assert.ok(tekst.includes("for (let m = 0; m < nA; ++m) x += DB[van + m] * rc[m]"));
+  assert.ok(tekst.includes("x += V[p] * sv[X[p]]"), "de rijen van uitgangen en toestanden slaan hun nullen over (26-12)");
   const altijd = JSON.parse(/const altijd = new Uint8Array\((\[[01,]*\])\)/.exec(tekst)[1]);
   assert.equal(altijd.length, 7);
   assert.equal(altijd.filter(Boolean).length, 1, "alleen B7 doet altijd mee");

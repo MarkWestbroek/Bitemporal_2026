@@ -777,7 +777,8 @@ export const schakelingDiagramType = {
   // 1.66.0 (26-12): draaiknop (encoder, draaiknop.js) met drukknop, en de MCP23017 als elektrisch model
   // (poortuitbreider.js): pull-ups en vaste uitgangen, zonder I2C.
   // 1.67.0 (26-12): de decoders 74x138, 74x238 en 74x154 rekenen live als chip (CHIPS).
-  versie: "1.67.0",
+  // 1.68.0 (26-12): een 74x595 met OE vast aan VSS rekent live helemaal als chip (SR595AAN); de vertaler kiest.
+  versie: "1.68.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

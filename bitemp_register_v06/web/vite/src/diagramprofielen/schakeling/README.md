@@ -205,7 +205,7 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   Live volgt elke uitgang de ene ingang die erop geschakeld staat, achter 45 Ω. Standaard is Y in en X uit (zoals op
   de matrixkaart van MusicBrain); `MT8816 kiezer X>Y` draait het om. Gemeten: acht chips starten in 0,1 s en kosten
   2,5 % van de echte tijd. De hele matrixkaart start in 0,4 s en kost ongeveer 16 % (gemeten over 5 s; de eerste
-  halve seconde is het door opwarmen meer), vooral in de 74HCT595's. Wat de kiezer live niet weergeeft:
+  halve seconde is het door opwarmen meer), vooral in de 74HCT595's; sinds 1.68.0 ongeveer 4,5 %. Wat de kiezer live niet weergeeft:
   - de belasting van de bron (in het echt ongeveer 2,6 % niveauverlies per bestemming van 10 kΩ);
   - de looptijd is nul in het echt en hier één monster per doorgang, wat een terugkoppeling door de matrix verschuift;
   - twee bronnen op één bestemming: die uitgang wordt 0 V, en `dubbeleBronnen()` noemt hem met zijn bronnen. Het
@@ -217,6 +217,13 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   `DEC154`, met een T voor HCT): ze lezen hun pootjes als spanning en vergelijken zelf met de drempel, dus er blijft geen
   niet-lineaire vergelijking over. De uitgang volgt een monster later; in het werkpunt klopt hij meteen, zodat een
   teller erachter niet tikt bij het aanzetten. ngspice rekent het subcircuit, zonder vertraging.
+
+  Sinds 1.68.0 (26-12) geldt dat ook voor **een 74x595 met OE vast aan VSS** (`SR595AAN`, met een T voor HCT). Een chip
+  kan zijn uitgang niet loskoppelen, dus de vertaler (`spice.js`, veld `samen` van het model) kiest deze vorm alleen als
+  OE en VSS op dezelfde knoop zitten. Anders (OE bediend, open, of via een weerstand naar aarde) blijft het gewone model.
+  Het doorgeven aan een volgende 595 is even snel als in het gewone model: daar was de logica al een chip. Gemeten over
+  5 s op de matrixkaart, telkens om en om: 1.67.0 geeft 7,4 % en 1.68.0 4,5 %, allebei met de kern die nullen overslaat.
+  Op een drukke computer is het meer: vergelijk alleen getallen uit dezelfde meting.
 
   Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
   rail erachter onderbroken was.

@@ -329,7 +329,7 @@ per chip `s`, `inp` en `uit` achter elkaar.
 
 De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
 logica van de 74x595 en 74x165 (`SR595`, `SR165`; met een T erachter voor HCT), en (1.47.0) de flipflops en tellers
-van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`), en (1.48.0) de MCP3208 en (1.49.0) de AD7606 (`ADC3208`, `ADC7606`, `digitaleOmzetters.js`), en (1.50.0) de 128 grendels van de MT8816 (`SW8816`, `schakelmatrix.js`) en (1.51.0) het anker van een relais (`RELAIS`, `relais.js`, met de spoelstroom als analoge ingang), en (1.65.0) de MT8816 als kiezer (`KIES8816YX`, `KIES8816XY`) en (1.67.0) de decoders 138, 238 en 154 (`DEC138` …, `digitaleModellen.js`). Een uitgang die los kan
+van `digitaleTellers.js` (`FF74`, `REG8`, `CNT161`, `CNT163`, `CNTB4` … `CNTB14`), en (1.48.0) de MCP3208 en (1.49.0) de AD7606 (`ADC3208`, `ADC7606`, `digitaleOmzetters.js`), en (1.50.0) de 128 grendels van de MT8816 (`SW8816`, `schakelmatrix.js`) en (1.51.0) het anker van een relais (`RELAIS`, `relais.js`, met de spoelstroom als analoge ingang), en (1.65.0) de MT8816 als kiezer (`KIES8816YX`, `KIES8816XY`) en (1.67.0) de decoders 138, 238 en 154 (`DEC138` …, `digitaleModellen.js`) en (1.68.0) de hele 595 met OE aan VSS (`SR595AAN`). Een uitgang die los kan
 (OE) past niet in deze vorm; die zit in het subcircuit eromheen (`digitaleModellen.js`). Een andere chip gaat mee als
 `leidAf(tekst, { chips: { <SUBCKT>: chip } })` en gaat vóór een ingebouwde met dezelfde naam. Zo komt
 ook een chip binnen die uit een toestandsdiagram vertaald is (`simulatie/toestandsmachine.js`), en
@@ -432,6 +432,31 @@ De last groeit nu evenredig met het aantal chips in plaats van kwadratisch. Wat 
 (5 %) zijn de 128 grendels zelf: elk een bron en een stuurspanning per monster. Het maken van de kern
 is niet sneller geworden en groeit met de derde macht: één chip 0,8 s, twee 3,6 s, vier 35 s. Acht
 chips (de matrixkaart) zijn daarmee nog niet bruikbaar; dat vraagt een ijle oplosser in de afleiding.
+(Voor een matrix die alleen routeert is er sinds 26-12 het kiezermodel van ONDERDEELBIEB, zonder
+schakelaars in de vergelijkingen.)
+
+**Nullen overslaan (26-12).** Wat de lineaire bronnen en de bronnen van Newton betekenen voor elke
+uitgang en elke toestand stond in volle rijen (`YB`, `YK`, `CB`, `CK`), en de kern vermenigvuldigde
+per monster elke rij met alle actieve lineaire bronnen en alle bronnen van Newton. Een condensator op
+de voeding heeft niets te maken met een bron op een logische lijn: het meeste daarvan was nul. Bij een
+andere stand maakt de kern nu van elke rij een lijst van wat niet nul is (`dun`: het begin per rij, de
+plek in `sv`, de waarde), en per monster loopt `vouwRl` alleen die lijst af. `sv` is het rechterlid van
+de actieve lineaire bronnen met daarachter de stromen van Newton. De uitkomst is dezelfde, op de
+volgorde van optellen na (toets tegen `zonderLineair`, verschil onder 1e-9).
+
+Aanleiding: de matrixkaart van MusicBrain (acht MT8816 als kiezer, twee 74HCT595, een 74HC238, drie
+regelaars, 24 condensatoren). De 18 tri-state-uitgangen van de schuifregisters zijn lineaire bronnen,
+13 bronnen van de decoder staan in Newton, en er zijn 101 uitgangen en 24 toestanden: 3900 producten
+per monster. Gemeten in Node over 5 s geluid, 48 kHz:
+
+| | eerst | nu |
+|---|---|---|
+| de matrixkaart | 33 % van realtime | 17 % |
+| de 38 voorbeelden samen | 107 % | 109 % (binnen de ruis van de meting) |
+
+Wat overblijft is vooral Newton over de decoder (één stelsel van 13 per monster) en de 64 sinusbronnen
+van de meetopstelling. Meet de last over seconden, niet over tienden: de eerste 0,3 s is vooral het
+opwarmen van V8 en gaf voor deze kaart 64 % in plaats van 33 %.
 
 ### FET tegen ngspice (14-12-2026)
 
