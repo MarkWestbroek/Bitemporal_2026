@@ -183,6 +183,8 @@ function schuif165(ttl) {
     ], [heel]),
     pinnen: opNummer({ pl: 1, cp: 2, ce: 15, ds: 10, ...op("d", [11, 12, 13, 14, 3, 4, 5, 6]), q7: 9, q7n: 7, vdd: 16, vss: 8 }),
     uitleg: "schuifregister 165, acht ingangen naar serieel (gedrag)",
+    /** De laadingang: een te korte laadpuls erop maakt de vertaler langer (laadpuls.js). */
+    laad: "pl",
   };
 }
 

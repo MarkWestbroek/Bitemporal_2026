@@ -29,6 +29,7 @@ import { jumperBruggen } from "./jumper.js";
 import { encoderPootjes, encoderContacten } from "./draaiknop.js";
 import { isPoortuitbreider, poortRegels } from "./poortuitbreider.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
+import { verlengLaadpulsen } from "./laadpuls.js";
 
 /**
  * Wat de gebruiker in de simulatie kan bedienen. Een jack (1.63.0) heeft `plug`, `pen` (de naam van de tip) en
@@ -210,11 +211,13 @@ export function ledModel(tekst) {
  *   potmeter, `dicht` van een schakelaar of jumper, `plug` van een jack met schakelcontact, `stap` van een draaiknop. Zonder stand: de loper in
  *   het midden, de schakelaar open, geen plug in de jack.
  * @returns {{tekst: string, kaart: string[], overgeslagen: {naam: string, reden: string}[],
+ *   aangepast: {naam: string, uitleg: string}[],
  *   stuurbaar: {sleutel: string, onderdeel: string, pootje: string, knoop: string}[],
  *   apparaten: {id: string, naam: string, soort: string, spice: string}[],
  *   bedienbaar: Bedienbaar[],
  *   voedingen: {naam: string, knoop: string}[], knoopVan: Record<string, string>,
  *   grenzen: import("./grenswaarden.js").GrensInNetlijst[]}}
+ *   `aangepast`: onderdelen die met een andere waarde rekenen dan op het schema (laadpuls.js).
  *   `grenzen`: wat elk onderdeel hooguit verdraagt (grenswaarden.js), met de knopen en de
  *   stroomvector van de netlijst; `meetGrenzen` rekent ze na op een uitkomst.
  *   `apparaten`: welk SPICE-element bij welk onderdeel hoort (nu diode en led; voor de
@@ -240,6 +243,8 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
   const overgeslagen = [];
   /** @type {{sleutel: string, onderdeel: string, pootje: string, knoop: string}[]} */
   const stuurbaar = [];
+  /** De chips met een laadingang (laadpuls.js). @type {{chip: string, pl: string, vdd: string, vss: string}[]} */
+  const laders = [];
   /** @type {{id: string, naam: string, soort: string, spice: string}[]} */
   const apparaten = [];
   /** @type {Bedienbaar[]} */
@@ -591,6 +596,10 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       voegModel(`chip:${c.naam}`, c.tekst);
       regels.push(`X${ref} ${c.pinnen.map((x) => knopen.get(bij.get(x.pin)?.id) || `NC_${ref}_${x.pin}`).join(" ")} ${c.naam}`);
       kaart.push(`${naam}: ${c.uitleg}`);
+      if (c.laad) {
+        const [pl, vdd, vss] = [c.laad, "vdd", "vss"].map((x) => knopen.get(bij.get(x)?.id));
+        if (pl && vdd && vss) laders.push({ chip: naam, pl, vdd, vss });
+      }
       return true;
     };
 
@@ -661,12 +670,22 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     }
   }
 
+  // Een laadpuls die te kort is om te rekenen, maakt de simulatie langer; het schema blijft zoals het is.
+  const aangepast = verlengLaadpulsen(regels, laders).map((x) => {
+    const naam = x.regel.slice(1), i = kaart.findIndex((k) => knoopNaam(k.split(":")[0]) === naam);
+    const uitleg = `rekent met ${x.wordt} in plaats van ${x.was}: de laadpuls van ${x.chip} (${(x.rc * 1e6).toPrecision(2)} us) is te kort voor de simulatie`;
+    const echt = i < 0 ? naam : kaart[i].split(":")[0];
+    if (i >= 0) kaart[i] = `${echt}: C ${x.wordt} (${uitleg})`;
+    return { naam: echt, uitleg };
+  });
+
   const tekst = [
     `* ${titel} — uit Omnium (profiel Schakeling)`,
     // Een open ingang (een net dat alleen aan een stekker hangt) zweeft, en dan vindt de simulator
     // geen werkpunt. Een lek van 1 TΩ op elke knoop lost dat op en verandert verder niets.
     ".options rshunt=1e12",
     ...[...modellen.values()],
+    ...aangepast.map((x) => `* ${knoopNaam(x.naam)} ${x.uitleg.replace(/[^\x20-\x7e]/g, "_")}`),
     ...regels,
     ".end",
     "",
@@ -693,7 +712,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     const k = knoopVan[d.source] || knoopVan[d.target];
     if (k) knoopVan[d.id] = k;
   }
-  return { tekst, kaart, overgeslagen, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()], knoopVan, grenzen };
+  return { tekst, kaart, overgeslagen, aangepast, stuurbaar, apparaten, bedienbaar, voedingen: [...voedingen.values()], knoopVan, grenzen };
 }
 
 /**

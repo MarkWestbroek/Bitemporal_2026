@@ -73,6 +73,10 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ### Gewijzigd
 
+- **Schakeling 1.70.0: een kaart met een korte laadpuls op een 74x165 leest goed in de simulatie** (26-12, besluit Mark).
+  Een laadpuls van een paar microseconden is te kort om door te rekenen, waardoor musicbrain-gatein8 verkeerde gates
+  las. De simulatie maakt hem langer; het schema blijft gelijk, en het paneel meldt het onder *Rekent anders dan op het
+  schema*.
 - **Schakeling 1.69.0: het schuifregister 74x165 rekent live lichter** (26-12, vraag Mark), met drempels en uitgangen in
   de chip. De winst is klein, want hij was al licht: een losse chip gaat van 0,5 naar 0,4 % van de echte tijd.
 - **Schakeling 1.68.0: een schuifregister 74x595 met OE vast aan VSS rekent live lichter** (26-12, vraag Mark). De

@@ -507,7 +507,7 @@ const CATALOGUS = [
  * doen niet mee: daar is de waarde een getal, geen typenaam.
  * @param {any} onderdeel
  * @returns {null | {id: string, soort: "subckt", naam: string, tekst: string, pinnen: {pin: string, re?: RegExp, nummer?: string, anders?: RegExp, mits?: string, nodig?: boolean}[], uitleg: string,
- *     samen?: {pinnen: [string, string], maak: () => {naam: string, tekst: string, uitleg: string}}}
+ *     samen?: {pinnen: [string, string], maak: () => {naam: string, tekst: string, uitleg: string}}, laad?: string}
  *   | {id: string, soort: "bronnen", uitgang: RegExp, uitleg: string}}
  */
 export function chipmodelVoor(onderdeel) {
