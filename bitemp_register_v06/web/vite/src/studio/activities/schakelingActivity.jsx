@@ -199,7 +199,7 @@ function exporteerSpice(useStore) {
   const uit = naarSpice(s.elements, { titel, onderdelen });
   geefBestand(uit.tekst, `${String(titel).replace(/[^\w.-]+/g, "_")}.cir`, "text/plain;charset=utf-8");
   const over = uit.overgeslagen.map((o) => `${o.naam} (${o.reden})`);
-  toonMelding({ titel: over.length ? "SPICE-netlijst, met overgeslagen onderdelen" : "SPICE-netlijst", tekst: `${uit.kaart.length} onderdelen in de netlijst.${uit.stuurbaar.length ? ` ${uit.stuurbaar.length} DAC-uitgangen staan als bron op 0 V (of de waarde uit Sim.Params): ${uit.stuurbaar.map((b) => b.sleutel).join(", ")}.` : ""}${over.length ? ` Overgeslagen: ${over.join("; ")}.` : ""}` });
+  toonMelding({ titel: over.length ? "SPICE-netlijst, met overgeslagen onderdelen" : "SPICE-netlijst", tekst: `${uit.kaart.length} onderdelen in de netlijst.${uit.stuurbaar.length ? ` ${uit.stuurbaar.length} DAC-uitgangen staan als bron op 0 V (of de waarde uit Sim.Params): ${uit.stuurbaar.map((b) => b.sleutel).join(", ")}.` : ""}${uit.aangepast.length ? ` Anders dan op het schema: ${uit.aangepast.map((o) => `${o.naam} ${o.uitleg}`).join("; ")}.` : ""}${over.length ? ` Overgeslagen: ${over.join("; ")}.` : ""}` });
 }
 
 /**

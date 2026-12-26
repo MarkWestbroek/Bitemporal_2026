@@ -227,9 +227,17 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
 
   Sinds 1.69.0 (26-12) rekent ook **de 74x165** helemaal als chip (`SR165`); zijn uitgangen zijn nooit los, dus dat kan
   altijd. Een losse chip gaat van 0,5 naar 0,4 %. **Een puls korter dan een monster (21 µs) ziet live geen enkele chip.**
-  Op de kaart gatein8 maken C3 (220 pF) en R9 (10k) een laadpuls van 2 µs op PL: in het echt genoeg, maar live laadt het
-  register niet en leest de kaart nullen. ngspice leest dan ook verkeerd: de geheugenknopen van het model volgen met
-  20 µs. Met 22 nF klopt de uitlezing in allebei. Dat was voor 1.69.0 live ook zo.
+
+  Sinds 1.70.0 (26-12, besluit Mark) rekent **een te korte laadpuls op een 74x165** langer (`laadpuls.js`). Een
+  condensator van CS naar PL, met een weerstand van PL naar VDD, maakt op de dalende flank een laadpuls van een paar
+  microseconden; zo zitten C3 op musicbrain-gatein8 en C9 en C18 op de busboards. In het echt is dat genoeg, maar live
+  valt de puls tussen twee monsters en in ngspice volgt het geheugen van het model met 20 µs. Gemeten op gatein8: bij
+  2,2 µs leest live 12 van 200 keer goed en ngspice nooit, vanaf 30 µs altijd. De vertaler rekent zo'n condensator
+  daarom met R × C = 60 µs.
+  - Het schema verandert niet. Het simulatiepaneel noemt het onder *Rekent anders dan op het schema*, en de melding bij
+    de netlijst-export ook (`aangepast`).
+  - Alleen als het eenduidig is: één condensator op PL, niet naar aarde of de voeding (dat is een filter).
+  - De eerste klok moet in de simulatie minstens 50 µs na de dalende flank van CS komen.
 
   Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
   rail erachter onderbroken was.
