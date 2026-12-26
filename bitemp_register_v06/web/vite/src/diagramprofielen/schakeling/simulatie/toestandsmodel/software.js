@@ -21,6 +21,8 @@
  */
 
 const SOORT = ["audio", "cv", "gate"];
+/** Na zoveel tikken achter elkaar zonder dat de eigenaar rekende, neemt een meeloper het over (zie `stap`). */
+const MEELOPEN = 1024;
 
 /**
  * @typedef {object} Omzetter  een A/D- of D/A-converter op een pootje
@@ -116,14 +118,17 @@ export function mmbSoftware(bron, opties = {}) {
 
   /** @type {Map<string, any>} */
   const onderdelen = new Map();
-  let volgnummer = 0;
+  // Het nummer van een stand van een module. Het begint op een toevallig getal: een toestand uit een andere
+  // plek (de pagina, tegenover de worklet) heeft dan nooit bij toeval het nummer van een module hier, en de
+  // module begint daar gewoon opnieuw.
+  let volgnummer = 1 + Math.floor(Math.random() * 2 ** 40);
   /** Het onderdeel met deze naam; een tweede kern met dezelfde chip (een andere stand van een potmeter) krijgt hetzelfde. */
   const maak = (/** @type {string} */ chipnaam) => {
     const al = onderdelen.get(chipnaam);
     if (al) return al;
     /** @type {any} */
     let ex = null;
-    let huidig = 0, tikken = 0;
+    let huidig = 0, tikken = 0, wachten = 0;
     /** @type {any} */
     let eigenaar = null;
     const laatste = new Float64Array(uits.length);
@@ -141,15 +146,21 @@ export function mmbSoftware(bron, opties = {}) {
        * (een verdraaide potmeter) moet de module laten doorlopen. s[0] is het nummer van de stand van de
        * module waar deze kern bij hoort; 0 is "nog te beginnen".
        */
-      begin(/** @type {Float64Array} */ s, /** @type {Float64Array} */ _inp, /** @type {Float64Array} */ uit) { s[0] = 0; uit.fill(0); },
+      begin(/** @type {Float64Array} */ s, /** @type {Float64Array} */ _inp, /** @type {Float64Array} */ uit) { s[0] = 0; uit.fill(0); onderdeel.gezien.delete(s); },
       stap(/** @type {Float64Array} */ s, /** @type {Float64Array} */ inp, /** @type {Float64Array} */ uit) {
         if (s[0] !== huidig || !ex) { begin(); s[0] = huidig; eigenaar = s; }
         // Twee kernen met dezelfde chip (de oude en de nieuwe, zolang ze in elkaar overvloeien): de nieuwste
         // rekent, de andere krijgt dezelfde uitgangen. Zo loopt de software niet dubbel zo snel.
+        // Een kern die opnieuw begonnen is (uit de voorraad gehaald: `begin` haalt hem uit `gezien`) telt weer als
+        // nieuw, ook als hij eerder warm gerekend is. Zo niet, dan bleef de software na de eerste wissel in de
+        // worklet stilstaan: de warme reserve werd meeloper van een kern die niet meer rekende (SIMSCH, 26-12).
+        // En mocht de eigenaar toch ophouden zonder dat iemand het overneemt, dan doet een meeloper dat na
+        // MEELOPEN tikken zelf.
         else if (s !== eigenaar) {
-          if (onderdeel.gezien.has(s)) { zetUit(uit); return; }
+          if (onderdeel.gezien.has(s) && ++wachten <= MEELOPEN) { zetUit(uit); return; }
           eigenaar = s;
         }
+        wachten = 0;
         onderdeel.gezien.add(s);
         for (let k = 0; k < ins.length; ++k) {
           const p = ins[k], v = afgerond(inp[k], opties.adc?.[p.id]);
