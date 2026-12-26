@@ -881,6 +881,60 @@ Nog niet: een blad toevoegen vanuit Omnium (een subschakeling met binnenkant als
 een blad dat twee keer gebruikt wordt ("carboncopy", Mark 09-12: twee diagrammen, het tweede
 overgetrokken).
 
+## Softwareonderdeel: code als gedrag (`softwareOnderdeel.js`, sinds 1.71.0)
+
+Een kleine microcontroller die een ADSR doet, met de gate als ingang en de CV als uitgang: het gedrag is
+code, geen formule (plan *Digitale onderdelen*, §6 en stap 5). In het model is dat een gewoon onderdeel
+(een IC) met een **onderdeeldefinitie** die naar een WASM-module wijst. De live kern rekent de module
+(`simulatie/toestandsmodel/software.js`, CC-SPICE); dit bestand is de kant van het model.
+
+| Eigenschap van de definitie | Wat |
+|---|---|
+| `software` | waar het `.wasm`-bestand staat: een pad in de repo van het bouwende project, of een URL |
+| `softwareRepo`, `softwareVersie` | de repo en de pin (commit of tag). Bij MusicBrain is de pin de git-commit |
+| `softwareInstelling` | per pootje wat afwijkt, één regel per pootje, en de drempels (zie hieronder) |
+
+```
+cv: schaal=5 bits=12 bereik=0..5      1 van de module is 5 V; een DAC van 12 bits over 0 tot 5 V
+trig: poort=gate                       het pootje TRIG is de poort gate van de module
+drempel=2.5 hoog=5 audioVolt=5 uitWeerstand=100
+knop attack: bereik=1..2000 eenheid=ms een knop van de module: zijn bereik en eenheid
+knop loop: schakelaar                  een knop die alleen 0 of 1 is
+```
+
+- **Pootjes.** Die van de definitie. VDD en VSS (ook VCC, V+, GND, VEE, V−) zijn de voeding; elk ander
+  pootje is een poort van de module. Zonder regel in de instelling hoort een pootje bij de poort met
+  dezelfde naam (hoofdletters tellen niet). `bits` en `bereik` op een ingang zijn een A/D-converter, op
+  een uitgang een D/A-converter.
+- **Niet in het model:** de tik, de soort van elke poort (gate, cv, audio) en de knoppen met hun
+  beginstand. Die leest de kern uit de module zelf, zodat model en code niet uit elkaar lopen.
+- **Knoppen** van één onderdeel staan in zijn Sim.Params (`attack=10 release=300`), of in die van de
+  definitie, in de eenheid van de module; er wordt niets omgerekend. **Bereik en eenheid** van een knop
+  staan niet in de module (het ABI kent alleen id en waarde) en dus in de instelling (besluit Mark 26-12).
+  Een knop zonder regel mag; een stand buiten het bereik wordt de dichtstbijzijnde grens, met een melding.
+  De beginstand komt uit de module.
+- **In de netlijst** (`softwareSubckt`, vanuit `spice.js`): `.subckt SW_<REF> <pootjes> vdd vss` met in
+  elk pootje 1 GΩ naar vss. ngspice en KiCad lezen dat; de uitgangen staan daar stil. Een eigen
+  modeltekst (`simModel`) in dezelfde definitie gaat voor. De kaart en de regel *simulatie* in de
+  inspector zeggen "software … (rekent alleen live)".
+- **Voor de live run:** `softwareOnderdelen(elements, netlijst, artefactVan)` geeft per subcircuit de chip
+  (`chips`, voor `leidAf`), de code (`extern`, voor `maakKern` of `globalThis.omniumSoftware`), wat
+  `mmbSoftware` gaf (`software`, om een knop te verdraaien), `meldingen` en `bronnen` (waar het onderdeel
+  uit rekende, voor *Bewaar run*). `artefactVan(verwijzing)` is van de aanroeper: de bytes, een
+  `WebAssembly.Module` of iets met `exemplaar()`. **Nooit een fout:** een artefact dat niet geladen is,
+  bytes die geen module zijn of een pootje zonder poort worden een melding, en dat onderdeel staat stil.
+
+- **In een AudioWorklet** komen geen functies aan, alleen bytes en platte gegevens. `bronnen` overleeft
+  JSON; `softwareUitBronnen(bronnen, artefactVan)` (`softwareBron.js`, zonder iets van het model of de
+  Studio) maakt er daar dezelfde chips en code van. Een knop heeft een vaste sleutel
+  `<element-id>#<knop-id>` (afgestemd met SIMSCH, 26-12), `soort` (knop of schakelaar) en, als de
+  instelling ze noemt, `bereik` en `eenheid`.
+
+Nog open (26-12): waar het artefact vandaan komt en hoe het gepind wordt (upload bij het project, een
+URL, een gebruikt project; vraag aan Mark), het aanleveren aan de live run en de worklet (SIMSCH), de
+knoppen in het scherm, het naspelen in ngspice als PWL-bron, en een voorbeeld in `voorbeelden/`. Er
+staat geen binair bestand in de repo; de tests gebruiken een nagebootste module.
+
 ## Wat er nog niet is
 
 - **Een stip op elke splitsing.** Eén aaneengesloten stuk bedrading is één voorkomen van het net.
