@@ -5,9 +5,9 @@
  * multiplexers ADG408/409. Eigen modellen, geschreven uit het gedrag in de datasheet.
  * Poorten, omkeerders en losse buffers staan sinds 1.45.0 in digitalePoorten.js.
  *
- * **Twee lagen bij een schuifregister.** De logica (`SR595`, `SR165`) is een eigen subcircuit: ngspice
+ * **Twee lagen bij een schuifregister.** De logica van de 595 (`SR595`) is een eigen subcircuit: ngspice
  * rekent haar uit geheugenknopen, de live motor als gebeurtenis (CHIPS in simulatie/toestandsmodel/
- * digitaal.js). Eromheen zit de elektrische kant: de uitgang van de 74-serie en de stand "los"
+ * digitaal.js). De 165 en een 595 met OE aan VSS zijn live helemaal een chip (1.68.0, 1.69.0). Anders zit eromheen de elektrische kant: de uitgang van de 74-serie en de stand "los"
  * (hoogohmig), want een gebeurtenischip kent alleen 0 en 1 achter 500 Ω.
  *
  * **Drempels.** HC, AHC, AC, LVC en LV schakelen op de halve voeding; HCT, AHCT en ACT op 1,4 V, wat
@@ -163,20 +163,24 @@ const D8 = reeks(8).map((n) => `d${n}`);
 
 /** De 165: PL laag laadt D0..D7 meteen; daarna schuift elke opgaande flank van CP (CE laag) naar Q7. */
 function schuif165(ttl) {
-  const naam = ttl ? "HCT165" : "HC165", kern = ttl ? "SR165T" : "SR165";
+  const naam = ttl ? "HCT165" : "HC165", kern = ttl ? "SR165T" : "SR165", geheugen = `L${kern}`;
   const inn = ["pl", "cp", "ce", "ds", ...D8];
-  const logica = model(kern, "Logica van de 165: acht ingangen naar serieel, gedrag", [...inn, "q7", "q7n", "vdd", "vss"], [
+  const logica = model(geheugen, "Logica van de 165: acht ingangen naar serieel, gedrag", [...inn, "q7", "q7n", "vdd", "vss"], [
     inn.map((p) => logisch(`l${p}`, p)), "B_f f 0 V = 1-V(lpl)", "B_k k 0 V = 1-(1-V(lcp))*(1-V(lce))", klokFasen("k"),
     reeks(8).flatMap((i) => trap(`t${i}`, i ? `V(t${i - 1}q)` : "V(lds)", { mo: "mo", so: "so", dwang: "V(f)", doel: `V(ld${i})` })),
     uitgang("q7", drempel("V(t7q)-0.5")), uitgang("q7n", `1-${drempel("V(t7q)-0.5")}`), lek([...inn, "vdd"]),
   ]);
+  // De hele chip met zijn elektrische kant: live een chip in CHIPS (1.69.0), in ngspice dit subcircuit (voeding vp, vn).
+  const heel = model(kern, "De 165 met drempels en uitgangen, gedrag", [...inn, "vp", "vn", "q7", "q7n", "vdd", "vss"], [
+      ttl ? inn.map((p) => `B_i${p} i${p} vss V = V(vdd,vss)*${drempel(`V(${p},vss)-1.4`)}`) : [],
+      `Xk ${inn.map((p) => (ttl ? `i${p}` : p)).join(" ")} kq7 kq7n vdd vss ${geheugen}`,
+      ["q7", "q7n"].map((q) => uitLos(q, `V(k${q},vss)/max(V(vdd,vss),0.1)`, "1")), ttl ? lek(inn) : [],
+  ].flat(Infinity).map((r) => r.replace(/\bvdd\b/g, "vp").replace(/\bvss\b/g, "vn")), [logica]);
   return {
     naam,
     tekst: model(naam, "Schuifregister 165: acht ingangen naar serieel", [...inn, "q7", "q7n", "vdd", "vss"], [
-      ttl ? inn.map((p) => `B_i${p} i${p} vss V = V(vdd,vss)*${drempel(`V(${p},vss)-1.4`)}`) : [],
-      `Xk ${inn.map((p) => (ttl ? `i${p}` : p)).join(" ")} kq7 kq7n vdd vss ${kern}`,
-      ["q7", "q7n"].map((q) => uitLos(q, `V(k${q},vss)/max(V(vdd,vss),0.1)`, "1")), ttl ? lek(inn) : [],
-    ], [logica]),
+      "V_k kv vss DC 1", `Xk ${inn.join(" ")} vdd vss q7 q7n kv vss ${kern}`, lek(inn),
+    ], [heel]),
     pinnen: opNummer({ pl: 1, cp: 2, ce: 15, ds: 10, ...op("d", [11, 12, 13, 14, 3, 4, 5, 6]), q7: 9, q7n: 7, vdd: 16, vss: 8 }),
     uitleg: "schuifregister 165, acht ingangen naar serieel (gedrag)",
   };
