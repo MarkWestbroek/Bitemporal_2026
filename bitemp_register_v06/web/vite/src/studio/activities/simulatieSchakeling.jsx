@@ -48,6 +48,7 @@ import { maakTeken, groepVan, omvangVan, wisTekens } from "./simulatieTekens.js"
 import { Weergave, MeterGlyph } from "../simulatie-weergaven/glyphs.jsx";
 import { gevoedeKnopen, jacksDoorBron, standMetBron, plugErin, penVan } from "./simulatieJack.js";
 import { inEnUit } from "./simulatieInUit.js";
+import { softwareVanRun, knoppenVan, metStanden, kiesSoftwareBestand, naarSchuif, vanSchuif, binnen } from "./simulatieSoftware.js";
 import { weergaveVoor, standaardMeter, meterSchaal, effectieveWaarde, ledKleurUitWaarde } from "../simulatie-weergaven/weergaven.js";
 import { paneelStand } from "../simulatie-weergaven/panelen.js";
 import { panelenBij, paneelModelVoor, namenUitSchema } from "../simulatie-weergaven/paneelBron.js";
@@ -230,6 +231,15 @@ export const useSchakelingRun = create(() => ({
   /** `bronnen` (het gelezen diagram) en `vertaald` (wat de motor rekent) zijn voor Bewaar run. */
   /** @type {{uitDiagram: Record<string, string>, meldingen: {subckt: string, onderdeel: string, reden: string}[], bronnen?: Record<string, any>, vertaald?: Record<string, any>}} */
   chips: { uitDiagram: {}, meldingen: [] },
+  /**
+   * De softwareonderdelen van het schema (simulatieSoftware.js): welke artefacten ze vragen (met of
+   * zonder gekozen bestand), hun knoppen en wat er niet lukte.
+   * @type {{artefacten: import("./simulatieSoftware.js").Artefact[], knoppen: import("./simulatieSoftware.js").Knop[], meldingen: {subckt: string, onderdeel: string, reden: string}[]}}
+   */
+  software: { artefacten: [], knoppen: [], meldingen: [] },
+  /** De knoppen van softwareonderdelen die je zelf verdraaide, per sleutel (`<element-id>#<knop-id>`), in de eenheid van de module. */
+  /** @type {Record<string, number>} */
+  softwareStand: {},
   /** Wat je kunt bedienen, met de stand waarmee de laatste run rekende. */
   /** @type {{id: string, naam: string, soort: string, pos?: number, dicht?: boolean}[]} */
   bedienbaar: [],
@@ -553,7 +563,11 @@ export async function simuleer() {
     const digitaal = await chipsVoor(staat.elements, n.tekst);
     if (volgnr !== laatsteRun) return; // intussen is er opnieuw gestart
     zet({ chips: { uitDiagram: Object.fromEntries(Object.entries(digitaal.chips).map(([k, c]) => [k, c.soort])), meldingen: digitaal.meldingen, bronnen: digitaal.bronnen, vertaald: digitaal.chips } });
-    return startLive(n, begin, volgnr, digitaal.chips);
+    // De softwareonderdelen: code als onderdeel (een WASM-module), met hun eigen knoppen.
+    const sw = await softwareVanRun(staat.elements, n.tekst);
+    if (volgnr !== laatsteRun) return;
+    toonSoftware(sw);
+    return startLive(n, begin, volgnr, { ...digitaal.chips, ...sw.chips }, sw);
   }
   zet({ live: null });
   try {
@@ -569,6 +583,56 @@ export async function simuleer() {
   }
 }
 let laatsteRun = 0;
+
+/** De softwareonderdelen van de lopende run in de pagina: hun code en wat `mmbSoftware` gaf (voor `zetKnop`). */
+/** @type {Awaited<ReturnType<typeof softwareVanRun>>|null} */
+let softwareNu = null;
+
+/**
+ * De softwareonderdelen van een schema in beeld zetten en klaarzetten voor de kern in de pagina: de
+ * knoppen krijgen de stand die je eerder zette, en de kern vindt de code onder
+ * `globalThis.omniumSoftware` (zo vraagt een kern die uit zijn vorm gebouwd wordt haar op).
+ */
+function toonSoftware(/** @type {Awaited<ReturnType<typeof softwareVanRun>>} */ sw) {
+  const stand = useSchakelingRun.getState().softwareStand;
+  const knoppen = knoppenVan(sw.bronnen, stand);
+  for (const k of knoppen) {
+    if (stand[k.sleutel] === undefined) continue;
+    try { sw.software[k.subckt]?.zetKnop(k.id, k.waarde); } catch { /* een knop die de module niet meer heeft */ }
+  }
+  softwareNu = sw;
+  /** @type {any} */ (globalThis).omniumSoftware = sw.extern;
+  zet({ software: { artefacten: sw.artefacten, knoppen, meldingen: sw.meldingen } });
+}
+
+/**
+ * Een knop van een softwareonderdeel verdraaien. Dat is geen bediening van de schakeling: er komt
+ * geen nieuwe netlijst, de module krijgt de waarde direct (in haar eigen eenheid). De stand blijft
+ * staan voor de volgende run.
+ * @param {string} sleutel `<element-id>#<knop-id>`
+ * @param {number} waarde
+ */
+export function zetSoftwareKnop(sleutel, waarde) {
+  const s = useSchakelingRun.getState();
+  const k = s.software.knoppen.find((x) => x.sleutel === sleutel);
+  if (!k || !Number.isFinite(waarde)) return;
+  const w = binnen(k, waarde);
+  zet({ softwareStand: { ...s.softwareStand, [sleutel]: w }, software: { ...s.software, knoppen: s.software.knoppen.map((x) => (x.sleutel === sleutel ? { ...x, waarde: w } : x)) } });
+  // Met geluid rekent de module in de worklet; anders in de pagina.
+  if (liveMotor?.softwareKnop) liveMotor.softwareKnop(k.subckt, k.id, w);
+  else try { softwareNu?.software[k.subckt]?.zetKnop(k.id, w); } catch { /* de module heeft deze knop niet */ }
+}
+
+/** Een bestand kiezen voor een artefact. Loopt er een live run, dan begint die opnieuw met de module erin. */
+export async function kiesSoftware(/** @type {string} */ sleutel, /** @type {File} */ bestand) {
+  await kiesSoftwareBestand(sleutel, bestand);
+  const s = useSchakelingRun.getState();
+  if (s.status !== "leeg" && s.motor === "live") return simuleer();
+  const staat = getProfieltype(PROFIEL)?.useStore?.getState?.();
+  if (!s.diagramId || !staat?.diagrams?.[s.diagramId]) return;
+  const { onderdelen } = spiceBereik(staat, s.diagramId);
+  toonSoftware(await softwareVanRun(staat.elements, netlijstVan(staat.elements, { onderdelen, stand: s.stand }).tekst));
+}
 
 /** De digitale chips uit hun toestandsdiagram, ook uit een gebruikt project (simulatieChips.js). */
 const chipsVoor = (elements, netlijst) =>
@@ -594,7 +658,7 @@ const liveUitgangen = (n) => ({
  * erop) en loopt daarna met de klok mee (`liveVerder`). Valt het schema buiten de woordenschat
  * van het toestandsmodel, dan staat dat er als fout, met het onderdeel en de reden.
  */
-async function startLive(n, begin, volgnr, chips) {
+async function startLive(n, begin, volgnr, chips, sw = null) {
   try {
     const wens = useSchakelingRun.getState();
     const pagina = maakLive(n.tekst, { ...liveUitgangen(n), chips });
@@ -605,9 +669,15 @@ async function startLive(n, begin, volgnr, chips) {
     let motor = pagina;
     if (wens.geluid) {
       // Met geluid rekent de kern in een AudioWorklet verder, vanaf de toestand van dit eerste punt.
+      // De worklet maakt de softwareonderdelen zelf opnieuw, uit platte gegevens en de bytes van de module.
+      const software = sw && Object.keys(sw.bronnen).length
+        ? { tekst: (await import("./simulatieSoftwareTekst.js")).SOFTWARE_TEKST, bronnen: metStanden(sw.bronnen, wens.softwareStand), artefacten: sw.bytes }
+        : null;
       motor = await maakLiveGeluid(n.tekst, {
         ...liveUitgangen(n),
         chips,
+        software,
+        opSoftware: (meldingen) => volgnr === laatsteRun && meldingen.length && zet({ software: { ...useSchakelingRun.getState().software, meldingen: [...useSchakelingRun.getState().software.meldingen, ...meldingen] } }),
         toestand: pagina.toestand(),
         luister: luisterNaam(wens),
         volume: wens.volume,
@@ -1177,6 +1247,7 @@ function metEenheid(x, eenheid) {
  */
 function VergelijkBlok() {
   const run = useSchakelingRun(useShallow((s) => ({ live: !!s.live, status: s.status, narekenen: s.narekenen, stuk: s.narekenenStuk, referentie: s.referentie, meters: s.meters, fout: s.fout })));
+  const heeftSoftware = useSchakelingRun((s) => s.software.artefacten.length > 0);
   const knoopNaam = useKnoopNaam();
   // Tijdens het narekenen loopt een teller mee: ngspice meldt alleen een stuk dat af is, dus zonder
   // teller is een lang stuk niet van een vastloper te onderscheiden.
@@ -1208,6 +1279,7 @@ function VergelijkBlok() {
       {ref && (
         <div style={{ ...zacht, margin: "4px 0 0" }} data-testid="simulatie-schakeling-vergelijk-uitkomst">
           <p style={{ margin: 0 }}>Nagerekend tot {ref.tot.toFixed(2).replace(".", ",")} s in {ref.rekentijd.toFixed(1).replace(".", ",")} s. Verschil met ngspice:</p>
+          {heeftSoftware && <p style={{ margin: 0, color: "#f59e0b" }} data-testid="simulatie-schakeling-vergelijk-software">Dit schema heeft een softwareonderdeel. ngspice rekent dat niet en houdt zijn uitgangen op 0 V: het verschil zegt hier niets over de knopen die ervan afhangen.</p>}
           {toon.map((v) => (
             <p key={v.naam} style={{ margin: 0 }} data-verschil-van={v.naam}>
               {/* Het gemiddelde eerst: dat zegt hoe goed de twee overeenkomen; het grootste verschil is vaak één flank. */}
@@ -1634,7 +1706,7 @@ export function Sidebar() {
   const { elements, diagrams, actief } = useSchakeling();
   const doorBron = useDoorBron(elements);
   // Zonder `t`: tijdens het afspelen verandert die elk beeldje, en de zijbalk toont haar niet.
-  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, aangepast: s.aangepast, chips: s.chips, bedienbaar: s.bedienbaar })));
+  const run = useSchakelingRun(useShallow((s) => ({ diagramId: s.diagramId, motor: s.motor, status: s.status, voedingen: s.voedingen, overgeslagen: s.overgeslagen, aangepast: s.aangepast, chips: s.chips, bedienbaar: s.bedienbaar, software: s.software })));
   const keuzes = useMemo(() => schemaKeuzes(elements, diagrams), [diagrams, elements]);
   // Het eerste schema: het diagram dat in de editor open staat, anders het eerste van de lijst
   // (M2-ELECTRONICA 25-12: bij de Tube Screamer koos het scherm de binnenkant van een blok, die los
@@ -1655,6 +1727,14 @@ export function Sidebar() {
     const { onderdelen } = spiceBereik({ elements, diagrams }, run.diagramId);
     const n = netlijstVan(elements, { onderdelen, stand: st.stand });
     zet({ bedienbaar: n.bedienbaar, knoopVan: n.knoopVan, poorten: { gate: !!n.poorten.gate, cv: !!n.poorten.cv, cutoff: !!n.poorten.cutoff, mod: !!n.poorten.mod } });
+    // De softwareonderdelen van het schema: welke bestanden ze vragen en hun knoppen, al vóór de run.
+    if (/^\.subckt SW_/im.test(n.tekst)) {
+      const voor = run.diagramId;
+      softwareVanRun(elements, n.tekst).then((sw) => {
+        const nu = useSchakelingRun.getState();
+        if (nu.diagramId === voor && nu.status === "leeg") toonSoftware(sw);
+      });
+    } else if (useSchakelingRun.getState().software.artefacten.length) zet({ software: { artefacten: [], knoppen: [], meldingen: [] } });
     // Een schema dat je opent staat meteen klaar: de toon op IN, een meter en het luisteren op UIT
     // (simulatieInUit.js). Eén keer per schema, en alleen als er nog niets gekozen is: wie de toon of
     // een meter weghaalt, krijgt hem niet terug. Stuurt het toetsenbord een poort (GATE, CV), dan
@@ -1771,6 +1851,7 @@ export function Sidebar() {
           ))}
         </div>
       )}
+      {run.software.artefacten.length > 0 && <Software software={run.software} live={run.motor === "live"} />}
       {run.aangepast.length > 0 && (
         <div data-testid="simulatie-schakeling-aangepast">
           <p style={kop}>Rekent anders dan op het schema</p>
@@ -2638,9 +2719,57 @@ function EncoderKnop({ b, naam, x, y, schaal }) {
  * @param {string} diagramId
  */
 function kiesSchema(diagramId) {
+  zet({ software: { artefacten: [], knoppen: [], meldingen: [] } });
   // De bron zelf (vorm, toonhoogte, sterkte) gaat mee naar het volgende schema; alleen de plek vervalt.
   onthoudBron(useSchakelingRun.getState().invoer);
   zet({ diagramId, status: "leeg", uitkomst: null, chips: { uitDiagram: {}, meldingen: [] }, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", patch: null, speelt: false, t: 0 });
+}
+
+/**
+ * De softwareonderdelen in de zijbalk: per artefact het bestand (een .wasm die je zelf kiest), en
+ * de knoppen van elk onderdeel. Een knop met een bereik is een schuif (logaritmisch bij een groot
+ * bereik), zonder bereik een getal, een schakelaar een vinkje.
+ * @param {{software: {artefacten: import("./simulatieSoftware.js").Artefact[], knoppen: import("./simulatieSoftware.js").Knop[], meldingen: {onderdeel: string, reden: string}[]}, live: boolean}} props
+ */
+function Software({ software, live }) {
+  const getal = (/** @type {number} */ w) => String(Number(w.toPrecision(3))).replace(".", ",");
+  return (
+    <div data-testid="simulatie-software">
+      <p style={kop}>Software</p>
+      {!live && <p style={{ ...zacht, margin: "0 0 4px" }}>Een softwareonderdeel rekent alleen met Rekenen op Live; ngspice houdt zijn uitgangen op 0 V.</p>}
+      {software.artefacten.map((a, i) => (
+        <div key={a.sleutel} style={{ fontSize: 12, margin: "0 0 6px" }} data-artefact={a.sleutel}>
+          <p style={{ margin: 0, overflowWrap: "anywhere" }} title={a.repo ? `${a.repo}: ${a.bron}` : a.bron}>
+            {a.bron.split("/").pop()}{a.versie ? ` (${a.versie})` : ""}
+          </p>
+          <p style={{ ...zacht, margin: 0, color: a.bestand ? undefined : "#f59e0b" }} data-testid={`simulatie-software-bestand-${i}`}>
+            {a.bestand ? `${a.bestand}, ${Math.round((a.grootte ?? 0) / 1024)} kB${a.gewijzigd ? `, ${new Date(a.gewijzigd).toLocaleDateString("nl-NL")}` : ""}` : "geen bestand gekozen: het onderdeel staat stil"}
+          </p>
+          <input type="file" accept=".wasm,application/wasm" data-testid={`simulatie-software-kies-${i}`} style={{ fontSize: 11, maxWidth: "100%" }} title="Kies het .wasm-bestand van deze module. Het blijft in deze browser bewaard." onChange={(e) => { const b = e.target.files?.[0]; e.target.value = ""; if (b) kiesSoftware(a.sleutel, b); }} />
+        </div>
+      ))}
+      {software.knoppen.map((k) => (
+        <label key={k.sleutel} style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }} title={`${k.onderdeel}: ${k.id}${k.bereik ? `, ${getal(k.bereik[0])} tot ${getal(k.bereik[1])}${k.eenheid ? ` ${k.eenheid}` : ""}` : ""}`}>
+          <span style={{ minWidth: 86, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.onderdeel} {k.id}</span>
+          {k.soort === "schakelaar" ? (
+            <input type="checkbox" data-testid={`simulatie-software-knop-${k.onderdeel}-${k.id}`} checked={k.waarde >= 0.5} onChange={(e) => zetSoftwareKnop(k.sleutel, e.target.checked ? 1 : 0)} />
+          ) : k.bereik ? (
+            <>
+              <input type="range" min="0" max="1" step="0.001" data-testid={`simulatie-software-knop-${k.onderdeel}-${k.id}`} data-waarde={k.waarde} value={naarSchuif(k, k.waarde)} onChange={(e) => zetSoftwareKnop(k.sleutel, vanSchuif(k, Number(e.target.value)))} style={{ flex: 1, minWidth: 0 }} />
+              <span style={{ ...zacht, minWidth: 56, textAlign: "right" }}>{getal(k.waarde)}{k.eenheid ? ` ${k.eenheid}` : ""}</span>
+            </>
+          ) : (
+            <input type="number" step="any" data-testid={`simulatie-software-knop-${k.onderdeel}-${k.id}`} style={{ ...veld, flex: 1, minWidth: 0 }} value={k.waarde} onChange={(e) => zetSoftwareKnop(k.sleutel, Number(e.target.value))} />
+          )}
+        </label>
+      ))}
+      {software.meldingen.map((m, i) => (
+        <p key={i} style={{ ...zacht, margin: 0, color: "#f59e0b" }}>
+          {m.onderdeel}: {m.reden}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 /** Het schema waarvoor de toon op IN en het luisteren op UIT al zijn gezet (één keer per schema). */

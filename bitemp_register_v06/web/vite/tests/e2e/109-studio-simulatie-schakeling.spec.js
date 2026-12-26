@@ -2188,3 +2188,114 @@ test("laadpuls van een 74HC165: het paneel meldt dat C3 anders rekent dan op het
   const waarde = await page.evaluate((pad) => window.__e2eModules[pad].getProfieltype("schakeling05").useStore.getState().elements["vb:laadproef:C3"].data.waarde, REGISTER);
   expect(waarde).toBe("220p");
 });
+
+// Softwareonderdeel (Schakeling 1.71.0, 26-12): een WASM-module van MusicBrain als onderdeel in een
+// schakeling. Hier de envelop (tp_mmb_ahdsr): gate in, stuurspanning uit. Het bestand kies je zelf;
+// de knoppen van de module staan in de zijbalk en gaan direct naar de module, in de pagina en (met
+// geluid) in de AudioWorklet. De echte modules staan niet in deze repo: wijs ze aan met MMB_WASM_DIR.
+test("softwareonderdeel: de envelop van MusicBrain rekent in een schakeling, met zijn knoppen, ook in de worklet", async ({ page }) => {
+  const AHDSR = process.env.MMB_WASM_DIR ? `${process.env.MMB_WASM_DIR}/tp_mmb_ahdsr.wasm` : "";
+  test.skip(!AHDSR || !fs.existsSync(AHDSR), "MMB_WASM_DIR wijst niet naar de modules van MusicBrain");
+  test.setTimeout(240_000);
+  const BOUW = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/bouw.js";
+  const SYMBOLEN = "/viz/react/src/diagramprofielen/schakeling/voorbeelden/symbolen.js";
+  await page.addInitScript(() => localStorage.setItem("studio05-hints-gezien", JSON.stringify({ gezien: {}, uit: true })));
+  await openStudio(page);
+  for (const pad of [BOUW, SYMBOLEN, REGISTER, SCHERM]) await laadModule(page, pad);
+  await page.waitForFunction((pad) => !!window.__e2eModules[pad].getProfieltype("schakeling05"), REGISTER, { timeout: 30_000 });
+  await page.evaluate(
+    ({ BOUW, SYMBOLEN, REGISTER }) => {
+      const m = window.__e2eModules;
+      const { bouwSchakeling, net, aarde, voeding } = m[BOUW];
+      const chip = m[SYMBOLEN].icSymbool("ic", { links: [["GATE", "1"]], rechts: [["CV", "2"]], boven: [["VDD", "3"]], onder: [["VSS", "4"]] });
+      const v = bouwSchakeling({
+        id: "softwareproef", naam: "Softwareonderdeel (test)", rubriek: "TEST", beschrijving: "",
+        onderdelen: [
+          ["GATE", "aansluiting", "in", 3, 9],
+          ["U1", chip, "Envelop", 20, 10],
+          ["R1", "weerstand", "100k", 34, 14, { rot: 90 }],
+          ["UIT", "aansluiting", "uit", 42, 9, { rot: 180 }],
+        ],
+        netten: [
+          net("GATE", [10, 9], "GATE.1", "U1.GATE"),
+          net("ENV", [34, 9], "U1.CV", "R1.1", "UIT.1"),
+          voeding("+5V", "U1.VDD"),
+          aarde("U1.VSS", "R1.2"),
+        ],
+        definities: { U1: { naam: "Envelop (software)", sim: {} } },
+      });
+      // De definitie wijst naar de module; de uitgang is 5 V per eenheid; twee knoppen hebben een instelling.
+      const def = Object.values(v.elements).find((e) => e.elementType === "onderdeeldefinitie");
+      delete def.data.sim;
+      Object.assign(def.data, { software: "build/wasm/tp_mmb_ahdsr.wasm", softwareVersie: "proef", softwareInstelling: "cv: poort=cv_out schaal=5\nknop attack: bereik=1..2000 eenheid=ms\nknop loop: schakelaar" });
+      m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+    },
+    { BOUW, SYMBOLEN, REGISTER }
+  );
+  await naar(page, "Simulatie");
+  await page.getByTestId("simulatie-subject-schakeling").click();
+  const staat = (f) => page.evaluate(({ SCHERM, f }) => new Function("s", `return (${f})(s)`)(window.__e2eModules[SCHERM].useSchakelingRun.getState()), { SCHERM, f: f.toString() });
+  const uit = () => staat((s) => (s.uitkomst?.vectoren["v(env)"] || []).at(-1) ?? null);
+  const blok = page.getByTestId("simulatie-software");
+  // Het schema vraagt een artefact; zonder bestand staat het onderdeel stil, en dat staat er.
+  await expect(blok).toContainText("tp_mmb_ahdsr.wasm (proef)", { timeout: 15_000 });
+  await expect(page.getByTestId("simulatie-software-bestand-0")).toContainText("geen bestand gekozen");
+  await expect(blok).toContainText("niet geladen");
+  // Het bestand kiezen: de knoppen van de module verschijnen, met bereik en eenheid uit de definitie.
+  await page.getByTestId("simulatie-software-kies-0").setInputFiles(AHDSR);
+  await expect(page.getByTestId("simulatie-software-bestand-0")).toContainText("tp_mmb_ahdsr.wasm,");
+  const attack = page.getByTestId("simulatie-software-knop-U1-attack");
+  await expect(attack).toHaveAttribute("type", "range");
+  await expect(attack).toHaveAttribute("data-waarde", "10");
+  await expect(blok).toContainText("10 ms");
+  await expect(page.getByTestId("simulatie-software-knop-U1-loop")).toHaveAttribute("type", "checkbox");
+  await expect(page.getByTestId("simulatie-software-knop-U1-decay")).toHaveAttribute("type", "number"); // zonder bereik: een getal
+  expect(await staat((s) => s.software.meldingen)).toEqual([]);
+
+  // Live, in de pagina: gate open, de envelop komt op naar het houdniveau (0,7 × 5 V); gate dicht, hij zakt.
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("live");
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
+  await page.waitForTimeout(400);
+  expect(await uit()).toBeLessThan(0.1);
+  await page.keyboard.down("a");
+  await expect.poll(uit, { timeout: 10_000 }).toBeGreaterThan(3);
+  await page.keyboard.up("a");
+  await expect.poll(uit, { timeout: 10_000 }).toBeLessThan(0.3);
+  // De knop attack op zijn hoogste stand (2000 ms): na een halve seconde is de envelop nog lang niet boven.
+  await attack.fill("1");
+  await expect(attack).toHaveAttribute("data-waarde", "2000");
+  expect(await staat((s) => s.softwareStand)).toEqual({ "vb:softwareproef:U1#attack": 2000 });
+  await page.keyboard.down("a");
+  await page.waitForTimeout(600);
+  const traag = await uit();
+  expect(traag).toBeGreaterThan(0.2);
+  expect(traag).toBeLessThan(3);
+  await page.keyboard.up("a");
+
+  // Met geluid rekent de module in de AudioWorklet: ze begint daar met de knop zoals hij stond (traag),
+  // en de knop verdraaien werkt daar ook (snel).
+  await page.getByTestId("simulatie-geluid-aan").check();
+  await page.getByTestId("simulatie-schakeling-start").click();
+  await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("met geluid", { timeout: 60_000 });
+  await expect(attack).toHaveAttribute("data-waarde", "2000");
+  await expect.poll(async () => (await uit()) ?? 9, { timeout: 10_000 }).toBeLessThan(0.3);
+  await page.keyboard.down("a");
+  await page.waitForTimeout(600);
+  const traagWorklet = await uit();
+  expect(traagWorklet).toBeGreaterThan(0.2);
+  expect(traagWorklet).toBeLessThan(3);
+  await page.keyboard.up("a");
+  await expect.poll(uit, { timeout: 15_000 }).toBeLessThan(0.3);
+  await attack.fill("0");
+  await expect(attack).toHaveAttribute("data-waarde", "1");
+  await page.keyboard.down("a");
+  await expect.poll(uit, { timeout: 10_000 }).toBeGreaterThan(3);
+  await page.keyboard.up("a");
+  expect(await staat((s) => s.fout || "")).toBe("");
+  expect(await staat((s) => s.software.meldingen)).toEqual([]);
+
+  // Met ngspice rekent het onderdeel niet: dat staat erbij.
+  await page.getByTestId("simulatie-schakeling-motor").selectOption("nauwkeurig");
+  await expect(blok).toContainText("rekent alleen met Rekenen op Live");
+});

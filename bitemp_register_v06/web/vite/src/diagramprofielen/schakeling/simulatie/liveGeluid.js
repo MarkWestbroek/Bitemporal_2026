@@ -68,6 +68,18 @@ class OmniumLiveKern extends AudioWorkletProcessor {
           this.rijen = Array.from({ length: k.y.length }, () => new Float64Array(128));
           this.port.postMessage({ soort: "klaar" });
         } catch (fout) { this.port.postMessage({ soort: "fout", fout: String((fout && fout.message) || fout) }); }
+      } else if (d.soort === "software") {
+        // De code van de softwareonderdelen: hier opnieuw gemaakt uit platte gegevens en de bytes van de
+        // module, vóór de eerste kern. De kern vraagt haar op via globalThis.omniumSoftware.
+        let meldingen;
+        try {
+          const r = globalThis.softwareUitBronnen(d.bronnen, (ref) => d.artefacten[ref.bron + (ref.versie ? "@" + ref.versie : "")]);
+          globalThis.omniumSoftware = r.extern; this.software = r.software; meldingen = r.meldingen;
+        } catch (fout) { meldingen = [{ subckt: "", onderdeel: "Software", reden: String((fout && fout.message) || fout) }]; }
+        this.port.postMessage({ soort: "software", meldingen });
+      } else if (d.soort === "knop") {
+        const sw = this.software && this.software[d.subckt];
+        if (sw) { try { sw.zetKnop(d.id, d.waarde); } catch (fout) { /* een knop die de module niet heeft */ } }
       } else if (d.soort === "loop") this.loopt = !!d.aan;
       else if (d.soort === "luister") { this.luister = d.index; if (this.menger) this.menger.filterAlleen([d.index]); }
       else if (d.soort === "ruis") this.ruis = d.ampl || 0;
@@ -149,7 +161,7 @@ registerProcessor("omnium-live-kern", OmniumLiveKern);
  *   `toestand`: waar de kern begint (van een kern uit dezelfde netlijst); `luister`: de vectornaam
  *   (`v(n2)`) die naar de uitgang gaat; `opPunten`: de rasterpunten voor het scherm, per partij.
  */
-export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, toestand, luister = null, volume = 0.2, compressie = false, kast = "geen", opPunten, opScoop, opFout }) {
+export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemonster, chips, software = null, toestand, luister = null, volume = 0.2, compressie = false, kast = "geen", opPunten, opScoop, opFout, opSoftware }) {
   const opzet = liveOpzet(netlijst, { knopen, stromen, stap, overbemonster, chips });
   /** @type {Map<string, number>} de vormen die de worklet al heeft */
   const vormen = new Map();
@@ -167,7 +179,8 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     await ctx.close();
     throw new Error(`De geluidsuitgang draait op ${ctx.sampleRate} Hz; de live motor rekent op ${opzet.fs} Hz.`);
   }
-  const url = URL.createObjectURL(new Blob([PROCESSOR], { type: "text/javascript" }));
+  // Met softwareonderdelen gaat hun laag (als tekst, van het scherm) voorop: de worklet laadt geen modules.
+  const url = URL.createObjectURL(new Blob([software?.tekst ? `${software.tekst}\n` : "", PROCESSOR], { type: "text/javascript" }));
   try {
     await ctx.audioWorklet.addModule(url);
   } finally {
@@ -195,6 +208,7 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   knoop.port.onmessage = (e) => {
     const d = e.data;
     if (d.soort === "klaar") return warm(null);
+    if (d.soort === "software") return opSoftware?.(d.meldingen);
     if (d.soort === "fout") return gestart ? opFout(d.fout) : warm(d.fout);
     if (d.soort === "opname") {
       if (opname) opname.stukken.push(...d.stukken);
@@ -211,6 +225,8 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
   // Wachten tot de kernen warm zijn, met de klok stil (`loop` zet hem aan): anders telt de browser het
   // opwarmen als onderbrekingen.
   await ctx.suspend();
+  // De softwareonderdelen eerst: de kern die hierna komt vraagt hun code op bij het bouwen.
+  if (software) knoop.port.postMessage({ soort: "software", bronnen: software.bronnen, artefacten: software.artefacten });
   knoop.port.postMessage({ ...eerste, toestand, opwarmen: OPWARMEN_MS });
   const fout = await Promise.race([isWarm, new Promise((r) => setTimeout(() => r(null), 2 * OPWARMEN_MS))]);
   gestart = true;
@@ -293,6 +309,8 @@ export async function maakLiveGeluid(netlijst, { knopen, stromen, stap, overbemo
     kastRespons: (/** @type {ArrayBuffer|null} */ bytes) => kastje.zetRespons(bytes),
     /** Compressie bij het beluisteren aan of uit: elk signaal even hard uit de luidspreker. */
     compressie: (/** @type {boolean} */ aan) => knoop.port.postMessage({ soort: "compressie", aan: !!aan }),
+    /** Een knop van een softwareonderdeel verdraaien (in de eenheid van de module). */
+    softwareKnop: (/** @type {string} */ subckt, /** @type {string} */ id, /** @type {number} */ waarde) => knoop.port.postMessage({ soort: "knop", subckt, id, waarde }),
     /** De piek van wat er nu naar de uitgang gaat (0–1). */
     niveau() {
       meter.getFloatTimeDomainData(venster);
