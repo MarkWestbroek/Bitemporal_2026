@@ -102,27 +102,42 @@ const sr595Aan = (ttl) => {
 };
 
 /**
- * De 165 (1.44.0): s[0..7] het register (D0 eerst, Q7 is s[7]), s[8] de vorige stand van (CP of CE).
+ * De 165 (1.44.0; sinds 1.69.0 met zijn elektrische kant, zoals sr595Aan): s[0..7] het register (D0 eerst, Q7 is
+ * s[7]), s[8] de vorige stand van (CP of CE), s[9] die van CP: het geheugen van zijn schmitt-trigger.
  * PL laag laadt meteen, ook zonder klok.
- * @type {Chip}
+ * @param {boolean} ttl
+ * @returns {Chip}
  */
-const SR165 = {
-  soort: "74x165",
-  lees: ["pl", "cp", "ce", "ds", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"],
-  schmitt: ["cp"],
-  uit: ["q7", "q7n"],
-  lengte: 9,
-  js: `{
-  begin(s, inp, uit) { s[8] = inp[1] || inp[2] ? 1 : 0; if (!inp[0]) this.laad(s, inp); this.zet(s, uit); },
-  stap(s, inp, uit) {
-    const k = inp[1] || inp[2] ? 1 : 0;
-    if (!inp[0]) this.laad(s, inp);
-    else if (k && !s[8]) { for (let i = 7; i > 0; --i) s[i] = s[i - 1]; s[0] = inp[3]; }
-    s[8] = k; this.zet(s, uit);
+const sr165 = (ttl) => {
+  const lees = ["pl", "cp", "ce", "ds", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "vp", "vn"];
+  return {
+    soort: "74x165",
+    lees,
+    analoog: lees,
+    uit: ["q7", "q7n"],
+    analoogUit: ["q7", "q7n"],
+    uitWeerstand: 50,
+    lengte: 10,
+    js: `{
+  begin(s, inp, uit) {
+    const d = this.drempel(inp);
+    s[9] = inp[1] > d ? 1 : 0; s[8] = s[9] || inp[2] > d ? 1 : 0;
+    if (!(inp[0] > d)) this.laad(s, inp, d);
+    this.zet(s, inp, uit);
   },
-  laad(s, inp) { for (let i = 0; i < 8; ++i) s[i] = inp[4 + i]; },
-  zet(s, uit) { uit[0] = s[7]; uit[1] = s[7] ? 0 : 1; },
+  stap(s, inp, uit) {
+    const d = this.drempel(inp), h = ${ttl ? "0.1" : "0.1 * (inp[12] - inp[13])"};
+    s[9] = inp[1] > (s[9] ? d - h : d + h) ? 1 : 0;
+    const k = s[9] || inp[2] > d ? 1 : 0;
+    if (!(inp[0] > d)) this.laad(s, inp, d);
+    else if (k && !s[8]) { for (let i = 7; i > 0; --i) s[i] = s[i - 1]; s[0] = inp[3] > d ? 1 : 0; }
+    s[8] = k; this.zet(s, inp, uit);
+  },
+  drempel(inp) { return ${ttl ? "inp[13] + 1.4" : "(inp[12] + inp[13]) / 2"}; },
+  laad(s, inp, d) { for (let i = 0; i < 8; ++i) s[i] = inp[4 + i] > d ? 1 : 0; },
+  zet(s, inp, uit) { uit[0] = s[7] ? inp[12] : inp[13]; uit[1] = s[7] ? inp[13] : inp[12]; },
 }`,
+  };
 };
 
 // Flipflops en tellers (1.47.0), de logica van digitaleTellers.js. Overal is s[lengte − 1] de vorige klok.
@@ -483,7 +498,7 @@ export const CHIPS = {
   // Dezelfde chip als kiezer: een bron per uitgang, zonder schakelaars.
   KIES8816YX: kiezer8816(true), KIES8816XY: kiezer8816(false),
   // De logica van de 74HC595 en 74HC165 (digitaleModellen.js); de T-vorm hoort bij HCT.
-  SR595, SR595T: SR595, SR595AAN: sr595Aan(false), SR595AANT: sr595Aan(true), SR165, SR165T: SR165,
+  SR595, SR595T: SR595, SR595AAN: sr595Aan(false), SR595AANT: sr595Aan(true), SR165: sr165(false), SR165T: sr165(true),
   // Decoders (digitaleModellen.js); de T-vorm hoort bij HCT.
   DEC138: decoder({ ...A3, laag: true, ttl: false }), DEC138T: decoder({ ...A3, laag: true, ttl: true }),
   DEC238: decoder({ ...A3, laag: false, ttl: false }), DEC238T: decoder({ ...A3, laag: false, ttl: true }),

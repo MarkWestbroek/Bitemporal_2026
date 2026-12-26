@@ -73,6 +73,8 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ### Gewijzigd
 
+- **Schakeling 1.69.0: het schuifregister 74x165 rekent live lichter** (26-12, vraag Mark), met drempels en uitgangen in
+  de chip. De winst is klein, want hij was al licht: een losse chip gaat van 0,5 naar 0,4 % van de echte tijd.
 - **Schakeling 1.68.0: een schuifregister 74x595 met OE vast aan VSS rekent live lichter** (26-12, vraag Mark). De
   matrixkaart van MusicBrain gaat daarmee van 7,4 naar 4,5 % van de echte tijd (vergeleken met 1.67.0). Wordt OE
   bediend, dan blijft het bestaande model staan, want alleen dat kan de uitgangen loskoppelen.

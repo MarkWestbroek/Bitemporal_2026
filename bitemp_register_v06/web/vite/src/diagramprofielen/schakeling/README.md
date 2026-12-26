@@ -225,6 +225,12 @@ Met de motorpunten van 09-12 (opt-in in de descriptor) erbij:
   5 s op de matrixkaart, telkens om en om: 1.67.0 geeft 7,4 % en 1.68.0 4,5 %, allebei met de kern die nullen overslaat.
   Op een drukke computer is het meer: vergelijk alleen getallen uit dezelfde meting.
 
+  Sinds 1.69.0 (26-12) rekent ook **de 74x165** helemaal als chip (`SR165`); zijn uitgangen zijn nooit los, dus dat kan
+  altijd. Een losse chip gaat van 0,5 naar 0,4 %. **Een puls korter dan een monster (21 µs) ziet live geen enkele chip.**
+  Op de kaart gatein8 maken C3 (220 pF) en R9 (10k) een laadpuls van 2 µs op PL: in het echt genoeg, maar live laadt het
+  register niet en leest de kaart nullen. ngspice leest dan ook verkeerd: de geheugenknopen van het model volgen met
+  20 µs. Met 22 nF klopt de uitlezing in allebei. Dat was voor 1.69.0 live ook zo.
+
   Ook sinds 1.50.0: **de voedingslijn** (`voedingsdelen.js`). Deze onderdelen werden overgeslagen, waardoor de
   rail erachter onderbroken was.
 
