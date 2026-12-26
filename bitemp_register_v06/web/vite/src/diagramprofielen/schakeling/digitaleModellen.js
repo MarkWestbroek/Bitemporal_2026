@@ -116,6 +116,28 @@ const kern595 = (naam) => {
   ]);
 };
 
+const NUMMERS595 = { ser: 14, srclk: 11, rclk: 12, srclr: 10, oe: 13, qa: 15, qb: 1, qc: 2, qd: 3, qe: 4, qf: 5, qg: 6, qh: 7, qhs: 9, vdd: 16, vss: 8 };
+
+/**
+ * De 595 waarvan OE vast aan VSS ligt (1.68.0): de uitgangen zijn nooit los, dus de hele chip kan live in CHIPS
+ * (`SR595AAN`), zonder niet-lineaire bronnen. Een chip kan zijn uitgang niet loskoppelen; daarom kiest de vertaler
+ * (spice.js) deze vorm alleen als OE op dezelfde knoop zit als VSS. ngspice rekent het gewone model, met OE aan VSS.
+ */
+function schuif595Aan(ttl) {
+  const naam = ttl ? "HCT595AAN" : "HC595AAN", kern = ttl ? "SR595AANT" : "SR595AAN", gewoon = schuif595(ttl);
+  const inn = ["ser", "srclk", "rclk", "srclr"], uit = [...Q8, "qhs"];
+  return {
+    naam,
+    tekst: model(naam, "Schuifregister 595 met opslag, OE vast aan VSS", [...inn, "oe", ...uit, "vdd", "vss"], [
+      "V_k kv vss DC 1", `Xk ${inn.join(" ")} vdd vss ${uit.join(" ")} kv vss ${kern}`, lek(["oe"]),
+    ], [gewoon.tekst, model(kern, "De 595 met OE aan VSS; in ngspice het gewone model", [...inn, "vp", "vn", ...uit, "vdd", "vss"], [
+      `Xg ${inn.join(" ")} vn ${uit.join(" ")} vp vn ${gewoon.naam}`,
+    ])]),
+    pinnen: opNummer(NUMMERS595),
+    uitleg: "schuifregister 595 met opslag, OE vast aan VSS (gedrag)",
+  };
+}
+
 /** De 74x595: de logica van binnen op 0 tot VDD, met de uitgangen van de 74-serie; OE hoog = los. */
 function schuif595(ttl) {
   const naam = ttl ? "HCT595" : "HC595", kern = ttl ? "SR595T" : "SR595";
@@ -130,8 +152,10 @@ function schuif595(ttl) {
       // De doorgifte naar het volgende register is nooit los.
       uitLos("qhs", "V(kqhs,vss)/max(V(vdd,vss),0.1)", "1"), lek(ttl ? ["oe", ...inn] : ["oe"]),
     ], [kern595(kern)]),
-    pinnen: opNummer({ ser: 14, srclk: 11, rclk: 12, srclr: 10, oe: 13, qa: 15, qb: 1, qc: 2, qd: 3, qe: 4, qf: 5, qg: 6, qh: 7, qhs: 9, vdd: 16, vss: 8 }),
+    pinnen: opNummer(NUMMERS595),
     uitleg: "schuifregister 595 met opslag (gedrag)",
+    /** Zitten deze twee pinnen op dezelfde knoop, dan neemt de vertaler het lichtere model. */
+    samen: { pinnen: ["oe", "vss"], maak: () => schuif595Aan(ttl) },
   };
 }
 

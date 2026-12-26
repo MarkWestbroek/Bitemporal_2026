@@ -557,7 +557,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
 
     // ── Ingebouwd gedragsmodel voor een gangbare chip (chipmodellen.js) ──
     const chip = () => {
-      const c = chipmodelVoor(typeBron);
+      let c = chipmodelVoor(typeBron);
       if (!c) return false;
       if (c.soort === "bronnen") {
         // Een DAC: elke uitgang een bron; de waarde komt van buiten (de grens met de software).
@@ -582,6 +582,11 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       if (mist.length) {
         overgeslagen.push({ naam, reden: `ingebouwd model ${c.naam}: pootje ${mist.join(", ")} niet gevonden of niet aangesloten` });
         return true;
+      }
+      // Een lichter model als twee pinnen aan elkaar liggen (de 595 met OE aan VSS, 1.68.0); de pinnen zijn dezelfde.
+      if (c.samen) {
+        const [k1, k2] = c.samen.pinnen.map((x) => knopen.get(bij.get(x)?.id));
+        if (k1 != null && k1 === k2) c = { ...c, ...c.samen.maak() };
       }
       voegModel(`chip:${c.naam}`, c.tekst);
       regels.push(`X${ref} ${c.pinnen.map((x) => knopen.get(bij.get(x.pin)?.id) || `NC_${ref}_${x.pin}`).join(" ")} ${c.naam}`);
