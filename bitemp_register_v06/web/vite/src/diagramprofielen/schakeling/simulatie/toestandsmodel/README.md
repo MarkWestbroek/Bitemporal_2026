@@ -365,6 +365,15 @@ hoort. Een kern die de toestand overneemt (een verdraaide potmeter) krijgt dat n
 dezelfde module doorlopen. Rekenen de oude en de nieuwe kern even samen (ze vloeien in elkaar over),
 dan rekent de nieuwste en krijgt de andere dezelfde uitgangen: de software loopt niet dubbel zo snel.
 
+**Na een wissel in de worklet stond de software stil (hersteld 26-12, gevonden door SIMSCH).** De
+worklet rekent drie kernen warm voor het geluid begint en haalt bij een wissel een warme reserve uit
+de voorraad. Die reserve had al eens gerekend en gold daardoor als meeloper van een kern die niet meer
+rekende: de uitgang bleef voor altijd staan. Nu telt een kern die opnieuw begonnen is (`begin`) weer
+als nieuw. Twee dingen erbij: het nummer van een stand begint op een toevallig getal, zodat een
+toestand van de pagina in de worklet nooit bij toeval bij een module daar hoort (de module begint dan
+opnieuw, ook na het warm rekenen); en een meeloper neemt het na 1024 tikken zelf over als de kern die
+rekende ophoudt. Warm rekenen met een toestand van dezelfde plek laat de module wel meelopen.
+
 **Geprobeerd met de echte ADSR** (`tp_mmb_ahdsr.wasm` uit MusicBrain, niet in deze repo; attack 20 ms,
 decay 100 ms, sustain 0,5, release 200 ms, schaal 5, DAC van 8 bits over 0–5 V, 100 Ω naar 10 kΩ): een
 gate van 200 ms geeft na 20 ms 4,95 V, zakt naar 2,49 V, en valt na het loslaten in 200 ms naar 0.

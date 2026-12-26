@@ -180,3 +180,48 @@ test("een gewone chip met een tik rekent zo vaak als zijn tik, niet elk monster"
     assert.ok(Math.abs(y[FS - 1] - 0.99) < 0.011, `${os}×: na een seconde ${y[FS - 1]}`);
   }
 });
+
+test("softwareonderdeel: na warm rekenen en een wissel naar een warme reserve rekent de module door (de worklet)", () => {
+  // Zoals de worklet het doet (Voorraad.warmOp, dan Menger.glijd): drie kernen met dezelfde code worden warm
+  // gerekend, één speelt, en bij een wissel neemt een warme reserve de toestand over. Die reserve gold als
+  // meeloper van een kern die niet meer rekende: de uitgang bleef voor altijd staan (SIMSCH, 26-12).
+  const pagina = mmbSoftware(nepModule(), { poorten: ["gate", "tel"] });
+  const worklet = mmbSoftware(nepModule(), { poorten: ["gate", "tel"] });
+  const model = (rl) => leidAf(net("PULSE(0 5 300m 1u 1u 10 20)").replace("RL uit 0 1G", `RL uit 0 ${rl}`), { fs: FS, uitgangen: ["uit"], chips: { TELLER: worklet.chip } });
+  // De toestand waar het geluid begint komt van de pagina: een andere plek, met haar eigen module.
+  const begin = maakKern(model("1G"), { extern: pagina.extern });
+  begin.blok(4800, new Float64Array(4800));
+  const t0 = begin.toestand();
+  const kernen = [maakKern(model("1G"), { extern: worklet.extern }), maakKern(model("1Meg"), { extern: worklet.extern }), maakKern(model("1G"), { extern: worklet.extern })];
+  const weg = new Float64Array(14400);
+  for (const k of kernen) { k.opnieuw(); k.zetToestand(t0); k.blok(14400, weg); }      // warm rekenen, tot 0,4 s: de gate gaat daarin hoog
+  assert.ok(weg[14399] > 0.9, "het warm rekenen laat de module tellen");
+  // De reserve is niet de kern die het laatst warm gerekend is: die zou toevallig nog de module laten rekenen.
+  const [speelt, reserve] = kernen;
+  speelt.opnieuw(); speelt.zetToestand(t0);
+  const a = new Float64Array(4800);
+  speelt.blok(4800, a);                                                                 // 0,1 tot 0,2 s: de gate is laag
+  assert.ok(a.every((v) => v === 0), `na het warm rekenen begint de module opnieuw: ${a[4799]}`);
+  // De wissel: een warme reserve uit de voorraad, als nieuw, neemt de toestand over.
+  reserve.opnieuw();
+  assert.deepEqual(reserve.neemOver(speelt.toestand()), []);
+  const b = new Float64Array(48 * 400), c = new Float64Array(48 * 20);
+  for (let k = 0; k < 20; ++k) { reserve.blok(48, b.subarray(k * 48, k * 48 + 48)); speelt.blok(48, c.subarray(k * 48, k * 48 + 48)); }   // ze vloeien over
+  reserve.blok(48 * 380, b.subarray(48 * 20));                                           // tot 0,6 s: vanaf 0,3 s is de gate hoog
+  assert.ok(Math.abs(b[b.length - 1] - 3.0) < 0.03, `de module telt door na de wissel: ${b[b.length - 1]}`);
+});
+
+test("softwareonderdeel: houdt de kern die de module laat rekenen op, dan neemt een meeloper het na een tijd over", () => {
+  const sw = mmbSoftware(nepModule(), { poorten: ["gate", "tel"] });
+  const model = leidAf(net("DC 5"), { fs: FS, uitgangen: ["uit"], chips: { TELLER: sw.chip } });
+  const oud = maakKern(model, { extern: sw.extern }), nieuw = maakKern(model, { extern: sw.extern });
+  const y = new Float64Array(48 * 3000);
+  oud.blok(480, y);
+  assert.deepEqual(nieuw.neemOver(oud.toestand()), []);
+  nieuw.blok(480, y);                                   // de nieuwe rekent nu
+  const voor = sw.tikken("XU1");
+  oud.blok(48 * 1000, y);                               // alleen de oude rekent nog: 1000 tikken meelopen
+  assert.equal(sw.tikken("XU1"), voor, "zolang hij meeloopt rekent de module niet");
+  oud.blok(48 * 100, y);
+  assert.ok(sw.tikken("XU1") > voor + 50 && sw.tikken("XU1") <= voor + 100, `daarna neemt hij het over: ${sw.tikken("XU1") - voor} tikken`);
+});
