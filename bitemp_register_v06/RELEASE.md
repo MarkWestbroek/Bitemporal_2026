@@ -28,8 +28,9 @@ Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (
   spoelstromen.
 - **Live kern** (CC-SPICE): vaste vertraging, chips in het werkpunt, softwareonderdeel, sneller bij grote
   schema's.
-- Niet beluisterd: de geluidsfuncties (kast, compressie, pedalen, veergalm, chorus, gitaar) zijn getest in
-  unit- en browsertests, niet op het gehoor. Er is nog geen voorbeeld met een softwareonderdeel.
+- Beluisterd door Mark (25-12): "Ik heb de buizen versterker, phaser enz. gisteren getest op het oor. Ze
+  klinken goed." Welke voorbeelden precies is niet vastgelegd. Er is nog geen voorbeeld met een
+  softwareonderdeel.
 - render 0.6.21: de code van studio 0.73.0 (Schakeling 1.71.0).
 - Fundament: staat nog op frontend 0.70.0 / render 0.6.18; de nieuwe images kunnen er direct overheen,
   zonder nieuwe devloop.
