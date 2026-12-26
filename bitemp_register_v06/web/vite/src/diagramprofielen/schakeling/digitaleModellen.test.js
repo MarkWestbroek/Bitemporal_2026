@@ -329,3 +329,21 @@ test("de vertaler neemt het lichte model alleen als OE op dezelfde knoop zit als
   assert.equal(vertaal("0", "VEE"), "HCT595");
   assert.equal(vertaal(null), "HCT595", "OE hangt open");
 });
+
+// ── De 165 helemaal als chip (1.69.0) ───────────────────────────────────────────────────────
+test("twee 165's achter elkaar: laden, zestien bits schuiven en Q niet, live en in ngspice, HC en HCT op 3,3 V", async () => {
+  const D = [1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0];
+  for (const [w, hoog] of [["74HC165", 5], ["74HCT165", 3.3]]) {
+    const c = chip(w), x = (nr, ds, q, bits8) => xRegel(nr, w, { pl: "pl", cp: "clk", ce: "0", ds, ...Object.fromEntries(bits8.map((b, i) => [`d${i}`, b ? "h" : "0"])), q7: q, q7n: `${q}n`, vdd: "v", vss: "0" });
+    // De klok begint hoog: dat is geen flank. Daarna 16 opgaande flanken vanaf 2 ms.
+    const regels = [c.tekst, V5, `Vh h 0 DC ${hoog}`, trapje("pl", [[0, 0], [0.5, hoog]]), `Vclk clk 0 PULSE(${hoog} 0 1.5m 1u 1u 0.5m 1m)`,
+      x(1, "0", "q", D.slice(0, 8)), x(2, "q", "z", D.slice(8)), "Rq q 0 1k", "Rz z 0 1k"];
+    for (const [m, u] of await beide(regels, ["q", "qn", "z", "zn"], 0.0185)) {
+      const lees = Array.from({ length: 16 }, (_, i) => bits(u, ["z"], (1.8 + i) / 1e3)).join("");
+      assert.equal(lees, [...D].reverse().join(""), `${w} ${m}`);
+      assert.equal(bits(u, ["z"], 0.018), "0", `${w} ${m}: daarna DS van de eerste (laag)`);
+      for (const t of [0.0018, 0.0048, 0.0098]) assert.notEqual(bits(u, ["z"], t), bits(u, ["zn"], t), `${w} ${m} Q en Q niet`);
+      bijna(Math.max(...u.z), 5 * 1000 / 1050, 0.02, `${w} ${m}: 50 ohm achter de uitgang`);
+    }
+  }
+});
