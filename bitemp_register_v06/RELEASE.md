@@ -8,6 +8,32 @@
 
 ---
 
+## studio 0.73.0 / render 0.6.21 (2026-12-26) — api blijft 0.46.0
+
+Op vraag van Mark (26-12, via SIMSCH: "Ja, push en vraag omnium-ui om een release"). Alleen de Studio en de
+render-service; de backend is ongewijzigd.
+
+Schemawijziging: **nee**. Rebuild uit het Studio-project: **nee**. Andere stap (compose, `.env`, script):
+**nee**. Geen nieuwe env-variabelen.
+
+- **Schakeling 1.50.0 → 1.71.0** (ONDERDEELBIEB, M2-ELECTRONICA). Onderdelen die rekenen: MT8816 (ook als
+  kiezer), voedingslijn, relais, luidspreker, OTA, JFET's en diodes op typenaam, emmertjeslijn (BBD) met
+  klokchip, jacks, jumpers, draaiknop met drukas, MCP23017; decoders en schuifregisters rekenen live lichter.
+  Voorbeelden in een nieuwe rubriek *Gitaar en effecten*: Tube Screamer, Big Muff, wah, veergalm, chorus en
+  de bedrading van een elektrische gitaar; de buizenversterker heeft een echte luidspreker. 1.71.0: het
+  softwareonderdeel in het model.
+- **Simulatie in het scherm** (SIMSCH): eigen schaal per signaal, compressie en luidsprekerkast bij het
+  beluisteren, jack/jumper/draaiknop bedienbaar op het schema, toon op IN en luisteren op UIT bij het
+  openen, de bron blijft staan bij een schemawissel, het softwareonderdeel in het scherm, narekenen met
+  spoelstromen.
+- **Live kern** (CC-SPICE): vaste vertraging, chips in het werkpunt, softwareonderdeel, sneller bij grote
+  schema's.
+- Niet beluisterd: de geluidsfuncties (kast, compressie, pedalen, veergalm, chorus, gitaar) zijn getest in
+  unit- en browsertests, niet op het gehoor. Er is nog geen voorbeeld met een softwareonderdeel.
+- render 0.6.21: de code van studio 0.73.0 (Schakeling 1.71.0).
+- Fundament: staat nog op frontend 0.70.0 / render 0.6.18; de nieuwe images kunnen er direct overheen,
+  zonder nieuwe devloop.
+
 ## studio 0.72.0 / render 0.6.20 (2026-12-24) — api blijft 0.46.0
 
 Op vraag van Mark (24-12, via SIMSCH: "vraag OMNIUM-UI om een release met Schakeling 1.47.0"); wat daarna
