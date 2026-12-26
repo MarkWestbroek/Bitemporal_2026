@@ -2077,7 +2077,7 @@ test("openen: de toon staat op IN en het luisteren op UIT; wat je weghaalt blijf
       ({ VOORBEELDEN, REGISTER, id }) => {
         const m = window.__e2eModules;
         const v = m[VOORBEELDEN].VOORBEELDEN.find((x) => x.id === id);
-        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: { [v.diagram.id]: v.diagram }, actiefDiagramId: v.diagram.id });
+        m[REGISTER].getProfieltype("schakeling05").useStore.getState().laadModel({ diagramTypeId: "schakeling", elements: v.elements, diagrams: Object.fromEntries([v.diagram, ...(v.binnen || [])].map((d) => [d.id, d])), actiefDiagramId: v.diagram.id });
       },
       { VOORBEELDEN, REGISTER, id }
     );
@@ -2107,6 +2107,30 @@ test("openen: de toon staat op IN en het luisteren op UIT; wat je weghaalt blijf
   await expect(page.getByTestId("simulatie-schakeling-status")).toContainText("live op 48 kHz", { timeout: 60_000 });
   expect(await staat((s) => s.invoer)).toBeNull();
   expect(await staat((s) => s.meters.length)).toBe(2);
+
+  // De bron blijft staan: een sinus van 437 Hz op 0,5 V. Toon weg en weer op IN: dezelfde bron.
+  await open("tube-screamer");
+  await expect.poll(() => staat((s) => s.invoer?.knoop || "")).not.toBe("");
+  const plekIn = await staat((s) => s.invoer.knoop);
+  await page.getByTestId("simulatie-invoer-vorm").selectOption("sinus");
+  await page.getByTestId("simulatie-invoer-f").fill("2.64");
+  await page.getByTestId("simulatie-invoer-top").fill("-0.3");
+  const bron = await staat((s) => ({ vorm: s.invoer.vorm, f: s.invoer.f, top: s.invoer.top }));
+  expect(bron).toEqual({ vorm: "sinus", f: 437, top: 0.5 });
+  await page.getByTestId("simulatie-invoer-knoop").selectOption("");
+  expect(await staat((s) => s.invoer)).toBeNull();
+  await page.getByTestId("simulatie-invoer-knoop").selectOption(plekIn);
+  expect(await staat((s) => ({ vorm: s.invoer.vorm, f: s.invoer.f, top: s.invoer.top }))).toEqual(bron);
+  // Naar de binnenkant van een blok (geen IN: geen toon) en terug naar het blokschema: de toon staat
+  // weer op IN, met dezelfde bron.
+  const kiezer = page.getByTestId("simulatie-schakeling-diagram");
+  const blokschema = await kiezer.inputValue();
+  await kiezer.selectOption(await kiezer.locator("option").last().getAttribute("value"));
+  await expect.poll(() => staat((s) => Object.keys(s.knoopVan).length)).toBeGreaterThan(0);
+  expect(await staat((s) => s.invoer)).toBeNull();
+  await kiezer.selectOption(blokschema);
+  await expect.poll(() => staat((s) => s.invoer?.knoop || "")).toBe(plekIn);
+  expect(await staat((s) => ({ vorm: s.invoer.vorm, f: s.invoer.f, top: s.invoer.top }))).toEqual(bron);
 
   // Een schema met alleen een uitgang (de basdrum): een meter op UIT, geen toon.
   await open("cr78-basdrum");
