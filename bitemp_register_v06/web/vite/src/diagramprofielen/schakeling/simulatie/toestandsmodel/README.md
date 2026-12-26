@@ -308,6 +308,8 @@ eenvoudig: tellen op een flank. Dat rekent de motor nu apart.
 | `uitWeerstand` | de weerstand achter een analoge uitgang, in ohm (standaard 500) |
 | `lengte` | hoeveel getallen de toestand `s` van één chip telt |
 | `js` | de tekst van `{ begin(s, inp, uit) { … }, stap(s, inp, uit) { … } }` |
+| `extern` | in plaats van `js` (26-12, een softwareonderdeel): de naam waaronder de gastheer de code levert |
+| `tik` | hoe vaak per seconde de chip rekent (26-12); zonder: elk monster |
 
 De kern doet de elektrische kant (spanning naar 0 of 1 en terug), de chip alleen de logica: `inp` en
 `uit` zijn nullen en enen (behalve een `analoog` pootje in `inp`). Een flank herkent de chip zelf, met de vorige waarde in `s`. `begin` loopt
@@ -326,6 +328,56 @@ stand staan. Vindt Newton na een ronde geen werkpunt meer, dan geldt de ronde er
 geeft daarvoor achter de condensatoren en de lijnen ook de spanning van elke uitgang (`chipRijen` in
 `afleiden.js`). Zonder `werkpunt()` (inslingeren) is er niets veranderd. `toestand()` bewaart
 per chip `s`, `inp` en `uit` achter elkaar.
+
+### Softwareonderdeel: code midden in de schakeling (26-12-2026)
+
+Stap 5 van het plan *Digitale onderdelen* (§6): een kleine microcontroller die een ADSR doet, met de
+gate als ingang en de CV als uitgang. Het gedrag is code, geen formule. In de kern is dat een chip met
+twee dingen erbij:
+
+- **`extern`**: de code komt van buiten. De kern vraagt per chip `extern[naam](chipnaam)` en krijgt een
+  object met `begin` en `stap`. `maakKern(model, { extern })` geeft ze mee; `schrijfModule` maakt
+  `maakKern(extern)`; een kern die uit zijn vorm gebouwd wordt (de voorraad, de worklet) leest
+  `globalThis.omniumSoftware`. Ontbreekt de code, dan zegt de kern welk onderdeel welke code mist.
+- **`tik`**: de chip rekent op zijn eigen frequentie. Tussen twee tikken leest hij niet en houdt hij
+  zijn uitgangen vast. Het deel van een tik dat verstreken is, gaat mee in `toestand()`.
+
+`software.js` (`mmbSoftware`) maakt zo'n chip van een WASM-module met het ABI van MusicBrain
+(`tools/mmb-wasm/mmb_abi.h`: poorten met id en soort, knoppen, `mmb_init`, `mmb_render`):
+
+| Wat | Hoe |
+|---|---|
+| tik | `mmb_native_rate / mmb_block` (de ADSR: 1 kHz) |
+| ingang `gate` | hoog boven `drempel` (standaard 2,5 V) |
+| ingang en uitgang `cv` | volt, maal `schaal` per poort (een omhullende van 0 tot 1 met schaal 5 geeft 0 tot 5 V) |
+| `audio` | ±1 is ±`audioVolt` (standaard 5 V) |
+| uitgang `gate` | 0 of `hoog` (standaard 5 V) |
+| `adc`, `dac` | per poort bits en bereik: de spanning wordt begrensd en afgerond |
+| `poorten` | welke poorten een pootje zijn; een ingang die er niet bij staat is voor de module niet aangesloten |
+| `knoppen`, `zetKnop` | de stand van de knoppen van de module, ook terwijl het loopt |
+
+De module draait in de zandbak van WebAssembly: elke import is een functie die niets doet.
+
+**Opnieuw beginnen en doorlopen.** De toestand van de software zit in de module, niet in `s`. `begin`
+loopt ook bij het maken van een kern en in elke ronde van het werkpunt, dus de module begint pas echt
+opnieuw bij de eerste tik daarna. `s[0]` is het nummer van de stand van de module waar de kern bij
+hoort. Een kern die de toestand overneemt (een verdraaide potmeter) krijgt dat nummer mee en laat
+dezelfde module doorlopen. Rekenen de oude en de nieuwe kern even samen (ze vloeien in elkaar over),
+dan rekent de nieuwste en krijgt de andere dezelfde uitgangen: de software loopt niet dubbel zo snel.
+
+**Geprobeerd met de echte ADSR** (`tp_mmb_ahdsr.wasm` uit MusicBrain, niet in deze repo; attack 20 ms,
+decay 100 ms, sustain 0,5, release 200 ms, schaal 5, DAC van 8 bits over 0–5 V, 100 Ω naar 10 kΩ): een
+gate van 200 ms geeft na 20 ms 4,95 V, zakt naar 2,49 V, en valt na het loslaten in 200 ms naar 0.
+0,6 s geluid kost 5 ms rekenen.
+
+**Wat het niet doet:**
+
+- `zetToestand` naar een eerder moment zet de module niet terug: zij loopt door vanaf waar ze is.
+- De worklet en de Studio leveren de code nog niet aan (`globalThis.omniumSoftware`), en er is nog
+  geen onderdeelsoort die naar een module verwijst. Dat is werk van SIMSCH en M2-ELECTRONICA.
+- ngspice kent het onderdeel niet. Zonder terugkoppeling kan de uitvoer als PWL-bron nagespeeld
+  worden (plan §6); dat is niet gebouwd.
+- Modules die op de bus schrijven (`MMB_BUS`) worden uitgevoerd, maar hun frames worden niet gelezen.
 
 De ingebouwde chips staan in `CHIPS`, met de hand geschreven: de 4017 en (24-12-2026, Schakeling 1.44.0) de
 logica van de 74x595 en 74x165 (`SR595`, `SR165`; met een T erachter voor HCT), en (1.47.0) de flipflops en tellers
@@ -574,6 +626,45 @@ plaats van 15 ms. Van de voorbeelden gaan de oscillator en de phaser met JFET's 
 de multivibrator van 14 naar 8 per seconde; de rest rekent gelijk (grootste verschil 7e-8 V).
 `dieper: 1` in `leidAf` zet het uit.
 
+### Een derde poging, vanaf nul (26-12-2026)
+
+Een deelstap die geen oplossing vindt, werd al een tweede keer gerekend vanuit de oplossing van de
+grove stap. Lukt dat ook niet (of was er geen grove oplossing), dan zoekt Newton nu een derde keer,
+vanaf nul: alle juncties uit, zoals het werkpunt gezocht wordt. `teller.vanNul` telt hoe vaak;
+`zonderVanNul` in `maakKern` zet het uit.
+
+Aanleiding: de multivibrator. Gevolgd per ronde (26-12): op het moment van omklappen houdt de
+oplossing waar Newton vandaan komt op te bestaan. Vlak daarvoor is de Jacobiaan bijna singulier, en
+Newton blijft rond die plek springen: stappen van een halve millivolt, een rest die van 1e-5 naar
+0,1 V gaat en terug, honderd ronden lang. De oplossing aan de andere kant ligt volts verderop (de
+basis van de transistor die uitgaat zakt 7 V). Vanaf nul loopt Newton niet langs die plek en vindt hij
+de andere kant vaak wel.
+
+| | zonder | met |
+|---|---|---|
+| multivibrator, 3 s, live | 21 monsters zonder oplossing | 6 |
+| multivibrator, 6 s, de kern alleen | 40 | 15 |
+| stem op CV −2, 1 s, zonder `dieper` | meer dan 3 | 0 |
+| de andere 37 voorbeelden, 3 s | 0 | 0, tot op het bit gelijk |
+
+De periode van de multivibrator blijft binnen de toets tegen ngspice (556,2 ms); ze schuift een paar
+tienden van een milliseconde, zoals bij elke wijziging in hoe de omklap gevonden wordt.
+
+**Wat niet hielp** (geprobeerd en weer weggehaald):
+
+- *Capaciteiten aan de transistors* (10 pF tot 10 nF op basis en collector): de omklap blijft binnen
+  één deelstap, het aantal missers verandert grillig.
+- *Meer ronden* (300, 3000): van 21 naar 16 en 7, en drie keer zo traag. Newton springt, hij kruipt niet.
+- *Een stoot langs de richting waarin de Jacobiaan singulier is* (0,1 en 0,5 V, naar beide kanten):
+  Newton valt terug naar dezelfde plek. De andere oplossing ligt verder weg dan een stoot reikt.
+- *Een kleine rest als oplossing laten gelden*: de resten zijn niet klein (mediaan 4 mV, tot 96 mV),
+  dus dat zou missers verbergen in plaats van oplossen.
+
+Wat de laatste missers zou wegnemen is de kromme van oplossingen volgen over de omklap heen
+(voortzetting langs de booglengte: terug in de tijd over de labiele tak en weer vooruit). Dat is niet
+gebouwd: de missers kosten geen nauwkeurigheid die te horen of te meten is (de kern neemt de beste
+stand en vindt de andere kant een of twee monsters later).
+
 ### Vorm en getallen: warme kernen
 
 Een potmeter verdraaien is een nieuwe afleiding, en tot 17-12-2026 ook een nieuwe `new Function`. V8
@@ -652,8 +743,9 @@ nog een factor vier ruimte.
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
-- Een flank van een transistor die sneller omklapt dan een 32e stap (de multivibrator); Early-effect
-  en junctiecapaciteiten.
+- Een flank van een transistor die omklapt binnen één deelstap (de multivibrator): sinds 26-12 nog
+  ongeveer een derde van de missers (zie *Een derde poging, vanaf nul*); de rest vraagt het volgen van de
+  oplossingskromme over de omklap. Early-effect en junctiecapaciteiten.
 - De afleiding van een grote schakeling (meer dan twee MT8816-chips): de oplosser is vol, niet ijl, en
   kost de derde macht van het aantal knopen. Het omzetten van een kruispunt zelf is sinds 25-12 kort.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.

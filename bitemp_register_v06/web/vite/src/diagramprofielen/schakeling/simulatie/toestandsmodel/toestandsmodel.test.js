@@ -534,6 +534,11 @@ test("multivibrator: periode en niveaus zoals ngspice (556,2 ms; 0,03 en 7,67 V)
   assert.ok(Math.abs(laagste(b.subarray(N / 2)) + 6.337) < 0.1, `basis zakt tot ${laagste(b.subarray(N / 2))}`);
   // De omklap zelf convergeert niet (plan Live simulatie §8.4): de kern telt dat en loopt door.
   assert.ok(kern.teller.nietGeconvergeerd > 0 && kern.teller.nietGeconvergeerd < 0.02 * N);
+  // Een mislukte deelstap zoekt een derde keer, vanaf nul (26-12): ongeveer een derde van de missers blijft.
+  const oud = maakKern(model, { zonderVanNul: true });
+  oud.blok(N, [new Float64Array(N), new Float64Array(N)]);
+  assert.ok(kern.teller.vanNul > 0);
+  assert.ok(kern.teller.nietGeconvergeerd < 0.6 * oud.teller.nietGeconvergeerd, `${oud.teller.nietGeconvergeerd} -> ${kern.teller.nietGeconvergeerd}`);
 });
 
 test("toestand bewaren en terugzetten: de kern rekent vanaf daar hetzelfde verder", () => {
@@ -1027,16 +1032,22 @@ test("dieper: een deelstap zonder oplossing gaat nog eens in vieren; de stem op 
   const n = simulatieNetlijst(v.elements, { duur: 1, stand });
   const k = (x) => n.knoopVan[`vb:stem:${x}`];
   const tekst = n.tekst.replace(/^\.save/m, `VGATE ${k("GATE.1")} 0 DC 15\nVCV ${k("CV.1")} 0 DC -2\nVCUTOFF ${k("CUTOFF.1")} 0 DC 0\nVMOD ${k("MOD.1")} 0 DC 0\n.save`);
-  const reken = (dieper) => {
-    const kern = maakKern(leidAf(tekst, { fs: FS, uitgangen: [k("UIT.1")], inslingeren: 0, deelstappen: 32, dieper }));
+  const reken = (dieper, opties) => {
+    const kern = maakKern(leidAf(tekst, { fs: FS, uitgangen: [k("UIT.1")], inslingeren: 0, deelstappen: 32, dieper }), opties);
     kern.werkpunt();
     const y = new Float64Array(FS);
     kern.blok(FS, y);
-    return { y, mis: kern.teller.nietGeconvergeerd };
+    return { y, mis: kern.teller.nietGeconvergeerd, vanNul: kern.teller.vanNul };
   };
-  const zonder = reken(1), met = reken(undefined);
+  // zonderVanNul: de derde poging van 26-12 (een mislukte deelstap nog eens vanaf nul) vindt deze ook.
+  const zonder = reken(1, { zonderVanNul: true }), met = reken(undefined, { zonderVanNul: true }), nul = reken(1), beide = reken(undefined);
   assert.ok(zonder.mis > 3, `zonder dieper: ${zonder.mis} missers`);
   assert.equal(met.mis, 0);
+  assert.equal(nul.mis, 0, "alleen de derde poging, zonder dieper");
+  assert.ok(nul.vanNul > 0);
+  assert.equal(beide.mis, 0);
+  assert.equal(beide.vanNul, 0, "met dieper komt de derde poging er hier niet aan te pas");
+  assert.deepEqual(beide.y, met.y);
   assert.ok(hoogste(met.y) - laagste(met.y) > 1, "de stem klinkt");
 });
 

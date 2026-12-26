@@ -88,7 +88,7 @@ bibliotheek), is niet onderzocht.
 | 2b | Algemene koppelvorm voor een chip in de kern (`digitaal.js`: pinnen, `begin`, `stap`, toestand als rij getallen), de 4017 daarin; bit voor bit gelijk aan stap 1. Besluit Mark 16-12: het gedrag mag uit een toestandsdiagram komen, dat naar deze vorm vertaald wordt | CC-SPICE — **klaar 16-12**; vertaler: SIMULATIE |
 | 3 | Een tweede chip, om de vorm te toetsen: de 4013 (D-flipflop) of een schuifregister, als die in een opstelling komt | M2-ELECTRONICA (gedragsmodel), CC-SPICE (gebeurtenis) |
 | 4 | XSPICE-variant van de 4017 als uitvoer naar KiCad; ngspice van KiCad met `codemodel` in de toetsen | M2-ELECTRONICA |
-| 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) |
+| 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) — **live motor klaar 26-12**; open: onderdeelsoort, aanleveren in Studio en worklet |
 | 6 | Pas bij behoefte: flank binnen het monster (voor audiodelers); eigen ngspice-WASM met XSPICE | later |
 
 Het scherm (SIMSCH) hoeft niets te veranderen: de leds en meters lezen dezelfde knopen.
@@ -109,6 +109,15 @@ chips). Bij de sequencer: van 43 naar 26 niet-lineaire bronnen en van 14 naar 4 
 1,6 tot 1,8 keer zo kort, dezelfde tonen. Anders dan gehoopt bleven de monsters zonder oplossing
 (74 per 10 s op 1×): die komen van de LM311's, niet van de teller. Een comparator als gebeurtenis
 zou dat oplossen, maar een comparator heeft een analoge ingang; dat is een eigen vraag.
+
+**Stap 5, de live motor (26-12).** Een chip kan zijn code van buiten krijgen (`extern`) en op een
+eigen tik rekenen (`tik`); `software.js` maakt zo'n chip van een WASM-module met het ABI van
+MusicBrain. Geprobeerd met de echte ADSR van MusicBrain (1 kHz): attack, decay, sustain en release
+kloppen met de knoppen. Uitwerking in de README van het toestandsmodel (§Softwareonderdeel). Nog te
+doen, niet bij CC-SPICE: de onderdeelsoort "software" met de verwijzing naar het gepinde artefact
+(M2-ELECTRONICA), en het aanleveren van de module aan de live run en de worklet (SIMSCH). Stap 6
+(een flank binnen het monster) is voor de emmertjeslijn anders opgelost: ONDERDEELBIEB meet de
+klokfrequentie en geeft die als grootheid door (`KLOKTELLER`).
 
 ## 6. Software als onderdeel midden in de schakeling
 

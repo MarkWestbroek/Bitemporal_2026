@@ -5,5 +5,6 @@
 export { leidAf, koppeling, volgorde, losOp, MAX_SCHAKELAARS } from "./afleiden.js";
 export { leesNetlijst, NietAfleidbaar, getal, VT } from "./netlijst.js";
 export { CHIPS, keurChip } from "./digitaal.js";
+export { mmbSoftware, afgerond } from "./software.js";
 export { leesUitdrukking, leidAfNaar, vereenvoudig } from "./uitdrukking.js";
 export { schrijfJs, schrijfKern, schrijfModule, maakKern } from "./schrijfJs.js";
