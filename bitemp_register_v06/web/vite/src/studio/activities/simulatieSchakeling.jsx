@@ -414,13 +414,27 @@ const bespeelbaar = (s) => s.motor === "live" && (naarPoort(s) || !!s.invoer);
 const klavierAan = (s) => bespeelbaar(s) && (s.klavier ?? naarPoort(s));
 
 /**
+ * De laatst gebruikte bron (vorm, toonhoogte, sterkte), zonder de plek. Die blijft staan als je de
+ * toon weghaalt en weer neerzet, en als je van schema wisselt: de kans is groot dat je in het
+ * volgende schema dezelfde bron wilt (vraag Mark 26-12).
+ * @type {Record<string, any>|null}
+ */
+let laatsteBron = null;
+const onthoudBron = (/** @type {any} */ invoer) => {
+  if (!invoer?.knoop) return;
+  const { knoop: _knoop, ampl: _ampl, ...bron } = invoer;
+  laatsteBron = bron;
+};
+
+/**
  * De toon op een knoop bijstellen (vorm, f, ampl, top, knoop). `top` is de ingestelde sterkte in
  * volt top; `ampl` is wat de motor krijgt: `top` zolang de toon klinkt, 0 als hij zwijgt (geen
  * toets ingedrukt). Wie `ampl: 1` zet, zet de toon dus aan op de ingestelde sterkte.
  */
 function zetInvoer(deel) {
-  const nu = { vorm: "zaagtand", f: 220, ampl: 1, top: 1, ...useSchakelingRun.getState().invoer, ...deel };
+  const nu = { vorm: "zaagtand", f: 220, ampl: 1, top: 1, ...laatsteBron, ...useSchakelingRun.getState().invoer, ...deel };
   if (nu.ampl > 0) nu.ampl = nu.top;
+  onthoudBron(nu);
   zet({ invoer: nu.knoop ? nu : null });
   pasInvoerToe();
 }
@@ -2624,6 +2638,8 @@ function EncoderKnop({ b, naam, x, y, schaal }) {
  * @param {string} diagramId
  */
 function kiesSchema(diagramId) {
+  // De bron zelf (vorm, toonhoogte, sterkte) gaat mee naar het volgende schema; alleen de plek vervalt.
+  onthoudBron(useSchakelingRun.getState().invoer);
   zet({ diagramId, status: "leeg", uitkomst: null, chips: { uitDiagram: {}, meldingen: [] }, sterkte: {}, zichtbaar: [], bedienbaar: [], stand: {}, knoopVan: {}, meters: [], opstelling: { koppelingen: [] }, opname: null, stimuli: [], vanaf: null, wissel: null, stuk: null, gerekendTot: 0, live: null, invoer: null, luister: null, ijking: null, ijkKnoop: null, ijkFout: "", patch: null, speelt: false, t: 0 });
 }
 
