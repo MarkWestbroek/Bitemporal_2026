@@ -88,7 +88,7 @@ bibliotheek), is niet onderzocht.
 | 2b | Algemene koppelvorm voor een chip in de kern (`digitaal.js`: pinnen, `begin`, `stap`, toestand als rij getallen), de 4017 daarin; bit voor bit gelijk aan stap 1. Besluit Mark 16-12: het gedrag mag uit een toestandsdiagram komen, dat naar deze vorm vertaald wordt | CC-SPICE — **klaar 16-12**; vertaler: SIMULATIE |
 | 3 | Een tweede chip, om de vorm te toetsen: de 4013 (D-flipflop) of een schuifregister, als die in een opstelling komt | M2-ELECTRONICA (gedragsmodel), CC-SPICE (gebeurtenis) |
 | 4 | XSPICE-variant van de 4017 als uitvoer naar KiCad; ngspice van KiCad met `codemodel` in de toetsen | M2-ELECTRONICA |
-| 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) — **live motor klaar 26-12**; open: onderdeelsoort, aanleveren in Studio en worklet |
+| 5 | Softwareonderdeel (§6): WASM met tik, bits en bereik, via dezelfde weg als het digitale deel | M2-ELECTRONICA (onderdeelsoort), CC-SPICE (live motor) — **live motor klaar 26-12**; **onderdeelsoort gebouwd 26-12** (Schakeling 1.71.0, op een branch); open: aanleveren in Studio en worklet, herkomst van het artefact |
 | 6 | Pas bij behoefte: flank binnen het monster (voor audiodelers); eigen ngspice-WASM met XSPICE | later |
 
 Het scherm (SIMSCH) hoeft niets te veranderen: de leds en meters lezen dezelfde knopen.
@@ -118,6 +118,16 @@ doen, niet bij CC-SPICE: de onderdeelsoort "software" met de verwijzing naar het
 (M2-ELECTRONICA), en het aanleveren van de module aan de live run en de worklet (SIMSCH). Stap 6
 (een flank binnen het monster) is voor de emmertjeslijn anders opgelost: ONDERDEELBIEB meet de
 klokfrequentie en geeft die als grootheid door (`KLOKTELLER`).
+
+**Stap 5, de onderdeelsoort (26-12, M2-ELECTRONICA).** Geen eigen elementtype: een gewoon onderdeel met een
+onderdeeldefinitie die naar de module wijst (`software`, `softwareRepo`, `softwareVersie`,
+`softwareInstelling`). De pootjes van de definitie zijn de poorten van de module; per pootje schaal, bits en
+bereik. De tik, de soort van de poorten en de knoppen staan niet in het model: de kern leest ze uit de
+module. In de netlijst een subcircuit `SW_<REF>` met 1 GΩ per pootje naar vss (anders dan de `DC 0`-bron
+van §6: zo is het dezelfde vorm als de andere chips). `softwareOnderdelen` geeft de chips en de code aan de
+live run; het artefact zelf levert de aanroeper. Uitwerking: README van het profiel Schakeling,
+§Softwareonderdeel. Open: waar het artefact vandaan komt (vraag aan Mark), het scherm (SIMSCH), naspelen
+in ngspice, een voorbeeld.
 
 ## 6. Software als onderdeel midden in de schakeling
 

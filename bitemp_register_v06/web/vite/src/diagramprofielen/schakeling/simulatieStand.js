@@ -12,6 +12,7 @@
 import { naarSpice } from "./spice.js";
 import { definitieVan } from "./bibliotheek/definitie.js";
 import { chipmodelVoor } from "./chipmodellen.js";
+import { softwareRef } from "./softwareOnderdeel.js";
 import { leidAf } from "./simulatie/toestandsmodel/afleiden.js";
 
 /** @typedef {{waarde: string, uitleg: string, rekent: boolean, live: boolean|null}} Stand */
@@ -59,6 +60,11 @@ function bereken(element, elements) {
   if (element.elementType === "stekker" && !jack && !jumper) return null; // een aansluitpunt: geen regel
   if (!uit.kaart.length && !uit.apparaten.length && !uit.bedienbaar.length) return { waarde: "telt niet mee", uitleg: "dit soort onderdeel heeft geen gedrag in de simulatie", rekent: false, live: null };
 
+  // Een softwareonderdeel (1.71.0): de code rekent alleen in de live motor.
+  const sw = softwareRef(definitie);
+  if (sw && uit.kaart.some((r) => /: software /.test(r))) {
+    return { waarde: `software ${sw.bron}${sw.versie ? ` @ ${sw.versie}` : ""} · alleen live`, uitleg: "de code rekent in de live motor, als het artefact geladen is; nauwkeurig (ngspice) staan de uitgangen stil", rekent: true, live: true };
+  }
   const sim = { ...(definitie?.data?.sim || {}), ...(bron.data?.sim || {}) };
   const chip = chipmodelVoor(bron);
   const model = definitie?.data?.simModel

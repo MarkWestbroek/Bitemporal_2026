@@ -10,6 +10,13 @@ De single source of truth voor het nummer is `package.json` `"version"`.
 
 ### Toegevoegd
 
+- **Schakeling 1.71.0: het softwareonderdeel in het model** (26-12, vraag Mark via CC-SPICE; plan *Digitale
+  onderdelen*, stap 5). Een onderdeeldefinitie kan naar een WASM-module wijzen: waar het bestand staat, de repo
+  en de pin (commit of tag), per pootje schaal, bits en bereik, en per knop bereik en eenheid. De pootjes van de definitie zijn de poorten
+  van de module; de tik en de knoppen komen uit de module zelf. In de netlijst is het een subcircuit met
+  plaatshouders, zodat ngspice en KiCad haar blijven lezen; alleen de live motor rekent de code
+  (`softwareOnderdelen`). De inspector zegt bij het onderdeel "software … · alleen live". Nog niet: het laden
+  van het artefact in het scherm (SIMSCH, en de vraag waar het vandaan komt), en een voorbeeld.
 - **Schakeling 1.50.0: de schakelmatrix MT8816 en de voedingslijn rekenen** (25-12, vraag Mark), nauwkeurig en live.
   De MT8816 heeft 128 kruispunten met geheugen, met de adrestabel van de echte chip. Eén chip kost live 13 % van de
   echte tijd, twee 46 %: een kaart met acht stuks rekent nu alleen nauwkeurig vlot (gemeld aan de live kern).

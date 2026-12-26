@@ -535,6 +535,12 @@ export const elementTypes = [
       // live motor rekent de chip daaruit, ngspice blijft het gedragsmodel rekenen (digitaleChips.js).
       { key: "toestandsdiagram", label: "gedrag (toestandsdiagram)", datatype: "diagram-verwijzing" },
       { key: "schmitt", label: "schmitt-trigger op", datatype: "string", placeholder: "clk", zichtbaarAls: { key: "toestandsdiagram" } },
+      // 1.71.0: het gedrag als code (een WASM-module, softwareOnderdeel.js): waar het artefact staat,
+      // de pin (commit of tag) en wat per pootje afwijkt. Alleen de live motor rekent de code.
+      { key: "software", label: "gedrag (software, .wasm)", datatype: "string", placeholder: "pad of URL van het .wasm-bestand" },
+      { key: "softwareRepo", label: "repo van de software", datatype: "string", zichtbaarAls: { key: "software" } },
+      { key: "softwareVersie", label: "versie van de software (commit of tag)", datatype: "string", zichtbaarAls: { key: "software" } },
+      { key: "softwareInstelling", label: "pootjes en knoppen van de software", datatype: "tekst", placeholder: "cv: schaal=5 bits=12 bereik=0..5\nknop attack: bereik=1..2000 eenheid=ms", zichtbaarAls: { key: "software" } },
       { key: "versie", label: "versie", datatype: "string" },
     ],
     compartments: [
@@ -652,7 +658,7 @@ export const schakelingDiagramType = {
   // 1.62.0 (25-12, vraag Mark): de diodefamilies van 1.55.0 hebben hun serieweerstand (diodes.js); de live kern
   // houdt daarbij nu één vorm (CC-SPICE, f2778d75).
   // 1.61.0 (25-12, vraag Mark): een chorus met een emmertjeslijn als voorbeeld (voorbeelden/chorus.js): MN3007,
-  // MN3101 en een langzame oscillator die de klok laat zwaaien. 1.60.0 is van ONDERDEELBIEB (diodes).
+  // MN3101 en een langzame oscillator die de klok laat zwaaien. Het nummer 1.60.0 is niet gebruikt.
   // 1.59.0 (25-12, vraag Mark): de buizenversterker en de losse eindtrap rekenen met de luidspreker van 1.53.0
   // (spreekspoel en resonantie) in plaats van een weerstand van 8 Ω.
   // 1.58.0 (25-12, vraag Mark): de bedrading van een elektrische gitaar als voorbeeld (voorbeelden/gitaar.js), met het
@@ -780,7 +786,10 @@ export const schakelingDiagramType = {
   // 1.68.0 (26-12): een 74x595 met OE vast aan VSS rekent live helemaal als chip (SR595AAN); de vertaler kiest.
   // 1.69.0 (26-12): de 74x165 rekent live helemaal als chip (SR165).
   // 1.70.0 (26-12): een te korte laadpuls op een 74x165 (C van CS naar PL) rekent langer, met een melding (laadpuls.js).
-  versie: "1.70.0",
+  // 1.71.0 (26-12, vraag Mark via CC-SPICE; plan Digitale onderdelen §6, stap 5): het softwareonderdeel. Een
+  // onderdeeldefinitie kan naar een WASM-module wijzen (software, softwareRepo, softwareVersie, softwareInstelling);
+  // in de netlijst een subcircuit met plaatshouders, live rekent de code (softwareOnderdeel.js).
+  versie: "1.71.0",
   // De symbolen rekenen met 10 px (1 rastereenheid); op het standaardraster van 16 liggen de
   // pootjes van twee onderdelen na verslepen niet op één lijn, en krijgt een draad een knikje.
   raster: 10,

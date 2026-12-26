@@ -16082,6 +16082,10 @@
       "simModel",
       "toestandsdiagram",
       "schmitt",
+      "software",
+      "softwareRepo",
+      "softwareVersie",
+      "softwareInstelling",
       "versie"
      ],
      "waarden": {

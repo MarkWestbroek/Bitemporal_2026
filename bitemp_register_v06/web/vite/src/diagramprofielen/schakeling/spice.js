@@ -30,6 +30,7 @@ import { encoderPootjes, encoderContacten } from "./draaiknop.js";
 import { isPoortuitbreider, poortRegels } from "./poortuitbreider.js";
 import { grenzenVan, pootjeBij, spiceGetal } from "./grenswaarden.js";
 import { verlengLaadpulsen } from "./laadpuls.js";
+import { softwareSubckt } from "./softwareOnderdeel.js";
 
 /**
  * Wat de gebruiker in de simulatie kan bedienen. Een jack (1.63.0) heeft `plug`, `pen` (de naam van de tip) en
@@ -603,6 +604,18 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
       return true;
     };
 
+    // ── Softwareonderdeel (1.71.0): het gedrag is code; in de netlijst een subcircuit met plaatshouders ──
+    const software = () => {
+      const sw = softwareSubckt(definitieVan(e, elements), u.pootjes, ref);
+      if (!sw) return false;
+      if ("reden" in sw) { overgeslagen.push({ naam, reden: sw.reden }); return true; }
+      voegModel(`software:${sw.naam}`, sw.tekst);
+      const k = sw.signaal.map((p) => knopen.get(p.id) || `NC_${ref}_${knoopNaam(p.data?.nummer ?? p.naam)}`);
+      regels.push(`X${ref} ${k.join(" ")} ${(sw.vdd && knopen.get(sw.vdd.id)) || `NC_${ref}_VDD`} ${(sw.vss && knopen.get(sw.vss.id)) || "0"} ${sw.naam}`);
+      kaart.push(`${naam}: software ${sw.artefact.bron}${sw.artefact.versie ? ` @ ${sw.artefact.versie}` : ""} (rekent alleen live)`);
+      return true;
+    };
+
     const voorRegels = regels.length;
     if (device === "R" && (sim.type || "").toUpperCase() === "POT") potmeter();
     else if (device === "R") tweePool("R", "r");
@@ -617,6 +630,7 @@ export function naarSpice(elements, { titel = "Schakeling", onderdelen, stuur = 
     else if (device === "SPICE") letterlijk();
     else if (device) overgeslagen.push({ naam, reden: `Sim.Device ${device} nog niet` });
     else if (model) subckt();
+    else if (software()) { /* code als gedrag: alleen live */ }
     else if (chip()) { /* ingebouwd gedragsmodel */ }
     else if (poorten()) { /* pull-ups en vaste uitgangen */ }
     else if (draaiknop()) { /* kwartstappen en de drukknop */ }
