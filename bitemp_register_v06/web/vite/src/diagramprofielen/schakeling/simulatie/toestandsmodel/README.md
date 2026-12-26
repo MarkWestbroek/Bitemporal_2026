@@ -574,6 +574,45 @@ plaats van 15 ms. Van de voorbeelden gaan de oscillator en de phaser met JFET's 
 de multivibrator van 14 naar 8 per seconde; de rest rekent gelijk (grootste verschil 7e-8 V).
 `dieper: 1` in `leidAf` zet het uit.
 
+### Een derde poging, vanaf nul (26-12-2026)
+
+Een deelstap die geen oplossing vindt, werd al een tweede keer gerekend vanuit de oplossing van de
+grove stap. Lukt dat ook niet (of was er geen grove oplossing), dan zoekt Newton nu een derde keer,
+vanaf nul: alle juncties uit, zoals het werkpunt gezocht wordt. `teller.vanNul` telt hoe vaak;
+`zonderVanNul` in `maakKern` zet het uit.
+
+Aanleiding: de multivibrator. Gevolgd per ronde (26-12): op het moment van omklappen houdt de
+oplossing waar Newton vandaan komt op te bestaan. Vlak daarvoor is de Jacobiaan bijna singulier, en
+Newton blijft rond die plek springen: stappen van een halve millivolt, een rest die van 1e-5 naar
+0,1 V gaat en terug, honderd ronden lang. De oplossing aan de andere kant ligt volts verderop (de
+basis van de transistor die uitgaat zakt 7 V). Vanaf nul loopt Newton niet langs die plek en vindt hij
+de andere kant vaak wel.
+
+| | zonder | met |
+|---|---|---|
+| multivibrator, 3 s, live | 21 monsters zonder oplossing | 6 |
+| multivibrator, 6 s, de kern alleen | 40 | 15 |
+| stem op CV −2, 1 s, zonder `dieper` | meer dan 3 | 0 |
+| de andere 37 voorbeelden, 3 s | 0 | 0, tot op het bit gelijk |
+
+De periode van de multivibrator blijft binnen de toets tegen ngspice (556,2 ms); ze schuift een paar
+tienden van een milliseconde, zoals bij elke wijziging in hoe de omklap gevonden wordt.
+
+**Wat niet hielp** (geprobeerd en weer weggehaald):
+
+- *Capaciteiten aan de transistors* (10 pF tot 10 nF op basis en collector): de omklap blijft binnen
+  één deelstap, het aantal missers verandert grillig.
+- *Meer ronden* (300, 3000): van 21 naar 16 en 7, en drie keer zo traag. Newton springt, hij kruipt niet.
+- *Een stoot langs de richting waarin de Jacobiaan singulier is* (0,1 en 0,5 V, naar beide kanten):
+  Newton valt terug naar dezelfde plek. De andere oplossing ligt verder weg dan een stoot reikt.
+- *Een kleine rest als oplossing laten gelden*: de resten zijn niet klein (mediaan 4 mV, tot 96 mV),
+  dus dat zou missers verbergen in plaats van oplossen.
+
+Wat de laatste missers zou wegnemen is de kromme van oplossingen volgen over de omklap heen
+(voortzetting langs de booglengte: terug in de tijd over de labiele tak en weer vooruit). Dat is niet
+gebouwd: de missers kosten geen nauwkeurigheid die te horen of te meten is (de kern neemt de beste
+stand en vindt de andere kant een of twee monsters later).
+
 ### Vorm en getallen: warme kernen
 
 Een potmeter verdraaien is een nieuwe afleiding, en tot 17-12-2026 ook een nieuwe `new Function`. V8
@@ -652,8 +691,9 @@ nog een factor vier ruimte.
 ## Wat nog niet
 
 - PNP is alleen op symmetrie getoetst, niet tegen ngspice.
-- Een flank van een transistor die sneller omklapt dan een 32e stap (de multivibrator); Early-effect
-  en junctiecapaciteiten.
+- Een flank van een transistor die omklapt binnen één deelstap (de multivibrator): sinds 26-12 nog
+  ongeveer een derde van de missers (zie *Een derde poging, vanaf nul*); de rest vraagt het volgen van de
+  oplossingskromme over de omklap. Early-effect en junctiecapaciteiten.
 - De afleiding van een grote schakeling (meer dan twee MT8816-chips): de oplosser is vol, niet ijl, en
   kost de derde macht van het aantal knopen. Het omzetten van een kruispunt zelf is sinds 25-12 kort.
 - Een potmeter per monster verdraaien zonder opnieuw af te leiden.

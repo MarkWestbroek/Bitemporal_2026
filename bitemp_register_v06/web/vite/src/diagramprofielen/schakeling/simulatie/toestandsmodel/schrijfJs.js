@@ -39,7 +39,7 @@ const FN = { exp: "lexp", tanh: "Math.tanh", ln: "Math.log", sqrt: "Math.sqrt", 
 
 /**
  * @param {object} model de tussenvorm van `leidAf`
- * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean, binnen?: boolean, termen?: Set<string>}} [opties] maxRondes:
+ * @param {{maxRondes?: number, tolerantie?: number, zonderWerkpunt?: boolean, zonderLineair?: boolean, overbemonster?: number, omklap?: number, zonderOmklap?: boolean, zonderOpdelen?: boolean, binnen?: boolean, zonderVanNul?: boolean, termen?: Set<string>}} [opties] maxRondes:
  *   bovengrens van Newton per monster (standaard 30, bij "spanning" 40); een vaste, lage grens
  *   maakt de rekentijd per blok voorspelbaar. zonderWerkpunt: laat de kern voor het werkpunt weg.
  *   zonderLineair: houd ook de lineaire bronnen in Newton (alleen om mee te vergelijken).
@@ -744,7 +744,7 @@ export function schrijfKern(model, opties = {}) {
     `const ga = new Float64Array(${Math.max(1, gaNr.size)});           // het argument van elke tanh, zoals laatst uitgerekend`,
     `const ingangen = ${JSON.stringify(ingangen.map((x) => x.naam))}, uitgangen = ${JSON.stringify(uitgangen.map((x) => x.naam))};`,
     `const namen = ${JSON.stringify({ h: toestanden.map((x) => x.naam), i: stromen.map((x) => x.naam), wv: model.stuurspanningen.map((x) => x.join(",")), u: ingangen.map((x) => x.naam) })};`,
-    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0, omklappen: 0, gedempt: 0 };`,
+    `const teller = { stappen: 0, rondes: 0, nietGeconvergeerd: 0, meesteRondes: 0, slechtste: 0, deelstappen: 0, omklappen: 0, gedempt: 0, vanNul: 0 };`,
     `let n = 0;`,
     ...(OS > 1 ? [
       `const OS = ${OS}, TAPS = ${TAPS}, kraan = new Float64Array(TAPS), lijn = new Float64Array(${NY} * TAPS), gefilterd = new Uint8Array(${NY}).fill(1), eerst = new Float64Array(${NY});`,
@@ -836,6 +836,10 @@ export function schrijfKern(model, opties = {}) {
       `      if (fijn.teller.nietGeconvergeerd !== m0) {`,
       `        fijn.teller.nietGeconvergeerd = m0; f.h.set(fH); f.vcl.set(fV); f.i.set(i); f.i1.set(i); f.wv.set(wv);`,
       `        fijn.stap();`,
+      // En lukt dat ook niet, een derde keer vanaf nul (alle juncties uit), zoals het werkpunt gezocht wordt (26-12).
+      // Bij een omklap houdt de oplossing waar Newton vandaan komt op te bestaan; rond die plek blijft hij dan
+      // springen. Vanaf nul loopt hij er niet langs. Wat hij zo vindt is een echte oplossing van de deelstap.
+      ...(opties.zonderVanNul ? [] : [`        if (fijn.teller.nietGeconvergeerd !== m0) { fijn.teller.nietGeconvergeerd = m0; f.h.set(fH); f.vcl.set(fV); f.i.fill(0); f.i1.fill(0); f.wv.fill(0); fijn.stap(); ++teller.vanNul; }`]),
       `      }`,
       `    }`,
       `    if (fijn.teller.nietGeconvergeerd !== mis && !mislukt) {`,
@@ -866,7 +870,7 @@ export function schrijfKern(model, opties = {}) {
     ...(K > 1 ? [`  heeftUV = false; fijn.opnieuw();`] : []),
     ...(metRust ? [`  rust.opnieuw();`] : []),
     `}`,
-    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = teller.gedempt = 0; }`,
+    `function wisTeller() { teller.stappen = teller.rondes = teller.nietGeconvergeerd = teller.meesteRondes = teller.slechtste = teller.deelstappen = teller.omklappen = teller.gedempt = teller.vanNul = 0; }`,
     `function nr(naam) { const k = typeof naam === "number" ? naam : ingangen.indexOf(naam); if (k < 0 || k >= ${NU}) throw new Error("onbekende ingang: " + naam); return k; }`,
     `/** Een externe ingang op naam, hoofdletters of niet: [nummer, buffer]. */`,
     `function externLijst(extern) { if (!extern) return null; const l = []; for (const naam in extern) { const k = ingangen.findIndex((x) => x.toUpperCase() === naam.toUpperCase()); if (k < 0) throw new Error("onbekende externe ingang: " + naam); l.push([k, extern[naam]]); } return l.length ? l : null; }`,
