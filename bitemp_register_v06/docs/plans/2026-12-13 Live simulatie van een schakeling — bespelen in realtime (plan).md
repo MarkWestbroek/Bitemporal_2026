@@ -798,6 +798,23 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   gaan zijn meters, toon en standen weg; ze bleven eerst staan. De bron zelf (vorm, toonhoogte,
   sterkte) blijft staan als je van schema wisselt of de toon weghaalt en weer neerzet (`laatsteBron`):
   alleen de plek vervalt. Browsertest: 109, "openen".
+- **Softwareonderdeel in het scherm** (26-12, `simulatieSoftware.js`; plan Digitale onderdelen stap 5).
+  Een softwareonderdeel is code als onderdeel: een WASM-module van MusicBrain die in de schakeling
+  rekent (model: M2-ELECTRONICA, Schakeling 1.71.0; kern: CC-SPICE, `software.js`). Het scherm doet
+  vier dingen. (1) *Het artefact*: voorlopig een .wasm-bestand dat je zelf kiest in de zijbalk (blok
+  *Software*); het blijft in deze browser bewaard, per artefact (bron en versie uit de definitie).
+  Zonder bestand staat het onderdeel stil en staat dat erbij; de run gaat door. (2) *De code bij de
+  kern*: in de pagina via `globalThis.omniumSoftware`; met geluid maakt de AudioWorklet de onderdelen
+  zelf opnieuw uit platte gegevens en de bytes (`softwareUitBronnen`). De laag gaat als brontekst mee
+  (`simulatieSoftwareTekst.js`, `?raw`): functies als tekst meegeven gaat mis zodra de bundel namen
+  verkort. (3) *De knoppen*: met een bereik een schuif (logaritmisch als laag > 0 en hoog/laag ≥ 100),
+  zonder bereik een getal, een schakelaar een vinkje; in de eenheid van de module. Verdraaien is geen
+  bediening van de schakeling: geen nieuwe netlijst, de module krijgt de waarde direct (`zetKnop`, in
+  de worklet via een bericht). De stand blijft staan voor de volgende run (`softwareStand`). (4) *Bij
+  ngspice*: het onderdeel rekent daar niet (uitgangen op 0 V); dat staat in het blok en bij het
+  narekenen. Nog niet: de knoppen in het paneel en in een patch, de stand bewaren over een herlaad,
+  het artefact van een URL of uit een gebruikt project, en *Bewaar run*. Browsertest: 109,
+  "softwareonderdeel", met de echte envelop (tp_mmb_ahdsr) als `MMB_WASM_DIR` ernaar wijst.
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
