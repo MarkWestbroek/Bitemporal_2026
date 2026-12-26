@@ -795,7 +795,9 @@ Mark koos uit de vervolgstappen eerst opnemen en meer soorten invoer.
   komt de toon daar dus op. De volgende stap is dat het model de ingang en de uitgang zelf aanwijst:
   richting en signaal op de aansluiting, zoals een poort in het paneel (M2-ELECTRONICA). Stereo is er
   nog niet. Bijvangst: bestaat het gekozen schema niet meer (een ander project of model geladen), dan
-  gaan zijn meters, toon en standen weg; ze bleven eerst staan. Browsertest: 109, "openen".
+  gaan zijn meters, toon en standen weg; ze bleven eerst staan. De bron zelf (vorm, toonhoogte,
+  sterkte) blijft staan als je van schema wisselt of de toon weghaalt en weer neerzet (`laatsteBron`):
+  alleen de plek vervalt. Browsertest: 109, "openen".
 - **Midi**: Web MIDI, alle ingangen, monofoon met de laatste toets; noot uit = ampl 0. De toon
   wisselt glijdend (8 ms), dus zonder tik. Zonder Web MIDI of keyboard staat dat in de melding.
 - Later: de microfoon of een audiobestand op dezelfde externe ingang; narekenen van een run met
